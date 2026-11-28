@@ -22,7 +22,7 @@ import TutorBox from "../lesson/TutorBox";
 import { labBrand } from "../brand";
 import { MODEL_PREFIX, modelUri, monaco } from "../monaco";
 import { usePersistentState } from "../persist";
-import { noteToJarvis, useScreenSource } from "../components/jarvisScreen";
+import { noteToJarvis, OPEN_EVENT, peekPendingOpen, takePendingOpen, useScreenSource, type OpenTarget } from "../components/jarvisScreen";
 import ReadCode from "../lesson/ReadCode";
 import StepOutline, { PanelIcon } from "../lesson/StepOutline";
 import { useStats } from "../stats";
@@ -200,8 +200,10 @@ function LabWorkspace() {
   useEffect(() => {
     loadLab()
       .then((d) => {
-        // ?chapter= (from the dashboard's Continue card) wins; otherwise the first unfinished chapter.
-        const wanted = d.chapters.find((c) => c.id === searchParams.get("chapter"));
+        // A place Jarvis opened wins; then ?chapter= (from the dashboard's Continue card); otherwise the first unfinished chapter.
+        const asked = peekPendingOpen(labId); // cleared once its chapter has loaded (below)
+        if (asked?.chapter && asked.step != null) arrivalStep.current = { chapter: asked.chapter, step: asked.step };
+        const wanted = d.chapters.find((c) => c.id === (asked?.chapter ?? searchParams.get("chapter")));
         const firstOpen = wanted ?? d.chapters.find((c) => c.tasks.some((t) => !t.passed)) ?? d.chapters[0];
         setChapterId(firstOpen.id);
       })
@@ -234,6 +236,7 @@ function LabWorkspace() {
       .then(([c, p]) => {
         const jump = arrivalStep.current?.chapter === chapterId ? arrivalStep.current.step : null;
         arrivalStep.current = null;
+        if (peekPendingOpen(labId)?.chapter === chapterId || !peekPendingOpen(labId)?.chapter) takePendingOpen(labId); // Jarvis's place: done
         const at = Math.min(jump ?? p.current_step, c.steps.length - 1);
         setMarkdown(c.markdown);
         setSteps(c.steps);
@@ -321,6 +324,22 @@ function LabWorkspace() {
     },
     [steps, labId, chapterId],
   );
+
+  // Jarvis opens a chapter or step of this lab (the learner asked him to): another chapter loads at that step (or where
+  // they left off in it); the same chapter just moves to the step.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const t = (e as CustomEvent<OpenTarget>).detail;
+      if (!t || t.lab !== labId) return;
+      takePendingOpen(labId);
+      if (t.chapter && t.chapter !== chapterId) {
+        if (t.step != null) arrivalStep.current = { chapter: t.chapter, step: t.step };
+        setChapterId(t.chapter);
+      } else if (t.step != null) goStep(t.step);
+    };
+    window.addEventListener(OPEN_EVENT, on);
+    return () => window.removeEventListener(OPEN_EVENT, on);
+  }, [labId, chapterId, goStep]);
 
   // Arrow keys move between steps, except while typing (editor, terminal, inputs).
   useEffect(() => {

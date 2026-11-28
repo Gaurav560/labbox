@@ -16,6 +16,7 @@ from app import jarvis
 from app.config import get_settings
 from app.db import engine
 from app.jarvis_live import history as jhistory
+from app.jarvis_live import navigate as jnavigate
 from app.jarvis_live import screen as jscreen
 from app.jarvis_live import session as live
 from app.jarvis_live.llm import LlmResult, LlmUsage
@@ -138,7 +139,9 @@ class FakeBrain:
                 await asyncio.sleep(SCRIPT.word_delay)
             await self.q.put({"type": "response.output_text.delta", "response_id": rid, "delta": word + " "})
         status = "cancelled" if rid in self.cancelled else "completed"
-        output = [{"type": "function_call", "name": n, "call_id": f"call_{n}"} for n in calls]
+        # a call is a tool name, or (name, arguments) for a tool that takes some
+        output = [{"type": "function_call", "name": n if isinstance(n, str) else n[0], "call_id": f"call_{n if isinstance(n, str) else n[0]}",
+                   **({} if isinstance(n, str) else {"arguments": json.dumps(n[1])})} for n in calls]
         await self.q.put({"type": "response.done", "response": {"id": rid, "status": status, "usage": USAGE, "output": output}})
 
     async def say_note(self, text):
@@ -367,7 +370,7 @@ def test_the_login_greeting_is_spoken_once_per_login(api):
     assert " ".join(e["text"] for e in events if e["type"] == "reply_text").startswith("Good evening.")
     assert frames and {f[0] for f in frames} == {1} and [f[1] for f in frames] == list(range(len(frames)))
     assert "signed in" in SCRIPT.prompts[0]  # the greeting's own instructions, with the context package
-    assert SCRIPT.brains[0].tools == jarvis.TOOLS + jhistory.TOOLS + jscreen.TOOLS  # LabBox's tools, his history, the screen
+    assert SCRIPT.brains[0].tools == jarvis.TOOLS + jhistory.TOOLS + jnavigate.TOOLS + jscreen.TOOLS  # LabBox's, history, open, screen
     for _ in range(2):  # a refresh, a second tab, a remount: the same login never greets again
         with api.websocket_connect("/api/jarvis/live/ws") as ws:
             hello(ws, ticket(api, h), greet=True)
@@ -648,6 +651,8 @@ def test_he_says_sir_in_the_greeting_and_then_at_most_one_reply_in_four(api):
                     "I would start with arrays.", "It takes ten minutes, at most.", "Good choice, Sir.",
                     "Happy to help. Anything else?"]
     assert live.without_title("Given your plan, Sir, start small.", "Sir") == "Given your plan, start small."
+    assert live.without_title("And there it begins. Sir.", "Sir") == "And there it begins."  # "Sir." alone
+    assert live.without_title("Shall we? Sir.", "Sir") == "Shall we?"
 
 
 def test_a_request_for_an_explanation_gets_a_long_reply_and_small_talk_a_short_one(api):
@@ -836,6 +841,26 @@ def test_a_pass_in_between_starts_the_count_over_and_the_switches_are_respected(
         _note(ws, "check", fail, ["add"])  # notes are part of what he sees of their page: off means off
         _settle(ws)
     assert len(SCRIPT.notes) == 4
+
+
+def test_he_opens_the_chapter_they_ask_for_and_says_where(api):
+    from app.labs import get_lab
+    lab = get_lab("python-basics")
+    h, uid = signup(api)
+    SCRIPT.tool_calls = [("open_in_labbox", {"chapter": "2", "step": "1"})]
+    SCRIPT.replies = ["Done, you are at the start of chapter two."]
+    SCRIPT.transcripts = ["Open chapter two."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h), page={"lab": lab.id, "chapter": lab.chapters[0].id, "step": 4})
+        read(ws, is_state("listening"))
+        speak(ws, 8)
+        go = read(ws, lambda e: e["type"] == "navigate")[-1]
+        assert (go["lab"], go["chapter"], go["step"]) == (lab.id, lab.chapters[1].id, 0)
+        ws.send_json({"type": "navigated", "id": go["id"], "ok": True})
+        got = read(ws, lambda e: e["type"] == "reply_text")
+    out = SCRIPT.tool_outputs[0][1]
+    assert out.startswith(f'Opened on their screen: Python from zero, chapter 2 "{lab.chapters[1].title}", step 1')
+    assert got[-1]["text"] == "Done, you are at the start of chapter two."
 
 
 def test_his_tools_are_answered_by_labbox_and_he_then_replies(api):

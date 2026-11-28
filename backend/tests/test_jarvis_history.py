@@ -119,3 +119,36 @@ def test_the_tools_read_their_arguments_and_survive_bad_ones():
         assert history.run(s, u, "get_lab_history", '{"lab": "Python from zero"}', IST, None).startswith("Python from zero")
         assert history.run(s, u, "get_lab_history", None, IST, "python-basics").startswith("Python from zero")
     assert {t["name"] for t in history.TOOLS} == {"get_activity", "get_lab_history"}
+
+
+# ---------------------------------------------------------------- opening places (navigate.py)
+
+from app import slots  # noqa: E402
+from app.jarvis_live import navigate  # noqa: E402
+
+
+def test_he_finds_the_place_they_ask_for(monkeypatch):
+    monkeypatch.setattr(slots, "access", lambda s, u, lab: "open")
+    lab = get_lab("python-basics")
+    ch1, ch2 = lab.chapters[0], lab.chapters[1]
+    n2 = len(lab.chapter_steps(ch2.id))
+    here = {"lab": lab.id, "chapter": ch1.id, "step": 2}
+    with Session(engine) as s:
+        u = _learner(s)
+        go = lambda args, page=here: navigate.resolve(s, u, args, page)  # noqa: E731
+        assert go({"chapter": "2"})[0] == {"lab": lab.id, "chapter": ch2.id, "step": None}
+        assert go({"chapter": "next"})[0]["chapter"] == ch2.id
+        assert go({"step": "next"})[0] == {"lab": lab.id, "chapter": ch1.id, "step": 3}
+        assert go({"step": "previous"})[0]["step"] == 1
+        assert go({"chapter": "2", "step": "last"})[0]["step"] == n2 - 1
+        assert go({"chapter": ch2.title.lower()})[0]["chapter"] == ch2.id  # by title
+        target, where = go({"chapter": "1", "step": "1"})
+        assert target["step"] == 0 and where.startswith(f'Python from zero, chapter 1 "{ch1.title}", step 1')
+        assert go({"lab": "python"}, {})[0]["lab"] == lab.id  # a loose name, from anywhere
+        assert go({"chapter": "previous"})[0] is None  # chapter 1 has none before it
+        assert "there is no chapter 99" in go({"chapter": "99"})[1]
+        assert f"has steps 1 to {n2}" in go({"chapter": "2", "step": "500"})[1]
+        assert "no lab matches" in go({"lab": "cooking"})[1].lower()
+        monkeypatch.setattr(slots, "access", lambda s, u, lab: "locked")
+        target, why = go({"lab": "Python"}, {})
+        assert target is None and "locked" in why and "do not open it" in why

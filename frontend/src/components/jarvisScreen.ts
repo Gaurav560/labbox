@@ -147,3 +147,29 @@ export function noteToJarvis(note: JarvisNote): void {
 
 /** Lines that mean a command failed: tracebacks, compiler and runtime errors, missing commands or files. */
 export const FAILURE = /Traceback \(most recent call last\)|^\s*\w*(Error|Exception)\b.*:|\berror(\[E\d+\])?:|\bError:|command not found|No such file or directory|\bpanic:|npm ERR!|^fatal:|Segmentation fault|BUILD FAILURE|cannot find symbol|is not defined|Permission denied|FAILED/;
+
+// ------------------------------------------------------------------ Jarvis opens a place (owner, 29 November)
+
+/* Jarvis opens a lab, chapter or step for them ("open chapter one", "next step"). The server works out the place and
+ * sends "navigate"; JarvisLive keeps it here and moves to the lab if needed; the lab page takes it when it is showing that
+ * lab (at once, or as soon as the lab has loaded). */
+export const OPEN_EVENT = "labbox:jarvis-open";
+export type OpenTarget = { lab: string; chapter: string | null; step: number | null };
+let pendingOpen: OpenTarget | null = null;
+
+export function setPendingOpen(t: OpenTarget): void {
+  pendingOpen = t;
+}
+
+/** The place Jarvis asked to open in this lab, if any. Read, not taken: the lab page may load twice (React's
+ * development mode mounts it twice), and both loads must see it; it is cleared once its chapter has loaded. */
+export function peekPendingOpen(labId: string): OpenTarget | null {
+  return pendingOpen && pendingOpen.lab === labId ? pendingOpen : null;
+}
+
+/** The place Jarvis asked for has been opened (or replaced): forget it. */
+export function takePendingOpen(labId: string): OpenTarget | null {
+  const t = peekPendingOpen(labId);
+  if (t) pendingOpen = null;
+  return t;
+}

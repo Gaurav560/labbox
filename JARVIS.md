@@ -306,6 +306,16 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   only around his speech: on when they stop talking or a reply or greeting starts, off 3 s after his voice ends.
   Measured after the WebRTC loop: complete silence while off, -59.5 dBFS while on (it survives the codec, so the
   speaker still wakes before his first word).
+- He opens places in LabBox (owner, 29 November: "Can you jump, Jarvis? ... open chapter one", then "build it").
+  Tool `open_in_labbox` (`jarvis_live/navigate.py`): a lab (loose name; the one they are in or used last), a chapter
+  (number, title, next, previous) and a step (number, next, previous, first, last, title). The server works out the
+  place and refuses what cannot be opened with a reason he can say (a locked lab: "do not open it"; no such chapter or
+  step), then sends "navigate"; the page opens it (`openPlace` in `JarvisLive.tsx`: the lab page takes it at once if it
+  shows that lab, else after moving there, without a reload, so the conversation goes on; `peekPendingOpen` because
+  React's development mode loads the page twice) and answers "navigated". Only when they ask (instructions). Real
+  model: "open chapter one", "next step please", "take me to the Python lab, chapter two" each opened the right place;
+  "what is this step about?" did not open anything. Also fixed: a "Sir." left as a sentence of its own lost its
+  punctuation ("begins.."); now "begins.".
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).

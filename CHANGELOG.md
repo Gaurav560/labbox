@@ -2,6 +2,8 @@
 
 ## 29 November: Jarvis notices what happens in LabBox
 
+- He opens a lab, chapter or step when asked ("open chapter one", "next step", "take me to the Python lab"), without
+  a reload; locked labs and impossible places are refused with a reason.
 - No more faint machine sound in a quiet room: the speaker's keep-awake sound plays only around his speech, as a
   soft low rumble (silence otherwise, measured).
 - He never asks a learner to paste, upload or send anything (it is a voice conversation): he looks it up himself.
