@@ -15,7 +15,7 @@ from pathlib import Path
 
 AUD = Path(__file__).resolve().parents[1] / ".authoring-scratch" / "jarvis-audition"
 FX = AUD / "fx"
-SCRIPTS = ["A", "B", "C", "E", "F"]
+SCRIPTS = ["J", "A", "B", "C", "E", "F"]  # J: the owner's systems-check line, first
 
 # Building blocks (ffmpeg filter syntax).
 DOWN2_KEEP = "rubberband=pitch=0.8909:formant=preserved"  # 2 semitones lower, same vocal tract (still him, lower)
@@ -24,6 +24,9 @@ STUDIO = ("highpass=f=70,lowshelf=f=160:g=3,equalizer=f=350:t=q:w=1.2:g=-2.5,equ
           "highshelf=f=10000:g=1.5,acompressor=threshold=-20dB:ratio=3:attack=8:release=120:makeup=2")
 ROOM = "aecho=0.85:0.6:23|41|67:0.16|0.10|0.06"  # a few short early reflections: a large, quiet room, no echo tail
 SHEEN = "chorus=0.7:0.9:18|27:0.22|0.18:0.25|0.32:1.2|1.6"  # a faint doubling: the "processed intelligence" tint
+SHEEN_STRONG = "chorus=0.6:0.9:12|19|31:0.35|0.28|0.2:0.3|0.4|0.25:1.5|2|1.2"  # a clear doubling
+EDGE = "aphaser=in_gain=0.9:out_gain=0.9:delay=1.5:decay=0.25:speed=0.25,equalizer=f=2400:t=q:w=2:g=2"  # a faint metallic edge
+SYSTEM = "highpass=f=120,lowpass=f=9000,aecho=0.8:0.55:35|60|95:0.22|0.14|0.08"  # heard through room speakers
 LEVEL = "loudnorm=I=-18:TP=-2:LRA=9"
 
 CHAINS = {
@@ -33,6 +36,10 @@ CHAINS = {
     "bigger": ("1.5 semitones lower with a larger chest and head, plus the studio mix", f"{DOWN15_BIG},{STUDIO}"),
     "cinematic": ("Bigger, mixed, in a large quiet room", f"{DOWN15_BIG},{STUDIO},{ROOM}"),
     "ai": ("Cinematic plus a faint processed doubling (the film-AI tint)", f"{DOWN15_BIG},{STUDIO},{ROOM},{SHEEN}"),
+    "ai-strong": ("A clearly synthetic assistant: deeper, doubled, a slight metallic edge",
+                  f"rubberband=pitch=0.891:formant=shifted,{STUDIO},{ROOM},{SHEEN_STRONG},{EDGE}"),
+    "ai-system": ("Like a building's AI on speakers: the strong version, band-limited, wider room",
+                  f"rubberband=pitch=0.891:formant=shifted,{STUDIO},{SHEEN_STRONG},{EDGE},{SYSTEM}"),
 }
 
 
