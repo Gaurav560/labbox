@@ -16,7 +16,8 @@ import {
 import { useAuth } from "../auth";
 import { usePhone } from "../usePhone";
 import JarvisVisual from "./JarvisVisual";
-import { NOTE_EVENT, OPEN_EVENT, setPendingOpen, snapshot, type JarvisNote, type OpenTarget } from "./jarvisScreen";
+import { NOTE_EVENT, OPEN_EVENT, setPendingOpen, snapshot, type JarvisNote, type OpenTarget, type PointTarget } from "./jarvisScreen";
+import { pointAt } from "./jarvisLaser";
 import { LiveAudio, VOLUME_DEFAULT, VOLUME_MAX } from "./liveAudio";
 
 /* The specification's states (Part 9), plus "idle" when no conversation is open. */
@@ -76,7 +77,10 @@ function Live() {
   const openPlaceRef = useRef(openPlace);
   openPlaceRef.current = openPlace;
   useEffect(() => {
-    if (import.meta.env.DEV) (window as unknown as { labboxOpen?: (t: OpenTarget) => void }).labboxOpen = (t) => openPlaceRef.current(t);
+    if (import.meta.env.DEV) {
+      (window as unknown as { labboxOpen?: (t: OpenTarget) => void }).labboxOpen = (t) => openPlaceRef.current(t);
+      (window as unknown as { labboxPoint?: (t: PointTarget) => boolean }).labboxPoint = (t) => pointAt(t); // browser tests
+    }
   }, []);
   const seesScreen = useRef(true); // their switch "Let Jarvis see my LabBox screen and terminal" (the server checks it too)
   seesScreen.current = st?.preferences.screen ?? true;
@@ -106,6 +110,26 @@ function Live() {
   const audio = useRef<LiveAudio | null>(null);
   const current = useRef(0); // the turn whose audio may play
   const dead = useRef(0); // turns up to this one were interrupted: their frames are dropped
+  /* The laser, timed to his voice: a sentence's marks fire when that sentence is spoken, estimated from when the reply
+   * began to play, how many characters come before the sentence, and his speaking rate (characters a second, measured
+   * on his earlier replies and remembered). */
+  const playStart = useRef<{ turn: number; t: number } | null>(null);
+  const turnChars = useRef<Record<number, number>>({});
+  const pointQueue = useRef<{ turn: number; at: number; targets: PointTarget[] }[]>([]);
+  const pointTimers = useRef<number[]>([]);
+  const cps = useRef((() => { try { return Number(localStorage.getItem("labbox.jarvis.cps")) || 15; } catch { return 15; } })());
+  const schedulePoints = () => {
+    const ps = playStart.current;
+    if (!ps) return;
+    pointQueue.current = pointQueue.current.filter((q) => {
+      if (q.turn !== ps.turn) return q.turn > ps.turn; // a reply that has not started yet waits; older ones are dropped
+      const delay = ps.t + (q.at / cps.current) * 1000 - performance.now();
+      pointTimers.current.push(window.setTimeout(() => {
+        if (current.current === q.turn) q.targets.forEach((t) => pointAt(t));
+      }, Math.max(0, delay)));
+      return false;
+    });
+  };
   const page = useRef<Page>({});
   const closing = useRef(false);
   const retried = useRef(false);
@@ -154,6 +178,9 @@ function Live() {
   /* Interruption: silence him here at once, drop the rest of that turn, then tell the server. */
   const cutOff = () => {
     audio.current?.flush();
+    pointTimers.current.forEach((t) => window.clearTimeout(t)); // no laser for words he will not say
+    pointTimers.current = [];
+    pointQueue.current = [];
     dead.current = Math.max(dead.current, current.current);
     const cut = dead.current;
     setLines((ls) => ls.map((l) => (l.who === "jarvis" && l.turn === cut ? { ...l, cut: true } : l)));
@@ -166,7 +193,19 @@ function Live() {
     if (audio.current) return audio.current;
     const a = new LiveAudio({
       frame: (pcm) => send(pcm), // continuously: OpenAI decides the turns
-      playing: (on) => { setPlaying(on); send({ type: "playing", on }); }, // the server must know he can still be heard
+      playing: (on) => {
+        setPlaying(on);
+        send({ type: "playing", on }); // the server must know he can still be heard
+        const n = current.current, now = performance.now();
+        if (on && playStart.current?.turn !== n) { playStart.current = { turn: n, t: now }; schedulePoints(); }
+        if (!on && playStart.current?.turn === n) { // his speaking rate, for timing the laser next time
+          const secs = (now - playStart.current.t) / 1000, chars = turnChars.current[n] ?? 0;
+          if (secs > 2 && chars > 30) {
+            cps.current = 0.7 * cps.current + 0.3 * Math.min(30, Math.max(8, chars / secs));
+            try { localStorage.setItem("labbox.jarvis.cps", cps.current.toFixed(2)); } catch { /* fine */ }
+          }
+        }
+      },
       voice: (n) => send({ type: "voice", n }), // voice-like sound (pitch), so a rustle or a creak never stops him
     });
     audio.current = a;
@@ -241,6 +280,12 @@ function Live() {
       case "reply_text": {
         const n = Number(ev.turn), piece = String(ev.text);
         if (n !== current.current) break;
+        const before = turnChars.current[n] ?? 0;
+        turnChars.current[n] = before + piece.length + 1;
+        if (Array.isArray(ev.points) && ev.points.length && seesScreen.current) {
+          pointQueue.current.push({ turn: n, at: before, targets: ev.points as PointTarget[] });
+          schedulePoints();
+        }
         setLines((ls) => ls.map((l) => (l.who === "jarvis" && l.turn === n ? { ...l, text: l.text ? `${l.text} ${piece}` : piece } : l)));
         break;
       }

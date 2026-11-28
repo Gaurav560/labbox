@@ -173,3 +173,34 @@ export function takePendingOpen(labId: string): OpenTarget | null {
   if (t) pendingOpen = null;
   return t;
 }
+
+// ------------------------------------------------------------------ where things are, for the laser (owner, 29 November)
+
+/* Jarvis's laser (components/jarvisLaser.ts): a mark in his reply ([[line 12]], [[lesson: words]], [[check]]) becomes
+ * a target here; each part of the page that can show it says where it is on screen (scrolling it into view first). */
+export type PointTarget =
+  | { kind: "line"; from: number; to: number }
+  | { kind: "lesson"; text: string }
+  | { kind: "ui"; name: string };
+type Pointer = (t: PointTarget) => DOMRect | null;
+const pointers = new Set<Pointer>();
+
+export function usePointer(find: Pointer): void {
+  const ref = useRef(find);
+  ref.current = find;
+  useEffect(() => {
+    const p: Pointer = (t) => ref.current(t);
+    pointers.add(p);
+    return () => { pointers.delete(p); };
+  }, []);
+}
+
+/** Where the target is on screen now, or null when nothing on the page shows it. */
+export function findTarget(t: PointTarget): DOMRect | null {
+  for (const p of pointers) {
+    let r: DOMRect | null = null;
+    try { r = p(t); } catch { r = null; }
+    if (r && r.width > 0 && r.height > 0) return r;
+  }
+  return null;
+}

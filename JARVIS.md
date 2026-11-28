@@ -316,6 +316,22 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   model: "open chapter one", "next step please", "take me to the Python lab, chapter two" each opened the right place;
   "what is this step about?" did not open anything. Also fixed: a "Sir." left as a sentence of its own lost its
   punctuation ("begins.."); now "begins.".
+- His laser (owner, 29 November: "a laser should point out which topic or line he is discussing ... like Excalidraw's").
+  He writes marks in place of words, and each is said as those words: [[line 12]] ("line 12"), [[line 12-14]],
+  [[check]] ("Check"), [[terminal]], [[task]], [[hint]], [[editor]], [[output]], [[lesson: exact words]]
+  (`jarvis_live/pointing.py`: the marks become an invisible placeholder per sentence, so the voice and the transcript
+  get only words, and "reply_text" carries the sentence's "points"; at most two a reply; only with "see my screen").
+  The page (`components/jarvisLaser.ts`, `findTarget` in `jarvisScreen.ts`) finds the target (the Lite editor scrolls
+  to the line and gives its span; VS Code's visible line by number; the lesson's words, scrolled into view; the parts
+  of the page by selector), keeps it on screen, and draws a glowing red stroke from Jarvis's orb (or the last target)
+  that underlines a line or words, or circles a part, its tail fading within about a second; reduce motion gives a
+  still highlight. Timed to his voice: a sentence's laser fires when that sentence starts, estimated from where the
+  reply began to play, the characters before the sentence and his speaking rate (measured, remembered). An
+  interruption cancels lasers not yet fired. First tries showed silent marks lost words ("Look at [[line 2]] and change
+  it" spoken "Look at and change it"), hence marks said as words; and "the [[check]] button" doubled, hence page parts
+  said by name with doubled words collapsed. Real model: "What's wrong with my code?" pointed at line 2 ("prnt at line
+  2"); "where do I press to check?" pointed at Check. Browser tests: the laser lands on the editor line, lesson words,
+  the Check button and the terminal (Lite) and a VS Code line.
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).

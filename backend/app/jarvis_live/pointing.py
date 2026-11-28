@@ -1,0 +1,110 @@
+"""Jarvis points at what he talks about (owner, 29 November: "when Jarvis talks, a laser should point out which topic
+or line he is discussing ... a disappearing laser like Excalidraw's").
+
+He writes a mark in place of the words for the thing, and the mark is spoken as those words (the model used marks as
+nouns, "Look at [[line 2]] and change it", so a silent mark lost words): [[line 12]] is said "line 12", [[line 12-14]]
+"lines 12 to 14", [[check]] "the Check button", [[terminal]] "the terminal" (and so on for task, hint, editor,
+lesson, output, tutor), [[lesson: a few exact words]] the words themselves. MarkReader turns each mark into its words
+plus an invisible placeholder (so sentence splitting is unchanged), and take() hands each sentence's marks to the page
+with that sentence ("reply_text" with "points"), which draws the laser when the sentence is spoken. The voice and the
+transcript get only the words. At most MAX_POINTS a reply; a mark beyond that, or one that is not understood, is said
+as its words (or dropped), never as brackets.
+"""
+import re
+
+MAX_POINTS = 2
+UI = {"check", "terminal", "task", "hint", "editor", "lesson", "output", "tutor"}
+_BASE = 0xE000  # private-use characters: one placeholder per mark in a reply
+_LINE = re.compile(r"^line\s+(\d{1,5})(?:\s*(?:-|to)\s*(\d{1,5}))?$")
+_LESSON = re.compile(r"^lesson\s*:\s*(.+)$", re.S)
+
+INSTRUCTIONS = """Pointing: a laser on their screen shows what you are talking about. Write a mark in place of the
+words for the thing; it is spoken as those words. Whenever you mention a line of the file open in their editor, write
+it as a mark: [[line 12]] (said "line 12") or [[line 12-14]], numbers as you saw them on their screen; name the file,
+never its folder path. [[check]] (said "Check"), [[terminal]], [[task]], [[hint]], [[editor]], [[output]] for those
+parts of the page, which are always there in a lab, so no need to look first; [[lesson: a few exact words from the
+lesson step]] (said as those words). The form: "Look at [[line 4]], then press [[check]]." At most two marks in a reply."""
+# Page parts are said by their name alone, so "press [[check]]" and "the [[check]] button" both read right.
+SAY = {"check": "Check", "terminal": "terminal", "task": "task", "hint": "hint", "editor": "editor", "lesson": "lesson",
+       "output": "Output", "tutor": "tutor"}
+
+
+def spoken(target: dict) -> str:
+    """The words a mark is said as."""
+    if target["kind"] == "line":
+        return f"line {target['from']}" if target["from"] == target["to"] else f"lines {target['from']} to {target['to']}"
+    if target["kind"] == "lesson":
+        return target["text"]
+    return SAY.get(target["name"], target["name"])
+
+
+def parse(body: str) -> dict | None:
+    b = " ".join(body.split()).strip()
+    low = b.lower()
+    m = _LINE.match(low)
+    if m:
+        a = int(m.group(1))
+        z = int(m.group(2) or a)
+        return {"kind": "line", "from": min(a, z), "to": min(max(a, z), min(a, z) + 30)}
+    m = _LESSON.match(b)
+    if m and m.group(1).strip():
+        return {"kind": "lesson", "text": m.group(1).strip().strip("\"'")[:120]}
+    if low in UI:
+        return {"kind": "ui", "name": low}
+    return None
+
+
+class MarkReader:
+    """Takes [[marks]] out of a stream of text deltas (a mark may arrive split across deltas)."""
+
+    def __init__(self, enabled: bool = True) -> None:
+        self.enabled = enabled
+        self.buf = ""
+        self.targets: list[dict] = []
+
+    def feed(self, delta: str) -> str:
+        self.buf += delta
+        out = ""
+        while True:
+            i = self.buf.find("[[")
+            if i < 0:
+                keep = 1 if self.buf.endswith("[") else 0  # perhaps the start of a mark
+                out += self.buf[: len(self.buf) - keep]
+                self.buf = self.buf[len(self.buf) - keep:]
+                return out
+            out += self.buf[:i]
+            rest = self.buf[i:]
+            j = rest.find("]]")
+            if j < 0:
+                if len(rest) > 200:  # no mark after all: drop the brackets, keep the words
+                    out += rest[2:]
+                    self.buf = ""
+                else:
+                    self.buf = rest
+                return out
+            target = parse(rest[2:j])
+            if target:  # said as its words; pointed at too, while allowed and under the limit
+                if self.enabled and len(self.targets) < MAX_POINTS:
+                    out += chr(_BASE + len(self.targets))
+                    self.targets.append(target)
+                out += spoken(target)
+            self.buf = rest[j + 2:]
+
+    def flush(self) -> str:
+        rest, self.buf = self.buf, ""
+        return rest.replace("[[", "").replace("]]", "").lstrip("[")
+
+
+def take(piece: str, targets: list[dict]) -> tuple[str, list[dict]]:
+    """A sentence without its placeholders, and the marks they stood for."""
+    points = [targets[ord(ch) - _BASE] for ch in piece if _BASE <= ord(ch) < _BASE + len(targets)]
+    clean = "".join(ch for ch in piece if not _BASE <= ord(ch) < _BASE + 64)
+    clean = re.sub(r"\s{2,}", " ", re.sub(r"\s+([,.!?;:])", r"\1", clean)).strip()
+    clean = re.sub(r"\b(the|a|button|tab)\s+\1\b", r"\1", clean, flags=re.I)  # "the the Check button button"
+    return clean, points
+
+
+def strip_all(text: str) -> str:
+    """Any text with its marks said as words, without placeholders (what was said, for the records)."""
+    r = MarkReader(enabled=False)
+    return take(r.feed(text) + r.flush(), [])[0]

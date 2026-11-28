@@ -8,7 +8,7 @@ import { usePersistentState } from "../persist";
 import { languageFor, modelUri, monaco } from "../monaco";
 import { useTheme } from "../theme";
 import FileIcon, { languageName } from "./FileIcon";
-import { around, useScreenSource } from "./jarvisScreen";
+import { around, usePointer, useScreenSource } from "./jarvisScreen";
 
 export interface Tab {
   path: string;
@@ -73,6 +73,23 @@ export default function EditorPane({ labId, tabs, activePath, onSelect, onClose,
       showing: part.lines > part.to - part.from + 1 ? `lines ${part.from} to ${part.to} of ${part.lines}` : `all ${part.lines} lines`,
       other_tabs: tabs.filter((t) => t.path !== active.path).map((t) => t.path),
     };
+  });
+
+  // Where a line is, for Jarvis's laser: scrolled into view first, then the span of its text (or of the lines).
+  usePointer((t) => {
+    const ed = editorRef.current, model = ed?.getModel();
+    if (t.kind !== "line" || !ed || !model) return null;
+    const last = model.getLineCount();
+    const from = Math.max(1, Math.min(t.from, last)), to = Math.max(from, Math.min(t.to, last));
+    ed.revealLinesInCenterIfOutsideViewport(from, to, 1 /* at once */);
+    const box = ed.getDomNode()?.getBoundingClientRect();
+    const a = ed.getScrolledVisiblePosition({ lineNumber: from, column: model.getLineFirstNonWhitespaceColumn(from) || 1 });
+    let right = 0;
+    for (let n = from; n <= to; n++) right = Math.max(right, ed.getScrolledVisiblePosition({ lineNumber: n, column: model.getLineMaxColumn(n) })?.left ?? 0);
+    const z = ed.getScrolledVisiblePosition({ lineNumber: to, column: 1 });
+    if (!box || !a || !z) return null;
+    const visibleRight = (ed.getLayoutInfo().width - ed.getLayoutInfo().minimap.minimapWidth - 20); // the text area's right edge
+    return new DOMRect(box.left + a.left, box.top + a.top, Math.max(24, Math.min(right, visibleRight) - a.left), z.top + z.height - a.top);
   });
 
   const onMount: OnMount = (editor) => {

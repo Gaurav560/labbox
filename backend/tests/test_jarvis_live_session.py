@@ -863,6 +863,42 @@ def test_he_opens_the_chapter_they_ask_for_and_says_where(api):
     assert got[-1]["text"] == "Done, you are at the start of chapter two."
 
 
+def test_he_points_at_lines_and_buttons_and_the_marks_are_never_spoken(api):
+    h, uid = signup(api)
+    SCRIPT.replies = ["Look at [[line 2]] of your file, it says prnt instead of print. "
+                      "Then press [[check]] and tell me what it says."]
+    SCRIPT.transcripts = ["What is wrong?"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 8)
+        got = read(ws, lambda e: e["type"] == "turn_end")
+    pieces = [e for e in got if isinstance(e, dict) and e["type"] == "reply_text"]
+    # each mark is said as its words ("line 2", "Check") and pointed at with its sentence
+    assert [p["text"] for p in pieces] == ["Look at line 2 of your file, it says prnt instead of print.", "Then press Check and tell me what it says."]
+    assert pieces[0]["points"] == [{"kind": "line", "from": 2, "to": 2}] and pieces[1]["points"] == [{"kind": "ui", "name": "check"}]
+    assert not any("[[" in said for said in SCRIPT.voices[-1].said)  # Fish never hears a mark
+    assert live.pointing.INSTRUCTIONS in SCRIPT.prompts[0]  # he is told how to point (they let him see their page)
+    with Session(engine) as s:
+        row = s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid, JarvisTurn.role == "jarvis")).one()
+        assert "[[" not in row.text and row.text.startswith("Look at line 2 of your file")
+
+
+def test_without_the_screen_switch_there_is_no_pointing(api):
+    h, uid = signup(api)
+    api.put("/api/jarvis/live/preferences", headers=h, json={"screen": False})
+    SCRIPT.replies = ["I think [[line 2]] has a typo in it."]
+    SCRIPT.transcripts = ["What is wrong?"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 8)
+        got = read(ws, lambda e: e["type"] == "turn_end")
+    pieces = [e for e in got if isinstance(e, dict) and e["type"] == "reply_text"]
+    assert [p["text"] for p in pieces] == ["I think line 2 has a typo in it."] and "points" not in pieces[0]  # said, not pointed at
+    assert live.pointing.INSTRUCTIONS not in SCRIPT.prompts[0]
+
+
 def test_his_tools_are_answered_by_labbox_and_he_then_replies(api):
     h, uid = signup(api)
     SCRIPT.tool_calls = ["get_progress"]

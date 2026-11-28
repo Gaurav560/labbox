@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { useTextSizes } from "../textSize";
-import { useScreenSource } from "./jarvisScreen";
+import { usePointer, useScreenSource } from "./jarvisScreen";
 
 const top = (el: Element | null) => parseFloat((el as HTMLElement | null)?.style.top || "NaN");
 const text = (el: Element | null) => (el?.textContent ?? "").replace(/\u00a0/g, " ");
@@ -85,6 +85,25 @@ export default function IdePane({ labId, onUnavailable }: { labId: string; onUna
 function IdeFrame({ src }: { src: string }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [shown, setShown] = useState(false);
+  // Where a line is in VS Code, for Jarvis's laser: the line on screen with that number (VS Code scrolls itself).
+  usePointer((t) => {
+    if (t.kind !== "line") return null;
+    const frame = ref.current, doc = frame?.contentDocument;
+    if (!frame || !doc) return null;
+    const editor = (doc.querySelector(".editor-group-container.active") ?? doc).querySelector(".monaco-editor:not(.minimap)");
+    if (!editor) return null;
+    const rowAt = (n: number) => {
+      const num = [...editor.querySelectorAll(".margin-view-overlays .line-numbers")].find((e) => e.textContent?.trim() === String(n));
+      const at = num ? top(num.parentElement) : NaN;
+      return [...editor.querySelectorAll(".view-lines > .view-line")].find((l) => top(l) === at) as HTMLElement | undefined;
+    };
+    const a = rowAt(t.from), z = rowAt(t.to) ?? a;
+    if (!a || !z) return null;
+    const off = frame.getBoundingClientRect(), ra = a.getBoundingClientRect(), rz = z.getBoundingClientRect();
+    const span = a.querySelector("span")?.getBoundingClientRect();
+    const width = Math.max(24, ...[a, z].map((l) => (l.lastElementChild?.getBoundingClientRect().right ?? ra.right) - ra.left));
+    return new DOMRect(off.left + (span?.left ?? ra.left), off.top + ra.top, width, rz.bottom - ra.top);
+  });
   useScreenSource("ide", () => {
     try {
       const doc = ref.current?.contentDocument;
