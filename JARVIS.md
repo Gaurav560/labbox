@@ -210,6 +210,12 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   words, so "What do you say?" after an 89-word reply full of "what", "do", "you" and "say" counted as his own voice and
   was dropped twice ("Jarvis, what do you say?" passed). It now compares pairs of neighbouring words: an echo is his
   sentence in order; a question that only shares his words is theirs.
+- Silent replies after reconnecting (owner, 28 November, night: "..." and "why aren't you speaking?"): each
+  conversation numbers its replies from 1, but the page kept the last conversation's numbers and dropped every new
+  reply until the count caught up. The page now resets them when a conversation starts ("ready").
+- Words they never said (owner: it "typed main Python seekhna chahta hoon"): the caption hint listing the labs and
+  Hindi made the speech recognition invent sentences from short noises (16 words from 0.6 s), which also cut his
+  greeting. The hint is gone, and words faster than 6 a second for the sound's length (OpenAI's span) count as noise.
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).

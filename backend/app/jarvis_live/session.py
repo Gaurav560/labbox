@@ -64,6 +64,7 @@ BARGE_VOICED = 0.4  # seconds of voice (slices with a human pitch) over him that
 BARGE_LOOKBACK = 0.8  # OpenAI reports a sound a little after it starts: voice this far back counts
 BARGE_FALLBACK = 2.5  # without voice reports (an older page), still talking this long after the sound began stops him
 HOLD_WAIT = 3.0  # how long a sound waits for its words (they come in about a third of a second)
+MAX_WORDS_PER_SECOND = 6.0  # more words than this for the sound's length: invented by speech recognition
 UNCLEAR_SECONDS = 2.5  # a sound this long (with OpenAI's pause after it) that had no words: "I didn't catch that"
 # What speech recognition writes for a creak, a breath, a cough or a rustle.
 NOISE_WORDS = {"you", "uh", "um", "ah", "oh", "huh", "hm", "so", "the", "i", "a", "mm"}
@@ -183,6 +184,14 @@ def _caption_cost(ev: dict) -> float:
             + int(u.get("output_tokens") or 0) * s.JARVIS_PRICE_CAPTION_TEXT_OUT) / 1_000_000
 
 
+def is_invented(text: str, seconds: float) -> bool:
+    """True when the words could not have been said in the sound they came from: speech recognition made them up from
+    a noise (seen: 16 words from 0.6 s, 10 a second). People say 3 or 4 words a second at most; the seconds here are
+    the longer of OpenAI's span for the sound and the audio received while it lasted."""
+    words = len(_words(text))
+    return words > 3 and words / max(seconds, 0.3) > MAX_WORDS_PER_SECOND
+
+
 def is_backchannel(text: str) -> bool:
     return " ".join(_words(text)) in BACKCHANNEL
 
@@ -220,6 +229,9 @@ class LiveSession:
     brain_task: asyncio.Task | None = None
     user_speaking: bool = False
     user_bytes: int = 0
+    sound_start_ms: int | None = None  # OpenAI's position of the current sound (speech_started), for its length
+    span_seconds: dict = field(default_factory=dict)  # OpenAI item id -> how long the sound lasted (is_invented)
+    sound_span: float = 0.0  # OpenAI's length of the last sound (speech_started to speech_stopped)
     audible: bool = False  # the browser is playing his voice (it may play on after his turn has ended here)
     barge: dict | None = None  # a sound over his voice, not yet known to be speech: {"timer": task}
     voiced: list = field(default_factory=list)  # (monotonic time, seconds of voice) from the browser, the last few seconds
@@ -445,6 +457,7 @@ class LiveSession:
             try:
                 if kind == "input_audio_buffer.speech_started":
                     self.user_speaking, self.user_bytes = True, 0
+                    self.sound_start_ms = ev.get("audio_start_ms")
                     self.last_activity = time.monotonic()
                     if self.barge is not None:  # another sound while the last one is still being checked
                         if self.barge["timer"].done():
@@ -459,6 +472,8 @@ class LiveSession:
                         await self.state("listening")
                 elif kind == "input_audio_buffer.speech_stopped":
                     self.user_speaking = False
+                    start, end = self.sound_start_ms, ev.get("audio_end_ms")
+                    self.sound_span = (end - start) / 1000 if isinstance(start, int) and isinstance(end, int) else 0.0
                     if self.barge is None:
                         await self.state("processing")
                 elif kind == "input_audio_buffer.committed":
@@ -533,6 +548,7 @@ class LiveSession:
         """OpenAI decided a sound is over. Over his voice, it is held until its words say whether it was them. While
         he is quiet, his reply is asked for at once but gated: it is spoken only once the words show it was speech."""
         self.heard_seconds[item] = usage.pcm_seconds(self.user_bytes)
+        self.span_seconds[item] = max(self.heard_seconds[item], self.sound_span)
         captions = bool(get_settings().JARVIS_CAPTION_MODEL)
         if self.barge is not None:
             if captions:
@@ -584,7 +600,7 @@ class LiveSession:
         gate = self.gates.pop(item, None)
         seconds = self.heard_seconds.pop(ev.get("item_id"), 0.0)
         cost = _caption_cost(ev)
-        if is_noise(text) or is_echo(text, self.last_said):
+        if is_noise(text) or is_echo(text, self.last_said) or is_invented(text, self.span_seconds.pop(item, seconds)):
             # A creak, a rustle, or his own voice from the speakers: not them. His reply to it is cancelled unheard.
             await self.event("heard_none", item=ev.get("item_id"))
             await self._drop(item)
@@ -604,7 +620,7 @@ class LiveSession:
 
     async def _on_held(self, item: str, text: str, ev: dict) -> None:
         """The words of a sound over his voice: noise is dropped, a short "okay" lets him go on, speech stops him."""
-        if is_noise(text) or is_echo(text, self.last_said):
+        if is_noise(text) or is_echo(text, self.last_said) or is_invented(text, self.span_seconds.pop(item, 0.0)):
             await self._drop(item)
             self.heard_seconds.pop(item, None)
             self._record("user", "", turn_id=uuid.uuid4().hex[:12], audio_seconds=0.0, cost=_caption_cost(ev))

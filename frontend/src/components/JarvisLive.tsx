@@ -182,6 +182,12 @@ function Live() {
   const onEvent = (ev: Record<string, unknown>) => {
     switch (ev.type) {
       case "ready": {
+        // A new conversation numbers its replies from 1 again (owner, 28 November, night: "..." and silence after
+        // reconnecting). Forget the last one's numbers, its queued audio, and which lines its replies belong to.
+        dead.current = 0;
+        current.current = -1;
+        audio.current?.flush();
+        setLines((ls) => ls.map((l) => (l.who === "jarvis" && l.turn !== undefined ? { ...l, turn: -1 } : l)));
         setPhase("live");
         setUsage(ev.usage as JarvisLiveUsage);
         setVoiceReady(Boolean(ev.voice));

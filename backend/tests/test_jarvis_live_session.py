@@ -102,14 +102,15 @@ class FakeBrain:
             self.voiced_end_ms = self.pos_ms
             if not self.speaking:
                 self.speaking = True
-                await self.q.put({"type": "input_audio_buffer.speech_started", "audio_start_ms": start})
+                # Like OpenAI: the sound's span starts a little before it (prefix padding) and ends after the pause.
+                await self.q.put({"type": "input_audio_buffer.speech_started", "audio_start_ms": max(0, start - 300)})
         elif self.speaking:
             self.silence += 1
             if self.silence >= self.SILENCE_TO_END:
                 self.speaking = False
                 self.items += 1
                 item = f"item_{self.items}"
-                await self.q.put({"type": "input_audio_buffer.speech_stopped", "audio_end_ms": self.voiced_end_ms})
+                await self.q.put({"type": "input_audio_buffer.speech_stopped", "audio_end_ms": self.pos_ms})
                 await self.q.put({"type": "input_audio_buffer.committed", "item_id": item})
                 text = SCRIPT.transcripts.pop(0) if SCRIPT.transcripts else ""
                 await self.q.put({"type": "conversation.item.input_audio_transcription.completed", "item_id": item,
@@ -570,6 +571,21 @@ def test_a_short_word_over_him_that_is_speech_stops_him(api):
         got = read(ws, lambda e: e["type"] == "barge_in")
         got += read(ws, lambda e: e["type"] == "reply_text" and e["text"] == "Sure, stopping.")
     assert any(isinstance(e, dict) and e["type"] == "transcript" and e["text"] == "Stop." for e in got)
+
+
+def test_words_too_many_for_the_sound_are_taken_for_noise(api):
+    h, uid = signup(api)
+    SCRIPT.transcripts = ["Hey Jarvis, main Python mein ek project shuru karna chahta hoon. Tumhare paas koi resource hai?"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        _quick_sound(ws, 1)  # a tenth of a second of sound (with the pause after it, 0.6 s): not 16 words
+        got = read(ws, lambda e: e["type"] == "heard_none")
+        got += read(ws, is_state("listening"))
+    assert "item_1" in SCRIPT.deleted and "resp_1" in SCRIPT.brains[0].cancelled
+    assert not any(isinstance(e, dict) and e["type"] in ("transcript", "turn_start") for e in got)
+    assert live.is_invented("let's start with Python, Java, and JavaScript, then Spring Boot", 1.6)
+    assert not live.is_invented("What do you suggest for tonight?", 2.0)
 
 
 def test_a_short_noise_while_he_is_quiet_gets_no_reply(api):
