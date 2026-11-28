@@ -22,7 +22,7 @@ import TutorBox from "../lesson/TutorBox";
 import { labBrand } from "../brand";
 import { MODEL_PREFIX, modelUri, monaco } from "../monaco";
 import { usePersistentState } from "../persist";
-import { useScreenSource } from "../components/jarvisScreen";
+import { noteToJarvis, useScreenSource } from "../components/jarvisScreen";
 import ReadCode from "../lesson/ReadCode";
 import StepOutline, { PanelIcon } from "../lesson/StepOutline";
 import { useStats } from "../stats";
@@ -659,6 +659,19 @@ function LabWorkspace() {
       const res = await api.check(labId, chapterId);
       setResult(res);
       window.dispatchEvent(new CustomEvent("labbox:check-done")); // Jarvis looks again: stuck on this task? (step 2)
+      // A live note for Jarvis: what this Check said (components/jarvisScreen.ts).
+      const failing = res.results.filter((r) => !r.passed && !(r.task in upcoming));
+      noteToJarvis({
+        kind: "check",
+        failing: failing.map((r) => r.task),
+        text: `They pressed Check in ${lab?.title ?? labId}, ${chapter ? `chapter ${chapterIndex + 1} "${chapter.title}"` : chapterId}: `
+          + `${res.passed_count} of ${res.total_count} tasks passing.`
+          + failing.map((r) => ` "${r.title}" failed: ${r.message}${r.expected != null ? ` (expected ${r.expected}, got ${r.actual ?? "nothing"})` : ""}.`).join("")
+          + (() => {
+            const ahead = res.results.filter((r) => !r.passed && r.task in upcoming).length;
+            return ahead ? ` ${ahead} more task${ahead > 1 ? "s are" : " is"} on steps they have not reached yet (coming up, not failures).` : "";
+          })(),
+      });
       celebrate(res.xp_awarded);
       if (res.certificate) setCertNote(res.certificate);
       if (res.xp_awarded?.length) {
@@ -700,6 +713,13 @@ function LabWorkspace() {
     window.addEventListener("labbox:open-tutor", open);
     return () => window.removeEventListener("labbox:open-tutor", open);
   }, []);
+  // A live note for Jarvis when they open a chapter (once per chapter per visit).
+  const notedChapter = useRef("");
+  useEffect(() => {
+    if (!lab || !chapter || notedChapter.current === `${labId}/${chapter.id}`) return;
+    notedChapter.current = `${labId}/${chapter.id}`;
+    noteToJarvis({ kind: "chapter", text: `They opened ${lab.title}, chapter ${chapterIndex + 1} of ${lab.chapters.length}: "${chapter.title}".` });
+  }, [lab, chapter, chapterIndex, labId]);
   // What Jarvis sees of this page when he looks (components/jarvisScreen.ts): where they are, what is open, the last
   // Check. The open file's code and cursor come from the Lite editor itself; the terminals report their own lines.
   useScreenSource("lab", () => ({

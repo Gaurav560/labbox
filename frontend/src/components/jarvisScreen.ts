@@ -132,3 +132,18 @@ export function snapshot(what: "screen" | "terminal"): Record<string, unknown> {
 
 // Browser tests read the snapshot directly (development builds only).
 if (import.meta.env.DEV) (window as unknown as { labboxScreen?: typeof snapshot }).labboxScreen = snapshot;
+
+// ------------------------------------------------------------------ live notes (step 3)
+
+/* Live notes (owner, 29 November: step 3 of "Jarvis knows LabBox"): when something happens on the page (a Check, a new
+ * chapter, a command that failed, a tutor answer), the page tells Jarvis, so he knows without being told. JarvisLive
+ * passes them on only while a conversation is live; the server adds them to the conversation quietly. */
+export const NOTE_EVENT = "labbox:jarvis-note";
+export type JarvisNote = { kind: "check" | "chapter" | "command" | "tutor"; text: string; failing?: string[] };
+
+export function noteToJarvis(note: JarvisNote): void {
+  window.dispatchEvent(new CustomEvent<JarvisNote>(NOTE_EVENT, { detail: { ...note, text: redact(note.text).slice(0, 1500) } }));
+}
+
+/** Lines that mean a command failed: tracebacks, compiler and runtime errors, missing commands or files. */
+export const FAILURE = /Traceback \(most recent call last\)|^\s*\w*(Error|Exception)\b.*:|\berror(\[E\d+\])?:|\bError:|command not found|No such file or directory|\bpanic:|npm ERR!|^fatal:|Segmentation fault|BUILD FAILURE|cannot find symbol|is not defined|Permission denied|FAILED/;

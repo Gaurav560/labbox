@@ -24,6 +24,7 @@ spoken (a Gate; the words take about a third of a second, while he is thinking a
 """
 import asyncio
 import json
+from datetime import datetime
 import logging
 import re
 import secrets
@@ -61,6 +62,10 @@ IDLE_END = 10 * 60  # a session with no speech for this long ends itself
 SHORT_TERM_TURNS = 12  # what the model sees of the current conversation
 ECHO_OVERLAP = 0.7  # a "learner" utterance made mostly of word pairs he just said is his own voice from the speakers
 MAX_TEXT = 1500
+NOTE_KINDS = {"check", "chapter", "command", "tutor"}  # live notes from the page (step 3 of "Jarvis knows LabBox")
+NOTE_GAP = 1.0  # seconds between two notes of one kind (a page cannot flood the conversation)
+MAX_NOTES = 120  # per conversation
+OFFER_AFTER = 2  # failed Checks in a row on one task before he offers help, once
 PAGE_WAIT = 2.5  # seconds the page has to answer "what is on your screen" before he does without it
 MAX_PAGE_MESSAGE = 400_000  # characters: a screen report larger than this is not read
 TITLE_GAP = 3  # replies without "Sir" (or their name) before he may say it again: at most one reply in four
@@ -125,6 +130,10 @@ def wants_detail(text: str) -> bool:
 OPENER_TASK = """They have just opened you to talk. You speak first, like a person who is glad to see them: greet them
 (as stated above) and ask how they are or how their day is going, in your own words, varied every time. One or two short
 sentences, ending with that one question. Not about lessons yet: that comes after they answer."""
+OFFER_TASK = """Their Check has just failed again on the same task ("{task}"; the latest LabBox note says what failed).
+Speak up once, gently: in one short sentence, offer to look at it with them (a hint, or what the message means). Do not
+give the answer, do not explain yet, no lecture: just the offer, then let them answer."""
+
 OPENER_GAP = 90.0  # seconds: opening the panel again soon after does not make him start over
 
 LIMIT_TASK = """Their daily voice time with you is used up. In one short, gracious sentence, tell them so and that you
@@ -289,6 +298,10 @@ class LiveSession:
     audible: bool = False  # the browser is playing his voice (it may play on after his turn has ended here)
     barge: dict | None = None  # a sound over his voice, not yet known to be speech: {"timer": task}
     voiced: list = field(default_factory=list)  # (monotonic time, seconds of voice) from the browser, the last few seconds
+    note_at: dict = field(default_factory=dict)  # kind -> when the last note of that kind came
+    notes: int = 0
+    fails: dict = field(default_factory=dict)  # task id -> failed Checks in a row (from the page's check notes)
+    offered: set = field(default_factory=set)  # tasks he has offered help on (once each)
     page_waits: dict = field(default_factory=dict)  # request id -> future: the page's answer to "what is on your screen"
     reply_size: str = ""  # the length instruction of the current reply (kept for the reply after a tool)
     held: dict = field(default_factory=dict)  # OpenAI item id -> True: a sound over his voice, waiting for its words
@@ -480,6 +493,8 @@ class LiveSession:
                 self.audible = bool(ev.get("on"))
             elif kind == "voice":
                 await self._on_voice(ev.get("n"))
+            elif kind == "note":  # something happened on their page: a Check, a chapter, a failed command, the tutor
+                await self._on_note(ev)
             elif kind == "screen":  # the page's answer to a screen_request
                 wait = self.page_waits.get(str(ev.get("id") or ""))
                 if wait and not wait.done():
@@ -888,6 +903,38 @@ class LiveSession:
         if self.turn_no == asked_at and not self.user_speaking:
             size = self.reply_size
             await self._ask(self._instructions(f"{CONVERSATION_TASK}\n\n{size}") if size else None)
+
+    async def _on_note(self, ev: dict) -> None:
+        """A live note: added to the conversation quietly (he knows it the next time he speaks). After OFFER_AFTER failed
+        Checks in a row on one task, he offers help once, if they let him speak first and nobody is talking."""
+        kind = str(ev.get("kind") or "")
+        now = time.monotonic()
+        if kind not in NOTE_KINDS or self.brain is None or self.notes >= MAX_NOTES or now - self.note_at.get(kind, 0) < NOTE_GAP:
+            return
+        text = screen.redact(" ".join(str(ev.get("text") or "").split())[:1500])
+        if not text:
+            return
+        with Session(engine) as db:
+            pref = usage.preference(db, self.user_id)
+            if not pref.screen:
+                return  # notes are part of what he sees of their page
+            zone = context.learner_zone(engagement.get_profile(db, self.user_id).timezone, pref.timezone)
+            speak_first = pref.proactive
+        self.note_at[kind] = now
+        self.notes += 1
+        try:
+            await self.brain.say_note(f"[LabBox, {datetime.now(zone):%H:%M}] {text}")
+        except BrainError:
+            return
+        if kind != "check":
+            return
+        failing = [str(t)[:80] for t in (ev.get("failing") or [])][:20]
+        self.fails = {t: self.fails.get(t, 0) + 1 for t in failing}  # a task that passed (or was not run) starts over
+        due = [t for t in failing if self.fails[t] >= OFFER_AFTER and t not in self.offered]
+        if due and speak_first and not self.limited and not self.user_speaking and not self._audible() and self.current is None:
+            self.offered.add(due[0])
+            title = re.search(r'"([^"]+)" failed', text)
+            await self._ask(self._instructions(f"{CONVERSATION_TASK}\n\n{OFFER_TASK.format(task=title.group(1) if title else due[0])}"))
 
     async def _look(self, name: str) -> str:
         """Asks their page what it shows (get_screen, get_terminal), if they allow it."""

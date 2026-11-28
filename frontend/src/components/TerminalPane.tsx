@@ -4,7 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import { terminalUrl } from "../api";
 import { useTextSizes } from "../textSize";
 import { TERMINAL_THEMES, useTheme } from "../theme";
-import { lastLines, useScreenSource } from "./jarvisScreen";
+import { FAILURE, lastLines, noteToJarvis, useScreenSource } from "./jarvisScreen";
 
 const JARVIS_LINES = 150; // the terminal lines Jarvis gets when he looks
 
@@ -35,6 +35,39 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
   const [manualKey, setManualKey] = useState(0);
   const onConnectedRef = useRef(onConnected);
   onConnectedRef.current = onConnected;
+
+  // Live notes for Jarvis (step 3): after output is drawn, the lines finished since the last look are read from the
+  // terminal's own buffer (no escape codes). A prompt line gives the command; error lines after it make one note per
+  // command, sent shortly after the first one so the whole error comes along.
+  const scan = useRef({ next: 0, command: "", noted: "", errors: [] as string[], timer: 0 });
+  const scanOutput = () => {
+    const term = termRef.current;
+    if (!term) return;
+    const buf = term.buffer.active, s = scan.current;
+    const send = () => {
+      window.clearTimeout(s.timer);
+      if (s.errors.length) noteToJarvis({ kind: "command", text: `In the terminal, \`${s.command}\` failed:\n${s.errors.join("\n")}` });
+      s.noted = s.command;
+      s.errors = [];
+      s.timer = 0;
+    };
+    const done = buf.baseY + buf.cursorY; // lines before the cursor's are finished
+    if (s.next > done) s.next = done; // the screen was cleared
+    for (; s.next < done; s.next++) {
+      const line = buf.getLine(s.next)?.translateToString(true) ?? "";
+      const prompt = /^\S+@\S+:.*?[$#] (.+)$/.exec(line);
+      if (prompt) { // a new command: the last one's note goes now, if it was waiting
+        if (s.timer) send();
+        s.command = prompt[1].trim();
+        s.noted = "";
+        continue;
+      }
+      if (s.command && !s.noted && FAILURE.test(line)) {
+        if (s.errors.length < 6) s.errors.push(line.trim());
+        if (!s.timer) s.timer = window.setTimeout(send, 700);
+      }
+    }
+  };
 
   // What Jarvis sees of this terminal when he looks: its last lines as shown on screen (wrapped lines joined), and
   // whether it is the one they are looking at (a hidden tab has no size).
@@ -162,7 +195,7 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
       };
       ws.onmessage = (ev) => {
         if (ev.data instanceof ArrayBuffer) {
-          term.write(new Uint8Array(ev.data));
+          term.write(new Uint8Array(ev.data), scanOutput);
           return;
         }
         const msg = JSON.parse(ev.data);
@@ -170,6 +203,7 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
           // Every connection is a brand new shell. Clear what the previous one left on screen,
           // otherwise its last prompt stays there and the new prompt lands next to it.
           term.reset();
+          scan.current.next = 0;
           setState("connected");
           retried = false;
           onConnectedRef.current();

@@ -43,6 +43,7 @@ class Script:
         self.tool_outputs: list[tuple[str, str]] = []
         self.user_texts: list[str] = []
         self.deleted: list[str] = []
+        self.notes: list[str] = []  # quiet notes added to the conversation (things that happened on the page)
         self.instruction_updates: list[str] = []
 
 
@@ -139,6 +140,9 @@ class FakeBrain:
         status = "cancelled" if rid in self.cancelled else "completed"
         output = [{"type": "function_call", "name": n, "call_id": f"call_{n}"} for n in calls]
         await self.q.put({"type": "response.done", "response": {"id": rid, "status": status, "usage": USAGE, "output": output}})
+
+    async def say_note(self, text):
+        SCRIPT.notes.append(text)
 
     async def delete_item(self, item_id):
         SCRIPT.deleted.append(item_id)
@@ -765,6 +769,73 @@ def test_he_looks_up_what_they_did_and_answers_from_it(api):
     assert c1 == "call_get_activity" and out1.startswith("Nothing recorded on LabBox in the last 7 days")
     assert c2 == "call_get_lab_history" and out2 == "They have not started a lab yet."
     assert got[-1]["text"].startswith("Nothing yet this week.")
+
+
+def _note(ws, kind, text, failing=None):
+    ws.send_json({"type": "note", "kind": kind, "text": text, **({"failing": failing} if failing is not None else {})})
+
+
+def _settle(ws):
+    ws.send_json({"type": "ping"})
+    return read(ws, lambda e: e["type"] == "pong")
+
+
+def test_live_notes_reach_him_quietly_and_without_secrets(api, monkeypatch):
+    monkeypatch.setattr(live, "NOTE_GAP", 0.0)
+    h, uid = signup(api)
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        _note(ws, "command", "In the terminal, `export OPENAI_API_KEY=sk-abcdefghijklmnopqrstuv && python app.py` failed: NameError: name 'prnt' is not defined")
+        _note(ws, "chapter", "They opened Python from zero, chapter 3 of 19: \"Loops\".")
+        _note(ws, "gossip", "not a kind of note")
+        got = _settle(ws)
+    assert len(SCRIPT.notes) == 2 and SCRIPT.notes[0].startswith("[LabBox, ")
+    assert "NameError" in SCRIPT.notes[0] and "sk-abcdefghijklmnopqrstuv" not in SCRIPT.notes[0] and "[hidden]" in SCRIPT.notes[0]
+    assert "chapter 3 of 19" in SCRIPT.notes[1]
+    assert SCRIPT.prompts == [] and not any(isinstance(e, dict) and e["type"] == "turn_start" for e in got)  # quiet
+
+
+def test_after_a_second_failed_check_on_a_task_he_offers_help_once(api, monkeypatch):
+    monkeypatch.setattr(live, "NOTE_GAP", 0.0)
+    h, uid = signup(api)
+    SCRIPT.replies = ["That one again. Want a hint?"]
+    fail = 'They pressed Check in Python from zero, chapter 2: 0 of 1 tasks passing. "loop.py: count to three" failed: Expected 3 lines, got 2.'
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        _note(ws, "check", fail, ["count_to_three"])
+        _settle(ws)
+        assert SCRIPT.prompts == []  # once is just a try
+        _note(ws, "check", fail, ["count_to_three"])
+        got = read(ws, lambda e: e["type"] == "turn_end")
+        _note(ws, "check", fail, ["count_to_three"])  # a third time: he has offered already
+        _settle(ws)
+    assert len(SCRIPT.prompts) == 1 and 'failed again on the same task ("loop.py: count to three"' in SCRIPT.prompts[0]
+    assert " ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text") == "That one again. Want a hint?"
+    assert len(SCRIPT.notes) == 3
+
+
+def test_a_pass_in_between_starts_the_count_over_and_the_switches_are_respected(api, monkeypatch):
+    monkeypatch.setattr(live, "NOTE_GAP", 0.0)
+    h, uid = signup(api)
+    fail = 'They pressed Check: 0 of 1 tasks passing. "a.py: add" failed: wrong sum.'
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        _note(ws, "check", fail, ["add"])
+        _note(ws, "check", "They pressed Check: 1 of 1 tasks passing.", [])  # passed in between
+        _note(ws, "check", fail, ["add"])
+        _settle(ws)
+        assert SCRIPT.prompts == []
+        api.put("/api/jarvis/live/preferences", headers=h, json={"proactive": False})
+        _note(ws, "check", fail, ["add"])  # the second failure in a row, but they asked him not to speak first
+        _settle(ws)
+        assert SCRIPT.prompts == [] and len(SCRIPT.notes) == 4
+        api.put("/api/jarvis/live/preferences", headers=h, json={"screen": False})
+        _note(ws, "check", fail, ["add"])  # notes are part of what he sees of their page: off means off
+        _settle(ws)
+    assert len(SCRIPT.notes) == 4
 
 
 def test_his_tools_are_answered_by_labbox_and_he_then_replies(api):
