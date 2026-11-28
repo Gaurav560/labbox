@@ -272,6 +272,14 @@ function Live() {
         // If they have clicked anywhere on the page already, sound and the microphone may start now.
         const nav = navigator as Navigator & { userActivation?: { hasBeenActive: boolean } };
         if (nav.userActivation?.hasBeenActive) ensureMic();
+        else {
+          // After a refresh there has been no click yet (owner, 29 November: "voice is silent now"). If the microphone
+          // was allowed before, Chrome lets it start now; his voice may still wait for a click (asked for beside the orb).
+          navigator.permissions?.query({ name: "microphone" as PermissionName })
+            .then((p) => { if (p.state === "granted") ensureMic(); })
+            .catch(() => {});
+          setNeedTap(true);
+        }
         break;
       }
       case "state":
@@ -521,7 +529,8 @@ function Live() {
       if (ws.current?.readyState === WebSocket.OPEN && !a.micOpen) ensureMic();
     };
     document.addEventListener("pointerdown", first, true);
-    return () => document.removeEventListener("pointerdown", first, true);
+    document.addEventListener("keydown", first, true); // a key counts as the click browsers ask for
+    return () => { document.removeEventListener("pointerdown", first, true); document.removeEventListener("keydown", first, true); };
   }, [ensureMic]);
 
   // Leaving the app (sign out, closing the tab) ends the conversation.
@@ -722,6 +731,11 @@ function Live() {
             </>
           )}
         </section>
+      )}
+      {!open && needTap && live && !bubble && ( /* sound needs one click after a refresh: say so, never silence */
+        <button type="button" className="jl-bubble" onClick={() => { audio.current?.resume().then((ok) => ok && setNeedTap(false)); ensureMic(); }}>
+          Click anywhere to hear Jarvis
+        </button>
       )}
       {!open && bubble && (
         <button type="button" className="jl-bubble" aria-live="polite" onClick={() => { setOpen(true); setBubble(""); }}>{bubble}</button>
