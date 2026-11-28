@@ -2,6 +2,8 @@
 
 ## 28 November, late: Jarvis listens and thinks with OpenAI Realtime, speaks with Fish Audio
 
+- Speaking speed 1.1 to compare with 1.2 (owner: "set the speed 1.1, I need to check"); the best version so far is
+  tagged `jarvis-best-2026-11-28` at 1.2.
 - One OpenAI Realtime connection per conversation hears the learner, decides turns (semantic), answers in text;
   Fish Audio speaks each sentence. Continuous microphone, instant barge-in, echo cancellation on speakers (his voice
   through a local WebRTC loop), an echo guard, his read-only tools, automatic reconnection. 341 fast backend tests.
