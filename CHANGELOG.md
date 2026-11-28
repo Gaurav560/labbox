@@ -2,6 +2,8 @@
 
 ## 29 November: Jarvis notices what happens in LabBox
 
+- No more faint machine sound in a quiet room: the speaker's keep-awake sound plays only around his speech, as a
+  soft low rumble (silence otherwise, measured).
 - He never asks a learner to paste, upload or send anything (it is a voice conversation): he looks it up himself.
 - He notices sooner that they have finished speaking (turn detection "high": about 0.8 s instead of 1.6 to 2.1 s;
   short answers no longer merged in a noisy room), measured on test speech in three conditions.
