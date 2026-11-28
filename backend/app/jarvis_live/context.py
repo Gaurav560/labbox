@@ -99,7 +99,11 @@ def build(session: Session, user: User, *, lab_id: str | None = None, chapter_id
     period = greeting_period(local)
     who = address or (_first_name(name).capitalize() if name and name == name.lower() else _first_name(name)) or None
 
-    lines = [f"Address them as: {who}." if who else "You do not know their name: use no name.",
+    if address:  # what they chose in his settings ("Call me"): honoured in every reply (owner, 28 November: "call me sir")
+        first = f"They asked to be addressed as \"{address}\": use it in every reply, naturally (\"Certainly, {address}.\")."
+    else:
+        first = f"Address them as: {who}." if who else "You do not know their name: use no name."
+    lines = [first,
              f"Their time now: {local:%A %d %B %Y, %H:%M} {zone.key} (greeting period: {period})."]
     last = _last_activity(session, user.id)
     if last:
