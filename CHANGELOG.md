@@ -1,5 +1,14 @@
 # Changelog
 
+## 28 November, night: Jarvis live on Fish Audio, step 6 (the browser side)
+
+- One Jarvis for the whole app (`JarvisLive.tsx`), voice detection and a playback queue that an interruption silences
+  at once, the specification's states and controls, usage, history and memory views; the realtime Jarvis stands down
+  (`JARVIS_ENGINE=fish`).
+- Real calls through Chrome's fake microphone on both designs: greeting, recognition, streamed Fish Audio speech,
+  interruption, memory. A race that could lose an interrupted reply's record is fixed and covered by a test.
+- 334 fast backend tests; the Jarvis tests also on Postgres and Redis.
+
 ## 28 November, night: Jarvis switches back to the Fish Audio specification (`specs/jarvis.md`)
 
 - The owner's call: the OpenAI Realtime work stays in the code (and `specs/jarvis-realtime.md` stays) but Jarvis is

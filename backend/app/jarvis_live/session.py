@@ -462,8 +462,8 @@ class LiveSession:
         except TtsError as e:
             await self.event("error", code="voice_unavailable", message=str(e), retry=True)
         finally:
-            if voice:
-                await voice.close()
+            # Recorded first, before any await: an interruption can cancel this task again while it closes, and the
+            # turn (its words, its seconds against the daily limit, its cost) must never be lost.
             if pump and not pump.done():
                 pump.cancel()
             # What was actually said: an interrupted reply keeps only the sentences already handed to the voice.
@@ -472,6 +472,11 @@ class LiveSession:
                 self.history.append(("jarvis", text))
             self._record("jarvis", text, turn_id=turn.turn_id, audio_seconds=usage.pcm_seconds(turn.pcm_bytes),
                          llm=turn.llm, tts_bytes=voice.bytes_sent if voice else 0, interrupted=turn.interrupted)
+            if voice:
+                try:
+                    await voice.close()
+                except asyncio.CancelledError:
+                    pass
             if self.current is turn:
                 self.current = None
                 await self.event("turn_end", turn=turn.number)
