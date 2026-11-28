@@ -76,7 +76,8 @@ def page(voices: list[str], text: dict, rows: list) -> str:
                 continue
             cells = "".join(f'<td><audio controls preload="none" src="fx/{v}-{sid}-{n}.wav"></audio></td>' for n in CHAINS)
             body.append(f'<tr data-s="{sid}"><th>{v}<br><small>{sid}. {html.escape(text[sid][0])}</small></th>{cells}</tr>')
-    opts = "".join(f'<option value="{s}">{s}. {html.escape(text[s][0])}</option>' for s in SCRIPTS if s in text)
+    opts = "".join(f'<option value="{s}"{" selected" if s == "J" else ""}>{s}. {html.escape(text[s][0])}</option>'
+                   for s in SCRIPTS if s in text)
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jarvis voice processing</title>
 <style>:root{{--bg:#101114;--panel:#1a1c21;--line:#2a2d34;--text:#e9e9ec;--dim:#9a9ca5}}
@@ -87,9 +88,10 @@ th small{{color:var(--dim);font-weight:400}}audio{{width:100%;min-width:150px;he
 <main><h1>Jarvis voice: processing</h1>
 <p>The same OpenAI clips, mixed the way a film mixes a voice. Left to right, each step adds one thing. Headphones
 help. Which voice and which column comes closest?</p>
-<p>Line <select id="s"><option value="">all</option>{opts}</select></p>
+<p>Line <select id="s"><option value="">all lines</option>{opts}</select></p>
 <div class="wrap"><table><tr><th>voice, line</th>{head}</tr>{"".join(body)}</table></div></main>
-<script>document.getElementById("s").onchange=e=>document.querySelectorAll("tr[data-s]").forEach(r=>r.hidden=e.target.value&&r.dataset.s!==e.target.value);
+<script>const pick=v=>document.querySelectorAll("tr[data-s]").forEach(r=>r.hidden=!!v&&r.dataset.s!==v);
+const sel=document.getElementById("s");sel.onchange=e=>pick(e.target.value);pick(sel.value);
 document.addEventListener("play",e=>document.querySelectorAll("audio").forEach(a=>{{if(a!==e.target)a.pause()}}),true);</script></html>"""
 
 

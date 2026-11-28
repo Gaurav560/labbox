@@ -200,6 +200,7 @@ words a second (about 2.3 to 2.7 is calm conversation).</p>
 <div class="bar">
  <label>Round <select id="round"></select></label>
  <label>Instructions <select id="variant"></select></label>
+ <label>Line <select id="line"></select></label>
  <button id="blind">Blind mode</button>
  <button id="copy">Copy my results</button>
 </div>
@@ -215,7 +216,10 @@ let scores = {}; try { scores = JSON.parse(localStorage.getItem(KEY) || "{}"); }
 let blind = true;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(scores)); } catch (e) {} };
 const rounds = [...new Set(D.clips.map(c => c.round))];
-const roundSel = document.getElementById("round"), varSel = document.getElementById("variant");
+const roundSel = document.getElementById("round"), varSel = document.getElementById("variant"), lineSel = document.getElementById("line");
+const lines = [...new Set(D.clips.map(c => c.script))].sort();
+lineSel.innerHTML = `<option value="all">all lines</option>` + lines.map(l => `<option value="${l}" ${l === "J" ? "selected" : ""}>${l}. ${D.scripts[l]}</option>`).join("");
+lineSel.onchange = () => render();
 roundSel.innerHTML = rounds.map(r => `<option>${r}</option>`).join("");
 function variants() { return [...new Set(D.clips.filter(c => c.round === roundSel.value).map(c => c.variant))]; }
 function fillVariants() { varSel.innerHTML = ["all", ...variants()].map(v => `<option>${v}</option>`).join(""); }
@@ -226,7 +230,8 @@ function avg(list, f) { const xs = list.map(c => c.m && c.m[f]).filter(x => x !=
 function render() {
   const r = roundSel.value, vsel = varSel.value;
   const groups = {};
-  D.clips.filter(c => c.round === r && (vsel === "all" || c.variant === vsel)).forEach(c => {
+  const line = lineSel.value;
+  D.clips.filter(c => c.round === r && (vsel === "all" || c.variant === vsel) && (line === "all" || c.script === line)).forEach(c => {
     const k = c.voice + "|" + c.variant; (groups[k] = groups[k] || []).push(c); });
   const keys = Object.keys(groups).sort((a, b) => blind ? order[a.split("|")[0]] - order[b.split("|")[0]] : a.localeCompare(b));
   document.getElementById("list").innerHTML = keys.map(k => {
