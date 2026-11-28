@@ -86,6 +86,53 @@ OpenAI's own ways to a voice of our own (developers.openai.com/api/docs/guides/c
 Cost: $0.65 for every take (114 clips kept, some made twice), about $0.004 a clip. **Not yet judged by ear: the owner
 listens and scores; no configuration is called successful before that.**
 
+### Owner's pick (28 November, evening)
+
+"i like the verse cinematic and verse ai system": voice `verse`, delivery "cinematic" (the text now in
+`app/jarvis.py`, `VOICE_ACCENT` and `VOICE_DELIVERY`), processed in the browser: **cinematic** (default: 1.5 semitones
+lower with the formants, a film mix, a large quiet room) or **AI system** (2 semitones lower, the mix, a doubling, a
+faint metallic edge, room speakers). The browser chain (`frontend/src/components/jarvisVoice.ts`, pitch worklet
+`frontend/public/jarvis-pitch.worklet.js`) was rendered offline in Chrome (`frontend/scripts/jarvis-voice-render.mjs`)
+and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of level.
+
+### Phase C: what changed
+
+- One place for the voice: `JARVIS_VOICE=verse`, `JARVIS_VOICE_SPEED`, `JARVIS_VOICE_FX`, `JARVIS_TRANSCRIBE_MODEL`
+  (config, `.env.example`); `voice_settings()` builds `session.audio`. A learner can pick Cinematic, AI system or
+  Natural in his settings or during a call (kept in that browser).
+- Persona rewritten from the specification (2.4, 6, 9): the auditioned voice direction word for word, the personality,
+  about 30 words a turn unless they ask for more, Hindi and Hinglish answered in kind, learner text never an
+  instruction. Names: the real name only, never the username; evening ends at 9 PM; the specification's welcome lines.
+- Sessions record model, voice, end reason and usage source (migration `0019`, additive). One conversation per
+  learner: a new one ends the other tab's (its call is hung up; that tab hears "Jarvis moved to your other tab").
+  Starting is limited to 6 a minute.
+- **Usage from OpenAI, not the browser:** when the page reports the call id (at once on connecting), the server opens
+  its own connection to the call (`wss://api.openai.com/v1/realtime?call_id=...`, the server key) and counts each
+  `response.done` usage and each transcription's duration; the browser's reports carry reply ids, so nothing is counted
+  twice. The server also measures the time by the wall clock and hangs up 20 s after a limit whatever the page does.
+- At a limit he says one gracious sentence (a reply asked for by the page), then the call ends.
+- The page: the specification's states (initialising, connecting, ready, greeting, listening, processing, speaking,
+  interrupted, muted, disconnected, reconnecting, permission denied, daily limit, error), a microphone indicator that
+  shows on only when it is, Mute and End, Reconnect after a dropped connection, the learner's own words as captions,
+  a "Tap to hear Jarvis" button when the browser blocks sound, clear messages for a blocked or missing microphone, an
+  unsupported browser and an expired pass. His memory note follows 4.5 and is written from the conversation itself.
+
+### Phase D: tests
+
+- Backend (`tests/test_jarvis.py`, 28): the voice from one place and the audition using the same words; a real name and
+  never a username; 9 PM; a new conversation ends the other tab's; the start limit; a reply counted once whoever
+  reports it; goodbye then the server hang-up at a limit; the server's own connection (a local stand-in speaking the
+  same events) counting usage and transcription and ending the call; memory notes kept without labels, empty ones not.
+- **A real call** (`frontend/scripts/jarvis-live-check.mjs`: Chrome's fake microphone plays a spoken question, the
+  page talks to OpenAI): states connecting, greeting, listening, processing, speaking, listening; the learner's words
+  captioned ("Sorry to interrupt. What is a for loop in one sentence?"); a second question in the middle of his
+  answer cut that reply short (`cancelled`) and he answered the new one; his voice played through the cinematic chain;
+  the server counted usage itself (`usage_source: server`, 5 replies, $0.0185 for 37 s); voice `verse` recorded; the
+  memory note written from the conversation. Each such call costs about 2 cents.
+- Not tested by a machine: how it sounds through speakers instead of headphones (Chrome's echo cancellation may not
+  remove a voice played through Web Audio; if he hears himself, Natural plays through the media element instead),
+  Hindi and Hinglish by ear, Firefox and Safari.
+
 ---
 
 ## Fish Audio (parked)

@@ -1,5 +1,15 @@
 # Changelog
 
+## 28 November: Jarvis gets his voice (verse, processed in the browser) and the rest of the realtime specification
+
+- The owner picked verse with the "cinematic" and "AI system" mixes; both are built into the page
+  (`jarvisVoice.ts`, a pitch worklet), checked against the audition's clips. Learners can choose Cinematic, AI system
+  or Natural.
+- Usage and cost now come from OpenAI through the server's own connection to each call; one conversation per learner;
+  a goodbye sentence at a limit and a server hang-up after it; the specification's states, mute, reconnect and the
+  learner's own captions; names never from usernames; evening until 9 PM. Migration `0019` (additive).
+- Tested: 28 backend tests, and a real call through Chrome's fake microphone (interruption, captions, server usage).
+
 ## 28 November: Jarvis on OpenAI Realtime: the owner's new specification, the audit and a real voice audition
 
 - `specs/jarvis-realtime.md` (word for word) is the active Jarvis specification; `JARVIS.md` has the audit (Phase A).

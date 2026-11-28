@@ -305,6 +305,11 @@ class JarvisSession(SQLModel, table=True):
     text_out_tokens: int = 0
     cost_usd: float = 0.0
     call_id: str | None = None
+    model: str | None = None  # the realtime model and voice this conversation used (specs/jarvis-realtime.md, 11.1)
+    voice: str | None = None
+    end_reason: str | None = None  # "ended" (by the learner), "limit", "budget", "replaced" (another tab), "error", ...
+    usage_source: str = Field(default="browser", sa_column_kwargs={"server_default": "browser"})  # "server" once LabBox watches the call
+    response_ids: str = Field(default="", sa_column_kwargs={"server_default": ""})  # replies already counted, comma-separated
     # What Jarvis keeps from this conversation for the next ones (step 3, Pro): two or three sentences he writes
     # himself at the end. None when the conversation ended before he could.
     summary: str | None = None

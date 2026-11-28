@@ -114,7 +114,15 @@ class Settings(BaseSettings):
     JARVIS_ENABLED: bool = True
     JARVIS_PROVIDER: str = "openai"
     JARVIS_MODEL: str = "gpt-realtime-2.1-mini"
-    JARVIS_VOICE: str = "cedar"
+    # His voice, in one place (owner, 28 November, after the audition in tools/jarvis_voices.py: "verse cinematic and
+    # verse ai system"). JARVIS_VOICE_FX is the browser's processing of that voice (frontend jarvisVoice.ts):
+    # "cinematic", "ai-system" or "off"; a learner may pick another in his settings. Speed: 0.25 to 1.5, 1 is normal.
+    JARVIS_VOICE: str = "verse"
+    JARVIS_VOICE_SPEED: float = 1.0
+    JARVIS_VOICE_FX: str = "cinematic"
+    # What the learner says is transcribed for captions ($0.0045 a minute); "" turns it off.
+    JARVIS_TRANSCRIBE_MODEL: str = "gpt-transcribe"
+    JARVIS_PRICE_TRANSCRIBE_MINUTE: float = 0.0045
     JARVIS_DAILY_BUDGET_USD: float = 1.50
     JARVIS_MONTHLY_BUDGET_USD: float = 40.0
     JARVIS_PRO_DAILY_MINUTES: int = 20

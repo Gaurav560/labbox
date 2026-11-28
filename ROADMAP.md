@@ -368,9 +368,11 @@ changeable in Admin, Jarvis. Pro is set by hand in Admin, Learners, until paymen
   (`user.jarvis_note_seen`). Pro learners can make him forget his notes (`DELETE /api/jarvis/memory`).
 - [ ] **Jarvis on OpenAI Realtime, refined (owner, 28 November, evening; the active specification is
   `specs/jarvis-realtime.md`, record in `JARVIS.md`).** Phase A (audit) done; Phase B (voice): the repeatable
-  audition is built and run (10 voices, Tests A to F, 4 instruction variants on ash, echo, cedar; $0.65); waiting for
-  the owner to listen and pick. Then Phase C (context fixes, server-side usage, states, mute, reconnect, graceful limit)
-  and Phase D (tests).
+  audition is built and run; the owner picked verse with the "cinematic" and "AI system" processing (28 November).
+  Phase C done (voice in one place, browser processing, persona, names, 9 PM, one conversation per learner, usage
+  counted by the server's own connection to the call, graceful limit, the specification's states, mute, reconnect,
+  learner captions) and Phase D (backend tests and a real call through Chrome's fake microphone). Left: the owner
+  listens on :5174; speakers instead of headphones; Hindi by ear; Firefox and Safari.
 - [ ] **Jarvis live with Fish Audio: parked (owner, 28 November, evening).** Built to step 5 and reverted; the owner
   improves the OpenAI realtime voice first. Specification `specs/jarvis.md`, plan and the commits to restore in
   `JARVIS.md`. Built only if the realtime voice does not work out.

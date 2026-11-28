@@ -1,7 +1,9 @@
 """Jarvis, the learner's realtime voice assistant (owner, 28 November). The fake provider is on (conftest): no test
 ever calls OpenAI. Budgets and trial counts are site-wide, so a fixture lifts them for this module and puts the site's
 settings back afterwards."""
+import json
 import random
+from datetime import timedelta
 from collections.abc import Iterator
 
 import pytest
@@ -124,7 +126,8 @@ def test_jarvis_knows_the_learner_and_where_they_are(api):
                        duration_ms=10, results_json='[{"task": "print_hello", "passed": false, "message": "x"}]'))
         s.commit()
         text = jarvis.instructions(s, user, LAB, "first-program", 0)
-    assert "You are Jarvis" in text and user.username in text
+    # The username is an internal id, never a name to say (specs/jarvis-realtime.md, 4.1).
+    assert "You are Jarvis" in text and user.username not in text and "Their name is not known" in text
     assert "Python from zero" in text or "python" in text.lower()
     assert "step 1" in text and "Right now they are in the lab" in text
 
@@ -282,7 +285,10 @@ def test_the_goal_reads_as_its_title(api):
         p.goal = "backend-job"
         s.add(p)
         s.commit()
-    assert "Get a backend job" in api.get("/api/jarvis/welcome", headers=h).json()["line"]
+    w = api.get("/api/jarvis/welcome", headers=h).json()
+    assert w["line"] == "Welcome to LabBox. Shall I help you choose your first lab?"  # the specification's line (7.2)
+    with Session(engine) as s:  # the goal reaches Jarvis as its title, not its id
+        assert "Their goal, from sign-up: Get a backend job." in jarvis.instructions(s, s.get(User, uid), None, None, None)
 
 
 def test_jarvis_remembers_earlier_conversations_for_pro_only(api):
@@ -380,3 +386,163 @@ def test_a_learner_can_make_jarvis_forget(api):
     with Session(engine) as s:
         assert "Struggled with loops" not in jarvis.instructions(s, s.get(User, uid), LAB, "first-program", 0)
         assert len(s.exec(select(JarvisSession).where(JarvisSession.user_id == uid)).all()) == 2  # the record of time and cost stays
+
+
+# ---------- specs/jarvis-realtime.md: voice, names, time, sessions, usage ----------
+
+def test_the_voice_comes_from_one_place_and_the_audition_uses_the_same_words():
+    s = jarvis.get_settings()
+    audio = jarvis.voice_settings()
+    assert audio["output"]["voice"] == s.JARVIS_VOICE == "verse"
+    assert audio["input"]["turn_detection"]["type"] == "semantic_vad"
+    assert audio["input"]["transcription"] == {"model": s.JARVIS_TRANSCRIBE_MODEL}
+    assert jarvis.VOICE_DIRECTION in jarvis.PERSONA
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("jv", Path(__file__).resolve().parents[2] / "tools" / "jarvis_voices.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    assert tool.DELIVERY["cinematic"] == jarvis.VOICE_DIRECTION  # what the owner auditioned is what learners hear
+
+
+def test_a_real_name_is_used_and_a_username_never(api):
+    from app import engagement
+
+    h, uid = signup(api, plan="pro")
+    with Session(engine) as s:
+        p = engagement.get_profile(s, uid)
+        p.display_name = "Meera Joshi"
+        s.add(p)
+        s.commit()
+        text = jarvis.instructions(s, s.get(User, uid), None, None, None)
+    assert "Learner's name: Meera Joshi (address them as Meera)." in text
+    assert api.get("/api/jarvis/welcome", headers=h).json()["line"].startswith("Welcome to LabBox, Meera.")
+
+
+def test_the_evening_ends_at_nine():
+    from app.models import UserProfile
+
+    p = UserProfile(user_id=1, timezone="Asia/Kolkata")
+    at = lambda h: jarvis.datetime(2026, 11, 28, h, 30) - timedelta(hours=5, minutes=30)  # noqa: E731
+    assert "(morning" in jarvis._local_time(p, at(5)) and "(afternoon" in jarvis._local_time(p, at(12))
+    assert "(evening" in jarvis._local_time(p, at(20)) and "(night" in jarvis._local_time(p, at(21))
+    assert "(night" in jarvis._local_time(p, at(4))
+
+
+def test_a_new_conversation_ends_the_one_in_another_tab(api):
+    h, uid = signup(api, plan="pro")
+    first = start(api, h).json()["session_id"]
+    api.post(f"/api/jarvis/session/{first}/heartbeat", json={"seconds": 2}, headers=h)
+    second = start(api, h).json()["session_id"]
+    out = api.post(f"/api/jarvis/session/{first}/heartbeat", json={"seconds": 4}, headers=h).json()
+    assert out["stop"] and out["kind"] == "replaced" and "other tab" in out["reason"]
+    assert not api.post(f"/api/jarvis/session/{second}/heartbeat", json={"seconds": 1}, headers=h).json()["stop"]
+    with Session(engine) as s:
+        js = s.get(JarvisSession, first)
+        assert js.ended_at is not None and js.end_reason == "replaced"
+        new = s.get(JarvisSession, second)
+        assert new.model == jarvis.get_settings().JARVIS_MODEL and new.voice == "verse"
+
+
+def test_starting_is_rate_limited(api):
+    h, uid = signup(api, plan="pro")
+    codes = [start(api, h).status_code for _ in range(jarvis.STARTS_PER_MINUTE + 1)]
+    assert codes[-1] == 429 and set(codes[:-1]) == {200}
+
+
+def test_a_reply_is_counted_once_whoever_reports_it(api):
+    h, uid = signup(api, plan="pro")
+    sid = start(api, h).json()["session_id"]
+    usage = {"input_token_details": {"audio_tokens": 1000}, "output_token_details": {"audio_tokens": 500}}
+    one = (1000 * 10 + 500 * 20) / 1e6
+    with Session(engine) as s:  # LabBox's own connection saw the reply first
+        js = s.get(JarvisSession, sid)
+        assert jarvis.count_usage(js, "resp_1", usage)
+        js.usage_source = "server"
+        s.add(js)
+        s.commit()
+    out = api.post(f"/api/jarvis/session/{sid}/heartbeat", headers=h, json={"seconds": 2, "usage": [
+        {"response_id": "resp_1", "usage": usage}, {"response_id": "resp_2", "usage": usage}]}).json()
+    assert abs(out["cost_usd"] - round(2 * one, 4)) < 1e-6  # resp_1 once, resp_2 once
+    out = api.post(f"/api/jarvis/session/{sid}/heartbeat", headers=h, json={"seconds": 3, "usage": [
+        {"response_id": "resp_2", "usage": usage}]}).json()
+    assert abs(out["cost_usd"] - round(2 * one, 4)) < 1e-6
+
+
+def test_at_the_limit_he_says_goodbye_then_the_server_ends_the_call(api, monkeypatch):
+    calls = []
+
+    async def fake_hangup(call_id):
+        calls.append(call_id)
+
+    monkeypatch.setattr(jarvis, "hangup", fake_hangup)
+    h, uid = signup(api, plan="pro")
+    sid = start(api, h).json()["session_id"]
+    with Session(engine) as s:
+        js = s.get(JarvisSession, sid)
+        js.max_seconds = 1
+        s.add(js)
+        s.commit()
+    out = api.post(f"/api/jarvis/session/{sid}/heartbeat", json={"seconds": 2, "call_id": "rtc_test"}, headers=h).json()
+    assert out["stop"] and out["kind"] == "limit" and calls == []  # first: time for his goodbye sentence
+    monkeypatch.setattr(jarvis, "GOODBYE_SECONDS", -1)
+    api.post(f"/api/jarvis/session/{sid}/heartbeat", json={"seconds": 3}, headers=h)
+    assert calls == ["rtc_test"]  # then the server ends it, whatever the page does
+    api.post(f"/api/jarvis/session/{sid}/heartbeat", json={"seconds": 3, "ended": True, "end_reason": "limit"}, headers=h)
+    with Session(engine) as s:
+        assert s.get(JarvisSession, sid).end_reason == "limit"
+
+
+def test_the_server_watches_the_call_and_counts_usage_from_openai(api, monkeypatch):
+    """LabBox's own connection to the call (a local stand-in for OpenAI's sideband): usage arrives from the server's
+    side, the limit is enforced there, and the call is hung up even if the page never reports."""
+    import asyncio
+
+    import websockets
+
+    calls = []
+
+    async def fake_hangup(call_id):
+        calls.append(call_id)
+
+    monkeypatch.setattr(jarvis, "hangup", fake_hangup)
+    monkeypatch.setattr(jarvis, "GOODBYE_SECONDS", 0)
+    h, uid = signup(api, plan="pro")
+    sid = start(api, h).json()["session_id"]
+    usage = {"input_token_details": {"audio_tokens": 2000}, "output_token_details": {"audio_tokens": 1000}}
+
+    async def openai(ws):
+        await ws.send(json.dumps({"type": "response.done", "response": {"id": "resp_a", "usage": usage}}))
+        await ws.send(json.dumps({"type": "conversation.item.input_audio_transcription.completed", "item_id": "item_1",
+                                  "usage": {"type": "duration", "seconds": 60}}))
+        await asyncio.sleep(0.3)
+        with Session(engine) as s:  # the conversation runs out of minutes
+            js = s.get(JarvisSession, sid)
+            js.max_seconds = 0
+            s.add(js)
+            s.commit()
+        await asyncio.sleep(8)
+
+    async def run():
+        server = await websockets.serve(openai, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        await jarvis.watch_call(sid, "rtc_watch", url=f"ws://127.0.0.1:{port}/?call_id={{call_id}}")
+        server.close()
+
+    asyncio.run(run())
+    with Session(engine) as s:
+        js = s.get(JarvisSession, sid)
+        expected = (2000 * 10 + 1000 * 20) / 1e6 + 1 * jarvis.get_settings().JARVIS_PRICE_TRANSCRIBE_MINUTE
+        assert js.usage_source == "server" and abs(js.cost_usd - expected) < 1e-9
+        assert js.ended_at is not None and js.end_reason == "limit" and calls == ["rtc_watch"]
+
+
+def test_his_memory_note_is_kept_without_labels_and_an_empty_one_is_not(api):
+    h, uid = signup(api, plan="pro")
+    sid = start(api, h).json()["session_id"]
+    api.post(f"/api/jarvis/session/{sid}/heartbeat", headers=h, json={"seconds": 2, "ended": True, "summary": "Note for memory: Worked on loops."})
+    other = start(api, h).json()["session_id"]
+    api.post(f"/api/jarvis/session/{other}/heartbeat", headers=h, json={"seconds": 2, "ended": True, "summary": "Nothing to note."})
+    with Session(engine) as s:
+        assert s.get(JarvisSession, sid).summary == "Worked on loops."
+        assert s.get(JarvisSession, other).summary is None

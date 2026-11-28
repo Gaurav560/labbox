@@ -352,13 +352,13 @@ export const library = {
 };
 
 // ---------- Jarvis, the learner's realtime voice assistant (owner, 28 November) ----------
-export interface JarvisStatus { enabled: boolean; plan: "free" | "pro"; kind: "pro" | "trial" | "locked"; reason: string; seconds_left: number; trial_used: boolean; mode: JarvisMode; note_seen: boolean; memories: number }
+export interface JarvisStatus { enabled: boolean; plan: "free" | "pro"; kind: "pro" | "trial" | "locked"; reason: string; seconds_left: number; trial_used: boolean; mode: JarvisMode; note_seen: boolean; memories: number; voice_fx: string }
 export type JarvisMode = "tap" | "first" | "off";
 export interface JarvisCheer { show: boolean; kind: "" | "lab" | "chapter" | "first"; key: string; line: string; link_url: string | null; link_label: string; detail: string }
 export interface JarvisSession { session_id: number; client_secret: string; expires_at: number; model: string; kind: "pro" | "trial"; max_seconds: number }
 export interface JarvisNudge { nudge: boolean; reason: "" | "fails" | "hints" | "idle"; task_id: string | null; line: string; detail: string }
 export interface JarvisWelcome { show: boolean; kind: "" | "new" | "back"; line: string; continue_url: string | null; continue_label: string; detail: string }
-export interface JarvisBeat { stop: boolean; reason: string; seconds_left: number; cost_usd: number }
+export interface JarvisBeat { stop: boolean; reason: string; kind: "" | "limit" | "budget" | "replaced"; seconds_left: number; cost_usd: number }
 export interface JarvisAdmin {
   today_usd: number; month_usd: number; today_sessions: number; today_minutes: number; trials_today: number; pro_learners: number;
   cost_per_minute_usd: number | null; settings: Record<string, number>;
@@ -375,7 +375,7 @@ export const jarvisApi = {
     request<JarvisCheer>("GET", `/api/jarvis/cheer?lab_id=${encodeURIComponent(labId)}&chapter_id=${encodeURIComponent(chapterId)}`),
   settings: (s: { mode?: JarvisMode; note_seen?: boolean }) => request<JarvisStatus>("PUT", "/api/jarvis/settings", s),
   forget: () => request<{ forgotten: number }>("DELETE", "/api/jarvis/memory"),
-  heartbeat: (id: number, body: { seconds: number; usage: unknown[]; call_id?: string | null; ended?: boolean; summary?: string | null }) =>
+  heartbeat: (id: number, body: { seconds: number; usage: unknown[]; call_id?: string | null; ended?: boolean; end_reason?: string; summary?: string | null }) =>
     request<JarvisBeat>("POST", `/api/jarvis/session/${id}/heartbeat`, body),
   tool: (id: number, name: string, step?: number) =>
     request<{ output: string }>("POST", `/api/jarvis/session/${id}/tool`, { name, step: step ?? null }),

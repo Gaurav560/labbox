@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, jarvisApi, type JarvisCheer, type JarvisMode, type JarvisNudge, type JarvisStatus, type JarvisWelcome } from "../api";
+import { VOICE_FX, VoicePlayer, type VoiceFx } from "./jarvisVoice";
 
 /*
  * Jarvis, the learner's realtime voice assistant (owner, 28 November). The browser talks straight to OpenAI's realtime
@@ -11,8 +12,28 @@ import { ApiError, jarvisApi, type JarvisCheer, type JarvisMode, type JarvisNudg
  * Pro learners talk; a free learner gets one short trial, then the lock that points to Pro.
  */
 
-type Phase = "idle" | "connecting" | "live" | "ending" | "ended";
+type Phase = "idle" | "connecting" | "live" | "ending" | "ended" | "lost";
 type Mood = "listening" | "thinking" | "speaking";
+type Failure = "" | "permission" | "unsupported" | "limit" | "error";
+/* The states the learner can see (specs/jarvis-realtime.md, 14). The microphone never looks on when it is off. */
+type JState = "initialising" | "connecting" | "ready" | "greeting" | "listening" | "processing" | "speaking" | "interrupted"
+  | "muted" | "disconnected" | "reconnecting" | "permission" | "limit" | "error";
+const STATE_LABEL: Record<JState, string> = {
+  initialising: "Getting ready", connecting: "Connecting", ready: "Ready", greeting: "Greeting you", listening: "Listening",
+  processing: "Thinking", speaking: "Speaking", interrupted: "Go ahead", muted: "Muted", disconnected: "Disconnected",
+  reconnecting: "Reconnecting", permission: "Microphone blocked", limit: "Daily limit reached", error: "Something went wrong",
+};
+const VOICE_KEY = "labbox.jarvis.voice"; // the learner's own pick of his voice processing (this browser)
+const GOODBYE_WAIT_MS = 10_000; // at a limit: time for his one-sentence goodbye before the page ends the call
+const GOODBYE_PROMPT = "Your time in this conversation is up. In one short, gracious sentence, tell them so (that today's voice "
+  + "time is used up, or that the session must end now) and that you will be glad to continue next time. Nothing else.";
+
+function storedFx(): VoiceFx | null {
+  try {
+    const v = localStorage.getItem(VOICE_KEY);
+    return VOICE_FX.some((f) => f.id === v) ? (v as VoiceFx) : null;
+  } catch { return null; }
+}
 
 const CALLS_URL = "https://api.openai.com/v1/realtime/calls";
 const BEAT_MS = 15_000;
@@ -42,9 +63,10 @@ function markOffered(taskId: string): void {
 
 const WELCOMED_KEY = "labbox.jarvis.welcomed"; // once per browser session (step 3)
 const MEMORY_WAIT_MS = 8_000; // how long the end of a Pro conversation waits for Jarvis's note to himself
-const MEMORY_PROMPT = "The conversation is ending. Write two or three plain sentences for your own memory of this learner: "
-  + "what they worked on, where they struggled or what they understood, and anything they told you about themselves or their "
-  + "goals that would help next time. Facts only, no greeting, no advice to them.";
+const MEMORY_PROMPT = "The conversation is ending. Write a short note for your own memory of this learner, at most four plain "
+  + "sentences: what they were working on, what they understood, what they struggled with, any question left open, and the "
+  + "next learning step you suggest. Facts about their learning only: nothing private (health, family, money, contact "
+  + "details) and no greeting or advice to them. If nothing useful happened, write only: Nothing to note.";
 
 const CHEERED_KEY = "labbox.jarvis.cheered"; // celebrations already shown (each once)
 const SETTINGS_EVENT = "labbox:jarvis-settings"; // the profile menu's switch tells the orb
@@ -110,6 +132,14 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
   const [view, setView] = useState<"main" | "settings" | "note">("main");
   const [noteFor, setNoteFor] = useState<string | null>(null); // the conversation waiting for "What Jarvis can see"
   const [forgot, setForgot] = useState("");
+  const [muted, setMuted] = useState(false);
+  const [interrupted, setInterrupted] = useState(false);
+  const [greeted, setGreeted] = useState(false); // his first reply (the greeting) is over
+  const [conn, setConn] = useState<"ok" | "reconnecting">("ok");
+  const [failure, setFailure] = useState<Failure>("");
+  const [you, setYou] = useState(""); // what the learner said, as recognised
+  const [needTap, setNeedTap] = useState(false); // the browser blocked his sound until a tap
+  const [fx, setFx] = useState<VoiceFx | null>(storedFx);
 
   const pc = useRef<RTCPeerConnection | null>(null);
   const dc = useRef<RTCDataChannel | null>(null);
@@ -125,6 +155,13 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
   const reasonRef = useRef("");
   const kindRef = useRef<"pro" | "trial">("pro");
   const memory = useRef<((text: string) => void) | null>(null);
+  const player = useRef(new VoicePlayer());
+  const remote = useRef<MediaStream | null>(null);
+  const moodRef = useRef<Mood>("listening");
+  const goodbyeRef = useRef<(() => void) | null>(null);
+  const endingRef = useRef(false);
+  const fxRef = useRef<VoiceFx>("cinematic");
+  const turns = useRef<{ who: "Learner" | "Jarvis"; text: string }[]>([]); // for his memory note at the end
   const onStepSince = useRef(Date.now());
 
   const refresh = useCallback(() => { jarvisApi.status().then(setStatus).catch(() => setStatus(null)); }, []);
@@ -135,6 +172,26 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
   }, [refresh]);
   const statusRef = useRef(status);
   statusRef.current = status;
+  const voiceFx: VoiceFx = fx ?? ((status?.voice_fx as VoiceFx) || "cinematic");
+  fxRef.current = voiceFx;
+
+  /* His voice through the chosen processing (jarvisVoice.ts); "off", or a browser without AudioWorklet, plays it plain.
+   * The <audio> element keeps the WebRTC stream flowing (Chrome needs it attached), muted while the chain plays. */
+  const route = useCallback(async (stream: MediaStream, choice: VoiceFx) => {
+    player.current.close();
+    const el = audio.current;
+    if (!el) return;
+    el.srcObject = stream;
+    const processed = await player.current.play(stream, choice);
+    el.muted = processed;
+    try { await el.play(); setNeedTap(false); } catch { setNeedTap(true); }
+  }, []);
+
+  const pickFx = (choice: VoiceFx) => {
+    setFx(choice);
+    try { localStorage.setItem(VOICE_KEY, choice); } catch { /* private mode: for this visit only */ }
+    if (remote.current) route(remote.current, choice);
+  };
 
   // Step 3: a welcome for a new learner, or one back after a while, once per browser session (on the dashboard).
   useEffect(() => {
@@ -194,7 +251,10 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
     try {
       const out = await jarvisApi.heartbeat(sid.current, { seconds: seconds(), usage: batch, call_id: callId.current, ended });
       setLeft(out.seconds_left);
-      if (out.stop && !ended) stop(out.reason);
+      if (out.stop && !ended) {
+        if (out.kind === "replaced") stop(out.reason, "replaced");
+        else goodbye(out.reason, out.kind || "limit");
+      }
     } catch {
       usage.current.unshift(...batch); // try again on the next beat
     }
@@ -207,9 +267,14 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
     dc.current?.close();
     pc.current?.close();
     mic.current?.getTracks().forEach((t) => t.stop());
+    player.current.close();
+    if (audio.current) audio.current.srcObject = null;
     dc.current = null;
     pc.current = null;
     mic.current = null;
+    remote.current = null;
+    setMuted(false);
+    setConn("ok");
   }, []);
 
   // At the end of a Pro conversation, Jarvis writes himself a short note (a text-only reply outside the conversation),
@@ -220,30 +285,55 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
       const t = window.setTimeout(() => { memory.current = null; resolve(null); }, MEMORY_WAIT_MS);
       memory.current = (text) => { window.clearTimeout(t); memory.current = null; resolve(text); };
       send({ type: "response.cancel" });
-      send({ type: "response.create", response: { conversation: "none", output_modalities: ["text"], metadata: { topic: "memory" }, instructions: MEMORY_PROMPT } });
+      // The note is written from the conversation itself, given as this reply's only input (outside the conversation).
+      const said = turns.current.slice(-40).map((t) => `${t.who}: ${t.text}`).join("\n") || "(nothing was said)";
+      send({ type: "response.create", response: { conversation: "none", output_modalities: ["text"], metadata: { topic: "memory" },
+        instructions: MEMORY_PROMPT, input: [{ type: "message", role: "user", content: [{ type: "input_text", text: `The conversation:\n${said}` }] }] } });
     });
   };
 
-  const stop = useCallback(async (reason = "") => {
+  const stop = useCallback(async (reason = "", endReason = "ended", after: Phase = "ended") => {
     if (sid.current == null) return;
     const id = sid.current;
     sid.current = null;
+    endingRef.current = false;
     setPhase("ending");
     if (audio.current) audio.current.muted = true;
+    player.current.close();
     mic.current?.getTracks().forEach((t) => (t.enabled = false));
-    const summary = await askMemory();
+    const summary = endReason === "navigation" ? null : await askMemory();
     const batch = usage.current.splice(0);
     cleanup();
-    jarvisApi.heartbeat(id, { seconds: seconds(), usage: batch, call_id: callId.current, ended: true, summary }).catch(() => {});
+    jarvisApi.heartbeat(id, { seconds: seconds(), usage: batch, call_id: callId.current, ended: true, end_reason: endReason, summary }).catch(() => {});
     if (audio.current) audio.current.muted = false;
-    setPhase("ended");
+    setPhase(after);
     setNote(reason);
+    if (endReason === "limit" || endReason === "budget") setFailure("limit");
     refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cleanup, refresh]);
 
-  // Leaving the page ends the conversation.
-  useEffect(() => () => { if (sid.current != null) stop(); }, [stop]);
+  /* At a limit he says one gracious sentence, then the conversation ends (the server ends the call itself a little
+   * later if the page does not: specs/jarvis-realtime.md, 11). */
+  const goodbye = useCallback((reason: string, kind: string) => {
+    if (endingRef.current || sid.current == null) return;
+    endingRef.current = true;
+    if (dc.current?.readyState !== "open") { stop(reason, kind); return; }
+    const t = window.setTimeout(() => { goodbyeRef.current = null; stop(reason, kind); }, GOODBYE_WAIT_MS);
+    goodbyeRef.current = () => { window.clearTimeout(t); goodbyeRef.current = null; stop(reason, kind); };
+    send({ type: "response.cancel" });
+    send({ type: "response.create", response: { instructions: GOODBYE_PROMPT, metadata: { topic: "goodbye" } } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stop]);
+
+  // Leaving the page ends the conversation (kept on purpose: specs/jarvis-realtime.md, 3.1).
+  useEffect(() => () => { if (sid.current != null) stop("", "navigation"); }, [stop]);
+
+  const toggleMute = () => {
+    const next = !muted;
+    mic.current?.getAudioTracks().forEach((t) => (t.enabled = !next));
+    setMuted(next);
+  };
 
   const send = (event: object) => { if (dc.current?.readyState === "open") dc.current.send(JSON.stringify(event)); };
 
@@ -251,14 +341,33 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
     let ev: Record<string, any>;
     try { ev = JSON.parse(e.data); } catch { return; }
     switch (ev.type) {
-      case "input_audio_buffer.speech_started": setMood("listening"); setCaption(""); break;
-      case "input_audio_buffer.speech_stopped": setMood("thinking"); break;
-      case "output_audio_buffer.started": setMood("speaking"); break;
-      case "output_audio_buffer.stopped": setMood("listening"); break;
+      case "input_audio_buffer.speech_started":
+        if (moodRef.current === "speaking") { // they talked over him: WebRTC drops his unplayed audio on the server
+          setInterrupted(true);
+          window.setTimeout(() => setInterrupted(false), 1500);
+        }
+        moodRef.current = "listening"; setMood("listening"); setCaption(""); setYou(""); break;
+      case "input_audio_buffer.speech_stopped": moodRef.current = "thinking"; setMood("thinking"); break;
+      case "output_audio_buffer.started": moodRef.current = "speaking"; setMood("speaking"); break;
+      case "output_audio_buffer.stopped": case "output_audio_buffer.cleared":
+        moodRef.current = "listening"; setMood("listening");
+        goodbyeRef.current?.();
+        break;
+      case "conversation.item.input_audio_transcription.delta": setYou((y) => (y + (ev.delta ?? "")).slice(-200)); break;
+      case "conversation.item.input_audio_transcription.completed": {
+        const text = String(ev.transcript ?? "").trim();
+        setYou(text.slice(-200));
+        if (text) turns.current.push({ who: "Learner", text: text.slice(0, 600) });
+        break;
+      }
+      case "response.output_audio_transcript.done":
+        if (ev.transcript) turns.current.push({ who: "Jarvis", text: String(ev.transcript).slice(0, 600) });
+        break;
       case "response.output_audio_transcript.delta": setCaption((c) => (c + (ev.delta ?? "")).slice(-280)); break;
       case "response.created": setCaption(""); break;
       case "response.done": {
-        if (ev.response?.usage) usage.current.push(ev.response.usage);
+        if (ev.response?.usage) usage.current.push({ response_id: ev.response.id, usage: ev.response.usage });
+        if (ev.response?.metadata?.topic !== "memory") setGreeted(true);
         if (ev.response?.metadata?.topic === "memory") {
           const text = (ev.response.output ?? []).flatMap((o: { content?: { text?: string; transcript?: string }[] }) => o.content ?? [])
             .map((c: { text?: string; transcript?: string }) => c.text ?? c.transcript ?? "").join(" ").trim();
@@ -283,7 +392,9 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
         break;
       }
       case "response.function_call_arguments.done": setMood("thinking"); break;
-      case "error": if (ev.error?.message && sid.current != null) setNote(ev.error.message); break; // errors while ending (a cancel with nothing to cancel) are not news
+      case "error": // errors while ending (a cancel with nothing to cancel) are not news
+        if (ev.error?.message && sid.current != null && !String(ev.error.code ?? "").includes("cancel")) setNote(ev.error.message);
+        break;
     }
   }, []);
 
@@ -296,9 +407,20 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
     setNoteFor(null);
     setNote("");
     setCaption("");
+    setYou("");
+    turns.current = [];
+    setFailure("");
+    setGreeted(false);
+    setInterrupted(false);
+    endingRef.current = false;
+    if (typeof RTCPeerConnection === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setFailure("unsupported");
+      setNote("This browser cannot talk with Jarvis. A recent Chrome, Edge, Firefox or Safari can.");
+      return;
+    }
     setPhase("connecting");
     try {
-      const media = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const media = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       mic.current = media;
       const s = await jarvisApi.start(labId, chapterId, stepRef.current, reason);
       sid.current = s.session_id;
@@ -306,11 +428,12 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
       setLeft(s.max_seconds);
       const conn = new RTCPeerConnection();
       pc.current = conn;
-      conn.ontrack = (ev) => { if (audio.current) audio.current.srcObject = ev.streams[0]; };
+      conn.ontrack = (ev) => { remote.current = ev.streams[0]; route(ev.streams[0], fxRef.current); };
       media.getTracks().forEach((t) => conn.addTrack(t, media));
       const channel = conn.createDataChannel("oai-events");
       dc.current = channel;
       channel.onmessage = onEvent;
+      channel.onclose = () => { if (sid.current != null && !endingRef.current) stop("The connection to Jarvis closed.", "error", "lost"); };
       // Jarvis speaks first: a short greeting by name, from what he knows.
       channel.onopen = () => {
         send({ type: "conversation.item.create", item: { type: "message", role: "system", content: [{ type: "input_text",
@@ -321,11 +444,16 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
             : "The learner has just opened the conversation. One short sentence with their first name and where they are, then one short question. Do not call any tool yet." }] } });
         send({ type: "response.create" });
       };
-      conn.onconnectionstatechange = () => { if (["failed", "closed"].includes(conn.connectionState) && sid.current != null) stop("The connection dropped."); };
+      conn.onconnectionstatechange = () => {
+        const st = conn.connectionState;
+        if (st === "disconnected") setConn("reconnecting"); // the network blinked: WebRTC tries to recover by itself
+        else if (st === "connected") setConn("ok");
+        else if ((st === "failed" || st === "closed") && sid.current != null) stop("The connection dropped.", "error", "lost");
+      };
       const offer = await conn.createOffer();
       await conn.setLocalDescription(offer);
       const r = await fetch(CALLS_URL, { method: "POST", body: offer.sdp, headers: { Authorization: `Bearer ${s.client_secret}`, "Content-Type": "application/sdp" } });
-      if (!r.ok) throw new Error(`Jarvis could not connect (${r.status}).`);
+      if (!r.ok) throw new Error(r.status === 401 ? "Jarvis's pass expired before he could connect. Try again." : `Jarvis could not connect (${r.status}).`);
       const loc = r.headers.get("Location");
       callId.current = loc ? loc.split("/").pop() || null : null;
       await conn.setRemoteDescription({ type: "answer", sdp: await r.text() });
@@ -333,17 +461,21 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
       setPhase("live");
       setMood("thinking");
       timers.current.push(window.setInterval(() => beat(), BEAT_MS));
+      beat(); // at once: the server joins the call now, so it hears every event from the start
       timers.current.push(window.setInterval(() => setLeft((l) => {
-        if (l <= 1) { stop(s.kind === "trial" ? "That was your free trial with Jarvis." : "That is all the time we have for now."); return 0; }
+        if (l <= 1) { goodbye(s.kind === "trial" ? "That was your free trial with Jarvis." : "That is all the time we have for today.", "limit"); return 0; }
         return l - 1;
       }), 1000));
     } catch (err) {
+      const denied = err instanceof DOMException && (err.name === "NotAllowedError" || err.name === "SecurityError");
       const msg = err instanceof ApiError ? err.message
-        : err instanceof DOMException && err.name === "NotAllowedError" ? "Jarvis needs your microphone. Allow it in the browser and try again."
+        : denied ? "Jarvis needs your microphone. Allow it for this site in the browser (the icon left of the address), then try again."
+        : err instanceof DOMException && err.name === "NotFoundError" ? "No microphone was found. Plug one in and try again."
         : err instanceof Error ? err.message : String(err);
-      if (sid.current != null) stop(msg); else { cleanup(); setPhase("idle"); setNote(msg); }
+      setFailure(denied ? "permission" : err instanceof ApiError && err.status === 403 ? "" : "error");
+      if (sid.current != null) stop(msg, "error"); else { cleanup(); setPhase("idle"); setNote(msg); }
     }
-  }, [labId, chapterId, onEvent, beat, stop, cleanup]);
+  }, [labId, chapterId, onEvent, beat, stop, cleanup, route, goodbye]);
 
   // Before the first conversation, the learner reads what Jarvis can see (once).
   const talk = (reason = "") => {
@@ -373,10 +505,21 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
   if (!status || !status.enabled || (status.mode === "off" && phase !== "live")) return null;
   const locked = status.kind === "locked" && phase !== "live";
   const live = phase === "live";
-  const label = live ? (mood === "speaking" ? "Jarvis is speaking" : mood === "thinking" ? "Jarvis is thinking" : "Jarvis is listening") : "Talk to Jarvis";
+  const jstate: JState =
+    failure === "permission" ? "permission"
+    : failure === "limit" ? "limit"
+    : failure === "error" || failure === "unsupported" ? "error"
+    : phase === "connecting" ? "connecting"
+    : phase === "lost" ? "disconnected"
+    : live ? (conn === "reconnecting" ? "reconnecting" : muted ? "muted" : interrupted ? "interrupted"
+      : mood === "speaking" ? (greeted ? "speaking" : "greeting") : mood === "thinking" ? (greeted ? "processing" : "greeting") : "listening")
+    : locked && /time|budget|minutes|tomorrow/i.test(status.reason) ? "limit"
+    : "ready";
+  const label = live || phase === "connecting" || phase === "lost" ? `Jarvis: ${STATE_LABEL[jstate]}` : "Talk to Jarvis";
+  const micOn = live && !muted && conn === "ok";
 
   return (
-    <div className={`jv ${open ? "is-open" : ""} ${(offer || welcome) && !live ? "has-offer" : ""} ${cheer && !live ? "has-cheer" : ""}`} data-phase={phase} data-mood={live ? mood : "idle"}>
+    <div className={`jv ${open ? "is-open" : ""} ${(offer || welcome) && !live ? "has-offer" : ""} ${cheer && !live ? "has-cheer" : ""}`} data-phase={phase} data-mood={live ? mood : "idle"} data-state={jstate}>
       <audio ref={audio} autoPlay />
       {open && (
         <section className="jv-panel" aria-label="Jarvis" aria-live="polite">
@@ -438,6 +581,13 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
                   )}
                 </>
               )}
+              <h4>His voice</h4>
+              {VOICE_FX.map((v) => (
+                <label key={v.id} className="jv-choice">
+                  <input type="radio" name="jv-voice" checked={voiceFx === v.id} onChange={() => pickFx(v.id)} />
+                  <span>{v.title}<small>{v.help}</small></span>
+                </label>
+              ))}
               <button type="button" className="jv-linkish" onClick={() => { setNoteFor(null); setView("note"); }}>What Jarvis can see</button>
             </div>
           ) : cheer && !live && phase !== "connecting" ? (
@@ -486,10 +636,36 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
             </>
           ) : live ? (
             <>
-              <p className="jv-caption">{caption || (mood === "speaking" ? "..." : label + ".")}</p>
+              <div className="jv-status">
+                <span className="jv-state">{STATE_LABEL[jstate]}</span>
+                <span className={`jv-mic ${micOn ? "is-on" : ""}`} title={micOn ? "Your microphone is on" : "Your microphone is off"}>
+                  {micOn ? "Mic on" : "Mic off"}
+                </span>
+              </div>
+              <p className="jv-caption">{caption || (mood === "speaking" ? "..." : "")}</p>
+              {you && <p className="jv-you"><span>You</span> {you}</p>}
+              {needTap && (
+                <button type="button" className="btn btn-small btn-primary" onClick={() => { audio.current?.play().then(() => setNeedTap(false)).catch(() => {}); player.current.ctx?.resume(); }}>
+                  Tap to hear Jarvis
+                </button>
+              )}
+              {note && <p className="jv-note" role="status">{note}</p>}
               <div className="jv-row">
                 <span className="jv-time" title="Time left in this conversation">{mmss(left)} left</span>
-                <button type="button" className="btn btn-small" onClick={() => stop()}>End</button>
+                <select className="jv-voice" aria-label="His voice" value={voiceFx} onChange={(e) => pickFx(e.target.value as VoiceFx)}>
+                  {VOICE_FX.map((v) => <option key={v.id} value={v.id}>{v.title}</option>)}
+                </select>
+                <button type="button" className="btn btn-small" aria-pressed={muted} onClick={toggleMute}>{muted ? "Unmute" : "Mute"}</button>
+                <button type="button" className="btn btn-small" onClick={() => stop("", "ended")}>End</button>
+              </div>
+            </>
+          ) : phase === "lost" ? (
+            <>
+              <p className="jv-state">{STATE_LABEL.disconnected}</p>
+              <p className="jv-caption">{note || "The connection to Jarvis dropped."}</p>
+              <div className="jv-row jv-offer">
+                <button type="button" className="btn btn-small btn-primary" onClick={() => begin(reasonRef.current)}>Reconnect</button>
+                <button type="button" className="btn btn-small" onClick={() => { setPhase("idle"); setNote(""); }}>Not now</button>
               </div>
             </>
           ) : phase === "connecting" ? (
@@ -506,13 +682,14 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
             </>
           ) : (
             <>
+              {failure && <p className="jv-state">{STATE_LABEL[jstate]}</p>}
               {note && <p className="jv-note" role="status">{note}</p>}
               <p className="jv-caption">
                 {status.kind === "trial"
                   ? `Meet Jarvis, your personal guide. Your free trial is ${Math.round(status.seconds_left / 60)} minutes, once.`
                   : "Jarvis knows your labs, your code and where you are. Ask him anything, out loud."}
               </p>
-              <button type="button" className="btn btn-small btn-primary" onClick={() => talk()}>Start talking</button>
+              <button type="button" className="btn btn-small btn-primary" onClick={() => talk()}>{failure ? "Try again" : "Start talking"}</button>
             </>
           )}
           {phase === "ended" && note && <p className="jv-note" role="status">{note}</p>}

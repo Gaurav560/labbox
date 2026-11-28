@@ -60,20 +60,8 @@ CORE = "ABCDEF"  # the specification's tests; other lines run only when asked (-
 
 # Delivery instructions. They shape accent, pace, intonation and emotion; they cannot change the voice's timbre (the
 # physical sound of it), which is the voice id's alone. Each variant is one hypothesis, tested by ear.
-ACCENT = """Accent: contemporary, educated Southern British English with a polished Received Pronunciation influence.
-British vowels (the long "a" in "can't" and "rather", the rounded "o" in "problem" and "progress"); non-rhotic, so no
-"r" sound after a vowel at the end of a syllable ("server", "error"); crisp "t" sounds, never flapped into a "d".
-Natural, not imitated: no American vowels, no exaggerated aristocratic or old-fashioned theatrical English."""
-
-CINEMATIC = ACCENT + """
-
-Delivery: a mature man speaking in the relaxed lower part of his natural range, with full chest resonance; never
-forced deeper, never breathy. Calm, composed and quietly authoritative, with a trace of warmth underneath. Measured,
-conversational pace, never rushed; a short natural pause at each full stop, a shorter one at commas. Subtle, intelligent
-intonation: gentle falls at the end of statements, a light rise only on a real question, no sing-song, no flat
-monotone. Every word clearly articulated. Restrained emotion, no excitement, no exclamation. Dry wit is understated:
-said straight, never signalled. This is a conversation with one person, not narration: no movie-trailer voice, no
-dramatic performance, no announcer cadence."""
+ACCENT = jarvis.VOICE_ACCENT  # the production text, one copy (app/jarvis.py)
+CINEMATIC = jarvis.VOICE_DIRECTION  # what learners hear; round 1 auditioned every voice with it
 
 DELIVERY = {
     "plain": "",  # the raw voice: no delivery instructions at all
