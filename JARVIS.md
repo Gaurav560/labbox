@@ -116,4 +116,11 @@ conversation.
 
 ## Progress
 
+- 28 November, step 1 (context and greeting): `app/jarvis_live/` with `persona.py` (the specification's Part 6
+  rules), `context.py` (IST greeting periods, form of address, where they left off, last completed chapter, last
+  activity, plus the existing learner context), `greeting.py` (the login greeting prompt, the specification's four
+  examples as tone references only, the last greetings to avoid repeating) and `llm.py` (Responses API, streamed).
+  Found while sampling: `gpt-6-luna` reasons by default, which once used the whole token cap and said nothing, and
+  delays the first word; `reasoning.effort` is now `none` (`minimal` is refused by this model), first word in 0.6 to
+  1.1 s. Usernames are never used as names (some are machine-made). Five sample greetings cost $0.0006.
 - 28 November: specification saved; Phase 1 inspection; Fish Audio and OpenAI documentation read; this plan.

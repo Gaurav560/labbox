@@ -129,6 +129,26 @@ class Settings(BaseSettings):
     JARVIS_PRICE_AUDIO_OUT: float = 20.0
     JARVIS_PRICE_TEXT_OUT: float = 2.40
 
+    # Jarvis live (owner's specification, specs/jarvis.md, 28 November): OpenAI writes text only, Fish Audio speaks
+    # every word in one fixed voice, OpenAI gpt-transcribe listens. Keys live in backend/.env (written by the owner).
+    # Prices are the providers' published ones (developers.openai.com/api/docs/pricing; docs.fish.audio, "Pricing and
+    # rate limits"), read 28 November 2026; JARVIS.md records them.
+    JARVIS_TEXT_MODEL: str = "gpt-6-luna"
+    JARVIS_TEXT_MAX_OUTPUT_TOKENS: int = 220  # a spoken turn: two or three sentences
+    JARVIS_TEXT_REASONING: str = "none"  # gpt-6-luna reasons by default; "none" answers at once (measured 28 Nov)
+    JARVIS_PRICE_LLM_IN: float = 0.10  # USD per million tokens
+    JARVIS_PRICE_LLM_CACHED: float = 0.01
+    JARVIS_PRICE_LLM_OUT: float = 0.50
+    JARVIS_STT_MODEL: str = "gpt-transcribe"
+    JARVIS_PRICE_STT_MINUTE: float = 0.0045
+    FISH_API_KEY: str = ""
+    FISH_VOICE_ID: str = ""  # the reference_id of the one voice Jarvis speaks with
+    FISH_TTS_MODEL: str = "s2.1-pro-free"  # s2.1-pro in production (paid)
+    FISH_PRICE_PER_MILLION_BYTES: float = 0.0  # 15.0 for s2.1-pro
+    JARVIS_TIMEZONE: str = "Asia/Kolkata"  # greetings use IST unless the learner chose another zone
+    JARVIS_DAILY_INITIATIONS: int = 5  # proactive greetings a day
+    JARVIS_DAILY_VOICE_MINUTES: int = 15  # the learner's speech plus Jarvis's, measured on the server
+
     @field_validator("JWT_SECRET")
     @classmethod
     def secret_long_enough(cls, v: str) -> str:
