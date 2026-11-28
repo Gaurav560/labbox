@@ -284,6 +284,17 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   (output against Fish's PCM, aligned): a normal voice 0.02 dB of variation; a voice 5 dB louder 0 dB once learned;
   no clipping. The owner's conversation records showed one dropped sound (no echo trouble); "wait wait wait" stopped
   him but was transcribed "Right, right, right".
+- Recognition and sensitivity, measured (owner, 29 November: "check for recognition accuracy, sensitivity and
+  others"). 18 phrases he would hear ("Wait, wait, wait", "Stop", "Yes", "What do you suggest?", "Explain what a for
+  loop is", Hinglish, "strptime") in Fish Audio's free test voice, through a real Realtime session with his settings,
+  at normal level, quietly (laptop microphone) and quietly with a room's hum, then fan, keyboard and creak sounds
+  alone. With turn detection "medium": turns ended 1.6 to 2.1 s after the speech, and short answers 2.5 s apart were
+  merged into one turn ("Yes. No. Right. Hello, Jarvis.") in a room with hum: most of the "wrong words" were merges.
+  With "high": about 0.8 s, nothing merged, a 1.2 s pause inside one thought kept whole, 5 to 6% of words wrong (only
+  "strptime" and Hinglish). No noise was ever taken for speech; quiet speech was always caught. The larger caption
+  model (`gpt-4o-transcribe`) was barely better (4 to 5%) at twice the price, so captions stay on the mini model.
+  `JARVIS_EAGERNESS` is now "high". (espeak's robotic voices were mostly not taken for speech at all, so they were
+  left out of the comparison; OpenAI's speech voices with an Indian accent were not used: a paid API not yet approved.)
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).

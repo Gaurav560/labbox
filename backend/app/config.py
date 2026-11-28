@@ -153,7 +153,7 @@ class Settings(BaseSettings):
     JARVIS_PRICE_LLM_OUT: float = 0.50
     # Jarvis live's ears and mind (owner, 28 November, night: "open ai real time ... to answer and listen and fish audio
     # to just speak"): JARVIS_MODEL over a server-side Realtime connection, text out; semantic turn detection.
-    JARVIS_EAGERNESS: str = "medium"  # how soon he decides they have finished: "low", "medium", "high" or "auto"
+    JARVIS_EAGERNESS: str = "high"  # how soon he decides they have finished ("low", "medium", "high", "auto"). Owner, 29 November, measured on test speech: medium waited 1.6 to 2.1 s and merged short answers in a room with hum; high ended turns in about 0.8 s with no merges and no sentence cut at a 1.2 s pause
     JARVIS_NOISE_REDUCTION: str = "far_field"  # laptop microphones and speakers; "near_field" for headsets; "" off
     JARVIS_CAPTION_MODEL: str = "gpt-4o-mini-transcribe"  # their words for captions, history and memory; "" off
     JARVIS_CAPTION_LANGUAGE: str = "en"  # captions in English letters (Hinglish too); a Hindi word once came out in Urdu script
