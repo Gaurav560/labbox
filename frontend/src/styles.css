@@ -2478,7 +2478,8 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .jl-mic.is-on::before { background: #2ea043; box-shadow: 0 0 6px #2ea043; }
 .jl-icon { border: 0; background: none; color: var(--jl-dim); cursor: pointer; font-size: 14px; padding: 2px 4px; }
 .jl-icon:hover, .jl-icon[aria-pressed="true"] { color: var(--jl-ink); }
-.jl-visual { display: block; width: 100%; height: 170px; }
+.jl-visual { display: block; width: 100%; height: 230px; }
+.jl-orb-visual { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: 50%; }
 .jl-log { overflow-y: auto; max-height: 200px; display: flex; flex-direction: column; gap: 9px; padding-right: 4px; line-height: 1.5; }
 .jl-line { margin: 0; padding-left: 12px; border-left: 2px solid var(--jl-amber); }
 .jl-line span { display: block; margin-bottom: 1px; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--jl-dim); }
@@ -2502,17 +2503,8 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .jl-card .jv-set h4 { color: var(--jl-ink); }
 .jl-card .jv-small, .jl-card .jv-choice small { color: var(--jl-dim); opacity: 1; }
 .jl-card .jv-linkish { color: var(--jl-teal); }
-.jl-orb { position: relative; width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 1px solid var(--jl-line); background: var(--jl-bg);
+.jl-orb { position: relative; overflow: hidden; width: 60px; height: 60px; padding: 0; border-radius: 50%; border: 1px solid var(--jl-line); background: var(--jl-bg);
   cursor: pointer; box-shadow: 0 10px 30px -10px #000b; }
-.jl-orb-core { position: absolute; inset: 18px; border-radius: 50%; background: var(--jl-c);
-  box-shadow: 0 0 16px 2px color-mix(in srgb, var(--jl-c) 55%, transparent); transition: background 300ms, box-shadow 300ms; }
-.jl-orb-ring { position: absolute; inset: 8px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--jl-c) 70%, transparent);
-  animation: jl-breathe 3.2s ease-in-out infinite; }
-.jl[data-state="speaking"] .jl-orb-ring, .jl[data-state="greeting"] .jl-orb-ring { animation: jl-pulse .9s ease-out infinite; }
-.jl[data-state="processing"] .jl-orb-ring, .jl[data-state="connecting"] .jl-orb-ring { border-style: dashed; animation: jv-spin 2.2s linear infinite; }
-@keyframes jl-breathe { 0%, 100% { transform: scale(1); opacity: .5; } 50% { transform: scale(1.08); opacity: .9; } }
-@keyframes jl-pulse { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(1.4); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .jl-orb-ring { animation: none !important; } }
 @media (max-width: 480px) { .jl { right: 12px; bottom: 12px; } }
 /* Jarvis states (specs/jarvis-realtime.md, 14): what he is doing, and whether the microphone is really on. */
 .jv-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

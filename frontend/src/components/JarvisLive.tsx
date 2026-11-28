@@ -521,8 +521,7 @@ function Live() {
           setOpen(opening);
           if (opening && avail.available && problem !== "limit" && phase !== "connecting") start();
         }}>
-        <span className="jl-orb-core" aria-hidden="true" />
-        <span className="jl-orb-ring" aria-hidden="true" />
+        <JarvisVisual audio={audioObj} state={state} mini />
       </button>
     </div>
   );
