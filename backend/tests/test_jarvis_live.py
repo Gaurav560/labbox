@@ -326,9 +326,9 @@ def test_transcriber_speaks_the_documented_realtime_protocol(monkeypatch):
 def test_the_voice_speed_is_one_setting(monkeypatch):
     from app.jarvis_live import tts
 
-    monkeypatch.setattr(get_settings(), "FISH_SPEED", 1.15)
+    monkeypatch.setattr(get_settings(), "FISH_SPEED", 1.2)
     monkeypatch.setattr(get_settings(), "FISH_VOLUME", 5.0)
-    assert tts._start_request("v")["prosody"] == {"speed": 1.15, "volume": 5.0}
+    assert tts._start_request("v")["prosody"] == {"speed": 1.2, "volume": 5.0}
     monkeypatch.setattr(get_settings(), "FISH_SPEED", 9)
     assert tts._start_request("v")["prosody"]["speed"] == 2.0  # kept within what Fish Audio accepts
 
@@ -338,5 +338,6 @@ def test_a_chosen_form_of_address_is_used_in_every_reply():
         u = _user(s, "jarvis-ctx-sir", "Gaurav")
         text = context.build(s, u, now=ist(19, 0), address="Sir").text
     assert 'They asked to be addressed as "Sir": use it in every reply' in text and "Address them as" not in text
+    assert "Certainly" not in text  # a sample phrase here was copied into every reply (owner, 28 November)
     from app.jarvis_live.persona import PERSONA
     assert "use it in every reply" in PERSONA

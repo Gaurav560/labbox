@@ -50,7 +50,7 @@ const ERRORS: Record<string, string> = {
 const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.round(Math.max(0, s) % 60)).padStart(2, "0")}`;
 
 type Page = { lab?: string; chapter?: string; step?: number };
-type Line = { id: number; who: "you" | "jarvis"; text: string; turn?: number; cut?: boolean };
+type Line = { id: number; who: "you" | "jarvis"; text: string; turn?: number; item?: string; cut?: boolean };
 let lineId = 0;
 
 export default function JarvisLive() {
@@ -212,9 +212,24 @@ function Live() {
         setLines((ls) => ls.map((l) => (l.who === "jarvis" && l.turn === n ? { ...l, text: l.text ? `${l.text} ${piece}` : piece } : l)));
         break;
       }
-      case "transcript":
-        if (ev.text) addLine({ who: "you", text: String(ev.text) });
+      case "heard": // they finished speaking: their line takes its place now; the words follow a moment later
+        addLine({ who: "you", text: "", item: String(ev.item) });
         break;
+      case "transcript": {
+        const item = String(ev.item ?? ""), text = String(ev.text ?? "");
+        setLines((ls) => (ls.some((l) => l.item === item)
+          ? ls.map((l) => (l.item === item ? { ...l, text } : l))
+          : [...ls, { id: ++lineId, who: "you" as const, text, item }].slice(-12)));
+        break;
+      }
+      case "heard_none": // noise, or his own voice from the speakers: no line
+        setLines((ls) => ls.filter((l) => l.item !== String(ev.item)));
+        break;
+      case "turn_end": { // a reply that said nothing (cut off at once, or only looked something up) leaves no line
+        const n = Number(ev.turn);
+        setLines((ls) => ls.filter((l) => !(l.who === "jarvis" && l.turn === n && !l.text)));
+        break;
+      }
       case "unclear":
         flashHint("I didn't catch that. Say it again?");
         break;

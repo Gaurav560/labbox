@@ -156,6 +156,7 @@ class Settings(BaseSettings):
     JARVIS_EAGERNESS: str = "medium"  # how soon he decides they have finished: "low", "medium", "high" or "auto"
     JARVIS_NOISE_REDUCTION: str = "far_field"  # laptop microphones and speakers; "near_field" for headsets; "" off
     JARVIS_CAPTION_MODEL: str = "gpt-4o-mini-transcribe"  # their words for captions, history and memory; "" off
+    JARVIS_CAPTION_LANGUAGE: str = "en"  # captions in English letters (Hinglish too); a Hindi word once came out in Urdu script
     JARVIS_PRICE_CAPTION_AUDIO_IN: float = 3.0  # USD per million tokens (gpt-4o-mini-transcribe; check the pricing page)
     JARVIS_PRICE_CAPTION_TEXT_OUT: float = 5.0
     JARVIS_STT_MODEL: str = "gpt-transcribe"
@@ -163,7 +164,7 @@ class Settings(BaseSettings):
     FISH_API_KEY: str = ""
     FISH_VOICE_ID: str = ""  # the reference_id of the one voice Jarvis speaks with
     FISH_TTS_MODEL: str = "s2.1-pro-free"  # s2.1-pro in production (paid)
-    FISH_SPEED: float = 1.15  # his speaking rate (owner, 28 November: "speaking slow"); 1 is the voice's own pace
+    FISH_SPEED: float = 1.2  # his speaking rate (owner, 28 November: "speaking slow", then "a little speed"); 1 is the voice's own pace
     FISH_VOLUME: float = 0.0  # decibels added by Fish Audio; boosting distorted him (owner, 28 November), so 0; -10 to 10
     FISH_PRICE_PER_MILLION_BYTES: float = 0.0  # 15.0 for s2.1-pro
     JARVIS_TIMEZONE: str = "Asia/Kolkata"  # greetings use IST unless the learner chose another zone

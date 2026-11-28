@@ -388,6 +388,7 @@ class LiveSession:
                     await self.state("processing")
                 elif kind == "input_audio_buffer.committed":
                     self.heard_seconds[ev.get("item_id")] = usage.pcm_seconds(self.user_bytes)
+                    await self.event("heard", item=ev.get("item_id"))  # their line goes in the transcript now, words later
                     await self._on_learner_turn()
                 elif kind == "conversation.item.input_audio_transcription.completed":
                     await self._on_transcript(ev)
@@ -433,16 +434,18 @@ class LiveSession:
             cost = (int(u.get("input_tokens") or 0) * s.JARVIS_PRICE_CAPTION_AUDIO_IN
                     + int(u.get("output_tokens") or 0) * s.JARVIS_PRICE_CAPTION_TEXT_OUT) / 1_000_000
         if not text:
+            await self.event("heard_none", item=ev.get("item_id"))
             if seconds >= 0.8:
                 await self.event("unclear")
             self._record("user", "", turn_id=uuid.uuid4().hex[:12], audio_seconds=seconds, cost=cost)
             return
         if is_echo(text, self.last_said):
+            await self.event("heard_none", item=ev.get("item_id"))
             await self._interrupt()  # his own voice came back through the speakers: not an answer
             self._record("user", "", turn_id=uuid.uuid4().hex[:12], audio_seconds=0.0, cost=cost)
             return
         self.history.append(("user", text))
-        await self.event("transcript", text=text, final=True)
+        await self.event("transcript", text=text, final=True, item=ev.get("item_id"))
         self._record("user", text, turn_id=uuid.uuid4().hex[:12], audio_seconds=seconds, cost=cost)
 
     async def _maybe_greet(self) -> bool:

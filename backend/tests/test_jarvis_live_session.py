@@ -399,10 +399,13 @@ def test_openai_hears_the_turn_and_fish_speaks_the_answer(api):
         got += read(ws, lambda e: e["type"] == "usage")
     events = [m for m in got if isinstance(m, dict)]
     assert is_state("processing")(next(e for e in events if e["type"] == "state" and e["name"] == "processing"))
-    assert {"type": "transcript", "text": "What is a JWT?", "final": True} in events
+    assert any(e["type"] == "transcript" and e["text"] == "What is a JWT?" for e in events)
     pieces = [e["text"] for e in events if e["type"] == "reply_text"]
     assert pieces == ["A JWT is a signed token.", "The server can check it without a database.", "Want an example?"]
     assert SCRIPT.voices[-1].said == pieces  # Fish Audio got exactly the sentences, one at a time
+    heard = next(i for i, e in enumerate(events) if e["type"] == "heard")
+    first_reply = next(i for i, e in enumerate(events) if e["type"] == "turn_start")
+    assert heard < first_reply  # their line is placed before his answer, the words fill in when they come
     assert SCRIPT.appended == len(FRAME) * 10 + len(SILENCE) * FakeBrain.SILENCE_TO_END  # every frame went to OpenAI
     assert SCRIPT.prompts == [""]  # the reply ran on the session's own instructions
     with Session(engine) as s:
@@ -493,7 +496,7 @@ def test_a_dropped_openai_connection_comes_back_with_the_conversation(api):
         got = read(ws, lambda e: e["type"] == "turn_end")
     assert len(SCRIPT.brains) == 2
     assert SCRIPT.brains[1].history[:2] == [("user", "What is a loop?"), ("jarvis", "A loop repeats code. Want an example?")]
-    assert {"type": "transcript", "text": "And a list?", "final": True} in got
+    assert any(isinstance(e, dict) and e["type"] == "transcript" and e["text"] == "And a list?" for e in got)
 
 
 def test_speech_without_words_is_reported_as_unclear(api):
