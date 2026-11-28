@@ -1,5 +1,13 @@
 # Changelog
 
+## 28 November, night: Jarvis switches back to the Fish Audio specification (`specs/jarvis.md`)
+
+- The owner's call: the OpenAI Realtime work stays in the code (and `specs/jarvis-realtime.md` stays) but Jarvis is
+  built on Fish Audio again. The five Fish Audio steps are restored from git (`aa4f124`, `49912b2`, `f63563d`,
+  `3a9b894`, `e02d131`); their migration is now `0020` (0019 is the realtime session details). 61 Jarvis tests pass.
+- The voice comes only from `FISH_VOICE_ID` in `backend/.env`. A community "Jarvis" clone was declined (the
+  specification itself asks for an original voice).
+
 ## 28 November: Jarvis gets his voice (verse, processed in the browser) and the rest of the realtime specification
 
 - The owner picked verse with the "cinematic" and "AI system" mixes; both are built into the page
