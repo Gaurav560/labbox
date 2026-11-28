@@ -1,5 +1,83 @@
 # Jarvis: implementation record
 
+## Realtime (active): `specs/jarvis-realtime.md`, 28 November 2026, evening
+
+### Phase A: audit of the existing realtime Jarvis
+
+1. **Works:** the backend mints a 2-minute client secret (`POST /v1/realtime/client_secrets`) with instructions, voice,
+   tools and `semantic_vad` baked in; the browser joins over WebRTC (`POST /v1/realtime/calls` with SDP), so audio never
+   passes through LabBox and the key never reaches the browser. Five read-only tools through `POST
+   /api/jarvis/session/{id}/tool` (owner-checked); stuck offers, welcome and cheers by rules (no model cost); live
+   captions of his speech; tap, talk-first and off; Pro memory notes and Forget; daily and monthly budgets; per-learner
+   minutes; the server hangs up a call at a limit (`/v1/realtime/calls/{id}/hangup`).
+2. **Broken or wrong against the specification:** the context gives the username and falls back to it as the spoken
+   name (4.1); the evening ends at 10 PM instead of 9 PM (4.2); no preferred form of address; the voice (below).
+3. **Incomplete:** usage is reported by the browser every 15 s and trusted for cost (11.1: must be reconciled on the
+   server); no record of model, voice or end reason per session; captions show only Jarvis, not the learner (8.4);
+   states are three moods, not the specification's fourteen (14); no mute control, no reconnect (13); the limit ends
+   the call from the browser timer or a heartbeat, not with a spoken goodbye (11); memory notes do not ask for the
+   specification's fields (4.5).
+4. **Why the voice sounds wrong:** `cedar` is, by measurement, the liveliest and fastest of the lower voices (pitch
+   moving 12 to 16 semitones, 2.6 to 2.9 words a second) and sits higher (about 145 Hz) than `ash` or `echo` (about
+   125 Hz); the persona mixes manner and voice direction and asks for a "deadpan, same level tone", which flattens
+   delivery without changing timbre; no `speed` was set. Instructions shape accent, pace and emotion; the timbre is the
+   voice id's alone.
+5. **Configuration:** model `gpt-realtime-2.1-mini`, voice `cedar` (`JARVIS_MODEL`, `JARVIS_VOICE` in config), output
+   tokens capped at 600, `semantic_vad` eagerness medium, no speed.
+6. **Connection:** WebRTC, browser to OpenAI, with an ephemeral client secret from the backend.
+7. **Usage accounting:** the browser collects `response.done` usage and posts it with its own seconds count; the server
+   turns tokens into dollars (prices in config, matching developers.openai.com on 28 November: audio $10 in, $20 out,
+   text $0.60 in, $2.40 out per million tokens), caps seconds by the wall clock, and stops calls at a limit. The
+   official way to see events server-side is a second, server-held connection to the same call (to be verified in the
+   docs and built in Phase C).
+8. **Files to change:** `backend/app/jarvis.py`, `backend/app/routers/jarvis_routes.py`, `backend/app/config.py`,
+   `frontend/src/components/Jarvis.tsx` (both designs), the Jarvis styles, `backend/tests/test_jarvis.py`, and
+   `tools/jarvis_voices.py` (the audition).
+
+### Phase B: voice audition record
+
+Voices (developers.openai.com/api/docs/guides/realtime-conversations, read 28 November): alloy, ash, ballad, coral,
+echo, sage, shimmer, verse, marin, cedar ("For best quality, we recommend using marin or cedar"); a voice cannot change
+after the session has spoken. `session.audio.output.speed` is accepted (0.92 tried, pace fell measurably).
+
+Method (`tools/jarvis_voices.py`, repeatable): the specification's Tests A to F, word for word (the transcript is
+compared; a clip that adds a word is made again, up to 3 tries), model `gpt-realtime-2.1-mini`, PCM 24 kHz, one session
+per voice and variant. Measured by `tools/jarvis_voice_measure.py`: median pitch, pitch range (10th to 90th
+percentile, semitones), words a second. Listening page with blind mode and 1-to-5 scores on the ten criteria:
+`.authoring-scratch/jarvis-audition/index.html` (served at http://127.0.0.1:8766/ while testing).
+
+Round 1, every voice, delivery "cinematic" (60 clips, all word for word):
+
+| Voice | Pitch | Range | Pace |
+|---|---|---|---|
+| ash | 126 Hz | 11.9 st | 2.41 w/s |
+| echo | 131 Hz | 12.2 st | 2.34 w/s |
+| cedar | 142 Hz | 12.2 st | 2.64 w/s |
+| alloy | 143 Hz | 7.9 st | 2.44 w/s |
+| verse | 151 Hz | 10.6 st | 2.29 w/s |
+| shimmer | 153 Hz | 9.0 st | 2.56 w/s |
+| marin | 190 Hz | 8.8 st | 2.52 w/s |
+| ballad | 191 Hz | 10.2 st | 2.43 w/s |
+| coral | 198 Hz | 9.1 st | 2.50 w/s |
+| sage | 198 Hz | 9.4 st | 2.31 w/s |
+
+Round 2, ash, echo and cedar with "plain" (no instructions), "accent" (accent only) and "cinematic-slow" (full
+direction plus a slower pace, speed 0.92), 54 clips:
+
+| Voice | plain | accent | cinematic | cinematic-slow |
+|---|---|---|---|---|
+| ash | 130 Hz, 2.55 w/s | 109 Hz, 2.36 w/s | 126 Hz, 2.41 w/s | 122 Hz, 2.18 w/s |
+| echo | 125 Hz, 2.51 w/s | 125 Hz, 2.52 w/s | 131 Hz, 2.34 w/s | 126 Hz, 2.26 w/s |
+| cedar | 150 Hz, 2.93 w/s | 139 Hz, 2.82 w/s | 142 Hz, 2.64 w/s | 154 Hz, 2.59 w/s |
+
+Cost: $0.65 for every take (114 clips kept, some made twice), about $0.004 a clip. **Not yet judged by ear: the owner
+listens and scores; no configuration is called successful before that.**
+
+---
+
+## Fish Audio (parked)
+
+
 **Parked (owner, 28 November, evening).** The Fish Audio build (steps 1 to 5: context and greeting, migration 0019,
 limits and memory, the Fish Audio client, `gpt-transcribe` recognition, the live WebSocket session) was reverted
 before it was pushed; the owner is improving the OpenAI realtime voice (`app/jarvis.py`) instead. The specification

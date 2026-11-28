@@ -366,6 +366,11 @@ changeable in Admin, Jarvis. Pro is set by hand in Admin, Learners, until paymen
   (Pro: he starts by himself when the browser allows the microphone and sound), or off (no offers, no orb; the profile
   menu turns him back on). Before the first conversation the learner reads "What Jarvis can see" once
   (`user.jarvis_note_seen`). Pro learners can make him forget his notes (`DELETE /api/jarvis/memory`).
+- [ ] **Jarvis on OpenAI Realtime, refined (owner, 28 November, evening; the active specification is
+  `specs/jarvis-realtime.md`, record in `JARVIS.md`).** Phase A (audit) done; Phase B (voice): the repeatable
+  audition is built and run (10 voices, Tests A to F, 4 instruction variants on ash, echo, cedar; $0.65); waiting for
+  the owner to listen and pick. Then Phase C (context fixes, server-side usage, states, mute, reconnect, graceful limit)
+  and Phase D (tests).
 - [ ] **Jarvis live with Fish Audio: parked (owner, 28 November, evening).** Built to step 5 and reverted; the owner
   improves the OpenAI realtime voice first. Specification `specs/jarvis.md`, plan and the commits to restore in
   `JARVIS.md`. Built only if the realtime voice does not work out.
