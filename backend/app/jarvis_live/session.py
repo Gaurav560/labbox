@@ -8,15 +8,23 @@ Owner, 28 November, night: "use open ai real time to answer and listen and fish 
   8-byte header (turn number and chunk number, unsigned 32-bit little-endian). The browser plays only the current turn.
 
 Browser to server: {"type": "hello", "ticket", "tab_id", "greet", "open", "page"} first; then audio frames and JSON
-("interrupt", "text", "open", "page", "end", "ping"). Server to browser: "ready", "state", "barge_in", "transcript",
+("interrupt", "text", "open", "page", "playing", "voice", "end", "ping"). Server to browser: "ready", "state", "duck", "unduck",
+"barge_in", "heard", "heard_none", "transcript",
 "turn_start", "reply_text", "turn_end", "usage", "limit", "unclear", "greeting", "error", "moved", "ended", "pong".
 
-Interruption: when OpenAI hears the learner start speaking while Jarvis speaks, the server cancels the reply (OpenAI's
-response, the Fish Audio socket), records the turn as interrupted, and tells the browser ("barge_in"), which empties
-its playback queue at once; frames of that turn are dropped on both sides by turn number.
+Interruption, like OpenAI's own voice (owner, 28 November: "when I moved my hair ... my chair's sound cut off the talk"):
+when OpenAI hears a sound start while Jarvis is audible, the browser lowers his voice at once ("duck") and he goes on.
+Only real speech stops him: BARGE_VOICED seconds of voice (the browser reports 20 ms slices with a human pitch,
+"voice"; rustles and creaks have none), or words that are not noise or a short "okay" (BACKCHANNEL). Then the server cancels the reply (OpenAI's response, the Fish Audio socket), records the
+turn as interrupted, and tells the browser ("barge_in"), which empties its playback queue; frames of that turn are
+dropped on both sides by turn number. Otherwise his voice comes back up ("unduck") and noise is removed from the
+conversation. "He is audible" includes the browser still playing (it reports "playing"), because his audio arrives
+faster than it is spoken. While he is quiet, his reply is asked for at once but waits for the words before it is
+spoken (a Gate; the words take about a third of a second, while he is thinking anyway): noise cancels it unheard.
 """
 import asyncio
 import json
+import logging
 import secrets
 import struct
 import time
@@ -41,6 +49,8 @@ from .persona import PERSONA
 from .speech_chunks import SentenceChunker
 from .tts import FishVoice, TtsError
 
+log = logging.getLogger("labbox.jarvis_live")
+
 TICKET_SCOPE = "jarvis-live"
 TICKET_SECONDS = 60
 HELLO_TIMEOUT = 10.0
@@ -50,6 +60,17 @@ IDLE_END = 10 * 60  # a session with no speech for this long ends itself
 SHORT_TERM_TURNS = 12  # what the model sees of the current conversation
 ECHO_OVERLAP = 0.7  # a "learner" utterance made mostly of the words he just said is his own voice from the speakers
 MAX_TEXT = 1500
+BARGE_VOICED = 0.4  # seconds of voice (slices with a human pitch) over him that make a real interruption
+BARGE_LOOKBACK = 0.8  # OpenAI reports a sound a little after it starts: voice this far back counts
+BARGE_FALLBACK = 2.5  # without voice reports (an older page), still talking this long after the sound began stops him
+HOLD_WAIT = 3.0  # how long a sound waits for its words (they come in about a third of a second)
+UNCLEAR_SECONDS = 2.5  # a sound this long (with OpenAI's pause after it) that had no words: "I didn't catch that"
+# What speech recognition writes for a creak, a breath, a cough or a rustle.
+NOISE_WORDS = {"you", "uh", "um", "ah", "oh", "huh", "hm", "so", "the", "i", "a", "mm"}
+# A listener's "I am following" while he talks: not a request to stop.
+BACKCHANNEL = {"ok", "okay", "yeah", "yes", "yep", "right", "mhm", "mm hmm", "uh huh", "hmm", "sure", "cool", "nice",
+               "i see", "got it", "alright", "all right", "achha", "acha", "haan", "han", "hmm hmm", "great", "good",
+               "thank you", "thanks", "thank you very much"}
 GREETING_PREFIX = "g-"  # turn ids of greetings start with this, so the next greeting can avoid repeating them
 
 CONVERSATION_TASK = """You are in a spoken conversation with them, and you lead it, the way a good human mentor does (owner,
@@ -132,10 +153,38 @@ class Turn:
     interrupted: bool = False
     count_history: bool = True
     speak_aloud: bool = True
+    gate: "Gate | None" = None
 
 
 def _words(text: str) -> list[str]:
     return [w for w in "".join(ch.lower() if ch.isalnum() or ch.isspace() else " " for ch in text).split() if w]
+
+
+def is_noise(text: str) -> bool:
+    """True for what a non-speech sound turns into: nothing, or one of NOISE_WORDS."""
+    words = " ".join(_words(text))
+    return not words or words in NOISE_WORDS
+
+
+@dataclass
+class Gate:
+    """His reply to a sound waits here until its words show it was speech (open) or noise (noise)."""
+    open: asyncio.Event = field(default_factory=asyncio.Event)
+    noise: bool = False
+
+
+def _caption_cost(ev: dict) -> float:
+    """What the words of one utterance cost (OpenAI's transcription usage)."""
+    u = ev.get("usage") or {}
+    s = get_settings()
+    if u.get("type") == "duration":
+        return float(u.get("seconds") or 0) / 60 * s.JARVIS_PRICE_STT_MINUTE
+    return (int(u.get("input_tokens") or 0) * s.JARVIS_PRICE_CAPTION_AUDIO_IN
+            + int(u.get("output_tokens") or 0) * s.JARVIS_PRICE_CAPTION_TEXT_OUT) / 1_000_000
+
+
+def is_backchannel(text: str) -> bool:
+    return " ".join(_words(text)) in BACKCHANNEL
 
 
 def is_echo(heard: str, said: str) -> bool:
@@ -163,6 +212,11 @@ class LiveSession:
     brain_task: asyncio.Task | None = None
     user_speaking: bool = False
     user_bytes: int = 0
+    audible: bool = False  # the browser is playing his voice (it may play on after his turn has ended here)
+    barge: dict | None = None  # a sound over his voice, not yet known to be speech: {"timer": task}
+    voiced: list = field(default_factory=list)  # (monotonic time, seconds of voice) from the browser, the last few seconds
+    held: dict = field(default_factory=dict)  # OpenAI item id -> True: a sound over his voice, waiting for its words
+    gates: dict = field(default_factory=dict)  # OpenAI item id -> the Gate of the reply to it
     heard_seconds: dict = field(default_factory=dict)  # OpenAI item id -> seconds of the learner's speech
     last_said: str = ""  # his last reply, for the echo check
     last_spoken: float = 0.0  # when he last began a reply (the opener waits OPENER_GAP after any of them)
@@ -323,6 +377,10 @@ class LiveSession:
                     self._record("user", text, turn_id=uuid.uuid4().hex[:12])
                     await self.brain.say_user_text(text)
                     await self._ask(speak_aloud=False)
+            elif kind == "playing":
+                self.audible = bool(ev.get("on"))
+            elif kind == "voice":
+                await self._on_voice(ev.get("n"))
             elif kind == "open":
                 await self._open()
             elif kind == "page":
@@ -380,19 +438,27 @@ class LiveSession:
                 if kind == "input_audio_buffer.speech_started":
                     self.user_speaking, self.user_bytes = True, 0
                     self.last_activity = time.monotonic()
-                    if self.current and self.current.task and not self.current.task.done():
-                        await self._interrupt()  # barge-in
-                        await self.event("barge_in")
-                    await self.state("listening")
+                    if self.barge is not None:  # another sound while the last one is still being checked
+                        if self.barge["timer"].done():
+                            self.barge["timer"] = asyncio.create_task(self._confirm_barge_later())
+                    elif self._audible():
+                        # Maybe them, maybe a chair: lower his voice now, stop him only for real speech.
+                        self.barge = {"timer": asyncio.create_task(self._confirm_barge_later()),
+                                      "since": time.monotonic() - BARGE_LOOKBACK}
+                        await self.event("duck")
+                        await self._on_voice(0)  # the voice so far may already be enough
+                    else:
+                        await self.state("listening")
                 elif kind == "input_audio_buffer.speech_stopped":
                     self.user_speaking = False
-                    await self.state("processing")
+                    if self.barge is None:
+                        await self.state("processing")
                 elif kind == "input_audio_buffer.committed":
-                    self.heard_seconds[ev.get("item_id")] = usage.pcm_seconds(self.user_bytes)
-                    await self.event("heard", item=ev.get("item_id"))  # their line goes in the transcript now, words later
-                    await self._on_learner_turn()
+                    await self._on_committed(str(ev.get("item_id") or ""))
                 elif kind == "conversation.item.input_audio_transcription.completed":
                     await self._on_transcript(ev)
+                elif kind == "conversation.item.input_audio_transcription.failed":
+                    await self._on_transcript({**ev, "transcript": ""})
                 elif kind == "response.created":
                     self._begin_turn(ev.get("response") or {})
                 elif kind == "response.output_text.delta":
@@ -411,9 +477,86 @@ class LiveSession:
                     await self._start_brain()  # OpenAI ended the connection: a new one, with the conversation so far
                     return
             except Exception:  # one bad event must never stop him listening
+                log.exception("Jarvis live: handling %s failed", kind)
                 continue
 
-    async def _on_learner_turn(self) -> None:
+    def _audible(self) -> bool:
+        """He can be heard: a reply is under way here, or the browser is still playing one."""
+        return self.audible or bool(self.current and self.current.task and not self.current.task.done())
+
+    async def _on_voice(self, n) -> None:
+        """The browser heard voice-like sound (n slices of 20 ms in the last 100 ms). Enough of it over him: it is them."""
+        now = time.monotonic()
+        try:
+            seconds = max(0, min(5, int(n or 0))) * 0.02
+        except (TypeError, ValueError):
+            return
+        if seconds:
+            self.voiced = [v for v in self.voiced if now - v[0] < 3.0] + [(now, seconds)]
+        if self.barge is not None and sum(sec for t, sec in self.voiced if t >= self.barge["since"]) >= BARGE_VOICED:
+            await self._confirm_barge()
+
+    async def _confirm_barge_later(self) -> None:
+        await asyncio.sleep(BARGE_FALLBACK)
+        if self.user_speaking:
+            await self._confirm_barge()  # still talking after all this time: a real interruption
+
+    async def _confirm_barge(self) -> None:
+        """It was them: stop him (here and in the browser) and listen."""
+        barge, self.barge = self.barge, None
+        if barge is None:
+            return
+        timer = barge["timer"]
+        if timer is not asyncio.current_task():
+            timer.cancel()
+        await self._interrupt()
+        await self.event("barge_in")
+        await self.state("listening" if self.user_speaking else "processing")
+
+    async def _resume(self) -> None:
+        """It was noise (or a short "okay"): his voice comes back up and he goes on."""
+        barge, self.barge = self.barge, None
+        if barge:
+            barge["timer"].cancel()
+        await self.event("unduck")
+        await self.state("speaking" if self._audible() else "listening")
+
+    async def _on_committed(self, item: str) -> None:
+        """OpenAI decided a sound is over. Over his voice, it is held until its words say whether it was them. While
+        he is quiet, his reply is asked for at once but gated: it is spoken only once the words show it was speech."""
+        self.heard_seconds[item] = usage.pcm_seconds(self.user_bytes)
+        captions = bool(get_settings().JARVIS_CAPTION_MODEL)
+        if self.barge is not None:
+            if captions:
+                self.held[item] = True
+                asyncio.create_task(self._release_after(item))
+                return
+            await self._confirm_barge()  # no words to check: take it as speech
+        gate = None
+        if captions:
+            gate = self.gates[item] = Gate()
+            asyncio.create_task(self._release_after(item))
+        await self.event("heard", item=item)  # their line goes in the transcript now, words later
+        await self._on_learner_turn(gate)
+
+    async def _release_after(self, item: str) -> None:
+        """Words that never come: over his voice, he goes on; while he was quiet, he answers anyway."""
+        await asyncio.sleep(HOLD_WAIT)
+        if self.held.pop(item, None):
+            await self._resume()
+        gate = self.gates.pop(item, None)
+        if gate:
+            gate.open.set()
+
+    async def _drop(self, item: str) -> None:
+        """Noise leaves the conversation, so he never answers a chair."""
+        if self.brain:
+            try:
+                await self.brain.delete_item(item)
+            except BrainError:
+                pass
+
+    async def _on_learner_turn(self, gate: Gate | None = None) -> None:
         """They finished speaking: check the day's limit, then ask for his reply."""
         with Session(engine) as db:
             left = usage.today(db, self._user(db)).voice_left
@@ -422,32 +565,67 @@ class LiveSession:
             await self.event("limit", reason="voice_minutes")
             await self._ask(f"{PERSONA}\n\n{LIMIT_TASK}", count_history=False)
             return
-        await self._ask()
+        await self._ask(gate=gate)
 
     async def _on_transcript(self, ev: dict) -> None:
         text = (ev.get("transcript") or "").strip()
+        item = str(ev.get("item_id") or "")
+        if self.held.pop(item, None):
+            await self._on_held(item, text, ev)
+            return
+        gate = self.gates.pop(item, None)
         seconds = self.heard_seconds.pop(ev.get("item_id"), 0.0)
-        u = ev.get("usage") or {}
-        s = get_settings()
-        if u.get("type") == "duration":
-            cost = float(u.get("seconds") or 0) / 60 * s.JARVIS_PRICE_STT_MINUTE
-        else:
-            cost = (int(u.get("input_tokens") or 0) * s.JARVIS_PRICE_CAPTION_AUDIO_IN
-                    + int(u.get("output_tokens") or 0) * s.JARVIS_PRICE_CAPTION_TEXT_OUT) / 1_000_000
-        if not text:
+        cost = _caption_cost(ev)
+        if is_noise(text) or is_echo(text, self.last_said):
+            # A creak, a rustle, or his own voice from the speakers: not them. His reply to it is cancelled unheard.
             await self.event("heard_none", item=ev.get("item_id"))
-            if seconds >= 0.8:
+            await self._drop(item)
+            if gate:
+                await self._cancel_gated(gate)
+            elif is_echo(text, self.last_said):
+                await self._interrupt()
+            if not text and seconds >= UNCLEAR_SECONDS:
                 await self.event("unclear")
-            self._record("user", "", turn_id=uuid.uuid4().hex[:12], audio_seconds=seconds, cost=cost)
+            self._record("user", "", turn_id=uuid.uuid4().hex[:12], audio_seconds=0.0 if text else seconds, cost=cost)
             return
-        if is_echo(text, self.last_said):
-            await self.event("heard_none", item=ev.get("item_id"))
-            await self._interrupt()  # his own voice came back through the speakers: not an answer
-            self._record("user", "", turn_id=uuid.uuid4().hex[:12], audio_seconds=0.0, cost=cost)
-            return
+        if gate:
+            gate.open.set()  # it was them: he may speak
         self.history.append(("user", text))
         await self.event("transcript", text=text, final=True, item=ev.get("item_id"))
         self._record("user", text, turn_id=uuid.uuid4().hex[:12], audio_seconds=seconds, cost=cost)
+
+    async def _on_held(self, item: str, text: str, ev: dict) -> None:
+        """The words of a sound over his voice: noise is dropped, a short "okay" lets him go on, speech stops him."""
+        if is_noise(text) or is_echo(text, self.last_said):
+            await self._drop(item)
+            self.heard_seconds.pop(item, None)
+            self._record("user", "", turn_id=uuid.uuid4().hex[:12], audio_seconds=0.0, cost=_caption_cost(ev))
+            await self._resume()
+            return
+        if is_backchannel(text):
+            await self._resume()  # "okay", "right": they are following; he goes on, and the words stay in the talk
+            self.history.append(("user", text))
+            self._record("user", text, turn_id=uuid.uuid4().hex[:12], audio_seconds=self.heard_seconds.pop(item, 0.0),
+                         cost=_caption_cost(ev))
+            return
+        await self._confirm_barge()
+        await self.event("heard", item=item)
+        await self._on_transcript(ev)  # recorded like any other turn (no longer held)
+        await self._on_learner_turn()
+
+    async def _cancel_gated(self, gate: Gate) -> None:
+        """The sound was noise: the reply waiting behind its gate is cancelled before it says a word."""
+        gate.noise = True
+        gate.open.set()
+        turn = self.current
+        if turn and turn.gate is gate:
+            await self._interrupt()  # nothing of it reached the browser: turn_start waits for the gate
+        elif self.pending and self.pending.get("gate") is gate and self.brain:
+            try:
+                await self.brain.cancel()  # OpenAI has not started it yet
+            except BrainError:
+                pass
+        await self.state("speaking" if self._audible() else "listening")
 
     async def _maybe_greet(self) -> bool:
         """The login greeting, at most once per login (usage.claim_greeting). It runs as an ordinary turn, so the
@@ -486,13 +664,13 @@ class LiveSession:
     # ------------------------------------------------ speaking (Fish Audio)
 
     async def _ask(self, instructions: str | None = None, *, prefix: str = "", count_history: bool = True,
-                   speak_aloud: bool = True) -> None:
+                   speak_aloud: bool = True, gate: Gate | None = None) -> None:
         """Asks OpenAI for his next reply; it becomes a turn when OpenAI starts it (response.created)."""
         if self.brain is None:
             return
         await self._interrupt()  # one reply at a time
         self.last_spoken = time.monotonic()
-        self.pending = {"prefix": prefix, "count_history": count_history, "speak_aloud": speak_aloud}
+        self.pending = {"prefix": prefix, "count_history": count_history, "speak_aloud": speak_aloud, "gate": gate}
         try:
             await self.brain.respond(instructions)
         except BrainError as e:
@@ -503,8 +681,11 @@ class LiveSession:
         self.pending = None
         self.turn_no += 1
         turn = Turn(number=self.turn_no, turn_id=how["prefix"] + uuid.uuid4().hex[:12], response_id=response.get("id"),
-                    count_history=how["count_history"], speak_aloud=how["speak_aloud"])
+                    count_history=how["count_history"], speak_aloud=how["speak_aloud"], gate=how.get("gate"))
         self.turns[turn.response_id] = turn
+        if turn.gate and turn.gate.noise:  # its sound was noise before OpenAI even started: never spoken
+            turn.interrupted = True
+            return
         self.current = turn
         turn.task = asyncio.create_task(self._turn(turn))
 
@@ -521,6 +702,11 @@ class LiveSession:
         calls = [o for o in response.get("output") or [] if o.get("type") == "function_call"]
         if turn:
             await turn.queue.put(None)
+            if turn.gate and turn.gate.noise:  # a reply to noise leaves the conversation too
+                for o in response.get("output") or []:
+                    if o.get("id"):
+                        await self._drop(str(o["id"]))
+                return
         if calls and response.get("status") == "completed" and self.brain:
             for c in calls:  # his read-only tools (the lesson step, the task, their code, the last check, progress)
                 with Session(engine) as db:
@@ -555,7 +741,6 @@ class LiveSession:
                 pass
 
     async def _turn(self, turn: Turn) -> None:
-        await self.event("turn_start", turn=turn.number, turn_id=turn.turn_id)
         chunker = SentenceChunker()
         voice: FishVoice | None = None
         pump: asyncio.Task | None = None
@@ -570,6 +755,18 @@ class LiveSession:
                 await self.event("error", code="voice_unavailable", message=str(e), retry=True)
         elif turn.speak_aloud:
             await self.event("error", code="voice_unavailable", message="Jarvis's voice is not configured yet", retry=False)
+        if turn.gate:  # his voice is ready and the words are being written; he speaks once the sound proved to be speech
+            try:
+                await asyncio.wait_for(turn.gate.open.wait(), HOLD_WAIT)
+            except asyncio.TimeoutError:
+                pass
+            if turn.gate.noise:  # it was noise: close his voice unheard
+                if pump:
+                    pump.cancel()
+                if voice:
+                    await voice.close()
+                return
+        await self.event("turn_start", turn=turn.number, turn_id=turn.turn_id)
         await self.state("speaking" if voice else "processing")
         try:
             while True:

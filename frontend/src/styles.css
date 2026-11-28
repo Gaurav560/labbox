@@ -2466,7 +2466,7 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .jl[data-state="listening"], .jl[data-state="interrupted"] { --jl-c: var(--jl-teal); }
 .jl[data-state="muted"], .jl[data-state="disconnected"], .jl[data-state="error"], .jl[data-state="permission"],
 .jl[data-state="limit"], .jl[data-state="idle"] { --jl-c: var(--jl-grey); }
-.jl-card { width: min(360px, calc(100vw - 32px)); max-height: min(640px, calc(100vh - 110px)); display: flex; flex-direction: column; gap: 10px;
+.jl-card { width: min(420px, calc(100vw - 32px)); max-height: min(720px, calc(100vh - 110px)); display: flex; flex-direction: column; gap: 10px;
   padding: 14px 16px 12px; border-radius: 18px; background: var(--jl-bg); color: var(--jl-ink); border: 1px solid var(--jl-line);
   box-shadow: 0 24px 60px -20px #000b; font-size: 14px; }
 .jl-top { display: flex; align-items: center; gap: 10px; }
@@ -2478,7 +2478,8 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .jl-mic.is-on::before { background: #2ea043; box-shadow: 0 0 6px #2ea043; }
 .jl-icon { border: 0; background: none; color: var(--jl-dim); cursor: pointer; font-size: 14px; padding: 2px 4px; }
 .jl-icon:hover, .jl-icon[aria-pressed="true"] { color: var(--jl-ink); }
-.jl-visual { display: block; width: 100%; height: 230px; }
+.jl-visual { display: block; width: 100%; height: 320px; }
+@media (max-height: 780px) { .jl-visual { height: 240px; } }
 .jl-orb-visual { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: 50%; }
 .jl-log { overflow-y: auto; max-height: 200px; display: flex; flex-direction: column; gap: 9px; padding-right: 4px; line-height: 1.5; }
 .jl-line { margin: 0; padding-left: 12px; border-left: 2px solid var(--jl-amber); }
@@ -2503,7 +2504,7 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .jl-card .jv-set h4 { color: var(--jl-ink); }
 .jl-card .jv-small, .jl-card .jv-choice small { color: var(--jl-dim); opacity: 1; }
 .jl-card .jv-linkish { color: var(--jl-teal); }
-.jl-orb { position: relative; overflow: hidden; width: 60px; height: 60px; padding: 0; border-radius: 50%; border: 1px solid var(--jl-line); background: var(--jl-bg);
+.jl-orb { position: relative; overflow: hidden; width: 72px; height: 72px; padding: 0; border-radius: 50%; border: 1px solid var(--jl-line); background: var(--jl-bg);
   cursor: pointer; box-shadow: 0 10px 30px -10px #000b; }
 @media (max-width: 480px) { .jl { right: 12px; bottom: 12px; } }
 /* Jarvis states (specs/jarvis-realtime.md, 14): what he is doing, and whether the microphone is really on. */

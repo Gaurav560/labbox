@@ -2,6 +2,10 @@
 
 ## 28 November, late: Jarvis listens and thinks with OpenAI Realtime, speaks with Fish Audio
 
+- Noise no longer cuts him off (owner: "my chair's sound cut off the talk"): a sound over his voice lowers it; he
+  stops only for a voice (the page checks pitch, 20 ms at a time) or real words; noise and a short "okay" let him go
+  on, and noise leaves the conversation. While he is quiet, he speaks only once the words show it was speech. The page
+  tells the server while it still plays him. The sphere is bigger and orange throughout. 347 fast backend tests.
 - Jarvis's look (owner: "change the ui to this", a holographic sphere): an original canvas drawing, a 3D shell of
   glowing points and circuit fragments with a bright tangle of filaments in its core, amber for his voice and teal for
   the learner's; the round button shows a small version.

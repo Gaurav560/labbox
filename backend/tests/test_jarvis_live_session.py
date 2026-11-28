@@ -40,6 +40,7 @@ class Script:
         self.tool_calls: list[str] = []  # tools the next reply calls
         self.tool_outputs: list[tuple[str, str]] = []
         self.user_texts: list[str] = []
+        self.deleted: list[str] = []
         self.instruction_updates: list[str] = []
 
 
@@ -73,6 +74,8 @@ class FakeBrain:
         self.active: str | None = None
         self.cancelled: set[str] = set()
         self.history: list = []
+        self.pos_ms = 0  # like OpenAI: positions in the input audio, for speech_started and speech_stopped
+        self.voiced_end_ms = 0
         SCRIPT.brains.append(self)
 
     @property
@@ -92,18 +95,21 @@ class FakeBrain:
     async def append(self, pcm):
         SCRIPT.appended += len(pcm)
         voiced = any(pcm[:8])
+        start = self.pos_ms
+        self.pos_ms += len(pcm) // 48  # 24 kHz, 16-bit: 48 bytes a millisecond
         if voiced:
             self.silence = 0
+            self.voiced_end_ms = self.pos_ms
             if not self.speaking:
                 self.speaking = True
-                await self.q.put({"type": "input_audio_buffer.speech_started"})
+                await self.q.put({"type": "input_audio_buffer.speech_started", "audio_start_ms": start})
         elif self.speaking:
             self.silence += 1
             if self.silence >= self.SILENCE_TO_END:
                 self.speaking = False
                 self.items += 1
                 item = f"item_{self.items}"
-                await self.q.put({"type": "input_audio_buffer.speech_stopped"})
+                await self.q.put({"type": "input_audio_buffer.speech_stopped", "audio_end_ms": self.voiced_end_ms})
                 await self.q.put({"type": "input_audio_buffer.committed", "item_id": item})
                 text = SCRIPT.transcripts.pop(0) if SCRIPT.transcripts else ""
                 await self.q.put({"type": "conversation.item.input_audio_transcription.completed", "item_id": item,
@@ -130,6 +136,9 @@ class FakeBrain:
         status = "cancelled" if rid in self.cancelled else "completed"
         output = [{"type": "function_call", "name": n, "call_id": f"call_{n}"} for n in calls]
         await self.q.put({"type": "response.done", "response": {"id": rid, "status": status, "usage": USAGE, "output": output}})
+
+    async def delete_item(self, item_id):
+        SCRIPT.deleted.append(item_id)
 
     async def cancel(self):
         if self.active:
@@ -430,7 +439,9 @@ def test_talking_over_him_stops_him_at_once_and_no_stale_audio_follows(api):
         while not any(isinstance(m, tuple) for m in before):  # he is speaking: audio has started
             before.append(_one(ws))
         for _ in range(3):
-            ws.send_bytes(FRAME)  # the learner talks over him
+            ws.send_bytes(FRAME)  # the learner talks over him, and keeps talking
+        before += read(ws, lambda e: e["type"] == "duck")
+        _voice(ws, 0.5)  # the page hears half a second of a human voice
         before += read(ws, lambda e: e["type"] == "barge_in")
         for _ in range(FakeBrain.SILENCE_TO_END):
             ws.send_bytes(SILENCE)
@@ -440,6 +451,8 @@ def test_talking_over_him_stops_him_at_once_and_no_stale_audio_follows(api):
                for m in after), "nothing from the interrupted turn may arrive after the interruption"
     assert [e["text"] for e in after if isinstance(e, dict) and e["type"] == "reply_text"] == ["Yes, of course."]
     assert "resp_1" in SCRIPT.brains[0].cancelled  # OpenAI's reply was cancelled too
+    kinds = [e["type"] for e in before if isinstance(e, dict)]
+    assert kinds.index("duck") < kinds.index("barge_in")  # his voice dipped at the first sound, then he stopped
     with Session(engine) as s:
         rows = s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid, JarvisTurn.role == "jarvis").order_by(JarvisTurn.id)).all()
         assert [r.interrupted for r in rows] == [True, False]
@@ -461,6 +474,130 @@ def test_his_own_voice_from_the_speakers_is_not_taken_for_the_learner(api):
     assert not any(isinstance(e, dict) and e.get("type") == "transcript" and "list is empty" in e["text"] for e in later)
     assert live.is_echo("the loop stops when the list is empty", "The loop stops when the list is empty. Shall we try one?")
     assert not live.is_echo("what is a list", "The loop stops when the list is empty.")
+
+
+def _talk_over_him(ws, reply_words: int = 0):
+    """Starts a long reply and waits until his voice is playing."""
+    read(ws, is_state("listening"))
+    speak(ws, 8)
+    got = []
+    while not any(isinstance(m, tuple) for m in got):
+        got.append(_one(ws))
+    return got
+
+
+def _voice(ws, seconds: float) -> None:
+    """What the page reports: slices of 20 ms that sounded like a human voice (pitch), five to a message."""
+    for _ in range(round(seconds / 0.1)):
+        ws.send_json({"type": "voice", "n": 5})
+
+
+def _quick_sound(ws, tenths: int = 2):
+    """A short sound (a chair, hair on the microphone): a moment of noise, then quiet."""
+    for _ in range(tenths):
+        ws.send_bytes(FRAME)
+    for _ in range(FakeBrain.SILENCE_TO_END):
+        ws.send_bytes(SILENCE)
+
+
+def test_a_noise_over_his_voice_only_dips_it_and_he_goes_on(api):
+    h, uid = signup(api)
+    SCRIPT.word_delay = 0.02
+    SCRIPT.replies = [" ".join(f"Part {i} of a long answer goes here." for i in range(12))]
+    SCRIPT.transcripts = ["Tell me about loops.", ""]  # the chair: no words
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        _talk_over_him(ws)
+        _quick_sound(ws)
+        got = read(ws, lambda e: e["type"] == "turn_end")
+    kinds = [e["type"] for e in got if isinstance(e, dict)]
+    assert "duck" in kinds and "unduck" in kinds and "barge_in" not in kinds and "unclear" not in kinds
+    assert SCRIPT.deleted == ["item_2"]  # the noise left the conversation
+    assert SCRIPT.prompts == [""]  # and nobody asked him to answer it
+    with Session(engine) as s:
+        row = s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid, JarvisTurn.role == "jarvis")).one()
+        assert not row.interrupted and row.text.endswith("Part 11 of a long answer goes here.")
+
+
+def test_a_long_rustle_without_a_voice_does_not_stop_him(api):
+    h, uid = signup(api)
+    SCRIPT.word_delay = 0.02
+    SCRIPT.replies = [" ".join(f"Line {i} of the answer." for i in range(20))]
+    SCRIPT.transcripts = ["Go on.", ""]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        _talk_over_him(ws)
+        _quick_sound(ws, 9)  # almost a second of hair on the microphone: loud, but no pitch, so no voice reports
+        got = read(ws, lambda e: e["type"] == "turn_end")
+    kinds = [e["type"] for e in got if isinstance(e, dict)]
+    assert "duck" in kinds and "unduck" in kinds and "barge_in" not in kinds
+
+
+def test_a_short_okay_while_he_talks_does_not_stop_him(api):
+    h, uid = signup(api)
+    SCRIPT.word_delay = 0.02
+    SCRIPT.replies = [" ".join(f"Step {i} of the plan comes now." for i in range(12))]
+    SCRIPT.transcripts = ["What is the plan?", "Okay."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        _talk_over_him(ws)
+        _quick_sound(ws, 3)
+        got = read(ws, lambda e: e["type"] == "turn_end")
+    kinds = [e["type"] for e in got if isinstance(e, dict)]
+    assert "unduck" in kinds and "barge_in" not in kinds
+    assert SCRIPT.deleted == [] and SCRIPT.prompts == [""]  # kept in the conversation, but no reply to it
+    with Session(engine) as s:
+        assert [r.text for r in s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid, JarvisTurn.role == "user")
+                                       .order_by(JarvisTurn.id)).all()] == ["What is the plan?", "Okay."]
+
+
+def test_a_short_word_over_him_that_is_speech_stops_him(api):
+    h, uid = signup(api)
+    SCRIPT.word_delay = 0.02
+    SCRIPT.replies = [" ".join(f"Point {i} is here." for i in range(30)), "Sure, stopping."]
+    SCRIPT.transcripts = ["Go on.", "Stop."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        _talk_over_him(ws)
+        _quick_sound(ws, 3)  # too short for the timer: the word itself decides
+        got = read(ws, lambda e: e["type"] == "barge_in")
+        got += read(ws, lambda e: e["type"] == "reply_text" and e["text"] == "Sure, stopping.")
+    assert any(isinstance(e, dict) and e["type"] == "transcript" and e["text"] == "Stop." for e in got)
+
+
+def test_a_short_noise_while_he_is_quiet_gets_no_reply(api):
+    h, uid = signup(api)
+    SCRIPT.transcripts = ["you"]  # what speech recognition often writes for a creak
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        _quick_sound(ws)
+        got = read(ws, lambda e: e["type"] == "heard_none")  # the words came back: noise
+        got += read(ws, is_state("listening"))
+        ws.send_json({"type": "ping"})
+        got += read(ws, lambda e: e["type"] == "pong")
+    # His reply was asked for at once (no delay for real speech), then cancelled before a word of it reached them.
+    assert "item_1" in SCRIPT.deleted and "resp_1" in SCRIPT.brains[0].cancelled
+    assert not any(isinstance(e, dict) and e["type"] in ("transcript", "turn_start", "reply_text") for e in got)
+    assert not any(isinstance(e, tuple) for e in got)  # not a sound of his voice
+
+
+def test_talking_while_the_browser_still_plays_him_stops_him(api):
+    h, uid = signup(api)
+    SCRIPT.replies = ["A short answer.", "Yes?"]
+    SCRIPT.transcripts = ["Hello.", "Wait, I have a question about that."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 8)
+        read(ws, lambda e: e["type"] == "turn_end")  # done here, but his audio arrived faster than it plays
+        ws.send_json({"type": "playing", "on": True})
+        for _ in range(3):
+            ws.send_bytes(FRAME)
+        got = read(ws, lambda e: e["type"] == "duck")
+        _voice(ws, 0.6)
+        got += read(ws, lambda e: e["type"] == "barge_in")  # the browser is told to silence him
+    assert any(isinstance(e, dict) and e["type"] == "duck" for e in got)
 
 
 def test_his_tools_are_answered_by_labbox_and_he_then_replies(api):
@@ -505,7 +642,7 @@ def test_speech_without_words_is_reported_as_unclear(api):
     with api.websocket_connect("/api/jarvis/live/ws") as ws:
         hello(ws, ticket(api, h))
         read(ws, is_state("listening"))
-        speak(ws, 10)  # one second
+        speak(ws, 25)  # a long sound with no words (a short one is taken for noise and passes quietly)
         assert read(ws, lambda e: e["type"] == "unclear")[-1] == {"type": "unclear"}
 
 

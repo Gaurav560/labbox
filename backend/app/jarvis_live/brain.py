@@ -60,7 +60,7 @@ class RealtimeBrain:
         audio_in: dict = {
             "format": {"type": "audio/pcm", "rate": 24000},
             "turn_detection": {"type": "semantic_vad", "eagerness": s.JARVIS_EAGERNESS,
-                               "create_response": False, "interrupt_response": True},
+                               "create_response": False, "interrupt_response": False},  # the session decides (noise must not stop him)
         }
         if s.JARVIS_NOISE_REDUCTION:  # "far_field" for laptop microphones and speakers, "near_field" for headsets
             audio_in["noise_reduction"] = {"type": s.JARVIS_NOISE_REDUCTION}
@@ -108,6 +108,10 @@ class RealtimeBrain:
     async def respond(self, instructions: str | None = None) -> None:
         """Asks for a reply (to what is in the conversation), optionally with instructions for this reply only."""
         await self._send({"type": "response.create", "response": {"instructions": instructions} if instructions else {}})
+
+    async def delete_item(self, item_id: str) -> None:
+        """Removes an item (a noise the learner did not mean) from the conversation, so no reply ever answers it."""
+        await self._send({"type": "conversation.item.delete", "item_id": item_id})
 
     async def cancel(self) -> None:
         await self._send({"type": "response.cancel"})

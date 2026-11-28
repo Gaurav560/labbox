@@ -2,19 +2,19 @@
  * Jarvis's visualiser (owner, 28 November: "change the ui to this", a glowing holographic sphere). An original drawing
  * on a canvas, no borrowed pictures: a sphere of glowing points and short circuit-like fragments that turns slowly in
  * 3D, with a tangle of bright filaments in its core, all lit additively so overlaps glow. It moves with whoever is
- * speaking (amber: his voice; teal: the learner's, so they can see he hears them) and spins faster while he thinks.
+ * speaking (deep orange: his voice; lighter gold-orange: the learner's, so they can see he hears them) and spins faster while he thinks.
  * `mini` draws a lighter version for the round button (fewer parts, fewer frames).
  */
 import { useEffect, useRef } from "react";
 import type { LiveAudio } from "./liveAudio";
 
 type RGB = [number, number, number];
-const AMBER: [RGB, RGB] = [[255, 112, 40], [255, 210, 140]];
-const TEAL: [RGB, RGB] = [[60, 205, 196], [200, 255, 248]];
+const AMBER: [RGB, RGB] = [[255, 92, 24], [255, 186, 100]];  // deep orange, like a hologram
+const GOLD: [RGB, RGB] = [[255, 150, 50], [255, 226, 160]];  // listening: lighter, still orange
 const GREY: [RGB, RGB] = [[120, 130, 150], [205, 212, 224]];
 const PALETTE: Record<string, [RGB, RGB]> = {
   speaking: AMBER, greeting: AMBER, processing: AMBER, connecting: AMBER, initialising: AMBER, idle: AMBER,
-  listening: TEAL, interrupted: TEAL,
+  listening: GOLD, interrupted: GOLD,
   muted: GREY, disconnected: GREY, error: GREY, permission: GREY, limit: GREY,
 };
 
@@ -137,7 +137,7 @@ export default function JarvisVisual({ audio, state, mini = false }: { audio: Li
       }
       const t = reduce ? 0 : now / 1000;
 
-      const cx = w / 2, cy = h / 2, R = Math.min(w, h) * (mini ? 0.44 : 0.36) * (1 + level * 0.08);
+      const cx = w / 2, cy = h / 2, R = Math.min(w, h) * (mini ? 0.44 : 0.37) * (1 + level * 0.08);
       // Seen from slightly above; the sphere turns around its upright axis, the core around another.
       const pitch = 0.38, cp = Math.cos(pitch), sp = Math.sin(pitch);
       const proj = (p: V3, yaw: number, roll = 0): [number, number, number] => {
@@ -146,11 +146,11 @@ export default function JarvisVisual({ audio, state, mini = false }: { audio: Li
         const cy_ = Math.cos(yaw), sy = Math.sin(yaw);
         [x, z] = [x * cy_ + z * sy, -x * sy + z * cy_];
         [y, z] = [y * cp - z * sp, y * sp + z * cp];
-        const f = 3.2 / (3.2 - z);  // a little perspective
+        const f = 1 + z * 0.1;  // a little perspective (more would push the near side out of the frame)
         return [cx + x * R * f, cy - y * R * f, z];
       };
       const depth = (z: number) => 0.25 + 0.75 * ((z + 1.1) / 2.2);  // the far side is dimmer
-      const boost = mini ? 2 : 1;  // the button is 60 pixels wide: everything brighter so it still reads
+      const boost = mini ? 2 : 1.35;  // the button is 60 pixels wide: everything brighter so it still reads
       const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a * boost)).toFixed(3)})`;
 
       // A soft halo and the hot centre.

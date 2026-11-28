@@ -369,7 +369,8 @@ changeable in Admin, Jarvis. Pro is set by hand in Admin, Learners, until paymen
 - [x] **Jarvis live on Fish Audio (`specs/jarvis.md`), steps 1 to 6 (owner, 28 November, night: "switch back to fish
   audio")**: backend restored (migration 0020), the app-level browser side built and checked with real calls.
   `JARVIS_ENGINE=fish`. Left: the owner's voice choice in `FISH_VOICE_ID` (original or licensed; a clone was declined),
-  `s2.1-pro` credit before launch, speakers vs headphones, Firefox and Safari.
+  `s2.1-pro` credit before launch, speakers vs headphones, Firefox and Safari. Done since: noise no longer stops him
+  (his voice dips; only a voice or real words stop him), a bigger orange sphere for his console.
 - [ ] (Paused: the owner chose Fish Audio.) **Jarvis on OpenAI Realtime, refined (owner, 28 November, evening; the active specification is
   `specs/jarvis-realtime.md`, record in `JARVIS.md`).** Phase A (audit) done; Phase B (voice): the repeatable
   audition is built and run; the owner picked verse with the "cinematic" and "AI system" processing (28 November).
