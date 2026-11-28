@@ -2566,3 +2566,17 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .jarvis-laser-still { position: fixed; pointer-events: none; z-index: 2147483000; border-radius: 6px;
   box-shadow: 0 0 0 2px rgba(255, 46, 46, .85), 0 0 14px rgba(255, 46, 46, .5); animation: jarvis-still 1.6s ease-out forwards; }
 @keyframes jarvis-still { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+/* Jarvis leads (owner, 29 November): what he says beside the orb when the panel is closed, the microphone dot, and his
+   "How chatty" choice. */
+.jl-bubble { max-width: min(320px, calc(100vw - 110px)); padding: 9px 13px; border-radius: 14px 14px 4px 14px; text-align: left;
+  background: var(--jl-bg); color: var(--jl-ink); border: 1px solid color-mix(in srgb, var(--jl-amber) 55%, var(--jl-line));
+  box-shadow: 0 14px 34px -16px #000c; font: inherit; font-size: 13.5px; line-height: 1.45; cursor: pointer;
+  display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; animation: jl-rise .25s ease-out; }
+@keyframes jl-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.jl-orb-mic { position: absolute; right: 4px; top: 4px; width: 9px; height: 9px; border-radius: 50%; background: #ff4d4d;
+  box-shadow: 0 0 0 2px var(--jl-bg), 0 0 8px #ff4d4d; }
+.jl-chatty { display: flex; flex-direction: column; gap: 6px; }
+.jl-seg { display: inline-flex; border: 1px solid var(--jl-line); border-radius: 8px; overflow: hidden; align-self: flex-start; }
+.jl-seg button { font: inherit; font-size: 12.5px; padding: 4px 11px; background: transparent; color: var(--jl-dim); border: 0; cursor: pointer; }
+.jl-seg button.on { background: color-mix(in srgb, var(--jl-amber) 22%, transparent); color: var(--jl-ink); }
+@media (prefers-reduced-motion: reduce) { .jl-bubble { animation: none; } }

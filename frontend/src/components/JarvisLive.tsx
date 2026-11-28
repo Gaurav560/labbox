@@ -55,6 +55,12 @@ type Page = { lab?: string; chapter?: string; step?: number };
 type Line = { id: number; who: "you" | "jarvis"; text: string; turn?: number; item?: string; cut?: boolean };
 let lineId = 0;
 
+/* The lab page announces where the learner is (PAGE_EVENT) in its own effects, which can run before this panel's: a
+ * listener installed when this module loads keeps the last announcement, so the first connection knows the page (owner's
+ * test, 29 November: on a lab page his greeting said "nice to see you on the dashboard"). */
+let lastPage: Page = {};
+if (typeof window !== "undefined") window.addEventListener(PAGE_EVENT, (e) => { lastPage = (e as CustomEvent<Page>).detail ?? {}; });
+
 export default function JarvisLive() {
   const { user } = useAuth();
   const phone = usePhone();
@@ -100,6 +106,13 @@ function Live() {
   const [note, setNote] = useState("");
   const [needTap, setNeedTap] = useState(false);
   const [open, setOpen] = useState(false);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const [bubble, setBubble] = useState(""); // what he is saying, beside the orb, when the panel is closed
+  const bubbleTimer = useRef(0);
+  const retries = useRef(0); // reconnecting after a drop: tries so far (he leads, so he keeps trying)
+  const connectRef = useRef<(greet: boolean, opening?: boolean) => Promise<void>>(async () => {});
+  const leadsRef = useRef(true);
   const [view, setView] = useState<"main" | "settings" | "history" | "memory">("main");
   const [history, setHistory] = useState<JarvisLiveTurn[] | null>(null);
   const [memories, setMemories] = useState<JarvisLiveMemory[] | null>(null);
@@ -130,7 +143,7 @@ function Live() {
       return false;
     });
   };
-  const page = useRef<Page>({});
+  const page = useRef<Page>(lastPage); // where they are, even if the lab page said so before this panel listened
   const closing = useRef(false);
   const retried = useRef(false);
   const greetPending = useRef(false);
@@ -253,6 +266,9 @@ function Live() {
         setUsage(ev.usage as JarvisLiveUsage);
         setVoiceReady(Boolean(ev.voice));
         retried.current = false;
+        retries.current = 0;
+        setNote("");
+        send({ type: "presence", visible: document.visibilityState === "visible", focused: document.hasFocus() });
         // If they have clicked anywhere on the page already, sound and the microphone may start now.
         const nav = navigator as Navigator & { userActivation?: { hasBeenActive: boolean } };
         if (nav.userActivation?.hasBeenActive) ensureMic();
@@ -287,6 +303,10 @@ function Live() {
           schedulePoints();
         }
         setLines((ls) => ls.map((l) => (l.who === "jarvis" && l.turn === n ? { ...l, text: l.text ? `${l.text} ${piece}` : piece } : l)));
+        if (!openRef.current) { // the panel is closed: what he says shows beside the orb
+          window.clearTimeout(bubbleTimer.current);
+          setBubble((b) => (b && before ? `${b} ${piece}` : piece));
+        }
         break;
       }
       case "heard": // they finished speaking: their line takes its place now; the words follow a moment later
@@ -303,6 +323,8 @@ function Live() {
         setLines((ls) => ls.filter((l) => l.item !== String(ev.item)));
         break;
       case "turn_end": { // a reply that said nothing (cut off at once, or only looked something up) leaves no line
+        window.clearTimeout(bubbleTimer.current);
+        bubbleTimer.current = window.setTimeout(() => setBubble(""), 7000);
         const n = Number(ev.turn);
         setLines((ls) => ls.filter((l) => !(l.who === "jarvis" && l.turn === n && !l.text)));
         break;
@@ -385,6 +407,17 @@ function Live() {
     try {
       ticket = await jarvisLiveApi.ticket();
     } catch (err) {
+      // The server is away (a restart, a network blip: no answer or a 5xx): he leads, so he tries again a little later
+      // (owner's test, 29 November: after a restart he came back only four minutes later). A real refusal stops.
+      const away = !(err instanceof ApiError) || err.status >= 500 || err.status === 0;
+      if (away && leadsRef.current && retries.current < 40) {
+        const wait = [1500, 3000, 6000, 12000, 30000, 60000][Math.min(retries.current, 5)];
+        retries.current += 1;
+        setPhase("connecting");
+        if (retries.current > 2) setNote("Reconnecting to Jarvis...");
+        window.setTimeout(() => { if (!ws.current && !closing.current) connectRef.current(false, false); }, wait);
+        return;
+      }
       setPhase("idle");
       setNote(err instanceof ApiError ? err.message : "Jarvis could not start just now.");
       return;
@@ -393,7 +426,11 @@ function Live() {
     const w = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${ticket.path}`);
     w.binaryType = "arraybuffer";
     ws.current = w;
-    w.onopen = () => w.send(JSON.stringify({ type: "hello", ticket: ticket.ticket, tab_id: TAB_ID, greet, open: opening, page: page.current }));
+    // Where they are: the lab page's own word, or, before it has spoken, the lab in the address (owner's tests: on a lab
+    // page his greeting sometimes said "nice to see you on the dashboard").
+    const inLab = /^\/labs\/([^/]+)$/.exec(window.location.pathname);
+    const where = page.current.lab || !inLab ? (page.current.lab ? page.current : lastPage.lab ? lastPage : page.current) : { lab: inLab[1] };
+    w.onopen = () => w.send(JSON.stringify({ type: "hello", ticket: ticket.ticket, tab_id: TAB_ID, greet, open: opening, page: where }));
     w.onmessage = (m) => {
       if (m.data instanceof ArrayBuffer) {
         const head = new DataView(m.data, 0, 8);
@@ -413,11 +450,15 @@ function Live() {
       setMicOpen(false);
       if (e.code === 4401) { setPhase("idle"); setNote("Jarvis's pass expired before he could connect. Try again."); return; }
       if (closing.current || e.code === 4409) { setPhase(movedRef.current || e.code === 4409 ? "lost" : "idle"); return; }
-      // Unexpected: one quiet retry (the server keeps one conversation per learner, so no duplicate), then Reconnect.
-      if (!retried.current) {
+      // Unexpected (a server restart, a network blip): he leads, so he keeps coming back, waiting a little longer each
+      // time (the server keeps one conversation per learner, so no duplicate). Quiet: one retry, then Reconnect.
+      const wait = [1500, 3000, 6000, 12000, 30000, 60000][Math.min(retries.current, 5)];
+      if (leadsRef.current || !retried.current) {
         retried.current = true;
-        window.setTimeout(() => connect(false, false), 1500);
+        retries.current += 1;
+        window.setTimeout(() => { if (!ws.current && !closing.current) connectRef.current(false, false); }, wait);
         setPhase("connecting");
+        if (retries.current > 2) setNote("Reconnecting to Jarvis...");
       } else {
         setPhase("lost");
         setNote("The connection to Jarvis dropped.");
@@ -428,11 +469,49 @@ function Live() {
 
   // The login greeting: connect at once when greetings are on; sound and the microphone wait for the first click.
   const enabled = !!base && base.enabled && base.engine === "fish" && base.mode !== "off";
+  connectRef.current = connect;
+  // He leads (owner, 29 November: "I want Jarvis to lead the conversation ... not like now where I have to start it"):
+  // unless they chose Quiet, he connects by himself on every page load, the login greeting only if greetings are on.
+  leadsRef.current = (st?.preferences.chattiness ?? "leading") !== "quiet";
   useEffect(() => {
-    if (!enabled || !st?.availability.available || !st.preferences.proactive || autoTried.current) return;
+    if (!enabled || !st?.availability.available || autoTried.current) return;
+    if (!st.preferences.proactive && st.preferences.chattiness === "quiet") return;
     autoTried.current = true;
-    connect(true);
+    connect(st.preferences.proactive);
   }, [enabled, st, connect]);
+
+  // What the server needs to choose good moments: is the page in front of them, and are they doing something (typing,
+  // clicking; never what). At most one activity report per kind every 5 s. VS Code's keys come as "labbox:activity".
+  useEffect(() => {
+    const presence = () => send({ type: "presence", visible: document.visibilityState === "visible", focused: document.hasFocus() });
+    const lastSent: Record<string, number> = {};
+    const act = (kind: string) => {
+      const now = Date.now();
+      if (now - (lastSent[kind] ?? 0) < 5000) return;
+      lastSent[kind] = now;
+      send({ type: "activity", kind });
+      // after an idle end, a click or a key brings him back (he leads)
+      if (!ws.current && leadsRef.current && phase === "idle" && enabled && st?.availability.available) connect(false, false);
+    };
+    const key = () => act("typing");
+    const click = () => act("click");
+    const fromIde = (e: Event) => act(String((e as CustomEvent<string>).detail || "typing"));
+    document.addEventListener("visibilitychange", presence);
+    window.addEventListener("focus", presence);
+    window.addEventListener("blur", presence);
+    document.addEventListener("keydown", key, true);
+    document.addEventListener("pointerdown", click, true);
+    window.addEventListener("labbox:activity", fromIde);
+    return () => {
+      document.removeEventListener("visibilitychange", presence);
+      window.removeEventListener("focus", presence);
+      window.removeEventListener("blur", presence);
+      document.removeEventListener("keydown", key, true);
+      document.removeEventListener("pointerdown", click, true);
+      window.removeEventListener("labbox:activity", fromIde);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, enabled, st]);
 
   useEffect(() => {
     const first = () => {
@@ -522,6 +601,18 @@ function Live() {
                 <input type="checkbox" checked={st.preferences.memory} onChange={(e) => setPrefs({ memory: e.target.checked })} />
                 <span>Remember things between conversations<small>Short facts about your learning, never recordings.</small></span>
               </label>
+              <div className="jv-choice jl-chatty" role="radiogroup" aria-label="How chatty">
+                <span>How chatty<small>Leading: he speaks up at good moments and from time to time. Normal: at moments (a new
+                  chapter, a passed Check, when you seem stuck). Quiet: only when you speak to him.</small></span>
+                <div className="jl-seg">
+                  {(["leading", "normal", "quiet"] as const).map((c) => (
+                    <button key={c} type="button" role="radio" aria-checked={st.preferences.chattiness === c}
+                      className={st.preferences.chattiness === c ? "on" : ""} onClick={() => setPrefs({ chattiness: c })}>
+                      {c[0].toUpperCase() + c.slice(1)}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <label className="jv-choice">
                 <input type="checkbox" checked={st.preferences.screen} onChange={(e) => setPrefs({ screen: e.target.checked })} />
                 <span>Let him see my LabBox screen and terminal<small>Only LabBox, only when he looks; secrets are hidden.</small></span>
@@ -632,6 +723,9 @@ function Live() {
           )}
         </section>
       )}
+      {!open && bubble && (
+        <button type="button" className="jl-bubble" aria-live="polite" onClick={() => { setOpen(true); setBubble(""); }}>{bubble}</button>
+      )}
       <button type="button" className="jl-orb" aria-label={LABEL[state]} aria-expanded={open} title={LABEL[state]}
         onClick={() => {
           const opening = !open;
@@ -639,6 +733,7 @@ function Live() {
           if (opening && avail.available && problem !== "limit" && phase !== "connecting") start();
         }}>
         <JarvisVisual audio={audioObj} state={state} mini />
+        {micOpen && !muted && <span className="jl-orb-mic" title="Your microphone is on" aria-hidden="true" />}
       </button>
     </div>
   );

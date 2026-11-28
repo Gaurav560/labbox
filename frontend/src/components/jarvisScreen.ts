@@ -139,7 +139,7 @@ if (import.meta.env.DEV) (window as unknown as { labboxScreen?: typeof snapshot 
  * chapter, a command that failed, a tutor answer), the page tells Jarvis, so he knows without being told. JarvisLive
  * passes them on only while a conversation is live; the server adds them to the conversation quietly. */
 export const NOTE_EVENT = "labbox:jarvis-note";
-export type JarvisNote = { kind: "check" | "chapter" | "command" | "tutor"; text: string; failing?: string[] };
+export type JarvisNote = { kind: "check" | "chapter" | "command" | "tutor"; text: string; failing?: string[]; lab?: string; chapter?: string };
 
 export function noteToJarvis(note: JarvisNote): void {
   window.dispatchEvent(new CustomEvent<JarvisNote>(NOTE_EVENT, { detail: { ...note, text: redact(note.text).slice(0, 1500) } }));

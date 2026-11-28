@@ -44,7 +44,9 @@ from ..config import get_settings
 from ..db import engine
 from ..models import JarvisSession, JarvisTurn, User, utcnow
 from .. import engagement, jarvis
-from . import context, greeting, history, memory, navigate, pointing, screen, usage
+import random
+
+from . import context, greeting, history, initiative, memory, navigate, pointing, screen, usage
 from .brain import BrainError, RealtimeBrain
 from .llm import OpenAiText
 from .persona import PERSONA
@@ -58,7 +60,9 @@ TICKET_SECONDS = 60
 HELLO_TIMEOUT = 10.0
 OWNER_TTL = 30.0  # the "one live Jarvis per learner" key; refreshed every OWNER_REFRESH seconds
 OWNER_REFRESH = 5.0
-IDLE_END = 10 * 60  # a session with no speech for this long ends itself
+IDLE_END = None  # minutes from JARVIS_IDLE_END_MINUTES (no activity at all, or a hidden tab): the conversation ends
+INITIATIVE_TICK = 2.0  # how often he considers speaking up by himself (initiative.py)
+AWAY_RETURN = 600.0  # a tab hidden this long, then shown again: he welcomes them back
 SHORT_TERM_TURNS = 12  # what the model sees of the current conversation
 ECHO_OVERLAP = 0.7  # a "learner" utterance made mostly of word pairs he just said is his own voice from the speakers
 MAX_TEXT = 1500
@@ -107,6 +111,8 @@ CONVERSATION_TASK = """You are in a spoken conversation with them, and you lead 
   check of what they understood.
 - Follow them when they change the subject. One question per turn, never an interrogation. Keep to what you know; say
   so when you do not know.
+- When you need to look something up (their screen, the step, their history), call the tool straight away, before
+  saying anything: never announce that you are checking, looking or taking a moment.
 - For anything about what they did before (yesterday, this week, a lab's story, a past struggle), look it up
   (get_activity, get_lab_history) instead of guessing; "Today so far" above already covers today.
 - When they ask you to open, go to or show a lab, chapter or step ("open chapter one", "next step"), do it with
@@ -132,10 +138,6 @@ def wants_detail(text: str) -> bool:
 OPENER_TASK = """They have just opened you to talk. You speak first, like a person who is glad to see them: greet them
 (as stated above) and ask how they are or how their day is going, in your own words, varied every time. One or two short
 sentences, ending with that one question. Not about lessons yet: that comes after they answer."""
-OFFER_TASK = """Their Check has just failed again on the same task ("{task}"; the latest LabBox note says what failed).
-Speak up once, gently: in one short sentence, offer to look at it with them (a hint, or what the message means). Do not
-give the answer, do not explain yet, no lecture: just the offer, then let them answer."""
-
 OPENER_GAP = 90.0  # seconds: opening the panel again soon after does not make him start over
 
 LIMIT_TASK = """Their daily voice time with you is used up. In one short, gracious sentence, tell them so and that you
@@ -205,6 +207,11 @@ class Turn:
     title_used: bool = False  # this reply already said their title (once is enough)
     output_ids: list = field(default_factory=list)  # OpenAI's items of this reply, once it is done
     marks: "pointing.MarkReader | None" = None  # his [[marks]] in this reply: where the laser points
+    text_part: tuple | None = None  # (output, content) index of the text being spoken
+    new_part: tuple | None = None  # another text part, waiting to show whether it goes on or repeats
+    new_buf: str = ""
+    repeat_parts: set = field(default_factory=set)
+    looked: bool = False  # this reply asked for a tool
 
 
 def _words(text: str) -> list[str]:
@@ -307,7 +314,25 @@ class LiveSession:
     fails: dict = field(default_factory=dict)  # task id -> failed Checks in a row (from the page's check notes)
     offered: set = field(default_factory=set)  # tasks he has offered help on (once each)
     page_waits: dict = field(default_factory=dict)  # request id -> future: the page's answer to "what is on your screen"
-    reply_size: str = ""  # the length instruction of the current reply (kept for the reply after a tool)
+    # Leading the conversation (initiative.py): what the page says about them, and what he has already spoken up about.
+    visible: bool = True
+    focused: bool = True
+    hidden_at: float | None = None
+    last_action: float = field(default_factory=time.monotonic)  # typing, a click, a step, a Check
+    last_typing: float = 0.0
+    last_exchange: float = 0.0  # when anyone last spoke
+    started: float = field(default_factory=time.monotonic)
+    moments: list = field(default_factory=list)  # events waiting for a good moment (initiative.Moment)
+    stuck_done: bool = False  # the stuck check-in, once per quiet stretch
+    tip_done: bool = False
+    break_done: bool = False
+    tip_after: float = 0.0
+    chattiness: str = "leading"
+    chattiness_at: float = 0.0
+    start_place: tuple = ("", "")  # (lab, chapter) they were in when he connected: the greeting covers it
+    chapter_seen: bool = False  # a chapter note has come in this conversation
+    reply_size: str = ""  # the length instruction of the current reply
+    ask_with: tuple = (None, "", True)  # (instructions, prefix, spoken) of the last reply asked for: the one after a tool keeps them
     held: dict = field(default_factory=dict)  # OpenAI item id -> True: a sound over his voice, waiting for its words
     gates: dict = field(default_factory=dict)  # OpenAI item id -> the Gate of the reply to it
     heard_seconds: dict = field(default_factory=dict)  # OpenAI item id -> seconds of the learner's speech
@@ -417,6 +442,7 @@ class LiveSession:
         self.user_id, self.login_key = who
         self.tab_id = str(hello.get("tab_id", ""))[:64]
         self.page = _clean_page(hello.get("page"))
+        self.start_place = (str(self.page.get("lab") or ""), str(self.page.get("chapter") or ""))
         with Session(engine) as db:
             user = self._user(db)
             if user is None:
@@ -435,6 +461,7 @@ class LiveSession:
         self.voice_ok = bool(s.FISH_API_KEY and s.FISH_VOICE_ID)
         await self.event("ready", session_id=self.session_id, usage=today, voice=self.voice_ok)
         watcher = asyncio.create_task(self._watch())
+        leader = asyncio.create_task(self._initiative_loop())
         try:
             await self._start_brain()
             greeted = await self._maybe_greet() if hello.get("greet") else False
@@ -446,6 +473,7 @@ class LiveSession:
             await self._loop()
         finally:
             watcher.cancel()
+            leader.cancel()
             await self._shutdown()
 
     async def _start_brain(self) -> bool:
@@ -500,6 +528,13 @@ class LiveSession:
                 self.audible = bool(ev.get("on"))
             elif kind == "voice":
                 await self._on_voice(ev.get("n"))
+            elif kind == "presence":  # the page is visible and focused, or not
+                await self._on_presence(bool(ev.get("visible", True)), bool(ev.get("focused", True)))
+            elif kind == "activity":  # they are doing something (typing, clicking): never what
+                self.last_action = time.monotonic()
+                self.stuck_done = False
+                if ev.get("kind") == "typing":
+                    self.last_typing = self.last_action
             elif kind == "note":  # something happened on their page: a Check, a chapter, a failed command, the tutor
                 await self._on_note(ev)
             elif kind == "navigated":  # the page's answer to a navigate request
@@ -539,7 +574,8 @@ class LiveSession:
                     pass
                 return
             shared.put(f"jarvis-live:{self.user_id}", self.owner_token, OWNER_TTL)
-            if time.monotonic() - self.last_activity > IDLE_END and not self.user_speaking:
+            idle_end = (IDLE_END or get_settings().JARVIS_IDLE_END_MINUTES) * 60
+            if time.monotonic() - self.last_activity > idle_end and not self.user_speaking:
                 await self.event("ended", reason="idle")
                 self.closed = True
                 try:
@@ -566,6 +602,8 @@ class LiveSession:
             try:
                 if kind == "input_audio_buffer.speech_started":
                     self.user_speaking, self.user_bytes = True, 0
+                    self.last_exchange = self.last_action = time.monotonic()
+                    self.tip_done = self.stuck_done = False
                     self.sound_start_ms = ev.get("audio_start_ms")
                     self.last_activity = time.monotonic()
                     if self.barge is not None:  # another sound while the last one is still being checked
@@ -595,6 +633,10 @@ class LiveSession:
                     self._begin_turn(ev.get("response") or {})
                 elif kind == "response.output_text.delta":
                     turn = self.turns.get(ev.get("response_id"))
+                    delta = self._text_part(turn, ev) if turn else None
+                    if delta is None:
+                        continue
+                    ev = {**ev, "delta": delta}
                     if turn and not turn.interrupted:
                         turn.full += ev.get("delta", "")
                         await turn.queue.put(ev.get("delta", ""))
@@ -611,6 +653,31 @@ class LiveSession:
             except Exception:  # one bad event must never stop him listening
                 log.exception("Jarvis live: handling %s failed", kind)
                 continue
+
+    @staticmethod
+    def _text_part(turn: Turn, ev: dict) -> str | None:
+        """The text to speak from one delta, or None. A reply can come in more than one text part: usually the next part
+        goes on where the last stopped (spoken), but once the model wrote the whole greeting twice, so a part that
+        starts the way the reply started is a repeat (dropped). A new part's first words wait until that is clear."""
+        delta = ev.get("delta", "")
+        part = (ev.get("output_index"), ev.get("content_index"))
+        if turn.text_part is None:
+            turn.text_part = part
+        if part == turn.text_part:
+            return delta
+        if part in turn.repeat_parts:
+            return None
+        if part != turn.new_part:
+            turn.new_part, turn.new_buf = part, ""
+        turn.new_buf += delta
+        head = " ".join(turn.new_buf.lower().split())
+        if len(head) < 24:
+            return None  # not clear yet (response.done settles what is left)
+        if " ".join(turn.full.lower().split()).startswith(head[:24]):
+            turn.repeat_parts.add(part)
+            return None
+        turn.text_part, text, turn.new_buf, turn.new_part = part, turn.new_buf, "", None  # a continuation: spoken
+        return text if not turn.full or turn.full.endswith((" ", "\n")) or text.startswith((" ", "\n")) else " " + text
 
     def _audible(self) -> bool:
         """He can be heard: a reply is under way here, or the browser is still playing one."""
@@ -839,6 +906,9 @@ class LiveSession:
         await self._interrupt()  # one reply at a time
         self.last_spoken = time.monotonic()
         self.pending = {"prefix": prefix, "count_history": count_history, "speak_aloud": speak_aloud, "gate": gate}
+        # The reply after a tool keeps these exact instructions (owner's test, 29 November: an unprompted line that looked
+        # at the screen first lost its "one or two sentences" and ran on for 35 seconds).
+        self.ask_with = (instructions, prefix, speak_aloud)
         try:
             await self.brain.respond(instructions)
         except BrainError as e:
@@ -856,6 +926,7 @@ class LiveSession:
             asyncio.create_task(self._skip_started(turn.gate))
             return
         self.current = turn
+        self.last_exchange = time.monotonic()
         turn.task = asyncio.create_task(self._turn(turn))
 
     async def _on_response_done(self, response: dict) -> None:
@@ -869,8 +940,14 @@ class LiveSession:
                 turn.tokens = (used.text_in + used.audio_in + used.text_cached + used.audio_cached,
                                used.text_cached + used.audio_cached, used.text_out + used.audio_out)
         calls = [o for o in response.get("output") or [] if o.get("type") == "function_call"]
+        if turn and calls:
+            turn.looked = True  # he looked something up: what he wrote before it ("let me check ...") is not said
         if turn:
             turn.output_ids = [str(o["id"]) for o in response.get("output") or [] if o.get("id")]
+            rest = " ".join(turn.new_buf.split())
+            if rest and not " ".join(turn.full.lower().split()).startswith(rest.lower()) and not turn.interrupted:
+                turn.full += " " + rest  # a short last part that was not a repeat
+                await turn.queue.put(" " + rest)
             await turn.queue.put(None)
             if turn.gate and turn.gate.noise:  # a reply to noise leaves the conversation too
                 for o in response.get("output") or []:
@@ -879,9 +956,9 @@ class LiveSession:
                 return
         if calls and response.get("status") == "completed" and self.brain:
             # In a task: a look at the screen waits for the page, and OpenAI's events must keep flowing meanwhile.
-            asyncio.create_task(self._run_tools(calls, self.turn_no))
+            asyncio.create_task(self._run_tools(calls, self.turn_no, self.ask_with))
 
-    async def _run_tools(self, calls: list[dict], asked_at: int) -> None:
+    async def _run_tools(self, calls: list[dict], asked_at: int, ask_with: tuple = (None, "", True)) -> None:
         """His tools: read-only answers from LabBox (the lesson step, the task, their code, the last check, progress)
         or from their page (the screen, the terminal). Then his reply, unless they have started a new turn since."""
         brain = self.brain
@@ -914,8 +991,8 @@ class LiveSession:
             except BrainError:
                 return
         if self.turn_no == asked_at and not self.user_speaking:
-            size = self.reply_size
-            await self._ask(self._instructions(f"{CONVERSATION_TASK}\n\n{size}") if size else None)
+            instructions, prefix, spoken = ask_with  # the same instructions (an unprompted line stays one, and short)
+            await self._ask(instructions, prefix=prefix, speak_aloud=spoken)
 
     async def _on_note(self, ev: dict) -> None:
         """A live note: added to the conversation quietly (he knows it the next time he speaks). After OFFER_AFTER failed
@@ -932,22 +1009,37 @@ class LiveSession:
             if not pref.screen:
                 return  # notes are part of what he sees of their page
             zone = context.learner_zone(engagement.get_profile(db, self.user_id).timezone, pref.timezone)
-            speak_first = pref.proactive
         self.note_at[kind] = now
+        self.last_action = now
+        self.stuck_done = False
         self.notes += 1
         try:
             await self.brain.say_note(f"[LabBox, {datetime.now(zone):%H:%M}] {text}")
         except BrainError:
             return
+        if kind == "chapter":  # a moment to speak up about (initiative.py), unless it is where they were when he connected
+            place = (str(ev.get("lab") or ""), str(ev.get("chapter") or ""))
+            first = not self.chapter_seen and now - self.started < 30  # the page settling on where they already were
+            self.chapter_seen = True
+            if (place[1] and place == self.start_place) or first:
+                self.start_place = ("", "")  # coming back to it later counts as opening it
+            else:
+                opened = re.search(r"opened (.+?)\.?$", text)
+                self.moments.append(initiative.Moment("chapter", now, opened.group(1) if opened else text[:200]))
         if kind != "check":
             return
         failing = [str(t)[:80] for t in (ev.get("failing") or [])][:20]
         self.fails = {t: self.fails.get(t, 0) + 1 for t in failing}  # a task that passed (or was not run) starts over
         due = [t for t in failing if self.fails[t] >= OFFER_AFTER and t not in self.offered]
-        if due and speak_first and not self.limited and not self.user_speaking and not self._audible() and self.current is None:
+        counts = re.search(r"(\d+) of (\d+) tasks passing", text)
+        if due:
             self.offered.add(due[0])
             title = re.search(r'"([^"]+)" failed', text)
-            await self._ask(self._instructions(f"{CONVERSATION_TASK}\n\n{OFFER_TASK.format(task=title.group(1) if title else due[0])}"))
+            self.moments.append(initiative.Moment("failed_twice", now, f'"{title.group(1)}"' if title else due[0]))
+        elif not failing and counts and counts.group(1) == counts.group(2) and int(counts.group(2)) > 0:
+            self.moments.append(initiative.Moment("chapter_done", now, text[:240]))
+        elif not failing and counts and int(counts.group(1)) > 0:
+            self.moments.append(initiative.Moment("check_passed", now, text[:240]))
 
     async def _go(self, arguments: str | None) -> str:
         """Opens a lab, chapter or step on their page (navigate.py works out where, and whether it may)."""
@@ -972,6 +1064,78 @@ class LiveSession:
         if not answer.get("ok"):
             return f"Their page could not open it ({str(answer.get('reason') or 'no reason given')[:200]})."
         return f"Opened on their screen: {where}. Tell them in a few words where you took them."
+
+    async def _on_presence(self, visible: bool, focused: bool) -> None:
+        now = time.monotonic()
+        if not visible and self.visible:
+            self.hidden_at = now
+        if visible and not self.visible and self.hidden_at and now - self.hidden_at >= AWAY_RETURN:
+            self.moments.append(initiative.Moment("welcome_back", now, str(round((now - self.hidden_at) / 60))))
+            self.started = now  # a fresh stretch of work: the break suggestion counts from here
+            self.break_done = False
+        if visible:
+            self.hidden_at = None
+        self.visible, self.focused = visible, focused
+
+    def _where(self) -> str:
+        """Where they are, in words, for his unprompted lines."""
+        lab = jarvis._safe_lab(self.page.get("lab"))
+        if not lab:
+            return "LabBox (no lab open)"
+        ch = next((c for c in lab.chapters if c.id == self.page.get("chapter")), None)
+        out = lab.title + (f", chapter {jarvis._chapter_number(lab, ch.id)} \"{ch.title}\"" if ch else "")
+        step = self.page.get("step")
+        return out + (f", step {step + 1}" if isinstance(step, int) else "")
+
+    def _may_lead(self, now: float) -> bool:
+        """Whether he may speak up by himself right now: nobody talking or about to, the page in front of them, they are
+        not typing, and a little time has passed since the last words."""
+        return (self.brain is not None and not self.closed and not self.limited and self.voice_ok
+                and not self.user_speaking and not self._audible() and self.current is None and self.pending is None
+                and self.barge is None and not self.held and not self.gates and self.visible and self.focused
+                and now - self.last_typing >= initiative.TYPING_QUIET
+                and now - self.last_exchange >= get_settings().JARVIS_MOMENT_GAP)
+
+    async def _initiative_loop(self) -> None:
+        """He leads the conversation (initiative.py): every INITIATIVE_TICK, if it is a good moment, he speaks up about
+        the freshest event, or, in a quiet stretch, checks in, offers a tip, or suggests a break."""
+        s = get_settings()
+        self.tip_after = s.JARVIS_TIP_SECONDS * random.uniform(0.85, 1.15)
+        while not self.closed:
+            await asyncio.sleep(INITIATIVE_TICK)
+            now = time.monotonic()
+            if now - self.chattiness_at > 15:
+                with Session(engine) as db:
+                    self.chattiness = usage.preference(db, self.user_id).chattiness or "leading"
+                self.chattiness_at = now
+            self.moments = [m for m in self.moments if now - m.at <= initiative.MOMENT_TTL]
+            if self.chattiness == "quiet" or not self._may_lead(now):
+                continue
+            moment = next((m for m in reversed(self.moments) if initiative.allowed(self.chattiness, m.kind)), None)
+            if moment is None:
+                quiet = now - max(self.last_exchange, self.started)
+                if (self.page.get("lab") and not self.stuck_done and now - self.last_action >= s.JARVIS_STUCK_SECONDS
+                        and quiet >= s.JARVIS_STUCK_SECONDS and initiative.allowed(self.chattiness, "stuck")):
+                    moment, self.stuck_done = initiative.Moment("stuck", now, self._where()), True
+                elif (not self.break_done and now - self.started >= s.JARVIS_BREAK_MINUTES * 60
+                      and initiative.allowed(self.chattiness, "break")):
+                    moment, self.break_done = initiative.Moment("break", now, str(round((now - self.started) / 60))), True
+                elif (not self.tip_done and quiet >= self.tip_after and now - self.last_action <= 180
+                      and initiative.allowed(self.chattiness, "tip")):
+                    moment, self.tip_done = initiative.Moment("tip", now, self._where()), True
+                    self.tip_after = s.JARVIS_TIP_SECONDS * random.uniform(0.85, 1.15)
+            if moment is None:
+                continue
+            log.info("Jarvis leads: %s (learner %s)", moment.kind, self.user_id)
+            if moment in self.moments:
+                self.moments.remove(moment)
+            self.moments = [m for m in self.moments if m.kind not in ("chapter", "check_passed")]  # older news: let go
+            self.last_exchange = now
+            try:
+                await self._ask(self._instructions(f"{CONVERSATION_TASK}\n\n{initiative.task(moment)}\n\n{SHORT_REPLY}"),
+                                prefix="i-")
+            except Exception:
+                log.exception("Jarvis live: speaking up failed")
 
     async def _look(self, name: str) -> str:
         """Asks their page what it shows (get_screen, get_terminal), if they allow it."""
@@ -1043,15 +1207,26 @@ class LiveSession:
         await self.state("speaking" if voice else "processing")
         with Session(engine) as db:
             turn.marks = pointing.MarkReader(enabled=usage.preference(db, self.user_id).screen)
+        unprompted = turn.turn_id.startswith("i-")  # his own initiative: written whole first, then kept short
+        whole: list[str] = []
         try:
             while True:
                 delta = await turn.queue.get()
                 if delta is None:
                     break
-                for piece in chunker.feed(turn.marks.feed(delta)):  # his [[marks]] out first: never spoken
+                text = turn.marks.feed(delta)  # his [[marks]] out first: never spoken
+                if unprompted:
+                    whole.append(text)
+                    continue
+                for piece in chunker.feed(text):
                     await self._piece(turn, voice, piece)
             if not turn.interrupted:
-                for piece in chunker.feed(turn.marks.flush()) + chunker.flush():
+                rest = turn.marks.flush()
+                if unprompted:  # written whole: words before a look ("I'll take a quick look ...") are dropped
+                    pieces = [] if turn.looked else initiative.trim("".join(whole) + rest)
+                else:
+                    pieces = chunker.feed(rest) + chunker.flush()
+                for piece in pieces:
                     await self._piece(turn, voice, piece)
             if voice:
                 await voice.end()

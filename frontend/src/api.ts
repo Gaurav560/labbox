@@ -386,7 +386,7 @@ export const jarvisApi = {
 
 // ---------- Jarvis live (specs/jarvis.md: Fish Audio's voice, one WebSocket, app-level) ----------
 export interface JarvisLiveUsage { voice_seconds: number; voice_limit_seconds: number; initiations: number; initiation_limit: number; resets_at: string }
-export interface JarvisLivePrefs { address: string | null; timezone: string | null; proactive: boolean; memory: boolean; screen: boolean }
+export interface JarvisLivePrefs { address: string | null; timezone: string | null; proactive: boolean; memory: boolean; screen: boolean; chattiness: "quiet" | "normal" | "leading" }
 export interface JarvisLiveStatus { availability: { available: boolean; reason: string; voice: boolean }; usage: JarvisLiveUsage; preferences: JarvisLivePrefs }
 export interface JarvisLiveMemory { id: number; kind: string; text: string; updated_at: string }
 export interface JarvisLiveTurn { role: string; text: string; interrupted: boolean; created_at: string }

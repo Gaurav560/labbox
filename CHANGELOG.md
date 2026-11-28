@@ -1,5 +1,12 @@
 # Changelog
 
+## 29 November: Jarvis leads the conversation
+
+- He connects by himself and speaks up at good moments: a new chapter, a passed Check, a finished chapter, a task that
+  keeps failing, coming back after a while, seeming stuck, a tip in a quiet stretch, a break after a long session.
+  "How chatty" in his settings (Leading by default, Normal, Quiet). He keeps reconnecting after drops and wakes on a
+  click after an idle end. What he says shows beside the orb; a red dot while the microphone is on. Migration 0022.
+
 ## 29 November: Jarvis notices what happens in LabBox
 
 - His laser: when he talks about a line of their code, words in the lesson, or a button, a red laser underlines or

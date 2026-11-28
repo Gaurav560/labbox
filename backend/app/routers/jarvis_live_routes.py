@@ -2,6 +2,7 @@
 
 Every route here acts on the signed-in learner only; another learner's rows answer exactly like missing ones.
 """
+from typing import Literal
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket
@@ -107,6 +108,7 @@ class PreferencesOut(BaseModel):
     proactive: bool
     memory: bool
     screen: bool
+    chattiness: str
 
 
 class PreferencesIn(BaseModel):
@@ -115,12 +117,14 @@ class PreferencesIn(BaseModel):
     proactive: bool | None = None
     memory: bool | None = None
     screen: bool | None = None
+    chattiness: Literal["quiet", "normal", "leading"] | None = None
     clear_address: bool = False
     clear_timezone: bool = False
 
 
 def _prefs_out(p: JarvisPreference) -> PreferencesOut:
-    return PreferencesOut(address=p.address, timezone=p.timezone, proactive=p.proactive, memory=p.memory, screen=p.screen)
+    return PreferencesOut(address=p.address, timezone=p.timezone, proactive=p.proactive, memory=p.memory, screen=p.screen,
+                          chattiness=p.chattiness)
 
 
 @router.get("/status", response_model=StatusOut)
@@ -156,6 +160,8 @@ def put_preferences(body: PreferencesIn, user: User = Depends(get_current_user),
         p.memory = body.memory
     if body.screen is not None:
         p.screen = body.screen
+    if body.chattiness is not None:
+        p.chattiness = body.chattiness
     p.updated_at = utcnow()
     session.add(p)
     session.commit()

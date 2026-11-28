@@ -332,6 +332,29 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   said by name with doubled words collapsed. Real model: "What's wrong with my code?" pointed at line 2 ("prnt at line
   2"); "where do I press to check?" pointed at Check. Browser tests: the laser lands on the editor line, lesson words,
   the Check button and the terminal (Lite) and a VS Code line.
+- He leads the conversation (owner, 29 November: "I want Jarvis to lead ... keep asking and talking with me from time
+  to time, not like now where I have to start it ... like an Iron Man type Jarvis"; "test full and rigorous"). A
+  learner's "How chatty" (migration 0022, `jarvis_preference.chattiness`): Leading (default), Normal, Quiet. Unless
+  Quiet, the page connects by itself on every page load (the login greeting only with "Greet me"), keeps coming back
+  after a drop (also when the connection pass cannot be fetched: growing pauses), ends after
+  `JARVIS_IDLE_END_MINUTES` (30) with no activity, and a click or a key brings him back. The page reports presence
+  (visible, focused) and activity (typing, clicks, VS Code's keys too; never what). `jarvis_live/initiative.py` and
+  `_initiative_loop`: every 2 s, when nobody is speaking or about to, the page is in front of them, they have not typed
+  for 15 s and `JARVIS_MOMENT_GAP` (20 s) has passed, he speaks up about the freshest event (a chapter opened, not the
+  one they were in when he connected; a Check passed; a chapter finished; the same task failing twice; back after
+  10 minutes away) or, in quiet time, checks in when they seem stuck (`JARVIS_STUCK_SECONDS`, 240, once per quiet
+  stretch), offers a tip (`JARVIS_TIP_SECONDS`, about 420, Leading) or suggests a break (`JARVIS_BREAK_MINUTES`, 90,
+  Leading). Unprompted lines are written whole first and kept to his point and his closing sentence; words he wrote
+  before a lookup ("let me check ...") are not said; the reply after a tool keeps the same instructions (an unprompted
+  line once lost them and ran 35 s). His persona gained how an assistant leads: anticipate, report facts first,
+  understated, mind their time, offer and never push. The page shows what he says beside the orb when the panel is
+  closed, and a red dot while the microphone is on. Also fixed on the way: a reply the model wrote twice (only the
+  first copy is said, a real continuation still is), marks written loosely ("[[check button]]", "[[point at line 3]]",
+  unknown ones said as words), the greeting's page on a lab page. Real checks (test voice, short timings): connects by
+  itself; a new chapter introduced in two sentences; a stuck check-in and a tip; a question still answered at length,
+  "okay" still only dips him, "wait, stop" still stops him; after a backend restart back within a second of it being
+  up; ended when idle; a click brings him back (`frontend/scripts/jarvis-lead-check.mjs`,
+  `jarvis-resilience-check.mjs`).
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).

@@ -376,6 +376,8 @@ changeable in Admin, Jarvis. Pro is set by hand in Admin, Learners, until paymen
   `get_terminal`; a learner's switch; secrets hidden twice). Step 2 done: his full history in LabBox ("Today so far"
   in every conversation; tools `get_activity` and `get_lab_history`). Step 3 done: live notes as things happen
   (Checks, chapters, failed commands, tutor answers; one offer of help after a second failed Check). All three done.
+  Since: he opens places when asked, points with a laser, and leads the conversation ("How chatty": Leading by
+  default).
 - [ ] (Paused: the owner chose Fish Audio.) **Jarvis on OpenAI Realtime, refined (owner, 28 November, evening; the active specification is
   `specs/jarvis-realtime.md`, record in `JARVIS.md`).** Phase A (audit) done; Phase B (voice): the repeatable
   audition is built and run; the owner picked verse with the "cinematic" and "AI system" processing (28 November).

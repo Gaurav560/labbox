@@ -788,6 +788,7 @@ def _settle(ws):
 def test_live_notes_reach_him_quietly_and_without_secrets(api, monkeypatch):
     monkeypatch.setattr(live, "NOTE_GAP", 0.0)
     h, uid = signup(api)
+    api.put("/api/jarvis/live/preferences", headers=h, json={"chattiness": "quiet"})  # notes alone: he only listens
     with api.websocket_connect("/api/jarvis/live/ws") as ws:
         hello(ws, ticket(api, h))
         read(ws, is_state("listening"))
@@ -801,7 +802,7 @@ def test_live_notes_reach_him_quietly_and_without_secrets(api, monkeypatch):
     assert SCRIPT.prompts == [] and not any(isinstance(e, dict) and e["type"] == "turn_start" for e in got)  # quiet
 
 
-def test_after_a_second_failed_check_on_a_task_he_offers_help_once(api, monkeypatch):
+def test_after_a_second_failed_check_on_a_task_he_offers_help_once(api, monkeypatch, lead):
     monkeypatch.setattr(live, "NOTE_GAP", 0.0)
     h, uid = signup(api)
     SCRIPT.replies = ["That one again. Want a hint?"]
@@ -816,31 +817,165 @@ def test_after_a_second_failed_check_on_a_task_he_offers_help_once(api, monkeypa
         got = read(ws, lambda e: e["type"] == "turn_end")
         _note(ws, "check", fail, ["count_to_three"])  # a third time: he has offered already
         _settle(ws)
-    assert len(SCRIPT.prompts) == 1 and 'failed again on the same task ("loop.py: count to three"' in SCRIPT.prompts[0]
+    assert len(SCRIPT.prompts) == 1 and 'failed again on the same task ("loop.py: count to three")' in SCRIPT.prompts[0]
     assert " ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text") == "That one again. Want a hint?"
     assert len(SCRIPT.notes) == 3
 
 
-def test_a_pass_in_between_starts_the_count_over_and_the_switches_are_respected(api, monkeypatch):
+def test_a_pass_in_between_starts_the_count_over_and_the_switches_are_respected(api, monkeypatch, lead):
     monkeypatch.setattr(live, "NOTE_GAP", 0.0)
     h, uid = signup(api)
-    fail = 'They pressed Check: 0 of 1 tasks passing. "a.py: add" failed: wrong sum.'
+    SCRIPT.replies = ["Nicely done. On to the next one?"]
+    fail = 'They pressed Check: 0 of 2 tasks passing. "a.py: add" failed: wrong sum.'
     with api.websocket_connect("/api/jarvis/live/ws") as ws:
         hello(ws, ticket(api, h))
         read(ws, is_state("listening"))
         _note(ws, "check", fail, ["add"])
-        _note(ws, "check", "They pressed Check: 1 of 1 tasks passing.", [])  # passed in between
+        _note(ws, "check", "They pressed Check: 1 of 2 tasks passing.", [])  # passed in between: he says so
+        read(ws, lambda e: e["type"] == "turn_end")
         _note(ws, "check", fail, ["add"])
         _settle(ws)
-        assert SCRIPT.prompts == []
-        api.put("/api/jarvis/live/preferences", headers=h, json={"proactive": False})
-        _note(ws, "check", fail, ["add"])  # the second failure in a row, but they asked him not to speak first
+        assert len(SCRIPT.prompts) == 1 and "Check has just passed" in SCRIPT.prompts[0]  # no "failed again": it started over
+        api.put("/api/jarvis/live/preferences", headers=h, json={"chattiness": "quiet"})
+        import time as _t
+        _t.sleep(0.3)
+        _note(ws, "check", fail, ["add"])  # the second failure in a row, but they asked him to speak only when spoken to
         _settle(ws)
-        assert SCRIPT.prompts == [] and len(SCRIPT.notes) == 4
+        assert len(SCRIPT.prompts) == 1 and len(SCRIPT.notes) == 4
         api.put("/api/jarvis/live/preferences", headers=h, json={"screen": False})
         _note(ws, "check", fail, ["add"])  # notes are part of what he sees of their page: off means off
         _settle(ws)
     assert len(SCRIPT.notes) == 4
+
+
+@pytest.fixture
+def lead(monkeypatch):
+    """Jarvis leads, on a short clock: he considers speaking up every 50 ms, right after the last words; the quiet-time
+    moments are far away unless a test brings one close."""
+    monkeypatch.setattr(live, "INITIATIVE_TICK", 0.05)
+    s = get_settings()
+    for name, value in (("JARVIS_MOMENT_GAP", 0), ("JARVIS_STUCK_SECONDS", 9999), ("JARVIS_TIP_SECONDS", 9999),
+                        ("JARVIS_BREAK_MINUTES", 9999)):
+        monkeypatch.setattr(s, name, value)
+    monkeypatch.setattr(live.LiveSession, "chattiness_at", 0.0)
+    return s
+
+
+def _lead_ws(api, h, page=None):
+    ws_cm = api.websocket_connect("/api/jarvis/live/ws")
+    ws = ws_cm.__enter__()
+    hello(ws, ticket(api, h), page=page)
+    read(ws, is_state("listening"))
+    return ws_cm, ws
+
+
+def test_a_reply_in_several_text_parts_is_spoken_whole_and_a_repeat_is_not():
+    """Owner's tests, 29 November: once the model wrote a greeting twice (two text parts), and once a reply went on in a
+    second part, which a first filter cut ("... so it can reuse instructions")."""
+    t = live.Turn(number=1, turn_id="t")
+    said = []
+    for out, content, delta in [(0, 0, "Good evening, Meera. "), (0, 0, "Shall we go on?"), (1, 0, "Good evening, Meera. "),
+                                (1, 0, "Shall we carry on with the chapter?"), (2, 0, "And one more thing to see.")]:
+        piece = live.LiveSession._text_part(t, {"delta": delta, "output_index": out, "content_index": content})
+        if piece is not None:
+            said.append(piece)
+            t.full += piece
+    assert "".join(said) == "Good evening, Meera. Shall we go on? And one more thing to see."
+
+
+def test_the_chapter_they_were_in_when_he_connected_gets_no_intro_but_a_new_one_does(api, lead, monkeypatch):
+    monkeypatch.setattr(live, "NOTE_GAP", 0.0)
+    h, uid = signup(api)
+    SCRIPT.replies = ["Chapter two is decisions: if and else. Shall I sketch it?"]
+    cm, ws = _lead_ws(api, h, page={"lab": "python-basics", "chapter": "01-first-program", "step": 0})
+    ws.send_json({"type": "note", "kind": "chapter", "lab": "python-basics", "chapter": "01-first-program",
+                  "text": 'They opened Python from zero, chapter 1 of 19: "Your first program", at step 1 of 17.'})
+    import time as _t
+    _t.sleep(0.4)
+    _settle(ws)
+    assert SCRIPT.prompts == []  # where they were: the greeting covers it
+    ws.send_json({"type": "note", "kind": "chapter", "lab": "python-basics", "chapter": "02-making-decisions",
+                  "text": 'They opened Python from zero, chapter 2 of 19: "Making decisions", at step 1 of 15.'})
+    read(ws, lambda e: e["type"] == "turn_end")
+    cm.__exit__(None, None, None)
+    assert len(SCRIPT.prompts) == 1 and 'chapter 2 of 19: "Making decisions"' in SCRIPT.prompts[0]
+
+
+def test_he_introduces_a_chapter_they_open_without_being_asked(api, lead, monkeypatch):
+    monkeypatch.setattr(live, "NOTE_GAP", 0.0)
+    h, uid = signup(api)
+    SCRIPT.replies = ["Chapter three is loops: doing a thing many times without writing it many times. Shall I sketch it first?"]
+    cm, ws = _lead_ws(api, h)
+    _note(ws, "chapter", 'They opened Python from zero, chapter 2 of 19: "Making decisions".')  # the page settling: no intro
+    _note(ws, "chapter", 'They opened Python from zero, chapter 3 of 19: "Loops".')
+    got = read(ws, lambda e: e["type"] == "turn_end")
+    cm.__exit__(None, None, None)
+    assert len(SCRIPT.prompts) == 1 and 'they have just opened Python from zero, chapter 3 of 19: "Loops"' in SCRIPT.prompts[0]
+    spoken = [e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"]
+    assert spoken == ["Chapter three is loops: doing a thing many times without writing it many times.", "Shall I sketch it first?"]
+    assert live.SHORT_REPLY in SCRIPT.prompts[0]
+    assert any(isinstance(e, dict) and e["type"] == "turn_start" and e["turn_id"].startswith("i-") for e in got)
+
+
+def test_when_they_seem_stuck_he_checks_in_once_until_they_move_again(api, lead):
+    lead.JARVIS_STUCK_SECONDS = 0.3
+    h, uid = signup(api)
+    SCRIPT.replies = ["Still on step three, I see. Want a hint on the loop?", "Here again. Shall I explain the step?"]
+    cm, ws = _lead_ws(api, h, page={"lab": "python-basics", "chapter": "02-making-decisions", "step": 2})
+    read(ws, lambda e: e["type"] == "turn_end")
+    import time as _t
+    _t.sleep(0.8)
+    _settle(ws)
+    assert len(SCRIPT.prompts) == 1 and "without typing, moving on or" in SCRIPT.prompts[0]  # once per quiet stretch
+    ws.send_json({"type": "activity", "kind": "click"})  # they move again: a new stretch may get a new check-in
+    read(ws, lambda e: e["type"] == "turn_end")
+    cm.__exit__(None, None, None)
+    assert len(SCRIPT.prompts) == 2
+
+
+def test_never_while_typing_or_with_the_page_hidden_and_welcome_back_after_being_away(api, lead, monkeypatch):
+    monkeypatch.setattr(live, "AWAY_RETURN", 0.3)
+    h, uid = signup(api)
+    SCRIPT.replies = ["Welcome back. You were on chapter two, shall we carry on?"]
+    cm, ws = _lead_ws(api, h)
+    ws.send_json({"type": "activity", "kind": "typing"})
+    _note(ws, "chapter", 'They opened Python from zero, chapter 2 of 19: "Making decisions".')
+    import time as _t
+    _t.sleep(0.4)
+    _settle(ws)
+    assert SCRIPT.prompts == []  # they are typing: he waits (the moment is kept for a while)
+    ws.send_json({"type": "presence", "visible": False, "focused": False})
+    _t.sleep(16)  # typing quiet has passed, but the page is hidden
+    _settle(ws)
+    assert SCRIPT.prompts == []
+    ws.send_json({"type": "presence", "visible": True, "focused": True})  # back after "a while" (0.3 s here)
+    read(ws, lambda e: e["type"] == "turn_end")
+    cm.__exit__(None, None, None)
+    assert "come back to LabBox after being away" in SCRIPT.prompts[0]
+
+
+def test_tips_and_breaks_only_when_leading(api, lead):
+    lead.JARVIS_TIP_SECONDS = 0.3
+    lead.JARVIS_BREAK_MINUTES = 0.02  # 1.2 s
+    h, uid = signup(api)
+    SCRIPT.replies = ["A quick tip: print inside the loop to watch it run. Want to try?", "Ninety minutes in, Sir. A short break?"]
+    cm, ws = _lead_ws(api, h)
+    ws.send_json({"type": "activity", "kind": "click"})  # working
+    read(ws, lambda e: e["type"] == "turn_end")
+    import time as _t
+    read(ws, lambda e: e["type"] == "turn_end")  # the break, once he has been at it "long enough" (1.2 s here)
+    cm.__exit__(None, None, None)
+    assert "Say something" in SCRIPT.prompts[0] and "genuinely useful" in SCRIPT.prompts[0]
+    assert "suggest a short break" in SCRIPT.prompts[1]
+    h2, _ = signup(api)
+    api.put("/api/jarvis/live/preferences", headers=h2, json={"chattiness": "normal"})
+    SCRIPT.prompts.clear()
+    cm, ws = _lead_ws(api, h2)
+    ws.send_json({"type": "activity", "kind": "click"})
+    _t.sleep(1.6)
+    _settle(ws)
+    cm.__exit__(None, None, None)
+    assert SCRIPT.prompts == []  # normal: events only, no tips, no break talk
 
 
 def test_he_opens_the_chapter_they_ask_for_and_says_where(api):
@@ -1026,6 +1161,9 @@ def test_preferences_memory_and_history_belong_to_the_learner_alone(api):
     assert r.json()["address"] == "Sir" and r.json()["timezone"] == "Europe/London"
     assert api.put("/api/jarvis/live/preferences", headers=h, json={"timezone": "Mars/Base"}).status_code == 422
     assert api.put("/api/jarvis/live/preferences", headers=h, json={"address": "<script>"}).status_code == 422
+    assert api.get("/api/jarvis/live/preferences", headers=h).json()["chattiness"] == "leading"  # he leads by default
+    assert api.put("/api/jarvis/live/preferences", headers=h, json={"chattiness": "chatterbox"}).status_code == 422
+    assert api.put("/api/jarvis/live/preferences", headers=h, json={"chattiness": "normal"}).json()["chattiness"] == "normal"
     with Session(engine) as s:
         mine = JarvisMemory(user_id=uid, kind="goal", text="Wants to finish Spring before the interview.")
         theirs = JarvisMemory(user_id=other_id, kind="note", text="Someone else's fact.")
