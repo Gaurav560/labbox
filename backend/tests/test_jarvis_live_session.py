@@ -1,10 +1,10 @@
-"""Jarvis live, the conversation itself (specs/jarvis.md, Parts 3, 7, 8, 12 and 13). The three outside services are
-replaced through the get_providers dependency: no test calls OpenAI or Fish Audio."""
+"""Jarvis live, the conversation itself (specs/jarvis.md, Parts 3, 7, 8, 12 and 13; owner, 28 November, night: OpenAI
+Realtime listens and answers in text, Fish Audio speaks). The outside services are replaced through the get_providers
+dependency: no test calls OpenAI or Fish Audio."""
 import asyncio
 import json
 import random
 import struct
-import time
 from collections.abc import Iterator
 
 import pytest
@@ -20,7 +20,8 @@ from app.jarvis_live.llm import LlmResult, LlmUsage
 from app.jarvis_live.tts import TtsError
 from app.models import JarvisMemory, JarvisSession, JarvisTurn, SiteSetting, User
 
-FRAME = b"\x01\x00" * 2400  # 0.1 s of PCM at 24 kHz
+FRAME = b"\x01\x00" * 2400  # 0.1 s of PCM at 24 kHz (speech, for the fake)
+USAGE = {"input_token_details": {"text_tokens": 100, "audio_tokens": 50}, "output_token_details": {"text_tokens": 20}}
 
 
 class Script:
@@ -32,34 +33,119 @@ class Script:
         self.transcripts: list[str] = []
         self.voice_fails = False
         self.voices: list["FakeVoice"] = []
-        self.stt_audio = 0
-        self.prompts: list[str] = []
+        self.brains: list["FakeBrain"] = []
+        self.appended = 0
+        self.prompts: list[str] = []  # instructions of each reply asked for ("" = the session's own)
         self.close_delay = 0.0  # Fish Audio taking a moment to close its socket
-        self.stt_fail_once = False  # the recognition connection dies once (OpenAI ends idle sessions)
-        self.stt_opens = 0
-        self.stt_appended = 0
+        self.tool_calls: list[str] = []  # tools the next reply calls
+        self.tool_outputs: list[tuple[str, str]] = []
+        self.user_texts: list[str] = []
+        self.instruction_updates: list[str] = []
 
 
 SCRIPT = Script()
 
 
 class FakeLlm:
+    """Only memory extraction uses the text model now."""
+
     def __init__(self):
         self.last = LlmResult()
 
     async def stream(self, instructions, messages, max_output_tokens=None):
-        SCRIPT.prompts.append(instructions)
-        if instructions.startswith("You keep a short memory"):
-            text = '{"facts": [{"kind": "preference", "text": "Likes short answers."}]}'
-        else:
-            text = SCRIPT.replies.pop(0) if SCRIPT.replies else "Of course. Here is a short answer for you."
-        self.last = LlmResult(usage=LlmUsage(100, 0, 20))
-        for word in text.split(" "):
-            piece = word + " "
-            self.last.text += piece
+        text = '{"facts": [{"kind": "preference", "text": "Likes short answers."}]}'
+        self.last = LlmResult(text=text, usage=LlmUsage(100, 0, 20))
+        yield text
+
+
+class FakeBrain:
+    """Speaks OpenAI Realtime's event language: speech frames start a turn, a short silence ends it (committed, then
+    the transcription), and respond() streams a reply as text deltas, then response.done with usage."""
+
+    SILENCE_TO_END = 5
+
+    def __init__(self):
+        self.q: asyncio.Queue = asyncio.Queue()
+        self.speaking = False
+        self.silence = 0
+        self.items = 0
+        self.responses = 0
+        self.active: str | None = None
+        self.cancelled: set[str] = set()
+        self.history: list = []
+        SCRIPT.brains.append(self)
+
+    @property
+    def alive(self):
+        return True
+
+    async def open(self, instructions, tools, history=None):
+        self.instructions, self.tools, self.history = instructions, tools, list(history or [])
+
+    async def events(self):
+        while True:
+            ev = await self.q.get()
+            yield ev
+            if ev["type"] == "brain.closed":
+                return
+
+    async def append(self, pcm):
+        SCRIPT.appended += len(pcm)
+        voiced = any(pcm[:8])
+        if voiced:
+            self.silence = 0
+            if not self.speaking:
+                self.speaking = True
+                await self.q.put({"type": "input_audio_buffer.speech_started"})
+        elif self.speaking:
+            self.silence += 1
+            if self.silence >= self.SILENCE_TO_END:
+                self.speaking = False
+                self.items += 1
+                item = f"item_{self.items}"
+                await self.q.put({"type": "input_audio_buffer.speech_stopped"})
+                await self.q.put({"type": "input_audio_buffer.committed", "item_id": item})
+                text = SCRIPT.transcripts.pop(0) if SCRIPT.transcripts else ""
+                await self.q.put({"type": "conversation.item.input_audio_transcription.completed", "item_id": item,
+                                  "transcript": text, "usage": {"type": "tokens", "input_tokens": 40, "output_tokens": 10}})
+
+    async def respond(self, instructions=None):
+        SCRIPT.prompts.append(instructions or "")
+        self.responses += 1
+        rid = f"resp_{self.responses}"
+        self.active = rid
+        asyncio.get_running_loop().create_task(self._reply(rid))
+
+    async def _reply(self, rid):
+        await self.q.put({"type": "response.created", "response": {"id": rid}})
+        calls = SCRIPT.tool_calls[:]
+        SCRIPT.tool_calls.clear()
+        text = "" if calls else (SCRIPT.replies.pop(0) if SCRIPT.replies else "Of course. Here is a short answer for you.")
+        for word in text.split(" ") if text else []:
+            if rid in self.cancelled:
+                break
             if SCRIPT.word_delay:
                 await asyncio.sleep(SCRIPT.word_delay)
-            yield piece
+            await self.q.put({"type": "response.output_text.delta", "response_id": rid, "delta": word + " "})
+        status = "cancelled" if rid in self.cancelled else "completed"
+        output = [{"type": "function_call", "name": n, "call_id": f"call_{n}"} for n in calls]
+        await self.q.put({"type": "response.done", "response": {"id": rid, "status": status, "usage": USAGE, "output": output}})
+
+    async def cancel(self):
+        if self.active:
+            self.cancelled.add(self.active)
+
+    async def say_user_text(self, text):
+        SCRIPT.user_texts.append(text)
+
+    async def tool_output(self, call_id, output):
+        SCRIPT.tool_outputs.append((call_id, output))
+
+    async def update_instructions(self, instructions):
+        SCRIPT.instruction_updates.append(instructions)
+
+    async def close(self):
+        await self.q.put({"type": "brain.closed"})
 
 
 class FakeVoice:
@@ -98,33 +184,11 @@ class FakeVoice:
             await asyncio.sleep(SCRIPT.close_delay)
 
 
-class FakeStt:
-    async def open(self):
-        SCRIPT.stt_opens += 1
-
-    async def append(self, pcm):
-        SCRIPT.stt_audio += len(pcm)
-        SCRIPT.stt_appended += len(pcm)
-
-    async def clear(self):
-        pass
-
-    async def commit(self):
-        if SCRIPT.stt_fail_once:
-            SCRIPT.stt_fail_once = False
-            from app.jarvis_live.stt import SttError
-            raise SttError("speech recognition connection closed")
-        return SCRIPT.transcripts.pop(0) if SCRIPT.transcripts else ""
-
-    async def close(self):
-        pass
-
-
 @pytest.fixture(scope="module")
 def api() -> Iterator[TestClient]:
     from app.main import app
 
-    app.dependency_overrides[live.get_providers] = lambda: live.Providers(llm=FakeLlm, tts=FakeVoice, stt=FakeStt)
+    app.dependency_overrides[live.get_providers] = lambda: live.Providers(brain=FakeBrain, tts=FakeVoice, llm=FakeLlm)
     with TestClient(app) as c:
         with Session(engine) as s:
             before = {k: s.get(SiteSetting, k).value if s.get(SiteSetting, k) else None for k in jarvis.SETTING_KEYS}
@@ -214,8 +278,19 @@ def is_state(name):
     return lambda e: e.get("type") == "state" and e.get("name") == name
 
 
-def hello(ws, t, greet=False, page=None):
-    ws.send_json({"type": "hello", "ticket": t, "tab_id": "tab-1", "greet": greet, "page": page or {}})
+def hello(ws, t, greet=False, page=None, open_=False):
+    ws.send_json({"type": "hello", "ticket": t, "tab_id": "tab-1", "greet": greet, "open": open_, "page": page or {}})
+
+
+SILENCE = b"\x00\x00" * 2400  # 0.1 s of silence
+
+
+def speak(ws, tenths: int = 10) -> None:
+    """The learner talks for tenths x 0.1 s, then is quiet: the fake Realtime connection decides the turn is over."""
+    for _ in range(tenths):
+        ws.send_bytes(FRAME)
+    for _ in range(FakeBrain.SILENCE_TO_END):
+        ws.send_bytes(SILENCE)
 
 
 # ---------------------------------------------------------------- access
@@ -255,7 +330,12 @@ def live_rate() -> int:
     return TICKETS_PER_MINUTE
 
 
-# ---------------------------------------------------------------- greeting
+def live_rate() -> int:
+    from app.routers.jarvis_live_routes import TICKETS_PER_MINUTE
+    return TICKETS_PER_MINUTE
+
+
+# ---------------------------------------------------------------- greeting and opener
 
 
 def test_the_login_greeting_is_spoken_once_per_login(api):
@@ -268,79 +348,162 @@ def test_the_login_greeting_is_spoken_once_per_login(api):
     frames = [m for m in got if isinstance(m, tuple)]
     assert events[0]["type"] == "ready" and events[0]["voice"] is True
     assert {"type": "greeting", "spoken": True, "reason": "new login"} in events
-    assert "".join(e["text"] + " " for e in events if e["type"] == "reply_text").startswith("Good evening.")
+    assert " ".join(e["text"] for e in events if e["type"] == "reply_text").startswith("Good evening.")
     assert frames and {f[0] for f in frames} == {1} and [f[1] for f in frames] == list(range(len(frames)))
-    assert "IST" in SCRIPT.prompts[0] or "Asia/Kolkata" in SCRIPT.prompts[0]  # the context package went in
-    # A refresh, a second tab, a remount: the same login never greets again.
-    for _ in range(2):
+    assert "signed in" in SCRIPT.prompts[0]  # the greeting's own instructions, with the context package
+    assert SCRIPT.brains[0].tools == jarvis.TOOLS  # his read-only tools come with him
+    for _ in range(2):  # a refresh, a second tab, a remount: the same login never greets again
         with api.websocket_connect("/api/jarvis/live/ws") as ws:
             hello(ws, ticket(api, h), greet=True)
-            got = read(ws, lambda e: e["type"] == "greeting")
-            assert got[-1] == {"type": "greeting", "spoken": False, "reason": "already greeted"}
+            assert read(ws, lambda e: e["type"] == "greeting")[-1] == {"type": "greeting", "spoken": False, "reason": "already greeted"}
     with Session(engine) as s:
         rows = s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid)).all()
         assert len(rows) == 1 and rows[0].turn_id.startswith(live.GREETING_PREFIX) and rows[0].audio_seconds > 0
 
 
-# ---------------------------------------------------------------- conversation
+def test_when_they_open_him_he_speaks_first_and_not_again_at_once(api):
+    h, uid = signup(api)
+    SCRIPT.replies = ["Good evening. How has your day been?"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h), open_=True)
+        got = read(ws, lambda e: e["type"] == "turn_end")
+        assert " ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text") == "Good evening. How has your day been?"
+        assert "ask how they are" in SCRIPT.prompts[-1]
+        ws.send_json({"type": "open"})  # the panel opened again a moment later: no second opener
+        ws.send_json({"type": "ping"})
+        later = read(ws, lambda e: e["type"] == "pong")
+        assert not any(isinstance(e, dict) and e["type"] == "turn_start" for e in later)
+    assert "lead it" in live.CONVERSATION_TASK and "follow-up question" in live.CONVERSATION_TASK
 
 
-def test_a_spoken_question_gets_a_spoken_answer_and_is_counted(api):
+def test_switching_greetings_off_is_respected(api):
+    h, _ = signup(api)
+    assert api.put("/api/jarvis/live/preferences", headers=h, json={"proactive": False}).json()["proactive"] is False
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h), greet=True)
+        assert read(ws, lambda e: e["type"] == "greeting")[-1]["reason"] == "turned off"
+
+
+# ---------------------------------------------------------------- the conversation
+
+
+def test_openai_hears_the_turn_and_fish_speaks_the_answer(api):
     h, uid = signup(api)
     SCRIPT.transcripts = ["What is a JWT?"]
     SCRIPT.replies = ["A JWT is a signed token. The server can check it without a database. Want an example?"]
     with api.websocket_connect("/api/jarvis/live/ws") as ws:
         hello(ws, ticket(api, h))
         read(ws, is_state("listening"))
-        ws.send_json({"type": "speech_start"})
-        for _ in range(10):
-            ws.send_bytes(FRAME)  # one second of speech
-        ws.send_json({"type": "speech_end"})
+        speak(ws, 10)  # one second of speech, then quiet: no button, OpenAI decides the turn is over
         got = read(ws, lambda e: e["type"] == "turn_end")
-        usage_event = read(ws, lambda e: e["type"] == "usage")[-1]
+        got += read(ws, lambda e: e["type"] == "usage")
     events = [m for m in got if isinstance(m, dict)]
+    assert is_state("processing")(next(e for e in events if e["type"] == "state" and e["name"] == "processing"))
     assert {"type": "transcript", "text": "What is a JWT?", "final": True} in events
     pieces = [e["text"] for e in events if e["type"] == "reply_text"]
     assert pieces == ["A JWT is a signed token.", "The server can check it without a database.", "Want an example?"]
     assert SCRIPT.voices[-1].said == pieces  # Fish Audio got exactly the sentences, one at a time
-    assert SCRIPT.stt_audio == len(FRAME) * 10
+    assert SCRIPT.appended == len(FRAME) * 10 + len(SILENCE) * FakeBrain.SILENCE_TO_END  # every frame went to OpenAI
+    assert SCRIPT.prompts == [""]  # the reply ran on the session's own instructions
     with Session(engine) as s:
         rows = s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid).order_by(JarvisTurn.id)).all()
-        assert [r.role for r in rows] == ["user", "jarvis"]
-        assert abs(rows[0].audio_seconds - 1.0) < 0.01 and abs(rows[1].audio_seconds - 0.9) < 0.01  # 9 frames spoken
-        assert rows[1].llm_in_tokens == 100 and rows[1].tts_bytes > 0 and rows[1].cost_usd > 0
-    assert abs(usage_event["voice_seconds"] - 1.9) < 0.11
+        by_role = {r.role: r for r in rows}
+        assert 1.0 <= by_role["user"].audio_seconds <= 1.6 and by_role["user"].text == "What is a JWT?"  # speech plus the pause that ended it
+        assert abs(by_role["jarvis"].audio_seconds - 0.9) < 0.01 and by_role["jarvis"].tts_bytes > 0
+        assert by_role["jarvis"].cost_usd > 0 and by_role["user"].cost_usd > 0  # OpenAI's reply and the captions both cost
 
 
-def test_interrupting_stops_the_reply_and_no_stale_audio_follows(api):
+def test_talking_over_him_stops_him_at_once_and_no_stale_audio_follows(api):
     h, uid = signup(api)
     SCRIPT.word_delay = 0.03
-    SCRIPT.close_delay = 0.4  # the interruption's cancel lands while the reply closes its voice (seen on a real call)
+    SCRIPT.close_delay = 0.4  # the cancel can land while the reply closes its voice (seen on a real call)
     SCRIPT.replies = [" ".join(f"Sentence number {i} is here and it goes on." for i in range(30)), "Yes, of course."]
     SCRIPT.transcripts = ["Tell me everything.", "Wait, one question."]
     with api.websocket_connect("/api/jarvis/live/ws") as ws:
         hello(ws, ticket(api, h))
         read(ws, is_state("listening"))
-        ws.send_json({"type": "speech_start"})
-        ws.send_bytes(FRAME)
-        ws.send_json({"type": "speech_end"})
+        speak(ws, 5)
         before = []
-        while not any(isinstance(m, tuple) for m in before):  # Jarvis is speaking: audio has started
+        while not any(isinstance(m, tuple) for m in before):  # he is speaking: audio has started
             before.append(_one(ws))
-        ws.send_json({"type": "speech_start"})  # the learner talks over him (barge-in)
-        before += read(ws, is_state("interrupted"))
-        ws.send_bytes(FRAME)
-        ws.send_json({"type": "speech_end"})
+        for _ in range(3):
+            ws.send_bytes(FRAME)  # the learner talks over him
+        before += read(ws, lambda e: e["type"] == "barge_in")
+        for _ in range(FakeBrain.SILENCE_TO_END):
+            ws.send_bytes(SILENCE)
         after = read(ws, lambda e: e["type"] == "turn_end")
     turn1 = [e for e in before if isinstance(e, dict) and e["type"] == "turn_start"][0]["turn"]
     assert all(not (isinstance(m, dict) and m.get("turn") == turn1) and not (isinstance(m, tuple) and m[0] == turn1)
                for m in after), "nothing from the interrupted turn may arrive after the interruption"
     assert [e["text"] for e in after if isinstance(e, dict) and e["type"] == "reply_text"] == ["Yes, of course."]
+    assert "resp_1" in SCRIPT.brains[0].cancelled  # OpenAI's reply was cancelled too
     with Session(engine) as s:
-        jarvis_rows = s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid, JarvisTurn.role == "jarvis")
-                             .order_by(JarvisTurn.id)).all()
-        assert [r.interrupted for r in jarvis_rows] == [True, False]
-        assert len(jarvis_rows[0].text) < 200  # only what was said before the interruption is kept
+        rows = s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid, JarvisTurn.role == "jarvis").order_by(JarvisTurn.id)).all()
+        assert [r.interrupted for r in rows] == [True, False]
+        assert len(rows[0].text) < 200  # only what was said before the interruption is kept
+
+
+def test_his_own_voice_from_the_speakers_is_not_taken_for_the_learner(api):
+    h, uid = signup(api)
+    SCRIPT.replies = ["The loop stops when the list is empty. Shall we try one?", "Should not be spoken."]
+    SCRIPT.transcripts = ["What stops the loop?", "the loop stops when the list is empty"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 5)
+        read(ws, lambda e: e["type"] == "turn_end")
+        speak(ws, 5)  # the microphone picks up his last sentence from the speakers
+        ws.send_json({"type": "ping"})
+        later = read(ws, lambda e: e["type"] == "pong")
+    assert not any(isinstance(e, dict) and e.get("type") == "transcript" and "list is empty" in e["text"] for e in later)
+    assert live.is_echo("the loop stops when the list is empty", "The loop stops when the list is empty. Shall we try one?")
+    assert not live.is_echo("what is a list", "The loop stops when the list is empty.")
+
+
+def test_his_tools_are_answered_by_labbox_and_he_then_replies(api):
+    h, uid = signup(api)
+    SCRIPT.tool_calls = ["get_progress"]
+    SCRIPT.replies = ["You have not started a lab yet. Shall I suggest one?"]
+    SCRIPT.transcripts = ["How far am I?"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 5)
+        got = read(ws, lambda e: e["type"] == "reply_text")
+    assert SCRIPT.tool_outputs and SCRIPT.tool_outputs[0][0] == "call_get_progress" and "Labs" in SCRIPT.tool_outputs[0][1]
+    assert got[-1]["text"].startswith("You have not started a lab yet.")
+
+
+def test_a_dropped_openai_connection_comes_back_with_the_conversation(api):
+    h, uid = signup(api)
+    SCRIPT.transcripts = ["What is a loop?", "And a list?"]
+    SCRIPT.replies = ["A loop repeats code. Want an example?", "A list holds items in order."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 5)
+        read(ws, lambda e: e["type"] == "turn_end")
+        ws.portal.call(SCRIPT.brains[0].close)  # OpenAI ends the connection (it does, after a while)
+        import time
+        deadline = time.monotonic() + 5  # the session waits half a second, then opens a new connection
+        while len(SCRIPT.brains) < 2 and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert len(SCRIPT.brains) == 2, "the session did not reconnect"
+        speak(ws, 5)  # the conversation goes on, on the new connection
+        got = read(ws, lambda e: e["type"] == "turn_end")
+    assert len(SCRIPT.brains) == 2
+    assert SCRIPT.brains[1].history[:2] == [("user", "What is a loop?"), ("jarvis", "A loop repeats code. Want an example?")]
+    assert {"type": "transcript", "text": "And a list?", "final": True} in got
+
+
+def test_speech_without_words_is_reported_as_unclear(api):
+    h, uid = signup(api)
+    SCRIPT.transcripts = [""]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 10)  # one second
+        assert read(ws, lambda e: e["type"] == "unclear")[-1] == {"type": "unclear"}
 
 
 def test_a_newer_tab_takes_over_and_the_old_one_steps_aside(api, monkeypatch):
@@ -366,17 +529,15 @@ def test_the_daily_voice_limit_ends_gracefully_and_stops_listening(api):
     with Session(engine) as s:
         s.add(JarvisTurn(session_id=_js(s, uid), user_id=uid, turn_id="old", role="jarvis", text="", audio_seconds=15 * 60))
         s.commit()
-    SCRIPT.replies = ["That is all the time we have today; I will be glad to continue tomorrow."]
     with api.websocket_connect("/api/jarvis/live/ws") as ws:
         hello(ws, ticket(api, h), greet=True)
         got = read(ws, lambda e: e["type"] == "greeting")
         assert got[-1]["spoken"] is False and got[-1]["reason"] == "no voice left"
         read(ws, is_state("limit"))
-        ws.send_json({"type": "speech_start"})  # ignored: nothing goes to speech recognition
-        ws.send_bytes(FRAME)
+        speak(ws, 3)  # nothing goes to OpenAI after the limit
         ws.send_json({"type": "ping"})
         read(ws, lambda e: e["type"] == "pong")
-    assert SCRIPT.stt_audio == 0
+    assert SCRIPT.appended == 0
 
 
 def test_the_limit_reached_mid_conversation_says_goodbye_in_one_sentence(api):
@@ -389,9 +550,10 @@ def test_the_limit_reached_mid_conversation_says_goodbye_in_one_sentence(api):
     with api.websocket_connect("/api/jarvis/live/ws") as ws:
         hello(ws, ticket(api, h))
         read(ws, is_state("listening"))
-        ws.send_json({"type": "speech_start"})
-        ws.send_bytes(FRAME * 10)  # one second: over the limit now
-        ws.send_json({"type": "speech_end"})
+        with Session(engine) as s:  # their speech pushes them over the limit before the reply is asked for
+            s.add(JarvisTurn(session_id=_js(s, uid), user_id=uid, turn_id="more", role="user", text="", audio_seconds=1))
+            s.commit()
+        speak(ws, 5)
         got = read(ws, is_state("limit"))
     assert {"type": "limit", "reason": "voice_minutes"} in got
     assert "used up" in SCRIPT.prompts[-1]
@@ -404,9 +566,7 @@ def test_without_fish_audio_jarvis_answers_in_text_and_never_in_another_voice(ap
     with api.websocket_connect("/api/jarvis/live/ws") as ws:
         hello(ws, ticket(api, h))
         read(ws, is_state("listening"))
-        ws.send_json({"type": "speech_start"})
-        ws.send_bytes(FRAME)
-        ws.send_json({"type": "speech_end"})
+        speak(ws, 3)
         got = read(ws, lambda e: e["type"] == "turn_end")
     assert any(isinstance(m, dict) and m.get("code") == "voice_unavailable" for m in got)
     assert any(isinstance(m, dict) and m["type"] == "reply_text" for m in got)
@@ -415,14 +575,6 @@ def test_without_fish_audio_jarvis_answers_in_text_and_never_in_another_voice(ap
     with api.websocket_connect("/api/jarvis/live/ws") as ws:
         hello(ws, ticket(api, h))
         assert read(ws, lambda e: e["type"] == "ready")[-1]["voice"] is False
-
-
-def test_switching_greetings_off_is_respected(api):
-    h, _ = signup(api)
-    assert api.put("/api/jarvis/live/preferences", headers=h, json={"proactive": False}).json()["proactive"] is False
-    with api.websocket_connect("/api/jarvis/live/ws") as ws:
-        hello(ws, ticket(api, h), greet=True)
-        assert read(ws, lambda e: e["type"] == "greeting")[-1]["reason"] == "turned off"
 
 
 # ---------------------------------------------------------------- the learner's own data
@@ -464,11 +616,10 @@ def test_memory_is_kept_after_a_conversation(api):
     with api.websocket_connect("/api/jarvis/live/ws") as ws:
         hello(ws, ticket(api, h))
         read(ws, is_state("listening"))
-        ws.send_json({"type": "speech_start"})
-        ws.send_bytes(FRAME)
-        ws.send_json({"type": "speech_end"})
+        speak(ws, 3)
         read(ws, lambda e: e["type"] == "turn_end")
         ws.send_json({"type": "end"})
+    import time
     for _ in range(50):
         with Session(engine) as s:
             facts = s.exec(select(JarvisMemory).where(JarvisMemory.user_id == uid)).all()
@@ -477,7 +628,7 @@ def test_memory_is_kept_after_a_conversation(api):
             break
         time.sleep(0.05)
     assert [f.text for f in facts] == ["Likes short answers."]
-    assert js.kind == "live" and js.ended_at is not None and js.cost_usd > 0
+    assert js.kind == "live" and js.ended_at is not None and js.cost_usd > 0 and js.voice == "fish"
 
 
 def test_admin_can_change_the_daily_limits(api):
@@ -505,52 +656,3 @@ def test_admin_can_change_the_daily_limits(api):
             a.is_admin = False
             s.add(a)
             s.commit()
-
-
-
-# ---------------------------------------------------------------- he leads, and hears reliably (owner, 28 November)
-
-
-def test_when_they_open_him_he_speaks_first_and_not_again_at_once(api):
-    h, uid = signup(api)
-    SCRIPT.replies = ["Good evening. How has your day been?"]
-    with api.websocket_connect("/api/jarvis/live/ws") as ws:
-        ws.send_json({"type": "hello", "ticket": ticket(api, h), "tab_id": "t", "greet": False, "open": True, "page": {}})
-        got = read(ws, lambda e: e["type"] == "turn_end")
-        assert " ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text") == "Good evening. How has your day been?"
-        assert "ask how they are" in SCRIPT.prompts[-1]
-        ws.send_json({"type": "open"})  # the panel opened again a moment later: no second opener
-        ws.send_json({"type": "ping"})
-        later = read(ws, lambda e: e["type"] == "pong")
-        assert not any(isinstance(e, dict) and e["type"] == "turn_start" for e in later)
-    assert "lead it" in live.CONVERSATION_TASK and "follow-up question" in live.CONVERSATION_TASK
-
-
-def test_a_failed_recognition_is_retried_with_the_same_words(api):
-    h, uid = signup(api)
-    SCRIPT.transcripts = ["What is a list?"]
-    SCRIPT.stt_fail_once = True
-    with api.websocket_connect("/api/jarvis/live/ws") as ws:
-        hello(ws, ticket(api, h))
-        read(ws, is_state("listening"))
-        ws.send_json({"type": "speech_start"})
-        for _ in range(5):
-            ws.send_bytes(FRAME)
-        ws.send_json({"type": "speech_end"})
-        got = read(ws, lambda e: e["type"] == "turn_end")
-    assert {"type": "transcript", "text": "What is a list?", "final": True} in got  # understood the first time they said it
-    assert SCRIPT.stt_opens == 2 and SCRIPT.stt_appended == len(FRAME) * 10  # a new connection, given the same half second
-    assert not any(isinstance(e, dict) and e.get("code") == "stt_failed" for e in got)
-
-
-def test_speech_without_words_is_reported_as_unclear(api):
-    h, uid = signup(api)
-    SCRIPT.transcripts = [""]
-    with api.websocket_connect("/api/jarvis/live/ws") as ws:
-        hello(ws, ticket(api, h))
-        read(ws, is_state("listening"))
-        ws.send_json({"type": "speech_start"})
-        for _ in range(10):
-            ws.send_bytes(FRAME)  # one second
-        ws.send_json({"type": "speech_end"})
-        assert read(ws, lambda e: e["type"] == "unclear")[-1] == {"type": "unclear"}

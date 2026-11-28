@@ -1,16 +1,19 @@
 """The live conversation (specs/jarvis.md, Parts 3, 7, 8 and 13): one WebSocket per tab, one live Jarvis per learner.
 
-Browser to server: the first message is {"type": "hello", "ticket", "tab_id", "greet", "page"}; then JSON control
-messages ("speech_start", "speech_end", "speech_cancel", "interrupt", "text", "page", "end", "ping") and binary
-frames of 16-bit mono PCM at 24 kHz, sent only while the browser's voice activity detection hears the learner.
+Owner, 28 November, night: "use open ai real time to answer and listen and fish audio to just speak". So:
+- the browser streams the microphone continuously (16-bit mono PCM at 24 kHz, binary frames);
+- the server passes it to one OpenAI Realtime connection (brain.py) that hears it, decides when the learner has
+  finished (semantic turn detection), and answers in TEXT;
+- each sentence of that text goes to Fish Audio, whose voice comes back to the browser as binary frames with an
+  8-byte header (turn number and chunk number, unsigned 32-bit little-endian). The browser plays only the current turn.
 
-Server to browser: JSON events ("ready", "state", "transcript", "reply_text", "turn_start", "turn_end", "limit",
-"error", "moved", "usage") and binary audio frames: an 8-byte header (turn number and chunk number, both unsigned
-32-bit little-endian) followed by PCM. The browser plays only the current turn's frames.
+Browser to server: {"type": "hello", "ticket", "tab_id", "greet", "open", "page"} first; then audio frames and JSON
+("interrupt", "text", "open", "page", "end", "ping"). Server to browser: "ready", "state", "barge_in", "transcript",
+"turn_start", "reply_text", "turn_end", "usage", "limit", "unclear", "greeting", "error", "moved", "ended", "pong".
 
-Interruption: when the learner starts speaking while Jarvis speaks, the browser stops playback at once and sends
-"speech_start"; the server cancels the reply task (the model stream and the Fish Audio socket), records the turn as
-interrupted, and moves to a new turn number, so any late frame is dropped on both sides.
+Interruption: when OpenAI hears the learner start speaking while Jarvis speaks, the server cancels the reply (OpenAI's
+response, the Fish Audio socket), records the turn as interrupted, and tells the browser ("barge_in"), which empties
+its playback queue at once; frames of that turn are dropped on both sides by turn number.
 """
 import asyncio
 import json
@@ -30,11 +33,12 @@ from ..auth import ALGORITHM
 from ..config import get_settings
 from ..db import engine
 from ..models import JarvisSession, JarvisTurn, User, utcnow
+from .. import jarvis
 from . import context, greeting, memory, usage
-from .llm import LlmError, OpenAiText
+from .brain import BrainError, RealtimeBrain
+from .llm import OpenAiText
 from .persona import PERSONA
 from .speech_chunks import SentenceChunker
-from .stt import OpenAiTranscriber, SttError
 from .tts import FishVoice, TtsError
 
 TICKET_SCOPE = "jarvis-live"
@@ -44,7 +48,7 @@ OWNER_TTL = 30.0  # the "one live Jarvis per learner" key; refreshed every OWNER
 OWNER_REFRESH = 5.0
 IDLE_END = 10 * 60  # a session with no speech for this long ends itself
 SHORT_TERM_TURNS = 12  # what the model sees of the current conversation
-MAX_UTTERANCE_SECONDS = 60.0
+ECHO_OVERLAP = 0.7  # a "learner" utterance made mostly of the words he just said is his own voice from the speakers
 MAX_TEXT = 1500
 GREETING_PREFIX = "g-"  # turn ids of greetings start with this, so the next greeting can avoid repeating them
 
@@ -97,11 +101,11 @@ def redeem_ticket(ticket: str) -> tuple[int, str] | None:
 
 @dataclass
 class Providers:
-    """The three outside services. The app uses the real ones; tests give fakes through a FastAPI dependency."""
+    """The outside services. The app uses the real ones; tests give fakes through a FastAPI dependency."""
 
-    llm: Callable[[], OpenAiText] = OpenAiText
-    tts: Callable[[], FishVoice] = FishVoice
-    stt: Callable[[], OpenAiTranscriber] = OpenAiTranscriber
+    brain: Callable[[], RealtimeBrain] = RealtimeBrain  # OpenAI Realtime: listens and thinks, answers in text
+    tts: Callable[[], FishVoice] = FishVoice  # Fish Audio: speaks
+    llm: Callable[[], OpenAiText] = OpenAiText  # memory extraction after the conversation
 
 
 def get_providers() -> Providers:
@@ -115,12 +119,28 @@ def get_providers() -> Providers:
 class Turn:
     number: int
     turn_id: str
+    response_id: str | None = None
+    queue: asyncio.Queue = field(default_factory=asyncio.Queue)  # text deltas from OpenAI; None ends the reply
     task: asyncio.Task | None = None
     tts: FishVoice | None = None
-    text: str = ""
+    text: str = ""  # the sentences handed to the voice (what was said)
+    full: str = ""  # everything OpenAI wrote
     pcm_bytes: int = 0
-    llm: OpenAiText | None = None
+    cost: float = 0.0
+    tokens: tuple[int, int, int] = (0, 0, 0)
     interrupted: bool = False
+    count_history: bool = True
+    speak_aloud: bool = True
+
+
+def _words(text: str) -> list[str]:
+    return [w for w in "".join(ch.lower() if ch.isalnum() or ch.isspace() else " " for ch in text).split() if w]
+
+
+def is_echo(heard: str, said: str) -> bool:
+    """True when what the microphone "heard" is mostly what Jarvis was saying: his voice from the speakers."""
+    h, s = _words(heard), set(_words(said))
+    return len(h) >= 3 and bool(s) and sum(w in s for w in h) / len(h) >= ECHO_OVERLAP
 
 
 @dataclass
@@ -136,11 +156,15 @@ class LiveSession:
     history: list[tuple[str, str]] = field(default_factory=list)  # (role, text), short-term memory
     turn_no: int = 0
     current: Turn | None = None
-    stt: OpenAiTranscriber | None = None
-    utterance_bytes: int = 0
-    utterance: bytearray = field(default_factory=bytearray)  # kept until transcribed, so a failed attempt can be replayed
+    turns: dict = field(default_factory=dict)  # OpenAI response id -> Turn
+    pending: dict | None = None  # how the next reply should run (greeting prefix, spoken or not)
+    brain: RealtimeBrain | None = None
+    brain_task: asyncio.Task | None = None
+    user_speaking: bool = False
+    user_bytes: int = 0
+    heard_seconds: dict = field(default_factory=dict)  # OpenAI item id -> seconds of the learner's speech
+    last_said: str = ""  # his last reply, for the echo check
     last_spoken: float = 0.0  # when he last began a reply (the opener waits OPENER_GAP after any of them)
-    listening: bool = False
     last_activity: float = field(default_factory=time.monotonic)
     closed: bool = False
     send_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -187,19 +211,20 @@ class LiveSession:
                              step=self.page.get("step"), address=pref.address, chosen_tz=pref.timezone,
                              memories=memory.for_context(db, user))
 
-    def _record(self, role: str, text: str, *, turn_id: str, audio_seconds: float = 0.0, stt_seconds: float = 0.0,
-                llm: OpenAiText | None = None, tts_bytes: int = 0, interrupted: bool = False) -> None:
-        s = get_settings()
-        u = llm.last.usage if llm else None
-        cost = (u.cost_usd() if u else 0.0) + stt_seconds / 60 * s.JARVIS_PRICE_STT_MINUTE \
-            + tts_bytes / 1_000_000 * s.FISH_PRICE_PER_MILLION_BYTES
+    def _instructions(self, task: str = CONVERSATION_TASK) -> str:
+        with Session(engine) as db:
+            ctx = self._context(db)
+        return f"{PERSONA}\n\nWhat you know about this learner right now:\n{ctx.text}\n\n{task}"
+
+    def _record(self, role: str, text: str, *, turn_id: str, audio_seconds: float = 0.0, cost: float = 0.0,
+                tokens: tuple[int, int, int] = (0, 0, 0), tts_bytes: int = 0, interrupted: bool = False) -> None:
+        cost += tts_bytes / 1_000_000 * get_settings().FISH_PRICE_PER_MILLION_BYTES
         with Session(engine) as db:
             usage.record_turn(db, JarvisTurn(
                 session_id=self.session_id, user_id=self.user_id, turn_id=turn_id, role=role, text=text[:MAX_TEXT],
-                audio_seconds=round(audio_seconds, 2), stt_seconds=round(stt_seconds, 2),
-                llm_in_tokens=u.input_tokens if u else 0, llm_cached_tokens=u.cached_tokens if u else 0,
-                llm_out_tokens=u.output_tokens if u else 0, tts_bytes=tts_bytes, cost_usd=round(cost, 6),
-                interrupted=interrupted))
+                audio_seconds=round(audio_seconds, 2), stt_seconds=round(audio_seconds, 2) if role == "user" else 0.0,
+                llm_in_tokens=tokens[0], llm_cached_tokens=tokens[1], llm_out_tokens=tokens[2], tts_bytes=tts_bytes,
+                cost_usd=round(cost, 6), interrupted=interrupted))
             js = db.get(JarvisSession, self.session_id)
             if js:
                 js.cost_usd = round(js.cost_usd + cost, 6)
@@ -229,18 +254,21 @@ class LiveSession:
             if user is None:
                 await self.ws.close(code=4401)
                 return
-            js = JarvisSession(user_id=user.id, kind="live", lab_id=self.page.get("lab"), chapter_id=self.page.get("chapter"))
+            js = JarvisSession(user_id=user.id, kind="live", lab_id=self.page.get("lab"), chapter_id=self.page.get("chapter"),
+                               model=get_settings().JARVIS_MODEL, voice="fish")
             db.add(js)
             db.commit()
             db.refresh(js)
             self.session_id = js.id
             today = self._usage_event(db)
+            self.limited = usage.today(db, user).voice_left <= 0
         shared.put(f"jarvis-live:{self.user_id}", self.owner_token, OWNER_TTL)  # this tab now owns Jarvis
         s = get_settings()
         self.voice_ok = bool(s.FISH_API_KEY and s.FISH_VOICE_ID)
         await self.event("ready", session_id=self.session_id, usage=today, voice=self.voice_ok)
         watcher = asyncio.create_task(self._watch())
         try:
+            await self._start_brain()
             greeted = await self._maybe_greet() if hello.get("greet") else False
             opened = False
             if not greeted and hello.get("open"):
@@ -251,6 +279,20 @@ class LiveSession:
         finally:
             watcher.cancel()
             await self._shutdown()
+
+    async def _start_brain(self) -> bool:
+        """Opens (or reopens, keeping the conversation so far) the OpenAI Realtime connection."""
+        if self.brain is not None:
+            await self.brain.close()
+        self.brain = self.providers.brain()
+        try:
+            await self.brain.open(self._instructions(), jarvis.TOOLS, self.history)
+        except BrainError as e:
+            self.brain = None
+            await self.event("error", code="thinking_unavailable", message=str(e)[:200], retry=True)
+            return False
+        self.brain_task = asyncio.create_task(self._brain_loop(self.brain))
+        return True
 
     async def _loop(self) -> None:
         while not self.closed:
@@ -269,24 +311,26 @@ class LiveSession:
                 continue
             kind = ev.get("type")
             self.last_activity = time.monotonic()
-            if kind == "speech_start":
-                await self._on_speech_start()
-            elif kind == "speech_end":
-                await self._on_speech_end()
-            elif kind == "speech_cancel":
-                await self._discard_utterance()
-            elif kind == "interrupt":
+            if kind == "interrupt":
                 await self._interrupt()
+                await self.state("listening")
             elif kind == "text":
                 text = " ".join(str(ev.get("text", "")).split())[:MAX_TEXT]
-                if text:
+                if text and self.brain:
                     await self._interrupt()
+                    self.history.append(("user", text))
                     self._record("user", text, turn_id=uuid.uuid4().hex[:12])
-                    await self._reply_to(text, typed=True)
+                    await self.brain.say_user_text(text)
+                    await self._ask(speak_aloud=False)
             elif kind == "open":
                 await self._open()
             elif kind == "page":
                 self.page = _clean_page(ev.get("page"))
+                if self.brain:
+                    try:
+                        await self.brain.update_instructions(self._instructions())
+                    except BrainError:
+                        pass
             elif kind == "end":
                 return
             elif kind == "ping":
@@ -307,7 +351,7 @@ class LiveSession:
                     pass
                 return
             shared.put(f"jarvis-live:{self.user_id}", self.owner_token, OWNER_TTL)
-            if time.monotonic() - self.last_activity > IDLE_END and not self.listening:
+            if time.monotonic() - self.last_activity > IDLE_END and not self.user_speaking:
                 await self.event("ended", reason="idle")
                 self.closed = True
                 try:
@@ -316,132 +360,96 @@ class LiveSession:
                     pass
                 return
 
-    # ------------------------------------------------ listening
-
-    async def _drop_stt(self) -> None:
-        if self.stt is not None:
-            try:
-                await self.stt.close()
-            except Exception:
-                pass
-        self.stt = None
-
-    async def _ensure_stt(self, quiet: bool = False) -> bool:
-        """An open speech recognition connection; a closed one (OpenAI ends idle sessions) is replaced first, so the
-        learner never has to say something twice because of it."""
-        if self.stt is not None and getattr(self.stt, "alive", True):
-            return True
-        await self._drop_stt()
-        try:
-            self.stt = self.providers.stt()
-            await self.stt.open()
-            return True
-        except SttError as e:
-            self.stt = None
-            if not quiet:
-                await self.event("error", code="stt_unavailable", message=str(e), retry=True)
-            return False
-
-    async def _on_speech_start(self) -> None:
-        if self.limited:
-            return  # nothing is sent to speech recognition after the daily limit
-        if self.current and self.current.task and not self.current.task.done():
-            await self._interrupt()  # barge-in: the browser has already stopped the sound
-            await self.state("interrupted")
-        self.listening = True
-        self.utterance_bytes = 0
-        self.utterance = bytearray()
-        if await self._ensure_stt(quiet=True):
-            if hasattr(self.stt, "reset"):
-                self.stt.reset()
-        await self.state("listening")
+    # ------------------------------------------------ listening (OpenAI hears)
 
     async def _on_audio(self, pcm: bytes) -> None:
-        if not self.listening:
-            return
-        if self.utterance_bytes + len(pcm) > usage.PCM_BYTES_PER_SECOND * MAX_UTTERANCE_SECONDS:
-            await self._on_speech_end()  # a very long utterance is ended for them
-            return
-        self.utterance_bytes += len(pcm)
-        self.utterance += pcm  # kept: if recognition fails, the same words are tried again on a new connection
-        if self.stt is None:
-            return
+        if self.limited or self.brain is None:
+            return  # nothing goes to OpenAI after the daily limit
+        if self.user_speaking:
+            self.user_bytes += len(pcm)
         try:
-            await self.stt.append(pcm)
-        except Exception:
-            await self._drop_stt()  # the end of the utterance replays it on a fresh connection
+            await self.brain.append(pcm)
+        except BrainError:
+            pass  # the brain loop reconnects
 
-    async def _transcribe(self, audio: bytes) -> str | None:
-        """The utterance's words: from the live connection, or, if that failed, from a fresh one given the same audio."""
-        if self.stt is not None and getattr(self.stt, "alive", True):
+    async def _brain_loop(self, brain: RealtimeBrain) -> None:
+        async for ev in brain.events():
+            kind = ev.get("type", "")
             try:
-                return await self.stt.commit()
-            except SttError:
-                pass
-        await self._drop_stt()
-        if not audio or not await self._ensure_stt(quiet=True):
-            return None
-        try:
-            for i in range(0, len(audio), usage.PCM_BYTES_PER_SECOND):
-                await self.stt.append(bytes(audio[i:i + usage.PCM_BYTES_PER_SECOND]))
-            return await self.stt.commit()
-        except Exception:
-            await self._drop_stt()
-            return None
+                if kind == "input_audio_buffer.speech_started":
+                    self.user_speaking, self.user_bytes = True, 0
+                    self.last_activity = time.monotonic()
+                    if self.current and self.current.task and not self.current.task.done():
+                        await self._interrupt()  # barge-in
+                        await self.event("barge_in")
+                    await self.state("listening")
+                elif kind == "input_audio_buffer.speech_stopped":
+                    self.user_speaking = False
+                    await self.state("processing")
+                elif kind == "input_audio_buffer.committed":
+                    self.heard_seconds[ev.get("item_id")] = usage.pcm_seconds(self.user_bytes)
+                    await self._on_learner_turn()
+                elif kind == "conversation.item.input_audio_transcription.completed":
+                    await self._on_transcript(ev)
+                elif kind == "response.created":
+                    self._begin_turn(ev.get("response") or {})
+                elif kind == "response.output_text.delta":
+                    turn = self.turns.get(ev.get("response_id"))
+                    if turn and not turn.interrupted:
+                        turn.full += ev.get("delta", "")
+                        await turn.queue.put(ev.get("delta", ""))
+                elif kind == "response.done":
+                    await self._on_response_done(ev.get("response") or {})
+                elif kind == "error":
+                    err = ev.get("error") or {}
+                    if "cancel" not in str(err.get("code", "")):
+                        await self.event("error", code="thinking_unavailable", message=str(err.get("message", ""))[:200], retry=True)
+                elif kind == "brain.closed" and not self.closed and brain is self.brain:
+                    await asyncio.sleep(0.5)
+                    await self._start_brain()  # OpenAI ended the connection: a new one, with the conversation so far
+                    return
+            except Exception:  # one bad event must never stop him listening
+                continue
 
-    async def _discard_utterance(self) -> None:
-        self.listening = False
-        self.utterance_bytes = 0
-        self.utterance = bytearray()
-        if self.stt:
-            try:
-                await self.stt.clear()
-            except Exception:
-                self.stt = None
+    async def _on_learner_turn(self) -> None:
+        """They finished speaking: check the day's limit, then ask for his reply."""
+        with Session(engine) as db:
+            left = usage.today(db, self._user(db)).voice_left
+        if left <= 0:
+            self.limited = True
+            await self.event("limit", reason="voice_minutes")
+            await self._ask(f"{PERSONA}\n\n{LIMIT_TASK}", count_history=False)
+            return
+        await self._ask()
 
-    async def _on_speech_end(self) -> None:
-        if not self.listening:
-            return
-        self.listening = False
-        heard = usage.pcm_seconds(self.utterance_bytes)
-        audio, self.utterance = bytes(self.utterance), bytearray()
-        self.utterance_bytes = 0
-        await self.state("processing")
-        text = await self._transcribe(audio)
-        if text is None:
-            await self.event("error", code="stt_failed", message="speech recognition failed twice", retry=True)
-            await self.state("listening")
-            return
+    async def _on_transcript(self, ev: dict) -> None:
+        text = (ev.get("transcript") or "").strip()
+        seconds = self.heard_seconds.pop(ev.get("item_id"), 0.0)
+        u = ev.get("usage") or {}
+        s = get_settings()
+        if u.get("type") == "duration":
+            cost = float(u.get("seconds") or 0) / 60 * s.JARVIS_PRICE_STT_MINUTE
+        else:
+            cost = (int(u.get("input_tokens") or 0) * s.JARVIS_PRICE_CAPTION_AUDIO_IN
+                    + int(u.get("output_tokens") or 0) * s.JARVIS_PRICE_CAPTION_TEXT_OUT) / 1_000_000
         if not text:
-            if heard >= 0.8:  # they said something, but no words came out of it
+            if seconds >= 0.8:
                 await self.event("unclear")
-            await self.state("listening")  # otherwise: noise, or nothing they meant to say
+            self._record("user", "", turn_id=uuid.uuid4().hex[:12], audio_seconds=seconds, cost=cost)
             return
+        if is_echo(text, self.last_said):
+            await self._interrupt()  # his own voice came back through the speakers: not an answer
+            self._record("user", "", turn_id=uuid.uuid4().hex[:12], audio_seconds=0.0, cost=cost)
+            return
+        self.history.append(("user", text))
         await self.event("transcript", text=text, final=True)
-        tid = uuid.uuid4().hex[:12]
-        self._record("user", text, turn_id=tid, audio_seconds=heard, stt_seconds=heard)
-        await self._reply_to(text)
-
-    # ------------------------------------------------ speaking
-
-    async def _interrupt(self) -> None:
-        turn = self.current
-        if not turn:
-            return
-        self.current = None  # from now on, every frame of that turn is stale
-        turn.interrupted = True
-        if turn.tts:
-            await turn.tts.close()
-        if turn.task and not turn.task.done():
-            turn.task.cancel()
-            try:
-                await turn.task
-            except (asyncio.CancelledError, Exception):
-                pass
+        self._record("user", text, turn_id=uuid.uuid4().hex[:12], audio_seconds=seconds, cost=cost)
 
     async def _maybe_greet(self) -> bool:
         """The login greeting, at most once per login (usage.claim_greeting). It runs as an ordinary turn, so the
         learner can interrupt it like any other reply."""
+        if self.brain is None:
+            return False
         with Session(engine) as db:
             decision = usage.claim_greeting(db, self._user(db), self.login_key)
             if decision.reason == "no voice left":
@@ -455,58 +463,99 @@ class LiveSession:
                                   .order_by(col(JarvisTurn.created_at).desc()).limit(3)).all())
         await self.event("greeting", spoken=True, reason=decision.reason)
         await self.state("greeting")
-        await self._speak(greeting.instructions(ctx, recent), [{"role": "user", "content": "(they have just signed in)"}],
-                          prefix=GREETING_PREFIX)
+        await self._ask(greeting.instructions(ctx, recent), prefix=GREETING_PREFIX)
         return True
 
     async def _open(self) -> bool:
         """They opened him (the panel, or the first connection they asked for): he starts the conversation, like a
         person (owner, 28 November). Not a proactive initiation: they asked for him. Not again within OPENER_GAP."""
-        if self.limited or (self.current and self.current.task and not self.current.task.done()) or self.listening:
+        if self.brain is None or self.limited or self.user_speaking or (self.current and self.current.task and not self.current.task.done()):
             return False
         if self.last_spoken and time.monotonic() - self.last_spoken < OPENER_GAP:
             return False  # he has just spoken (a greeting, an answer): no starting over
         with Session(engine) as db:
             if usage.today(db, self._user(db)).voice_left <= 0:
                 return False
-            ctx = self._context(db)
-        await self._speak(f"{PERSONA}\n\nWhat you know about this learner right now:\n{ctx.text}\n\n{OPENER_TASK}",
-                          [{"role": "user", "content": "(they have just opened Jarvis to talk)"}])
+        await self._ask(self._instructions(OPENER_TASK))
         return True
 
-    async def _reply_to(self, text: str, typed: bool = False) -> None:
-        """typed: the learner wrote instead of speaking (a muted microphone); the answer is text only."""
-        self.history.append(("user", text))
-        with Session(engine) as db:
-            left = usage.today(db, self._user(db)).voice_left
-            ctx = self._context(db)
-        if left <= 0 and not typed:
-            # The limit is checked between turns, so a reply in progress always finishes its sentences; this one
-            # short sentence says goodbye for the day, and listening stops.
-            self.limited = True
-            await self.event("limit", reason="voice_minutes")
-            await self._speak(f"{PERSONA}\n\n{LIMIT_TASK}", [{"role": "user", "content": text}], count_history=False)
+    # ------------------------------------------------ speaking (Fish Audio)
+
+    async def _ask(self, instructions: str | None = None, *, prefix: str = "", count_history: bool = True,
+                   speak_aloud: bool = True) -> None:
+        """Asks OpenAI for his next reply; it becomes a turn when OpenAI starts it (response.created)."""
+        if self.brain is None:
             return
-        instructions = f"{PERSONA}\n\nWhat you know about this learner right now:\n{ctx.text}\n\n{CONVERSATION_TASK}"
-        messages = [{"role": "user" if r == "user" else "assistant", "content": t} for r, t in self.history[-SHORT_TERM_TURNS:]]
-        await self._speak(instructions, messages, speak_aloud=not typed)
-
-    async def _speak(self, instructions: str, messages: list[dict], *, count_history: bool = True,
-                     speak_aloud: bool = True, prefix: str = "") -> None:
-        await self._interrupt()  # only one reply at a time: a newer one replaces an older one
+        await self._interrupt()  # one reply at a time
         self.last_spoken = time.monotonic()
-        self.turn_no += 1
-        turn = Turn(number=self.turn_no, turn_id=prefix + uuid.uuid4().hex[:12])
-        self.current = turn
-        turn.task = asyncio.create_task(self._turn(turn, instructions, messages, count_history, speak_aloud))
+        self.pending = {"prefix": prefix, "count_history": count_history, "speak_aloud": speak_aloud}
+        try:
+            await self.brain.respond(instructions)
+        except BrainError as e:
+            await self.event("error", code="thinking_unavailable", message=str(e)[:200], retry=True)
 
-    async def _turn(self, turn: Turn, instructions: str, messages: list[dict], count_history: bool, speak_aloud: bool) -> None:
+    def _begin_turn(self, response: dict) -> None:
+        how = self.pending or {"prefix": "", "count_history": True, "speak_aloud": True}
+        self.pending = None
+        self.turn_no += 1
+        turn = Turn(number=self.turn_no, turn_id=how["prefix"] + uuid.uuid4().hex[:12], response_id=response.get("id"),
+                    count_history=how["count_history"], speak_aloud=how["speak_aloud"])
+        self.turns[turn.response_id] = turn
+        self.current = turn
+        turn.task = asyncio.create_task(self._turn(turn))
+
+    async def _on_response_done(self, response: dict) -> None:
+        turn = self.turns.pop(response.get("id"), None)
+        u = response.get("usage") or {}
+        if u:
+            used = jarvis.usage_from_event(u)
+            cost = jarvis.cost(used)
+            if turn:
+                turn.cost += cost
+                turn.tokens = (used.text_in + used.audio_in + used.text_cached + used.audio_cached,
+                               used.text_cached + used.audio_cached, used.text_out + used.audio_out)
+        calls = [o for o in response.get("output") or [] if o.get("type") == "function_call"]
+        if turn:
+            await turn.queue.put(None)
+        if calls and response.get("status") == "completed" and self.brain:
+            for c in calls:  # his read-only tools (the lesson step, the task, their code, the last check, progress)
+                with Session(engine) as db:
+                    user = self._user(db)
+                    probe = JarvisSession(user_id=self.user_id, lab_id=self.page.get("lab"), chapter_id=self.page.get("chapter"))
+                    try:
+                        out = jarvis.run_tool(db, user, probe, str(c.get("name", "")), self.page.get("step"))[:12_000]
+                    except Exception as e:
+                        out = f"The tool failed: {type(e).__name__}"
+                await self.brain.tool_output(str(c.get("call_id", "")), out)
+            await self._ask()
+
+    async def _interrupt(self) -> None:
+        turn = self.current
+        if not turn:
+            return
+        self.current = None  # from now on, every frame of that turn is stale
+        turn.interrupted = True
+        if self.brain and turn.response_id in self.turns:
+            try:
+                await self.brain.cancel()
+            except BrainError:
+                pass
+        await turn.queue.put(None)
+        if turn.tts:
+            await turn.tts.close()
+        if turn.task and not turn.task.done():
+            turn.task.cancel()
+            try:
+                await turn.task
+            except (asyncio.CancelledError, Exception):
+                pass
+
+    async def _turn(self, turn: Turn) -> None:
         await self.event("turn_start", turn=turn.number, turn_id=turn.turn_id)
-        turn.llm = self.providers.llm()
         chunker = SentenceChunker()
         voice: FishVoice | None = None
         pump: asyncio.Task | None = None
-        if speak_aloud and self.voice_ok:
+        if turn.speak_aloud and self.voice_ok:
             try:
                 voice = self.providers.tts()
                 await voice.open()
@@ -515,20 +564,22 @@ class LiveSession:
             except TtsError as e:
                 voice = None
                 await self.event("error", code="voice_unavailable", message=str(e), retry=True)
-        elif speak_aloud:
+        elif turn.speak_aloud:
             await self.event("error", code="voice_unavailable", message="Jarvis's voice is not configured yet", retry=False)
         await self.state("speaking" if voice else "processing")
         try:
-            async for delta in turn.llm.stream(instructions, messages):
+            while True:
+                delta = await turn.queue.get()
+                if delta is None:
+                    break
                 for piece in chunker.feed(delta):
                     await self._piece(turn, voice, piece)
-            for piece in chunker.flush():
-                await self._piece(turn, voice, piece)
+            if not turn.interrupted:
+                for piece in chunker.flush():
+                    await self._piece(turn, voice, piece)
             if voice:
                 await voice.end()
                 await pump
-        except LlmError as e:
-            await self.event("error", code="thinking_unavailable", message=str(e)[:200], retry=True)
         except TtsError as e:
             await self.event("error", code="voice_unavailable", message=str(e), retry=True)
         finally:
@@ -537,11 +588,15 @@ class LiveSession:
             if pump and not pump.done():
                 pump.cancel()
             # What was actually said: an interrupted reply keeps only the sentences already handed to the voice.
-            text = turn.text if turn.interrupted else (turn.llm.last.text.strip() if turn.llm else turn.text)
-            if count_history and text:
+            text = turn.text if turn.interrupted else (turn.full.strip() or turn.text)
+            if turn.count_history and text:
                 self.history.append(("jarvis", text))
-            self._record("jarvis", text, turn_id=turn.turn_id, audio_seconds=usage.pcm_seconds(turn.pcm_bytes),
-                         llm=turn.llm, tts_bytes=voice.bytes_sent if voice else 0, interrupted=turn.interrupted)
+            if text:
+                self.last_said = text
+            if text or turn.pcm_bytes or turn.cost:
+                self._record("jarvis", text, turn_id=turn.turn_id, audio_seconds=usage.pcm_seconds(turn.pcm_bytes),
+                             cost=turn.cost, tokens=turn.tokens, tts_bytes=voice.bytes_sent if voice else 0,
+                             interrupted=turn.interrupted)
             if voice:
                 try:
                     await voice.close()
@@ -554,7 +609,7 @@ class LiveSession:
                     await self.event("usage", **self._usage_event(db))
                 if self.limited:
                     await self.state("limit")
-                elif not self.listening:
+                elif not self.user_speaking:
                     await self.state("listening")
 
     async def _piece(self, turn: Turn, voice: FishVoice | None, piece: str) -> None:
@@ -579,8 +634,10 @@ class LiveSession:
     async def _shutdown(self) -> None:
         self.closed = True
         await self._interrupt()
-        if self.stt:
-            await self.stt.close()
+        if self.brain_task:
+            self.brain_task.cancel()
+        if self.brain:
+            await self.brain.close()
         if shared.get(f"jarvis-live:{self.user_id}") == self.owner_token:
             shared.delete(f"jarvis-live:{self.user_id}")
         if self.session_id is None:

@@ -143,16 +143,8 @@ function Live() {
   const ensureAudio = useCallback(async (): Promise<LiveAudio> => {
     if (audio.current) return audio.current;
     const a = new LiveAudio({
-      speechStart: () => {
-        if (a.speaking) cutOff();
-        setHint("");
-        send({ type: "speech_start" });
-      },
-      speechEnd: () => send({ type: "speech_end" }),
-      speechCancel: () => send({ type: "speech_cancel" }),
-      frame: (pcm) => send(pcm),
+      frame: (pcm) => send(pcm), // continuously: OpenAI decides the turns
       playing: (on) => setPlaying(on),
-      level: () => {},
     });
     audio.current = a;
     a.setVolume(storedVolume());
@@ -231,6 +223,10 @@ function Live() {
         break;
       case "limit":
         setProblem("limit");
+        break;
+      case "barge_in": // OpenAI heard them start talking while he spoke: silence him here at once
+        cutOff();
+        setHint("");
         break;
       case "error":
         setNote(ERRORS[String(ev.code)] ?? String(ev.message ?? "Something went wrong."));
