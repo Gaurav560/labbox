@@ -72,6 +72,16 @@ class OpenAiTranscriber:
         except websockets.ConnectionClosed:
             await self._pending.put(("error", "speech recognition connection closed"))
 
+    @property
+    def alive(self) -> bool:
+        """False once the connection has closed or failed (OpenAI ends idle sessions): the session opens a new one."""
+        return self.ws is not None and self._reader is not None and not self._reader.done()
+
+    def reset(self) -> None:
+        """Forgets results nobody waits for any more (a new utterance starts clean)."""
+        while not self._pending.empty():
+            self._pending.get_nowait()
+
     async def append(self, pcm: bytes) -> None:
         if not pcm or self.ws is None:
             return

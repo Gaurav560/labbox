@@ -2458,6 +2458,62 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .jv-field input { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 6px; border: 1px solid currentColor; background: transparent; color: inherit; max-width: 150px; }
 .jv-volume { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .jv-volume input { flex: 1; accent-color: var(--jv-b, currentColor); }
+/* Jarvis live, the console (owner, 28 November: "make a cool ui interface for Jarvis"). One dark card on both designs:
+   amber is his voice, teal is the learner's; grey when he cannot hear (muted, disconnected). Nothing tilted. */
+.jl { position: fixed; right: 22px; bottom: 22px; z-index: 900; display: flex; flex-direction: column; align-items: flex-end; gap: 12px;
+  --jl-amber: #e0a45a; --jl-teal: #4fd1c5; --jl-grey: #8a93a6; --jl-ink: #ecebe7; --jl-dim: #9a9ca5; --jl-bg: #111317; --jl-line: #2a2e36;
+  --jl-c: var(--jl-amber); }
+.jl[data-state="listening"], .jl[data-state="interrupted"] { --jl-c: var(--jl-teal); }
+.jl[data-state="muted"], .jl[data-state="disconnected"], .jl[data-state="error"], .jl[data-state="permission"],
+.jl[data-state="limit"], .jl[data-state="idle"] { --jl-c: var(--jl-grey); }
+.jl-card { width: min(360px, calc(100vw - 32px)); max-height: min(640px, calc(100vh - 110px)); display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 16px 12px; border-radius: 18px; background: var(--jl-bg); color: var(--jl-ink); border: 1px solid var(--jl-line);
+  box-shadow: 0 24px 60px -20px #000b; font-size: 14px; }
+.jl-top { display: flex; align-items: center; gap: 10px; }
+.jl-name { font-weight: 700; letter-spacing: .3em; font-size: 12px; }
+.jl-state { font-size: 12px; color: var(--jl-c); }
+.jl-mic { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--jl-dim); }
+.jl-mic::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #5f6675; }
+.jl-mic.is-on { color: var(--jl-ink); }
+.jl-mic.is-on::before { background: #2ea043; box-shadow: 0 0 6px #2ea043; }
+.jl-icon { border: 0; background: none; color: var(--jl-dim); cursor: pointer; font-size: 14px; padding: 2px 4px; }
+.jl-icon:hover, .jl-icon[aria-pressed="true"] { color: var(--jl-ink); }
+.jl-visual { display: block; width: 100%; height: 170px; }
+.jl-log { overflow-y: auto; max-height: 200px; display: flex; flex-direction: column; gap: 9px; padding-right: 4px; line-height: 1.5; }
+.jl-line { margin: 0; padding-left: 12px; border-left: 2px solid var(--jl-amber); }
+.jl-line span { display: block; margin-bottom: 1px; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--jl-dim); }
+.jl-you { border-left-color: var(--jl-teal); color: #cdd6dd; }
+.jl-line.is-cut { opacity: .55; }
+.jl-say { margin: 0; text-align: center; color: var(--jl-dim); font-size: 13.5px; }
+.jl-hint { margin: 0; font-size: 12.5px; color: var(--jl-teal); }
+.jl-warn { color: #f0b37e; }
+.jl-tap { align-self: center; }
+.jl-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--jl-line); }
+.jl-btn { font: inherit; font-size: 12.5px; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--jl-line); background: #1a1d23;
+  color: var(--jl-ink); cursor: pointer; }
+.jl-btn:hover { border-color: #3d424d; }
+.jl-btn.is-off { color: #f0b37e; border-color: #5a4630; }
+.jl-btn:focus-visible, .jl-icon:focus-visible, .jl-orb:focus-visible { outline: 2px solid var(--jl-c); outline-offset: 2px; }
+.jl-end { margin-left: auto; }
+.jl-volume { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 90px; font-size: 13px; }
+.jl-volume input { flex: 1; accent-color: var(--jl-amber); }
+.jl-used { width: 100%; font: 500 11.5px var(--font-code, ui-monospace, monospace); color: var(--jl-dim); }
+.jl-card .jv-set { color: var(--jl-ink); }
+.jl-card .jv-set h4 { color: var(--jl-ink); }
+.jl-card .jv-small, .jl-card .jv-choice small { color: var(--jl-dim); opacity: 1; }
+.jl-card .jv-linkish { color: var(--jl-teal); }
+.jl-orb { position: relative; width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 1px solid var(--jl-line); background: var(--jl-bg);
+  cursor: pointer; box-shadow: 0 10px 30px -10px #000b; }
+.jl-orb-core { position: absolute; inset: 18px; border-radius: 50%; background: var(--jl-c);
+  box-shadow: 0 0 16px 2px color-mix(in srgb, var(--jl-c) 55%, transparent); transition: background 300ms, box-shadow 300ms; }
+.jl-orb-ring { position: absolute; inset: 8px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--jl-c) 70%, transparent);
+  animation: jl-breathe 3.2s ease-in-out infinite; }
+.jl[data-state="speaking"] .jl-orb-ring, .jl[data-state="greeting"] .jl-orb-ring { animation: jl-pulse .9s ease-out infinite; }
+.jl[data-state="processing"] .jl-orb-ring, .jl[data-state="connecting"] .jl-orb-ring { border-style: dashed; animation: jv-spin 2.2s linear infinite; }
+@keyframes jl-breathe { 0%, 100% { transform: scale(1); opacity: .5; } 50% { transform: scale(1.08); opacity: .9; } }
+@keyframes jl-pulse { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(1.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .jl-orb-ring { animation: none !important; } }
+@media (max-width: 480px) { .jl { right: 12px; bottom: 12px; } }
 /* Jarvis states (specs/jarvis-realtime.md, 14): what he is doing, and whether the microphone is really on. */
 .jv-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .jv-state { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; opacity: .75; }

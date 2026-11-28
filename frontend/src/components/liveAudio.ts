@@ -10,6 +10,9 @@
  * Voice activity detection: the loudness of each frame against an adaptive noise floor. Settings (Part 3.3):
  * threshold (dB above the floor), silence before a turn ends, minimum speech, maximum utterance; while Jarvis is
  * speaking the threshold rises by a guard, so his own voice from speakers is not taken for the learner.
+ * Retuned 28 November (owner: "it doesnt catch my voice too often ... i have to speak too loud"): laptop microphones
+ * give normal speech at about -45 to -50 dBFS, under the old -48 floor; speech now starts when 4 of the last 8 frames
+ * are voiced (gaps between syllables no longer reset it); short answers ("yes") count; 500 ms before the start is kept.
  */
 
 export interface VadSettings {
@@ -24,9 +27,10 @@ export interface VadSettings {
 }
 
 export const VAD_DEFAULTS: VadSettings = {
-  thresholdDb: 14, minLevelDb: -48, silenceMs: 800, minSpeechMs: 300, maxUtteranceMs: 30_000, startMs: 120, prerollMs: 300,
-  guardDb: 10,
+  thresholdDb: 9, minLevelDb: -62, silenceMs: 900, minSpeechMs: 150, maxUtteranceMs: 30_000, startMs: 80, prerollMs: 500,
+  guardDb: 6,
 };
+const START_WINDOW = 8; // frames looked at to decide that speech has started (160 ms)
 
 const FRAME_MS = 20;
 export const VOLUME_MAX = 1.7; // +4.6 dB: the most his voice can be raised without distortion
@@ -59,7 +63,10 @@ export class LiveAudio {
   private level = 1.4;
   private micNode: AudioWorkletNode | null = null;
   private stream: MediaStream | null = null;
-  private vad = { speaking: false, floor: -60, above: 0, speechMs: 0, silenceMs: 0, preroll: [] as ArrayBuffer[] };
+  private vad = { speaking: false, floor: -60, recent: [] as boolean[], speechMs: 0, silenceMs: 0, preroll: [] as ArrayBuffer[] };
+  private analyser: AnalyserNode | null = null;
+  private wave = new Float32Array(512);
+  micDb = -100; // the learner's latest loudness, for the visualiser
   private playingNow = false;
   private playingUntil = 0; // a little after his voice stops, the echo guard still holds
   muted = false;
@@ -94,6 +101,9 @@ export class LiveAudio {
     limit.attack.value = 0.001;
     limit.release.value = 0.1;
     this.player.connect(this.volume).connect(limit).connect(this.out.destination);
+    this.analyser = this.out.createAnalyser();
+    this.analyser.fftSize = 512;
+    this.volume.connect(this.analyser);
   }
 
   /** After a click or tap (browsers allow sound only then). */
@@ -152,6 +162,15 @@ export class LiveAudio {
     this.player?.port.postMessage({ type: "flush" });
   }
 
+  /** How loud his voice is right now, 0 to 1 (for the visualiser). */
+  outputLevel(): number {
+    if (!this.analyser) return 0;
+    this.analyser.getFloatTimeDomainData(this.wave);
+    let sum = 0;
+    for (let i = 0; i < this.wave.length; i++) sum += this.wave[i] * this.wave[i];
+    return Math.min(1, Math.sqrt(sum / this.wave.length) * 4);
+  }
+
   get speaking(): boolean {
     return this.playingNow || performance.now() < this.playingUntil;
   }
@@ -160,23 +179,29 @@ export class LiveAudio {
     let sum = 0;
     for (let i = 0; i < f.length; i++) sum += f[i] * f[i];
     const db = 10 * Math.log10(sum / f.length + 1e-12);
+    this.micDb = this.muted ? -100 : db;
     this.on.level(db);
     if (this.muted) return;
     const v = this.vad, s = this.settings;
     const pcm = toPcm16(f);
     if (!v.speaking) {
-      // The floor follows the room: down at once, up slowly (about 1 dB a second).
-      v.floor = db < v.floor ? db : v.floor + 0.02;
+      // The floor follows the room: quickly down, slowly up (about 1.5 dB a second), never below digital silence.
+      v.floor = Math.max(-85, db < v.floor ? v.floor * 0.8 + db * 0.2 : v.floor + 0.03);
       v.preroll.push(pcm);
       if (v.preroll.length > s.prerollMs / FRAME_MS) v.preroll.shift();
     }
-    const threshold = Math.max(v.floor + s.thresholdDb + (this.speaking ? s.guardDb : 0), s.minLevelDb + (this.speaking ? s.guardDb : 0));
+    const guard = this.speaking ? s.guardDb : 0;
+    const threshold = Math.max(v.floor + s.thresholdDb, s.minLevelDb) + guard;
     if (!v.speaking) {
-      v.above = db > threshold ? v.above + FRAME_MS : 0;
-      if (v.above >= s.startMs) {
+      v.recent.push(db > threshold);
+      if (v.recent.length > START_WINDOW) v.recent.shift();
+      const voiced = v.recent.filter(Boolean).length;
+      // Speech has started when enough of the last frames are voiced (more of them while he is talking: echo).
+      if (voiced * FRAME_MS >= s.startMs && voiced >= (this.speaking ? 6 : 4)) {
         v.speaking = true;
-        v.speechMs = v.above;
+        v.speechMs = voiced * FRAME_MS;
         v.silenceMs = 0;
+        v.recent = [];
         this.on.speechStart();
         v.preroll.forEach((p) => this.on.frame(p));
         v.preroll = [];
@@ -185,7 +210,7 @@ export class LiveAudio {
     }
     this.on.frame(pcm);
     v.speechMs += FRAME_MS;
-    v.silenceMs = db > threshold - 3 ? 0 : v.silenceMs + FRAME_MS; // a little hysteresis: soft word endings still count
+    v.silenceMs = db > threshold - 6 ? 0 : v.silenceMs + FRAME_MS; // hysteresis: soft word endings still count
     if (v.silenceMs >= s.silenceMs) this.endSpeech(v.speechMs - v.silenceMs < s.minSpeechMs);
     else if (v.speechMs >= s.maxUtteranceMs) this.endSpeech(false);
   }
@@ -193,7 +218,7 @@ export class LiveAudio {
   private endSpeech(tooShort: boolean): void {
     const v = this.vad;
     v.speaking = false;
-    v.above = 0;
+    v.recent = [];
     v.speechMs = 0;
     v.silenceMs = 0;
     if (tooShort) this.on.speechCancel();

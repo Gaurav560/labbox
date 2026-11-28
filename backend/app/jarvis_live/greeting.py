@@ -13,6 +13,8 @@ GREETING_TASK = """The learner has just signed in to LabBox. Speak first: greet 
   about last time. Mention nothing you were not told. If you know little
   about them, simply welcome them and ask what they would like to work on.
 - Two sentences at most, ending with one natural question. No lists, no numbers read out, no "How can I help".
+- Like a person: a word of welcome and how they are, or how their day has been, comes before any lesson. If you
+  mention where they left off, keep it to a light touch.
 - Sound like yourself: composed, a little dry, warm in a quiet way. A light touch of wit is welcome when it fits.
 - Late at night, "Good evening" is right (never "good late evening" or "good night", which means goodbye).
 
