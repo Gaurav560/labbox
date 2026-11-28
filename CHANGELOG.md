@@ -2,6 +2,7 @@
 
 ## 28 November, late: Jarvis listens and thinks with OpenAI Realtime, speaks with Fish Audio
 
+- Speaking speed 1.05 (owner: "tone it down to 1.05").
 - Noise no longer cuts him off (owner: "my chair's sound cut off the talk"): a sound over his voice lowers it; he
   stops only for a voice (the page checks pitch, 20 ms at a time) or real words; noise and a short "okay" let him go
   on, and noise leaves the conversation. While he is quiet, he speaks only once the words show it was speech. The page
