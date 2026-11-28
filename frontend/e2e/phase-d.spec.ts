@@ -51,8 +51,8 @@ test("FastAPI app in the Preview tab", async ({ page }) => {
   await page.getByRole("tab", { name: "Preview" }).click();
   const frame = page.frameLocator("iframe.preview-frame");
   await expect(frame.locator("body")).toContainText("Lostdesk is open", { timeout: 20_000 });
-  await page.getByLabel("Path").fill("/items");
-  await page.getByRole("button", { name: "Go" }).click();
+  await page.getByRole("textbox", { name: "Path" }).fill("/items"); // a lesson scene's title also says "path"
+  await page.getByRole("button", { name: "Go", exact: true }).click();
   await expect(frame.locator("body")).toContainText("Not Found"); // starter: no /items yet (FastAPI course, 28 November)
 });
 
@@ -87,7 +87,7 @@ public class MerchantController {
   await expect(term(page)).toContainText("Started ShopApiApplication", { timeout: 180_000 });
 
   await page.getByRole("tab", { name: "Preview" }).click();
-  await expect(page.getByLabel("Path")).toHaveValue("/hello");
+  await expect(page.getByRole("textbox", { name: "Path" })).toHaveValue("/hello");
   await expect(page.frameLocator("iframe.preview-frame").locator("body")).toHaveText("Hello from the Shop API!", { timeout: 20_000 });
 });
 

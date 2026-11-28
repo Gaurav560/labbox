@@ -13,3 +13,9 @@ export async function signIn(page: Page, username: string, opts: { first?: boole
   await page.goto("/labs");
   return token;
 }
+
+/** Jarvis off for a test account (owner, 29 November): an admin or Pro account would otherwise be greeted on sign-in,
+ * a real, paid call, and his panel would cover the corner of the page the test clicks in. */
+export async function quietJarvis(page: Page, token: string): Promise<void> {
+  await page.request.put("/api/jarvis/settings", { headers: { Authorization: `Bearer ${token}` }, data: { mode: "off" } });
+}
