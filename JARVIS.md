@@ -276,6 +276,14 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   limiter (`public/jarvis-live.worklet.js`): the queue holds his voice ahead, so the gain is already down when a loud
   syllable arrives, ramped smoothly, rising again over about half a second; ceiling -4 dBFS (the WebRTC loop adds
   about 2 dB on peaks). After: no clipping in any case, even 8 dB louder at the top volume on a busy page.
+- "The voice keeps going high and low" (owner, 29 November, after the limiter): the look-ahead limiter rode every
+  loud syllable (down before it, back up over half a second), which wavers. Now one steady level: the player learns
+  his voice's loudest moment as chunks are queued (they arrive about twice as fast as they play) and holds the one gain
+  that keeps it under -4 dBFS; a louder moment steps it down once, smoothly, before it plays; it never pumps back up;
+  the loudest moment is remembered in the browser, so later conversations are steady from the first word. Measured
+  (output against Fish's PCM, aligned): a normal voice 0.02 dB of variation; a voice 5 dB louder 0 dB once learned;
+  no clipping. The owner's conversation records showed one dropped sound (no echo trouble); "wait wait wait" stopped
+  him but was transcribed "Right, right, right".
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).
