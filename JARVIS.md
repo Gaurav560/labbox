@@ -202,6 +202,10 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   The page reports when it is still playing him (his audio arrives about twice as fast as it plays), so talking over
   the end of a reply stops him too. Real call: a creak-like noise passed unnoticed; "Okay." dipped him and he went on;
   "Wait, stop. Just say yes or no." stopped him and he said "Yes."
+- First words cut on a Bluetooth speaker (owner, 28 November, night: "the first one or two words automatically cut";
+  the laptop plays through a TRIBIT XSound Go): such speakers mute on digital silence and open a moment after sound
+  returns. The page now keeps a faint hiss under his output while connected (-60 dBFS average, measured), so the
+  speaker never sees silence. The server's records showed no noise at those moments: it was the speaker, not the app.
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).

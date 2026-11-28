@@ -45,6 +45,11 @@ const LOW = 1 - Math.exp((-2 * Math.PI * 800) / 12000); // a two-pole low-pass a
 const VOICE_DB = -50; // quieter than this is not the learner (they speak at about -45 dBFS on a laptop microphone)
 const VOICE_DB_OVER_HIM = -44; // while he plays, what is left of his voice after echo cancellation must not count
 const VOICE_PITCH = 0.55;
+// Keeping the speaker awake (owner, 28 November: "the first one or two words of every answer are cut"; his speaker is a
+// Bluetooth one). Speakers like that mute their amplifier on digital silence and open it a moment after sound returns,
+// swallowing his first words. A faint, soft hiss under the output (-60 dBFS, below hearing at normal volume)
+// means the speaker never sees silence while Jarvis is connected.
+const KEEP_AWAKE_DB = -62.3; // measured in Chrome: -60 dBFS average, -47 dBFS peaks (his voice peaks near -5)
 const VOICE_LOW_DB = -53; // the low band itself must be loud enough
 const VOICE_LOW_SHARE = 8; // and hold most of the energy: within 8 dB of the whole
 
@@ -115,12 +120,30 @@ export class LiveAudio {
     // The ducker lowers him while a sound is checked (it may be the learner, or a chair), like OpenAI's own voice.
     this.ducker = this.out.createGain();
     this.player.connect(this.ducker).connect(this.volume).connect(limit);
+    this.keepAwake(limit);
     const dest = this.out.createMediaStreamDestination();
     limit.connect(dest);
     if (!(await this.loopback(dest.stream))) limit.connect(this.out.destination); // no WebRTC: plain playback
     this.analyser = this.out.createAnalyser();
     this.analyser.fftSize = 512;
     this.volume.connect(this.analyser);
+  }
+
+  /* The faint hiss (KEEP_AWAKE_DB): two seconds of noise, looped, low-passed at 2 kHz so it is soft, not sharp. It joins
+   * after the volume knob, the ducker and the visualiser's tap, so none of them sees it. */
+  private keepAwake(into: AudioNode): void {
+    const rate = this.out.sampleRate, buf = this.out.createBuffer(1, rate * 2, rate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() + Math.random() + Math.random() - 1.5) * 2; // RMS 1
+    const src = this.out.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const soft = this.out.createBiquadFilter();
+    soft.type = "lowpass";
+    soft.frequency.value = 2000;
+    const level = this.out.createGain();
+    level.gain.value = 10 ** (KEEP_AWAKE_DB / 20) / Math.sqrt(2000 / (rate / 2)); // the filter keeps 2 kHz of the band
+    src.connect(soft).connect(level).connect(into);
+    src.start();
   }
 
   /* His voice through a WebRTC connection to this same page: Chrome's echo cancellation then treats it like a call's
