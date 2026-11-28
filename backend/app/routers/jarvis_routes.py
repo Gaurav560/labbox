@@ -110,6 +110,8 @@ class JarvisSettings(BaseModel):
     jarvis_pro_minutes: float | None = Field(None, ge=0, le=240)
     jarvis_trial_minutes: float | None = Field(None, ge=0, le=30)
     jarvis_trials_per_day: float | None = Field(None, ge=0, le=1000)
+    jarvis_daily_initiations: float | None = Field(None, ge=0, le=50)  # Jarvis live: greetings a day per learner
+    jarvis_daily_voice_minutes: float | None = Field(None, ge=0, le=240)  # Jarvis live: voice minutes a day per learner
 
 
 @admin_router.put("/jarvis", response_model=jarvis.AdminSummary)
