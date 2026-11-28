@@ -2456,6 +2456,8 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .jv-history li { display: block; }
 .jv-history b { margin-right: 4px; }
 .jv-field input { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 6px; border: 1px solid currentColor; background: transparent; color: inherit; max-width: 150px; }
+.jv-volume { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.jv-volume input { flex: 1; accent-color: var(--jv-b, currentColor); }
 /* Jarvis states (specs/jarvis-realtime.md, 14): what he is doing, and whether the microphone is really on. */
 .jv-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .jv-state { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; opacity: .75; }
