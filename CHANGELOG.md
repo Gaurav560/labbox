@@ -2,6 +2,8 @@
 
 ## 28 November, late: Jarvis listens and thinks with OpenAI Realtime, speaks with Fish Audio
 
+- Reply length fits the question: short and complete by default, long only when they ask for an explanation (each
+  reply asked for with its own length; a short draft is swapped, unheard, when the words ask for detail).
 - "Sir" no longer in every reply: in the greeting, then at most one reply in four, never opening a reply (enforced
   on the server, since the model alone kept saying it).
 - Silent "..." replies after a new conversation started (the page kept old reply numbers) fixed; invented captions
