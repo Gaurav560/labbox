@@ -123,4 +123,11 @@ conversation.
   Found while sampling: `gpt-6-luna` reasons by default, which once used the whole token cap and said nothing, and
   delays the first word; `reasoning.effort` is now `none` (`minimal` is refused by this model), first word in 0.6 to
   1.1 s. Usernames are never used as names (some are machine-made). Five sample greetings cost $0.0006.
+- 28 November, step 2 (data, limits, memory): migration `0019` (tables `jarvis_preference`, `jarvis_memory`,
+  `jarvis_initiation` with a unique row per login, `jarvis_turn`); `usage.py` (one greeting per login key, the daily
+  initiation and voice limits by the learner's IST day, both changeable in Admin); `memory.py` (at most five facts per
+  conversation, extracted by the model as JSON, deduplicated, capped at 30 per learner, editable, deletable, off
+  switch, relative dates turned into real ones). On the specification's example conversation the real model kept
+  three facts (a preference for short explanations, the authentication and authorisation confusion, the interview
+  goal) for $0.00007.
 - 28 November: specification saved; Phase 1 inspection; Fish Audio and OpenAI documentation read; this plan.
