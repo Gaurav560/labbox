@@ -52,7 +52,11 @@ SCRIPTS = {  # the specification's test scripts, word for word
     "D": ("Short acknowledgement", "Certainly. Allow me a moment."),
     "E": ("Subtle dry wit", "Well, that was rather unexpected. Fortunately, we have a solution."),
     "F": ("Hindi and Hinglish", "Bilkul. Let's take a closer look at the problem. I think we can solve this quite elegantly."),
+    "J": ("Systems check (owner's line)", "Initiating primary protocols. All systems are functioning at optimal capacity. "
+                                          "I have successfully integrated with the main network and completed security "
+                                          "verification. Would you like me to begin running diagnostics on the core systems?"),
 }
+CORE = "ABCDEF"  # the specification's tests; other lines run only when asked (--scripts)
 
 # Delivery instructions. They shape accent, pace, intonation and emotion; they cannot change the voice's timbre (the
 # physical sound of it), which is the voice id's alone. Each variant is one hypothesis, tested by ear.
@@ -93,7 +97,7 @@ def words(s: str) -> list[str]:
     return re.findall(r"[a-z']+", s.lower().replace("’", "'"))
 
 
-async def session(voice: str, variant: str, rnd: str, spent: list[float], max_usd: float) -> list[dict]:
+async def session(voice: str, variant: str, rnd: str, spent: list[float], max_usd: float, scripts: str = CORE) -> list[dict]:
     s = get_settings()
     url = f"wss://api.openai.com/v1/realtime?model={s.JARVIS_MODEL}"
     instructions = DELIVERY[variant]
@@ -112,6 +116,8 @@ async def session(voice: str, variant: str, rnd: str, spent: list[float], max_us
             if ev.get("type") == "error":
                 raise RuntimeError(f"session refused: {ev.get('error', {}).get('message')}")
         for sid, (title, text) in SCRIPTS.items():
+            if sid not in scripts:
+                continue
             if sum(spent) > max_usd:
                 print(f"stopped at the cost cap (${sum(spent):.3f})")
                 break
@@ -265,6 +271,7 @@ async def main() -> None:
     ap.add_argument("voices", nargs="*")
     ap.add_argument("--max-usd", type=float, default=1.50)
     ap.add_argument("--variants", default="plain,accent,cinematic-slow")
+    ap.add_argument("--scripts", default=CORE, help="which lines, e.g. ABCDEF or J")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     clips = load()
@@ -281,7 +288,7 @@ async def main() -> None:
         async def one(v: str, var: str) -> list[dict]:
             async with sem:
                 try:
-                    return await session(v, var, a.round, spent, a.max_usd)
+                    return await session(v, var, a.round, spent, a.max_usd, a.scripts)
                 except Exception as e:  # one failing voice must not lose the others
                     print(f"{v} {var}: failed: {e}")
                     return []
