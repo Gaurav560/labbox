@@ -88,6 +88,22 @@ def _last_activity(session: Session, user_id: int) -> datetime | None:
     return cp.updated_at if cp else None
 
 
+def _on_screen(lab_id: str | None, chapter_id: str | None, step: int | None) -> str:
+    """Where they are this moment, first (owner's test, 29 November: after opening FastAPI he still went by the Python
+    lesson they had left; older lines below are history)."""
+    lab = jarvis._safe_lab(lab_id)
+    if not lab:
+        return "On their screen right now: no lab is open (another LabBox page)."
+    ch = next((c for c in lab.chapters if c.id == chapter_id), None)
+    out = f"On their screen right now: {lab.title}"
+    if ch:
+        out += f", chapter {jarvis._chapter_number(lab, ch.id)} \"{ch.title}\""
+        steps = lab.chapter_steps(ch.id)
+        if step is not None and 0 <= step < len(steps):
+            out += f", step {step + 1} of {len(steps)}" + (f" (\"{steps[step].title}\")" if steps[step].title else "")
+    return out + ". Everything else below is history."
+
+
 def build(session: Session, user: User, *, lab_id: str | None = None, chapter_id: str | None = None, step: int | None = None,
           address: str | None = None, chosen_tz: str | None = None, memories: list[str] | None = None,
           now: datetime | None = None) -> ContextPackage:
@@ -107,7 +123,8 @@ def build(session: Session, user: User, *, lab_id: str | None = None, chapter_id
     else:
         first = f"Address them as: {who}." if who else "You do not know their name: use no name."
     lines = [first,
-             f"Their time now: {local:%A %d %B %Y, %H:%M} {zone.key} (greeting period: {period})."]
+             f"Their time now: {local:%A %d %B %Y, %H:%M} {zone.key} (greeting period: {period}).",
+             _on_screen(lab_id, chapter_id, step)]
     last = _last_activity(session, user.id)
     if last:
         last_local = last.replace(tzinfo=timezone.utc).astimezone(zone)

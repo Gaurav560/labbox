@@ -2,6 +2,10 @@
 
 ## 29 November: Jarvis leads the conversation
 
+- Captions in English only (other scripts and Hinglish translated). He knows where they are after opening a place (waits
+  for the page; told when the lab or chapter changes). The laser follows what he names ("line 15 in main.py", a quoted
+  lesson sentence, Check, the terminal), opening the file first. No "let me take a quick look". Read and Action mode on
+  request. A laser pen for learners (Laser button or Alt+L).
 - After a refresh he is never silently stuck: the microphone starts at once if it was allowed before, and a bubble
   beside the orb says "Click anywhere to hear Jarvis" until a click or a key allows sound.
 - He connects by himself and speaks up at good moments: a new chapter, a passed Check, a finished chapter, a task that

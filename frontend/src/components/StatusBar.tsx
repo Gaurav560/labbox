@@ -1,3 +1,4 @@
+import LaserPen from "./LaserPen";
 import { Link } from "react-router-dom";
 import type { Chapter, Progress, ServiceStatus } from "../api";
 import { useTheme } from "../theme";
@@ -84,6 +85,7 @@ export default function StatusBar(p: Props) {
           {p.focus ? "Exit focus" : "Focus"}
         </button>
       )}
+      <LaserPen />
       <TextSizeMenu />
       <button className="btn btn-small btn-ghost" onClick={toggle} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title="Theme">
         {theme === "dark" ? "☀" : "☾"}

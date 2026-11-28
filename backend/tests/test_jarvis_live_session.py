@@ -45,6 +45,7 @@ class Script:
         self.user_texts: list[str] = []
         self.deleted: list[str] = []
         self.notes: list[str] = []  # quiet notes added to the conversation (things that happened on the page)
+        self.preamble = ""  # words the model writes before a tool call in the same reply ("Let me take a quick look.")
         self.instruction_updates: list[str] = []
 
 
@@ -59,6 +60,9 @@ class FakeLlm:
 
     async def stream(self, instructions, messages, max_output_tokens=None):
         text = '{"facts": [{"kind": "preference", "text": "Likes short answers."}]}'
+        if instructions == live.LATIN_TASK:  # a caption in another script, rewritten in Latin letters
+            text = {"ଓପେନ୍ ପାଇଥନ୍": "Open Python", "mujhe loop samajh nahi aaya": "I did not understand the loop."}.get(
+                messages[0]["content"], messages[0]["content"])
         self.last = LlmResult(text=text, usage=LlmUsage(100, 0, 20))
         yield text
 
@@ -131,13 +135,16 @@ class FakeBrain:
         await self.q.put({"type": "response.created", "response": {"id": rid}})
         calls = SCRIPT.tool_calls[:]
         SCRIPT.tool_calls.clear()
-        text = "" if calls else (SCRIPT.replies.pop(0) if SCRIPT.replies else "Of course. Here is a short answer for you.")
+        text = (SCRIPT.preamble if calls else (SCRIPT.replies.pop(0) if SCRIPT.replies else "Of course. Here is a short answer for you."))
         for word in text.split(" ") if text else []:
             if rid in self.cancelled:
                 break
             if SCRIPT.word_delay:
                 await asyncio.sleep(SCRIPT.word_delay)
             await self.q.put({"type": "response.output_text.delta", "response_id": rid, "delta": word + " "})
+        for n in calls:  # like OpenAI: the call's item is announced after the text before it
+            await self.q.put({"type": "response.output_item.added", "response_id": rid,
+                              "item": {"type": "function_call", "name": n if isinstance(n, str) else n[0]}})
         status = "cancelled" if rid in self.cancelled else "completed"
         # a call is a tool name, or (name, arguments) for a tool that takes some
         output = [{"type": "function_call", "name": n if isinstance(n, str) else n[0], "call_id": f"call_{n if isinstance(n, str) else n[0]}",
@@ -992,9 +999,12 @@ def test_he_opens_the_chapter_they_ask_for_and_says_where(api):
         go = read(ws, lambda e: e["type"] == "navigate")[-1]
         assert (go["lab"], go["chapter"], go["step"]) == (lab.id, lab.chapters[1].id, 0)
         ws.send_json({"type": "navigated", "id": go["id"], "ok": True})
+        ws.send_json({"type": "page", "page": {"lab": lab.id, "chapter": lab.chapters[1].id, "step": 0}})  # it has loaded
         got = read(ws, lambda e: e["type"] == "reply_text")
     out = SCRIPT.tool_outputs[0][1]
-    assert out.startswith(f'Opened on their screen: Python from zero, chapter 2 "{lab.chapters[1].title}", step 1')
+    assert out.startswith(f'Opened: Python from zero, chapter 2 "{lab.chapters[1].title}", step 1')
+    assert "It is on their screen now." in out  # he waited for the page to say so before going on
+    assert any("Their screen now shows Python from zero, chapter 2" in n for n in SCRIPT.notes)  # and he was told
     assert got[-1]["text"] == "Done, you are at the start of chapter two."
 
 
@@ -1034,6 +1044,34 @@ def test_without_the_screen_switch_there_is_no_pointing(api):
     assert live.pointing.INSTRUCTIONS not in SCRIPT.prompts[0]
 
 
+def test_he_never_says_let_me_check_before_looking_something_up(api):
+    h, uid = signup(api)
+    SCRIPT.preamble = "Let me take a quick look at your progress first. "
+    SCRIPT.tool_calls = ["get_progress"]
+    SCRIPT.replies = ["You have not started a lab yet. Shall we pick one together?"]
+    SCRIPT.transcripts = ["How far am I?"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 8)
+        got = read(ws, lambda e: e["type"] == "reply_text" and e["text"].startswith("You have not started"))
+    said = [e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"]
+    assert not any("quick look" in t for t in said)  # the narration before the lookup was never spoken
+    assert not any("quick look" in t for t in SCRIPT.voices[0].said) if SCRIPT.voices else True
+
+
+def test_a_plain_reply_still_speaks_its_first_sentence(api):
+    h, uid = signup(api)
+    SCRIPT.replies = ["Yes."]
+    SCRIPT.transcripts = ["Is that right?"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 8)
+        got = read(ws, lambda e: e["type"] == "turn_end")
+    assert [e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"] == ["Yes."]
+
+
 def test_his_tools_are_answered_by_labbox_and_he_then_replies(api):
     h, uid = signup(api)
     SCRIPT.tool_calls = ["get_progress"]
@@ -1068,6 +1106,35 @@ def test_a_dropped_openai_connection_comes_back_with_the_conversation(api):
     assert len(SCRIPT.brains) == 2
     assert SCRIPT.brains[1].history[:2] == [("user", "What is a loop?"), ("jarvis", "A loop repeats code. Want an example?")]
     assert any(isinstance(e, dict) and e["type"] == "transcript" and e["text"] == "And a list?" for e in got)
+
+
+def test_a_caption_in_another_script_is_rewritten_in_english_letters(api):
+    h, uid = signup(api)
+    SCRIPT.transcripts = ["ଓପେନ୍ ପାଇଥନ୍"]  # "Open Python", as the speech recognition once wrote it (Odia script)
+    SCRIPT.replies = ["Opening it now."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 8)
+        got = read(ws, lambda e: e["type"] == "turn_end")
+    assert any(isinstance(e, dict) and e["type"] == "transcript" and e["text"] == "Open Python" for e in got)
+    with Session(engine) as s:
+        assert s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid, JarvisTurn.role == "user")).one().text == "Open Python"
+
+
+def test_hinglish_captions_are_translated_and_english_ones_left_alone(api):
+    h, uid = signup(api)
+    SCRIPT.transcripts = ["mujhe loop samajh nahi aaya", "What is a loop?"]
+    SCRIPT.replies = ["Let us take it slowly.", "A loop repeats code."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 8)
+        got = read(ws, lambda e: e["type"] == "turn_end")
+        speak(ws, 8)
+        got += read(ws, lambda e: e["type"] == "turn_end")
+    captions = [e["text"] for e in got if isinstance(e, dict) and e["type"] == "transcript"]
+    assert captions == ["I did not understand the loop.", "What is a loop?"]
 
 
 def test_speech_without_words_is_reported_as_unclear(api):

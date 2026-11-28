@@ -79,6 +79,7 @@ export default function EditorPane({ labId, tabs, activePath, onSelect, onClose,
   usePointer((t) => {
     const ed = editorRef.current, model = ed?.getModel();
     if (t.kind !== "line" || !ed || !model) return null;
+    if (t.file && active && !(active.path === t.file || active.path.endsWith(`/${t.file}`))) return null; // another file
     const last = model.getLineCount();
     const from = Math.max(1, Math.min(t.from, last)), to = Math.max(from, Math.min(t.to, last));
     ed.revealLinesInCenterIfOutsideViewport(from, to, 1 /* at once */);

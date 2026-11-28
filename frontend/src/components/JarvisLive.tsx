@@ -370,7 +370,8 @@ function Live() {
         break;
       case "navigate": { // Jarvis opens a lab, chapter or step they asked for
         try {
-          openPlaceRef.current({ lab: String(ev.lab), chapter: ev.chapter ? String(ev.chapter) : null, step: typeof ev.step === "number" ? ev.step : null });
+          openPlaceRef.current({ lab: String(ev.lab), chapter: ev.chapter ? String(ev.chapter) : null, step: typeof ev.step === "number" ? ev.step : null,
+            ...(ev.mode === "read" || ev.mode === "action" ? { mode: ev.mode } : {}) });
           send({ type: "navigated", id: ev.id, ok: true });
         } catch (e) {
           send({ type: "navigated", id: ev.id, ok: false, reason: String(e) });

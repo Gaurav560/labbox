@@ -154,7 +154,7 @@ export const FAILURE = /Traceback \(most recent call last\)|^\s*\w*(Error|Except
  * sends "navigate"; JarvisLive keeps it here and moves to the lab if needed; the lab page takes it when it is showing that
  * lab (at once, or as soon as the lab has loaded). */
 export const OPEN_EVENT = "labbox:jarvis-open";
-export type OpenTarget = { lab: string; chapter: string | null; step: number | null };
+export type OpenTarget = { lab: string; chapter: string | null; step: number | null; mode?: "read" | "action" };
 let pendingOpen: OpenTarget | null = null;
 
 export function setPendingOpen(t: OpenTarget): void {
@@ -179,7 +179,7 @@ export function takePendingOpen(labId: string): OpenTarget | null {
 /* Jarvis's laser (components/jarvisLaser.ts): a mark in his reply ([[line 12]], [[lesson: words]], [[check]]) becomes
  * a target here; each part of the page that can show it says where it is on screen (scrolling it into view first). */
 export type PointTarget =
-  | { kind: "line"; from: number; to: number }
+  | { kind: "line"; from: number; to: number; file?: string }
   | { kind: "lesson"; text: string }
   | { kind: "ui"; name: string };
 type Pointer = (t: PointTarget) => DOMRect | null;

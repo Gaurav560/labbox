@@ -2743,3 +2743,13 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .jl-seg button { font: inherit; font-size: 12.5px; padding: 4px 11px; background: transparent; color: var(--jl-dim); border: 0; cursor: pointer; }
 .jl-seg button.on { background: color-mix(in srgb, var(--jl-amber) 22%, transparent); color: var(--jl-ink); }
 @media (prefers-reduced-motion: reduce) { .jl-bubble { animation: none; } }
+/* The learner's laser pen (components/LaserPen.tsx): a layer over the page while it is on; the red dot is the pen. */
+.laser-pen-btn { display: inline-flex; align-items: center; gap: 5px; }
+.laser-pen-btn.on { color: #ff4d4d; box-shadow: inset 0 0 0 1px rgba(255, 77, 77, .6); }
+.laser-pen-layer { position: fixed; inset: 0; z-index: 2147482999; touch-action: none;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='4' fill='%23ff3b3b'/%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='%23ff3b3b' stroke-opacity='.45'/%3E%3C/svg%3E") 8 8, crosshair; }
+.laser-pen-hint { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); padding: 5px 12px; border-radius: 999px;
+  background: rgba(20, 20, 24, .82); color: #ffd7d7; font-size: 12.5px; pointer-events: none; border: 1px solid rgba(255, 77, 77, .45);
+  transition: opacity .3s; }
+.laser-pen-layer.drawing .laser-pen-hint { opacity: 0; }
+@media (max-width: 700px) { .laser-pen-label { display: none; } }

@@ -355,6 +355,21 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   "okay" still only dips him, "wait, stop" still stops him; after a backend restart back within a second of it being
   up; ended when idle; a click brings him back (`frontend/scripts/jarvis-lead-check.mjs`,
   `jarvis-resilience-check.mjs`).
+- Owner's test, 29 November, night ("commit first, this looks good"; saved as v7), then four fixes and a tool:
+  captions in English only (a caption in another script, "Open Python" came back in Odia, or Hinglish with two or
+  more Hindi words, is translated into English by the text model; English passes untouched; "no Hindi text, only
+  English"); where they are (after "open FastAPI" he looked at the screen while Python was still showing: the open
+  action now waits until the page reports the new place, a quiet note tells him whenever the lab or chapter changes,
+  and his context starts with "On their screen right now"; real voice test: "You're now in the FastAPI lab, chapter 1
+  ... step 1", then "Which lab am I in now?" answered FastAPI); a laser that does not depend on marks (he never wrote
+  one and said he could not point): the server points at what he names, "line 15 in main.py" (the Lite editor opens
+  main.py first), a quoted lesson sentence, Check, the terminal, the hint, the Output tab, up to three a reply, and his
+  instructions say plainly he has a real laser (the mark syntax confused him and was taken out of them); no
+  "let me take a quick look" (a reply's first sentence waits up to 0.7 s and is dropped if a lookup follows);
+  open_in_labbox also switches Read and Action mode. After a refresh the microphone starts if allowed, and "Click
+  anywhere to hear Jarvis" shows beside the orb until sound is allowed ("voice is silent now": after a refresh Chrome
+  waited for a click). The learner's own laser pen (`components/LaserPen.tsx`, the top bar's Laser button or Alt+L):
+  drag to draw a fading red line, Esc to stop, the wheel still scrolls.
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).

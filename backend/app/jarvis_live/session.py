@@ -70,6 +70,7 @@ NOTE_KINDS = {"check", "chapter", "command", "tutor"}  # live notes from the pag
 NOTE_GAP = 1.0  # seconds between two notes of one kind (a page cannot flood the conversation)
 MAX_NOTES = 120  # per conversation
 OFFER_AFTER = 2  # failed Checks in a row on one task before he offers help, once
+FIRST_WAIT = 0.7  # seconds a reply's first sentence waits for the next (or for a tool call that makes it narration)
 PAGE_WAIT = 2.5  # seconds the page has to answer "what is on your screen" before he does without it
 MAX_PAGE_MESSAGE = 400_000  # characters: a screen report larger than this is not read
 TITLE_GAP = 3  # replies without "Sir" (or their name) before he may say it again: at most one reply in four
@@ -121,6 +122,14 @@ CONVERSATION_TASK = """You are in a spoken conversation with them, and you lead 
   say "this", "here", "my code", "this error", or ask what is wrong or what to do, look first, then answer from what
   you saw: name the file and line, never read code aloud beyond a few words. Do not say you looked; just know it."""
 
+LATIN_TASK = """Translate this speech transcript into plain English. If it is English written in another script, write
+those English words. If it is Hindi, Hinglish or any other language, translate it into natural English. Keep names and
+technical words as they are. Output only the English text, nothing else."""
+# Hindi words that, two or more together, mark a caption as Hinglish (Hindi in Latin letters): it is translated too.
+HINGLISH = {"hai", "hain", "nahi", "nahin", "kya", "kyun", "kyon", "kaise", "mujhe", "mera", "meri", "tum", "aap", "karo",
+            "karna", "samjhao", "samajh", "aaya", "thoda", "mein", "acha", "achha", "haan", "bhai", "batao", "kaha", "kar",
+            "raha", "rahi", "ho", "gaya", "chahiye", "abhi", "phir", "wala", "kuch", "bahut", "yeh", "woh", "isko", "usko"}
+
 SHORT_REPLY = """This reply: short. One or two sentences, about 15 to 35 words: the point first, complete on its own,
 then at most one short question. Nothing more: no second suggestion, no "if you'd like"."""
 LONG_REPLY = """This reply: they asked for an explanation. Explain it fully and clearly in plain spoken sentences, up to
@@ -171,6 +180,20 @@ def redeem_ticket(ticket: str) -> tuple[int, str] | None:
 # ---------------------------------------------------------------- providers
 
 
+class PlaceWait:
+    """Waits until the page reports the place Jarvis opened (its own "page" message)."""
+
+    def __init__(self, target: dict):
+        self.target = target
+        self.done = asyncio.Event()
+
+    def check(self, page: dict) -> None:
+        t = self.target
+        if page.get("lab") == t.get("lab") and (t.get("chapter") is None or page.get("chapter") == t.get("chapter")) \
+                and (t.get("step") is None or page.get("step") == t.get("step")):
+            self.done.set()
+
+
 @dataclass
 class Providers:
     """The outside services. The app uses the real ones; tests give fakes through a FastAPI dependency."""
@@ -212,6 +235,7 @@ class Turn:
     new_buf: str = ""
     repeat_parts: set = field(default_factory=set)
     looked: bool = False  # this reply asked for a tool
+    pointed: list = field(default_factory=list)  # what the laser has shown in this reply (no repeats)
 
 
 def _words(text: str) -> list[str]:
@@ -548,10 +572,16 @@ class LiveSession:
             elif kind == "open":
                 await self._open()
             elif kind == "page":
+                before = (self.page.get("lab"), self.page.get("chapter"))
                 self.page = _clean_page(ev.get("page"))
+                for wait in [w for w in self.page_waits.values() if isinstance(w, PlaceWait)]:
+                    wait.check(self.page)
                 if self.brain:
                     try:
                         await self.brain.update_instructions(self._instructions())
+                        if (self.page.get("lab"), self.page.get("chapter")) != before and self.page.get("lab"):
+                            # owner's test, 29 November: after opening FastAPI he still talked as if they were in Python
+                            await self.brain.say_note(f"[LabBox] Their screen now shows {self._where()}. Earlier pages are history.")
                     except BrainError:
                         pass
             elif kind == "end":
@@ -640,6 +670,10 @@ class LiveSession:
                     if turn and not turn.interrupted:
                         turn.full += ev.get("delta", "")
                         await turn.queue.put(ev.get("delta", ""))
+                elif kind == "response.output_item.added" and (ev.get("item") or {}).get("type") == "function_call":
+                    turn = self.turns.get(ev.get("response_id"))
+                    if turn:
+                        turn.looked = True  # a lookup is coming: words before it were narration
                 elif kind == "response.done":
                     await self._on_response_done(ev.get("response") or {})
                 elif kind == "error":
@@ -788,7 +822,26 @@ class LiveSession:
         await self._cancel_gated(gate)
         await self._ask(long)
 
+    async def _english_letters(self, text: str) -> str:
+        """Captions in English only (owner, 29 November: "Open Python" came back as Odia script, then "no Hindi text, only
+        English transcript"; the language setting is only a hint to the speech recognition). A caption in another script,
+        or Hinglish (two or more Hindi words in Latin letters), is translated into English by the text model."""
+        letters = [ch for ch in text if ch.isalpha()]
+        foreign = sum(1 for ch in letters if ord(ch) > 0x24F)
+        hindi_words = sum(1 for w in re.findall(r"[a-z]+", text.lower()) if w in HINGLISH)
+        if not letters or (foreign / len(letters) < 0.3 and hindi_words < 2):
+            return text
+        try:
+            llm = self.providers.llm()
+            out = "".join([d async for d in llm.stream(LATIN_TASK, [{"role": "user", "content": text}], 120)]).strip()
+        except Exception:
+            log.exception("Jarvis live: rewriting a caption in English letters failed")
+            return text
+        return out if out and sum(1 for ch in out if ch.isalpha() and ord(ch) > 0x24F) == 0 else text
+
     async def _on_transcript(self, ev: dict) -> None:
+        if not ev.get("latin"):  # once per caption (a held one comes through here twice)
+            ev = {**ev, "latin": True, "transcript": await self._english_letters((ev.get("transcript") or "").strip())}
         text = (ev.get("transcript") or "").strip()
         item = str(ev.get("item_id") or "")
         if self.held.pop(item, None):
@@ -1063,7 +1116,19 @@ class LiveSession:
             self.page_waits.pop(rid, None)
         if not answer.get("ok"):
             return f"Their page could not open it ({str(answer.get('reason') or 'no reason given')[:200]})."
-        return f"Opened on their screen: {where}. Tell them in a few words where you took them."
+        # Wait until the page itself says it is there (a lab takes a moment to load; looking earlier saw the old one).
+        arrived = PlaceWait(target)
+        self.page_waits[rid + "-place"] = arrived
+        arrived.check(self.page)
+        try:
+            await asyncio.wait_for(arrived.done.wait(), 8.0)
+            there = "It is on their screen now."
+        except asyncio.TimeoutError:
+            there = "Their page is still loading it; give it a moment before looking at their screen."
+        finally:
+            self.page_waits.pop(rid + "-place", None)
+        mode = {"read": " in Read mode", "action": " in Action mode"}.get(str(target.get("mode") or ""), "")
+        return f"Opened{mode}: {where}. {there} Tell them in a few words where you took them."
 
     async def _on_presence(self, visible: bool, focused: bool) -> None:
         now = time.monotonic()
@@ -1209,9 +1274,19 @@ class LiveSession:
             turn.marks = pointing.MarkReader(enabled=usage.preference(db, self.user_id).screen)
         unprompted = turn.turn_id.startswith("i-")  # his own initiative: written whole first, then kept short
         whole: list[str] = []
+        first: str | None = None  # a reply's first sentence waits a moment: if he then looks something up, it was
+        spoken_any = False  # only "let me take a quick look ..." (owner's tests, 29 November), and it is not said
         try:
             while True:
-                delta = await turn.queue.get()
+                try:
+                    delta = await (asyncio.wait_for(turn.queue.get(), FIRST_WAIT) if first is not None else turn.queue.get())
+                except asyncio.TimeoutError:
+                    delta = ""  # no second sentence yet: the first may go now (unless he is looking something up)
+                if first is not None and (delta != "" or not turn.looked) and (delta is not None or not turn.looked):
+                    if not turn.looked:
+                        await self._piece(turn, voice, first)
+                        spoken_any = True
+                    first = None
                 if delta is None:
                     break
                 text = turn.marks.feed(delta)  # his [[marks]] out first: never spoken
@@ -1219,13 +1294,20 @@ class LiveSession:
                     whole.append(text)
                     continue
                 for piece in chunker.feed(text):
-                    await self._piece(turn, voice, piece)
+                    if not spoken_any and first is None:
+                        first = piece
+                        continue
+                    if not turn.looked or spoken_any:
+                        await self._piece(turn, voice, piece)
+                        spoken_any = True
             if not turn.interrupted:
                 rest = turn.marks.flush()
                 if unprompted:  # written whole: words before a look ("I'll take a quick look ...") are dropped
                     pieces = [] if turn.looked else initiative.trim("".join(whole) + rest)
                 else:
                     pieces = chunker.feed(rest) + chunker.flush()
+                    if turn.looked and not spoken_any:
+                        pieces = []  # all of it came before a look: narration
                 for piece in pieces:
                     await self._piece(turn, voice, piece)
             if voice:
@@ -1272,6 +1354,11 @@ class LiveSession:
         piece, points = pointing.take(piece, turn.marks.targets if turn.marks else [])
         if not piece:
             return
+        if turn.marks and turn.marks.enabled:  # the laser also follows what he names, marks or not
+            for t in pointing.auto(piece):
+                if len(turn.pointed) < pointing.MAX_POINTS and t not in points and t not in turn.pointed:
+                    points.append(t)
+            turn.pointed += [p for p in points if p not in turn.pointed]
         piece = self._tame_title(turn, piece)
         turn.text += (" " if turn.text else "") + piece
         await self.event("reply_text", turn=turn.number, text=piece, **({"points": points} if points else {}))

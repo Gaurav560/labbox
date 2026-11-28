@@ -188,3 +188,45 @@ test("the laser finds a line in VS Code too", async ({ page }) => {
   const frame = (await page.locator("iframe.ide-frame").boundingBox())!;
   expect(y).toBeGreaterThan(frame.y); expect(y).toBeLessThan(frame.y + frame.height); expect(w).toBeGreaterThan(20); expect(h).toBeLessThan(40);
 });
+
+test("the learner's laser pen draws a fading red line and gets out of the way", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("labbox.editor", JSON.stringify("classic")));
+  await signIn(page, "jpen");
+  await page.goto("/labs/python-basics");
+  await expect(page.locator(".tab.active")).toContainText("hello.py", { timeout: 60_000 });
+  const red = () => page.evaluate(() => {
+    const c = document.querySelector("canvas.jarvis-laser") as HTMLCanvasElement | null;
+    if (!c) return 0;
+    const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 180 && d[i + 1] < 120 && d[i + 3] > 60) n++;
+    return n;
+  });
+  await page.getByRole("button", { name: /Laser/ }).click();
+  await expect(page.locator(".laser-pen-layer")).toBeVisible();
+  await page.mouse.move(300, 300);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(300 + i * 25, 300 + i * 6);
+  expect(await red()).toBeGreaterThan(200); // a glowing red stroke
+  await page.mouse.up();
+  await expect.poll(red, { timeout: 5000 }).toBe(0); // gone a moment later
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".laser-pen-layer")).toHaveCount(0);
+  await page.keyboard.press("Alt+l");
+  await expect(page.locator(".laser-pen-layer")).toBeVisible(); // Alt+L too
+  await page.keyboard.press("Alt+l");
+  await expect(page.locator(".laser-pen-layer")).toHaveCount(0);
+  await page.locator(".tab", { hasText: "first.py" }).click(); // the page works again
+  await expect(page.locator(".tab.active")).toContainText("first.py");
+});
+
+test("the laser opens the file he names before pointing at its line", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("labbox.editor", JSON.stringify("classic")));
+  await signIn(page, "jlfile");
+  await page.goto("/labs/python-basics");
+  await expect(page.locator(".tab.active")).toContainText("hello.py", { timeout: 60_000 });
+  const before = await page.evaluate(() => (window as unknown as { labboxPoint: (t: unknown) => boolean }).labboxPoint({ kind: "line", from: 1, to: 1, file: "first.py" }));
+  expect(before).toBe(false); // hello.py is open: not there yet
+  await expect(page.locator(".tab.active")).toContainText("first.py", { timeout: 5000 }); // so the page opens first.py
+  await expect(page.locator("canvas.jarvis-laser")).toHaveAttribute("data-found", "yes", { timeout: 5000 }); // and points
+});

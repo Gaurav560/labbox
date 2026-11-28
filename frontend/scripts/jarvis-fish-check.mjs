@@ -17,8 +17,9 @@ if (/gauravships|:8100|:8180/.test(BASE)) throw new Error("never against the liv
 const BACKEND = new URL("../../backend/", import.meta.url).pathname;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-fish-"));
 const q1 = path.join(dir, "q1.wav"), q2 = path.join(dir, "q2.wav"), mic = path.join(dir, "mic.wav");
-execFileSync("espeak-ng", ["-v", "en-gb", "-s", "150", "-w", q1, "I am good, thanks. What is a for loop? Explain it in detail please."]);
-execFileSync("espeak-ng", ["-v", "en-gb", "-s", "150", "-w", q2, "Wait, stop. Just say yes or no."]);
+// Q1 and Q2 change what the learner says (for example Q1="Open the FastAPI lab." Q2="Which lab am I in now?").
+execFileSync("espeak-ng", ["-v", "en-gb", "-s", "150", "-w", q1, process.env.Q1 || "I am good, thanks. What is a for loop? Explain it in detail please."]);
+execFileSync("espeak-ng", ["-v", "en-gb", "-s", "150", "-w", q2, process.env.Q2 || "Wait, stop. Just say yes or no."]);
 // QUIET=1: the learner speaks at a normal laptop-microphone level (about -45 dBFS), not loudly.
 const QUIET = process.env.QUIET === "1";
 // NOISE=1: over his answer comes a creak-like noise and a quick "okay" (he must go on), then a real interruption.
@@ -66,7 +67,7 @@ let t0 = Date.now();
 const username = `jlcheck${Math.floor(Math.random() * 1e9)}`;
 const { token, user } = await (await page.request.post("/api/auth/signup", { data: { username, password: "secret123" } })).json();
 await page.request.post("/api/onboarding/skip", { headers: { Authorization: `Bearer ${token}` } });
-py(`from sqlmodel import Session\nfrom app.db import engine\nfrom app.models import User\nfrom app import engagement\nwith Session(engine) as s:\n u=s.get(User, ${user.id}); u.plan='pro'; s.add(u)\n p=engagement.get_profile(s, ${user.id}); p.display_name='Meera Joshi'; s.add(p); s.commit()`);
+py(`from sqlmodel import Session\nfrom app.db import engine\nfrom app.models import User\nfrom app import engagement\nwith Session(engine) as s:\n u=s.get(User, ${user.id}); u.plan='pro'; u.lab_limit=0; s.add(u)\n p=engagement.get_profile(s, ${user.id}); p.display_name='Meera Joshi'; s.add(p); s.commit()`);
 await page.goto("/login");
 await page.evaluate((t) => { localStorage.setItem("labbox.token", t); localStorage.setItem("labbox.mode", "action"); }, token);
 t0 = Date.now();
