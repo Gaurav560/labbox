@@ -58,7 +58,7 @@ OWNER_TTL = 30.0  # the "one live Jarvis per learner" key; refreshed every OWNER
 OWNER_REFRESH = 5.0
 IDLE_END = 10 * 60  # a session with no speech for this long ends itself
 SHORT_TERM_TURNS = 12  # what the model sees of the current conversation
-ECHO_OVERLAP = 0.7  # a "learner" utterance made mostly of the words he just said is his own voice from the speakers
+ECHO_OVERLAP = 0.7  # a "learner" utterance made mostly of word pairs he just said is his own voice from the speakers
 MAX_TEXT = 1500
 BARGE_VOICED = 0.4  # seconds of voice (slices with a human pitch) over him that make a real interruption
 BARGE_LOOKBACK = 0.8  # OpenAI reports a sound a little after it starts: voice this far back counts
@@ -188,9 +188,17 @@ def is_backchannel(text: str) -> bool:
 
 
 def is_echo(heard: str, said: str) -> bool:
-    """True when what the microphone "heard" is mostly what Jarvis was saying: his voice from the speakers."""
-    h, s = _words(heard), set(_words(said))
-    return len(h) >= 3 and bool(s) and sum(w in s for w in h) / len(h) >= ECHO_OVERLAP
+    """True when what the microphone "heard" is mostly what Jarvis was saying: his voice from the speakers.
+
+    Compared by pairs of neighbouring words, not single words (owner, 28 November, night: "What do you say?" was
+    ignored twice, because his long reply happened to contain "what", "do", "you" and "say" in other places). An
+    echo is his own sentence coming back in order, so its word pairs are his; a learner's question rarely is."""
+    h, s = _words(heard), _words(said)
+    if len(h) < 3 or len(s) < 2:
+        return False
+    his = set(zip(s, s[1:]))
+    pairs = list(zip(h, h[1:]))
+    return sum(p in his for p in pairs) / len(pairs) >= ECHO_OVERLAP
 
 
 @dataclass

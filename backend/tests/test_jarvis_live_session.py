@@ -474,6 +474,13 @@ def test_his_own_voice_from_the_speakers_is_not_taken_for_the_learner(api):
     assert not any(isinstance(e, dict) and e.get("type") == "transcript" and "list is empty" in e["text"] for e in later)
     assert live.is_echo("the loop stops when the list is empty", "The loop stops when the list is empty. Shall we try one?")
     assert not live.is_echo("what is a list", "The loop stops when the list is empty.")
+    # A real reply from the owner's conversation: their own short questions share his words, not his word order.
+    long_reply = ("Sir, since you're not inside a lab right now, the easiest on-ramp is a small, low-pressure warm-up: open "
+                  "JavaScript from zero and pick the chapter again, then try the mini exercise on what you can do now. If "
+                  "you want, start by writing one tiny program. Do you want to start with that, Sir?")
+    for theirs in ["What do you say?", "What do you suggest?", "Okay, what is the easiest one?", "Can you explain it?"]:
+        assert not live.is_echo(theirs, long_reply), theirs
+    assert live.is_echo("the easiest on ramp is a small low pressure warm up", long_reply)
 
 
 def _talk_over_him(ws, reply_words: int = 0):
