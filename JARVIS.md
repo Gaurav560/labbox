@@ -295,6 +295,12 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   model (`gpt-4o-transcribe`) was barely better (4 to 5%) at twice the price, so captions stay on the mini model.
   `JARVIS_EAGERNESS` is now "high". (espeak's robotic voices were mostly not taken for speech at all, so they were
   left out of the comparison; OpenAI's speech voices with an Indian accent were not used: a paid API not yet approved.)
+- "Paste the wording" (owner, 29 November: in a voice-only conversation he asked a learner to paste a task's text,
+  and another time for an image). His persona now says it is a voice conversation and nothing else: never ask them to
+  paste, copy, share, upload, type out, read out or send a picture; what is in LabBox he looks up himself with his
+  tools; only for things outside LabBox may he ask them to say it in a few words. Real model, same situation: "I have
+  opened chapter one" made him look at the screen and the lesson step and answer from them; "What does the task say?"
+  made him look up the task.
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).
