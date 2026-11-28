@@ -1,6 +1,7 @@
 /* Phase J: the admin area. An admin (granted with the CLI) sees the funnel, a lab's report, a learner's
    running machine (and stops it); a learner is sent back to the labs page. */
 import { execFileSync } from "node:child_process";
+import { quietJarvis } from "./signin";
 import { expect, test, type Page } from "@playwright/test";
 
 const ROOT = new URL("../..", import.meta.url).pathname;
@@ -11,6 +12,7 @@ async function signup(page: Page, prefix: string) {
   const body = await r.json();
   // New accounts start with onboarding (covered in engagement.spec.ts); skip it here.
   await page.request.post("/api/onboarding/skip", { headers: { Authorization: `Bearer ${body.token}` } });
+  await quietJarvis(page, body.token); // the admin in this test would have Jarvis
   return { username, token: body.token as string, id: body.user.id as number };
 }
 

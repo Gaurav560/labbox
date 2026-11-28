@@ -42,7 +42,8 @@ test("JavaScript teaches each concept with one distinct picture, where it is tau
       const concepts = new Map(content.steps.filter(s => s.type === "concept").map(s => [s.title, 0]));
       await page.getByLabel("Chapter", { exact: true }).selectOption(chapter.id);
       for (const [index, step] of content.steps.entries()) {
-        const pictures = [...step.markdown.matchAll(/^:::picture\{name="([^"]+)"[^\n]*? concept="([^"]+)"\}\n([^\n]+)/gm)];
+        // The caption runs to the closing ":::" (a long one wraps onto a second line in the lesson source).
+        const pictures = [...step.markdown.matchAll(/^:::picture\{name="([^"]+)"[^\n]*? concept="([^"]+)"\}\n([\s\S]*?)\n:::/gm)];
         expect(pictures.length).toBe((step.markdown.match(/^:::picture\{/gm) ?? []).length);
         expect(pictures.length).toBeLessThanOrEqual(1);
         if (!pictures.length) continue;
@@ -60,7 +61,7 @@ test("JavaScript teaches each concept with one distinct picture, where it is tau
         await page.getByRole("button", { name: `Scene ${index + 1}: ${step.title}`, exact: true }).click();
         if (step.type === "deep-dive") await page.locator(".deep-dive summary").click();
         const figure = page.locator(".step-card figure.picture");
-        await expect(figure.locator("figcaption")).toHaveText(caption);
+        await expect(figure.locator("figcaption")).toHaveText(caption.replace(/`/g, "").replace(/\s+/g, " ").trim());
         const drawing = figure.getByRole("img");
         await expect(drawing).toHaveAccessibleName(/\S/);
         // Switch through the UI on each drawing so both palettes are exercised on the lesson itself.

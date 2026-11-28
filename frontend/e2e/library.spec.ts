@@ -2,6 +2,7 @@
    without an account; a learner finds it from the dashboard and filters it; an admin adds an item, finds it, and
    removes it again. */
 import { execFileSync } from "node:child_process";
+import { quietJarvis } from "./signin";
 import { expect, test, type Page } from "@playwright/test";
 
 const ROOT = new URL("../..", import.meta.url).pathname;
@@ -11,6 +12,7 @@ async function signup(page: Page, prefix: string) {
   const r = await page.request.post("/api/auth/signup", { data: { username, password: "secret123" } });
   const body = await r.json();
   await page.request.post("/api/onboarding/skip", { headers: { Authorization: `Bearer ${body.token}` } });
+  await quietJarvis(page, body.token); // the admin in this test would have Jarvis
   await page.goto("/");
   await page.evaluate((t) => localStorage.setItem("labbox.token", t), body.token as string);
   return username;
