@@ -88,7 +88,7 @@ export class LiveAudio {
     comp.attack.value = 0.004;
     comp.release.value = 0.18;
     const makeup = this.out.createGain();
-    makeup.gain.value = 1.6;
+    makeup.gain.value = 1.25; // owner, 28 November: 1.6 was "too high"
     const limit = this.out.createDynamicsCompressor();
     limit.threshold.value = -1.5;
     limit.knee.value = 0;
