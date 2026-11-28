@@ -54,6 +54,7 @@ const VOICE_LOW_DB = -53; // the low band itself must be loud enough
 const VOICE_LOW_SHARE = 8; // and hold most of the energy: within 8 dB of the whole
 
 const WORKLET = "/jarvis-live.worklet.js";
+const LOUDEST_KEY = "labbox.jarvis.loudest"; // his voice's loudest moment, for a steady level from the first word
 export const VOLUME_MAX = 1.7; // +4.6 dB: the most his voice can be raised without distortion
 export const VOLUME_DEFAULT = 1.4;
 
@@ -102,6 +103,10 @@ export class LiveAudio {
     await this.out.audioWorklet.addModule(WORKLET);
     this.player = new AudioWorkletNode(this.out, "jarvis-player", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
     this.player.port.onmessage = (e) => {
+      if (e.data?.type === "loudest") { // his loudest moment so far: remembered, so the next conversation starts at a steady level
+        try { localStorage.setItem(LOUDEST_KEY, String(e.data.value)); } catch { /* private window: fine */ }
+        return;
+      }
       if (e.data?.type !== "playing") return;
       this.playingNow = e.data.playing;
       if (!e.data.playing) this.playingUntil = performance.now() + 300;
@@ -111,6 +116,9 @@ export class LiveAudio {
     // limiter (public/jarvis-live.worklet.js): loud syllables are turned down smoothly before they arrive, so nothing
     // clips, whatever the voice or the knob (owner, 29 November: "voice distorts a bit").
     this.player.port.postMessage({ type: "volume", value: this.level });
+    let loudest = 0.56; // -5 dBFS, a typical Fish Audio voice's loudest moment, until his own is known
+    try { loudest = Number(localStorage.getItem(LOUDEST_KEY)) || loudest; } catch { /* no storage: the default */ }
+    this.player.port.postMessage({ type: "loudest", value: loudest });
     this.volume = this.out.createGain(); // the visualiser's tap (gain 1)
     const limit = this.out.createGain(); // where the output and the keep-awake hiss meet
     // The ducker lowers him while a sound is checked (it may be the learner, or a chair), like OpenAI's own voice.

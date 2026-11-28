@@ -5,14 +5,14 @@
  *   voice activity detection on the page and for the server (OpenAI speech recognition takes PCM at 24 kHz).
  * "jarvis-player": Jarvis's voice (Fish Audio PCM at 24 kHz) from a queue; "flush" empties it at once, which is how an
  *   interruption silences him before the server even hears about it. It reports when it starts and stops playing.
- *   It also sets his volume ("volume", the one knob) through a look-ahead limiter (owner, 29 November: "voice distorts
- *   a bit, frequently ... hampers premium experience"; measured: a louder voice hit full scale on loud syllables and was
- *   clipped, which the old compressor did not prevent). The queue holds his voice ahead of time, so the limiter sees a
- *   loud syllable coming and lowers the gain smoothly before it: nothing ever goes above CEILING.
+ *   It also sets his volume ("volume", the one knob) at one steady level (owner, 29 November: "voice distorts a bit"
+ *   (loud voices clipped on loud syllables), then "the voice keeps going high and low": a limiter that rode every
+ *   syllable made him waver). His voice arrives about twice as fast as it plays, so the player knows his loudest moment
+ *   before it is heard (`loudest`, from every chunk as it is queued) and holds one gain that keeps it under CEILING.
+ *   A louder moment later steps the gain down once, smoothly, before it plays; the gain never pumps back up.
  */
 const CEILING = 0.631; // -4 dBFS: the WebRTC loop adds about 2 dB on peaks, so the speaker still gets headroom
-const BLOCK = 128;
-const RELEASE = 1.004; // per 128-sample block (5.3 ms) the gain may rise this much: back to full in about 0.5 s
+const STEP = 0.985; // the most the gain falls per 128-sample block (5.3 ms) when it must come down: smooth, not a jump
 
 class JarvisMic extends AudioWorkletProcessor {
   constructor() {
@@ -55,37 +55,32 @@ class JarvisPlayer extends AudioWorkletProcessor {
     this.at = 0;
     this.playing = false;
     this.volume = 1;
-    this.gain = 1; // the limiter's own gain, at most 1, on top of the volume
+    this.gain = 1; // the level's own gain, at most 1, on top of the volume
+    this.loudest = 0; // the loudest sample of his voice seen so far (this conversation)
     this.port.onmessage = (e) => {
       const m = e.data;
-      if (m.type === "push") this.queue.push(m.samples);
+      if (m.type === "push") {
+        this.queue.push(m.samples);
+        const before = this.loudest;
+        for (let k = 0; k < m.samples.length; k++) { const v = Math.abs(m.samples[k]); if (v > this.loudest) this.loudest = v; }
+        if (this.loudest > before * 1.06) this.port.postMessage({ type: "loudest", value: this.loudest }); // remembered by the page
+      }
+      else if (m.type === "loudest") this.loudest = Math.max(this.loudest, Math.min(1, Number(m.value) || 0));
       else if (m.type === "flush") { this.queue = []; this.cur = null; this.at = 0; }
       else if (m.type === "volume") this.volume = Math.max(0, Math.min(4, Number(m.value) || 0));
     };
   }
 
-  /** The loudest sample in the n samples after the next `skip`, without taking them from the queue. */
-  peakAhead(skip, n) {
-    let peak = 0, left = skip + n, pos = 0;
-    const scan = (arr, from) => {
-      for (let k = from; k < arr.length && left > 0; k++, left--, pos++) {
-        if (pos >= skip) { const v = Math.abs(arr[k]); if (v > peak) peak = v; }
-      }
-    };
-    if (this.cur) scan(this.cur, this.at);
-    for (let q = 0; q < this.queue.length && left > 0; q++) scan(this.queue[q], 0);
-    return peak;
-  }
 
   process(_inputs, outputs) {
     const out = outputs[0] && outputs[0][0];
     if (!out) return true;
-    // The limiter: the gain this block ends on is low enough for the two blocks after it, so it is already down when a
-    // loud syllable arrives; it rises again slowly. A ramp inside the block keeps the change smooth.
+    // One steady level: the gain that keeps the loudest moment seen so far under CEILING. It only ever comes down
+    // (gently, a little each block), and a new knob setting moves it at once to the new safe level.
     const vol = this.volume;
-    const ahead = this.peakAhead(out.length, 2 * BLOCK) * vol;
+    const safe = this.loudest * vol > CEILING ? CEILING / (this.loudest * vol) : 1;
     const start = this.gain;
-    const end = Math.min(1, start * RELEASE, ahead > CEILING ? CEILING / ahead : 1);
+    const end = safe < start ? Math.max(safe, start * STEP) : safe;
     let i = 0;
     while (i < out.length) {
       if (!this.cur) {

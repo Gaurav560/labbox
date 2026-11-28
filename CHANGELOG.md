@@ -2,6 +2,8 @@
 
 ## 29 November: Jarvis notices what happens in LabBox
 
+- His voice holds one steady level (no more wavering): the player keeps one gain for his loudest moment, learned and
+  remembered, instead of riding each syllable.
 - No more crackle on his loud syllables: a look-ahead limiter in the player replaces the compressor (measured: no
   clipping left, even for a much louder voice at full volume).
 - Speaking speed 1.08 (owner).
