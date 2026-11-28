@@ -79,23 +79,15 @@ export class LiveAudio {
       if (!e.data.playing) this.playingUntil = performance.now() + 300;
       this.on.playing(e.data.playing);
     };
-    // His voice a little louder and even (owner, 28 November: "the voice is low"): a gentle compressor lifts the quiet
-    // parts, make-up gain, then a limiter so the loudest moments never crackle.
-    const comp = this.out.createDynamicsCompressor();
-    comp.threshold.value = -24;
-    comp.knee.value = 8;
-    comp.ratio.value = 3;
-    comp.attack.value = 0.004;
-    comp.release.value = 0.18;
-    const makeup = this.out.createGain();
-    makeup.gain.value = 1.25; // owner, 28 November: 1.6 was "too high"
+    // His voice at Fish Audio's own level, untouched (owner, 28 November: boosting it made it "distorted"). Only a safety
+    // limiter, which his normal level (peaks about -6 dBFS) never reaches.
     const limit = this.out.createDynamicsCompressor();
-    limit.threshold.value = -1.5;
+    limit.threshold.value = -1;
     limit.knee.value = 0;
     limit.ratio.value = 20;
     limit.attack.value = 0.001;
     limit.release.value = 0.1;
-    this.player.connect(comp).connect(makeup).connect(limit).connect(this.out.destination);
+    this.player.connect(limit).connect(this.out.destination);
   }
 
   /** After a click or tap (browsers allow sound only then). */

@@ -36,8 +36,8 @@ class TtsError(Exception):
 def _start_request(voice_id: str) -> dict:
     # prosody.speed: Fish Audio's own speaking rate (1 is the voice's natural pace); it changes the pace without
     # changing the pitch. Measured 28 November: 1.0 gave 2.5 words a second, 1.15 gave 2.9, 1.3 gave 3.2.
-    # prosody.volume: decibels. Measured 28 November: at 0 his speech averaged -20 dBFS (quiet); +6 gave -14.6 but
-    # peaks at 0 dBFS, so a moderate boost here and a limiter in the browser's player.
+    # prosody.volume: decibels. Measured 28 November: at 0 his speech averages -20 dBFS with peaks at -5.6; +6 gave
+    # -14.6 but peaks at 0 dBFS, and the owner heard the boost as distortion, so the default is 0.
     s = get_settings()
     speed = max(0.5, min(2.0, s.FISH_SPEED))
     volume = max(-10.0, min(10.0, s.FISH_VOLUME))
