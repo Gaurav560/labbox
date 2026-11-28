@@ -208,6 +208,8 @@ function Live() {
       }
       case "state":
         setServer(String(ev.name));
+        // He is about to speak (they finished, or a reply or greeting starts): the speaker's keep-awake rumble on.
+        if (ev.name === "processing" || ev.name === "speaking" || ev.name === "greeting") audio.current?.wake();
         if (ev.name === "limit") setProblem("limit");
         break;
       case "greeting":

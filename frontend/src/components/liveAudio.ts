@@ -47,9 +47,11 @@ const VOICE_DB_OVER_HIM = -44; // while he plays, what is left of his voice afte
 const VOICE_PITCH = 0.55;
 // Keeping the speaker awake (owner, 28 November: "the first one or two words of every answer are cut"; his speaker is a
 // Bluetooth one). Speakers like that mute their amplifier on digital silence and open it a moment after sound returns,
-// swallowing his first words. A faint, soft hiss under the output (-60 dBFS, below hearing at normal volume)
-// means the speaker never sees silence while Jarvis is connected.
-const KEEP_AWAKE_DB = -62.3; // measured in Chrome: -60 dBFS average, -47 dBFS peaks (his voice peaks near -5)
+// swallowing his first words. A faint, low rumble under the output (-60 dBFS, 120 to 400 Hz) keeps it awake. Owner,
+// 29 November: "a constant machine voice, like a CPU over working, until I log out ... winter night, everything still":
+// it now plays only around his speech (from the moment the learner stops talking, or a reply starts, until 3 s after
+// his voice ends), where his voice covers it, and it is a soft low rumble instead of a hiss.
+const KEEP_AWAKE_DB = -63.9; // measured after the WebRTC loop: -60 dBFS while on (his voice peaks near -5), silence while off
 const VOICE_LOW_DB = -53; // the low band itself must be loud enough
 const VOICE_LOW_SHARE = 8; // and hold most of the energy: within 8 dB of the whole
 
@@ -73,6 +75,8 @@ export class LiveAudio {
   private player: AudioWorkletNode | null = null;
   private volume: GainNode | null = null;
   private ducker: GainNode | null = null;
+  private awake: GainNode | null = null; // the keep-awake rumble's switch
+  private sleepTimer = 0;
   private level = 1.4;
   private micNode: AudioWorkletNode | null = null;
   private stream: MediaStream | null = null;
@@ -109,7 +113,8 @@ export class LiveAudio {
       }
       if (e.data?.type !== "playing") return;
       this.playingNow = e.data.playing;
-      if (!e.data.playing) this.playingUntil = performance.now() + 300;
+      if (e.data.playing) this.wake();
+      else { this.playingUntil = performance.now() + 300; this.sleepSoon(); }
       this.on.playing(e.data.playing);
     };
     // One volume knob (owner, 28 November: "one knob just one"), applied inside the player through its look-ahead
@@ -141,13 +146,30 @@ export class LiveAudio {
     const src = this.out.createBufferSource();
     src.buffer = buf;
     src.loop = true;
+    const low = this.out.createBiquadFilter();
+    low.type = "highpass";
+    low.frequency.value = 120;
     const soft = this.out.createBiquadFilter();
     soft.type = "lowpass";
-    soft.frequency.value = 2000;
+    soft.frequency.value = 400;
     const level = this.out.createGain();
-    level.gain.value = 10 ** (KEEP_AWAKE_DB / 20) / Math.sqrt(2000 / (rate / 2)); // the filter keeps 2 kHz of the band
-    src.connect(soft).connect(level).connect(into);
+    level.gain.value = 10 ** (KEEP_AWAKE_DB / 20) / Math.sqrt(280 / (rate / 2)); // the filters keep about 280 Hz of the band
+    this.awake = this.out.createGain();
+    this.awake.gain.value = 0; // off until he is about to speak
+    src.connect(low).connect(soft).connect(level).connect(this.awake).connect(into);
     src.start();
+  }
+
+  /** The keep-awake rumble on: he is about to speak or speaking. It goes off 3 s after his voice stops. */
+  wake(): void {
+    window.clearTimeout(this.sleepTimer);
+    this.sleepTimer = 0;
+    this.awake?.gain.setTargetAtTime(1, this.out.currentTime, 0.05);
+  }
+
+  private sleepSoon(): void {
+    window.clearTimeout(this.sleepTimer);
+    this.sleepTimer = window.setTimeout(() => this.awake?.gain.setTargetAtTime(0, this.out.currentTime, 0.4), 3000);
   }
 
   /* His voice through a WebRTC connection to this same page: Chrome's echo cancellation then treats it like a call's

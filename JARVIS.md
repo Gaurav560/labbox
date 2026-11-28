@@ -301,6 +301,11 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   tools; only for things outside LabBox may he ask them to say it in a few words. Real model, same situation: "I have
   opened chapter one" made him look at the screen and the lesson step and answer from them; "What does the task say?"
   made him look up the task.
+- "A constant machine voice, like a CPU over working, until I log out ... winter night, everything still" (owner,
+  29 November): the keep-awake hiss ran the whole time Jarvis was connected. Now a soft low rumble (120 to 400 Hz),
+  only around his speech: on when they stop talking or a reply or greeting starts, off 3 s after his voice ends.
+  Measured after the WebRTC loop: complete silence while off, -59.5 dBFS while on (it survives the codec, so the
+  speaker still wakes before his first word).
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).
