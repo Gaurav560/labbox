@@ -274,3 +274,50 @@ def test_fish_errors_are_reported_never_replaced_by_another_voice(fish_server, m
     with pytest.raises(tts.TtsError) as e:
         asyncio.run(tts.FishVoice().open())
     assert e.value.code == "not_configured"
+
+
+# ---------------------------------------------------------------- listening: OpenAI transcription (Part 3.5)
+
+from app.jarvis_live import stt  # noqa: E402
+
+
+def test_transcriber_speaks_the_documented_realtime_protocol(monkeypatch):
+    import base64
+    import json as _json
+    seen = []
+
+    async def handler(ws):
+        buffered = 0
+        async for raw in ws:
+            ev = _json.loads(raw)
+            seen.append(ev["type"])
+            if ev["type"] == "session.update":
+                assert ev["session"]["type"] == "transcription"
+                assert ev["session"]["audio"]["input"]["format"] == {"type": "audio/pcm", "rate": 24000}
+                assert ev["session"]["audio"]["input"]["turn_detection"] is None
+            elif ev["type"] == "input_audio_buffer.append":
+                buffered += len(base64.b64decode(ev["audio"]))
+            elif ev["type"] == "input_audio_buffer.commit":
+                if buffered:
+                    await ws.send(_json.dumps({"type": "conversation.item.input_audio_transcription.completed",
+                                               "transcript": " Wait, I have a question. "}))
+                else:
+                    await ws.send(_json.dumps({"type": "error", "error": {"code": "input_audio_buffer_commit_empty"}}))
+                buffered = 0
+
+    monkeypatch.setattr(get_settings(), "OPENAI_API_KEY", "test-key")
+
+    async def run():
+        server = await websockets.serve(handler, "127.0.0.1", 0)
+        t = stt.OpenAiTranscriber(url=f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}")
+        await t.open()
+        await t.append(b"\x00\x00" * 24000)  # one second of PCM
+        first = await t.commit()
+        silence = await t.commit()
+        await t.close()
+        server.close()
+        return first, silence, t.seconds
+
+    first, silence, seconds = asyncio.run(run())
+    assert first == "Wait, I have a question." and silence == "" and seconds == 1.0
+    assert seen[:3] == ["session.update", "input_audio_buffer.append", "input_audio_buffer.commit"]
