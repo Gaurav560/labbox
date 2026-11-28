@@ -2613,6 +2613,12 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .jv-note { margin: 0; font-size: 12.5px; color: #c0392b; }
 .jv-row { display: flex; align-items: center; justify-content: space-between; }
 .jv-time { font: 500 12px var(--font-code, ui-monospace, monospace); opacity: .75; }
+/* Jarvis live (JarvisLive.tsx): his memory, the conversation history and the form-of-address field. */
+.jv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 240px; overflow-y: auto; font-size: 13px; line-height: 1.45; }
+.jv-list li { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; }
+.jv-history li { display: block; }
+.jv-history b { margin-right: 4px; }
+.jv-field input { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 6px; border: 1px solid currentColor; background: transparent; color: inherit; max-width: 150px; }
 /* Jarvis states (specs/jarvis-realtime.md, 14): what he is doing, and whether the microphone is really on. */
 .jv-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .jv-state { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; opacity: .75; }

@@ -74,10 +74,13 @@ function ScrollToTop() {
   return null;
 }
 
+const JarvisLive = lazy(() => import("./components/JarvisLive")); // Jarvis on every signed-in page (specs/jarvis.md)
+
 export default function App() {
   return (
     <>
     <ScrollToTop />
+    <Suspense fallback={null}><JarvisLive /></Suspense>
     <Routes>
       <Route path="/" element={<HomeOrDashboard />} />
       <Route path="/login" element={<LoginPage />} />

@@ -352,7 +352,7 @@ export const library = {
 };
 
 // ---------- Jarvis, the learner's realtime voice assistant (owner, 28 November) ----------
-export interface JarvisStatus { enabled: boolean; plan: "free" | "pro"; kind: "pro" | "trial" | "locked"; reason: string; seconds_left: number; trial_used: boolean; mode: JarvisMode; note_seen: boolean; memories: number; voice_fx: string }
+export interface JarvisStatus { enabled: boolean; plan: "free" | "pro"; kind: "pro" | "trial" | "locked"; reason: string; seconds_left: number; trial_used: boolean; mode: JarvisMode; note_seen: boolean; memories: number; voice_fx: string; engine: "fish" | "realtime" }
 export type JarvisMode = "tap" | "first" | "off";
 export interface JarvisCheer { show: boolean; kind: "" | "lab" | "chapter" | "first"; key: string; line: string; link_url: string | null; link_label: string; detail: string }
 export interface JarvisSession { session_id: number; client_secret: string; expires_at: number; model: string; kind: "pro" | "trial"; max_seconds: number }
@@ -382,4 +382,24 @@ export const jarvisApi = {
   admin: () => request<JarvisAdmin>("GET", "/api/admin/jarvis"),
   adminSettings: (s: Record<string, number>) => request<JarvisAdmin>("PUT", "/api/admin/jarvis", s),
   setPlan: (userId: number, plan: "free" | "pro") => request<{ plan: string }>("PUT", `/api/admin/learners/${userId}/plan`, { plan }),
+};
+
+// ---------- Jarvis live (specs/jarvis.md: Fish Audio's voice, one WebSocket, app-level) ----------
+export interface JarvisLiveUsage { voice_seconds: number; voice_limit_seconds: number; initiations: number; initiation_limit: number; resets_at: string }
+export interface JarvisLivePrefs { address: string | null; timezone: string | null; proactive: boolean; memory: boolean }
+export interface JarvisLiveStatus { availability: { available: boolean; reason: string; voice: boolean }; usage: JarvisLiveUsage; preferences: JarvisLivePrefs }
+export interface JarvisLiveMemory { id: number; kind: string; text: string; updated_at: string }
+export interface JarvisLiveTurn { role: string; text: string; interrupted: boolean; created_at: string }
+
+export const jarvisLiveApi = {
+  status: () => request<JarvisLiveStatus>("GET", "/api/jarvis/live/status"),
+  ticket: () => request<{ ticket: string; path: string; expires_in: number }>("POST", "/api/jarvis/live/ticket"),
+  usage: () => request<JarvisLiveUsage>("GET", "/api/jarvis/live/usage"),
+  setPreferences: (p: Partial<JarvisLivePrefs> & { clear_address?: boolean }) => request<JarvisLivePrefs>("PUT", "/api/jarvis/live/preferences", p),
+  memory: () => request<JarvisLiveMemory[]>("GET", "/api/jarvis/live/memory"),
+  editMemory: (id: number, text: string) => request<JarvisLiveMemory>("PUT", `/api/jarvis/live/memory/${id}`, { text }),
+  deleteMemory: (id: number) => request<{ deleted: number }>("DELETE", `/api/jarvis/live/memory/${id}`),
+  deleteAllMemory: () => request<{ deleted: number }>("DELETE", "/api/jarvis/live/memory"),
+  history: (limit = 60) => request<JarvisLiveTurn[]>("GET", `/api/jarvis/live/history?limit=${limit}`),
+  clearHistory: () => request<{ deleted: number }>("DELETE", "/api/jarvis/live/history"),
 };

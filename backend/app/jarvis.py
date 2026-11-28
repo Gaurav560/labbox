@@ -183,6 +183,7 @@ class Status(BaseModel):
     note_seen: bool = False  # they read what Jarvis can see
     memories: int = 0  # notes Jarvis keeps from earlier conversations (Pro)
     voice_fx: str = "cinematic"  # the site's processing of his voice (config JARVIS_VOICE_FX); the learner may pick another
+    engine: str = "fish"  # which Jarvis the page shows (config JARVIS_ENGINE): "fish" (live, app-level) or "realtime"
 
 
 def status(session: Session, user: User, now: datetime | None = None) -> Status:
@@ -193,7 +194,8 @@ def status(session: Session, user: User, now: datetime | None = None) -> Status:
     memories = int(session.exec(select(func.count()).select_from(JarvisSession)
                                 .where(JarvisSession.user_id == user.id, col(JarvisSession.summary).is_not(None))).one())
     base = {"enabled": s.JARVIS_ENABLED, "plan": plan, "trial_used": used_trial, "mode": user.jarvis_mode or "tap",
-            "note_seen": bool(user.jarvis_note_seen), "memories": memories, "voice_fx": s.JARVIS_VOICE_FX}
+            "note_seen": bool(user.jarvis_note_seen), "memories": memories, "voice_fx": s.JARVIS_VOICE_FX,
+            "engine": s.JARVIS_ENGINE}
     if not s.JARVIS_ENABLED or (s.JARVIS_PROVIDER == "openai" and not s.OPENAI_API_KEY):
         return Status(**base, kind="locked", reason="Jarvis is resting at the moment.")
     if spent_usd(session, _month_start(now)) >= setting(session, "jarvis_monthly_usd") or \

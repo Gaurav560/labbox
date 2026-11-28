@@ -1,0 +1,474 @@
+/*
+ * Jarvis live (specs/jarvis.md; owner, 28 November, night: "switch back to fish audio"). Mounted once for the whole
+ * app, so moving between pages never touches the conversation. One WebSocket per tab carries the learner's speech up
+ * (only while they speak) and Jarvis's Fish Audio voice down, tagged with turn numbers: after an interruption no
+ * frame of the old turn can play. The server does everything that costs money or needs a key (backend
+ * app/jarvis_live/session.py); this page never sees a provider key.
+ *
+ * Browsers allow sound only after a click or tap on the page: the login greeting is fetched at once and plays on the
+ * learner's first click anywhere (or on "Tap to hear Jarvis"); the microphone opens then too.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
+import {
+  ApiError, jarvisApi, jarvisLiveApi, type JarvisLiveMemory, type JarvisLiveStatus, type JarvisLiveTurn, type JarvisLiveUsage, type JarvisStatus,
+} from "../api";
+import { useAuth } from "../auth";
+import { usePhone } from "../usePhone";
+import { LiveAudio } from "./liveAudio";
+
+/* The specification's states (Part 9), plus "idle" when no conversation is open. */
+type LState = "idle" | "initialising" | "connecting" | "greeting" | "listening" | "processing" | "speaking" | "interrupted"
+  | "muted" | "disconnected" | "limit" | "permission" | "error";
+const LABEL: Record<LState, string> = {
+  idle: "Talk to Jarvis", initialising: "Getting ready", connecting: "Connecting", greeting: "Greeting you", listening: "Listening",
+  processing: "Thinking", speaking: "Speaking", interrupted: "Go ahead", muted: "Muted", disconnected: "Disconnected",
+  limit: "Daily limit reached", permission: "Microphone blocked", error: "Something went wrong",
+};
+const MOOD: Partial<Record<LState, string>> = { listening: "listening", speaking: "speaking", greeting: "speaking", processing: "thinking", connecting: "thinking" };
+
+export const PAGE_EVENT = "labbox:jarvis-page"; // the lab page says where the learner is: {lab, chapter, step}
+const SETTINGS_EVENT = "labbox:jarvis-settings"; // the profile menu's on and off switch
+const HIDDEN = ["/login", "/welcome"];
+const TAB_ID = Math.random().toString(36).slice(2, 10);
+
+const ERRORS: Record<string, string> = {
+  voice_unavailable: "Jarvis's voice is not available just now; his words are shown here.",
+  stt_unavailable: "Jarvis could not hear you just now. Try again in a moment.",
+  stt_failed: "Jarvis did not catch that. Try saying it again.",
+  thinking_unavailable: "Jarvis could not think of an answer just now. Try again.",
+};
+
+const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.round(Math.max(0, s) % 60)).padStart(2, "0")}`;
+
+type Page = { lab?: string; chapter?: string; step?: number };
+
+export default function JarvisLive() {
+  const { user } = useAuth();
+  const phone = usePhone();
+  const { pathname } = useLocation();
+  if (!user || phone || HIDDEN.includes(pathname)) return null;
+  return <Live />;
+}
+
+function Live() {
+  const [base, setBase] = useState<JarvisStatus | null>(null);
+  const [st, setSt] = useState<JarvisLiveStatus | null>(null);
+  const [usage, setUsage] = useState<JarvisLiveUsage | null>(null);
+  const [phase, setPhase] = useState<"idle" | "connecting" | "live" | "lost">("idle");
+  const [server, setServer] = useState("listening"); // the server's state for the conversation
+  const [playing, setPlaying] = useState(false);
+  const [interrupted, setInterrupted] = useState(false);
+  const [greetingTurn, setGreetingTurn] = useState<number | null>(null);
+  const [turn, setTurn] = useState(0);
+  const [muted, setMuted] = useState(false);
+  const [micOpen, setMicOpen] = useState(false);
+  const [problem, setProblem] = useState<"" | "permission" | "limit" | "error">("");
+  const [moved, setMoved] = useState(false);
+  const [caption, setCaption] = useState("");
+  const [you, setYou] = useState("");
+  const [note, setNote] = useState("");
+  const [needTap, setNeedTap] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState<"main" | "settings" | "history" | "memory">("main");
+  const [history, setHistory] = useState<JarvisLiveTurn[] | null>(null);
+  const [memories, setMemories] = useState<JarvisLiveMemory[] | null>(null);
+  const [voiceReady, setVoiceReady] = useState(true);
+
+  const ws = useRef<WebSocket | null>(null);
+  const audio = useRef<LiveAudio | null>(null);
+  const current = useRef(0); // the turn whose audio may play
+  const dead = useRef(0); // turns up to this one were interrupted: their frames are dropped
+  const page = useRef<Page>({});
+  const closing = useRef(false);
+  const retried = useRef(false);
+  const greetPending = useRef(false);
+  const autoTried = useRef(false);
+  const movedRef = useRef(false);
+
+  const load = useCallback(() => {
+    jarvisApi.status().then(setBase).catch(() => setBase(null));
+    jarvisLiveApi.status().then((s) => { setSt(s); setUsage(s.usage); }).catch(() => setSt(null));
+  }, []);
+  useEffect(load, [load]);
+  useEffect(() => {
+    window.addEventListener(SETTINGS_EVENT, load);
+    return () => window.removeEventListener(SETTINGS_EVENT, load);
+  }, [load]);
+
+  const send = (msg: object | ArrayBuffer) => {
+    const w = ws.current;
+    if (w?.readyState !== WebSocket.OPEN) return;
+    w.send(msg instanceof ArrayBuffer ? msg : JSON.stringify(msg));
+  };
+
+  // Where the learner is (the lab page announces it), passed on to Jarvis.
+  useEffect(() => {
+    const on = (e: Event) => {
+      page.current = (e as CustomEvent<Page>).detail ?? {};
+      send({ type: "page", page: page.current });
+    };
+    window.addEventListener(PAGE_EVENT, on);
+    return () => window.removeEventListener(PAGE_EVENT, on);
+  }, []);
+
+  /* Interruption: silence him here at once, drop the rest of that turn, then tell the server. */
+  const cutOff = () => {
+    audio.current?.flush();
+    dead.current = Math.max(dead.current, current.current);
+    current.current = -1;
+    setInterrupted(true);
+    window.setTimeout(() => setInterrupted(false), 1500);
+  };
+
+  const ensureAudio = useCallback(async (): Promise<LiveAudio> => {
+    if (audio.current) return audio.current;
+    const a = new LiveAudio({
+      speechStart: () => {
+        if (a.speaking) cutOff();
+        setYou("");
+        send({ type: "speech_start" });
+      },
+      speechEnd: () => send({ type: "speech_end" }),
+      speechCancel: () => send({ type: "speech_cancel" }),
+      frame: (pcm) => send(pcm),
+      playing: (on) => setPlaying(on),
+      level: () => {},
+    });
+    audio.current = a;
+    await a.init();
+    return a;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* The microphone: after a click (browsers), and only with permission. Never shown as on when it is not. */
+  const ensureMic = useCallback(async () => {
+    const a = await ensureAudio();
+    if (!(await a.resume())) { setNeedTap(true); return; }
+    setNeedTap(false);
+    if (a.micOpen) return;
+    try {
+      await a.startMic();
+      setMicOpen(a.micOpen);
+      setProblem((p) => (p === "permission" ? "" : p));
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : "";
+      if (name === "NotAllowedError" || name === "SecurityError") {
+        setProblem("permission");
+        setNote("Jarvis needs your microphone. Allow it for this site (the icon left of the address), then press Try again.");
+      } else if (name === "NotFoundError") {
+        setNote("No microphone was found. Plug one in and press Try again.");
+      } else {
+        setNote("The microphone could not be opened.");
+      }
+      setMicOpen(false);
+    }
+  }, [ensureAudio]);
+
+  const onEvent = (ev: Record<string, unknown>) => {
+    switch (ev.type) {
+      case "ready": {
+        setPhase("live");
+        setUsage(ev.usage as JarvisLiveUsage);
+        setVoiceReady(Boolean(ev.voice));
+        retried.current = false;
+        // If they have clicked anywhere on the page already, sound and the microphone may start now.
+        const nav = navigator as Navigator & { userActivation?: { hasBeenActive: boolean } };
+        if (nav.userActivation?.hasBeenActive) ensureMic();
+        break;
+      }
+      case "state":
+        setServer(String(ev.name));
+        if (ev.name === "limit") setProblem("limit");
+        break;
+      case "greeting":
+        greetPending.current = Boolean(ev.spoken);
+        if (ev.spoken) setOpen(true);
+        break;
+      case "turn_start": {
+        const n = Number(ev.turn);
+        if (n > dead.current) current.current = n;
+        setTurn(n);
+        setCaption("");
+        if (greetPending.current) { setGreetingTurn(n); greetPending.current = false; }
+        break;
+      }
+      case "reply_text":
+        if (Number(ev.turn) === current.current) setCaption((c) => (c ? c + " " : "") + String(ev.text));
+        break;
+      case "transcript":
+        setYou(String(ev.text ?? ""));
+        break;
+      case "usage":
+        setUsage((u) => ({ ...(u as JarvisLiveUsage), ...(ev as unknown as JarvisLiveUsage) }));
+        break;
+      case "limit":
+        setProblem("limit");
+        break;
+      case "error":
+        setNote(ERRORS[String(ev.code)] ?? String(ev.message ?? "Something went wrong."));
+        if (ev.code === "voice_unavailable") setVoiceReady(false);
+        break;
+      case "moved":
+        setMoved(true);
+        movedRef.current = true;
+        closing.current = true;
+        break;
+      case "ended":
+        closing.current = true;
+        break;
+    }
+  };
+
+  const disconnect = useCallback((silent = false) => {
+    closing.current = true;
+    send({ type: "end" });
+    ws.current?.close();
+    ws.current = null;
+    audio.current?.stopMic();
+    audio.current?.flush();
+    setMicOpen(false);
+    setMuted(false);
+    setPlaying(false);
+    if (!silent) setPhase("idle");
+  }, []);
+
+  const connect = useCallback(async (greet: boolean) => {
+    if (ws.current && ws.current.readyState <= WebSocket.OPEN) return;
+    closing.current = false;
+    setMoved(false);
+    movedRef.current = false;
+    setProblem((p) => (p === "limit" ? p : ""));
+    setNote("");
+    setPhase("connecting");
+    let ticket: { ticket: string; path: string };
+    try {
+      ticket = await jarvisLiveApi.ticket();
+    } catch (err) {
+      setPhase("idle");
+      setNote(err instanceof ApiError ? err.message : "Jarvis could not start just now.");
+      return;
+    }
+    await ensureAudio().catch(() => {});
+    const w = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${ticket.path}`);
+    w.binaryType = "arraybuffer";
+    ws.current = w;
+    w.onopen = () => w.send(JSON.stringify({ type: "hello", ticket: ticket.ticket, tab_id: TAB_ID, greet, page: page.current }));
+    w.onmessage = (m) => {
+      if (m.data instanceof ArrayBuffer) {
+        const head = new DataView(m.data, 0, 8);
+        const n = head.getUint32(0, true);
+        if (n !== current.current || n <= dead.current) return; // stale: an interrupted or older turn
+        const a = audio.current;
+        if (!a) return;
+        a.play(m.data.slice(8));
+        if (!a.running) setNeedTap(true);
+        return;
+      }
+      try { onEvent(JSON.parse(m.data)); } catch { /* not ours */ }
+    };
+    w.onclose = (e) => {
+      if (ws.current === w) ws.current = null;
+      audio.current?.stopMic();
+      setMicOpen(false);
+      if (e.code === 4401) { setPhase("idle"); setNote("Jarvis's pass expired before he could connect. Try again."); return; }
+      if (closing.current || e.code === 4409) { setPhase(movedRef.current || e.code === 4409 ? "lost" : "idle"); return; }
+      // Unexpected: one quiet retry (the server keeps one conversation per learner, so no duplicate), then Reconnect.
+      if (!retried.current) {
+        retried.current = true;
+        window.setTimeout(() => connect(false), 1500);
+        setPhase("connecting");
+      } else {
+        setPhase("lost");
+        setNote("The connection to Jarvis dropped.");
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ensureAudio]);
+
+  // The login greeting: connect at once when greetings are on; sound and the microphone wait for the first click.
+  const enabled = !!base && base.enabled && base.engine === "fish" && base.mode !== "off";
+  useEffect(() => {
+    if (!enabled || !st?.availability.available || !st.preferences.proactive || autoTried.current) return;
+    autoTried.current = true;
+    connect(true);
+  }, [enabled, st, connect]);
+
+  useEffect(() => {
+    const first = () => {
+      const a = audio.current;
+      if (!a) return;
+      a.resume().then((ok) => { if (ok) setNeedTap(false); });
+      if (ws.current?.readyState === WebSocket.OPEN && !a.micOpen) ensureMic();
+    };
+    document.addEventListener("pointerdown", first, true);
+    return () => document.removeEventListener("pointerdown", first, true);
+  }, [ensureMic]);
+
+  // Leaving the app (sign out, closing the tab) ends the conversation.
+  useEffect(() => () => { disconnect(true); audio.current?.close(); audio.current = null; }, [disconnect]);
+
+  const start = async () => {
+    setOpen(true);
+    setView("main");
+    await ensureMic();
+    if (!ws.current) connect(false);
+  };
+
+  const toggleMute = () => {
+    const next = !muted;
+    audio.current?.setMuted(next);
+    setMuted(next);
+  };
+
+  const interrupt = () => { cutOff(); send({ type: "interrupt" }); };
+
+  const setPrefs = (p: Parameters<typeof jarvisLiveApi.setPreferences>[0]) =>
+    jarvisLiveApi.setPreferences(p).then((prefs) => setSt((s) => (s ? { ...s, preferences: prefs } : s))).catch(() => {});
+
+  if (!enabled || !st) return null;
+  const live = phase === "live";
+  const speakingNow = playing || (live && server === "speaking" && caption !== "");
+  const state: LState =
+    problem === "permission" ? "permission"
+    : problem === "limit" ? "limit"
+    : problem === "error" ? "error"
+    : phase === "connecting" ? "connecting"
+    : phase === "lost" ? "disconnected"
+    : !live ? "idle"
+    : muted ? "muted"
+    : interrupted ? "interrupted"
+    : speakingNow ? (greetingTurn !== null && turn === greetingTurn ? "greeting" : "speaking")
+    : server === "processing" ? "processing"
+    : "listening";
+  const micOn = live && micOpen && !muted;
+  const avail = st.availability;
+  const used = usage ? `${mmss(usage.voice_seconds)} of ${mmss(usage.voice_limit_seconds)} today` : "";
+
+  return (
+    <div className={`jv jl ${open ? "is-open" : ""}`} data-state={state} data-mood={MOOD[state] ?? "idle"} data-phase={phase}>
+      {open && (
+        <section className="jv-panel" aria-label="Jarvis" aria-live="polite">
+          <header className="jv-head">
+            <strong>Jarvis</strong>
+            <span className="jv-plan">{LABEL[state]}</span>
+            <button type="button" className="jv-gear" aria-label="Jarvis settings" title="Settings" aria-pressed={view !== "main"}
+              onClick={() => setView((v) => (v === "main" ? "settings" : "main"))}>⚙</button>
+            <button type="button" className="jv-x" aria-label="Close the panel (Jarvis keeps listening)" onClick={() => setOpen(false)}>✕</button>
+          </header>
+
+          {view === "settings" ? (
+            <div className="jv-set">
+              <h4>Today</h4>
+              <p className="jv-small">{used || "No conversation yet today."}{usage ? ` · ${usage.initiations} of ${usage.initiation_limit} greetings` : ""}</p>
+              <h4>Jarvis</h4>
+              <label className="jv-choice">
+                <input type="checkbox" checked={st.preferences.proactive} onChange={(e) => setPrefs({ proactive: e.target.checked })} />
+                <span>Greet me when I sign in<small>At most {usage?.initiation_limit ?? 5} a day.</small></span>
+              </label>
+              <label className="jv-choice">
+                <input type="checkbox" checked={st.preferences.memory} onChange={(e) => setPrefs({ memory: e.target.checked })} />
+                <span>Remember things between conversations<small>Short facts about your learning, never recordings.</small></span>
+              </label>
+              <label className="jv-choice jv-field">
+                <span>Call me<small>Leave empty for your first name.</small></span>
+                <input type="text" maxLength={40} defaultValue={st.preferences.address ?? ""} placeholder="Your first name"
+                  onBlur={(e) => { const v = e.target.value.trim(); setPrefs(v ? { address: v } : { clear_address: true }); }} />
+              </label>
+              <div className="jv-row jv-offer">
+                <button type="button" className="btn btn-small" onClick={() => { setView("memory"); jarvisLiveApi.memory().then(setMemories).catch(() => setMemories([])); }}>What he remembers</button>
+                <button type="button" className="btn btn-small" onClick={() => { setView("history"); jarvisLiveApi.history().then(setHistory).catch(() => setHistory([])); }}>History</button>
+              </div>
+              <button type="button" className="jv-linkish" onClick={() => {
+                disconnect();
+                jarvisApi.settings({ mode: "off" }).then(() => window.dispatchEvent(new CustomEvent(SETTINGS_EVENT))).catch(() => {});
+              }}>Turn Jarvis off (back on from your profile menu)</button>
+            </div>
+          ) : view === "memory" ? (
+            <div className="jv-set">
+              <h4>What he remembers</h4>
+              {memories === null ? <p className="jv-small">Loading...</p> : memories.length === 0 ? <p className="jv-small">Nothing yet.</p> : (
+                <ul className="jv-list">
+                  {memories.map((m) => (
+                    <li key={m.id}>
+                      <span>{m.text}</span>
+                      <button type="button" className="jv-linkish" aria-label={`Forget: ${m.text}`}
+                        onClick={() => jarvisLiveApi.deleteMemory(m.id).then(() => setMemories((ms) => (ms ?? []).filter((x) => x.id !== m.id))).catch(() => {})}>Forget</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!!memories?.length && (
+                <button type="button" className="btn btn-small" onClick={() => jarvisLiveApi.deleteAllMemory().then(() => setMemories([])).catch(() => {})}>Forget everything</button>
+              )}
+              <button type="button" className="jv-linkish" onClick={() => setView("settings")}>Back</button>
+            </div>
+          ) : view === "history" ? (
+            <div className="jv-set">
+              <h4>Recent conversation</h4>
+              {history === null ? <p className="jv-small">Loading...</p> : history.filter((t) => t.text).length === 0 ? <p className="jv-small">Nothing yet.</p> : (
+                <ul className="jv-list jv-history">
+                  {history.filter((t) => t.text).slice(-30).map((t, i) => (
+                    <li key={i}><b>{t.role === "user" ? "You" : "Jarvis"}</b> {t.text}{t.interrupted ? " (interrupted)" : ""}</li>
+                  ))}
+                </ul>
+              )}
+              {!!history?.length && (
+                <button type="button" className="btn btn-small" onClick={() => jarvisLiveApi.clearHistory().then(() => setHistory([])).catch(() => {})}>Clear the words</button>
+              )}
+              <button type="button" className="jv-linkish" onClick={() => setView("settings")}>Back</button>
+            </div>
+          ) : !avail.available ? (
+            <p className="jv-caption">{avail.reason}</p>
+          ) : live ? (
+            <>
+              <div className="jv-status">
+                <span className="jv-state">{LABEL[state]}</span>
+                <span className={`jv-mic ${micOn ? "is-on" : ""}`} title={micOn ? "Your microphone is on" : "Your microphone is off"}>
+                  {micOn ? "Mic on" : "Mic off"}
+                </span>
+              </div>
+              <p className="jv-caption">{caption || (state === "listening" ? (micOn ? "Go ahead, I am listening." : "Click anywhere to let Jarvis hear you.") : "")}</p>
+              {you && <p className="jv-you"><span>You</span> {you}</p>}
+              {needTap && (
+                <button type="button" className="btn btn-small btn-primary" onClick={() => ensureMic()}>Tap to hear Jarvis</button>
+              )}
+              {!voiceReady && <p className="jv-small">His voice is not set up yet, so his words appear here.</p>}
+              {note && <p className="jv-note" role="status">{note}</p>}
+              <div className="jv-row">
+                <span className="jv-time" title="Voice time used today">{used}</span>
+                {speakingNow && <button type="button" className="btn btn-small" onClick={interrupt}>Interrupt</button>}
+                <button type="button" className="btn btn-small" aria-pressed={muted} onClick={toggleMute}>{muted ? "Unmute" : "Mute"}</button>
+                <button type="button" className="btn btn-small" onClick={() => disconnect()}>End</button>
+              </div>
+            </>
+          ) : phase === "connecting" ? (
+            <p className="jv-caption">Waking Jarvis up...</p>
+          ) : phase === "lost" ? (
+            <>
+              <p className="jv-caption">{moved ? "Jarvis is talking with you in another tab." : note || "The connection to Jarvis dropped."}</p>
+              <div className="jv-row jv-offer">
+                <button type="button" className="btn btn-small btn-primary" onClick={() => connect(false)}>{moved ? "Talk here instead" : "Reconnect"}</button>
+              </div>
+            </>
+          ) : (
+            <>
+              {note && <p className="jv-note" role="status">{note}</p>}
+              <p className="jv-caption">{problem === "limit" ? "Today's voice time with Jarvis is used up. He will be glad to continue tomorrow." : "Jarvis knows your labs and where you are. Just talk; you can interrupt him any time."}</p>
+              {problem !== "limit" && (
+                <button type="button" className="btn btn-small btn-primary" onClick={start}>{problem || note ? "Try again" : "Start talking"}</button>
+              )}
+              {used && <p className="jv-small">{used}</p>}
+            </>
+          )}
+        </section>
+      )}
+      <button type="button" className="jv-orb" aria-label={LABEL[state]} aria-expanded={open} title={LABEL[state]}
+        onClick={() => { setOpen((o) => !o); if (!live && phase !== "connecting" && avail.available && problem !== "limit") start(); }}>
+        <span className="jv-core" aria-hidden="true" />
+        <span className="jv-ring" aria-hidden="true" />
+        <span className="jv-ring jv-ring-2" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
