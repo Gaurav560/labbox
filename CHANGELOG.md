@@ -2,6 +2,8 @@
 
 ## 29 November: Jarvis notices what happens in LabBox
 
+- No more crackle on his loud syllables: a look-ahead limiter in the player replaces the compressor (measured: no
+  clipping left, even for a much louder voice at full volume).
 - Speaking speed 1.08 (owner).
 - While they talk, the page tells Jarvis quietly when they press Check (what failed and why), open a chapter, a command
   fails in the terminal, or the tutor answers. After a second failed Check on the same task he offers help once (if he
