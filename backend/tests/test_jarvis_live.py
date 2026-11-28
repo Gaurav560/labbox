@@ -162,3 +162,115 @@ def test_memory_switched_off_keeps_nothing_and_shows_nothing():
         s.commit()
         assert memory.for_context(s, u) == []
         assert asyncio.run(memory.extract(s, u, [("user", "hi")], None, FakeLlm('{"facts": [{"kind": "note", "text": "x"}]}'))) == 0
+
+
+# ---------------------------------------------------------------- speaking: sentences and Fish Audio (Part 3.4, 2.2)
+
+import asyncio  # noqa: E402
+
+import msgpack  # noqa: E402
+import pytest  # noqa: E402
+import websockets  # noqa: E402
+
+from app.config import get_settings  # noqa: E402
+from app.jarvis_live import tts  # noqa: E402
+from app.jarvis_live.speech_chunks import SentenceChunker  # noqa: E402
+
+
+def test_sentences_are_cut_at_their_ends_never_inside_words():
+    c = SentenceChunker()
+    out = []
+    for delta in ["Good eve", "ning, Rahul. You left off with Spring Security, e.g. the filter cha", "in. It costs 3.5 se",
+                  "conds! Shall we go on?"]:
+        out += c.feed(delta)
+    out += c.flush()
+    assert out == ["Good evening, Rahul.", "You left off with Spring Security, e.g. the filter chain.",
+                   "It costs 3.5 seconds!", "Shall we go on?"]
+
+
+def test_a_very_long_sentence_is_cut_at_a_comma_and_short_ones_wait():
+    c = SentenceChunker()
+    assert c.feed("Yes. ") == []  # too short alone: it waits for the next sentence
+    long = "a" * 50 + ", " + "b" * 200
+    pieces = c.feed(long)
+    assert pieces and pieces[0].startswith("Yes.") and pieces[0].endswith(",") and len(pieces[0]) <= 220
+
+
+@pytest.fixture
+def fish_server(monkeypatch):
+    """A local stand-in for wss://api.fish.audio/v1/tts/live, speaking the documented MessagePack protocol."""
+    seen = {"messages": [], "headers": None}
+    behaviour = {"mode": "ok"}
+
+    async def handler(ws):
+        seen["headers"] = dict(ws.request.headers)
+        async for raw in ws:
+            msg = msgpack.unpackb(raw, raw=False)
+            seen["messages"].append(msg)
+            if msg["event"] == "flush":
+                if behaviour["mode"] == "error":
+                    await ws.send(msgpack.packb({"event": "finish", "reason": "error"}))
+                    return
+                await ws.send(msgpack.packb({"event": "audio", "audio": b"\x01\x00" * 2400}, use_bin_type=True))
+            if msg["event"] == "stop":
+                await ws.send(msgpack.packb({"event": "finish", "reason": "stop"}))
+                return
+
+    async def start():
+        return await websockets.serve(handler, "127.0.0.1", 0)
+
+    s = get_settings()
+    monkeypatch.setattr(s, "FISH_API_KEY", "test-key")
+    monkeypatch.setattr(s, "FISH_VOICE_ID", "voice-123")
+    return start, seen, behaviour
+
+
+def test_fish_voice_speaks_the_documented_protocol(fish_server):
+    start, seen, _ = fish_server
+
+    async def run():
+        server = await start()
+        port = server.sockets[0].getsockname()[1]
+        v = tts.FishVoice(url=f"ws://127.0.0.1:{port}")
+        await v.open()
+        await v.say("Good evening, Rahul.")
+        await v.say("Shall we go on?")
+        await v.end()
+        chunks = [c async for c in v.audio()]
+        await v.close()
+        server.close()
+        return chunks, v.bytes_sent
+
+    chunks, sent = asyncio.run(run())
+    assert len(chunks) == 2 and all(len(c) == 4800 for c in chunks)
+    assert seen["headers"]["authorization"] == "Bearer test-key" and seen["headers"]["model"] == get_settings().FISH_TTS_MODEL
+    events = [m["event"] for m in seen["messages"]]
+    assert events == ["start", "text", "flush", "text", "flush", "stop"]
+    req = seen["messages"][0]["request"]
+    assert req["reference_id"] == "voice-123" and req["format"] == "pcm" and req["sample_rate"] == 24000
+    assert sent == len("Good evening, Rahul. ".encode()) + len("Shall we go on? ".encode())
+
+
+def test_fish_errors_are_reported_never_replaced_by_another_voice(fish_server, monkeypatch):
+    start, _, behaviour = fish_server
+    behaviour["mode"] = "error"
+
+    async def run():
+        server = await start()
+        port = server.sockets[0].getsockname()[1]
+        v = tts.FishVoice(url=f"ws://127.0.0.1:{port}")
+        await v.open()
+        await v.say("Hello there, Rahul.")
+        try:
+            return [c async for c in v.audio()]
+        finally:
+            await v.close()
+            server.close()
+
+    with pytest.raises(tts.TtsError) as e:
+        asyncio.run(run())
+    assert e.value.code == "voice"
+    monkeypatch.setattr(get_settings(), "FISH_API_KEY", "")
+    with pytest.raises(tts.TtsError) as e:
+        asyncio.run(tts.FishVoice().open())
+    assert e.value.code == "not_configured"
