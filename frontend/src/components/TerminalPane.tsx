@@ -4,6 +4,9 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import { terminalUrl } from "../api";
 import { useTextSizes } from "../textSize";
 import { TERMINAL_THEMES, useTheme } from "../theme";
+import { lastLines, useScreenSource } from "./jarvisScreen";
+
+const JARVIS_LINES = 150; // the terminal lines Jarvis gets when he looks
 
 interface Props {
   labId: string;
@@ -32,6 +35,26 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
   const [manualKey, setManualKey] = useState(0);
   const onConnectedRef = useRef(onConnected);
   onConnectedRef.current = onConnected;
+
+  // What Jarvis sees of this terminal when he looks: its last lines as shown on screen (wrapped lines joined), and
+  // whether it is the one they are looking at (a hidden tab has no size).
+  useScreenSource("terminal", () => {
+    const term = termRef.current;
+    if (!term) return null;
+    const buf = term.buffer.active, lines: string[] = [];
+    for (let i = Math.max(0, buf.length - JARVIS_LINES * 2); i < buf.length; i++) {
+      const line = buf.getLine(i);
+      if (!line) continue;
+      if (line.isWrapped && lines.length) lines[lines.length - 1] += line.translateToString(true);
+      else lines.push(line.translateToString(true));
+    }
+    const host = hostRef.current;
+    return {
+      active: !!host && host.offsetWidth > 0 && host.offsetHeight > 0,
+      connection: state,
+      lines: lastLines(lines, JARVIS_LINES),
+    };
+  }, "terminal");
 
   useImperativeHandle(ref, () => ({
     paste(text: string) {

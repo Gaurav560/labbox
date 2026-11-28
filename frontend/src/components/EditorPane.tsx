@@ -8,6 +8,7 @@ import { usePersistentState } from "../persist";
 import { languageFor, modelUri, monaco } from "../monaco";
 import { useTheme } from "../theme";
 import FileIcon, { languageName } from "./FileIcon";
+import { around, useScreenSource } from "./jarvisScreen";
 
 export interface Tab {
   path: string;
@@ -52,8 +53,30 @@ export default function EditorPane({ labId, tabs, activePath, onSelect, onClose,
   saveRef.current = onSave;
 
   const [cursor, setCursor] = useState({ line: 1, col: 1, selected: 0 });
+  const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
+
+  // What Jarvis sees of the editor when he looks: the open file with their unsaved code (around the cursor, if the
+  // file is long), where the cursor is, and what is selected.
+  useScreenSource("editor", () => {
+    if (!active) return { open_file: null, note: "No file is open in the editor." };
+    const ed = editorRef.current;
+    const sel = ed?.getSelection();
+    const selected = sel && ed?.getModel() ? ed.getModel()!.getValueInRange(sel) : "";
+    const part = around(active.content, cursor.line);
+    return {
+      path: active.path,
+      language: languageName(active.path),
+      unsaved: active.content !== active.saved,
+      cursor: { line: cursor.line, column: cursor.col },
+      selected_text: selected ? selected.slice(0, 1500) : null,
+      content: part.text,
+      showing: part.lines > part.to - part.from + 1 ? `lines ${part.from} to ${part.to} of ${part.lines}` : `all ${part.lines} lines`,
+      other_tabs: tabs.filter((t) => t.path !== active.path).map((t) => t.path),
+    };
+  });
 
   const onMount: OnMount = (editor) => {
+    editorRef.current = editor;
     registerCompletions();
     registerAiCompletion();
     editor.onDidChangeCursorSelection((e) => {

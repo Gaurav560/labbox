@@ -1,5 +1,12 @@
 # Changelog
 
+## 29 November: Jarvis sees the LabBox screen and terminal
+
+- When he needs to, Jarvis looks at the learner's LabBox page: the lesson step and task, the open file with unsaved
+  code and cursor (Lite editor) or the lines on screen (VS Code), the last Check, the tutor's answer, and the
+  terminal's last lines. Only LabBox, only when he looks, never stored; secrets hidden on the page and again on the
+  server. A switch in his settings (on by default) and "What Jarvis can see". Migration 0021.
+
 ## 28 November, late: Jarvis listens and thinks with OpenAI Realtime, speaks with Fish Audio
 
 - Reply length fits the question: short and complete by default, long only when they ask for an explanation (each

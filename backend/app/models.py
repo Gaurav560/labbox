@@ -291,6 +291,7 @@ class JarvisPreference(SQLModel, table=True):
     timezone: str | None = None  # an IANA zone they chose for greetings; None: IST
     proactive: bool = True  # Jarvis may greet them when they sign in
     memory: bool = True  # Jarvis may remember facts between conversations
+    screen: bool = True  # Jarvis may look at their LabBox screen and terminal (owner, 29 November)
     updated_at: datetime = Field(default_factory=utcnow)
 
 

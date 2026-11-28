@@ -1,6 +1,40 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { useTextSizes } from "../textSize";
+import { useScreenSource } from "./jarvisScreen";
+
+const top = (el: Element | null) => parseFloat((el as HTMLElement | null)?.style.top || "NaN");
+const text = (el: Element | null) => (el?.textContent ?? "").replace(/\u00a0/g, " ");
+
+/** What VS Code shows (same address as the app, so the page can read it): the active file, the lines on screen with
+ * their numbers, the cursor line, problems, notifications, and the terminal's text when VS Code draws it as text. */
+function readVsCode(doc: Document): Record<string, unknown> {
+  const group = doc.querySelector(".editor-group-container.active") ?? doc;
+  const tab = group.querySelector(".tab.active");
+  const editor = group.querySelector(".monaco-editor:not(.minimap)");
+  const numbers = new Map<number, string>();
+  editor?.querySelectorAll(".margin-view-overlays > div").forEach((d) => {
+    const n = d.querySelector(".line-numbers");
+    if (n) numbers.set(top(d), text(n).trim());
+  });
+  const lines = [...(editor?.querySelectorAll(".view-lines > .view-line") ?? [])]
+    .map((l) => ({ at: top(l), code: text(l) }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ at, code }) => `${numbers.get(at) ?? "?"}: ${code}`);
+  const rows = [...doc.querySelectorAll(".terminal-wrapper.active .xterm-rows > div, .terminal.xterm .xterm-rows > div")].map(text);
+  return {
+    editor: "VS Code (the full IDE inside their machine)",
+    open_file: tab ? (tab.getAttribute("title") || tab.getAttribute("aria-label") || text(tab)).trim() : null,
+    where: [...group.querySelectorAll(".breadcrumbs-control .monaco-breadcrumb-item")].map((c) => text(c).trim()).filter(Boolean).join(" > ") || null,
+    unsaved: !!tab?.classList.contains("dirty"),
+    cursor_line: text(editor?.querySelector(".line-numbers.active-line-number") ?? null).trim() || null,
+    lines_on_screen: lines.length ? lines : null,
+    problems: doc.querySelector('.statusbar-item[id*="problems"]')?.getAttribute("aria-label") ?? null,
+    notifications: [...doc.querySelectorAll(".notifications-toasts .notification-list-item-message")].map(text).slice(0, 3),
+    vscode_terminal: rows.some((r) => r.trim()) ? rows.filter((r, i, all) => i < all.length - 1 || r.trim()).slice(-60)
+      : "VS Code's own terminal is not readable from the page (it is drawn as a picture); the LabBox terminal is.",
+  };
+}
 
 // Real VS Code (openvscode-server) running inside the learner's own machine, shown through the
 // signed-in /ide proxy. If the server has no VS Code, or it does not start, the lab falls back to the
@@ -51,6 +85,14 @@ export default function IdePane({ labId, onUnavailable }: { labId: string; onUna
 function IdeFrame({ src }: { src: string }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [shown, setShown] = useState(false);
+  useScreenSource("ide", () => {
+    try {
+      const doc = ref.current?.contentDocument;
+      return doc ? readVsCode(doc) : { editor: "VS Code", note: "still opening" };
+    } catch {
+      return { editor: "VS Code", note: "VS Code runs at another address here, so the page cannot read it; saved files can be read." };
+    }
+  });
   useEffect(() => {
     const started = Date.now();
     const timer = setInterval(() => {

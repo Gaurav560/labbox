@@ -16,6 +16,7 @@ import {
 import { useAuth } from "../auth";
 import { usePhone } from "../usePhone";
 import JarvisVisual from "./JarvisVisual";
+import { snapshot } from "./jarvisScreen";
 import { LiveAudio, VOLUME_DEFAULT, VOLUME_MAX } from "./liveAudio";
 
 /* The specification's states (Part 9), plus "idle" when no conversation is open. */
@@ -64,6 +65,8 @@ export default function JarvisLive() {
 function Live() {
   const [base, setBase] = useState<JarvisStatus | null>(null);
   const [st, setSt] = useState<JarvisLiveStatus | null>(null);
+  const seesScreen = useRef(true); // their switch "Let Jarvis see my LabBox screen and terminal" (the server checks it too)
+  seesScreen.current = st?.preferences.screen ?? true;
   const [usage, setUsage] = useState<JarvisLiveUsage | null>(null);
   const [phase, setPhase] = useState<"idle" | "connecting" | "live" | "lost">("idle");
   const [server, setServer] = useState("listening"); // the server's state for the conversation
@@ -269,6 +272,16 @@ function Live() {
       case "ended":
         closing.current = true;
         break;
+      case "screen_request": { // Jarvis wants to look (components/jarvisScreen.ts): only this page, only now
+        const what = ev.what === "terminal" ? "terminal" : "screen";
+        if (!seesScreen.current) send({ type: "screen", id: ev.id, refused: true });
+        else {
+          let data: Record<string, unknown> | null = null;
+          try { data = snapshot(what); } catch { data = null; }
+          send({ type: "screen", id: ev.id, data });
+        }
+        break;
+      }
     }
   };
 
@@ -434,11 +447,25 @@ function Live() {
                 <input type="checkbox" checked={st.preferences.memory} onChange={(e) => setPrefs({ memory: e.target.checked })} />
                 <span>Remember things between conversations<small>Short facts about your learning, never recordings.</small></span>
               </label>
+              <label className="jv-choice">
+                <input type="checkbox" checked={st.preferences.screen} onChange={(e) => setPrefs({ screen: e.target.checked })} />
+                <span>Let him see my LabBox screen and terminal<small>Only LabBox, only when he looks; secrets are hidden.</small></span>
+              </label>
               <label className="jv-choice jv-field">
                 <span>Call me<small>Leave empty for your first name.</small></span>
                 <input type="text" maxLength={40} defaultValue={st.preferences.address ?? ""} placeholder="Your first name"
                   onBlur={(e) => { const v = e.target.value.trim(); setPrefs(v ? { address: v } : { clear_address: true }); }} />
               </label>
+              <details className="jv-sees">
+                <summary>What Jarvis can see</summary>
+                <p className="jv-small">Your name, goal and level; your progress in every lab, your streak and certificates; where
+                  you left off and what you found hard this week; short notes from earlier conversations (if memory is on).</p>
+                {st.preferences.screen && <p className="jv-small">When he needs to, he looks at this LabBox page: the lesson step and
+                  task, the file open in the editor with your unsaved code and cursor, the last Check, the tutor&apos;s answer, and
+                  the last lines of your terminal. Never other tabs or apps, never stored, and anything that looks like a key or
+                  password is hidden first.</p>}
+                <p className="jv-small">Never your email, password or payment details.</p>
+              </details>
               <div className="jv-row jv-offer">
                 <button type="button" className="btn btn-small" onClick={() => { setView("memory"); jarvisLiveApi.memory().then(setMemories).catch(() => setMemories([])); }}>What he remembers</button>
                 <button type="button" className="btn btn-small" onClick={() => { setView("history"); jarvisLiveApi.history().then(setHistory).catch(() => setHistory([])); }}>History</button>

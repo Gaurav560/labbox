@@ -2502,6 +2502,8 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .jl-used { width: 100%; font: 500 11.5px var(--font-code, ui-monospace, monospace); color: var(--jl-dim); }
 .jl-card .jv-set { color: var(--jl-ink); }
 .jl-card .jv-set h4 { color: var(--jl-ink); }
+.jl-card .jv-sees summary { cursor: pointer; font-size: 13px; color: var(--jl-ink); margin: 8px 0 4px; }
+.jl-card .jv-sees p { margin: 4px 0; }
 .jl-card .jv-small, .jl-card .jv-choice small { color: var(--jl-dim); opacity: 1; }
 .jl-card .jv-linkish { color: var(--jl-teal); }
 .jl-orb { position: relative; overflow: hidden; width: 72px; height: 72px; padding: 0; border-radius: 50%; border: 1px solid var(--jl-line); background: var(--jl-bg);

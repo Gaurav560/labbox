@@ -43,7 +43,7 @@ from ..config import get_settings
 from ..db import engine
 from ..models import JarvisSession, JarvisTurn, User, utcnow
 from .. import jarvis
-from . import context, greeting, memory, usage
+from . import context, greeting, memory, screen, usage
 from .brain import BrainError, RealtimeBrain
 from .llm import OpenAiText
 from .persona import PERSONA
@@ -61,6 +61,8 @@ IDLE_END = 10 * 60  # a session with no speech for this long ends itself
 SHORT_TERM_TURNS = 12  # what the model sees of the current conversation
 ECHO_OVERLAP = 0.7  # a "learner" utterance made mostly of word pairs he just said is his own voice from the speakers
 MAX_TEXT = 1500
+PAGE_WAIT = 2.5  # seconds the page has to answer "what is on your screen" before he does without it
+MAX_PAGE_MESSAGE = 400_000  # characters: a screen report larger than this is not read
 TITLE_GAP = 3  # replies without "Sir" (or their name) before he may say it again: at most one reply in four
 BARGE_VOICED = 0.4  # seconds of voice (slices with a human pitch) over him that make a real interruption
 BARGE_LOOKBACK = 0.8  # OpenAI reports a sound a little after it starts: voice this far back counts
@@ -99,7 +101,10 @@ CONVERSATION_TASK = """You are in a spoken conversation with them, and you lead 
   person would before anything else. Then move gently to their learning: where they left off, what comes next, a quick
   check of what they understood.
 - Follow them when they change the subject. One question per turn, never an interrogation. Keep to what you know; say
-  so when you do not know."""
+  so when you do not know.
+- You can look at their LabBox screen (get_screen) and terminal (get_terminal) when the tools are offered. When they
+  say "this", "here", "my code", "this error", or ask what is wrong or what to do, look first, then answer from what
+  you saw: name the file and line, never read code aloud beyond a few words. Do not say you looked; just know it."""
 
 SHORT_REPLY = """This reply: short. One or two sentences, about 15 to 35 words: the point first, complete on its own,
 then at most one short question. Nothing more: no second suggestion, no "if you'd like"."""
@@ -282,6 +287,8 @@ class LiveSession:
     audible: bool = False  # the browser is playing his voice (it may play on after his turn has ended here)
     barge: dict | None = None  # a sound over his voice, not yet known to be speech: {"timer": task}
     voiced: list = field(default_factory=list)  # (monotonic time, seconds of voice) from the browser, the last few seconds
+    page_waits: dict = field(default_factory=dict)  # request id -> future: the page's answer to "what is on your screen"
+    reply_size: str = ""  # the length instruction of the current reply (kept for the reply after a tool)
     held: dict = field(default_factory=dict)  # OpenAI item id -> True: a sound over his voice, waiting for its words
     gates: dict = field(default_factory=dict)  # OpenAI item id -> the Gate of the reply to it
     heard_seconds: dict = field(default_factory=dict)  # OpenAI item id -> seconds of the learner's speech
@@ -425,8 +432,10 @@ class LiveSession:
         if self.brain is not None:
             await self.brain.close()
         self.brain = self.providers.brain()
+        with Session(engine) as db:
+            sees = usage.preference(db, self.user_id).screen
         try:
-            await self.brain.open(self._instructions(), jarvis.TOOLS, self.history)
+            await self.brain.open(self._instructions(), jarvis.TOOLS + (screen.TOOLS if sees else []), self.history)
         except BrainError as e:
             self.brain = None
             await self.event("error", code="thinking_unavailable", message=str(e)[:200], retry=True)
@@ -445,8 +454,11 @@ class LiveSession:
             if msg.get("bytes") is not None:
                 await self._on_audio(msg["bytes"])
                 continue
+            raw = msg.get("text") or "{}"
+            if len(raw) > MAX_PAGE_MESSAGE:
+                continue  # far larger than any message the page sends
             try:
-                ev = json.loads(msg.get("text") or "{}")
+                ev = json.loads(raw)
             except ValueError:
                 continue
             kind = ev.get("type")
@@ -466,6 +478,10 @@ class LiveSession:
                 self.audible = bool(ev.get("on"))
             elif kind == "voice":
                 await self._on_voice(ev.get("n"))
+            elif kind == "screen":  # the page's answer to a screen_request
+                wait = self.page_waits.get(str(ev.get("id") or ""))
+                if wait and not wait.done():
+                    wait.set_result(ev.get("data") if not ev.get("refused") else None)
             elif kind == "open":
                 await self._open()
             elif kind == "page":
@@ -660,6 +676,7 @@ class LiveSession:
             await self._ask()  # no words to go by (no captions): the session's own instructions
             return
         size = LONG_REPLY if text is not None and wants_detail(text) else SHORT_REPLY
+        self.reply_size = size
         await self._ask(self._instructions(f"{CONVERSATION_TASK}\n\n{size}"), gate=gate)
 
     async def _redo_long(self, gate: Gate) -> None:
@@ -667,6 +684,7 @@ class LiveSession:
         OpenAI has not started the short one yet, it is skipped when it starts, and the long one is asked for then
         (one reply at a time; nothing here may wait, or the events that would end the wait could not arrive)."""
         long = self._instructions(f"{CONVERSATION_TASK}\n\n{LONG_REPLY}")
+        self.reply_size = LONG_REPLY
         if self.pending and self.pending.get("gate") is gate:
             gate.then = long
             gate.noise = True
@@ -832,16 +850,53 @@ class LiveSession:
                         await self._drop(str(o["id"]))
                 return
         if calls and response.get("status") == "completed" and self.brain:
-            for c in calls:  # his read-only tools (the lesson step, the task, their code, the last check, progress)
+            # In a task: a look at the screen waits for the page, and OpenAI's events must keep flowing meanwhile.
+            asyncio.create_task(self._run_tools(calls, self.turn_no))
+
+    async def _run_tools(self, calls: list[dict], asked_at: int) -> None:
+        """His tools: read-only answers from LabBox (the lesson step, the task, their code, the last check, progress)
+        or from their page (the screen, the terminal). Then his reply, unless they have started a new turn since."""
+        brain = self.brain
+        for c in calls:
+            name = str(c.get("name", ""))
+            if name in screen.NAMES:
+                out = await self._look(name)
+            else:
                 with Session(engine) as db:
                     user = self._user(db)
                     probe = JarvisSession(user_id=self.user_id, lab_id=self.page.get("lab"), chapter_id=self.page.get("chapter"))
                     try:
-                        out = jarvis.run_tool(db, user, probe, str(c.get("name", "")), self.page.get("step"))[:12_000]
+                        out = jarvis.run_tool(db, user, probe, name, self.page.get("step"))[:12_000]
                     except Exception as e:
                         out = f"The tool failed: {type(e).__name__}"
-                await self.brain.tool_output(str(c.get("call_id", "")), out)
-            await self._ask()
+            if brain is not self.brain or self.closed:
+                return  # the connection was replaced meanwhile
+            try:
+                await brain.tool_output(str(c.get("call_id", "")), out)
+            except BrainError:
+                return
+        if self.turn_no == asked_at and not self.user_speaking:
+            size = self.reply_size
+            await self._ask(self._instructions(f"{CONVERSATION_TASK}\n\n{size}") if size else None)
+
+    async def _look(self, name: str) -> str:
+        """Asks their page what it shows (get_screen, get_terminal), if they allow it."""
+        with Session(engine) as db:
+            if not usage.preference(db, self.user_id).screen:
+                return "They have switched off letting you see their screen and terminal (Jarvis settings)."
+        rid = uuid.uuid4().hex[:12]
+        wait = asyncio.get_running_loop().create_future()
+        self.page_waits[rid] = wait
+        try:
+            await self.event("screen_request", id=rid, what="terminal" if name == "get_terminal" else "screen")
+            data = await asyncio.wait_for(wait, PAGE_WAIT)
+        except asyncio.TimeoutError:
+            return "Their page did not answer in time (it may be closed or busy): you cannot see their screen right now."
+        finally:
+            self.page_waits.pop(rid, None)
+        if data is None:
+            return "Their page declined to share the screen (they switched it off)."
+        return screen.describe(data, name)
 
     async def _interrupt(self) -> None:
         turn = self.current

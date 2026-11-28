@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, ApiError, type Task, type TutorReply } from "../api";
 import LessonMarkdown from "./LessonMarkdown";
+import { useScreenSource } from "../components/jarvisScreen";
 
 // The AI tutor for a task: "Ask the tutor" until it passes, then "Review my code".
 // Both use the learner's daily AI budget; the tutor nudges and asks, it never hands over the solution.
@@ -12,13 +13,22 @@ export default function TutorBox({ labId, chapterId, task, startOpen = false, on
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<TutorReply | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [asked, setAsked] = useState("");
   const review = task.passed === true;
+  // What Jarvis sees of the tutor when he looks: the last question and the tutor's answer on screen.
+  useScreenSource("tutor", () => (open ? {
+    kind: review ? "code review" : "tutor",
+    task: task.title,
+    last_question: asked || null,
+    answer_on_screen: answer ? answer.reply.slice(0, 2000) : null,
+  } : null));
 
   const run = async () => {
     setBusy(true);
     setError(null);
     try {
       setAnswer(review ? await api.review(labId, chapterId, task.id) : await api.tutor(labId, chapterId, task.id, question));
+      setAsked(review ? "" : question);
       setQuestion("");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "The tutor is not available right now.");
