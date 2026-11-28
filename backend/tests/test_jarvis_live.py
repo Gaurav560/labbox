@@ -331,3 +331,12 @@ def test_the_voice_speed_is_one_setting(monkeypatch):
     assert tts._start_request("v")["prosody"] == {"speed": 1.15, "volume": 5.0}
     monkeypatch.setattr(get_settings(), "FISH_SPEED", 9)
     assert tts._start_request("v")["prosody"]["speed"] == 2.0  # kept within what Fish Audio accepts
+
+
+def test_a_chosen_form_of_address_is_used_in_every_reply():
+    with Session(engine) as s:
+        u = _user(s, "jarvis-ctx-sir", "Gaurav")
+        text = context.build(s, u, now=ist(19, 0), address="Sir").text
+    assert 'They asked to be addressed as "Sir": use it in every reply' in text and "Address them as" not in text
+    from app.jarvis_live.persona import PERSONA
+    assert "use it in every reply" in PERSONA
