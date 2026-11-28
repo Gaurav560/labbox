@@ -282,66 +282,6 @@ class LabSlot(SQLModel, table=True):
     released_reason: str | None = None  # "swapped"
 
 
-class JarvisPreference(SQLModel, table=True):
-    """How a learner wants Jarvis to behave (specs/jarvis.md, Parts 4, 5 and 8). No row: the defaults."""
-    __tablename__ = "jarvis_preference"
-
-    user_id: int = Field(foreign_key="user.id", primary_key=True)
-    address: str | None = None  # how Jarvis addresses them ("Sir", "Meera", ...); None: their first name, if known
-    timezone: str | None = None  # an IANA zone they chose for greetings; None: IST
-    proactive: bool = True  # Jarvis may greet them when they sign in
-    memory: bool = True  # Jarvis may remember facts between conversations
-    updated_at: datetime = Field(default_factory=utcnow)
-
-
-class JarvisMemory(SQLModel, table=True):
-    """One fact Jarvis remembers about a learner, extracted at the end of a conversation; the learner can see, edit
-    and delete each one. Never a transcript."""
-    __tablename__ = "jarvis_memory"
-
-    id: int | None = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="user.id", index=True)
-    kind: str = "note"  # preference, goal, difficulty, mastered, question, note
-    text: str
-    session_id: int | None = None  # the conversation it came from
-    created_at: datetime = Field(default_factory=utcnow)
-    updated_at: datetime = Field(default_factory=utcnow)
-
-
-class JarvisInitiation(SQLModel, table=True):
-    """A proactive greeting, one per login (login_key), so refreshes, remounts and extra tabs never greet twice.
-    The daily limit counts these rows."""
-    __tablename__ = "jarvis_initiation"
-    __table_args__ = (UniqueConstraint("user_id", "login_key", name="uq_jarvis_initiation_login"),)
-
-    id: int | None = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="user.id", index=True)
-    login_key: str
-    created_at: datetime = Field(default_factory=utcnow, index=True)
-
-
-class JarvisTurn(SQLModel, table=True):
-    """One turn of a live conversation: what was said (text, capped), how much audio it took, what it cost, and
-    whether it was interrupted. The daily voice limit sums audio_seconds. No audio is stored."""
-    __tablename__ = "jarvis_turn"
-
-    id: int | None = Field(default=None, primary_key=True)
-    session_id: int = Field(foreign_key="jarvis_session.id", index=True)
-    user_id: int = Field(foreign_key="user.id", index=True)
-    turn_id: str
-    role: str  # "user" or "jarvis"
-    text: str = ""
-    audio_seconds: float = 0.0  # the learner's speech received, or Jarvis's speech sent
-    llm_in_tokens: int = 0
-    llm_cached_tokens: int = 0
-    llm_out_tokens: int = 0
-    tts_bytes: int = 0  # UTF-8 bytes sent to Fish Audio (what it bills)
-    stt_seconds: float = 0.0  # audio sent to speech recognition
-    cost_usd: float = 0.0
-    interrupted: bool = False
-    created_at: datetime = Field(default_factory=utcnow, index=True)
-
-
 class JarvisSession(SQLModel, table=True):
     """One voice conversation with Jarvis (owner, 28 November): who, where, how long, and what it cost, from the usage
     OpenAI reports after each reply. kind is "pro" or "trial" (a free learner's one-time taste)."""

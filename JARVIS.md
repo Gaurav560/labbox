@@ -1,5 +1,17 @@
 # Jarvis: implementation record
 
+**Parked (owner, 28 November, evening).** The Fish Audio build (steps 1 to 5: context and greeting, migration 0019,
+limits and memory, the Fish Audio client, `gpt-transcribe` recognition, the live WebSocket session) was reverted
+before it was pushed; the owner is improving the OpenAI realtime voice (`app/jarvis.py`) instead. The specification
+`specs/jarvis.md` and this plan stay for later, if the realtime voice does not work out. The reverted code is in git:
+commits `aa4f124`, `49912b2`, `f63563d`, `3a9b894` and `e02d131` (cherry-pick them in that order to bring it back;
+the migration would then need a new number if others were added since).
+
+Findings worth keeping from that build: `gpt-6-luna` reasons by default, which once used the whole token cap and said
+nothing (set `reasoning.effort` to `none`; `minimal` is refused), first word then in 0.6 to 1.1 s; `gpt-transcribe`
+returned a test sentence word for word 1.23 s after the commit, connecting takes about 1.4 s; never use usernames as
+names (some are machine-made). Fish Audio's dashboard answered 503 on 28 November, so the voice was never tried.
+
 The owner's specification is `specs/jarvis.md` (28 November 2026); this file is how it is being built. It starts as the
 Phase 2 plan and grows into the implementation document the specification asks for (its Part 16, Phase 5).
 
@@ -116,43 +128,4 @@ conversation.
 
 ## Progress
 
-- 28 November, step 1 (context and greeting): `app/jarvis_live/` with `persona.py` (the specification's Part 6
-  rules), `context.py` (IST greeting periods, form of address, where they left off, last completed chapter, last
-  activity, plus the existing learner context), `greeting.py` (the login greeting prompt, the specification's four
-  examples as tone references only, the last greetings to avoid repeating) and `llm.py` (Responses API, streamed).
-  Found while sampling: `gpt-6-luna` reasons by default, which once used the whole token cap and said nothing, and
-  delays the first word; `reasoning.effort` is now `none` (`minimal` is refused by this model), first word in 0.6 to
-  1.1 s. Usernames are never used as names (some are machine-made). Five sample greetings cost $0.0006.
-- 28 November, step 2 (data, limits, memory): migration `0019` (tables `jarvis_preference`, `jarvis_memory`,
-  `jarvis_initiation` with a unique row per login, `jarvis_turn`); `usage.py` (one greeting per login key, the daily
-  initiation and voice limits by the learner's IST day, both changeable in Admin); `memory.py` (at most five facts per
-  conversation, extracted by the model as JSON, deduplicated, capped at 30 per learner, editable, deletable, off
-  switch, relative dates turned into real ones). On the specification's example conversation the real model kept
-  three facts (a preference for short explanations, the authentication and authorisation confusion, the interview
-  goal) for $0.00007.
-- 28 November, step 3 (speaking): `speech_chunks.py` cuts streamed text at sentence ends (never inside a word; "e.g."
-  and "3.5" survive; very long sentences cut at a comma); `tts.py` speaks Fish Audio's documented WebSocket protocol
-  (MessagePack `start`, `text` + `flush` per sentence, `stop`; `audio` and `finish` back; PCM 24 kHz; the voice from
-  `FISH_VOICE_ID`; errors raised, never another voice). Tested against a local server that speaks the same protocol;
-  **not yet run against Fish Audio itself: waiting for the owner's `FISH_API_KEY`.** New dependency: `msgpack==1.2.4`.
-- 28 November, step 4 (listening): `stt.py`, OpenAI `gpt-transcribe` in a Realtime transcription session (PCM 24 kHz,
-  no server VAD, one commit per utterance). **Verified against OpenAI:** a 3.8 s test sentence made with the offline
-  `espeak-ng` came back word for word ("Wait, I have a question about JWT tokens.") 1.23 s after the commit; an
-  empty commit gives "" in 0.29 s; connecting takes about 1.4 s, so the session opens it once and keeps it. Cost of
-  the test: $0.0003.
-- 28 November, step 5 (the live session): `session.py` and `routers/jarvis_live_routes.py`. The browser asks for a
-  one-minute, single-use ticket (`POST /api/jarvis/live/ticket`, Pro and admins, at most 20 a minute, refused when
-  the site's daily or monthly budget is spent), opens `/api/jarvis/live/ws` and sends `hello`. One live Jarvis per
-  learner: a newer tab takes over within 5 s and the old one gets `moved`. Each reply is a task with a turn number;
-  barge-in (`speech_start` while he speaks) cancels the model stream, closes the Fish socket, records the turn as
-  interrupted with only the sentences already spoken, and drops every later frame of that turn (checked inside the
-  send lock, so none slips through). The greeting is an ordinary turn, so it can be interrupted too. At the daily voice
-  limit he says one goodbye sentence and listening stops (no more audio reaches speech recognition). Without Fish
-  Audio he answers in text with `error voice_unavailable`, never another voice. After the conversation, memory
-  extraction runs. Learner routes: `status`, `usage`, `preferences` (form of address, time zone, greetings and memory
-  on or off), `memory` (list, edit, delete one, delete all), `history` (list, clear the words; the seconds stay
-  counted). Admin, Jarvis gained the two daily limits. 13 tests with fake providers (access, single-use tickets, rate
-  limit, one greeting per login, a spoken exchange with exact sentences and seconds, barge-in with no stale audio, tab
-  takeover, both limit paths, no voice, greetings off, isolation of memory and history, memory after a conversation,
-  admin limits); green on SQLite and on Postgres with Redis.
 - 28 November: specification saved; Phase 1 inspection; Fish Audio and OpenAI documentation read; this plan.

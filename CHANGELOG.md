@@ -1,18 +1,11 @@
 # Changelog
 
-## 28 November: Jarvis live, steps 1 to 5 (backend), from the owner's specification `specs/jarvis.md`
+## 28 November: Jarvis live (Fish Audio) reverted and parked
 
-- `backend/app/jarvis_live/`: the context package (IST greeting periods, form of address, where they left off),
-  persona, the login greeting, streamed OpenAI text (`gpt-6-luna`, reasoning off), long-term memory (at most five facts
-  per conversation, editable, deletable, an off switch), server-side limits (one greeting per login, 5 a day, 15 voice
-  minutes a day measured from the audio, both changeable in Admin), the sentence chunker, the Fish Audio streaming
-  client (the only voice; no fallback), OpenAI `gpt-transcribe` speech recognition (checked against OpenAI).
-- The live session (`session.py`): a one-minute, single-use ticket, then one WebSocket per tab; a newer tab takes over;
-  every reply has a turn number and its audio frames carry it, so after an interruption nothing stale can play; at the
-  daily limit Jarvis says one goodbye sentence and stops listening. Routes under `/api/jarvis/live/` for the ticket,
-  status, usage, preferences, memory and history (each learner's own rows only).
-- Migration `0019` (four new tables). New dependency `msgpack`. 29 new tests; the three services are replaced
-  through a dependency in tests, so no test calls OpenAI or Fish Audio.
+- The owner chose to improve the OpenAI realtime voice built the night before instead. Steps 1 to 5 of the Fish
+  Audio build are reverted (the `app/jarvis_live/` package, its routes, migration 0019, `msgpack`, its tests); none of
+  it had been pushed, and no database other than the throwaway test ones ever ran migration 0019. `specs/jarvis.md`
+  and the plan in `JARVIS.md` stay, with the commits to restore it later.
 
 ## 28 November: FastAPI course, Part 4, "Production" (chapters 16 to 21); the FastAPI course is complete
 

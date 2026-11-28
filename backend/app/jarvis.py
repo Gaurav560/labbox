@@ -39,9 +39,6 @@ SETTING_KEYS = {
     "jarvis_pro_minutes": "JARVIS_PRO_DAILY_MINUTES",
     "jarvis_trial_minutes": "JARVIS_TRIAL_MINUTES",
     "jarvis_trials_per_day": "JARVIS_TRIALS_PER_DAY",
-    # Jarvis live (specs/jarvis.md, Part 8): changeable in Admin like the rest.
-    "jarvis_daily_initiations": "JARVIS_DAILY_INITIATIONS",
-    "jarvis_daily_voice_minutes": "JARVIS_DAILY_VOICE_MINUTES",
 }
 
 PERSONA = """You are Jarvis, the personal assistant of one learner on LabBox, a site of hands-on coding labs (each lab
