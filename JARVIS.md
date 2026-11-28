@@ -226,6 +226,24 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   for detail, it is dropped unheard and the long one asked for (real call: the explanation began 0.8 s after the
   words). The output cap rose from 220 to 450 tokens so a long answer never stops mid-sentence. Measured with the
   real model: small talk 20 to 41 words, explanations about 150 to 160.
+- Step A1, he sees the LabBox screen and terminal (owner, 29 November: "let him see my screen and terminal ...
+  Jarvis should feel like a personal assistant who knows everything happening in LabBox"; "do one by one, full
+  fledged"). Not a picture of the screen: each part of the page reports what it shows (`components/jarvisScreen.ts`):
+  the lab page (lab, chapter, step, task and hints seen, the chapter's tasks, Read or Action mode, which editor, the
+  machine, the open tabs, the last Check with messages, expected and actual values and output), the Lite editor (the
+  open file with unsaved code around the cursor, cursor, selection), VS Code (same address as the app, so the page
+  reads it: the active file and its folder, the lines on screen with numbers, the cursor line, problems,
+  notifications; its own terminal is drawn as a picture and cannot be read), each LabBox terminal (its last 150
+  lines, the one in view first) and the tutor (the last question and answer). Two new tools, `get_screen` and
+  `get_terminal` (`jarvis_live/screen.py`): the server asks the page ("screen_request"), waits up to 2.5 s, and hands
+  the model at most 14,000 characters. Secrets are hidden twice: on the page before anything leaves it, and on the
+  server (keys, tokens, passwords, JWTs, private keys; `.env` and similar files whole). Only LabBox, only when he
+  looks, never stored. A learner's switch (migration 0021, `jarvis_preference.screen`, on by default) in his settings,
+  with "What Jarvis can see"; switched off, the tools are not offered and the page refuses. Tools now run in a task
+  (a look waits for the page while OpenAI's events keep flowing); the reply after a tool keeps the reply's length.
+  Tests: three session tests (a look with secrets in it, the switch off, a page that does not answer), the secret
+  filter, and two browser tests on a real lab (unsaved code, cursor, a terminal command and a fake key, in the Lite
+  editor; VS Code's file and lines). Real model: asked "Why is my check failing?", he looked and named the cause.
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).

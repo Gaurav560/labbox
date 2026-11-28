@@ -1,0 +1,134 @@
+/*
+ * What Jarvis can see of the LabBox screen (owner, 29 November: "let him see my screen and terminal ... Jarvis should
+ * feel like a personal assistant who knows everything happening in LabBox").
+ *
+ * Not a picture: each part of the page registers a small function that says what it shows right now (the lab page:
+ * where they are and the last Check; the Lite editor: the open file, unsaved code, cursor, selection; each terminal:
+ * its last lines; the tutor: its last answer). When Jarvis wants to look, the server asks the page ("screen_request")
+ * and JarvisLive answers with snapshot(). Only this page, only when asked, never stored. Secrets are hidden here,
+ * before anything leaves the browser, and again on the server (backend app/jarvis_live/screen.py).
+ */
+import { useEffect, useRef } from "react";
+
+export type ScreenReport = Record<string, unknown> | null;
+type Source = { kind: "screen" | "terminal"; read: () => ScreenReport };
+
+const sources = new Map<string, Source>();
+let nextId = 0;
+
+/** Registers what one part of the page shows; returns the function that removes it. */
+export function addScreenSource(name: string, read: () => ScreenReport, kind: "screen" | "terminal" = "screen"): () => void {
+  const key = `${name}#${++nextId}`;
+  sources.set(key, { kind, read });
+  return () => { sources.delete(key); };
+}
+
+/** The same, for a React component: `read` may use the latest props and state (it is read through a ref). */
+export function useScreenSource(name: string, read: () => ScreenReport, kind: "screen" | "terminal" = "screen"): void {
+  const ref = useRef(read);
+  ref.current = read;
+  useEffect(() => addScreenSource(name, () => ref.current(), kind), [name, kind]);
+}
+
+// ------------------------------------------------------------------ secrets
+
+const HIDDEN = "[hidden]";
+const SECRET_FILE = /(^|\/)(\.env(\..*)?|.*\.pem|id_rsa.*|.*secret.*|.*credential.*)$/i;
+const PATTERNS: [RegExp, string][] = [
+  [/((?:[A-Za-z0-9_]*?)(?:api[_-]?key|secret|token|passw(?:or)?d|pwd|private[_-]?key|access[_-]?key|auth[_-]?key|client[_-]?secret)[A-Za-z0-9_]*["']?\s*[:=]\s*)(["']?)[^\s"',;]{4,}/gi, `$1$2${HIDDEN}`],
+  [/\bsk-[A-Za-z0-9_-]{16,}/g, HIDDEN],
+  [/\bgh[pousr]_[A-Za-z0-9]{20,}/g, HIDDEN],
+  [/\bAKIA[0-9A-Z]{16}\b/g, HIDDEN],
+  [/\bxox[abprs]-[A-Za-z0-9-]{10,}/g, HIDDEN],
+  [/\bBearer\s+[A-Za-z0-9._~+/-]{16,}=*/gi, `Bearer ${HIDDEN}`],
+  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, HIDDEN],
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g, HIDDEN],
+];
+
+export function redact(text: string): string {
+  return PATTERNS.reduce((t, [re, to]) => t.replace(re, to), text);
+}
+
+export function isSecretFile(path: string | null | undefined): boolean {
+  return SECRET_FILE.test(path ?? "");
+}
+
+/** Every string redacted; the contents of files that usually hold secrets, hidden whole. */
+function clean(value: unknown): unknown {
+  if (typeof value === "string") return redact(value);
+  if (Array.isArray(value)) return value.map(clean);
+  if (value && typeof value === "object") {
+    const o = value as Record<string, unknown>;
+    const path = String(o.path ?? o.file ?? "");
+    return Object.fromEntries(Object.entries(o).map(([k, v]) =>
+      [k, (k === "content" || k === "code") && isSecretFile(path) ? "(hidden: this file usually holds secrets)" : clean(v)]));
+  }
+  return value;
+}
+
+// ------------------------------------------------------------------ the snapshot
+
+/** The part of a long text around a line, so a big file still shows where they are working. */
+export function around(text: string, line: number, before = 60, after = 60): { text: string; from: number; to: number; lines: number } {
+  const all = text.split("\n");
+  const from = Math.max(1, line - before), to = Math.min(all.length, line + after);
+  return { text: all.slice(from - 1, to).map((l, i) => `${from + i}: ${l}`).join("\n"), from, to, lines: all.length };
+}
+
+/** The last lines of a text block, at most n. */
+export function lastLines(lines: string[], n: number): string[] {
+  const kept = [...lines];
+  while (kept.length && !kept[kept.length - 1].trim()) kept.pop();
+  return kept.slice(-n);
+}
+
+function pageView(): string {
+  const p = location.pathname;
+  if (p.startsWith("/labs/") && p.split("/").length > 2 && p.split("/")[2]) return "a lab (lesson, editor and terminal)";
+  if (p === "/labs" || p === "/labs/") return "the dashboard (their labs, the daily drill)";
+  if (p.startsWith("/courses/")) return "a course page (the lab's skill map)";
+  if (p.startsWith("/profile")) return "their profile";
+  if (p.startsWith("/pricing")) return "the pricing page";
+  if (p === "/" || p === "") return "the home page";
+  return p;
+}
+
+function visible(el: Element): boolean {
+  const r = (el as HTMLElement).getBoundingClientRect?.();
+  return !!r && r.width > 0 && r.height > 0;
+}
+
+/** What the page shows right now: "screen" (everything) or "terminal" (the terminals only). */
+export function snapshot(what: "screen" | "terminal"): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (what === "screen") {
+    out.page = {
+      view: pageView(),
+      path: location.pathname,
+      headings: [...document.querySelectorAll("main h1, main h2")].filter(visible).map((h) => h.textContent?.trim()).filter(Boolean).slice(0, 6),
+      messages: [...document.querySelectorAll('[role="alert"], .toast')].filter(visible).map((m) => m.textContent?.trim()).filter(Boolean).slice(0, 5),
+    };
+  }
+  const terminals: unknown[] = [];
+  for (const [key, s] of sources) {
+    if (what === "terminal" && s.kind !== "terminal") continue;
+    let report: ScreenReport = null;
+    try { report = s.read(); } catch { report = null; }
+    if (!report) continue;
+    if (s.kind === "terminal") terminals.push(report);
+    else out[key.split("#")[0]] = report;
+  }
+  if (terminals.length) {
+    // the one they are looking at first; on a "screen" look, only its last 40 lines (get_terminal has them all)
+    terminals.sort((a, b) => Number((b as { active?: boolean }).active) - Number((a as { active?: boolean }).active));
+    out.terminals = what === "screen"
+      ? terminals.slice(0, 1).map((t) => ({ ...(t as object), lines: lastLines(((t as { lines?: string[] }).lines ?? []), 40) }))
+      : terminals;
+  } else if (what === "terminal") {
+    out.terminals = "No LabBox terminal is open on this page.";
+  }
+  return clean(out) as Record<string, unknown>;
+}
+
+// Browser tests read the snapshot directly (development builds only).
+if (import.meta.env.DEV) (window as unknown as { labboxScreen?: typeof snapshot }).labboxScreen = snapshot;

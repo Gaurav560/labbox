@@ -22,6 +22,7 @@ import TutorBox from "../lesson/TutorBox";
 import { labBrand } from "../brand";
 import { MODEL_PREFIX, modelUri, monaco } from "../monaco";
 import { usePersistentState } from "../persist";
+import { useScreenSource } from "../components/jarvisScreen";
 import ReadCode from "../lesson/ReadCode";
 import StepOutline, { PanelIcon } from "../lesson/StepOutline";
 import { useStats } from "../stats";
@@ -699,6 +700,28 @@ function LabWorkspace() {
     window.addEventListener("labbox:open-tutor", open);
     return () => window.removeEventListener("labbox:open-tutor", open);
   }, []);
+  // What Jarvis sees of this page when he looks (components/jarvisScreen.ts): where they are, what is open, the last
+  // Check. The open file's code and cursor come from the Lite editor itself; the terminals report their own lines.
+  useScreenSource("lab", () => ({
+    lab: lab?.title ?? labId,
+    chapter: chapter ? `Chapter ${chapterIndex + 1} of ${lab?.chapters.length}: ${chapter.title}` : chapterId || null,
+    step: steps ? `Step ${step + 1} of ${steps.length}${current?.title ? `: ${current.title}` : ""} (${current?.type ?? "?"})` : null,
+    step_points_at: current?.file ? `${current.file}${current.line ? `, line ${current.line}` : ""}` : null,
+    task: activeTask ? { title: activeTask.title, passed: activeTask.passed, hints_seen: hints[activeTask.id] ?? [] } : null,
+    tasks_in_chapter: tasks.map((t) => `${t.title}: ${t.passed ? "passed" : t.passed === false ? "not passing yet" : "not tried"}`),
+    mode: reading ? "Read mode (the lesson only, no editor or machine)" : "Action mode (lesson, editor and terminal)",
+    editor: reading ? null : useIde ? "VS Code (the full IDE inside their machine)" : "the Lite editor",
+    machine: status,
+    bottom_panel: reading ? null : bottomTab,
+    lesson_panel: lessonOpen ? "open" : "closed",
+    open_files: reading || useIde ? null : tabs.map((t) => ({ path: t.path, unsaved: t.content !== t.saved })),
+    last_check: result ? {
+      passed: `${result.passed_count} of ${result.total_count} tasks`,
+      results: result.results.map((r) => ({ task: r.title, passed: r.passed, message: r.message, expected: r.expected ?? undefined, actual: r.actual ?? undefined })),
+      output: result.output.length > 2000 ? `...${result.output.slice(-2000)}` : result.output,
+    } : "no Check pressed on this page yet",
+    tutor: tutorOpen ? "the tutor box is open under the task" : null,
+  }));
   const brand = labBrand(lab?.cover_credit);
 
   const stepOfTask = (taskId: string) => steps?.findIndex((s) => s.task === taskId) ?? -1;

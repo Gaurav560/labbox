@@ -15,6 +15,7 @@ from starlette.websockets import WebSocketDisconnect
 from app import jarvis
 from app.config import get_settings
 from app.db import engine
+from app.jarvis_live import screen as jscreen
 from app.jarvis_live import session as live
 from app.jarvis_live.llm import LlmResult, LlmUsage
 from app.jarvis_live.tts import TtsError
@@ -361,7 +362,7 @@ def test_the_login_greeting_is_spoken_once_per_login(api):
     assert " ".join(e["text"] for e in events if e["type"] == "reply_text").startswith("Good evening.")
     assert frames and {f[0] for f in frames} == {1} and [f[1] for f in frames] == list(range(len(frames)))
     assert "signed in" in SCRIPT.prompts[0]  # the greeting's own instructions, with the context package
-    assert SCRIPT.brains[0].tools == jarvis.TOOLS  # his read-only tools come with him
+    assert SCRIPT.brains[0].tools == jarvis.TOOLS + jscreen.TOOLS  # his read-only tools come with him, and the screen ones
     for _ in range(2):  # a refresh, a second tab, a remount: the same login never greets again
         with api.websocket_connect("/api/jarvis/live/ws") as ws:
             hello(ws, ticket(api, h), greet=True)
@@ -664,6 +665,89 @@ def test_a_request_for_an_explanation_gets_a_long_reply_and_small_talk_a_short_o
     assert "resp_1" in SCRIPT.brains[0].cancelled  # the short one was cancelled before a word of it was spoken
     assert live.wants_detail("Why do we need variables?") and live.wants_detail("isko samjhao")
     assert not live.wants_detail("I'm a bit tired today.") and not live.wants_detail("Okay.")
+
+
+SCREEN = {
+    "page": {"path": "/labs/python-basics", "view": "lab"},
+    "lab": {"lab": "Python from zero", "chapter": "Chapter 3: Loops", "step": "Step 2 of 6: A first loop", "mode": "action"},
+    "editor": {"path": "ch03/loop.py", "unsaved": True, "cursor": {"line": 4, "column": 9},
+               "content": "for n in range(3):\n    prnt(n)\nAPI_KEY = 'sk-abcdefghijklmnopqrstuvwx'\n"},
+    "files": [{"path": ".env", "content": "OPENAI_API_KEY=sk-zyxwvutsrqponmlkjihgfedc"}],
+    "terminals": [{"active": True, "lines": ["$ python ch03/loop.py", "NameError: name 'prnt' is not defined",
+                                             "$ export GITHUB_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123"]}],
+}
+
+
+def test_he_looks_at_their_screen_and_secrets_never_reach_him(api):
+    h, uid = signup(api)
+    SCRIPT.tool_calls = ["get_screen"]
+    SCRIPT.replies = ["Line two says prnt instead of print."]
+    SCRIPT.transcripts = ["What is wrong with this?"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 8)
+        asked = read(ws, lambda e: e["type"] == "screen_request")[-1]
+        assert asked["what"] == "screen"
+        ws.send_json({"type": "screen", "id": asked["id"], "data": SCREEN})
+        got = read(ws, lambda e: e["type"] == "reply_text")
+    names = {t["name"] for t in SCRIPT.brains[0].tools}
+    assert {"get_screen", "get_terminal"} <= names  # offered: they allow it (the default)
+    call_id, out = SCRIPT.tool_outputs[0]
+    assert call_id == "call_get_screen"
+    assert "ch03/loop.py" in out and "prnt(n)" in out and "NameError" in out and '"line": 4' in out
+    for secret in ("sk-abcdefghijklmnopqrstuvwx", "sk-zyxwvutsrqponmlkjihgfedc", "ghp_abcdefghijklmnopqrstuvwxyz0123"):
+        assert secret not in out
+    assert "[hidden]" in out and "hidden: this file usually holds secrets" in out
+    assert got[-1]["text"] == "Line two says prnt instead of print."
+    assert live.SHORT_REPLY in SCRIPT.prompts[-1]  # the reply after the look keeps the reply's length
+
+
+def test_with_the_screen_switched_off_he_cannot_see_it(api):
+    h, uid = signup(api)
+    assert api.put("/api/jarvis/live/preferences", headers=h, json={"screen": False}).json()["screen"] is False
+    SCRIPT.tool_calls = ["get_screen"]  # even if the model asks anyway
+    SCRIPT.replies = ["I cannot see your screen, but tell me what it says."]
+    SCRIPT.transcripts = ["What is on my screen?"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 8)
+        got = read(ws, lambda e: e["type"] == "reply_text")
+    assert not {"get_screen", "get_terminal"} & {t["name"] for t in SCRIPT.brains[0].tools}
+    assert not any(isinstance(e, dict) and e["type"] == "screen_request" for e in got)
+    assert "switched off" in SCRIPT.tool_outputs[0][1]
+    assert api.put("/api/jarvis/live/preferences", headers=h, json={"screen": True}).json()["screen"] is True
+
+
+def test_a_page_that_does_not_answer_leaves_him_without_the_screen(api, monkeypatch):
+    monkeypatch.setattr(live, "PAGE_WAIT", 0.2)
+    h, uid = signup(api)
+    SCRIPT.tool_calls = ["get_terminal"]
+    SCRIPT.replies = ["I could not see your terminal just now. What did it print?"]
+    SCRIPT.transcripts = ["What does my terminal say?"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 8)
+        asked = read(ws, lambda e: e["type"] == "screen_request")[-1]
+        assert asked["what"] == "terminal"
+        got = read(ws, lambda e: e["type"] == "reply_text")  # no answer from the page: he goes on without it
+    assert "did not answer" in SCRIPT.tool_outputs[0][1]
+    assert got[-1]["text"].startswith("I could not see your terminal")
+
+
+def test_secrets_are_hidden_from_everything_he_sees():
+    r = jscreen.redact
+    assert r("OPENAI_API_KEY=sk-abcdefghijklmnop1234") == "OPENAI_API_KEY=[hidden]"
+    assert r('password: "hunter2hunter2"') == 'password: "[hidden]"'
+    assert r("Authorization: Bearer abcdefghijklmnopqrstuvwxyz123") == "Authorization: Bearer [hidden]"
+    assert r("token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.abcdefghijklmnop") == "token [hidden]"
+    assert r("aws AKIAABCDEFGHIJKLMNOP done") == "aws [hidden] done"
+    assert r("print(total)  # the token count is 5") == "print(total)  # the token count is 5"  # prose stays
+    assert jscreen.secret_file(".env") and jscreen.secret_file("app/.env.local") and not jscreen.secret_file("main.py")
+    huge = {"editor": {"path": "a.py", "content": "x = 1\n" * 10_000}}
+    assert len(jscreen.describe(huge, "get_screen")) < jscreen.MAX_CHARS + 400
 
 
 def test_his_tools_are_answered_by_labbox_and_he_then_replies(api):
