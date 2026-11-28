@@ -112,6 +112,10 @@ class Settings(BaseSettings):
     # with these limits: $1.50 a day, a hard stop at $40 a month (OpenAI credit is $50). An admin can change the
     # budgets and minutes in Admin, Jarvis (site settings); these are the defaults. "fake" (tests) never calls OpenAI.
     JARVIS_ENABLED: bool = True
+    # Which Jarvis learners meet (owner, 28 November, night: "switch back to fish audio"): "fish" (specs/jarvis.md:
+    # OpenAI text and speech recognition, Fish Audio's voice, one live WebSocket, app-level) or "realtime"
+    # (specs/jarvis-realtime.md: OpenAI Realtime over WebRTC, per page). Both stay in the code.
+    JARVIS_ENGINE: str = "fish"
     JARVIS_PROVIDER: str = "openai"
     JARVIS_MODEL: str = "gpt-realtime-2.1-mini"
     # His voice, in one place (owner, 28 November, after the audition in tools/jarvis_voices.py: "verse cinematic and

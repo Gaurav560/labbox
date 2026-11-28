@@ -164,7 +164,14 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
   const turns = useRef<{ who: "Learner" | "Jarvis"; text: string }[]>([]); // for his memory note at the end
   const onStepSince = useRef(Date.now());
 
-  const refresh = useCallback(() => { jarvisApi.status().then(setStatus).catch(() => setStatus(null)); }, []);
+  // With the live Jarvis on (JARVIS_ENGINE=fish), this one stands down entirely: no offers, no welcome, no calls.
+  const refresh = useCallback(() => {
+    jarvisApi.status().then((s) => setStatus(s.engine === "fish" ? { ...s, enabled: false } : s)).catch(() => setStatus(null));
+  }, []);
+  // Where the learner is, for the app-level live Jarvis (JarvisLive.tsx), whichever engine is on.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("labbox:jarvis-page", { detail: labId ? { lab: labId, chapter: chapterId, step } : {} }));
+  }, [labId, chapterId, step]);
   useEffect(refresh, [refresh]);
   useEffect(() => {
     window.addEventListener(SETTINGS_EVENT, refresh);
@@ -502,7 +509,7 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
     if (mode === "off") { setOpen(false); setView("main"); }
   }).catch(() => {});
 
-  if (!status || !status.enabled || (status.mode === "off" && phase !== "live")) return null;
+  if (!status || !status.enabled || status.engine === "fish" || (status.mode === "off" && phase !== "live")) return null;
   const locked = status.kind === "locked" && phase !== "live";
   const live = phase === "live";
   const jstate: JState =

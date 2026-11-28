@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      "/api": { target: "http://localhost:8000", xfwd: true }, // xfwd: the backend sees the address used (sign-in redirects)
+      "/api": { target: "http://localhost:8000", xfwd: true, ws: true }, // xfwd: the backend sees the address used (sign-in redirects); ws: Jarvis live
       "/ws": { target: "ws://localhost:8000", ws: true },
       "/preview": { target: "http://localhost:8000", ws: true },
       "/ide": { target: "http://localhost:8000", ws: true },
