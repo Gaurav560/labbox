@@ -130,4 +130,9 @@ conversation.
   switch, relative dates turned into real ones). On the specification's example conversation the real model kept
   three facts (a preference for short explanations, the authentication and authorisation confusion, the interview
   goal) for $0.00007.
+- 28 November, step 3 (speaking): `speech_chunks.py` cuts streamed text at sentence ends (never inside a word; "e.g."
+  and "3.5" survive; very long sentences cut at a comma); `tts.py` speaks Fish Audio's documented WebSocket protocol
+  (MessagePack `start`, `text` + `flush` per sentence, `stop`; `audio` and `finish` back; PCM 24 kHz; the voice from
+  `FISH_VOICE_ID`; errors raised, never another voice). Tested against a local server that speaks the same protocol;
+  **not yet run against Fish Audio itself: waiting for the owner's `FISH_API_KEY`.** New dependency: `msgpack==1.2.4`.
 - 28 November: specification saved; Phase 1 inspection; Fish Audio and OpenAI documentation read; this plan.
