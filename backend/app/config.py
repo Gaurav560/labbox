@@ -151,6 +151,13 @@ class Settings(BaseSettings):
     JARVIS_PRICE_LLM_IN: float = 0.10  # USD per million tokens
     JARVIS_PRICE_LLM_CACHED: float = 0.01
     JARVIS_PRICE_LLM_OUT: float = 0.50
+    # Jarvis live's ears and mind (owner, 28 November, night: "open ai real time ... to answer and listen and fish audio
+    # to just speak"): JARVIS_MODEL over a server-side Realtime connection, text out; semantic turn detection.
+    JARVIS_EAGERNESS: str = "medium"  # how soon he decides they have finished: "low", "medium", "high" or "auto"
+    JARVIS_NOISE_REDUCTION: str = "far_field"  # laptop microphones and speakers; "near_field" for headsets; "" off
+    JARVIS_CAPTION_MODEL: str = "gpt-4o-mini-transcribe"  # their words for captions, history and memory; "" off
+    JARVIS_PRICE_CAPTION_AUDIO_IN: float = 3.0  # USD per million tokens (gpt-4o-mini-transcribe; check the pricing page)
+    JARVIS_PRICE_CAPTION_TEXT_OUT: float = 5.0
     JARVIS_STT_MODEL: str = "gpt-transcribe"
     JARVIS_PRICE_STT_MINUTE: float = 0.0045
     FISH_API_KEY: str = ""
