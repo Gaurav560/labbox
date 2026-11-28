@@ -2,6 +2,8 @@
 
 ## 29 November: Jarvis leads the conversation
 
+- After a refresh he is never silently stuck: the microphone starts at once if it was allowed before, and a bubble
+  beside the orb says "Click anywhere to hear Jarvis" until a click or a key allows sound.
 - He connects by himself and speaks up at good moments: a new chapter, a passed Check, a finished chapter, a task that
   keeps failing, coming back after a while, seeming stuck, a tip in a quiet stretch, a break after a long session.
   "How chatty" in his settings (Leading by default, Normal, Quiet). He keeps reconnecting after drops and wakes on a
