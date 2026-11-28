@@ -153,6 +153,13 @@ class Settings(BaseSettings):
     JARVIS_PRICE_LLM_OUT: float = 0.50
     # Jarvis live's ears and mind (owner, 28 November, night: "open ai real time ... to answer and listen and fish audio
     # to just speak"): JARVIS_MODEL over a server-side Realtime connection, text out; semantic turn detection.
+    # Jarvis leads (owner, 29 November: "I want Jarvis to lead the conversation ... not like now where I have to start
+    # it"): when he speaks up by himself (jarvis_live/initiative.py). Seconds unless named otherwise.
+    JARVIS_STUCK_SECONDS: int = 240  # on a lab page with no typing, step change or Check for this long: a gentle check-in
+    JARVIS_TIP_SECONDS: int = 420  # a quiet stretch this long while they work: a tip or a question (Leading only)
+    JARVIS_BREAK_MINUTES: int = 90  # working this long in one go: he suggests a break, once
+    JARVIS_MOMENT_GAP: int = 20  # at least this long after anyone last spoke before he speaks up about something
+    JARVIS_IDLE_END_MINUTES: float = 30  # no activity at all for this long (or a hidden tab): the conversation ends
     JARVIS_EAGERNESS: str = "high"  # how soon he decides they have finished ("low", "medium", "high", "auto"). Owner, 29 November, measured on test speech: medium waited 1.6 to 2.1 s and merged short answers in a room with hum; high ended turns in about 0.8 s with no merges and no sentence cut at a 1.2 s pause
     JARVIS_NOISE_REDUCTION: str = "far_field"  # laptop microphones and speakers; "near_field" for headsets; "" off
     JARVIS_CAPTION_MODEL: str = "gpt-4o-mini-transcribe"  # their words for captions, history and memory; "" off

@@ -85,6 +85,29 @@ export default function IdePane({ labId, onUnavailable }: { labId: string; onUna
 function IdeFrame({ src }: { src: string }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [shown, setShown] = useState(false);
+  // Typing and clicks inside VS Code do not reach the page; Jarvis needs to know they are working (never what), so they
+  // are passed on as "labbox:activity" (same address, so the page can listen inside the frame).
+  useEffect(() => {
+    let doc: Document | null = null;
+    const key = () => window.dispatchEvent(new CustomEvent("labbox:activity", { detail: "typing" }));
+    const click = () => window.dispatchEvent(new CustomEvent("labbox:activity", { detail: "click" }));
+    const timer = window.setInterval(() => {
+      try {
+        const d = ref.current?.contentDocument;
+        if (!d || d === doc || !d.querySelector(".monaco-workbench")) return;
+        doc?.removeEventListener("keydown", key, true);
+        doc?.removeEventListener("pointerdown", click, true);
+        doc = d;
+        d.addEventListener("keydown", key, true);
+        d.addEventListener("pointerdown", click, true);
+      } catch { /* another address: nothing to listen to */ }
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+      doc?.removeEventListener("keydown", key, true);
+      doc?.removeEventListener("pointerdown", click, true);
+    };
+  }, []);
   // Where a line is in VS Code, for Jarvis's laser: the line on screen with that number (VS Code scrolls itself).
   usePointer((t) => {
     if (t.kind !== "line") return null;

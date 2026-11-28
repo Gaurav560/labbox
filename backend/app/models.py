@@ -292,6 +292,7 @@ class JarvisPreference(SQLModel, table=True):
     proactive: bool = True  # Jarvis may greet them when they sign in
     memory: bool = True  # Jarvis may remember facts between conversations
     screen: bool = True  # Jarvis may look at their LabBox screen and terminal (owner, 29 November)
+    chattiness: str = "leading"  # quiet (only when spoken to), normal (at moments), leading (also from time to time)
     updated_at: datetime = Field(default_factory=utcnow)
 
 

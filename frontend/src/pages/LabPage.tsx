@@ -84,6 +84,7 @@ function LabWorkspace() {
   const phone = usePhone();
   const [markdown, setMarkdown] = useState<string | null>(null);
   const [steps, setSteps] = useState<Step[] | null>(null);
+  const [stepsFor, setStepsFor] = useState(""); // the chapter whose steps are loaded
   const [step, setStep] = useState(0);
   const [visited, setVisited] = useState(0);
   const [hints, setHints] = useState<Record<string, string[]>>({});
@@ -240,6 +241,7 @@ function LabWorkspace() {
         const at = Math.min(jump ?? p.current_step, c.steps.length - 1);
         setMarkdown(c.markdown);
         setSteps(c.steps);
+        setStepsFor(chapterId); // these steps are this chapter's (the note to Jarvis waits for them)
         setStep(at);
         setVisited(Math.max(at, Math.min(p.current_step, c.steps.length - 1)));  // a jump back keeps later steps open
         setHints(p.hints);
@@ -782,12 +784,16 @@ function LabWorkspace() {
     return el.getBoundingClientRect();
   });
   // A live note for Jarvis when they open a chapter (once per chapter per visit).
+  // Sent once the chapter's steps have loaded, so what he says and what he sees on the screen agree (owner's test,
+  // 29 November: he described the previous chapter, looked at a split second after the switch).
   const notedChapter = useRef("");
   useEffect(() => {
-    if (!lab || !chapter || notedChapter.current === `${labId}/${chapter.id}`) return;
+    if (!lab || !chapter || !steps || stepsFor !== chapter.id || notedChapter.current === `${labId}/${chapter.id}`) return;
     notedChapter.current = `${labId}/${chapter.id}`;
-    noteToJarvis({ kind: "chapter", text: `They opened ${lab.title}, chapter ${chapterIndex + 1} of ${lab.chapters.length}: "${chapter.title}".` });
-  }, [lab, chapter, chapterIndex, labId]);
+    const at = steps[step];
+    noteToJarvis({ kind: "chapter", lab: labId, chapter: chapter.id, text: `They opened ${lab.title}, chapter ${chapterIndex + 1} of ${lab.chapters.length}: "${chapter.title}"`
+      + `, at step ${step + 1} of ${steps.length}${at?.title ? ` ("${at.title}")` : ""}.` });
+  }, [lab, chapter, chapterIndex, labId, steps, stepsFor, step]);
   // What Jarvis sees of this page when he looks (components/jarvisScreen.ts): where they are, what is open, the last
   // Check. The open file's code and cursor come from the Lite editor itself; the terminals report their own lines.
   useScreenSource("lab", () => ({

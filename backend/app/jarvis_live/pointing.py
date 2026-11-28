@@ -35,13 +35,18 @@ def spoken(target: dict) -> str:
         return f"line {target['from']}" if target["from"] == target["to"] else f"lines {target['from']} to {target['to']}"
     if target["kind"] == "lesson":
         return target["text"]
-    return SAY.get(target["name"], target["name"])
+    return target.get("say") or SAY.get(target["name"], target["name"])
+
+
+_LINE_ANY = re.compile(r"\blines?\s+(\d{1,5})(?:\s*(?:-|to|and)\s*(\d{1,5}))?\b")
 
 
 def parse(body: str) -> dict | None:
+    """A mark's target; lenient, because the model does not always write the exact form ("point at line 3", "the check
+    button"). None when it is not a target at all (then its words are simply said)."""
     b = " ".join(body.split()).strip()
     low = b.lower()
-    m = _LINE.match(low)
+    m = _LINE.match(low) or (_LINE_ANY.search(low) if len(low.split()) <= 6 else None)
     if m:
         a = int(m.group(1))
         z = int(m.group(2) or a)
@@ -51,6 +56,10 @@ def parse(body: str) -> dict | None:
         return {"kind": "lesson", "text": m.group(1).strip().strip("\"'")[:120]}
     if low in UI:
         return {"kind": "ui", "name": low}
+    words = [w for w in re.findall(r"[a-z]+", low) if w not in ("the", "a", "button", "tab", "panel", "box", "point", "at", "to")]
+    if len(words) == 1 and words[0] in UI:  # said as he wrote it, the part's name as on the page ("Check button")
+        name = words[0]
+        return {"kind": "ui", "name": name, "say": re.sub(rf"\b{name}\b", SAY.get(name, name), b, count=1, flags=re.I)}
     return None
 
 
@@ -88,6 +97,8 @@ class MarkReader:
                     out += chr(_BASE + len(self.targets))
                     self.targets.append(target)
                 out += spoken(target)
+            else:  # not a target: its words are said, never lost ("Look at the [[note on the screen]] ...")
+                out += re.sub(r"^\s*(lesson|point|see)\s*:\s*", "", " ".join(rest[2:j].split()), flags=re.I)
             self.buf = rest[j + 2:]
 
     def flush(self) -> str:
@@ -97,7 +108,8 @@ class MarkReader:
 
 def take(piece: str, targets: list[dict]) -> tuple[str, list[dict]]:
     """A sentence without its placeholders, and the marks they stood for."""
-    points = [targets[ord(ch) - _BASE] for ch in piece if _BASE <= ord(ch) < _BASE + len(targets)]
+    points = [{k: v for k, v in targets[ord(ch) - _BASE].items() if k != "say"}
+              for ch in piece if _BASE <= ord(ch) < _BASE + len(targets)]
     clean = "".join(ch for ch in piece if not _BASE <= ord(ch) < _BASE + 64)
     clean = re.sub(r"\s{2,}", " ", re.sub(r"\s+([,.!?;:])", r"\1", clean)).strip()
     clean = re.sub(r"\b(the|a|button|tab)\s+\1\b", r"\1", clean, flags=re.I)  # "the the Check button button"

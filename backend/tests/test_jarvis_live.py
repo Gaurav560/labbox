@@ -350,3 +350,24 @@ def test_he_never_asks_a_voice_learner_to_paste_or_send_anything():
     assert "Never ask them to paste, copy, share, upload, type out, read out or send a picture" in PERSONA
     assert "you look up yourself" in PERSONA
     assert "paste the wording" not in PERSONA  # no sample phrases in the prompt: the model copies them
+
+
+def test_marks_are_read_leniently_and_never_lose_words():
+    """Owner's tests, 29 November: a mark the model wrote its own way was dropped with its words ("Look at the and ...")."""
+    from app.jarvis_live.pointing import MarkReader, take
+
+    def say(text):
+        r = MarkReader()
+        return take(r.feed(text) + r.flush(), r.targets)
+    assert say("Look at [[line 2]], then press [[check]].") == (
+        "Look at line 2, then press Check.", [{"kind": "line", "from": 2, "to": 2}, {"kind": "ui", "name": "check"}])
+    assert say("Press the [[check button]] now.") == ("Press the Check button now.", [{"kind": "ui", "name": "check"}])
+    assert say("See [[point at line 3]] first.") == ("See line 3 first.", [{"kind": "line", "from": 3, "to": 3}])
+    assert say("Look at the [[note on the screen]] first.") == ("Look at the note on the screen first.", [])
+
+
+def test_an_unprompted_line_keeps_his_point_and_his_question():
+    from app.jarvis_live.initiative import trim
+    assert trim("This chapter is loops. Shall I sketch it?") == ["This chapter is loops.", "Shall I sketch it?"]
+    assert trim("Loops repeat work. They save typing. Look at line 4. Shall I sketch one?") == ["Loops repeat work.", "Shall I sketch one?"]
+    assert trim("Loops repeat work. They save typing. I can show you one.") == ["Loops repeat work.", "I can show you one."]
