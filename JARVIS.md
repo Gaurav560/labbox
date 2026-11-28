@@ -163,6 +163,10 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   recognised word for word; his answer streamed sentence by sentence into Fish Audio, first sound about 2.4 s after
   the learner stopped; a second question cut him off (recorded as interrupted) and he answered "Yes."; memory kept
   "Prefers concise answers...". A whole conversation cost about $0.001 (Fish's free model).
+- "Speaking slow" (owner, 28 November): measured, nothing in LabBox slows him. Fish made the speech about twice as
+  fast as real time with no gaps; our stream came out as long as Fish's own TTS request (14.4 s against 15.4 s for
+  the same line); the browser played 3.0 s of audio in 3.1 s. The pace is the voice's and the model's own. Fish's
+  `prosody.speed` now comes from `FISH_SPEED` (default 1.15: 2.9 words a second instead of 2.5, pitch unchanged).
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).

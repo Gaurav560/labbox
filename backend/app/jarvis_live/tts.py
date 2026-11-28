@@ -34,8 +34,11 @@ class TtsError(Exception):
 
 
 def _start_request(voice_id: str) -> dict:
+    # prosody.speed: Fish Audio's own speaking rate (1 is the voice's natural pace); it changes the pace without
+    # changing the pitch. Measured 28 November: 1.0 gave 2.5 words a second, 1.15 gave 2.9, 1.3 gave 3.2.
+    speed = max(0.5, min(2.0, get_settings().FISH_SPEED))
     return {"text": "", "reference_id": voice_id, "format": "pcm", "sample_rate": SAMPLE_RATE,
-            "latency": "balanced", "normalize": True, "chunk_length": 200}
+            "latency": "balanced", "normalize": True, "chunk_length": 200, "prosody": {"speed": speed, "volume": 0}}
 
 
 class FishVoice:
