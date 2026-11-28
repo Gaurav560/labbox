@@ -15,7 +15,7 @@ import {
 } from "../api";
 import { useAuth } from "../auth";
 import { usePhone } from "../usePhone";
-import { LiveAudio } from "./liveAudio";
+import { LiveAudio, VOLUME_DEFAULT, VOLUME_MAX } from "./liveAudio";
 
 /* The specification's states (Part 9), plus "idle" when no conversation is open. */
 type LState = "idle" | "initialising" | "connecting" | "greeting" | "listening" | "processing" | "speaking" | "interrupted"
@@ -31,6 +31,14 @@ export const PAGE_EVENT = "labbox:jarvis-page"; // the lab page says where the l
 const SETTINGS_EVENT = "labbox:jarvis-settings"; // the profile menu's on and off switch
 const HIDDEN = ["/login", "/welcome"];
 const TAB_ID = Math.random().toString(36).slice(2, 10);
+const VOLUME_KEY = "labbox.jarvis.volume"; // the volume knob, remembered in this browser
+
+function storedVolume(): number {
+  try {
+    const v = Number(localStorage.getItem(VOLUME_KEY));
+    return Number.isFinite(v) && v > 0 && v <= VOLUME_MAX ? v : VOLUME_DEFAULT;
+  } catch { return VOLUME_DEFAULT; }
+}
 
 const ERRORS: Record<string, string> = {
   voice_unavailable: "Jarvis's voice is not available just now; his words are shown here.",
@@ -74,6 +82,7 @@ function Live() {
   const [history, setHistory] = useState<JarvisLiveTurn[] | null>(null);
   const [memories, setMemories] = useState<JarvisLiveMemory[] | null>(null);
   const [voiceReady, setVoiceReady] = useState(true);
+  const [volume, setVolume] = useState(storedVolume);
 
   const ws = useRef<WebSocket | null>(null);
   const audio = useRef<LiveAudio | null>(null);
@@ -136,6 +145,7 @@ function Live() {
       level: () => {},
     });
     audio.current = a;
+    a.setVolume(storedVolume());
     await a.init();
     return a;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -315,6 +325,12 @@ function Live() {
     if (!ws.current) connect(false);
   };
 
+  const turnVolume = (v: number) => {
+    setVolume(v);
+    audio.current?.setVolume(v);
+    try { localStorage.setItem(VOLUME_KEY, String(v)); } catch { /* private mode: this visit only */ }
+  };
+
   const toggleMute = () => {
     const next = !muted;
     audio.current?.setMuted(next);
@@ -435,6 +451,11 @@ function Live() {
               )}
               {!voiceReady && <p className="jv-small">His voice is not set up yet, so his words appear here.</p>}
               {note && <p className="jv-note" role="status">{note}</p>}
+              <label className="jv-volume" title="His volume">
+                <span aria-hidden="true">🔊</span>
+                <input type="range" min={0} max={VOLUME_MAX} step={0.05} value={volume} aria-label="Jarvis's volume"
+                  onChange={(e) => turnVolume(Number(e.target.value))} />
+              </label>
               <div className="jv-row">
                 <span className="jv-time" title="Voice time used today">{used}</span>
                 {speakingNow && <button type="button" className="btn btn-small" onClick={interrupt}>Interrupt</button>}

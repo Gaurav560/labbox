@@ -29,6 +29,8 @@ export const VAD_DEFAULTS: VadSettings = {
 };
 
 const FRAME_MS = 20;
+export const VOLUME_MAX = 1.7; // +4.6 dB: the most his voice can be raised without distortion
+export const VOLUME_DEFAULT = 1.4;
 const WORKLET = "/jarvis-live.worklet.js";
 
 export interface LiveAudioEvents {
@@ -53,6 +55,8 @@ export class LiveAudio {
   private out: AudioContext; // playback, at 24 kHz like Fish Audio's PCM
   private inCtx: AudioContext | null = null; // microphone, at the device's own rate
   private player: AudioWorkletNode | null = null;
+  private volume: GainNode | null = null;
+  private level = 1.4;
   private micNode: AudioWorkletNode | null = null;
   private stream: MediaStream | null = null;
   private vad = { speaking: false, floor: -60, above: 0, speechMs: 0, silenceMs: 0, preroll: [] as ArrayBuffer[] };
@@ -79,15 +83,17 @@ export class LiveAudio {
       if (!e.data.playing) this.playingUntil = performance.now() + 300;
       this.on.playing(e.data.playing);
     };
-    // His voice at Fish Audio's own level, untouched (owner, 28 November: boosting it made it "distorted"). Only a safety
-    // limiter, which his normal level (peaks about -6 dBFS) never reaches.
+    // One volume knob (owner, 28 November: "one knob just one"). His natural peaks are about -5.6 dBFS, so the knob
+    // stops at x1.7 (+4.6 dB): up to there nothing reaches the limiter, and nothing distorts.
+    this.volume = this.out.createGain();
+    this.volume.gain.value = this.level;
     const limit = this.out.createDynamicsCompressor();
     limit.threshold.value = -1;
     limit.knee.value = 0;
     limit.ratio.value = 20;
     limit.attack.value = 0.001;
     limit.release.value = 0.1;
-    this.player.connect(limit).connect(this.out.destination);
+    this.player.connect(this.volume).connect(limit).connect(this.out.destination);
   }
 
   /** After a click or tap (browsers allow sound only then). */
@@ -133,6 +139,12 @@ export class LiveAudio {
     const f = new Float32Array(i16.length);
     for (let i = 0; i < i16.length; i++) f[i] = i16[i] / 0x8000;
     this.player.port.postMessage({ type: "push", samples: f }, [f.buffer]);
+  }
+
+  /** The volume knob: 0 (silent) to VOLUME_MAX. */
+  setVolume(v: number): void {
+    this.level = Math.max(0, Math.min(VOLUME_MAX, v));
+    if (this.volume) this.volume.gain.setTargetAtTime(this.level, this.out.currentTime, 0.02);
   }
 
   /** Silences him at once and drops everything queued (an interruption). */
