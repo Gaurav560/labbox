@@ -219,6 +219,13 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
 - "Sir" every turn (owner, 28 November, night: "after 5 or 6 turns it becomes awkward"): he now says their title (or
   name) in the greeting and then at most once in every four replies, never to open a reply. Asked in his instructions,
   and enforced on the server as each sentence goes to his voice (the model alone still said it in 6 replies of 7).
+- Reply length (owner, 28 November, night: "long is okay when necessary, but not every time; short answers should
+  make sense"): each reply is asked for with its own length: short (one or two complete sentences, the point first)
+  unless their words ask for an explanation (explain, how, why, step by step, in detail, compare; samjhao, kaise,
+  kyun), then long (up to about 150 words). A reply asked for before the words arrived starts short; if the words ask
+  for detail, it is dropped unheard and the long one asked for (real call: the explanation began 0.8 s after the
+  words). The output cap rose from 220 to 450 tokens so a long answer never stops mid-sentence. Measured with the
+  real model: small talk 20 to 41 words, explanations about 150 to 160.
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).

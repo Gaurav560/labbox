@@ -417,7 +417,7 @@ def test_openai_hears_the_turn_and_fish_speaks_the_answer(api):
     first_reply = next(i for i, e in enumerate(events) if e["type"] == "turn_start")
     assert heard < first_reply  # their line is placed before his answer, the words fill in when they come
     assert SCRIPT.appended == len(FRAME) * 10 + len(SILENCE) * FakeBrain.SILENCE_TO_END  # every frame went to OpenAI
-    assert SCRIPT.prompts == [""]  # the reply ran on the session's own instructions
+    assert len(SCRIPT.prompts) == 1 and live.SHORT_REPLY in SCRIPT.prompts[0]  # a short reply, asked for this turn alone
     with Session(engine) as s:
         rows = s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid).order_by(JarvisTurn.id)).all()
         by_role = {r.role: r for r in rows}
@@ -512,7 +512,7 @@ def test_a_noise_over_his_voice_only_dips_it_and_he_goes_on(api):
     h, uid = signup(api)
     SCRIPT.word_delay = 0.02
     SCRIPT.replies = [" ".join(f"Part {i} of a long answer goes here." for i in range(12))]
-    SCRIPT.transcripts = ["Tell me about loops.", ""]  # the chair: no words
+    SCRIPT.transcripts = ["Loops, please.", ""]  # the chair: no words
     with api.websocket_connect("/api/jarvis/live/ws") as ws:
         hello(ws, ticket(api, h))
         _talk_over_him(ws)
@@ -521,7 +521,7 @@ def test_a_noise_over_his_voice_only_dips_it_and_he_goes_on(api):
     kinds = [e["type"] for e in got if isinstance(e, dict)]
     assert "duck" in kinds and "unduck" in kinds and "barge_in" not in kinds and "unclear" not in kinds
     assert SCRIPT.deleted == ["item_2"]  # the noise left the conversation
-    assert SCRIPT.prompts == [""]  # and nobody asked him to answer it
+    assert len(SCRIPT.prompts) == 1  # and nobody asked him to answer it
     with Session(engine) as s:
         row = s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid, JarvisTurn.role == "jarvis")).one()
         assert not row.interrupted and row.text.endswith("Part 11 of a long answer goes here.")
@@ -553,7 +553,7 @@ def test_a_short_okay_while_he_talks_does_not_stop_him(api):
         got = read(ws, lambda e: e["type"] == "turn_end")
     kinds = [e["type"] for e in got if isinstance(e, dict)]
     assert "unduck" in kinds and "barge_in" not in kinds
-    assert SCRIPT.deleted == [] and SCRIPT.prompts == [""]  # kept in the conversation, but no reply to it
+    assert SCRIPT.deleted == [] and len(SCRIPT.prompts) == 1  # kept in the conversation, but no reply to it
     with Session(engine) as s:
         assert [r.text for r in s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid, JarvisTurn.role == "user")
                                        .order_by(JarvisTurn.id)).all()] == ["What is the plan?", "Okay."]
@@ -642,6 +642,28 @@ def test_he_says_sir_in_the_greeting_and_then_at_most_one_reply_in_four(api):
                     "I would start with arrays.", "It takes ten minutes, at most.", "Good choice, Sir.",
                     "Happy to help. Anything else?"]
     assert live.without_title("Given your plan, Sir, start small.", "Sir") == "Given your plan, start small."
+
+
+def test_a_request_for_an_explanation_gets_a_long_reply_and_small_talk_a_short_one(api):
+    h, uid = signup(api)
+    SCRIPT.replies = ["The short one, never heard.", "A JWT is a signed token. The server checks the signature. It needs no lookup.",
+                      "Glad it helped. Shall we try one?"]
+    SCRIPT.transcripts = ["Explain what a JWT is, in detail.", "Thanks."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 8)
+        first = read(ws, lambda e: e["type"] == "turn_end")
+        speak(ws, 8)
+        second = read(ws, lambda e: e["type"] == "turn_end")
+    spoken = lambda got: [e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"]
+    assert " ".join(spoken(first)) == "A JWT is a signed token. The server checks the signature. It needs no lookup."
+    assert " ".join(spoken(second)) == "Glad it helped. Shall we try one?"
+    assert live.SHORT_REPLY in SCRIPT.prompts[0] and live.LONG_REPLY in SCRIPT.prompts[1]  # asked short, then swapped
+    assert live.SHORT_REPLY in SCRIPT.prompts[2]
+    assert "resp_1" in SCRIPT.brains[0].cancelled  # the short one was cancelled before a word of it was spoken
+    assert live.wants_detail("Why do we need variables?") and live.wants_detail("isko samjhao")
+    assert not live.wants_detail("I'm a bit tired today.") and not live.wants_detail("Okay.")
 
 
 def test_his_tools_are_answered_by_labbox_and_he_then_replies(api):

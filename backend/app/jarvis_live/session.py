@@ -78,15 +78,42 @@ GREETING_PREFIX = "g-"  # turn ids of greetings start with this, so the next gre
 
 CONVERSATION_TASK = """You are in a spoken conversation with them, and you lead it, the way a good human mentor does (owner,
 28 November: "Jarvis should always lead the conversation ... like a human talk").
-- Answer what they actually said, in one to three short sentences: about 40 words at most, because every word is spoken
-  aloud. Go longer only when they ask for detail, and even then give the first part and offer the rest.
-- Then keep the conversation going: end with one natural follow-up question or one concrete suggestion. Never leave it
-  hanging, never end on "let me know".
+- Answer what they actually said. Fit the length to the question, like a person talking (owner, 28 November, night:
+  "long is okay when necessary, but not every time; short answers should make sense"):
+  - small talk, a feeling, a yes or no, a quick choice: one or two sentences, about 15 to 35 words;
+  - "explain", "how does", "why", "step by step", or a request for detail: as long as it needs, up to about 150 words,
+    in plain spoken sentences, each one doing work;
+  - anything else: two to four sentences.
+- Short must still be complete: the first sentence answers the question on its own, with the actual point (not "Good
+  question" or a promise to explain). Never pad, never repeat what they said, never list options they did not ask for.
+- The SHAPE of good short replies (only the shape: never reuse these words or topics):
+  learner: "The rain kept me up." -> "Rain on the roof all night is hard to sleep through. Shall we keep tonight to
+  something small?"
+  learner: "Fine." -> "Then open the chapter on maps and read its first step. Tell me what you expect it to print."
+  learner: "Is a tuple faster than a list?" -> "A little, because a tuple cannot change, so Python can store it more
+  simply. For everyday code the difference rarely matters."
+- Then keep the conversation going with ONE thing: a short follow-up question, or one concrete next step. Not both,
+  and no alternatives ("if you'd like ... or we could ..."), no "if you want" offers, no recap of what you just said.
+  Never end on "let me know".
 - Early on, a little human talk is right: if they told you how they are or how their day went, respond to that like a
   person would before anything else. Then move gently to their learning: where they left off, what comes next, a quick
   check of what they understood.
 - Follow them when they change the subject. One question per turn, never an interrogation. Keep to what you know; say
   so when you do not know."""
+
+SHORT_REPLY = """This reply: short. One or two sentences, about 15 to 35 words: the point first, complete on its own,
+then at most one short question. Nothing more: no second suggestion, no "if you'd like"."""
+LONG_REPLY = """This reply: they asked for an explanation. Explain it fully and clearly in plain spoken sentences, up to
+about 150 words, each sentence doing work. Then stop, with at most one short question."""
+# What makes a reply long: they asked for an explanation (English or Hinglish).
+DETAIL = re.compile(r"\b(explain|explanation|why|how (do|does|did|can|could|would|should|is|are|to)|step by step|in detail|"
+                    r"detail(ed|s)?|elaborate|walk me through|tell me (more|about)|difference between|compare|"
+                    r"samjha(o|na|iye)?|kaise|kyun|kyon|batao)\b", re.I)
+
+
+def wants_detail(text: str) -> bool:
+    return bool(DETAIL.search(text or ""))
+
 
 OPENER_TASK = """They have just opened you to talk. You speak first, like a person who is glad to see them: greet them
 (as stated above) and ask how they are or how their day is going, in your own words, varied every time. One or two short
@@ -158,6 +185,7 @@ class Turn:
     speak_aloud: bool = True
     gate: "Gate | None" = None
     title_used: bool = False  # this reply already said their title (once is enough)
+    output_ids: list = field(default_factory=list)  # OpenAI's items of this reply, once it is done
 
 
 def _words(text: str) -> list[str]:
@@ -174,7 +202,8 @@ def is_noise(text: str) -> bool:
 class Gate:
     """His reply to a sound waits here until its words show it was speech (open) or noise (noise)."""
     open: asyncio.Event = field(default_factory=asyncio.Event)
-    noise: bool = False
+    noise: bool = False  # its reply is not to be spoken (noise, or replaced by a longer one)
+    then: str | None = None  # instructions of the reply that replaces it, once OpenAI has started (and dropped) it
 
 
 def _caption_cost(ev: dict) -> float:
@@ -616,8 +645,10 @@ class LiveSession:
             except BrainError:
                 pass
 
-    async def _on_learner_turn(self, gate: Gate | None = None) -> None:
-        """They finished speaking: check the day's limit, then ask for his reply."""
+    async def _on_learner_turn(self, gate: Gate | None = None, text: str | None = None) -> None:
+        """They finished speaking: check the day's limit, then ask for his reply. Its length is set for this reply alone
+        (the model keeps to that far better than to a general rule): long when they asked for an explanation, short
+        otherwise. Before their words are known (a gated reply), short; _redo_long swaps it if the words ask for more."""
         with Session(engine) as db:
             left = usage.today(db, self._user(db)).voice_left
         if left <= 0:
@@ -625,7 +656,24 @@ class LiveSession:
             await self.event("limit", reason="voice_minutes")
             await self._ask(f"{PERSONA}\n\n{LIMIT_TASK}", count_history=False)
             return
-        await self._ask(gate=gate)
+        if text is None and gate is None:
+            await self._ask()  # no words to go by (no captions): the session's own instructions
+            return
+        size = LONG_REPLY if text is not None and wants_detail(text) else SHORT_REPLY
+        await self._ask(self._instructions(f"{CONVERSATION_TASK}\n\n{size}"), gate=gate)
+
+    async def _redo_long(self, gate: Gate) -> None:
+        """They asked for an explanation, but the gated reply was asked for as a short one: replace it, unheard. If
+        OpenAI has not started the short one yet, it is skipped when it starts, and the long one is asked for then
+        (one reply at a time; nothing here may wait, or the events that would end the wait could not arrive)."""
+        long = self._instructions(f"{CONVERSATION_TASK}\n\n{LONG_REPLY}")
+        if self.pending and self.pending.get("gate") is gate:
+            gate.then = long
+            gate.noise = True
+            gate.open.set()
+            return
+        await self._cancel_gated(gate)
+        await self._ask(long)
 
     async def _on_transcript(self, ev: dict) -> None:
         text = (ev.get("transcript") or "").strip()
@@ -648,7 +696,9 @@ class LiveSession:
                 await self.event("unclear")
             self._record("user", "", turn_id=uuid.uuid4().hex[:12], audio_seconds=0.0 if text else seconds, cost=cost)
             return
-        if gate:
+        if gate and wants_detail(text):
+            await self._redo_long(gate)  # it was them, asking for an explanation: a long reply instead
+        elif gate:
             gate.open.set()  # it was them: he may speak
         self.history.append(("user", text))
         await self.event("transcript", text=text, final=True, item=ev.get("item_id"))
@@ -671,7 +721,17 @@ class LiveSession:
         await self._confirm_barge()
         await self.event("heard", item=item)
         await self._on_transcript(ev)  # recorded like any other turn (no longer held)
-        await self._on_learner_turn()
+        await self._on_learner_turn(text=text)
+
+    async def _skip_started(self, gate: Gate) -> None:
+        """OpenAI has just started a reply that is not to be spoken: stop it, then ask for its replacement, if any."""
+        if self.brain:
+            try:
+                await self.brain.cancel()
+            except BrainError:
+                pass
+        if gate.then:
+            await self._ask(gate.then)
 
     async def _cancel_gated(self, gate: Gate) -> None:
         """The sound was noise: the reply waiting behind its gate is cancelled before it says a word."""
@@ -680,6 +740,8 @@ class LiveSession:
         turn = self.current
         if turn and turn.gate is gate:
             await self._interrupt()  # nothing of it reached the browser: turn_start waits for the gate
+            for item in turn.output_ids:  # OpenAI may have finished it already: its words leave the conversation
+                await self._drop(item)
         elif self.pending and self.pending.get("gate") is gate and self.brain:
             try:
                 await self.brain.cancel()  # OpenAI has not started it yet
@@ -743,8 +805,9 @@ class LiveSession:
         turn = Turn(number=self.turn_no, turn_id=how["prefix"] + uuid.uuid4().hex[:12], response_id=response.get("id"),
                     count_history=how["count_history"], speak_aloud=how["speak_aloud"], gate=how.get("gate"))
         self.turns[turn.response_id] = turn
-        if turn.gate and turn.gate.noise:  # its sound was noise before OpenAI even started: never spoken
+        if turn.gate and turn.gate.noise:  # noise, or replaced, before OpenAI even started it: never spoken
             turn.interrupted = True
+            asyncio.create_task(self._skip_started(turn.gate))
             return
         self.current = turn
         turn.task = asyncio.create_task(self._turn(turn))
@@ -761,6 +824,7 @@ class LiveSession:
                                used.text_cached + used.audio_cached, used.text_out + used.audio_out)
         calls = [o for o in response.get("output") or [] if o.get("type") == "function_call"]
         if turn:
+            turn.output_ids = [str(o["id"]) for o in response.get("output") or [] if o.get("id")]
             await turn.queue.put(None)
             if turn.gate and turn.gate.noise:  # a reply to noise leaves the conversation too
                 for o in response.get("output") or []:

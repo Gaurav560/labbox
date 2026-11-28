@@ -146,7 +146,7 @@ class Settings(BaseSettings):
     # Prices are the providers' published ones (developers.openai.com/api/docs/pricing; docs.fish.audio, "Pricing and
     # rate limits"), read 28 November 2026; JARVIS.md records them.
     JARVIS_TEXT_MODEL: str = "gpt-6-luna"
-    JARVIS_TEXT_MAX_OUTPUT_TOKENS: int = 220  # a spoken turn: two or three sentences
+    JARVIS_TEXT_MAX_OUTPUT_TOKENS: int = 450  # room for a full explanation when asked (about 150 words), so it never stops mid-sentence; most replies are short
     JARVIS_TEXT_REASONING: str = "none"  # gpt-6-luna reasons by default; "none" answers at once (measured 28 Nov)
     JARVIS_PRICE_LLM_IN: float = 0.10  # USD per million tokens
     JARVIS_PRICE_LLM_CACHED: float = 0.01
