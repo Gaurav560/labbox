@@ -35,6 +35,9 @@ class Script:
         self.stt_audio = 0
         self.prompts: list[str] = []
         self.close_delay = 0.0  # Fish Audio taking a moment to close its socket
+        self.stt_fail_once = False  # the recognition connection dies once (OpenAI ends idle sessions)
+        self.stt_opens = 0
+        self.stt_appended = 0
 
 
 SCRIPT = Script()
@@ -97,15 +100,20 @@ class FakeVoice:
 
 class FakeStt:
     async def open(self):
-        pass
+        SCRIPT.stt_opens += 1
 
     async def append(self, pcm):
         SCRIPT.stt_audio += len(pcm)
+        SCRIPT.stt_appended += len(pcm)
 
     async def clear(self):
         pass
 
     async def commit(self):
+        if SCRIPT.stt_fail_once:
+            SCRIPT.stt_fail_once = False
+            from app.jarvis_live.stt import SttError
+            raise SttError("speech recognition connection closed")
         return SCRIPT.transcripts.pop(0) if SCRIPT.transcripts else ""
 
     async def close(self):
@@ -498,3 +506,51 @@ def test_admin_can_change_the_daily_limits(api):
             s.add(a)
             s.commit()
 
+
+
+# ---------------------------------------------------------------- he leads, and hears reliably (owner, 28 November)
+
+
+def test_when_they_open_him_he_speaks_first_and_not_again_at_once(api):
+    h, uid = signup(api)
+    SCRIPT.replies = ["Good evening. How has your day been?"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        ws.send_json({"type": "hello", "ticket": ticket(api, h), "tab_id": "t", "greet": False, "open": True, "page": {}})
+        got = read(ws, lambda e: e["type"] == "turn_end")
+        assert " ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text") == "Good evening. How has your day been?"
+        assert "ask how they are" in SCRIPT.prompts[-1]
+        ws.send_json({"type": "open"})  # the panel opened again a moment later: no second opener
+        ws.send_json({"type": "ping"})
+        later = read(ws, lambda e: e["type"] == "pong")
+        assert not any(isinstance(e, dict) and e["type"] == "turn_start" for e in later)
+    assert "lead it" in live.CONVERSATION_TASK and "follow-up question" in live.CONVERSATION_TASK
+
+
+def test_a_failed_recognition_is_retried_with_the_same_words(api):
+    h, uid = signup(api)
+    SCRIPT.transcripts = ["What is a list?"]
+    SCRIPT.stt_fail_once = True
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        ws.send_json({"type": "speech_start"})
+        for _ in range(5):
+            ws.send_bytes(FRAME)
+        ws.send_json({"type": "speech_end"})
+        got = read(ws, lambda e: e["type"] == "turn_end")
+    assert {"type": "transcript", "text": "What is a list?", "final": True} in got  # understood the first time they said it
+    assert SCRIPT.stt_opens == 2 and SCRIPT.stt_appended == len(FRAME) * 10  # a new connection, given the same half second
+    assert not any(isinstance(e, dict) and e.get("code") == "stt_failed" for e in got)
+
+
+def test_speech_without_words_is_reported_as_unclear(api):
+    h, uid = signup(api)
+    SCRIPT.transcripts = [""]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        ws.send_json({"type": "speech_start"})
+        for _ in range(10):
+            ws.send_bytes(FRAME)  # one second
+        ws.send_json({"type": "speech_end"})
+        assert read(ws, lambda e: e["type"] == "unclear")[-1] == {"type": "unclear"}

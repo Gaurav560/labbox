@@ -17,14 +17,16 @@ if (/gauravships|:8100|:8180/.test(BASE)) throw new Error("never against the liv
 const BACKEND = new URL("../../backend/", import.meta.url).pathname;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-fish-"));
 const q1 = path.join(dir, "q1.wav"), q2 = path.join(dir, "q2.wav"), mic = path.join(dir, "mic.wav");
-execFileSync("espeak-ng", ["-v", "en-gb", "-s", "150", "-w", q1, "What is a for loop? Explain it in detail please."]);
+execFileSync("espeak-ng", ["-v", "en-gb", "-s", "150", "-w", q1, "I am good, thanks. What is a for loop? Explain it in detail please."]);
 execFileSync("espeak-ng", ["-v", "en-gb", "-s", "150", "-w", q2, "Wait, stop. Just say yes or no."]);
+// QUIET=1: the learner speaks at a normal laptop-microphone level (about -45 dBFS), not loudly.
+const QUIET = process.env.QUIET === "1";
 // Silence while he greets, question one, silence (his long answer starts), question two over it, silence.
 execFileSync("ffmpeg", ["-y", "-loglevel", "error",
   "-f", "lavfi", "-t", "12", "-i", "anullsrc=r=48000:cl=mono", "-i", q1,
   "-f", "lavfi", "-t", "9", "-i", "anullsrc=r=48000:cl=mono", "-i", q2,
   "-f", "lavfi", "-t", String(SECONDS), "-i", "anullsrc=r=48000:cl=mono",
-  "-filter_complex", "[1:a]aresample=48000[a];[3:a]aresample=48000[b];[0:a][a][2:a][b][4:a]concat=n=5:v=0:a=1",
+  "-filter_complex", `[1:a]aresample=48000${QUIET ? ",volume=-26dB" : ""}[a];[3:a]aresample=48000${QUIET ? ",volume=-26dB" : ""}[b];[0:a][a][2:a][b][4:a]concat=n=5:v=0:a=1`,
   "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", mic]);
 const py = (code) => execFileSync(path.join(BACKEND, ".venv/bin/python"), ["-c", code], { cwd: BACKEND }).toString().trim();
 
@@ -43,9 +45,14 @@ py(`from sqlmodel import Session\nfrom app.db import engine\nfrom app.models imp
 await page.goto("/login");
 await page.evaluate((t) => { localStorage.setItem("labbox.token", t); localStorage.setItem("labbox.mode", "action"); }, token);
 const t0 = Date.now();
+// OPENER=1: no login greeting; the learner opens Jarvis from his orb, and he must speak first.
+const OPENER = process.env.OPENER === "1";
+if (OPENER) await page.request.put("/api/jarvis/live/preferences", { headers: { Authorization: `Bearer ${token}` }, data: { proactive: false } });
 await page.goto("/labs");
 await page.locator(".jl").waitFor({ timeout: 15000 });
-await page.mouse.click(5, 5); // the learner's first click anywhere: sound and the microphone may start
+if (OPENER) await page.locator(".jl-orb").click();
+else await page.mouse.click(5, 5); // the learner's first click anywhere: sound and the microphone may start
+const shot = process.env.SHOT;
 
 const timeline = [];
 let last = "";
@@ -53,8 +60,9 @@ const until = Date.now() + SECONDS * 1000;
 while (Date.now() < until) {
   const s = await page.evaluate(() => {
     const jv = document.querySelector(".jl");
-    return { state: jv?.getAttribute("data-state") || "-", caption: jv?.querySelector(".jv-caption")?.textContent || "",
-      you: jv?.querySelector(".jv-you")?.textContent || "", mic: jv?.querySelector(".jv-mic")?.textContent || "" };
+    const last = (sel) => [...(jv?.querySelectorAll(sel) || [])].pop()?.textContent || "";
+    return { state: jv?.getAttribute("data-state") || "-", caption: last(".jl-jarvis").replace(/^Jarvis/, ""),
+      you: last(".jl-you").replace(/^You/, ""), mic: jv?.querySelector(".jl-mic")?.textContent || "" };
   }).catch(() => null);
   if (s) {
     const key = `${s.state}|${s.you}|${s.mic}`;
@@ -62,6 +70,7 @@ while (Date.now() < until) {
     if (s.caption && timeline.length && timeline[timeline.length - 1].caption !== s.caption) timeline[timeline.length - 1].caption = s.caption;
   }
   await page.waitForTimeout(200);
+  if (shot && Date.now() - t0 > 20000 && !fs.existsSync(shot)) await page.screenshot({ path: shot });
 }
 await page.getByRole("button", { name: "End" }).click().catch(() => {});
 await page.waitForTimeout(6000); // memory extraction runs after the conversation

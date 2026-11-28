@@ -15,6 +15,7 @@ import {
 } from "../api";
 import { useAuth } from "../auth";
 import { usePhone } from "../usePhone";
+import JarvisVisual from "./JarvisVisual";
 import { LiveAudio, VOLUME_DEFAULT, VOLUME_MAX } from "./liveAudio";
 
 /* The specification's states (Part 9), plus "idle" when no conversation is open. */
@@ -25,7 +26,6 @@ const LABEL: Record<LState, string> = {
   processing: "Thinking", speaking: "Speaking", interrupted: "Go ahead", muted: "Muted", disconnected: "Disconnected",
   limit: "Daily limit reached", permission: "Microphone blocked", error: "Something went wrong",
 };
-const MOOD: Partial<Record<LState, string>> = { listening: "listening", speaking: "speaking", greeting: "speaking", processing: "thinking", connecting: "thinking" };
 
 export const PAGE_EVENT = "labbox:jarvis-page"; // the lab page says where the learner is: {lab, chapter, step}
 const SETTINGS_EVENT = "labbox:jarvis-settings"; // the profile menu's on and off switch
@@ -50,6 +50,8 @@ const ERRORS: Record<string, string> = {
 const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.round(Math.max(0, s) % 60)).padStart(2, "0")}`;
 
 type Page = { lab?: string; chapter?: string; step?: number };
+type Line = { id: number; who: "you" | "jarvis"; text: string; turn?: number; cut?: boolean };
+let lineId = 0;
 
 export default function JarvisLive() {
   const { user } = useAuth();
@@ -73,8 +75,8 @@ function Live() {
   const [micOpen, setMicOpen] = useState(false);
   const [problem, setProblem] = useState<"" | "permission" | "limit" | "error">("");
   const [moved, setMoved] = useState(false);
-  const [caption, setCaption] = useState("");
-  const [you, setYou] = useState("");
+  const [lines, setLines] = useState<Line[]>([]); // the conversation so far (the last few lines)
+  const [hint, setHint] = useState("");
   const [note, setNote] = useState("");
   const [needTap, setNeedTap] = useState(false);
   const [open, setOpen] = useState(false);
@@ -94,6 +96,12 @@ function Live() {
   const greetPending = useRef(false);
   const autoTried = useRef(false);
   const movedRef = useRef(false);
+  const logRef = useRef<HTMLDivElement | null>(null);
+  const [audioObj, setAudioObj] = useState<LiveAudio | null>(null);
+
+  const addLine = (l: Omit<Line, "id">) => setLines((ls) => [...ls, { ...l, id: ++lineId }].slice(-12));
+  useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" }); }, [lines]);
+  const flashHint = (text: string) => { setHint(text); window.setTimeout(() => setHint(""), 3500); };
 
   const load = useCallback(() => {
     jarvisApi.status().then(setBase).catch(() => setBase(null));
@@ -125,6 +133,8 @@ function Live() {
   const cutOff = () => {
     audio.current?.flush();
     dead.current = Math.max(dead.current, current.current);
+    const cut = dead.current;
+    setLines((ls) => ls.map((l) => (l.who === "jarvis" && l.turn === cut ? { ...l, cut: true } : l)));
     current.current = -1;
     setInterrupted(true);
     window.setTimeout(() => setInterrupted(false), 1500);
@@ -135,7 +145,7 @@ function Live() {
     const a = new LiveAudio({
       speechStart: () => {
         if (a.speaking) cutOff();
-        setYou("");
+        setHint("");
         send({ type: "speech_start" });
       },
       speechEnd: () => send({ type: "speech_end" }),
@@ -147,6 +157,7 @@ function Live() {
     audio.current = a;
     a.setVolume(storedVolume());
     await a.init();
+    setAudioObj(a);
     return a;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -199,15 +210,21 @@ function Live() {
         const n = Number(ev.turn);
         if (n > dead.current) current.current = n;
         setTurn(n);
-        setCaption("");
+        addLine({ who: "jarvis", text: "", turn: n });
         if (greetPending.current) { setGreetingTurn(n); greetPending.current = false; }
         break;
       }
-      case "reply_text":
-        if (Number(ev.turn) === current.current) setCaption((c) => (c ? c + " " : "") + String(ev.text));
+      case "reply_text": {
+        const n = Number(ev.turn), piece = String(ev.text);
+        if (n !== current.current) break;
+        setLines((ls) => ls.map((l) => (l.who === "jarvis" && l.turn === n ? { ...l, text: l.text ? `${l.text} ${piece}` : piece } : l)));
         break;
+      }
       case "transcript":
-        setYou(String(ev.text ?? ""));
+        if (ev.text) addLine({ who: "you", text: String(ev.text) });
+        break;
+      case "unclear":
+        flashHint("I didn't catch that. Say it again?");
         break;
       case "usage":
         setUsage((u) => ({ ...(u as JarvisLiveUsage), ...(ev as unknown as JarvisLiveUsage) }));
@@ -243,7 +260,7 @@ function Live() {
     if (!silent) setPhase("idle");
   }, []);
 
-  const connect = useCallback(async (greet: boolean) => {
+  const connect = useCallback(async (greet: boolean, opening = false) => {
     if (ws.current && ws.current.readyState <= WebSocket.OPEN) return;
     closing.current = false;
     setMoved(false);
@@ -263,7 +280,7 @@ function Live() {
     const w = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${ticket.path}`);
     w.binaryType = "arraybuffer";
     ws.current = w;
-    w.onopen = () => w.send(JSON.stringify({ type: "hello", ticket: ticket.ticket, tab_id: TAB_ID, greet, page: page.current }));
+    w.onopen = () => w.send(JSON.stringify({ type: "hello", ticket: ticket.ticket, tab_id: TAB_ID, greet, open: opening, page: page.current }));
     w.onmessage = (m) => {
       if (m.data instanceof ArrayBuffer) {
         const head = new DataView(m.data, 0, 8);
@@ -286,7 +303,7 @@ function Live() {
       // Unexpected: one quiet retry (the server keeps one conversation per learner, so no duplicate), then Reconnect.
       if (!retried.current) {
         retried.current = true;
-        window.setTimeout(() => connect(false), 1500);
+        window.setTimeout(() => connect(false, false), 1500);
         setPhase("connecting");
       } else {
         setPhase("lost");
@@ -318,11 +335,13 @@ function Live() {
   // Leaving the app (sign out, closing the tab) ends the conversation.
   useEffect(() => () => { disconnect(true); audio.current?.close(); audio.current = null; }, [disconnect]);
 
+  /* They open him: he starts the conversation (a new one, or, if connected, the server's opener after a quiet while). */
   const start = async () => {
     setOpen(true);
     setView("main");
     await ensureMic();
-    if (!ws.current) connect(false);
+    if (!ws.current) connect(false, true);
+    else send({ type: "open" });
   };
 
   const turnVolume = (v: number) => {
@@ -344,7 +363,8 @@ function Live() {
 
   if (!enabled || !st) return null;
   const live = phase === "live";
-  const speakingNow = playing || (live && server === "speaking" && caption !== "");
+  const lastJarvis = [...lines].reverse().find((l) => l.who === "jarvis");
+  const speakingNow = playing || (live && server === "speaking" && !!lastJarvis?.text);
   const state: LState =
     problem === "permission" ? "permission"
     : problem === "limit" ? "limit"
@@ -362,15 +382,18 @@ function Live() {
   const used = usage ? `${mmss(usage.voice_seconds)} of ${mmss(usage.voice_limit_seconds)} today` : "";
 
   return (
-    <div className={`jv jl ${open ? "is-open" : ""}`} data-state={state} data-mood={MOOD[state] ?? "idle"} data-phase={phase}>
+    <div className={`jl ${open ? "is-open" : ""}`} data-state={state} data-phase={phase}>
       {open && (
-        <section className="jv-panel" aria-label="Jarvis" aria-live="polite">
-          <header className="jv-head">
-            <strong>Jarvis</strong>
-            <span className="jv-plan">{LABEL[state]}</span>
-            <button type="button" className="jv-gear" aria-label="Jarvis settings" title="Settings" aria-pressed={view !== "main"}
+        <section className="jl-card" aria-label="Jarvis">
+          <header className="jl-top">
+            <span className="jl-name">JARVIS</span>
+            <span className="jl-state" aria-live="polite">{LABEL[state]}</span>
+            <span className={`jl-mic ${micOn ? "is-on" : ""}`} title={micOn ? "Your microphone is on" : "Your microphone is off"}>
+              {micOn ? "Mic on" : "Mic off"}
+            </span>
+            <button type="button" className="jl-icon" aria-label="Jarvis settings" title="Settings" aria-pressed={view !== "main"}
               onClick={() => setView((v) => (v === "main" ? "settings" : "main"))}>⚙</button>
-            <button type="button" className="jv-x" aria-label="Close the panel (Jarvis keeps listening)" onClick={() => setOpen(false)}>✕</button>
+            <button type="button" className="jl-icon" aria-label="Close the panel (Jarvis keeps listening)" title="Close" onClick={() => setOpen(false)}>✕</button>
           </header>
 
           {view === "settings" ? (
@@ -434,61 +457,61 @@ function Live() {
               )}
               <button type="button" className="jv-linkish" onClick={() => setView("settings")}>Back</button>
             </div>
-          ) : !avail.available ? (
-            <p className="jv-caption">{avail.reason}</p>
-          ) : live ? (
-            <>
-              <div className="jv-status">
-                <span className="jv-state">{LABEL[state]}</span>
-                <span className={`jv-mic ${micOn ? "is-on" : ""}`} title={micOn ? "Your microphone is on" : "Your microphone is off"}>
-                  {micOn ? "Mic on" : "Mic off"}
-                </span>
-              </div>
-              <p className="jv-caption">{caption || (state === "listening" ? (micOn ? "Go ahead, I am listening." : "Click anywhere to let Jarvis hear you.") : "")}</p>
-              {you && <p className="jv-you"><span>You</span> {you}</p>}
-              {needTap && (
-                <button type="button" className="btn btn-small btn-primary" onClick={() => ensureMic()}>Tap to hear Jarvis</button>
-              )}
-              {!voiceReady && <p className="jv-small">His voice is not set up yet, so his words appear here.</p>}
-              {note && <p className="jv-note" role="status">{note}</p>}
-              <label className="jv-volume" title="His volume">
-                <span aria-hidden="true">🔊</span>
-                <input type="range" min={0} max={VOLUME_MAX} step={0.05} value={volume} aria-label="Jarvis's volume"
-                  onChange={(e) => turnVolume(Number(e.target.value))} />
-              </label>
-              <div className="jv-row">
-                <span className="jv-time" title="Voice time used today">{used}</span>
-                {speakingNow && <button type="button" className="btn btn-small" onClick={interrupt}>Interrupt</button>}
-                <button type="button" className="btn btn-small" aria-pressed={muted} onClick={toggleMute}>{muted ? "Unmute" : "Mute"}</button>
-                <button type="button" className="btn btn-small" onClick={() => disconnect()}>End</button>
-              </div>
-            </>
-          ) : phase === "connecting" ? (
-            <p className="jv-caption">Waking Jarvis up...</p>
-          ) : phase === "lost" ? (
-            <>
-              <p className="jv-caption">{moved ? "Jarvis is talking with you in another tab." : note || "The connection to Jarvis dropped."}</p>
-              <div className="jv-row jv-offer">
-                <button type="button" className="btn btn-small btn-primary" onClick={() => connect(false)}>{moved ? "Talk here instead" : "Reconnect"}</button>
-              </div>
-            </>
           ) : (
             <>
-              {note && <p className="jv-note" role="status">{note}</p>}
-              <p className="jv-caption">{problem === "limit" ? "Today's voice time with Jarvis is used up. He will be glad to continue tomorrow." : "Jarvis knows your labs and where you are. Just talk; you can interrupt him any time."}</p>
-              {problem !== "limit" && (
-                <button type="button" className="btn btn-small btn-primary" onClick={start}>{problem || note ? "Try again" : "Start talking"}</button>
-              )}
-              {used && <p className="jv-small">{used}</p>}
+              <JarvisVisual audio={audioObj} state={state} />
+              <div className="jl-log" ref={logRef} aria-live="polite">
+                {!avail.available ? <p className="jl-say">{avail.reason}</p>
+                  : lines.length === 0 ? (
+                    <p className="jl-say jl-quiet">
+                      {phase === "connecting" ? "Waking Jarvis up..."
+                        : phase === "lost" ? (moved ? "Jarvis is talking with you in another tab." : note || "The connection to Jarvis dropped.")
+                        : problem === "limit" ? "Today's voice time with Jarvis is used up. He will be glad to continue tomorrow."
+                        : live ? (micOn ? "Go ahead, I am listening." : "Click anywhere to let Jarvis hear you.")
+                        : "Jarvis knows your labs and where you are. Just talk; you can interrupt him any time."}
+                    </p>
+                  ) : lines.map((l) => (
+                    <p key={l.id} className={`jl-line jl-${l.who} ${l.cut ? "is-cut" : ""}`}>
+                      <span>{l.who === "you" ? "You" : "Jarvis"}</span>{l.text || "..."}{l.cut ? " ..." : ""}
+                    </p>
+                  ))}
+              </div>
+              {hint && <p className="jl-hint" role="status">{hint}</p>}
+              {needTap && <button type="button" className="btn btn-small btn-primary jl-tap" onClick={() => ensureMic()}>Tap to hear Jarvis</button>}
+              {live && !voiceReady && <p className="jl-hint">His voice is not set up yet, so his words appear here.</p>}
+              {note && phase !== "lost" && <p className="jl-hint jl-warn" role="status">{note}</p>}
+              <footer className="jl-bar">
+                {live ? (
+                  <>
+                    <button type="button" className={`jl-btn ${muted ? "is-off" : ""}`} aria-pressed={muted} onClick={toggleMute}
+                      title={muted ? "Unmute your microphone" : "Mute your microphone"}>{muted ? "🎙 Unmute" : "🎙 Mute"}</button>
+                    {speakingNow && <button type="button" className="jl-btn" onClick={interrupt} title="Stop him talking">✋ Interrupt</button>}
+                    <label className="jl-volume" title="His volume">
+                      <span aria-hidden="true">🔊</span>
+                      <input type="range" min={0} max={VOLUME_MAX} step={0.05} value={volume} aria-label="Jarvis's volume"
+                        onChange={(e) => turnVolume(Number(e.target.value))} />
+                    </label>
+                    <button type="button" className="jl-btn jl-end" onClick={() => disconnect()} title="End the conversation">End</button>
+                  </>
+                ) : phase === "lost" ? (
+                  <button type="button" className="btn btn-small btn-primary" onClick={() => connect(false, true)}>{moved ? "Talk here instead" : "Reconnect"}</button>
+                ) : phase === "connecting" ? null : avail.available && problem !== "limit" ? (
+                  <button type="button" className="btn btn-small btn-primary" onClick={start}>{problem || note ? "Try again" : "Start talking"}</button>
+                ) : null}
+                {used && <span className="jl-used" title="Voice time used today">{used}</span>}
+              </footer>
             </>
           )}
         </section>
       )}
-      <button type="button" className="jv-orb" aria-label={LABEL[state]} aria-expanded={open} title={LABEL[state]}
-        onClick={() => { setOpen((o) => !o); if (!live && phase !== "connecting" && avail.available && problem !== "limit") start(); }}>
-        <span className="jv-core" aria-hidden="true" />
-        <span className="jv-ring" aria-hidden="true" />
-        <span className="jv-ring jv-ring-2" aria-hidden="true" />
+      <button type="button" className="jl-orb" aria-label={LABEL[state]} aria-expanded={open} title={LABEL[state]}
+        onClick={() => {
+          const opening = !open;
+          setOpen(opening);
+          if (opening && avail.available && problem !== "limit" && phase !== "connecting") start();
+        }}>
+        <span className="jl-orb-core" aria-hidden="true" />
+        <span className="jl-orb-ring" aria-hidden="true" />
       </button>
     </div>
   );

@@ -48,9 +48,21 @@ MAX_UTTERANCE_SECONDS = 60.0
 MAX_TEXT = 1500
 GREETING_PREFIX = "g-"  # turn ids of greetings start with this, so the next greeting can avoid repeating them
 
-CONVERSATION_TASK = """You are now in a spoken conversation with them. Answer what they actually said, in one to three
-short sentences, then stop. Ask at most one question, and only when it helps. Keep to what you know; say so when you
-do not know."""
+CONVERSATION_TASK = """You are in a spoken conversation with them, and you lead it, the way a good human mentor does (owner,
+28 November: "Jarvis should always lead the conversation ... like a human talk").
+- Answer what they actually said, in one to three short sentences.
+- Then keep the conversation going: end with one natural follow-up question or one concrete suggestion. Never leave it
+  hanging, never end on "let me know".
+- Early on, a little human talk is right: if they told you how they are or how their day went, respond to that like a
+  person would before anything else. Then move gently to their learning: where they left off, what comes next, a quick
+  check of what they understood.
+- Follow them when they change the subject. One question per turn, never an interrogation. Keep to what you know; say
+  so when you do not know."""
+
+OPENER_TASK = """They have just opened you to talk. You speak first, like a person who is glad to see them: greet them
+(as stated above) and ask how they are or how their day is going, in your own words, varied every time. One or two short
+sentences, ending with that one question. Not about lessons yet: that comes after they answer."""
+OPENER_GAP = 90.0  # seconds: opening the panel again soon after does not make him start over
 
 LIMIT_TASK = """Their daily voice time with you is used up. In one short, gracious sentence, tell them so and that you
 will be glad to continue tomorrow; nothing else."""
@@ -126,6 +138,8 @@ class LiveSession:
     current: Turn | None = None
     stt: OpenAiTranscriber | None = None
     utterance_bytes: int = 0
+    utterance: bytearray = field(default_factory=bytearray)  # kept until transcribed, so a failed attempt can be replayed
+    last_spoken: float = 0.0  # when he last began a reply (the opener waits OPENER_GAP after any of them)
     listening: bool = False
     last_activity: float = field(default_factory=time.monotonic)
     closed: bool = False
@@ -228,7 +242,10 @@ class LiveSession:
         watcher = asyncio.create_task(self._watch())
         try:
             greeted = await self._maybe_greet() if hello.get("greet") else False
-            if not greeted:
+            opened = False
+            if not greeted and hello.get("open"):
+                opened = await self._open()  # they opened him: he speaks first
+            if not greeted and not opened:
                 await self.state("limit" if self.limited else "listening")
             await self._loop()
         finally:
@@ -266,6 +283,8 @@ class LiveSession:
                     await self._interrupt()
                     self._record("user", text, turn_id=uuid.uuid4().hex[:12])
                     await self._reply_to(text, typed=True)
+            elif kind == "open":
+                await self._open()
             elif kind == "page":
                 self.page = _clean_page(ev.get("page"))
             elif kind == "end":
@@ -299,16 +318,28 @@ class LiveSession:
 
     # ------------------------------------------------ listening
 
-    async def _ensure_stt(self) -> bool:
+    async def _drop_stt(self) -> None:
         if self.stt is not None:
+            try:
+                await self.stt.close()
+            except Exception:
+                pass
+        self.stt = None
+
+    async def _ensure_stt(self, quiet: bool = False) -> bool:
+        """An open speech recognition connection; a closed one (OpenAI ends idle sessions) is replaced first, so the
+        learner never has to say something twice because of it."""
+        if self.stt is not None and getattr(self.stt, "alive", True):
             return True
+        await self._drop_stt()
         try:
             self.stt = self.providers.stt()
             await self.stt.open()
             return True
         except SttError as e:
             self.stt = None
-            await self.event("error", code="stt_unavailable", message=str(e), retry=True)
+            if not quiet:
+                await self.event("error", code="stt_unavailable", message=str(e), retry=True)
             return False
 
     async def _on_speech_start(self) -> None:
@@ -319,25 +350,49 @@ class LiveSession:
             await self.state("interrupted")
         self.listening = True
         self.utterance_bytes = 0
-        if await self._ensure_stt():
-            await self.state("listening")
+        self.utterance = bytearray()
+        if await self._ensure_stt(quiet=True):
+            if hasattr(self.stt, "reset"):
+                self.stt.reset()
+        await self.state("listening")
 
     async def _on_audio(self, pcm: bytes) -> None:
-        if not self.listening or self.stt is None:
+        if not self.listening:
             return
         if self.utterance_bytes + len(pcm) > usage.PCM_BYTES_PER_SECOND * MAX_UTTERANCE_SECONDS:
             await self._on_speech_end()  # a very long utterance is ended for them
             return
         self.utterance_bytes += len(pcm)
+        self.utterance += pcm  # kept: if recognition fails, the same words are tried again on a new connection
+        if self.stt is None:
+            return
         try:
             await self.stt.append(pcm)
         except Exception:
-            await self.event("error", code="stt_unavailable", message="Listening was interrupted", retry=True)
-            self.stt = None
+            await self._drop_stt()  # the end of the utterance replays it on a fresh connection
+
+    async def _transcribe(self, audio: bytes) -> str | None:
+        """The utterance's words: from the live connection, or, if that failed, from a fresh one given the same audio."""
+        if self.stt is not None and getattr(self.stt, "alive", True):
+            try:
+                return await self.stt.commit()
+            except SttError:
+                pass
+        await self._drop_stt()
+        if not audio or not await self._ensure_stt(quiet=True):
+            return None
+        try:
+            for i in range(0, len(audio), usage.PCM_BYTES_PER_SECOND):
+                await self.stt.append(bytes(audio[i:i + usage.PCM_BYTES_PER_SECOND]))
+            return await self.stt.commit()
+        except Exception:
+            await self._drop_stt()
+            return None
 
     async def _discard_utterance(self) -> None:
         self.listening = False
         self.utterance_bytes = 0
+        self.utterance = bytearray()
         if self.stt:
             try:
                 await self.stt.clear()
@@ -349,19 +404,18 @@ class LiveSession:
             return
         self.listening = False
         heard = usage.pcm_seconds(self.utterance_bytes)
+        audio, self.utterance = bytes(self.utterance), bytearray()
         self.utterance_bytes = 0
-        if self.stt is None:
-            return
         await self.state("processing")
-        try:
-            text = await self.stt.commit()
-        except SttError as e:
-            await self.event("error", code="stt_failed", message=str(e), retry=True)
-            self.stt = None
+        text = await self._transcribe(audio)
+        if text is None:
+            await self.event("error", code="stt_failed", message="speech recognition failed twice", retry=True)
             await self.state("listening")
             return
         if not text:
-            await self.state("listening")  # noise, or nothing they meant to say
+            if heard >= 0.8:  # they said something, but no words came out of it
+                await self.event("unclear")
+            await self.state("listening")  # otherwise: noise, or nothing they meant to say
             return
         await self.event("transcript", text=text, final=True)
         tid = uuid.uuid4().hex[:12]
@@ -405,6 +459,21 @@ class LiveSession:
                           prefix=GREETING_PREFIX)
         return True
 
+    async def _open(self) -> bool:
+        """They opened him (the panel, or the first connection they asked for): he starts the conversation, like a
+        person (owner, 28 November). Not a proactive initiation: they asked for him. Not again within OPENER_GAP."""
+        if self.limited or (self.current and self.current.task and not self.current.task.done()) or self.listening:
+            return False
+        if self.last_spoken and time.monotonic() - self.last_spoken < OPENER_GAP:
+            return False  # he has just spoken (a greeting, an answer): no starting over
+        with Session(engine) as db:
+            if usage.today(db, self._user(db)).voice_left <= 0:
+                return False
+            ctx = self._context(db)
+        await self._speak(f"{PERSONA}\n\nWhat you know about this learner right now:\n{ctx.text}\n\n{OPENER_TASK}",
+                          [{"role": "user", "content": "(they have just opened Jarvis to talk)"}])
+        return True
+
     async def _reply_to(self, text: str, typed: bool = False) -> None:
         """typed: the learner wrote instead of speaking (a muted microphone); the answer is text only."""
         self.history.append(("user", text))
@@ -425,6 +494,7 @@ class LiveSession:
     async def _speak(self, instructions: str, messages: list[dict], *, count_history: bool = True,
                      speak_aloud: bool = True, prefix: str = "") -> None:
         await self._interrupt()  # only one reply at a time: a newer one replaces an older one
+        self.last_spoken = time.monotonic()
         self.turn_no += 1
         turn = Turn(number=self.turn_no, turn_id=prefix + uuid.uuid4().hex[:12])
         self.current = turn
