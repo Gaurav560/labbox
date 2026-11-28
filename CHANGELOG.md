@@ -2,6 +2,9 @@
 
 ## 28 November, late: Jarvis listens and thinks with OpenAI Realtime, speaks with Fish Audio
 
+- Jarvis's look (owner: "change the ui to this", a holographic sphere): an original canvas drawing, a 3D shell of
+  glowing points and circuit fragments with a bright tangle of filaments in its core, amber for his voice and teal for
+  the learner's; the round button shows a small version.
 - Speaking speed 1.1 to compare with 1.2 (owner: "set the speed 1.1, I need to check"); the best version so far is
   tagged `jarvis-best-2026-11-28` at 1.2.
 - One OpenAI Realtime connection per conversation hears the learner, decides turns (semantic), answers in text;
