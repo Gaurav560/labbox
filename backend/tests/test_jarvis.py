@@ -21,6 +21,9 @@ LAB = "python-basics"
 def api() -> Iterator[TestClient]:
     from app.main import app
 
+    from app import shared
+
+    shared.forget_hits()  # this module signs up many learners; the per-address sign-up limit starts clean
     with TestClient(app) as c:
         with Session(engine) as s:
             before = {k: s.get(SiteSetting, k).value if s.get(SiteSetting, k) else None for k in jarvis.SETTING_KEYS}
@@ -35,6 +38,7 @@ def api() -> Iterator[TestClient]:
                     row.value = v
                     s.add(row)
             s.commit()
+    shared.forget_hits()
 
 
 def signup(api: TestClient, plan: str = "free", admin: bool = False) -> tuple[dict, int]:

@@ -34,6 +34,7 @@ class Script:
         self.voices: list["FakeVoice"] = []
         self.stt_audio = 0
         self.prompts: list[str] = []
+        self.close_delay = 0.0  # Fish Audio taking a moment to close its socket
 
 
 SCRIPT = Script()
@@ -90,6 +91,8 @@ class FakeVoice:
     async def close(self):
         self.closed = True
         await self.queue.put(None)
+        if SCRIPT.close_delay:
+            await asyncio.sleep(SCRIPT.close_delay)
 
 
 class FakeStt:
@@ -129,11 +132,17 @@ def api() -> Iterator[TestClient]:
                     s.add(row)
             s.commit()
     app.dependency_overrides.pop(live.get_providers, None)
+    from app import shared
+
+    shared.forget_hits()
 
 
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch):
     global SCRIPT
+    from app import shared
+
+    shared.forget_hits()  # sign-ups and ticket counts per address: every test starts clean, and leaves room for others
     SCRIPT = Script()
     s = get_settings()
     monkeypatch.setattr(s, "OPENAI_API_KEY", "test-openai")
@@ -298,6 +307,7 @@ def test_a_spoken_question_gets_a_spoken_answer_and_is_counted(api):
 def test_interrupting_stops_the_reply_and_no_stale_audio_follows(api):
     h, uid = signup(api)
     SCRIPT.word_delay = 0.03
+    SCRIPT.close_delay = 0.4  # the interruption's cancel lands while the reply closes its voice (seen on a real call)
     SCRIPT.replies = [" ".join(f"Sentence number {i} is here and it goes on." for i in range(30)), "Yes, of course."]
     SCRIPT.transcripts = ["Tell me everything.", "Wait, one question."]
     with api.websocket_connect("/api/jarvis/live/ws") as ws:

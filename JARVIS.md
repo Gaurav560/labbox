@@ -137,6 +137,37 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
 
 ## Fish Audio (active again, 28 November, night)
 
+### Step 6: the browser side (28 November, night)
+
+- `JARVIS_ENGINE=fish` (config): the app-level `JarvisLive` (frontend `components/JarvisLive.tsx`, mounted once in
+  `App.tsx`, so navigation never touches it) replaces the per-page realtime Jarvis, which stands down entirely.
+- Audio (`components/liveAudio.ts`, worklets in `public/jarvis-live.worklet.js`): the microphone with echo
+  cancellation and noise suppression, resampled to 24 kHz; voice activity detection against an adaptive noise floor
+  with the specification's settings (threshold 14 dB over the floor, 800 ms of silence ends a turn, 300 ms minimum
+  speech, 30 s maximum, 120 ms to start, 300 ms kept from before the start) and a 10 dB guard while he speaks; frames go
+  up only while the learner speaks. His Fish Audio PCM plays from a queue; an interruption flushes it at once, drops
+  the rest of that turn by turn number, then tells the server.
+- The login greeting is fetched on sign-in (greetings on) and plays on the learner's first click anywhere (browsers
+  allow sound only then), or on "Tap to hear Jarvis"; the microphone opens then.
+- States: idle, connecting, greeting, listening, processing, speaking, interrupted, muted, disconnected (with Reconnect,
+  or "Talk here instead" when another tab took over), daily limit, microphone blocked, error. The microphone indicator
+  shows on only when the track is live and not muted. Controls: Mute, End, Interrupt, Reconnect; settings: today's
+  usage, greetings on or off, memory on or off, how he addresses them, what he remembers (forget one or all), history
+  (clear the words), turn him off.
+- Fixed after a real call: an interruption could land while the reply was closing its Fish socket, and the reply was
+  then never recorded (its words, its seconds against the limit, its cost). It is now recorded before any await; the
+  interruption test reproduces the race (a slow close) and failed before the fix.
+- Real calls (`frontend/scripts/jarvis-fish-check.mjs`, Chrome's fake microphone; on :5173 and :5174; the voice for
+  the test run only: Fish Official "Adrian", licensed, passed in the backend's environment, never written to `.env`):
+  "Good evening, Meera. Welcome to LabBox; what would you like to explore first?" in Fish Audio's voice; the question
+  recognised word for word; his answer streamed sentence by sentence into Fish Audio, first sound about 2.4 s after
+  the learner stopped; a second question cut him off (recorded as interrupted) and he answered "Yes."; memory kept
+  "Prefers concise answers...". A whole conversation cost about $0.001 (Fish's free model).
+- Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
+  The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
+  (the specification asks for an original voice).
+
+
 
 **Parked (owner, 28 November, evening).** The Fish Audio build (steps 1 to 5: context and greeting, migration 0019,
 limits and memory, the Fish Audio client, `gpt-transcribe` recognition, the live WebSocket session) was reverted
