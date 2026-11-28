@@ -15,6 +15,7 @@ from starlette.websockets import WebSocketDisconnect
 from app import jarvis
 from app.config import get_settings
 from app.db import engine
+from app.jarvis_live import history as jhistory
 from app.jarvis_live import screen as jscreen
 from app.jarvis_live import session as live
 from app.jarvis_live.llm import LlmResult, LlmUsage
@@ -362,7 +363,7 @@ def test_the_login_greeting_is_spoken_once_per_login(api):
     assert " ".join(e["text"] for e in events if e["type"] == "reply_text").startswith("Good evening.")
     assert frames and {f[0] for f in frames} == {1} and [f[1] for f in frames] == list(range(len(frames)))
     assert "signed in" in SCRIPT.prompts[0]  # the greeting's own instructions, with the context package
-    assert SCRIPT.brains[0].tools == jarvis.TOOLS + jscreen.TOOLS  # his read-only tools come with him, and the screen ones
+    assert SCRIPT.brains[0].tools == jarvis.TOOLS + jhistory.TOOLS + jscreen.TOOLS  # LabBox's tools, his history, the screen
     for _ in range(2):  # a refresh, a second tab, a remount: the same login never greets again
         with api.websocket_connect("/api/jarvis/live/ws") as ws:
             hello(ws, ticket(api, h), greet=True)
@@ -748,6 +749,22 @@ def test_secrets_are_hidden_from_everything_he_sees():
     assert jscreen.secret_file(".env") and jscreen.secret_file("app/.env.local") and not jscreen.secret_file("main.py")
     huge = {"editor": {"path": "a.py", "content": "x = 1\n" * 10_000}}
     assert len(jscreen.describe(huge, "get_screen")) < jscreen.MAX_CHARS + 400
+
+
+def test_he_looks_up_what_they_did_and_answers_from_it(api):
+    h, uid = signup(api)
+    SCRIPT.tool_calls = ["get_activity", "get_lab_history"]
+    SCRIPT.replies = ["Nothing yet this week. Shall we start with chapter one?"]
+    SCRIPT.transcripts = ["What did I do this week?"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 8)
+        got = read(ws, lambda e: e["type"] == "reply_text")
+    (c1, out1), (c2, out2) = SCRIPT.tool_outputs
+    assert c1 == "call_get_activity" and out1.startswith("Nothing recorded on LabBox in the last 7 days")
+    assert c2 == "call_get_lab_history" and out2 == "They have not started a lab yet."
+    assert got[-1]["text"].startswith("Nothing yet this week.")
 
 
 def test_his_tools_are_answered_by_labbox_and_he_then_replies(api):

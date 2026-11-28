@@ -42,8 +42,8 @@ from ..auth import ALGORITHM
 from ..config import get_settings
 from ..db import engine
 from ..models import JarvisSession, JarvisTurn, User, utcnow
-from .. import jarvis
-from . import context, greeting, memory, screen, usage
+from .. import engagement, jarvis
+from . import context, greeting, history, memory, screen, usage
 from .brain import BrainError, RealtimeBrain
 from .llm import OpenAiText
 from .persona import PERSONA
@@ -102,6 +102,8 @@ CONVERSATION_TASK = """You are in a spoken conversation with them, and you lead 
   check of what they understood.
 - Follow them when they change the subject. One question per turn, never an interrogation. Keep to what you know; say
   so when you do not know.
+- For anything about what they did before (yesterday, this week, a lab's story, a past struggle), look it up
+  (get_activity, get_lab_history) instead of guessing; "Today so far" above already covers today.
 - You can look at their LabBox screen (get_screen) and terminal (get_terminal) when the tools are offered. When they
   say "this", "here", "my code", "this error", or ask what is wrong or what to do, look first, then answer from what
   you saw: name the file and line, never read code aloud beyond a few words. Do not say you looked; just know it."""
@@ -435,7 +437,7 @@ class LiveSession:
         with Session(engine) as db:
             sees = usage.preference(db, self.user_id).screen
         try:
-            await self.brain.open(self._instructions(), jarvis.TOOLS + (screen.TOOLS if sees else []), self.history)
+            await self.brain.open(self._instructions(), jarvis.TOOLS + history.TOOLS + (screen.TOOLS if sees else []), self.history)
         except BrainError as e:
             self.brain = None
             await self.event("error", code="thinking_unavailable", message=str(e)[:200], retry=True)
@@ -861,6 +863,14 @@ class LiveSession:
             name = str(c.get("name", ""))
             if name in screen.NAMES:
                 out = await self._look(name)
+            elif name in history.NAMES:
+                with Session(engine) as db:
+                    user = self._user(db)
+                    zone = context.learner_zone(engagement.get_profile(db, user.id).timezone, usage.preference(db, user.id).timezone)
+                    try:
+                        out = history.run(db, user, name, c.get("arguments"), zone, self.page.get("lab"))
+                    except Exception as e:
+                        out = f"The tool failed: {type(e).__name__}"
             else:
                 with Session(engine) as db:
                     user = self._user(db)

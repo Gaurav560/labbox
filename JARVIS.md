@@ -244,6 +244,17 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   Tests: three session tests (a look with secrets in it, the switch off, a page that does not answer), the secret
   filter, and two browser tests on a real lab (unsaved code, cursor, a terminal command and a fake key, in the Lite
   editor; VS Code's file and lines). Real model: asked "Why is my check failing?", he looked and named the cause.
+- Step A2, his full history in LabBox (owner, 29 November: "go ahead with step 2"). `jarvis_live/history.py`, built
+  only from what LabBox already records (lesson steps visited, every Check and its results, tasks and hints, chapters,
+  predictions, drills, design answers, certificates, tutor questions as counts): a "Today so far" line in every
+  conversation's context (active time, the labs, Checks and the last result, chapters completed, the drill); tool
+  `get_activity` (the recent timeline, day by day in their zone, newest first; reading grouped into stretches with
+  times and steps; at least two days, so "yesterday" is never missed); tool `get_lab_history` (one lab chapter by
+  chapter: done or where they are, time spent, each task passed with when and after how many failed Checks, or not
+  yet with the last reason, hints, predictions right first time; a loose name finds the lab, else the one they are
+  in or used last). Active time counts gaps up to 10 minutes, longer ones as one minute. Real model on the owner's
+  data: "What did I do yesterday?" gave the JavaScript, Go and Forward Deployed Engineer reading; "How am I doing in
+  JavaScript?" looked up the lab and answered honestly (many chapters open, no Checks passed yet).
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).
