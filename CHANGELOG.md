@@ -2,6 +2,7 @@
 
 ## 29 November: Jarvis notices what happens in LabBox
 
+- He never asks a learner to paste, upload or send anything (it is a voice conversation): he looks it up himself.
 - He notices sooner that they have finished speaking (turn detection "high": about 0.8 s instead of 1.6 to 2.1 s;
   short answers no longer merged in a noisy room), measured on test speech in three conditions.
 - His voice holds one steady level (no more wavering): the player keeps one gain for his loudest moment, learned and

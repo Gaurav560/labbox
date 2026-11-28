@@ -342,3 +342,11 @@ def test_a_chosen_form_of_address_is_used_now_and_then_not_in_every_reply():
     assert "Certainly" not in text  # a sample phrase here was copied into every reply (owner, 28 November)
     from app.jarvis_live.persona import PERSONA
     assert "never to open a reply" in PERSONA and "every reply" not in PERSONA
+
+
+def test_he_never_asks_a_voice_learner_to_paste_or_send_anything():
+    """Owner, 29 November: he asked a learner to paste a task's wording, in a voice-only conversation."""
+    from app.jarvis_live.persona import PERSONA
+    assert "Never ask them to paste, copy, share, upload, type out, read out or send a picture" in PERSONA
+    assert "you look up yourself" in PERSONA
+    assert "paste the wording" not in PERSONA  # no sample phrases in the prompt: the model copies them
