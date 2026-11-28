@@ -70,6 +70,19 @@ direction plus a slower pace, speed 0.92), 54 clips:
 | echo | 125 Hz, 2.51 w/s | 125 Hz, 2.52 w/s | 131 Hz, 2.34 w/s | 126 Hz, 2.26 w/s |
 | cedar | 150 Hz, 2.93 w/s | 139 Hz, 2.82 w/s | 142 Hz, 2.64 w/s | 154 Hz, 2.59 w/s |
 
+Owner's verdict on rounds 1 and 2 (28 November): "nothing feels close to what i want". Next tried: processing the
+built-in voices (`tools/jarvis_voice_fx.py`, ffmpeg: a film-style mix, 1.5 to 2 semitones lower with rubberband,
+a large quiet room, a faint doubling; `fx.html`, no API cost).
+
+OpenAI's own ways to a voice of our own (developers.openai.com/api/docs/guides/custom-voices, read 28 November):
+- **Prompt-to-voice** (a voice designed from a written description, free to create, all API customers, up to 100 per
+  organisation, no imitating named people) works **only with GPT-Live** (OpenAI's newer full-duplex voice product,
+  model `gpt-live-1.1`), "not supported by the Text to Speech, Realtime, or Chat Completions APIs". Moving Jarvis
+  there would still be OpenAI only, but it is a different product from the Realtime API the specification names.
+- **A voice from a recording** works with `gpt-realtime-2.1-mini` (`session.audio.output.voice = {"id": ...}`), but is
+  "limited to eligible customers" (through OpenAI sales) and needs the speaker's consent recording: a real, consenting
+  voice actor.
+
 Cost: $0.65 for every take (114 clips kept, some made twice), about $0.004 a clip. **Not yet judged by ear: the owner
 listens and scores; no configuration is called successful before that.**
 
