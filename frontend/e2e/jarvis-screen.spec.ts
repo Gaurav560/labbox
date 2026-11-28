@@ -145,3 +145,46 @@ test("Jarvis opens the chapter and step they ask for, in this lab or another, wi
   await expect.poll(async () => (await where()).step).toMatch(/^Step 2 of /);
   expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(42); // no reload: Jarvis stays connected
 });
+
+test("Jarvis's laser lands on the line, the lesson words and the buttons he talks about", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("labbox.editor", JSON.stringify("classic")));
+  await signIn(page, "jlaser");
+  await page.goto("/labs/python-basics");
+  await expect(page.locator(".tab.active")).toContainText("hello.py", { timeout: 60_000 });
+  type T = { kind: string; [k: string]: unknown };
+  const point = (t: T) => page.evaluate((t) => (window as unknown as { labboxPoint: (t: T) => boolean }).labboxPoint(t), t);
+  const rect = async () => (await page.locator("canvas.jarvis-laser").getAttribute("data-rect"))!.split(",").map(Number);
+
+  expect(await point({ kind: "line", from: 2, to: 2 })).toBe(true); // a line of the open file
+  const [lx, ly, lw, lh] = await rect();
+  const box = (await page.locator(".monaco-editor").first().boundingBox())!;
+  expect(lx).toBeGreaterThanOrEqual(box.x); expect(ly).toBeGreaterThan(box.y); expect(ly + lh).toBeLessThan(box.y + box.height);
+  expect(lw).toBeGreaterThan(20); expect(lh).toBeGreaterThan(10); expect(lh).toBeLessThan(40); // one line
+
+  const words = (await page.locator(".step-card p").first().innerText()).split(/\s+/).slice(0, 5).join(" ");
+  expect(await point({ kind: "lesson", text: words })).toBe(true); // words of the lesson
+  const [, wy] = await rect();
+  const card = (await page.locator(".step-card").boundingBox())!;
+  expect(wy).toBeGreaterThan(card.y); expect(wy).toBeLessThan(card.y + card.height);
+
+  expect(await point({ kind: "ui", name: "check" })).toBe(true); // a button
+  const [cx, cy] = await rect();
+  const btn = (await page.locator(".btn-check").boundingBox())!;
+  expect(Math.abs(cx - btn.x)).toBeLessThan(2); expect(Math.abs(cy - btn.y)).toBeLessThan(2);
+  expect(await point({ kind: "ui", name: "terminal" })).toBe(true);
+  expect(await point({ kind: "lesson", text: "words that are nowhere in this lesson" })).toBe(false); // not found: no laser
+  await expect(page.locator("canvas.jarvis-laser")).toHaveAttribute("data-found", "no");
+});
+
+test("the laser finds a line in VS Code too", async ({ page }) => {
+  await signIn(page, "jlaservs");
+  await page.goto("/labs/python-basics");
+  const vscode = page.frameLocator("iframe.ide-frame");
+  await expect(vscode.locator(".view-lines .view-line").first()).toBeVisible({ timeout: 90_000 });
+  await page.waitForTimeout(1500);
+  const ok = await page.evaluate(() => (window as unknown as { labboxPoint: (t: unknown) => boolean }).labboxPoint({ kind: "line", from: 2, to: 2 }));
+  expect(ok).toBe(true);
+  const [, y, w, h] = (await page.locator("canvas.jarvis-laser").getAttribute("data-rect"))!.split(",").map(Number);
+  const frame = (await page.locator("iframe.ide-frame").boundingBox())!;
+  expect(y).toBeGreaterThan(frame.y); expect(y).toBeLessThan(frame.y + frame.height); expect(w).toBeGreaterThan(20); expect(h).toBeLessThan(40);
+});

@@ -44,7 +44,7 @@ from ..config import get_settings
 from ..db import engine
 from ..models import JarvisSession, JarvisTurn, User, utcnow
 from .. import engagement, jarvis
-from . import context, greeting, history, memory, navigate, screen, usage
+from . import context, greeting, history, memory, navigate, pointing, screen, usage
 from .brain import BrainError, RealtimeBrain
 from .llm import OpenAiText
 from .persona import PERSONA
@@ -204,6 +204,7 @@ class Turn:
     gate: "Gate | None" = None
     title_used: bool = False  # this reply already said their title (once is enough)
     output_ids: list = field(default_factory=list)  # OpenAI's items of this reply, once it is done
+    marks: "pointing.MarkReader | None" = None  # his [[marks]] in this reply: where the laser points
 
 
 def _words(text: str) -> list[str]:
@@ -379,7 +380,9 @@ class LiveSession:
     def _instructions(self, task: str = CONVERSATION_TASK) -> str:
         with Session(engine) as db:
             ctx = self._context(db)
-        return f"{PERSONA}\n\nWhat you know about this learner right now:\n{ctx.text}\n\n{task}"
+            sees = usage.preference(db, self.user_id).screen
+        point = f"\n\n{pointing.INSTRUCTIONS}" if sees else ""  # the laser needs their page: only with "see my screen"
+        return f"{PERSONA}\n\nWhat you know about this learner right now:\n{ctx.text}\n\n{task}{point}"
 
     def _record(self, role: str, text: str, *, turn_id: str, audio_seconds: float = 0.0, cost: float = 0.0,
                 tokens: tuple[int, int, int] = (0, 0, 0), tts_bytes: int = 0, interrupted: bool = False) -> None:
@@ -1038,15 +1041,17 @@ class LiveSession:
                 return
         await self.event("turn_start", turn=turn.number, turn_id=turn.turn_id)
         await self.state("speaking" if voice else "processing")
+        with Session(engine) as db:
+            turn.marks = pointing.MarkReader(enabled=usage.preference(db, self.user_id).screen)
         try:
             while True:
                 delta = await turn.queue.get()
                 if delta is None:
                     break
-                for piece in chunker.feed(delta):
+                for piece in chunker.feed(turn.marks.feed(delta)):  # his [[marks]] out first: never spoken
                     await self._piece(turn, voice, piece)
             if not turn.interrupted:
-                for piece in chunker.flush():
+                for piece in chunker.feed(turn.marks.flush()) + chunker.flush():
                     await self._piece(turn, voice, piece)
             if voice:
                 await voice.end()
@@ -1060,7 +1065,7 @@ class LiveSession:
                 pump.cancel()
             # What was actually said: the sentences handed to the voice (their title already tamed); OpenAI's own text
             # only when nothing was spoken.
-            text = turn.text if (turn.interrupted or turn.text) else turn.full.strip()
+            text = turn.text if (turn.interrupted or turn.text) else pointing.strip_all(turn.full.strip())
             if text and turn.speak_aloud:
                 self.title_gap = 0 if turn.title_used else self.title_gap + 1
             if turn.count_history and text:
@@ -1089,9 +1094,12 @@ class LiveSession:
     async def _piece(self, turn: Turn, voice: FishVoice | None, piece: str) -> None:
         if self.current is not turn:
             raise asyncio.CancelledError  # interrupted between sentences
+        piece, points = pointing.take(piece, turn.marks.targets if turn.marks else [])
+        if not piece:
+            return
         piece = self._tame_title(turn, piece)
         turn.text += (" " if turn.text else "") + piece
-        await self.event("reply_text", turn=turn.number, text=piece)
+        await self.event("reply_text", turn=turn.number, text=piece, **({"points": points} if points else {}))
         if voice:
             await voice.say(piece)
 

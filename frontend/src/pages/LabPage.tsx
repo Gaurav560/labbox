@@ -22,7 +22,7 @@ import TutorBox from "../lesson/TutorBox";
 import { labBrand } from "../brand";
 import { MODEL_PREFIX, modelUri, monaco } from "../monaco";
 import { usePersistentState } from "../persist";
-import { noteToJarvis, OPEN_EVENT, peekPendingOpen, takePendingOpen, useScreenSource, type OpenTarget } from "../components/jarvisScreen";
+import { noteToJarvis, OPEN_EVENT, peekPendingOpen, takePendingOpen, usePointer, useScreenSource, type OpenTarget } from "../components/jarvisScreen";
 import ReadCode from "../lesson/ReadCode";
 import StepOutline, { PanelIcon } from "../lesson/StepOutline";
 import { useStats } from "../stats";
@@ -732,6 +732,55 @@ function LabWorkspace() {
     window.addEventListener("labbox:open-tutor", open);
     return () => window.removeEventListener("labbox:open-tutor", open);
   }, []);
+  // Where things are, for Jarvis's laser: words of the lesson (found, scrolled into view), and the parts of the page.
+  usePointer((t) => {
+    if (t.kind === "lesson") {
+      const root = document.querySelector(".step-card") ?? document.querySelector(".lesson");
+      if (!root) return null;
+      const want = t.text.toLowerCase().replace(/\s+/g, " ").trim();
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const nodes: Text[] = [];
+      let all = "";
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) { nodes.push(n as Text); all += (n.textContent ?? "").replace(/\s+/g, " ").toLowerCase(); }
+      // match on the words alone (the page's spacing differs): find the run of text nodes holding them
+      let at = all.indexOf(want);
+      if (at < 0) at = all.indexOf(want.split(" ").slice(0, 4).join(" "));
+      if (at < 0) return null;
+      let pos = 0;
+      for (const n of nodes) {
+        const len = (n.textContent ?? "").replace(/\s+/g, " ").length;
+        if (pos + len > at) {
+          const el = n.parentElement!;
+          el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
+          const range = document.createRange();
+          const start = Math.max(0, at - pos);
+          range.setStart(n, Math.min(start, n.length));
+          range.setEnd(n, Math.min(n.length, start + want.length));
+          const rects = [...range.getClientRects()];
+          return rects[0] ? new DOMRect(rects[0].left, rects[0].top, Math.max(...rects.filter((r) => Math.abs(r.top - rects[0].top) < 4).map((r) => r.right)) - rects[0].left, rects[0].height) : el.getBoundingClientRect();
+        }
+        pos += len;
+      }
+      return null;
+    }
+    if (t.kind !== "ui") return null;
+    const pick = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].find((e) => e.offsetWidth > 0 && e.offsetHeight > 0) ?? null;
+    const byText = (sel: string, text: RegExp) => [...document.querySelectorAll<HTMLElement>(sel)].find((e) => text.test(e.textContent ?? "") && e.offsetWidth > 0) ?? null;
+    const parts: Record<string, () => HTMLElement | null> = {
+      check: () => pick(".btn-check"),
+      terminal: () => pick(".bottom-body:not([hidden]) .xterm"),
+      task: () => pick(".task-card"),
+      hint: () => pick(".hints") ?? byText(".footer-actions button", /hint/i),
+      editor: () => pick(".editor-pane") ?? pick(".ide-holder"),
+      lesson: () => pick(".step-card") ?? pick(".lesson"),
+      output: () => byText(".bottom-tab", /^\s*Output\s*$/),
+      tutor: () => pick(".tutor") ?? pick(".tutor-open"),
+    };
+    const el = parts[t.name]?.();
+    if (!el) return null;
+    if (t.name === "task" || t.name === "hint" || t.name === "tutor") el.scrollIntoView({ block: "nearest", behavior: "instant" as ScrollBehavior });
+    return el.getBoundingClientRect();
+  });
   // A live note for Jarvis when they open a chapter (once per chapter per visit).
   const notedChapter = useRef("");
   useEffect(() => {

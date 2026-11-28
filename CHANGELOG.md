@@ -2,6 +2,8 @@
 
 ## 29 November: Jarvis notices what happens in LabBox
 
+- His laser: when he talks about a line of their code, words in the lesson, or a button, a red laser underlines or
+  circles it as he says it, then fades (like Excalidraw's). Only with "see my screen".
 - He opens a lab, chapter or step when asked ("open chapter one", "next step", "take me to the Python lab"), without
   a reload; locked labs and impossible places are refused with a reason.
 - No more faint machine sound in a quiet room: the speaker's keep-awake sound plays only around his speech, as a
