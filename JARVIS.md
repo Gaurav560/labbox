@@ -135,4 +135,9 @@ conversation.
   (MessagePack `start`, `text` + `flush` per sentence, `stop`; `audio` and `finish` back; PCM 24 kHz; the voice from
   `FISH_VOICE_ID`; errors raised, never another voice). Tested against a local server that speaks the same protocol;
   **not yet run against Fish Audio itself: waiting for the owner's `FISH_API_KEY`.** New dependency: `msgpack==1.2.4`.
+- 28 November, step 4 (listening): `stt.py`, OpenAI `gpt-transcribe` in a Realtime transcription session (PCM 24 kHz,
+  no server VAD, one commit per utterance). **Verified against OpenAI:** a 3.8 s test sentence made with the offline
+  `espeak-ng` came back word for word ("Wait, I have a question about JWT tokens.") 1.23 s after the commit; an
+  empty commit gives "" in 0.29 s; connecting takes about 1.4 s, so the session opens it once and keeps it. Cost of
+  the test: $0.0003.
 - 28 November: specification saved; Phase 1 inspection; Fish Audio and OpenAI documentation read; this plan.
