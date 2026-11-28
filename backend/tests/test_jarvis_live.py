@@ -321,3 +321,12 @@ def test_transcriber_speaks_the_documented_realtime_protocol(monkeypatch):
     first, silence, seconds = asyncio.run(run())
     assert first == "Wait, I have a question." and silence == "" and seconds == 1.0
     assert seen[:3] == ["session.update", "input_audio_buffer.append", "input_audio_buffer.commit"]
+
+
+def test_the_voice_speed_is_one_setting(monkeypatch):
+    from app.jarvis_live import tts
+
+    monkeypatch.setattr(get_settings(), "FISH_SPEED", 1.15)
+    assert tts._start_request("v")["prosody"] == {"speed": 1.15, "volume": 0}
+    monkeypatch.setattr(get_settings(), "FISH_SPEED", 9)
+    assert tts._start_request("v")["prosody"]["speed"] == 2.0  # kept within what Fish Audio accepts
