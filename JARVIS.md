@@ -193,6 +193,15 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   Measured: OpenAI decided the turn 10 ms after the speech ended and wrote the first words 0.3 s later. Real calls on
   :5173 and :5174 (quiet speech): "Meera, good evening. I'm glad you dropped in. How is your day going so far?" ...
   "Ah, splendid. Meera, a for loop is basically ..."; talking over him stopped him at once. About $0.004 for 40 s.
+- Noise (owner, 28 November, night: "when I moved my hair ... my chair's sound cut off the talk"): a sound over his
+  voice now only lowers it ("duck"); he stops after 0.4 s of voice, which the page detects per 20 ms slice by pitch
+  (a repeat at 70 to 400 Hz in the band under 800 Hz; measured: 70 to 80% of speech slices pass, 1% or less of hiss,
+  rumble, rustle and creak), or when the words come back as speech. Noise, an echo, or a short "okay" brings his voice
+  back up and he goes on; noise is deleted from the conversation. While he is quiet, his reply is asked for at once but
+  spoken only after the words arrive (about a third of a second, overlapping his thinking): noise cancels it unheard.
+  The page reports when it is still playing him (his audio arrives about twice as fast as it plays), so talking over
+  the end of a reply stops him too. Real call: a creak-like noise passed unnoticed; "Okay." dipped him and he went on;
+  "Wait, stop. Just say yes or no." stopped him and he said "Yes."
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).

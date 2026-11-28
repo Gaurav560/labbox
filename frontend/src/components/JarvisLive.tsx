@@ -144,7 +144,8 @@ function Live() {
     if (audio.current) return audio.current;
     const a = new LiveAudio({
       frame: (pcm) => send(pcm), // continuously: OpenAI decides the turns
-      playing: (on) => setPlaying(on),
+      playing: (on) => { setPlaying(on); send({ type: "playing", on }); }, // the server must know he can still be heard
+      voice: (n) => send({ type: "voice", n }), // voice-like sound (pitch), so a rustle or a creak never stops him
     });
     audio.current = a;
     a.setVolume(storedVolume());
@@ -200,6 +201,7 @@ function Live() {
         break;
       case "turn_start": {
         const n = Number(ev.turn);
+        audio.current?.duck(false);
         if (n > dead.current) current.current = n;
         setTurn(n);
         addLine({ who: "jarvis", text: "", turn: n });
@@ -239,7 +241,13 @@ function Live() {
       case "limit":
         setProblem("limit");
         break;
-      case "barge_in": // OpenAI heard them start talking while he spoke: silence him here at once
+      case "duck": // a sound while he speaks: lower him now; the server decides whether it was them
+        audio.current?.duck(true);
+        break;
+      case "unduck": // it was noise, or a short "okay": he goes on at full voice
+        audio.current?.duck(false);
+        break;
+      case "barge_in": // it was them talking over him: silence him here at once
         cutOff();
         setHint("");
         break;
