@@ -1,5 +1,13 @@
 # Changelog
 
+## 28 November: Jarvis on OpenAI Realtime: the owner's new specification, the audit and a real voice audition
+
+- `specs/jarvis-realtime.md` (word for word) is the active Jarvis specification; `JARVIS.md` has the audit (Phase A).
+- `tools/jarvis_voices.py` rebuilt as a repeatable audition: the specification's six test lines read word for word
+  (checked against the transcript, retried up to 3 times), one session per voice and instruction variant, a listening
+  page with blind mode and scores on the ten criteria. `tools/jarvis_voice_measure.py` measures pitch, pitch range and
+  pace. Round 1: all 10 voices; round 2: ash, echo and cedar with four instruction variants. 114 clips, $0.65.
+
 ## 28 November: Jarvis live (Fish Audio) reverted and parked
 
 - The owner chose to improve the OpenAI realtime voice built the night before instead. Steps 1 to 5 of the Fish
