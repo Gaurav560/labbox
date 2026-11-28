@@ -181,6 +181,18 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   his voice, teal with theirs), the conversation as a short transcript, one control bar (microphone, interrupt,
   volume, end). Real calls with the learner speaking at about -45 dBFS on :5173 and :5174: every utterance caught the
   first time; "Good evening, Meera. How's your day going?" ... "Glad to hear it, Meera. A for loop repeats ...".
+- Owner, 28 November, late: "it keeps on listening and listening ... i am talking over speaker ... make it exactly
+  like open ai real time ... use open ai real time to answer and listen and fish audio to just speak". Rebuilt: one
+  server-side OpenAI Realtime connection per conversation (`brain.py`: `gpt-realtime-2.1-mini`, output text only,
+  semantic turn detection "medium", far-field noise reduction, `gpt-4o-mini-transcribe` for captions, the five
+  read-only tools). The browser streams the microphone continuously; OpenAI decides when the learner starts
+  (barge-in: the server cancels the reply, closes Fish, tells the browser) and finishes (the server checks the daily
+  limit, then asks for the reply); the reply's text goes sentence by sentence to Fish Audio. His voice plays through a
+  local WebRTC loop in the page, so Chrome's echo cancellation removes it from the microphone on speakers; a transcript
+  that is mostly his own last words is ignored. A dropped Realtime connection is reopened with the conversation so far.
+  Measured: OpenAI decided the turn 10 ms after the speech ended and wrote the first words 0.3 s later. Real calls on
+  :5173 and :5174 (quiet speech): "Meera, good evening. I'm glad you dropped in. How is your day going so far?" ...
+  "Ah, splendid. Meera, a for loop is basically ..."; talking over him stopped him at once. About $0.004 for 40 s.
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).

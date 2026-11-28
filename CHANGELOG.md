@@ -1,5 +1,11 @@
 # Changelog
 
+## 28 November, late: Jarvis listens and thinks with OpenAI Realtime, speaks with Fish Audio
+
+- One OpenAI Realtime connection per conversation hears the learner, decides turns (semantic), answers in text;
+  Fish Audio speaks each sentence. Continuous microphone, instant barge-in, echo cancellation on speakers (his voice
+  through a local WebRTC loop), an echo guard, his read-only tools, automatic reconnection. 341 fast backend tests.
+
 ## 28 November, late: Jarvis hears normal speech, leads the conversation, and has a new console
 
 - Voice detection retuned for laptop microphones (quiet speech, short answers, syllable gaps); speech recognition heals
