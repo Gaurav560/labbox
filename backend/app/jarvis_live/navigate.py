@@ -22,6 +22,7 @@ TOOLS = [
          "lab": {"type": "string", "description": "The lab's name or id; leave out for the lab they are in (or used last)."},
          "chapter": {"type": "string", "description": "A chapter number ('2'), its title, 'next' or 'previous'; leave out to keep the chapter."},
          "step": {"type": "string", "description": "A step number ('3', counted from 1), 'next', 'previous', 'first', 'last' or a step's title; leave out to open the chapter where they left off."},
+         "mode": {"type": "string", "enum": ["read", "action"], "description": "Read mode (the lesson only) or Action mode (lesson, editor and terminal), when they ask to switch."},
      }}},
 ]
 NAMES = {t["name"] for t in TOOLS}
@@ -43,6 +44,8 @@ def resolve(session: Session, user: User, args: dict, page: dict) -> tuple[dict 
     lab_q = str(args.get("lab") or "").strip() or None
     chapter_q = str(args.get("chapter") or "").strip().lower() or None
     step_q = str(args.get("step") or "").strip().lower() or None
+    mode = str(args.get("mode") or "").strip().lower()
+    mode = mode if mode in ("read", "action") else None
     cfg = history._find_lab(lab_q, user.id, session, page.get("lab"))
     if not cfg:
         return None, f'No lab matches "{lab_q}"; ask which lab they mean.' if lab_q else "They have not opened a lab yet; ask which one."
@@ -97,4 +100,8 @@ def resolve(session: Session, user: User, args: dict, page: dict) -> tuple[dict 
     if step is not None:
         title = cfg.chapter_steps(ch.id)[step].title
         where += f", step {step + 1}" + (f" \"{title}\"" if title else "")
-    return {"lab": cfg.id, "chapter": ch.id if ch else None, "step": step}, where
+    target = {"lab": cfg.id, "chapter": ch.id if ch else None, "step": step}
+    if mode:
+        target["mode"] = mode
+        where += f" ({'Read' if mode == 'read' else 'Action'} mode)"
+    return target, where

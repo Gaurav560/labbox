@@ -203,6 +203,7 @@ function LabWorkspace() {
       .then((d) => {
         // A place Jarvis opened wins; then ?chapter= (from the dashboard's Continue card); otherwise the first unfinished chapter.
         const asked = peekPendingOpen(labId); // cleared once its chapter has loaded (below)
+        if (asked?.mode) setMode(asked.mode);
         if (asked?.chapter && asked.step != null) arrivalStep.current = { chapter: asked.chapter, step: asked.step };
         const wanted = d.chapters.find((c) => c.id === (asked?.chapter ?? searchParams.get("chapter")));
         const firstOpen = wanted ?? d.chapters.find((c) => c.tasks.some((t) => !t.passed)) ?? d.chapters[0];
@@ -334,6 +335,7 @@ function LabWorkspace() {
       const t = (e as CustomEvent<OpenTarget>).detail;
       if (!t || t.lab !== labId) return;
       takePendingOpen(labId);
+      if (t.mode) setMode(t.mode); // "switch to Read mode"
       if (t.chapter && t.chapter !== chapterId) {
         if (t.step != null) arrivalStep.current = { chapter: t.chapter, step: t.step };
         setChapterId(t.chapter);
@@ -783,6 +785,26 @@ function LabWorkspace() {
     if (t.name === "task" || t.name === "hint" || t.name === "tutor") el.scrollIntoView({ block: "nearest", behavior: "instant" as ScrollBehavior });
     return el.getBoundingClientRect();
   });
+  // Jarvis's laser names a line of a file that is not open ("line 15 in main.py"): open it in the Lite editor.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const want = String((e as CustomEvent<string>).detail || "");
+      if (!want || useIde) return;
+      const find = (nodes: FileNode[]): string | null => {
+        for (const n of nodes) {
+          if (n.type === "file" && (n.path === want || n.path.endsWith(`/${want}`))) return n.path;
+          const inner = n.children ? find(n.children) : null;
+          if (inner) return inner;
+        }
+        return null;
+      };
+      const path = find(tree);
+      if (path && path !== activePath) void openFile(path);
+    };
+    window.addEventListener("labbox:jarvis-open-file", on);
+    return () => window.removeEventListener("labbox:jarvis-open-file", on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tree, activePath, useIde]);
   // A live note for Jarvis when they open a chapter (once per chapter per visit).
   // Sent once the chapter's steps have loaded, so what he says and what he sees on the screen agree (owner's test,
   // 29 November: he described the previous chapter, looked at a split second after the switch).

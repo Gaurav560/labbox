@@ -97,8 +97,20 @@ function steady(r: DOMRect): void { // reduced motion: a short, still highlight
   window.setTimeout(() => box.remove(), 1600);
 }
 
-/** Points at the target if the page shows it; returns whether it did. */
-export function pointAt(target: PointTarget): boolean {
+export const OPEN_FILE_EVENT = "labbox:jarvis-open-file";
+
+/** Points at the target if the page shows it; returns whether it did. A line of a file that is not open: the lab page
+ * opens the file, and the laser tries again a moment later. */
+export function pointAt(target: PointTarget, tries = 0): boolean {
+  const shown = pointNow(target);
+  if (!shown && target.kind === "line" && target.file && tries < 3) {
+    if (tries === 0) window.dispatchEvent(new CustomEvent(OPEN_FILE_EVENT, { detail: target.file }));
+    window.setTimeout(() => pointAt(target, tries + 1), 450);
+  }
+  return shown;
+}
+
+function pointNow(target: PointTarget): boolean {
   const found = findTarget(target);
   // only the part on screen: a long line or a tall panel must not send the laser off the page
   const r = found && (() => {
@@ -120,4 +132,14 @@ export function pointAt(target: PointTarget): boolean {
   trail = trail.concat(pts);
   if (!raf) raf = requestAnimationFrame(frame);
   return true;
+}
+
+// ------------------------------------------------------------------ the learner's own laser pen (owner, 29 November)
+
+/** A point of the learner's own stroke (components/LaserPen.tsx): it fades like Jarvis's. A pause over 80 ms between
+ * points starts a new stroke. */
+export function penPoint(x: number, y: number): void {
+  ensureCanvas();
+  trail.push({ x, y, t: performance.now() });
+  if (!raf) raf = requestAnimationFrame(frame);
 }

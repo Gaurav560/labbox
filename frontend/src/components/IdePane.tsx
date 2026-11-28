@@ -113,8 +113,11 @@ function IdeFrame({ src }: { src: string }) {
     if (t.kind !== "line") return null;
     const frame = ref.current, doc = frame?.contentDocument;
     if (!frame || !doc) return null;
-    const editor = (doc.querySelector(".editor-group-container.active") ?? doc).querySelector(".monaco-editor:not(.minimap)");
+    const group = doc.querySelector(".editor-group-container.active") ?? doc;
+    const editor = group.querySelector(".monaco-editor:not(.minimap)");
     if (!editor) return null;
+    const open = (group.querySelector(".tab.active")?.getAttribute("title") ?? group.querySelector(".tab.active")?.textContent ?? "").trim();
+    if (t.file && open && !open.includes(t.file)) return null; // another file is open in VS Code
     const rowAt = (n: number) => {
       const num = [...editor.querySelectorAll(".margin-view-overlays .line-numbers")].find((e) => e.textContent?.trim() === String(n));
       const at = num ? top(num.parentElement) : NaN;

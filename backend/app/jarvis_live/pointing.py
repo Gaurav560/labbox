@@ -12,18 +12,17 @@ as its words (or dropped), never as brackets.
 """
 import re
 
-MAX_POINTS = 2
+MAX_POINTS = 3
 UI = {"check", "terminal", "task", "hint", "editor", "lesson", "output", "tutor"}
 _BASE = 0xE000  # private-use characters: one placeholder per mark in a reply
 _LINE = re.compile(r"^line\s+(\d{1,5})(?:\s*(?:-|to)\s*(\d{1,5}))?$")
 _LESSON = re.compile(r"^lesson\s*:\s*(.+)$", re.S)
 
-INSTRUCTIONS = """Pointing: a laser on their screen shows what you are talking about. Write a mark in place of the
-words for the thing; it is spoken as those words. Whenever you mention a line of the file open in their editor, write
-it as a mark: [[line 12]] (said "line 12") or [[line 12-14]], numbers as you saw them on their screen; name the file,
-never its folder path. [[check]] (said "Check"), [[terminal]], [[task]], [[hint]], [[editor]], [[output]] for those
-parts of the page, which are always there in a lab, so no need to look first; [[lesson: a few exact words from the
-lesson step]] (said as those words). The form: "Look at [[line 4]], then press [[check]]." At most two marks in a reply."""
+INSTRUCTIONS = """Your laser: a real, visible red laser on their screen points at whatever you name, as you say it. When
+you say a line of their open file ("line 15", "lines 4 to 6", and the file's name if it is another file), quote a
+sentence of the lesson word for word in quotation marks, or mention Check, the terminal, the hint or the Output tab, the
+laser shows it to them. So name things exactly, and do not describe where things are on the screen: the laser does
+that. Never call it verbal or imaginary, and never say you cannot point."""
 # Page parts are said by their name alone, so "press [[check]]" and "the [[check]] button" both read right.
 SAY = {"check": "Check", "terminal": "terminal", "task": "task", "hint": "hint", "editor": "editor", "lesson": "lesson",
        "output": "Output", "tutor": "tutor"}
@@ -114,6 +113,37 @@ def take(piece: str, targets: list[dict]) -> tuple[str, list[dict]]:
     clean = re.sub(r"\s{2,}", " ", re.sub(r"\s+([,.!?;:])", r"\1", clean)).strip()
     clean = re.sub(r"\b(the|a|button|tab)\s+\1\b", r"\1", clean, flags=re.I)  # "the the Check button button"
     return clean, points
+
+
+_AUTO_LINE = re.compile(r"\blines?\s+(?:number\s+)?(\d{1,4})(?:\s*(?:-|to|and|through)\s*(\d{1,4}))?\b", re.I)
+_FILE = re.compile(r"\b([\w.-]+\.(?:py|js|mjs|ts|tsx|jsx|java|go|rs|json|html|css|sql|md|txt|ya?ml|toml|sh|kt))\b")
+_QUOTE = re.compile(r"[“\"]([^”\"]{12,200})[”\"]")
+_AUTO_UI = [(re.compile(r"\bcheck button\b|\bpress check\b|\bthe check\b|\bclick check\b", re.I), "check"),
+            (re.compile(r"\b(?:the|your|in the) terminal\b", re.I), "terminal"),
+            (re.compile(r"\b(?:the|a) hint\b|\bhint button\b", re.I), "hint"),
+            (re.compile(r"\boutput tab\b|\bthe output\b", re.I), "output")]
+
+
+def auto(sentence: str) -> list[dict]:
+    """Targets found in what he says, marks or not (owner, 29 November: "laser game needs to be super strong"; he never
+    wrote a mark and said he could not point): "line 15 in main.py", a quoted sentence of the lesson, "press Check",
+    "the terminal", "the hint", "the Output tab". The page draws only what it finds."""
+    out: list[dict] = []
+    file = _FILE.search(sentence)
+    for m in _AUTO_LINE.finditer(sentence):
+        a = int(m.group(1))
+        z = int(m.group(2) or a)
+        t = {"kind": "line", "from": min(a, z), "to": min(max(a, z), min(a, z) + 30)}
+        if file:
+            t["file"] = file.group(1)
+        out.append(t)
+    for m in _QUOTE.finditer(sentence):
+        if len(m.group(1).split()) >= 4:
+            out.append({"kind": "lesson", "text": m.group(1).strip()[:120]})
+    for pattern, name in _AUTO_UI:
+        if pattern.search(sentence):
+            out.append({"kind": "ui", "name": name})
+    return out
 
 
 def strip_all(text: str) -> str:
