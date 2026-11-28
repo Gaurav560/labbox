@@ -99,9 +99,11 @@ def build(session: Session, user: User, *, lab_id: str | None = None, chapter_id
     period = greeting_period(local)
     who = address or (_first_name(name).capitalize() if name and name == name.lower() else _first_name(name)) or None
 
-    if address:  # what they chose in his settings ("Call me"): honoured in every reply (owner, 28 November: "call me sir")
-        first = (f"They asked to be addressed as \"{address}\": use it in every reply, naturally and in a different place "
-                 f"each time, as a person would (often at the end of a sentence, sometimes mid-way); never a stock opener.")
+    if address:  # what they chose in his settings ("Call me"). Owner, 28 November: "call me sir", then, later that night,
+        # "it starts with sir at every turn ... after 5 or 6 turns it becomes awkward": the greeting, then now and then.
+        first = (f"They asked to be addressed as \"{address}\": use it in your greeting, and after that only now and then "
+                 f"(about one reply in four), the way a person would, usually at the end of a sentence. Never open a reply "
+                 f"with it, and never use it in two replies in a row.")
     else:
         first = f"Address them as: {who}." if who else "You do not know their name: use no name."
     lines = [first,

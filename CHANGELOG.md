@@ -2,6 +2,8 @@
 
 ## 28 November, late: Jarvis listens and thinks with OpenAI Realtime, speaks with Fish Audio
 
+- "Sir" no longer in every reply: in the greeting, then at most one reply in four, never opening a reply (enforced
+  on the server, since the model alone kept saying it).
 - Silent "..." replies after a new conversation started (the page kept old reply numbers) fixed; invented captions
   ("main Python seekhna chahta hoon" from a short noise) stopped: no vocabulary hint, and impossibly fast words count as noise.
 - A short question that shared words with his last reply was taken for his echo and ignored ("What do you say?");

@@ -333,11 +333,12 @@ def test_the_voice_speed_is_one_setting(monkeypatch):
     assert tts._start_request("v")["prosody"]["speed"] == 2.0  # kept within what Fish Audio accepts
 
 
-def test_a_chosen_form_of_address_is_used_in_every_reply():
+def test_a_chosen_form_of_address_is_used_now_and_then_not_in_every_reply():
     with Session(engine) as s:
         u = _user(s, "jarvis-ctx-sir", "Gaurav")
         text = context.build(s, u, now=ist(19, 0), address="Sir").text
-    assert 'They asked to be addressed as "Sir": use it in every reply' in text and "Address them as" not in text
+    assert 'They asked to be addressed as "Sir": use it in your greeting' in text and "Address them as" not in text
+    assert "Never open a reply with it" in text and "every reply" not in text  # owner: "Sir" every turn grew awkward
     assert "Certainly" not in text  # a sample phrase here was copied into every reply (owner, 28 November)
     from app.jarvis_live.persona import PERSONA
-    assert "use it in every reply" in PERSONA
+    assert "never to open a reply" in PERSONA and "every reply" not in PERSONA
