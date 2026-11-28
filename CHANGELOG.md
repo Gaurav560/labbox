@@ -1,5 +1,11 @@
 # Changelog
 
+## 28 November, late: Jarvis hears normal speech, leads the conversation, and has a new console
+
+- Voice detection retuned for laptop microphones (quiet speech, short answers, syllable gaps); speech recognition heals
+  itself and retries the same words; he opens every conversation like a person and keeps it going; a new console with a
+  live visual, a transcript and one control bar. Checked with real calls at a normal speaking level on both designs.
+
 ## 28 November, night: Jarvis live on Fish Audio, step 6 (the browser side)
 
 - One Jarvis for the whole app (`JarvisLive.tsx`), voice detection and a playback queue that an interruption silences

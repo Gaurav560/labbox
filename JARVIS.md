@@ -167,6 +167,20 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   fast as real time with no gaps; our stream came out as long as Fish's own TTS request (14.4 s against 15.4 s for
   the same line); the browser played 3.0 s of audio in 3.1 s. The pace is the voice's and the model's own. Fish's
   `prosody.speed` now comes from `FISH_SPEED` (default 1.15: 2.9 words a second instead of 2.5, pitch unchanged).
+- Owner, 28 November: "it doesnt catch my voice too often ... Jarvis should always lead the conversation ... make a
+  cool ui". Causes found: the detector ignored anything under -48 dBFS (laptop microphones give normal speech at about
+  -45 to -50), needed 120 ms above the line without one dip (syllable gaps reset it), and dropped utterances under
+  300 ms ("yes"); and the speech recognition connection, once OpenAI closed it for idling, failed the next utterance.
+  Fixed: threshold 9 dB over the room's floor, never above -62 dBFS; speech starts when 4 of the last 8 frames are
+  voiced; 150 ms minimum; 500 ms kept from before the start; 900 ms of silence ends a turn. The server reopens a dead
+  recognition connection before the learner speaks and, if a commit fails, replays the same utterance into a fresh
+  one (the learner never repeats themselves for it). Speech without words over 0.8 s is reported ("I didn't catch
+  that"). He leads: opening him (the orb, or a new connection the learner asks for) makes him speak first, asking how
+  they are, not again within 90 s of anything he said; the conversation task makes him answer, then keep it going
+  with a follow-up question or a suggestion, small talk first, then learning. The console: a live visual (amber with
+  his voice, teal with theirs), the conversation as a short transcript, one control bar (microphone, interrupt,
+  volume, end). Real calls with the learner speaking at about -45 dBFS on :5173 and :5174: every utterance caught the
+  first time; "Good evening, Meera. How's your day going?" ... "Glad to hear it, Meera. A for loop repeats ...".
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).
