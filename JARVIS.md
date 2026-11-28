@@ -140,4 +140,19 @@ conversation.
   `espeak-ng` came back word for word ("Wait, I have a question about JWT tokens.") 1.23 s after the commit; an
   empty commit gives "" in 0.29 s; connecting takes about 1.4 s, so the session opens it once and keeps it. Cost of
   the test: $0.0003.
+- 28 November, step 5 (the live session): `session.py` and `routers/jarvis_live_routes.py`. The browser asks for a
+  one-minute, single-use ticket (`POST /api/jarvis/live/ticket`, Pro and admins, at most 20 a minute, refused when
+  the site's daily or monthly budget is spent), opens `/api/jarvis/live/ws` and sends `hello`. One live Jarvis per
+  learner: a newer tab takes over within 5 s and the old one gets `moved`. Each reply is a task with a turn number;
+  barge-in (`speech_start` while he speaks) cancels the model stream, closes the Fish socket, records the turn as
+  interrupted with only the sentences already spoken, and drops every later frame of that turn (checked inside the
+  send lock, so none slips through). The greeting is an ordinary turn, so it can be interrupted too. At the daily voice
+  limit he says one goodbye sentence and listening stops (no more audio reaches speech recognition). Without Fish
+  Audio he answers in text with `error voice_unavailable`, never another voice. After the conversation, memory
+  extraction runs. Learner routes: `status`, `usage`, `preferences` (form of address, time zone, greetings and memory
+  on or off), `memory` (list, edit, delete one, delete all), `history` (list, clear the words; the seconds stay
+  counted). Admin, Jarvis gained the two daily limits. 13 tests with fake providers (access, single-use tickets, rate
+  limit, one greeting per login, a spoken exchange with exact sentences and seconds, barge-in with no stale audio, tab
+  takeover, both limit paths, no voice, greetings off, isolation of memory and history, memory after a conversation,
+  admin limits); green on SQLite and on Postgres with Redis.
 - 28 November: specification saved; Phase 1 inspection; Fish Audio and OpenAI documentation read; this plan.

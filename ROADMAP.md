@@ -366,7 +366,17 @@ changeable in Admin, Jarvis. Pro is set by hand in Admin, Learners, until paymen
   (Pro: he starts by himself when the browser allows the microphone and sound), or off (no offers, no orb; the profile
   menu turns him back on). Before the first conversation the learner reads "What Jarvis can see" once
   (`user.jarvis_note_seen`). Pro learners can make him forget his notes (`DELETE /api/jarvis/memory`).
-- [ ] **Next (owner, 28 November, late; plan proposed, waiting for the owner's answers; do not build before):**
+- [ ] **Jarvis live (owner, 28 November, late: the specification `specs/jarvis.md` replaces the proposal below; the
+  build record is `JARVIS.md`).** Fish Audio for every word, OpenAI for text and speech recognition, one WebSocket per
+  tab, interruption, a greeting once per login, memory, 5 greetings and 15 voice minutes a day.
+  - [x] Steps 1 to 5 (backend): context and greeting, data and limits (migration 0019), sentence chunker and the Fish
+    Audio client, speech recognition (verified against OpenAI), the live session and its routes (`/api/jarvis/live/...`).
+  - [ ] Step 6: the frontend (one `JarvisLive` in the app layout, browser voice detection, playback, orb, the 12 states,
+    controls, settings, memory and history views), both designs.
+  - [ ] Fish Audio checked for real and a voice designed: waiting for the owner's `FISH_API_KEY` (Fish Audio's site
+    answered 503 on 28 November) and an OK for about $0.20 of voice-design tries.
+  - [ ] Retire the old realtime path; the full documentation and final report in `JARVIS.md`.
+- [ ] (Superseded by Jarvis live above.) **Next (owner, 28 November, late; plan proposed, waiting for the owner's answers; do not build before):**
   - Owner's brief: Jarvis on every page of the app, every lab; he switches himself on and off and leads most
     conversations (the learner should not have to start him); 20 minutes of talk a day is too much. Tone: ignore for now.
   - Proposal: replace the realtime session with a chain: the browser hears the learner, speech to text, `gpt-4o-mini`
