@@ -1,0 +1,100 @@
+"""Jarvis opens a place in LabBox for the learner (owner, 29 November: "Can you jump, Jarvis? ... First open chapter
+one" (he could not), then "build it, it will be amazing").
+
+One tool, open_in_labbox: a lab (by name or id; the one they are in, or used last, when left out), a chapter (a number,
+a title, "next" or "previous") and a step (a number, "next", "previous", "first", "last", or a step's title). The server
+works out the exact place here, refuses what cannot be opened (a locked lab, a chapter or step that does not exist) with
+a reason he can say, then asks the page to go there ("navigate"); the page answers "navigated". Only when they ask: the
+instructions say so. Nothing is changed or deleted; it only moves their page.
+"""
+from sqlmodel import Session
+
+from .. import jarvis, slots
+from ..models import User
+from . import history
+
+TOOLS = [
+    {"type": "function", "name": "open_in_labbox",
+     "description": ("Open a place in LabBox on their screen: a lab, a chapter of it, a step of a chapter. Use it only "
+                     "when they ask you to open, go to, show or move to something ('open chapter one', 'next step', "
+                     "'take me to the Python lab'). Then say in a few words where you took them."),
+     "parameters": {"type": "object", "properties": {
+         "lab": {"type": "string", "description": "The lab's name or id; leave out for the lab they are in (or used last)."},
+         "chapter": {"type": "string", "description": "A chapter number ('2'), its title, 'next' or 'previous'; leave out to keep the chapter."},
+         "step": {"type": "string", "description": "A step number ('3', counted from 1), 'next', 'previous', 'first', 'last' or a step's title; leave out to open the chapter where they left off."},
+     }}},
+]
+NAMES = {t["name"] for t in TOOLS}
+
+
+def _match(items, query: str, title):
+    q = query.strip().lower()
+    for it in items:
+        if title(it).lower() == q:
+            return it
+    for it in items:
+        if q in title(it).lower() or title(it).lower() in q:
+            return it
+    return None
+
+
+def resolve(session: Session, user: User, args: dict, page: dict) -> tuple[dict | None, str]:
+    """(where to go, how to say it) or (None, why not)."""
+    lab_q = str(args.get("lab") or "").strip() or None
+    chapter_q = str(args.get("chapter") or "").strip().lower() or None
+    step_q = str(args.get("step") or "").strip().lower() or None
+    cfg = history._find_lab(lab_q, user.id, session, page.get("lab"))
+    if not cfg:
+        return None, f'No lab matches "{lab_q}"; ask which lab they mean.' if lab_q else "They have not opened a lab yet; ask which one."
+    if slots.access(session, user, cfg) == "locked":
+        return None, (f"{cfg.title} is locked for them right now (labs open a few at a time). Tell them it can be "
+                      f"unlocked from its course page; do not open it.")
+    chapters = cfg.chapters
+    number = lambda c: jarvis._chapter_number(cfg, c.id)  # noqa: E731
+    here = next((c for c in chapters if c.id == page.get("chapter")), None) if cfg.id == page.get("lab") else None
+    ch = here
+    if chapter_q:
+        if chapter_q in ("next", "previous"):
+            if not here:
+                return None, "They are not in a chapter of that lab, so there is no next or previous one; ask which chapter."
+            i = chapters.index(here) + (1 if chapter_q == "next" else -1)
+            if not 0 <= i < len(chapters):
+                return None, f"There is no {chapter_q} chapter: they are on chapter {number(here)} of {cfg.title}."
+            ch = chapters[i]
+        elif chapter_q.isdigit():
+            ch = next((c for c in chapters if number(c) == int(chapter_q)), None)
+            if not ch:
+                return None, f"{cfg.title} has chapters {number(chapters[0])} to {number(chapters[-1])}; there is no chapter {chapter_q}."
+        else:
+            ch = _match(chapters, chapter_q, lambda c: c.title)
+            if not ch:
+                return None, f'{cfg.title} has no chapter called "{chapter_q}".'
+    step = None
+    if step_q:
+        if not ch:
+            return None, "Say which chapter: they are not in a chapter of that lab yet."
+        steps = cfg.chapter_steps(ch.id)
+        n = len(steps)
+        on = page.get("step") if ch is here and isinstance(page.get("step"), int) else None
+        if step_q in ("next", "previous"):
+            step = (on or 0) + (1 if step_q == "next" else -1) if on is not None else 0
+        elif step_q in ("first", "start", "beginning"):
+            step = 0
+        elif step_q in ("last", "end"):
+            step = n - 1
+        elif step_q.isdigit():
+            step = int(step_q) - 1
+        else:
+            found = _match(list(enumerate(steps)), step_q, lambda s: s[1].title or "")
+            if not found:
+                return None, f'Chapter {number(ch)} has no step called "{step_q}".'
+            step = found[0]
+        if not 0 <= step < n:
+            return None, f"Chapter {number(ch)} \"{ch.title}\" has steps 1 to {n}."
+    where = cfg.title
+    if ch:
+        where += f", chapter {number(ch)} \"{ch.title}\""
+    if step is not None:
+        title = cfg.chapter_steps(ch.id)[step].title
+        where += f", step {step + 1}" + (f" \"{title}\"" if title else "")
+    return {"lab": cfg.id, "chapter": ch.id if ch else None, "step": step}, where

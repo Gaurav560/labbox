@@ -9,14 +9,14 @@
  * learner's first click anywhere (or on "Tap to hear Jarvis"); the microphone opens then too.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   ApiError, jarvisApi, jarvisLiveApi, type JarvisLiveMemory, type JarvisLiveStatus, type JarvisLiveTurn, type JarvisLiveUsage, type JarvisStatus,
 } from "../api";
 import { useAuth } from "../auth";
 import { usePhone } from "../usePhone";
 import JarvisVisual from "./JarvisVisual";
-import { NOTE_EVENT, snapshot, type JarvisNote } from "./jarvisScreen";
+import { NOTE_EVENT, OPEN_EVENT, setPendingOpen, snapshot, type JarvisNote, type OpenTarget } from "./jarvisScreen";
 import { LiveAudio, VOLUME_DEFAULT, VOLUME_MAX } from "./liveAudio";
 
 /* The specification's states (Part 9), plus "idle" when no conversation is open. */
@@ -65,6 +65,19 @@ export default function JarvisLive() {
 function Live() {
   const [base, setBase] = useState<JarvisStatus | null>(null);
   const [st, setSt] = useState<JarvisLiveStatus | null>(null);
+  const goTo = useNavigate();
+  /* Jarvis opens a place (the server's "navigate"): the lab page takes it, now if it shows that lab, else once it has
+   * loaded the lab this moves to. No reload: the conversation goes on. */
+  const openPlace = (t: OpenTarget) => {
+    setPendingOpen(t);
+    if (window.location.pathname === `/labs/${t.lab}`) window.dispatchEvent(new CustomEvent<OpenTarget>(OPEN_EVENT, { detail: t }));
+    else goTo(`/labs/${t.lab}`);
+  };
+  const openPlaceRef = useRef(openPlace);
+  openPlaceRef.current = openPlace;
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { labboxOpen?: (t: OpenTarget) => void }).labboxOpen = (t) => openPlaceRef.current(t);
+  }, []);
   const seesScreen = useRef(true); // their switch "Let Jarvis see my LabBox screen and terminal" (the server checks it too)
   seesScreen.current = st?.preferences.screen ?? true;
   const [usage, setUsage] = useState<JarvisLiveUsage | null>(null);
@@ -280,6 +293,15 @@ function Live() {
       case "ended":
         closing.current = true;
         break;
+      case "navigate": { // Jarvis opens a lab, chapter or step they asked for
+        try {
+          openPlaceRef.current({ lab: String(ev.lab), chapter: ev.chapter ? String(ev.chapter) : null, step: typeof ev.step === "number" ? ev.step : null });
+          send({ type: "navigated", id: ev.id, ok: true });
+        } catch (e) {
+          send({ type: "navigated", id: ev.id, ok: false, reason: String(e) });
+        }
+        break;
+      }
       case "screen_request": { // Jarvis wants to look (components/jarvisScreen.ts): only this page, only now
         const what = ev.what === "terminal" ? "terminal" : "screen";
         if (!seesScreen.current) send({ type: "screen", id: ev.id, refused: true });

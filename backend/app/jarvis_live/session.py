@@ -44,7 +44,7 @@ from ..config import get_settings
 from ..db import engine
 from ..models import JarvisSession, JarvisTurn, User, utcnow
 from .. import engagement, jarvis
-from . import context, greeting, history, memory, screen, usage
+from . import context, greeting, history, memory, navigate, screen, usage
 from .brain import BrainError, RealtimeBrain
 from .llm import OpenAiText
 from .persona import PERSONA
@@ -109,6 +109,8 @@ CONVERSATION_TASK = """You are in a spoken conversation with them, and you lead 
   so when you do not know.
 - For anything about what they did before (yesterday, this week, a lab's story, a past struggle), look it up
   (get_activity, get_lab_history) instead of guessing; "Today so far" above already covers today.
+- When they ask you to open, go to or show a lab, chapter or step ("open chapter one", "next step"), do it with
+  open_in_labbox, then say in a few words where you took them. Never open anything they did not ask for.
 - You can look at their LabBox screen (get_screen) and terminal (get_terminal) when the tools are offered. When they
   say "this", "here", "my code", "this error", or ask what is wrong or what to do, look first, then answer from what
   you saw: name the file and line, never read code aloud beyond a few words. Do not say you looked; just know it."""
@@ -244,7 +246,8 @@ def without_title(text: str, title: str) -> str:
     """The text with every use of their title or name taken out, punctuation kept tidy: "Hello, Sir." -> "Hello.",
     "Sir, I can't see it" -> "I can't see it", "Given your plan, Sir, start small" -> "Given your plan, start small"."""
     t = re.escape(title)
-    out = re.sub(rf"^(\s*){t}\b\s*[,.!]?\s*", r"\1", text)  # opening the sentence
+    out = re.sub(rf"([.!?])\s+{t}\s*[.!?]", r"\1", text)  # a sentence of its own: "... begins. Sir."
+    out = re.sub(rf"^(\s*){t}\b\s*[,.!]?\s*", r"\1", out)  # opening the sentence
     out = re.sub(rf"([.!?]\s+){t}\b\s*,?\s*", r"\1", out)  # opening a later sentence
     out = re.sub(rf"\s*,\s*{t}\b", "", out)  # ", Sir" anywhere (the commas around it close up)
     out = re.sub(rf"\s*\b{t}\b,?", "", out)  # anything left
@@ -450,7 +453,8 @@ class LiveSession:
         with Session(engine) as db:
             sees = usage.preference(db, self.user_id).screen
         try:
-            await self.brain.open(self._instructions(), jarvis.TOOLS + history.TOOLS + (screen.TOOLS if sees else []), self.history)
+            await self.brain.open(self._instructions(), jarvis.TOOLS + history.TOOLS + navigate.TOOLS + (screen.TOOLS if sees else []),
+                                  self.history)
         except BrainError as e:
             self.brain = None
             await self.event("error", code="thinking_unavailable", message=str(e)[:200], retry=True)
@@ -495,6 +499,10 @@ class LiveSession:
                 await self._on_voice(ev.get("n"))
             elif kind == "note":  # something happened on their page: a Check, a chapter, a failed command, the tutor
                 await self._on_note(ev)
+            elif kind == "navigated":  # the page's answer to a navigate request
+                wait = self.page_waits.get(str(ev.get("id") or ""))
+                if wait and not wait.done():
+                    wait.set_result(ev)
             elif kind == "screen":  # the page's answer to a screen_request
                 wait = self.page_waits.get(str(ev.get("id") or ""))
                 if wait and not wait.done():
@@ -878,6 +886,8 @@ class LiveSession:
             name = str(c.get("name", ""))
             if name in screen.NAMES:
                 out = await self._look(name)
+            elif name in navigate.NAMES:
+                out = await self._go(c.get("arguments"))
             elif name in history.NAMES:
                 with Session(engine) as db:
                     user = self._user(db)
@@ -935,6 +945,30 @@ class LiveSession:
             self.offered.add(due[0])
             title = re.search(r'"([^"]+)" failed', text)
             await self._ask(self._instructions(f"{CONVERSATION_TASK}\n\n{OFFER_TASK.format(task=title.group(1) if title else due[0])}"))
+
+    async def _go(self, arguments: str | None) -> str:
+        """Opens a lab, chapter or step on their page (navigate.py works out where, and whether it may)."""
+        try:
+            args = json.loads(arguments or "{}") or {}
+        except ValueError:
+            args = {}
+        with Session(engine) as db:
+            target, where = navigate.resolve(db, self._user(db), args if isinstance(args, dict) else {}, self.page)
+        if target is None:
+            return f"Not opened: {where}"
+        rid = uuid.uuid4().hex[:12]
+        wait = asyncio.get_running_loop().create_future()
+        self.page_waits[rid] = wait
+        try:
+            await self.event("navigate", id=rid, **target)
+            answer = await asyncio.wait_for(wait, PAGE_WAIT + 1.5)
+        except asyncio.TimeoutError:
+            return "Their page did not answer in time; it may not have moved. Ask them to check."
+        finally:
+            self.page_waits.pop(rid, None)
+        if not answer.get("ok"):
+            return f"Their page could not open it ({str(answer.get('reason') or 'no reason given')[:200]})."
+        return f"Opened on their screen: {where}. Tell them in a few words where you took them."
 
     async def _look(self, name: str) -> str:
         """Asks their page what it shows (get_screen, get_terminal), if they allow it."""
