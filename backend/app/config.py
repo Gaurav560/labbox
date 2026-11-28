@@ -157,6 +157,7 @@ class Settings(BaseSettings):
     FISH_VOICE_ID: str = ""  # the reference_id of the one voice Jarvis speaks with
     FISH_TTS_MODEL: str = "s2.1-pro-free"  # s2.1-pro in production (paid)
     FISH_SPEED: float = 1.15  # his speaking rate (owner, 28 November: "speaking slow"); 1 is the voice's own pace
+    FISH_VOLUME: float = 5.0  # decibels added by Fish Audio (owner, 28 November: "the voice is low"); -10 to 10
     FISH_PRICE_PER_MILLION_BYTES: float = 0.0  # 15.0 for s2.1-pro
     JARVIS_TIMEZONE: str = "Asia/Kolkata"  # greetings use IST unless the learner chose another zone
     JARVIS_DAILY_INITIATIONS: int = 5  # proactive greetings a day

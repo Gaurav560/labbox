@@ -327,6 +327,7 @@ def test_the_voice_speed_is_one_setting(monkeypatch):
     from app.jarvis_live import tts
 
     monkeypatch.setattr(get_settings(), "FISH_SPEED", 1.15)
-    assert tts._start_request("v")["prosody"] == {"speed": 1.15, "volume": 0}
+    monkeypatch.setattr(get_settings(), "FISH_VOLUME", 5.0)
+    assert tts._start_request("v")["prosody"] == {"speed": 1.15, "volume": 5.0}
     monkeypatch.setattr(get_settings(), "FISH_SPEED", 9)
     assert tts._start_request("v")["prosody"]["speed"] == 2.0  # kept within what Fish Audio accepts
