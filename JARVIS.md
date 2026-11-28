@@ -216,6 +216,9 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
 - Words they never said (owner: it "typed main Python seekhna chahta hoon"): the caption hint listing the labs and
   Hindi made the speech recognition invent sentences from short noises (16 words from 0.6 s), which also cut his
   greeting. The hint is gone, and words faster than 6 a second for the sound's length (OpenAI's span) count as noise.
+- "Sir" every turn (owner, 28 November, night: "after 5 or 6 turns it becomes awkward"): he now says their title (or
+  name) in the greeting and then at most once in every four replies, never to open a reply. Asked in his instructions,
+  and enforced on the server as each sentence goes to his voice (the model alone still said it in 6 replies of 7).
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).

@@ -623,6 +623,27 @@ def test_talking_while_the_browser_still_plays_him_stops_him(api):
     assert any(isinstance(e, dict) and e["type"] == "duck" for e in got)
 
 
+def test_he_says_sir_in_the_greeting_and_then_at_most_one_reply_in_four(api):
+    h, uid = signup(api)
+    api.put("/api/jarvis/live/preferences", headers=h, json={"address": "Sir"})
+    SCRIPT.replies = ["Good evening, Sir. How has your day been?", "That's fair, Sir. Shall we keep it light?",
+                      "Sir, I would start with arrays.", "It takes ten minutes, Sir, at most.", "Good choice, Sir.",
+                      "Happy to help, Sir. Anything else, Sir?"]
+    SCRIPT.transcripts = ["Hi.", "Tired.", "What next?", "How long?", "Okay.", "Thanks."]
+    said = []
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        for _ in range(6):
+            speak(ws, 8)
+            got = read(ws, lambda e: e["type"] == "turn_end")
+            said.append(" ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"))
+    assert said == ["Good evening, Sir. How has your day been?", "That's fair. Shall we keep it light?",
+                    "I would start with arrays.", "It takes ten minutes, at most.", "Good choice, Sir.",
+                    "Happy to help. Anything else?"]
+    assert live.without_title("Given your plan, Sir, start small.", "Sir") == "Given your plan, start small."
+
+
 def test_his_tools_are_answered_by_labbox_and_he_then_replies(api):
     h, uid = signup(api)
     SCRIPT.tool_calls = ["get_progress"]

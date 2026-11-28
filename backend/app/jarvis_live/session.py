@@ -25,6 +25,7 @@ spoken (a Gate; the words take about a third of a second, while he is thinking a
 import asyncio
 import json
 import logging
+import re
 import secrets
 import struct
 import time
@@ -60,6 +61,7 @@ IDLE_END = 10 * 60  # a session with no speech for this long ends itself
 SHORT_TERM_TURNS = 12  # what the model sees of the current conversation
 ECHO_OVERLAP = 0.7  # a "learner" utterance made mostly of word pairs he just said is his own voice from the speakers
 MAX_TEXT = 1500
+TITLE_GAP = 3  # replies without "Sir" (or their name) before he may say it again: at most one reply in four
 BARGE_VOICED = 0.4  # seconds of voice (slices with a human pitch) over him that make a real interruption
 BARGE_LOOKBACK = 0.8  # OpenAI reports a sound a little after it starts: voice this far back counts
 BARGE_FALLBACK = 2.5  # without voice reports (an older page), still talking this long after the sound began stops him
@@ -155,6 +157,7 @@ class Turn:
     count_history: bool = True
     speak_aloud: bool = True
     gate: "Gate | None" = None
+    title_used: bool = False  # this reply already said their title (once is enough)
 
 
 def _words(text: str) -> list[str]:
@@ -190,6 +193,19 @@ def is_invented(text: str, seconds: float) -> bool:
     the longer of OpenAI's span for the sound and the audio received while it lasted."""
     words = len(_words(text))
     return words > 3 and words / max(seconds, 0.3) > MAX_WORDS_PER_SECOND
+
+
+def without_title(text: str, title: str) -> str:
+    """The text with every use of their title or name taken out, punctuation kept tidy: "Hello, Sir." -> "Hello.",
+    "Sir, I can't see it" -> "I can't see it", "Given your plan, Sir, start small" -> "Given your plan, start small"."""
+    t = re.escape(title)
+    out = re.sub(rf"^(\s*){t}\b\s*[,.!]?\s*", r"\1", text)  # opening the sentence
+    out = re.sub(rf"([.!?]\s+){t}\b\s*,?\s*", r"\1", out)  # opening a later sentence
+    out = re.sub(rf"\s*,\s*{t}\b", "", out)  # ", Sir" anywhere (the commas around it close up)
+    out = re.sub(rf"\s*\b{t}\b,?", "", out)  # anything left
+    out = re.sub(r"\s+([,.!?;:])", r"\1", out)
+    out = re.sub(r"(^|[.!?]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), out)  # a sentence starts capitalised
+    return re.sub(r"\s{2,}", " ", out)
 
 
 def is_backchannel(text: str) -> bool:
@@ -232,6 +248,8 @@ class LiveSession:
     sound_start_ms: int | None = None  # OpenAI's position of the current sound (speech_started), for its length
     span_seconds: dict = field(default_factory=dict)  # OpenAI item id -> how long the sound lasted (is_invented)
     sound_span: float = 0.0  # OpenAI's length of the last sound (speech_started to speech_stopped)
+    title: str | None = None  # what he calls them ("Sir", or their first name), from the context
+    title_gap: int = TITLE_GAP  # replies since he last said it; he may say it once it reaches TITLE_GAP
     audible: bool = False  # the browser is playing his voice (it may play on after his turn has ended here)
     barge: dict | None = None  # a sound over his voice, not yet known to be speech: {"timer": task}
     voiced: list = field(default_factory=list)  # (monotonic time, seconds of voice) from the browser, the last few seconds
@@ -282,9 +300,27 @@ class LiveSession:
     def _context(self, db: Session) -> context.ContextPackage:
         user = self._user(db)
         pref = usage.preference(db, user.id)
-        return context.build(db, user, lab_id=self.page.get("lab"), chapter_id=self.page.get("chapter"),
-                             step=self.page.get("step"), address=pref.address, chosen_tz=pref.timezone,
-                             memories=memory.for_context(db, user))
+        ctx = context.build(db, user, lab_id=self.page.get("lab"), chapter_id=self.page.get("chapter"),
+                            step=self.page.get("step"), address=pref.address, chosen_tz=pref.timezone,
+                            memories=memory.for_context(db, user))
+        self.title = ctx.address
+        return ctx
+
+    def _tame_title(self, turn: Turn, piece: str) -> str:
+        """Their title (or name) at most once in every TITLE_GAP + 1 replies, never opening a reply (owner, 28 November,
+        night: "it starts with sir at every turn ... after 5 or 6 turns it becomes awkward"). The model is asked for
+        this too, but did not keep to it (6 replies in 7), so the words are checked here, before they are spoken."""
+        title = self.title
+        if not title or not re.search(rf"\b{re.escape(title)}\b", piece):
+            return piece
+        if turn.title_used or self.title_gap < TITLE_GAP:
+            return without_title(piece, title)
+        opening = not turn.text and re.match(rf"\s*{re.escape(title)}\b", piece)
+        if opening:  # "Sir, ..." to open a reply: not that way
+            return without_title(piece, title)
+        turn.title_used = True
+        m = re.search(rf"\b{re.escape(title)}\b", piece)
+        return piece[:m.end()] + without_title(piece[m.end():], title)
 
     def _instructions(self, task: str = CONVERSATION_TASK) -> str:
         with Session(engine) as db:
@@ -812,8 +848,11 @@ class LiveSession:
             # turn (its words, its seconds against the daily limit, its cost) must never be lost.
             if pump and not pump.done():
                 pump.cancel()
-            # What was actually said: an interrupted reply keeps only the sentences already handed to the voice.
-            text = turn.text if turn.interrupted else (turn.full.strip() or turn.text)
+            # What was actually said: the sentences handed to the voice (their title already tamed); OpenAI's own text
+            # only when nothing was spoken.
+            text = turn.text if (turn.interrupted or turn.text) else turn.full.strip()
+            if text and turn.speak_aloud:
+                self.title_gap = 0 if turn.title_used else self.title_gap + 1
             if turn.count_history and text:
                 self.history.append(("jarvis", text))
             if text:
@@ -840,6 +879,7 @@ class LiveSession:
     async def _piece(self, turn: Turn, voice: FishVoice | None, piece: str) -> None:
         if self.current is not turn:
             raise asyncio.CancelledError  # interrupted between sentences
+        piece = self._tame_title(turn, piece)
         turn.text += (" " if turn.text else "") + piece
         await self.event("reply_text", turn=turn.number, text=piece)
         if voice:
