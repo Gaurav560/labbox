@@ -100,7 +100,8 @@ def build(session: Session, user: User, *, lab_id: str | None = None, chapter_id
     who = address or (_first_name(name).capitalize() if name and name == name.lower() else _first_name(name)) or None
 
     if address:  # what they chose in his settings ("Call me"): honoured in every reply (owner, 28 November: "call me sir")
-        first = f"They asked to be addressed as \"{address}\": use it in every reply, naturally (\"Certainly, {address}.\")."
+        first = (f"They asked to be addressed as \"{address}\": use it in every reply, naturally and in a different place "
+                 f"each time, as a person would (often at the end of a sentence, sometimes mid-way); never a stock opener.")
     else:
         first = f"Address them as: {who}." if who else "You do not know their name: use no name."
     lines = [first,
