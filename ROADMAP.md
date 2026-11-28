@@ -371,11 +371,11 @@ changeable in Admin, Jarvis. Pro is set by hand in Admin, Learners, until paymen
   `JARVIS_ENGINE=fish`. Left: the owner's voice choice in `FISH_VOICE_ID` (original or licensed; a clone was declined),
   `s2.1-pro` credit before launch, speakers vs headphones, Firefox and Safari. Done since: noise no longer stops him
   (his voice dips; only a voice or real words stop him), a bigger orange sphere for his console.
-- [ ] **Jarvis knows what happens in LabBox (owner, 29 November: "let him see my screen and terminal and give him all my
+- [x] **Jarvis knows what happens in LabBox (owner, 29 November: "let him see my screen and terminal and give him all my
   context ... do one by one, full fledged").** Step 1 done: he sees the LabBox page and terminals (tools `get_screen`,
   `get_terminal`; a learner's switch; secrets hidden twice). Step 2 done: his full history in LabBox ("Today so far"
-  in every conversation; tools `get_activity` and `get_lab_history`). Left: step 3, live notes as things happen
-  (Checks, chapter changes, failed commands).
+  in every conversation; tools `get_activity` and `get_lab_history`). Step 3 done: live notes as things happen
+  (Checks, chapters, failed commands, tutor answers; one offer of help after a second failed Check). All three done.
 - [ ] (Paused: the owner chose Fish Audio.) **Jarvis on OpenAI Realtime, refined (owner, 28 November, evening; the active specification is
   `specs/jarvis-realtime.md`, record in `JARVIS.md`).** Phase A (audit) done; Phase B (voice): the repeatable
   audition is built and run; the owner picked verse with the "cinematic" and "AI system" processing (28 November).

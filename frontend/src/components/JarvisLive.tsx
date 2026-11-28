@@ -16,7 +16,7 @@ import {
 import { useAuth } from "../auth";
 import { usePhone } from "../usePhone";
 import JarvisVisual from "./JarvisVisual";
-import { snapshot } from "./jarvisScreen";
+import { NOTE_EVENT, snapshot, type JarvisNote } from "./jarvisScreen";
 import { LiveAudio, VOLUME_DEFAULT, VOLUME_MAX } from "./liveAudio";
 
 /* The specification's states (Part 9), plus "idle" when no conversation is open. */
@@ -129,7 +129,13 @@ function Live() {
       send({ type: "page", page: page.current });
     };
     window.addEventListener(PAGE_EVENT, on);
-    return () => window.removeEventListener(PAGE_EVENT, on);
+    // Live notes (a Check, a new chapter, a failed command, a tutor answer): passed on while a conversation is open,
+    // and only if they let him see their LabBox screen (the server checks too).
+    const onNote = (e: Event) => {
+      if (seesScreen.current) send({ type: "note", ...(e as CustomEvent<JarvisNote>).detail });
+    };
+    window.addEventListener(NOTE_EVENT, onNote);
+    return () => { window.removeEventListener(PAGE_EVENT, on); window.removeEventListener(NOTE_EVENT, onNote); };
   }, []);
 
   /* Interruption: silence him here at once, drop the rest of that turn, then tell the server. */
@@ -462,7 +468,8 @@ function Live() {
                   you left off and what you found hard this week; short notes from earlier conversations (if memory is on).</p>
                 {st.preferences.screen && <p className="jv-small">When he needs to, he looks at this LabBox page: the lesson step and
                   task, the file open in the editor with your unsaved code and cursor, the last Check, the tutor&apos;s answer, and
-                  the last lines of your terminal. Never other tabs or apps, never stored, and anything that looks like a key or
+                  the last lines of your terminal. While you talk, he is also told when you press Check, open a chapter, a command
+                  fails or the tutor answers. Never other tabs or apps, never stored, and anything that looks like a key or
                   password is hidden first.</p>}
                 <p className="jv-small">Never your email, password or payment details.</p>
               </details>

@@ -78,3 +78,43 @@ test("Jarvis sees what VS Code shows: the open file and the lines on screen", as
   expect((ide.lines_on_screen as string[])[0]).toMatch(/^\d+: /);
   expect(((await look(page, "screen")).lab as { editor: string }).editor).toMatch(/VS Code/);
 });
+
+test("the page tells Jarvis what happens: a chapter opened, a failed command, a Check", async ({ page }) => {
+  // Live notes (step 3): the page announces them; JarvisLive passes them on while a conversation is open.
+  await page.addInitScript(() => {
+    localStorage.setItem("labbox.editor", JSON.stringify("classic"));
+    const w = window as unknown as { notes: unknown[] };
+    w.notes = [];
+    window.addEventListener("labbox:jarvis-note", (e) => w.notes.push((e as CustomEvent).detail));
+  });
+  await signIn(page, "jnote");
+  await page.goto("/labs/python-basics");
+  await expect(page.locator(".tab.active")).toContainText("hello.py", { timeout: 60_000 });
+  type Note = { kind: string; text: string; failing?: string[] };
+  const notes = () => page.evaluate(() => (window as unknown as { notes: Note[] }).notes);
+  await expect.poll(async () => (await notes()).map((n) => n.kind)).toContain("chapter");
+  expect((await notes()).find((n) => n.kind === "chapter")!.text).toMatch(/^They opened Python from zero, chapter 1 of \d+: "/);
+
+  const term = page.locator(".bottom-body:not([hidden]) .xterm-rows");
+  await expect(term).toContainText("learner@python-basics", { timeout: 90_000 });
+  await page.locator(".bottom-body:not([hidden]) .xterm-helper-textarea").focus();
+  await page.keyboard.type('OPENAI_API_KEY=sk-abcdefghijklmnopqrstuvwx python3 -c "prnt(1)"');
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await notes()).filter((n) => n.kind === "command").length, { timeout: 10_000 }).toBe(1);
+  const failed = (await notes()).find((n) => n.kind === "command")!.text;
+  expect(failed).toContain("prnt(1)");
+  expect(failed).toContain("NameError: name 'prnt' is not defined");
+  expect(failed).not.toContain("sk-abcdefghijklmnopqrstuvwx");
+  await page.keyboard.type("echo all fine");
+  await page.keyboard.press("Enter");
+  await expect(term).toContainText("all fine");
+  await page.waitForTimeout(1000);
+  expect((await notes()).filter((n) => n.kind === "command")).toHaveLength(1); // a command that worked says nothing
+
+  await page.getByRole("button", { name: "Check" }).last().click(); // on step 1 every task is still coming up
+  await expect.poll(async () => (await notes()).filter((n) => n.kind === "check").length, { timeout: 60_000 }).toBe(1);
+  const check = (await notes()).find((n) => n.kind === "check")!;
+  expect(check.text).toMatch(/^They pressed Check in Python from zero, chapter 1 "[^"]+": \d+ of \d+ tasks passing\./);
+  expect(check.failing).toEqual([]); // tasks on steps not reached yet are not failures, for Jarvis either
+  expect(check.text).toMatch(/\d+ more tasks? (are|is) on steps they have not reached yet \(coming up, not failures\)\.$/);
+});

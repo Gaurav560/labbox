@@ -255,6 +255,19 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   in or used last). Active time counts gaps up to 10 minutes, longer ones as one minute. Real model on the owner's
   data: "What did I do yesterday?" gave the JavaScript, Go and Forward Deployed Engineer reading; "How am I doing in
   JavaScript?" looked up the lab and answered honestly (many chapters open, no Checks passed yet).
+- Step A3, live notes as things happen (owner, 29 November: "go ahead with step 3"). While a conversation is open,
+  the page tells Jarvis what happens (`noteToJarvis` in `components/jarvisScreen.ts`): a Check (what passed, each
+  failing task with its message and expected and actual values, and how many tasks are still on steps not reached,
+  which are not failures), a chapter opened, a command that failed in the LabBox terminal (read from the terminal's
+  own buffer: the command from its prompt line and up to six error lines, tracebacks, "command not found", compiler
+  errors and the like; one note per command, none for a command that worked), and a tutor answer (question and
+  answer, which LabBox does not store). The server adds each as a quiet system message ("[LabBox, 21:40] ...";
+  `brain.say_note`), with secrets hidden, at most one a second per kind and 120 per conversation; no reply is asked
+  for. One exception: after a second failed Check in a row on the same task, he offers help once, in one sentence,
+  if "Greet me" (speak first) is on and nobody is talking. Notes follow the "see my screen" switch. Real model: the
+  notes were accepted; unprompted after the second failure: "The first check still fails on hello.py, Sir; the hint
+  is the very first line, and I can look at it with you now if you want."; asked about the terminal error, he named
+  the NameError from `prnt`.
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).

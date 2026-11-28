@@ -120,6 +120,12 @@ class RealtimeBrain:
         await self._send({"type": "conversation.item.create", "item": {
             "type": "message", "role": "user", "content": [{"type": "input_text", "text": text}]}})
 
+    async def say_note(self, text: str) -> None:
+        """A quiet note in the conversation (a system message): something that happened on their LabBox page. It does
+        not ask for a reply; he knows it the next time he speaks."""
+        await self._send({"type": "conversation.item.create", "item": {
+            "type": "message", "role": "system", "content": [{"type": "input_text", "text": text}]}})
+
     async def tool_output(self, call_id: str, output: str) -> None:
         await self._send({"type": "conversation.item.create", "item": {"type": "function_call_output", "call_id": call_id, "output": output}})
 

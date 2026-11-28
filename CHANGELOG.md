@@ -1,5 +1,11 @@
 # Changelog
 
+## 29 November: Jarvis notices what happens in LabBox
+
+- While they talk, the page tells Jarvis quietly when they press Check (what failed and why), open a chapter, a command
+  fails in the terminal, or the tutor answers. After a second failed Check on the same task he offers help once (if he
+  may speak first). Secrets hidden; follows the "see my screen" switch.
+
 ## 29 November: Jarvis knows the learner's LabBox history
 
 - Every conversation starts with "Today so far" (time on LabBox, labs, Checks, chapters, the drill). Two new lookups:
