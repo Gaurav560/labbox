@@ -2450,6 +2450,23 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .jv-note { margin: 0; font-size: 12.5px; color: #c0392b; }
 .jv-row { display: flex; align-items: center; justify-content: space-between; }
 .jv-time { font: 500 12px var(--font-code, ui-monospace, monospace); opacity: .75; }
+/* Jarvis states (specs/jarvis-realtime.md, 14): what he is doing, and whether the microphone is really on. */
+.jv-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.jv-state { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; opacity: .75; }
+.jv-mic { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; opacity: .65; }
+.jv-mic::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .35; }
+.jv-mic.is-on { opacity: .9; }
+.jv-mic.is-on::before { background: #2ea043; opacity: 1; }
+.jv-you { margin: 0; font-size: 13px; line-height: 1.45; opacity: .8; }
+.jv-you span { font-weight: 600; margin-right: 4px; }
+.jv-voice { font: inherit; font-size: 12px; padding: 3px 6px; border-radius: 6px; border: 1px solid currentColor; background: transparent; color: inherit; opacity: .8; }
+.jv-voice option { color: #111; }
+.jv-row:has(.jv-voice) { gap: 8px; flex-wrap: wrap; }
+.jv[data-state="muted"] .jv-core { filter: grayscale(.8); opacity: .6; }
+.jv[data-state="interrupted"] .jv-ring { animation: none; opacity: .35; }
+.jv[data-state="reconnecting"] .jv-ring { border-style: dashed; animation: jv-spin 1.2s linear infinite; }
+.jv[data-state="disconnected"] .jv-core, .jv[data-state="error"] .jv-core,
+.jv[data-state="permission"] .jv-core, .jv[data-state="limit"] .jv-core { filter: grayscale(1); opacity: .55; }
 @media (max-width: 760px) { .jv { right: 14px; bottom: 14px; } }
 /* Admin, Jarvis tab */
 .jv-adm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }

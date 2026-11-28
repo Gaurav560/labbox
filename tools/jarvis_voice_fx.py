@@ -67,14 +67,23 @@ def main() -> None:
     print(f"{len(rows) * len(CHAINS)} clips; page {AUD / 'fx.html'}")
 
 
+BROWSER = {  # rendered by the app's own chain (frontend/src/components/jarvisVoice.ts) in Chrome, when present
+    "browser-cinematic": "What Jarvis plays in the browser: cinematic",
+    "browser-ai-system": "What Jarvis plays in the browser: AI system",
+}
+
+
 def page(voices: list[str], text: dict, rows: list) -> str:
-    head = "".join(f"<th>{html.escape(n)}<br><small>{html.escape(d)}</small></th>" for n, (d, _) in CHAINS.items())
+    cols = list(CHAINS) + [n for n in BROWSER if any((FX / f"{v}-J-{n}.wav").exists() for v in voices)]
+    desc = {**{n: d for n, (d, _) in CHAINS.items()}, **BROWSER}
+    head = "".join(f"<th>{html.escape(n)}<br><small>{html.escape(desc[n])}</small></th>" for n in cols)
     body = []
     for v in voices:
         for sid in SCRIPTS:
             if (v, sid) not in rows:
                 continue
-            cells = "".join(f'<td><audio controls preload="none" src="fx/{v}-{sid}-{n}.wav"></audio></td>' for n in CHAINS)
+            cells = "".join(f'<td><audio controls preload="none" src="fx/{v}-{sid}-{n}.wav"></audio></td>'
+                            if (FX / f"{v}-{sid}-{n}.wav").exists() else "<td></td>" for n in cols)
             body.append(f'<tr data-s="{sid}"><th>{v}<br><small>{sid}. {html.escape(text[sid][0])}</small></th>{cells}</tr>')
     opts = "".join(f'<option value="{s}"{" selected" if s == "J" else ""}>{s}. {html.escape(text[s][0])}</option>'
                    for s in SCRIPTS if s in text)
