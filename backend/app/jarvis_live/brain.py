@@ -25,9 +25,9 @@ import websockets
 from ..config import get_settings
 
 REALTIME_URL = "wss://api.openai.com/v1/realtime?model={model}"
-# Words the caption model should expect (a learner talking to Jarvis about LabBox's labs).
-CAPTION_HINT = ("A learner talking to Jarvis, their assistant on LabBox, about coding labs: Python, Java, JavaScript, "
-                "Spring Boot, FastAPI, Go, Rust, SQL, Redis, Git, Linux, LangChain, RAG. They may mix English and Hindi.")
+# No vocabulary hint for the caption model (owner, 28 November, night: it "typed words I didn't speak"): a hint listing
+# the labs and Hindi made it invent whole sentences from a short noise ("main Python seekhna chahta hoon", "let's start
+# with Python, Java, and JavaScript").
 
 
 class BrainError(Exception):
@@ -65,7 +65,7 @@ class RealtimeBrain:
         if s.JARVIS_NOISE_REDUCTION:  # "far_field" for laptop microphones and speakers, "near_field" for headsets
             audio_in["noise_reduction"] = {"type": s.JARVIS_NOISE_REDUCTION}
         if s.JARVIS_CAPTION_MODEL:
-            audio_in["transcription"] = {"model": s.JARVIS_CAPTION_MODEL, "prompt": CAPTION_HINT}
+            audio_in["transcription"] = {"model": s.JARVIS_CAPTION_MODEL}
             if s.JARVIS_CAPTION_LANGUAGE:
                 audio_in["transcription"]["language"] = s.JARVIS_CAPTION_LANGUAGE
         await self._send({"type": "session.update", "session": {

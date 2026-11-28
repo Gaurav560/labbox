@@ -2,6 +2,8 @@
 
 ## 28 November, late: Jarvis listens and thinks with OpenAI Realtime, speaks with Fish Audio
 
+- Silent "..." replies after a new conversation started (the page kept old reply numbers) fixed; invented captions
+  ("main Python seekhna chahta hoon" from a short noise) stopped: no vocabulary hint, and impossibly fast words count as noise.
 - A short question that shared words with his last reply was taken for his echo and ignored ("What do you say?");
   the echo check now compares word pairs, so only his own sentences coming back count.
 - His first words were cut on a Bluetooth speaker (it mutes on silence): a faint -60 dBFS hiss under his output keeps
