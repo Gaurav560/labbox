@@ -1,5 +1,11 @@
 # Changelog
 
+## 29 November: Jarvis knows the learner's LabBox history
+
+- Every conversation starts with "Today so far" (time on LabBox, labs, Checks, chapters, the drill). Two new lookups:
+  recent activity day by day (lessons read and for how long, every Check and why it failed, chapters, predictions,
+  drills, tutor questions, certificates) and one lab's story chapter by chapter (time, tasks passed or stuck, hints).
+
 ## 29 November: Jarvis sees the LabBox screen and terminal
 
 - When he needs to, Jarvis looks at the learner's LabBox page: the lesson step and task, the open file with unsaved

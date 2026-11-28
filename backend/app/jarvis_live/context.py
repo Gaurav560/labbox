@@ -120,6 +120,10 @@ def build(session: Session, user: User, *, lab_id: str | None = None, chapter_id
     done = _last_completed(session, user.id)
     if done:
         lines.append(f"Last chapter they completed: {done}.")
+    from . import history  # here: history uses the same helpers this module does
+    today = history.today(session, user, zone, now)
+    if today:
+        lines.append(today)
     if memories:
         lines.append("What you remember about them from earlier conversations:\n" + "\n".join(f"- {m}" for m in memories))
     # The existing learner context: profile, goal, labs in progress, struggles, earlier conversation summaries, where
