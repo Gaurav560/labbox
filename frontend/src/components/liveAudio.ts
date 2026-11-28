@@ -107,16 +107,12 @@ export class LiveAudio {
       if (!e.data.playing) this.playingUntil = performance.now() + 300;
       this.on.playing(e.data.playing);
     };
-    // One volume knob (owner, 28 November: "one knob just one"). His natural peaks are about -5.6 dBFS, so the knob
-    // stops at x1.7 (+4.6 dB): up to there nothing reaches the limiter, and nothing distorts.
-    this.volume = this.out.createGain();
-    this.volume.gain.value = this.level;
-    const limit = this.out.createDynamicsCompressor();
-    limit.threshold.value = -1;
-    limit.knee.value = 0;
-    limit.ratio.value = 20;
-    limit.attack.value = 0.001;
-    limit.release.value = 0.1;
+    // One volume knob (owner, 28 November: "one knob just one"), applied inside the player through its look-ahead
+    // limiter (public/jarvis-live.worklet.js): loud syllables are turned down smoothly before they arrive, so nothing
+    // clips, whatever the voice or the knob (owner, 29 November: "voice distorts a bit").
+    this.player.port.postMessage({ type: "volume", value: this.level });
+    this.volume = this.out.createGain(); // the visualiser's tap (gain 1)
+    const limit = this.out.createGain(); // where the output and the keep-awake hiss meet
     // The ducker lowers him while a sound is checked (it may be the learner, or a chair), like OpenAI's own voice.
     this.ducker = this.out.createGain();
     this.player.connect(this.ducker).connect(this.volume).connect(limit);
@@ -221,7 +217,7 @@ export class LiveAudio {
   /** The volume knob: 0 (silent) to VOLUME_MAX. */
   setVolume(v: number): void {
     this.level = Math.max(0, Math.min(VOLUME_MAX, v));
-    if (this.volume) this.volume.gain.setTargetAtTime(this.level, this.out.currentTime, 0.02);
+    this.player?.port.postMessage({ type: "volume", value: this.level });
   }
 
   /** Silences him at once and drops everything queued (an interruption). */
