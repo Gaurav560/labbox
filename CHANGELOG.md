@@ -2,6 +2,8 @@
 
 ## 28 November, late: Jarvis listens and thinks with OpenAI Realtime, speaks with Fish Audio
 
+- A short question that shared words with his last reply was taken for his echo and ignored ("What do you say?");
+  the echo check now compares word pairs, so only his own sentences coming back count.
 - His first words were cut on a Bluetooth speaker (it mutes on silence): a faint -60 dBFS hiss under his output keeps
   the speaker awake while Jarvis is connected.
 - Speaking speed 1.05 (owner: "tone it down to 1.05").

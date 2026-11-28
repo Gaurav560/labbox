@@ -206,6 +206,10 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   the laptop plays through a TRIBIT XSound Go): such speakers mute on digital silence and open a moment after sound
   returns. The page now keeps a faint hiss under his output while connected (-60 dBFS average, measured), so the
   speaker never sees silence. The server's records showed no noise at those moments: it was the speaker, not the app.
+- Ignored questions (owner, 28 November, night: "it finally replied the third time"): the echo guard compared single
+  words, so "What do you say?" after an 89-word reply full of "what", "do", "you" and "say" counted as his own voice and
+  was dropped twice ("Jarvis, what do you say?" passed). It now compares pairs of neighbouring words: an echo is his
+  sentence in order; a question that only shares his words is theirs.
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).
