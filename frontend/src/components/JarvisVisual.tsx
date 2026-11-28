@@ -13,9 +13,9 @@ const AMBER: [RGB, RGB] = [[255, 112, 40], [255, 210, 140]];
 const TEAL: [RGB, RGB] = [[60, 205, 196], [200, 255, 248]];
 const GREY: [RGB, RGB] = [[120, 130, 150], [205, 212, 224]];
 const PALETTE: Record<string, [RGB, RGB]> = {
-  speaking: AMBER, greeting: AMBER, processing: AMBER, connecting: AMBER, initialising: AMBER,
+  speaking: AMBER, greeting: AMBER, processing: AMBER, connecting: AMBER, initialising: AMBER, idle: AMBER,
   listening: TEAL, interrupted: TEAL,
-  muted: GREY, idle: GREY, disconnected: GREY, error: GREY, permission: GREY, limit: GREY,
+  muted: GREY, disconnected: GREY, error: GREY, permission: GREY, limit: GREY,
 };
 
 type V3 = [number, number, number];
@@ -104,7 +104,7 @@ export default function JarvisVisual({ audio, state, mini = false }: { audio: Li
     if (!g) return;
     const shape = build(mini);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let level = 0, raf = 0, last = performance.now(), spin = 0, coreSpin = 0, glow = 0;
+    let level = 0, raf = 0, last = performance.now(), spin = 0, coreSpin = 0, glow = 0.7;
     const frameGap = mini ? 1000 / 24 : 0;
 
     const draw = (now: number) => {
@@ -128,8 +128,9 @@ export default function JarvisVisual({ audio, state, mini = false }: { audio: Li
       else if (audio && (st === "listening" || st === "interrupted")) target = Math.max(0, Math.min(1, (audio.micDb + 70) / 45));
       level += (target - level) * (target > level ? 0.35 : 0.12);
       const busy = st === "processing" || st === "connecting" || st === "initialising";
-      const asleep = PALETTE[st] === GREY;
-      glow += ((asleep ? 0.45 : 1) - glow) * 0.05;
+      // Resting (idle) glows softly; grey (muted, disconnected) is dimmer still; the button is small, so it stays brighter.
+      const rest = st === "idle" ? 0.7 : (PALETTE[st] ?? GREY) === GREY ? (mini ? 0.75 : 0.45) : 1;
+      glow += (rest - glow) * 0.05;
       if (!reduce) {
         spin += dt * (busy ? 0.9 : 0.18 + level * 0.5);
         coreSpin -= dt * (busy ? 1.6 : 0.35 + level * 1.2);
@@ -149,7 +150,8 @@ export default function JarvisVisual({ audio, state, mini = false }: { audio: Li
         return [cx + x * R * f, cy - y * R * f, z];
       };
       const depth = (z: number) => 0.25 + 0.75 * ((z + 1.1) / 2.2);  // the far side is dimmer
-      const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+      const boost = mini ? 2 : 1;  // the button is 60 pixels wide: everything brighter so it still reads
+      const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a * boost)).toFixed(3)})`;
 
       // A soft halo and the hot centre.
       const halo = g.createRadialGradient(cx, cy, 0, cx, cy, R * 1.5);
