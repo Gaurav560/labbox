@@ -149,8 +149,15 @@ Safar is extending into December. In `10-changing-data/add_trip.sql`, put **trip
 |---|---|---|---|---|
 | 481 | 1 | 1 | 1 December 2026, 09:00 | 33000 |
 
-Write the timestamp as `'2026-12-01 09:00'`. Run it with `psql -f add_trip.sql`, look at the row, and press
-**Check**.
+Write the timestamp as `'2026-12-01 09:00'`.
+
+Step by step: `INSERT INTO trips (id, route_id, bus_id, departs_at, fare_paise) VALUES (481, 1, 1, '2026-12-01 09:00',
+33000);`. psql answers `INSERT 0 1`. Look at it with `SELECT * FROM trips WHERE id = 481;`.
+
+The usual slip: **running the file twice.** The second time, the primary key refuses: `duplicate key value violates
+unique constraint "trips_pkey"`, `Key (id)=(481) already exists`. Nothing is wrong: trip 481 is already there.
+
+Run it with `psql -f add_trip.sql`, look at the row, and press **Check**.
 :::
 
 :::step{type=concept title="DELETE, and when not to"}
@@ -180,13 +187,34 @@ it, do not destroy it. Real deletion is for data that should truly no longer exi
 customer asks you to erase.
 :::
 
-:::step{type=task task=raise_fares title="Your turn: Konkan Lines raises its fares"}
-Konkan Lines announced a **10% fare rise on route 7** (Mumbai to Panaji), for trips leaving **on or after 20 November
-2026**. Earlier trips keep their fares, and no other route changes.
+:::step{type=task task=raise_fares title="Your turn: Godavari Coaches raises its fares"}
+Godavari Coaches, whose bus 7 runs route 7 (Mumbai to Panaji), announced a **10% fare rise on that route**, for trips
+leaving **on or after 20 November 2026**. Earlier trips keep their fares, and no other route changes.
 
 In `10-changing-data/raise_fares.sql`, write the `UPDATE`. Follow the habit: first a `SELECT` with your `WHERE` to
 see how many trips it covers, then the `UPDATE` with the same `WHERE`. To add 10% to a whole number of paise, use
-`fare_paise * 110 / 100`. Press **Check**: it looks at every trip's fare, on every route.
+`fare_paise * 110 / 100`.
+
+Step by step:
+
+1. Look first: `SELECT COUNT(*) FROM trips WHERE route_id = 7 AND departs_at >= '2026-11-20';` gives 11 (one trip a
+   day from 20 to 30 November).
+2. Change with the same `WHERE`: `UPDATE trips SET fare_paise = fare_paise * 110 / 100 WHERE route_id = 7 AND
+   departs_at >= '2026-11-20';`. psql must answer `UPDATE 11`, the number you counted.
+3. Look again: those trips now cost 71390 paise (64900 times 110 is 7,139,000, divided by 100 is 71,390, exact).
+   Multiplying before dividing keeps the whole-number division of chapter 3 from cutting anything off.
+
+Typed the worked example above too (bus 4 and route 13)? That is fine: Check only looks for the 10% rise.
+
+The usual slips:
+
+- **No `route_id = 7`:** `UPDATE 176` (177 once trip 481 is on sale), and Check says `165 trip(s) on other routes went up by 10% too`.
+- **No date:** every route 7 trip goes up, and Check says `Fares before 20 November changed too`.
+
+Running the file twice raises the fares twice. If that happens, or anything else goes wrong, press **Reset lab** to
+get Safar's data back as it was, and run the file once.
+
+Press **Check**: it looks at every trip's fare, on every route.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

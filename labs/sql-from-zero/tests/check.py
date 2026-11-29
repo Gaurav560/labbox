@@ -257,15 +257,22 @@ def add_trip(conn):
     report(t, True, "Trip 481, Pune to Mumbai on 1 December at 09:00, is on sale.")
 
 
+# Every route's fare in paise, as setup/data.sh makes it (one fare per route).
+ORIGINAL_FARES = {1: 33000, 2: 24000, 3: 50600, 4: 25300, 5: 72000, 6: 99000, 7: 64900, 8: 94400, 9: 156200,
+                  10: 113600, 11: 89600, 12: 123200, 13: 38500, 14: 77000, 15: 92400, 16: 184800}
+
+
 def raise_fares(conn):
     t = "raise_fares"
     with conn.cursor() as cur:
         cur.execute("SELECT departs_at >= '2026-11-20' AS late, array_agg(DISTINCT fare_paise) FROM trips "
                     "WHERE route_id = 7 GROUP BY 1")
         fares = {late: sorted(f) for late, f in cur.fetchall()}
-        cur.execute("SELECT COUNT(*) FROM trips WHERE route_id <> 7 AND fare_paise <> "
-                    "(SELECT r.distance_km * CASE b.kind WHEN 'AC sleeper' THEN 220 WHEN 'AC seater' THEN 160 ELSE 110 END / 100 * 100 "
-                    "FROM routes r JOIN buses b ON b.id = r.id WHERE r.id = trips.route_id)")
+        # Other routes must not have had the 10% rise. Compared with each route's fare as setup made it (the lesson's
+        # own examples change bus 4 and route 13, which is fine): only a fare that went up by exactly 10% counts.
+        cur.execute("SELECT COUNT(*) FROM trips t JOIN (VALUES " + ", ".join(f"({r}, {f})" for r, f in ORIGINAL_FARES.items())
+                    + ") AS o(route_id, fare) ON o.route_id = t.route_id "
+                    "WHERE t.route_id <> 7 AND t.fare_paise = o.fare * 110 / 100")
         others = cur.fetchone()[0]
     if fares.get(True) == [64900]:
         return report(t, False, "Route 7's fares from 20 November are still 64900 paise.", "71390", "64900")
@@ -275,7 +282,7 @@ def raise_fares(conn):
     if fares.get(True) != [71390]:
         return report(t, False, "Route 7's fares from 20 November should be 10% higher than 64900.", "71390", json.dumps(fares.get(True)))
     if others:
-        return report(t, False, f"{others} trip(s) on other routes changed fare. Did the UPDATE's WHERE miss the route?")
+        return report(t, False, f"{others} trip(s) on other routes went up by 10% too. Did the UPDATE's WHERE miss the route?")
     report(t, True, "11 trips on route 7 went up by 10%, and nothing else changed.")
 
 
