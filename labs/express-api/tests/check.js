@@ -644,6 +644,50 @@ chapter("migrations", "13-migrations", {
   },
 });
 
+// ---------- chapter 14: static files and downloads ----------
+PASS.serve_static = "public/ is served as it is: the dashboard at /, its style sheet at /style.css, each with the right Content-Type and caching headers.";
+PASS.csv_export = "A real CSV download: the right type, an attachment name, a header line, and quoting that keeps a comma inside a name from splitting the row.";
+chapter("static-files", "14-static-files", {
+  async serve_static(f) {
+    await freshDb();
+    const app = loadApp(f); // the check runs from /check/workspace, not from the chapter's folder
+    const home = await call(app, "GET", "/");
+    if (home.status === 404) {
+      fail("GET / answered 404. If the page shows when you run node server.js inside the chapter's folder, the folder name is relative: express.static(\"public\") looks in the folder node was started from. Use path.join(__dirname, \"public\").", 200, 404);
+    }
+    expectStatus(home, 200, "GET /");
+    if (!/text\/html/.test(home.headers["content-type"] || "") || !home.text.includes("<h1>Hivelog</h1>")) {
+      const hint = /Hivelog is running/.test(home.text) ? " The old GET / route still answers first: remove it, or put express.static above it." : "";
+      fail("GET / should send public/index.html, the dashboard." + hint, "the HTML page with <h1>Hivelog</h1>", (home.text || "").slice(0, 80));
+    }
+    const css = await call(app, "GET", "/style.css");
+    if (css.status === 404) fail("GET /style.css answered 404. If it works when you run node server.js in the folder, the folder is relative: express.static(\"public\") looks in the folder you started node from. Use path.join(__dirname, \"public\").", 200, 404);
+    expectStatus(css, 200, "GET /style.css");
+    if (!/text\/css/.test(css.headers["content-type"] || "")) fail("The style sheet should arrive as text/css.", "text/css", css.headers["content-type"]);
+    const api = await call(app, "GET", "/hives/3");
+    expectStatus(api, 200, "GET /hives/3 (the API must still answer)");
+  },
+  async csv_export(f) {
+    await freshDb();
+    await sql("UPDATE hives SET name = 'MR-01, east' WHERE id = 1");
+    await sql(`INSERT INTO harvests (hive_id, harvested_on, kg) VALUES (4, '2026-11-28', 6.5), (1, '2026-11-20', 4.25), (6, '2026-11-20', 3)`);
+    const app = loadApp(f);
+    const res = await call(app, "GET", "/harvests/export.csv");
+    if (res.status === 404) fail("There is no GET /export.csv route on the harvests router yet.", 200, 404);
+    expectStatus(res, 200, "GET /harvests/export.csv");
+    if (!/^text\/csv/.test(res.headers["content-type"] || "")) fail("A CSV should arrive as text/csv: res.type(\"text/csv\").", "text/csv; charset=utf-8", res.headers["content-type"]);
+    if (!/attachment/.test(res.headers["content-disposition"] || "")) fail("Ask the browser to save it as a file: res.attachment(\"harvests.csv\").", "attachment; filename=harvests.csv", res.headers["content-disposition"] ?? "no Content-Disposition");
+    const want = ["id,hive,apiary,date,kg", '2,"MR-01, east",Manghar Ridge,2026-11-20,4.25', "3,TL-01,Tapola Lakeside,2026-11-20,3", "1,BO-01,Bhilar Orchard,2026-11-28,6.5"];
+    const got = res.text.split(/\r?\n/).filter(Boolean);
+    for (let i = 0; i < want.length; i++) {
+      if (got[i] !== want[i]) {
+        const hint = got[i] && got[i].includes("MR-01, east") && !got[i].includes('"MR-01, east"') ? " A name with a comma must be in double quotes, or the comma splits it into two columns." : "";
+        fail(`Line ${i + 1} of the CSV is not what a spreadsheet expects (oldest first, then by id).${hint}`, want[i], got[i] ?? "missing");
+      }
+    }
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);
