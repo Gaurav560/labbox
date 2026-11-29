@@ -1,5 +1,12 @@
 # Changelog
 
+## 30 November: LabBox on AWS (trial)
+
+- A t3.medium in Mumbai in LabBox's own VPC (no link to the account's other networks), at
+  `https://labbox-aws.gauravships.systems` through its own Cloudflare tunnel; the laptop's live site is unchanged.
+  Set up with the laptop's own deploy scripts; lab images copied from the laptop, not built. New: `deploy/aws/bootstrap.sh`
+  (Docker, Node 22, metadata block, swap), `deploy/aws/server` (start, stop, status, ssh, allow-me), `deploy/aws/README.md`.
+
 ## 29 November: Coming soon on the website
 
 - Six "coming soon" cards, display only (owner: "first just show on the website"): interview reels for every lab (a

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Switch the AWS server on and off from the laptop (deploy/aws/README.md). Uses the AWS CLI's own login.
+#
+#   deploy/aws/server status    running or stopped, address, what it costs
+#   deploy/aws/server start     start it; the site comes back by itself in about two minutes
+#   deploy/aws/server stop      stop it; only the disk costs money while stopped
+#   deploy/aws/server ssh [cmd] log in (or run one command) as ubuntu
+#   deploy/aws/server allow-me  let this network's address in over SSH (home addresses change)
+set -euo pipefail
+
+export AWS_REGION="${AWS_REGION:-ap-south-1}"
+KEY="$HOME/.ssh/labbox-aws.pem"
+SG_NAME=labbox-vpc-sg
+
+iid() {
+  aws ec2 describe-instances --filters Name=tag:Name,Values=labbox \
+    Name=instance-state-name,Values=pending,running,stopping,stopped \
+    --query 'Reservations[0].Instances[0].InstanceId' --output text
+}
+field() { aws ec2 describe-instances --instance-ids "$1" --query "Reservations[0].Instances[0].$2" --output text; }
+ip() { field "$1" PublicIpAddress; }
+
+ID="$(iid)"
+[ "$ID" != "None" ] || { echo "No server tagged labbox in $AWS_REGION." >&2; exit 1; }
+
+case "${1:-status}" in
+  status)
+    echo "server:  $ID ($(field "$ID" InstanceType))"
+    echo "state:   $(field "$ID" State.Name)"
+    echo "address: $(ip "$ID")"
+    echo "cost:    t3.medium \$0.0448 an hour while running; the 40 GB disk about \$3.65 a month, always"
+    ;;
+  start)
+    aws ec2 start-instances --instance-ids "$ID" >/dev/null
+    aws ec2 wait instance-running --instance-ids "$ID"
+    echo "running at $(ip "$ID"); the site is back in about two minutes"
+    ;;
+  stop)
+    aws ec2 stop-instances --instance-ids "$ID" >/dev/null
+    aws ec2 wait instance-stopped --instance-ids "$ID"
+    echo "stopped; only the disk costs money now"
+    ;;
+  ssh)
+    shift
+    exec ssh -i "$KEY" -o StrictHostKeyChecking=accept-new "ubuntu@$(ip "$ID")" "$@"
+    ;;
+  allow-me)
+    sg="$(aws ec2 describe-security-groups --filters Name=group-name,Values="$SG_NAME" --query 'SecurityGroups[0].GroupId' --output text)"
+    old="$(aws ec2 describe-security-groups --group-ids "$sg" --query 'SecurityGroups[0].IpPermissions' --output json)"
+    [ "$old" = "[]" ] || aws ec2 revoke-security-group-ingress --group-id "$sg" --ip-permissions "$old" >/dev/null
+    me="$(curl -fsS https://checkip.amazonaws.com)"
+    aws ec2 authorize-security-group-ingress --group-id "$sg" --protocol tcp --port 22 --cidr "$me/32" >/dev/null
+    echo "SSH allowed from this network only"
+    ;;
+  *) echo "Usage: $0 status | start | stop | ssh [command] | allow-me" >&2; exit 2 ;;
+esac
