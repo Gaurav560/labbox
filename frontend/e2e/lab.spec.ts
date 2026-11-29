@@ -38,8 +38,7 @@ test("lesson flow: steps, predict, hint, run, check, recap, persistence", async 
 
   // Sign up and open the lab.
   await signIn(page, username, { first: true });
-  // New accounts start with onboarding (covered in engagement.spec.ts); skip it here.
-  await page.getByRole("button", { name: "Skip" }).click();
+  // New accounts go straight to their labs (owner, 30 November: no onboarding questions for now).
   await expect(page.getByText("Your labs")).toBeVisible();
   const auth = { Authorization: `Bearer ${await token(page)}` };
   userId = (await (await page.request.get("/api/me", { headers: auth })).json()).id;

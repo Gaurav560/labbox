@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Jarvis from "../components/Jarvis";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, type LabDetail, type LabSummary, type NextStep, type Slots } from "../api";
 import { chapterNumber } from "../components/StatusBar";
 import { InkProgress, LabPrint, Seal, TRACK_INK } from "../components/UkiyoArt";
@@ -10,7 +10,6 @@ import DrillCard from "../components/DrillCard";
 import ProfileMenu from "../components/ProfileMenu";
 import Logo from "../components/Logo";
 import { useToast } from "../components/Toasts";
-import { useStats } from "../stats";
 import ThemeButton from "../components/ThemeButton";
 import { UPCOMING as COMING_FEATURES } from "../components/Upcoming";
 
@@ -20,8 +19,6 @@ export { CATEGORY_ORDER, TRACK_LABEL } from "../components/UkiyoDirectory";
 export default function LabsPage() {
   const { user } = useAuth();
   const toast = useToast();
-  const { stats } = useStats();
-  const navigate = useNavigate();
   // /labs?category=ai opens the directory on that category (the home page menu's "AI labs" links here).
   const category = useSearchParams()[0].get("category") ?? "";
   const [labs, setLabs] = useState<LabSummary[] | null>(null);
@@ -44,10 +41,7 @@ export default function LabsPage() {
     if (category && labs) document.getElementById(`category-${category}`)?.scrollIntoView({ block: "start" });
   }, [category, labs]);
 
-  // Brand new learners start with the 60 second onboarding.
-  useEffect(() => {
-    if (stats?.needs_onboarding) navigate("/welcome", { replace: true });
-  }, [stats, navigate]);
+  // The onboarding questions (/welcome) are off for now (owner, 30 November: "i will design it later"); the page stays.
 
   const groups = useMemo(() => (labs ? byCategory(labs) : []), [labs]);
   const withLabs = groups.filter((g) => g.labs.length);

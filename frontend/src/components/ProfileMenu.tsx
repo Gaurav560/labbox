@@ -12,7 +12,9 @@ import { JarvisSwitch } from "./Jarvis";
  */
 export default function ProfileMenu({ username }: { username: string }) {
   const { stats } = useStats();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
+  // The display name when one is set (owner, 30 November), otherwise the username.
+  const name = user?.display_name?.trim() || username;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -27,12 +29,12 @@ export default function ProfileMenu({ username }: { username: string }) {
   const span = stats ? Math.max(1, stats.next_level_xp - stats.level_xp) : 1;
   const pct = stats ? Math.min(100, Math.max(0, Math.round((100 * (stats.xp_total - stats.level_xp)) / span))) : 0;
   const todayDone = !!stats && stats.today_xp >= stats.streak_min_xp;
-  const initial = (username.trim()[0] ?? "?").toUpperCase();
+  const initial = (name.trim()[0] ?? "?").toUpperCase();
 
   return (
     <div className="ts-wrap profile-wrap" ref={ref}>
       <button className="profile-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="dialog"
-        aria-label={`Profile: ${username}`} title="Profile" style={{ "--pct": pct } as CSSProperties}>
+        aria-label={`Profile: ${name}`} title="Profile" style={{ "--pct": pct } as CSSProperties}>
         <span className="profile-avatar">{initial}</span>
       </button>
       {open && (
@@ -40,7 +42,7 @@ export default function ProfileMenu({ username }: { username: string }) {
           <div className="profile-head">
             <span className="profile-avatar profile-avatar-big">{initial}</span>
             <div>
-              <strong>{username}</strong>
+              <strong>{name}</strong>
               {stats && <span className="level-badge" aria-label={`Level ${stats.level}`}>Level {stats.level}</span>}
             </div>
           </div>

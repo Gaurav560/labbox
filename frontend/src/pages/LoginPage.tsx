@@ -69,8 +69,9 @@ export default function LoginPage() {
     const failed = params.get("oauth_error");
     if (failed) setError(oauthError(failed, params.get("provider")));
     if (!oauthCode) return;
+    // New accounts go straight in: the onboarding questions are off for now (owner, 30 November: to be redesigned).
     api.oauthExchange(oauthCode)
-      .then((res) => { adopt(res); navigate(res.new ? "/welcome" : next, { replace: true }); })
+      .then((res) => { adopt(res); navigate(next, { replace: true }); })
       .catch((e) => { setError(e instanceof Error ? e.message : "Sign-in failed. Try again."); setFinishing(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

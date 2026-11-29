@@ -49,7 +49,7 @@ const q = encodeURIComponent;
 
 // ---------- types ----------
 
-export interface User { id: number; username: string; is_admin?: boolean; plan?: "free" | "pro" }
+export interface User { id: number; username: string; is_admin?: boolean; plan?: "free" | "pro"; display_name?: string | null }
 export interface AuthResponse { token: string; user: User }
 export interface Progress { passed_tasks: number; total_tasks: number }
 export interface LabInfo {

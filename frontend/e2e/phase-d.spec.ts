@@ -23,7 +23,6 @@ test.afterAll(() => {
 
 async function login(page: Page, first = false) {
   await signIn(page, username, { first });
-  if (first) await page.getByRole("button", { name: "Skip" }).click();
   await expect(page.getByText("Your labs")).toBeVisible();
   const token = await page.evaluate(() => localStorage.getItem("labbox.token") ?? "");
   auth = { Authorization: `Bearer ${token}` };
