@@ -149,6 +149,12 @@ In `/workspace/07-permissions`, make `hello.sh` executable, so that `./hello.sh`
 too, but only you may change it.
 
 `./hello.sh` should greet you by name. Press **Check**.
+
+Your steps, in words: one `chmod` with the number for "you read, write and run; everyone else reads and runs", from
+the table above. (`chmod u+x` also makes it run for you, and Check accepts it, but then only you can run it.)
+
+The usual slip, tried against the check: `chmod 777 hello.sh`. It runs, and Check refuses it, because everyone may now
+change the script: the security hole the worked example warned about.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -181,6 +187,13 @@ In `/workspace/07-permissions/keys`:
 2. Make the `keys` folder yours only too: you may list it, enter it and change it; nobody else may do anything.
 
 `ls -l keys` and `ls -ld keys` should show exactly that. Press **Check**.
+
+Your steps, in words: one `chmod` with the private-file number on the key, and one with the private-folder number on
+the folder. (`ls -ld` shows the folder itself instead of what is in it.)
+
+The usual slip, tried in this lab: giving the folder the key's number, `chmod 600 keys`. Exactly as the Guess first
+said, `ls keys` still listed the two names, and `cat keys/deploy-key.pem` failed with `Permission denied`, even
+for you. Check now tells you that the folder needs `x` as well.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -243,8 +256,9 @@ cat: /etc/shadow: Permission denied
 **The sticky bit.** `/tmp` has mode `drwxrwxrwt`: everyone may create files there, but the `t` at the end means you may
 only delete **your own**.
 
-**Why ssh cares.** The `ssh` program refuses to use a private key that others can read, with an error like
-"UNPROTECTED PRIVATE KEY FILE!". Many leaked keys started as one careless `644`.
+**Why ssh cares.** The `ssh` program (the tool for logging in to other servers; it is not installed on this lab
+machine) refuses to use a private key that others can read, with an error like "UNPROTECTED PRIVATE KEY FILE!".
+Many leaked keys started as one careless `644`.
 :::
 
 :::step{type=recap}
