@@ -19,7 +19,7 @@ Status: **10 of 23 labs done** (221 of 339 chapters; FastAPI grew from 1 chapter
 | 7 | python-basics | Python from zero | 19 | done (19 of 19) | 28 Nov |
 | 8 | java-basics | Java from zero | 18 | done (18 of 18) | 28 Nov |
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
-| 10 | go-basics | Go from zero | 18 | in progress (5 of 18) | 29 Nov |
+| 10 | go-basics | Go from zero | 18 | in progress (6 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
 | 12 | redis-in-practice | Redis in practice | 17 | not started | |
 | 13 | linux-on-call | Linux on call | 15 | not started | |
@@ -41,6 +41,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Go ch 6 done: moth story made exact (relay 70, Edison's earlier 'bugs'); inlined (...) and the ? hex values explained; trace table; three kinds of problem table; Delve not on the lab machine (said so); slips tried (<= panics at [3], leftover fmt import).
 - 29 Nov: Go ch 5 done: loop counts named (Java 4, JavaScript 5); counting loop traced lap by lap; shapes table; runes printed as numbers; slips tried (i < n gives 10, total inside gives 5, no ToLower gives 0 for AEIOU, while is not a keyword).
 - 29 Nov: Go ch 4 done: year length corrected (365.2422, not 365.2425; the Gregorian average is 365.2425); comparison and truth tables; shipping(3) traced; short-circuit taught; slips tried (else on a new line, if kg = 3, missing return, bottom-up grades, the 400 rule).
 - 29 Nov: Go ch 3 done: the constant 0.1 + 0.2 explained exactly (rounded once to the nearest float64); if taught before the task that needs it; verbs table; divide by zero tried three ways; slips tried (%d gives ₹0.5, float64(s/t) gives 0).

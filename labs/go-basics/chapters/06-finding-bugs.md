@@ -1,6 +1,9 @@
 :::step{type=story title="A program that runs is not a program that is right"}
-In 1947, the team running the Harvard Mark II computer found it giving wrong answers. Inside one of its relays they
-found the cause: a real moth. They taped it into the logbook with the note "First actual case of bug being found."
+On 9 September 1947, the team running the Harvard Mark II, a room-sized computer built from thousands of **relays**
+(small switches that click open and shut), traced a problem to relay number 70. Inside it they found a real moth.
+They taped it into the logbook with the note "First actual case of bug being found." Engineers had already called
+faults "bugs" for decades (Thomas Edison wrote about them in the 1870s), which is exactly why a real one was funny
+enough to keep.
 
 :::photo{src="/lesson-images/python/first-computer-bug-1947.webp" alt="A page of the Harvard Mark II logbook from 9 September 1947, with a moth taped to it and the note First actual case of bug being found" credit="U.S. Naval History and Heritage Command" license="Public domain" source="https://commons.wikimedia.org/wiki/File:First_Computer_Bug,_1947.jpg"}
 The real page, 9 September 1947: the moth is still taped to it.
@@ -52,9 +55,19 @@ main.main()
 exit status 2
 ```
 
-The morning van worked. The evening van, with no parcels at all, panicked. This is a **stack trace**: the list of
-function calls that were waiting for an answer when things went wrong. (Your hex numbers will differ: they are memory
-addresses.)
+The morning van worked. The evening van, with no parcels at all (`[]int{}` is an empty slice), panicked. Everything
+under the `panic:` line is a **stack trace**: the list of function calls that were still waiting for an answer when
+things went wrong. It is called a stack because each call sits on top of the one that made it, like plates.
+
+Three things in it look strange the first time:
+
+- `main.heaviest(...)` has dots instead of values. Go had **inlined** this small function: it copied its code
+  straight into `summary` to save a call, so there are no separate values to show.
+- `{0x49cd3b?, ...}` after `main.summary` are the values the call was given, written in **hexadecimal** (base 16,
+  digits 0 to 9 then a to f, marked by `0x`). A string or a slice is passed as a few numbers, such as where its data
+  sits in memory and its length. The `?` means Go is not sure they are still accurate. Ignore them: they change from
+  run to run (they did between our two runs), and the file and line numbers are what you need.
+- `+0xb1` and `+0x9f` are positions inside the compiled code, as in chapter 1. Ignore them too.
 :::
 
 :::step{type=concept title="Read a panic from the top"}
@@ -64,10 +77,21 @@ Press Play and read this one the way Go developers do:
 The panic line says what went wrong; the first function listed is where; the ones below are how the program got there.
 :::
 
-Told in the order things happened: `main` (line 24) called `summary("Evening van", ...)`; `summary` (line 19) called
-`heaviest` with an empty slice; and `heaviest` (line 9) asked for `weights[0]`, the first parcel of none.
+Read the trace from the top: the first function listed is the newest call, the one that was running when it broke.
+Each function name is followed, on the next line, by its file and line:
 
-The fix is a decision about empty vans. One `if` at the top of `heaviest`:
+| Listed | Function | File and line | What it was doing |
+|---|---|---|---|
+| 1st (newest) | `main.heaviest` | `report.go:9` | `best := weights[0]`: the panic happened here |
+| 2nd | `main.summary` | `report.go:19` | waiting for `heaviest(weights)` |
+| 3rd (oldest) | `main.main` | `report.go:24` | waiting for `summary("Evening van", ...)` |
+
+Told in the order things happened: `main` (line 24) called `summary("Evening van", ...)`; `summary` (line 19) called
+`heaviest` with an empty slice; and `heaviest` (line 9) asked for `weights[0]`, the first parcel of none. (`main.` in
+front of each name is the package name, as in `fmt.Println`.)
+
+The fix is a decision about empty vans: what is the heaviest parcel of no parcels? Here we decide 0. One `if` at the
+top of `heaviest`, before line 9:
 
 ```go
 if len(weights) == 0 {
@@ -75,7 +99,8 @@ if len(weights) == 0 {
 }
 ```
 
-Try it and run the file again: `Evening van: heaviest parcel 0 kg`.
+We tried it and ran the file again: both lines printed, the second one `Evening van: heaviest parcel 0 kg`. (This
+file is only for practice; Check does not look at it.)
 :::
 
 :::step{type=try title="Now the quiet kind" file="06-finding-bugs/van.go" line="3-19"}
@@ -95,8 +120,23 @@ No panic. But the van's parcels weigh 4 + 12 + 7 = **23** kg, not 19. A van with
 `CanLoad(10, 10)` says `true`: a van already holding 10 parcels, with room for 10, can take one more? That breaks
 Parcel's own rule. Nothing crashed, because nothing is wrong with the types. The logic is wrong.
 
-`ask.go` is the Go way to "ask a function a question": Go has no interactive prompt like Python's or Node's, but a
-five-line program and `go run` take two seconds. Small, sharp inputs, like a single parcel, make bugs obvious.
+Each output line answers one line of `ask.go`: line 13 asked `TotalWeight([]int{4, 12, 7})`, line 14 asked
+`TotalWeight([]int{4})`, and line 15 asked `CanLoad(10, 10)`.
+
+`ask.go` is the Go way to "ask a function a question". Python and Node have an interactive prompt where you type one
+line and see its answer; Go has none built in, but a five-line program and `go run` take about a second. Small,
+sharp inputs, like a single parcel, make bugs obvious: with one 4 kg parcel, the right answer is plainly 4.
+
+These are the three kinds of problem you now know, side by side:
+
+| Kind | When you find out | What you see | Example |
+|---|---|---|---|
+| compile error | before anything runs | `./file.go:line:col: message` | chapter 1's unused import |
+| panic | while it runs, loudly | `panic: ...` and a stack trace | the empty evening van |
+| logic bug | only if you check the answer | a wrong value, and nothing else | 19 kg instead of 23 |
+
+The logic bug is the worst kind: nothing tells you. The only defence is knowing the right answer for a few inputs,
+and checking.
 :::
 
 :::step{type=example title="Worked example: make the invisible visible"}
@@ -119,9 +159,13 @@ i = 1 weight = 12
 i = 2 weight = 7
 ```
 
-Each line is one lap, and the laps show the answer: position 0, the 4 kg parcel, is never visited. Label your values
-(`"i =", i`), or a screen full of bare numbers becomes a puzzle of its own. (Add `import "fmt"` while you debug, and
-remove both afterwards: remember, Go refuses an unused import.)
+We added exactly this line to `van.go` and ran `go run ask.go`. The two lines above came first, then the usual
+`19`, `0`, `true`. Each line is one lap, and the laps show the answer: position 0, the 4 kg parcel, is never visited.
+
+Label your values (`"i =", i`), or a screen full of bare numbers becomes a puzzle of its own.
+
+`van.go` has no imports yet, so add `import "fmt"` under `package van` while you debug. Remove both afterwards:
+when we removed the print and kept the import, Go stopped with `"fmt" imported and not used` (chapter 1's rule).
 
 For structs (chapter 10), `fmt.Printf("%+v\n", parcel)` prints every field with its name.
 :::
@@ -138,17 +182,21 @@ For structs (chapter 10), `fmt.Printf("%+v\n", parcel)` prints every field with 
 :::
 :::
 
-:::step{type=task task=fix_total_weight title="Your turn: the total that forgets a parcel"}
+:::step{type=task task=fix_total_weight title="Your turn: the total that forgets a parcel" file="06-finding-bugs/van.go" line="4-12"}
 Fix `TotalWeight` in `van.go`, so that `TotalWeight([]int{4, 12, 7})` gives `23`.
 
 1. Prove it first with a labelled print inside the loop, and run `go run ask.go`. Which positions are visited?
 2. Find what decides where the loop starts, and fix it.
 3. Remove your print (and the `fmt` import), and run it again: `23`.
 
-An empty van must still give `0`. Then press **Check**.
+An empty van must still give `0`. Then press **Check**. The check also tries `[]int{4}`, `[]int{}` and `[]int{30, 40}`.
+
+The usual slip, tried on this lab's machine: fixing the start and also changing `<` to `<=`. Then the loop visits
+position 3 of a three-parcel slice, and `go run ask.go` panics with `index out of range [3] with length 3`. The
+trace's first line names `TotalWeight` in `van.go:9`. Positions run from 0 to `len - 1`, so `<` was right.
 :::
 
-:::step{type=task task=fix_can_load title="Your turn: a full van takes no more"}
+:::step{type=task task=fix_can_load title="Your turn: a full van takes no more" file="06-finding-bugs/van.go" line="14-19"}
 Fix `CanLoad` in `van.go`. A van may take another parcel while it holds **fewer** parcels than its limit; at the limit,
 no more:
 
@@ -160,7 +208,12 @@ no more:
 2. What is `room` exactly at the limit? Is that enough room for another parcel?
 3. Fix the comparison, remove your debugging line, and run `go run ask.go`.
 
-Then press **Check**.
+The third line of `ask.go`'s output should now be `false`. Then press **Check**. The check also tries `CanLoad(0, 5)`
+(empty van, room for 5: `true`) and `CanLoad(12, 10)` (an overloaded van: `false`).
+
+`room` is the number of free places: at the limit it is `10 - 10 = 0`. Zero free places means no room, so the
+answer must be "more than zero", not "zero or more". Any correct way to say that passes, for example `room > 0` or
+`count < limit`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -200,17 +253,24 @@ Length 0 means nothing is in there, so even item 0 does not exist.
 :::
 
 :::step{type=deep-dive title="Go deeper: Delve, go vet and recover"}
-**Delve.** `dlv debug` is Go's real debugger: pause on any line and look at every variable. VS Code's Go extension uses
-it when you click next to a line number.
+**Delve.** A **debugger** is a tool that pauses a running program on a line you choose, so you can look at every
+variable at that moment. Go's is called Delve (`dlv debug`); it is a separate download, not part of Go, and this lab's
+machine does not have it, so in this course you debug with prints. Editors with the Go extension use Delve when you
+click next to a line number.
 
 **go vet.** `go vet ./...` finds suspicious code that compiles but is probably wrong, like a `Printf` with the wrong
-number of values. LabBox's checks run it before your tests.
+number of values. LabBox's checks run it before they test your code, which is why a chapter that does not compile
+gets the message "does not compile" from Check.
 
 **recover.** A deferred function can call `recover()` to catch a panic and carry on. Servers use it so one bad
 request cannot crash the whole server. Most code should simply avoid panicking.
 
-**Off-by-one.** Starting at 1 instead of 0, or `>=` instead of `>`: the same two mistakes, in every language, every
-day. You have now fixed both.
+**Off-by-one.** Starting at 1 instead of 0, or `>=` instead of `>`: programmers call these **off-by-one** bugs, and
+they happen in every language, every day. You have now fixed both kinds.
+
+**What a quiet bug costs.** A wrong total in a parcel tracker means vans sent out overloaded or half empty, and nobody
+notices until a driver complains. That is why real teams write the small questions in `ask.go` down as automatic
+**tests** that run on every change: chapter 17 does exactly that.
 :::
 
 :::step{type=recap title="What you can do now"}
