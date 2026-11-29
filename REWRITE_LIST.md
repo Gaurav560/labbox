@@ -31,7 +31,7 @@ old ones. Left: the seven short labs (12 chapters), which need a syllabus and th
 | 16 | python-collections | Python collections (short) | 2 | not started | |
 | 17 | java-collections | Java collections (short) | 2 | not started | |
 | 18 | javascript-inside-out | JavaScript inside out (short) | 2 | not started | |
-| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (12 of 20) | 29 Nov |
+| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (13 of 20) | 29 Nov |
 | 20 | rate-limiter | System design: a rate limiter (short) | 2 | not started | |
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
 | 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | done (21 of 21) | 29 Nov |
@@ -44,6 +44,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Postgres on call ch 13 written: a real deadlock between two settle() calls (1207/3388, opposite directions) read from the server log with pg_read_file, the fix (lock both rows ORDER BY meter_id FOR UPDATE) captured turning it into a 501 ms queue; the check now calls settle with literal values so its own log lines are readable
 - 29 Nov: Postgres on call ch 12 written (keeps 02-checkout-frozen, kill_blocker, idle_timeout): a real lock queue (forgotten analysis idle in transaction, migration waiting for ACCESS EXCLUSIVE, three recharges behind it) captured with pg_blocking_pids and pg_locks; cancel does nothing to it, terminate frees all; idle timeout killing a session captured; found: my first check hung in the same queue (it read wallets), now every query there has a lock timeout; slip tried: terminating the victims
 - 29 Nov: Postgres on call ch 11 written: snapshots at read committed vs repeatable read captured, a lost update between two credits (one ₹500 lost), REPEATABLE READ's 40001, FOR UPDATE making the second wait (425 ms), write skew on emergency credits under read committed and repeatable read, SERIALIZABLE cancelling one; found: the refused request needed three attempts (its first retry began before the other committed)
 - 29 Nov: Postgres on call ch 10 written (keeps 01-all-or-nothing, no_negative, atomic_transfer): UPDATE 0 losing a balance captured, autocommit, aborted transactions and savepoints, CHECK refused while a row breaks it; found: transfers' foreign key hid the missing FOUND checks, so the setup adds meter 50001 without a wallet and the check transfers to it; slips tried: no FOUND (₹5 vanished)

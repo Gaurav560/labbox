@@ -2,6 +2,7 @@
 
 ## 29 November: Postgres on call (new full course, Gridpay)
 
+- Chapter 13, the deadlock at month end: how a deadlock forms and how Postgres breaks it, a real deadlock report read from the server log, and a consistent lock order that turns the cycle into a queue; new diagram pg-deadlock.
 - Chapter 12, recharges are frozen (chapter and task ids kept from the first version): lock modes and the lock queue, a blocking chain followed to its idle-in-transaction root and ended, and the timeouts that prevent the next freeze; new diagram pg-lock-queue.
 - Chapter 11, two recharges at once: snapshots and isolation levels, a lost update caught and fixed with FOR UPDATE, write skew that only SERIALIZABLE stops, and retrying serialization failures (more than once, as the captured run shows); new diagram pg-lost-update.
 - Chapter 10, money that vanishes (Part 3 begins; chapter and task ids kept from the first version): autocommit and UPDATE 0, transactions, aborted transactions and savepoints, a CHECK constraint after repairing the data, and a transfer function that is all or nothing with FOUND checks (a meter with no wallet yet proves why); photo of Jim Gray.
