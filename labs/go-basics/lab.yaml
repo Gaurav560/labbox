@@ -460,7 +460,7 @@ chapters:
     hints:
     - os.Open gives a file and an error; return the error (wrapped) when the file is missing.
     - csv.NewReader reads rows; set FieldsPerRecord to -1 so short rows do not stop the reading.
-    - Skip the header and any row whose amount strconv.ParseFloat cannot read; add the rest per category.
+    - Skip the header, rows with an empty category and any row whose amount strconv.ParseFloat cannot read; add the rest per category.
     examples:
     - call: "ReadTotals(\"expenses.csv\")"
       gives: "map[...rent:18000 shopping:4095...]"
@@ -473,10 +473,10 @@ chapters:
     - For a missing file, print the message to os.Stderr, then end the program with exit code 1 (the os package has a function for it).
     - 'Sort the categories by total, biggest first, and print category: amount with %.2f.'
     examples:
-    - call: "go run ./cmd/summary -top 2 expenses.csv"
+    - call: "go run ./summary -top 2 expenses.csv"
       gives: "rent: 18000.00 / shopping: 4095.00"
       note: "two lines"
-    - call: "go run ./cmd/summary missing.csv"
+    - call: "go run ./summary missing.csv"
       gives: "File not found: missing.csv"
       note: "stderr, exit 1"
 - id: 13-goroutines
