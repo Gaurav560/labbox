@@ -5,6 +5,10 @@ fn labbox_checks() {
     task("fast_parse", || {
         let line = String::from("T07,2026-11-24 10:10,12.4,2100");
         let got = turbine_and_power(&line);
+        if got.is_none() {
+            return Err(fail("A good line gave None. Is the second split rsplit_once, from the right? split_once twice leaves \
+                \"12.4,2100\" as the power, which is not a number."));
+        }
         if got != Some(("T07", 2100.0)) {
             return Err(differs("The first field and the last field as a number.", Some(("T07", 2100.0)), got));
         }
