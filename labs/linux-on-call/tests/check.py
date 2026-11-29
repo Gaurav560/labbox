@@ -173,7 +173,7 @@ def tidy_folder():
         return report("tidy_folder", False, "The .tmp files are still there. rm *.tmp removes them all at once.", "no .tmp files", tmps)
     if not (d / "notes.txt").is_file():
         return report("tidy_folder", False, "notes.txt is gone: it should stay where it was. Reset brings it back.")
-    report("tidy_folder", True, "Tidy: invoices, photos, notes.txt, and no junk. Three commands with * did twelve files.")
+    report("tidy_folder", True, "Tidy: invoices, photos, notes.txt, and no junk. A few commands with * handled thirteen files.")
 
 
 def tree_of(root):
@@ -190,6 +190,9 @@ def backup_copy():
     if "targets" in {p.name for p in dst.iterdir()} and not b.keys() & a.keys():
         return report("backup_copy", False, "The copy went inside targets-backup as targets-backup/targets. Remove targets-backup and copy again "
                       "while targets-backup does not exist yet.")
+    if a != b and (dst / "targets").is_dir() and set(a) <= set(b):
+        return report("backup_copy", False, "targets-backup holds the copy and, inside it, a second copy called targets: cp -r ran twice. "
+                      "Remove the extra one (rm -r targets-backup/targets), or remove targets-backup and copy once.")
     if a != b:
         missing = sorted(set(a) - set(b))
         hint = " Folders inside folders need cp -r." if any("/" in m for m in missing) else ""

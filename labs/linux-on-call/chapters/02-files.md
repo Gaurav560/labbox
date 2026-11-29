@@ -74,7 +74,8 @@ $ ls downloads
  invoice-2026-11-07.pdf   notes.txt                sky-4.jpg
 ```
 
-Fourteen files. Notice `'star chart.pdf'`: `ls` puts quotes around a name that contains a space, to show you where the
+Fourteen files: six `.pdf`, four `.jpg`, three `.tmp` and `notes.txt`. (In a terminal, `ls` lays them out in columns
+and puts a space before names that line up with quoted ones; the order is alphabetical.) Notice `'star chart.pdf'`: `ls` puts quotes around a name that contains a space, to show you where the
 name starts and ends. Spaces in names are allowed, but every command needs to be told that the space is part of the
 name, or it sees two names:
 
@@ -145,6 +146,14 @@ In `/workspace/02-files/downloads`:
 
 Three or four commands are enough; you do not need to type a single full file name. Check with `ls downloads` and
 `ls downloads/*`. Press **Check**.
+
+Your steps, in words: `cd` into `downloads`; one `mkdir` with both folder names; one `mv` with the pattern for every
+name ending in `.pdf` and the folder last; the same for `.jpg`; one `rm` with the `.tmp` pattern (preview it with
+`echo` first). `star chart.pdf` needs no quotes here, because the glob hands it over in one piece.
+
+The usual slip, tried in this lab: moving before making the folder. `mv *.pdf invoices` with no `invoices` folder
+answered `mv: target 'invoices': No such file or directory` and moved nothing. (With a single file, it would instead
+have **renamed** that file to `invoices`, which is worse, because there is no error.) Make the folders first.
 :::
 
 :::step{type=example title="Worked example: copying a folder the right way"}
@@ -196,6 +205,12 @@ In `/workspace/02-files`, make an exact copy of the `targets` folder, with every
 `targets-backup`. The original `targets` must stay where it is.
 
 `tree targets-backup` should look exactly like `tree targets`. Press **Check**.
+
+`diff -r targets targets-backup` is the strict test: we ran it on a correct copy and it printed nothing at all.
+
+The usual slip, tried in this lab: running the copy command twice. The second time, `targets-backup` already
+exists, so the copy goes inside it as `targets-backup/targets`, exactly as the worked example showed. Check spots it
+and tells you which extra folder to remove.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
