@@ -50,13 +50,17 @@ help: ensure that all possible cases are being handled by adding a match arm wit
  8 ~         Status::Fault(_) => todo!(),
 ```
 
-(Shortened with "...".) Add a variant to `Status` next year, and every `match` in the program that forgot it stops
+(Shortened with "...": the part left out points at the `Fault(u16)` line in the enum, labelled `not covered`. Re-run
+tonight on Rust 1.100.) Add a variant to `Status` next year, and every `match` in the program that forgot it stops
 compiling, with the exact line. That is a large part of why Rust code stays correct as it grows.
 :::
 
 :::step{type=task task=describe_status title="Your turn: a status in words" file="11-match/src/lib.rs" line="21-33"}
 Replace `_ => todo!()` in `describe` with the four arms from the TODO, in that order: full power (with the guard),
 generating, urgent fault (`code @ 500..=599`), other fault.
+
+Each arm ends with a comma. Why `*kw` in the guard? `status` is a `&Status` (borrowed), so `kw` inside it is a
+`&f64`, a reference; the `*` reaches the number (chapter 7). The check tries the edges: 2,500 kW, faults 599 and 600.
 
 Press **Check**.
 :::
@@ -115,7 +119,10 @@ then `Some(Reading { turbine: turbine.to_string(), time: time.to_string(), wind_
 cd /workspace/11-match && cargo run --bin ch11-match
 ```
 
-Press **Check**.
+Press **Check**. The check feeds it five broken lines, among them an empty line and one with five fields.
+
+The usual slip: `.parse::<f64>().unwrap()` instead of `let else`. Good lines still work, but the first broken one
+stops the whole program with a panic, which is exactly what this chapter removes.
 :::
 
 :::step{type=try title="Six lines, three broken"}
@@ -155,7 +162,9 @@ In `describe`, the plain `Status::Generating { kw }` arm is moved above the guar
 - [x] "generating 2500 kW": arms are tried in order, and the first one that fits wins
 - [ ] It does not compile
 :::explain
-The compiler warns that the guarded arm can never be reached; it is still valid code.
+We tried it. The compiler printed `warning: unreachable pattern`, pointing at the guarded arm with "no value can reach
+this", and the program printed `Generating { kw: 2500.0 } -> generating 2500 kW`. A warning, not an error: it is still
+valid code, so read your warnings.
 :::
 :::
 
