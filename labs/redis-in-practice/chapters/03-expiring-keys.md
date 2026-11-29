@@ -25,7 +25,8 @@ on its own. You give it one when you store the key, with the `EX` option of `SET
 OK
 ```
 
-Read it as: store `7310` under `otp:9999900000`, and **expire** it in 120 seconds. Until then the key behaves like
+Read it as: store `7310` under `otp:9999900000`, and **expire** it in 120 seconds. (OTP means one-time password,
+the code sent by text message; the key names the phone number it was sent to, so each phone has its own code.) Until then the key behaves like
 any other key; `GET` reads it normally. Afterwards, it is simply gone, as if someone had run `DEL`.
 
 Like the sand in an hourglass, a time to live only runs one way, and when it is out, the key is gone. Nobody has to come back and turn anything over.
@@ -137,7 +138,19 @@ A customer with the phone number 9876543210 asked for a login code, and Basket s
 Store the code under `otp:9876543210` so that it **expires in 5 minutes**, in a single command. Then check its
 TTL: it should be counting down from 300.
 
+Your steps, in words: one `SET` with the key, the code, and the `EX` option with the number of **seconds** in five
+minutes (5 times 60).
+
 If you take a long time and it expires before you press **Check**, just store it again.
+
+The usual slips:
+
+- `EX 5`, thinking in minutes: the code is gone five seconds later, and Check finds no key. `EX` always counts
+  seconds.
+- `PX 300`: `PX` counts **milliseconds**, so that is under a third of a second.
+- A plain `SET` and then `EXPIRE` also ends with a 300 second timer, and Check accepts it. But for a moment the code
+  existed with no timer at all, and if the program stopped between the two commands, it would live forever. One
+  command closes that gap.
 :::
 
 :::step{type=concept title="Timers on keys that already exist"}
@@ -187,8 +200,14 @@ Asha signed in at the Kothrud store, and her session was stored under `session:7
 
 That `-1` is a bug: the session never expires, so Asha stays signed in forever, even on a shared phone.
 
+(The backslashes are how `redis-cli` shows the double quotes stored **inside** the value: the session is a small piece
+of JSON text.)
+
 Give the session a lifetime of **30 minutes**, without changing its value (do not `SET` it again). Check the TTL,
 then press **Check**.
+
+The usual slip, tried in this lab: `EXPIRE session:7f3a 30`, thinking in minutes. The session would end in 30
+**seconds**, and Check says it should live for 30 minutes, with `30 seconds` as what it found.
 :::
 
 :::step{type=task task=keep_forever title="Your turn: rescue the promo"}
@@ -204,6 +223,9 @@ with a one hour timer:
 
 Make `promo:diwali` permanent, keeping its value. `TTL promo:diwali` should answer `-1` afterwards. Press
 **Check**.
+
+(Here, unusually, the "plain `SET` wipes the timer" bug from earlier would also work, if you typed the value exactly.
+`PERSIST` is the clear way: it says what you mean, and it cannot change the value by a typing mistake.)
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -240,8 +262,9 @@ uses two simple tricks together.
 Redis deletes the key right there and acts as if it was never there. That is why `GET code` answered `(nil)`
 exactly on time.
 
-**Active expiry.** Keys that nobody touches would otherwise stay in memory forever. So about ten times a second,
-Redis picks a small random sample of keys that have a TTL and deletes the expired ones. If many in the sample
+**Active expiry.** Keys that nobody touches would otherwise stay in memory forever. So about ten times a second
+(the setting `hz`, which is `10` in this lab's Redis: `CONFIG GET hz`), Redis picks a small random sample of keys that
+have a TTL and deletes the expired ones. If many in the sample
 were expired, it samples again straight away. This keeps memory clean without ever doing one big, slow sweep
 (remember: one command at a time, so no long pauses).
 
@@ -254,6 +277,7 @@ db0:keys=5,expires=2,avg_ttl=1818813,subexpiry=0
 ```
 
 Five keys, two of them with a timer, and an average time left of about 1.8 million milliseconds (half an hour).
+(`subexpiry` counts hashes whose separate fields have timers, a Redis 7.4 feature this course does not use.)
 A cache whose keys mostly have no timer is a memory leak waiting to happen.
 
 **Expiry and replicas.** Replicas (chapter 16) never expire keys on their own; they wait for the main Redis to
