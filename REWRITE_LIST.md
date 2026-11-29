@@ -25,7 +25,7 @@ Status: **14 of 23 labs done** (299 of 339 chapters; FastAPI grew from 1 chapter
 | 12 | redis-in-practice | Redis in practice | 17 | done (17 of 17) | 29 Nov |
 | 13 | linux-on-call | Linux on call | 15 | done (15 of 15) | 29 Nov |
 | 14 | sql-from-zero | SQL from zero | 14 | done (14 of 14) | 29 Nov |
-| 15 | git-without-fear | Git without fear | 14 | in progress (12 of 14) | 29 Nov |
+| 15 | git-without-fear | Git without fear | 14 | in progress (13 of 14) | 29 Nov |
 | 16 | python-collections | Python collections (short) | 2 | not started | |
 | 17 | java-collections | Java collections (short) | 2 | not started | |
 | 18 | javascript-inside-out | JavaScript inside out (short) | 2 | not started | |
@@ -42,6 +42,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Git ch 13 rewritten: ignores and tags re-run; tagging after the .gitignore commit (wrong commit), lightweight tags and add . first tried; check messages say how to recover
 - 29 Nov: Git ch 12 rewritten: the object walk and the sha1sum proof re-run; the commit-hash and expression slips tried
 - 29 Nov: Git ch 11 rewritten: a squash with reset --soft main before the rebase deleted main's tips.md and still passed both tasks; checks now refuse a branch that undoes main's work, and the lesson warns
 - 29 Nov: Git ch 10 rewritten: the whole review cycle re-run; the task promised a joined graph but a plain merge fast-forwards: explained; check now says when main was merged but not pushed

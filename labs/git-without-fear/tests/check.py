@@ -508,11 +508,14 @@ def tag_release():
         return report("tag_release", False, "There is no tag called v1.0.")
     _, kind = git(r, "cat-file", "-t", "v1.0")
     if kind.strip() != "tag":
-        return report("tag_release", False, "v1.0 is a lightweight tag. A release tag should be annotated (-a, with a message).", "annotated", "lightweight")
+        return report("tag_release", False, "v1.0 is a lightweight tag. A release tag should be annotated (-a, with a message). "
+                      "Delete it with git tag -d v1.0 and tag again.", "annotated", "lightweight")
     want = by_message(r, "Ready for the first release")
     _, got = git(r, "rev-parse", "v1.0^{commit}")
     if got.strip() != want:
-        return report("tag_release", False, "v1.0 points at the wrong commit.", "Ready for the first release", "another commit")
+        return report("tag_release", False, "v1.0 points at the wrong commit. Without a hash, git tag marks the commit you are "
+                      "on (after the .gitignore task, that is your .gitignore commit). Delete it with git tag -d v1.0, then tag "
+                      "the hash of \"Ready for the first release\".", "Ready for the first release", "another commit")
     report("tag_release", True, "v1.0 is tagged, annotated, on exactly the commit that was released.")
 
 

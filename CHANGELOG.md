@@ -2,6 +2,7 @@
 
 ## 29 November: Git without fear rewritten (easy, detailed, checked)
 
+- Chapter 13 (good habits): .gitignore, check-ignore and both tag kinds re-run; steps in words; a tag made without a hash after the .gitignore task (it marks the wrong commit), a lightweight tag and git add . before the .gitignore tried; the check's tag messages now say how to delete and re-tag.
 - Chapter 12 (inside git): the blob hash computed both ways and matching (6f8a202...), the chapter's real repository walked from commit to blob, steps in words (the parent line this repository has explained), the commit-hash and written-expression slips tried.
 - Chapter 11 (rebase): a real check fix: squashing with `git reset --soft main` before rebasing makes one commit that deletes main's tips.md and reverts its README change, and both tasks passed; both checks now require the branch to change only trails.md, with a message that explains why. The real interactive todo list and squash message re-run; steps in words for both ways; the order rule taught.
 - Chapter 10 (a pull request): branch, first push (and the no-upstream refusal), diff, fix and merge re-run; corrected the task's promise of two commits "joined into main": a plain merge here is a fast-forward, a straight line (--no-ff explained, both accepted); the check now tells a learner who merged locally to push main.
