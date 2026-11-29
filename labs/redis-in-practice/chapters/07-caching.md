@@ -49,8 +49,9 @@ The same answer, the same 1.5 second wait, three times. Now count the bill:
 redis-cli GET catalogue:calls
 ```
 
-Every request was a paid call. Ten customers opening the rice page means ten calls, fifteen seconds of waiting and
-Rs 1. A million means Rs 100,000 (chapter 1's table).
+It answered `3` in this lab: every request was a paid call. (The counter keeps growing across runs, so on your
+machine it may be higher; what matters is that it went up by one per request.) Ten customers opening the rice page
+means ten calls, fifteen seconds of waiting and Rs 1. A million means Rs 100,000 (chapter 1's table).
 :::
 
 :::step{type=concept title="Cache-aside: look in Redis first"}
@@ -144,7 +145,17 @@ Make `price()` in `07-caching/app.py` use cache-aside, following the worked exam
    `price:<item>` with a lifetime of **60 seconds**, and return it.
 
 Run the three-curl loop again: the first request should take 1.5 s, the next two a millisecond or so. Press
-**Check**: it empties the cache, times a cold and a warm request, and looks at the lifetime you set.
+**Check**: it empties the cache, times a cold and a warm request, and looks at the lifetime you set. Ours answered
+`First call 1.52 s, second 1 ms: about 1,100 times faster.`
+
+In redis-py, the lifetime is the keyword `ex`: `r.set(key, value, ex=60)` is `SET key value EX 60`.
+
+The usual slips, each one tried in this lab:
+
+- Storing without `ex=60`: everything is fast, but `TTL price:atta` answers `-1`, and Check says the price must
+  expire within 60 seconds. A price cached for ever never shows a change that bypasses your code.
+- Returning the cached text as it is: a hit answers `"price": "60"` in quotes, while a miss answers `60`. Check
+  compares the whole answer, so both must be an `int`.
 :::
 
 :::step{type=concept title="When the truth changes: invalidation" file="07-caching/app.py" line="33-40"}
@@ -178,8 +189,14 @@ computer science: cache invalidation and naming things." Now you know why the fi
 :::step{type=task task=price_invalidate title="Your turn: when a price changes"}
 In `set_price()`, after the catalogue is updated, make sure the next read of that item sees the new price.
 
+Your steps, in words: one line after line 38, deleting the item's cached copy (the same key name `price()` uses).
+
 Try the bread sequence above: GET, PUT 50, GET. The second GET should answer 50 (after a 1.5 second miss), and the
 GET after that should be fast again. Press **Check**.
+
+A tempting shortcut, tried in this lab: writing the new price straight into the cache, `r.set(f"price:{item}",
+body.price)`. Check passes, because the next read does show 50. But `TTL price:dal` then answered `-1`: the plain
+`SET` removed the lifetime (chapter 3), so that copy now lives for ever. Deleting is simpler and keeps the safety net.
 :::
 
 :::step{type=try title="Measure what you built"}
@@ -191,8 +208,9 @@ With both tasks done, run the measurement once more on your own app. In this lab
 {"item":"rice","price":60}  0.000678 s
 ```
 
-Under one millisecond, from 1.5 seconds: about **two thousand times faster** for every request after the first,
-and the catalogue was asked **once** instead of three times (`GET catalogue:calls`). Then change a price and watch:
+Under one millisecond, from 1.5 seconds: about **two thousand times faster** for every request after the first
+(tonight's run gave 1.526 s, then 0.0007 s and 0.0011 s), and the catalogue was asked **once** instead of three times:
+`GET catalogue:calls` went up by one, from 3 to 4. Then change a price and watch:
 
 ```text
 $ curl -X PUT localhost:8000/price/rice -H "content-type: application/json" -d '{"price": 62}'
@@ -247,7 +265,8 @@ fast, but a crash can lose writes the database never saw. Used for counters and 
 **Read-through.** The cache library itself calls the slow system on a miss; your code only ever talks to the
 cache. Cache-aside is the same idea, written in your own code, which is why it is the most common.
 
-**Negative caching.** `GET /price/caviar` misses, asks the catalogue for 1.5 seconds, and gets "no such item".
+**Negative caching.** `GET /price/caviar` misses, asks the catalogue for 1.5 seconds (we timed it: 1.50 s, then the
+404), and gets "no such item".
 Nothing is cached, so the next request for caviar pays again. An attacker who sends random item names can make
 every request slow. Teams cache the "not found" too, for a short time (`SET price:caviar none EX 30`).
 
