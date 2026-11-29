@@ -126,7 +126,11 @@ Here is what happened when this lab's Redis was then restarted, after a cart was
 (empty array)
 ```
 
-Everything gone. Notice one more thing that happened after the restart:
+Everything gone. (We ran this again tonight on a copy of the lab's Redis, with the same start-up options: `DBSIZE`
+was `2` before the restart and `0` after, and `HGETALL cart:42` was empty. Strictly, what is lost is everything
+written **after** persistence was switched off; on that Redis the database had just been emptied, so that was all of
+it. On your lab's Redis, keys from earlier chapters, written while the append-only file was still on, would come
+back after a restart.) Notice one more thing that happened after the restart:
 
 ```text
 > CONFIG GET appendonly
@@ -148,7 +152,14 @@ Turn the append-only file back on, flushed to disk **once a second**:
 1. Switch on `appendonly`.
 2. Set `appendfsync` to the setting that pushes the log to disk every second.
 
+Your steps, in words: two `CONFIG SET` commands, one for `appendonly` (to `yes`) and one for `appendfsync`, using
+the name from the table's middle row.
+
 Check both with `CONFIG GET`, then press **Check**.
+
+The usual slip, tried against the check: choosing `always` because it sounds safest. Check answers that `always` waits
+for the disk on every write: the safest setting, but every write then costs a disk flush. The task asks for
+the usual balance, about one second.
 :::
 
 :::step{type=concept title="Snapshots without stopping: BGSAVE"}
@@ -180,13 +191,16 @@ Here is the price of the fork, from `INFO persistence` after that save:
 rdb_last_cow_size:512000
 ```
 
-**COW** is copy-on-write: when the parent changes a page of memory while the child is still writing, the operating
+(Tonight's run: 565,248 bytes. It depends on how much was written during the save.) **COW** is copy-on-write: when the parent changes a page of memory while the child is still writing, the operating
 system must copy that page first, so both can see their own version. Here only 512,000 bytes (half a megabyte)
 had to be copied. On a big, busy Redis this can be gigabytes, which is why chapter 14 said to leave memory
 headroom.
 
-After this lab's Redis was restarted with persistence on, the cart was still there, and its disk held both files:
-`dump.rdb` and the `appendonlydir` folder. The end of the append-only file shows exactly what it logs, the
+After this lab's Redis was restarted with persistence on, the cart was still there (we repeated it tonight:
+`HGETALL cart:42` gave rice 2, dal 1 after the restart), and its disk held both: `dump.rdb` and the `appendonlydir`
+folder. Since Redis 7, that folder holds three files: a **base** file (a snapshot of everything up to the last
+compaction), an **incr** file (the commands logged since), and a small **manifest** that says which files belong
+together. The end of the append-only file shows exactly what it logs, the
 command itself:
 
 ```text
@@ -197,14 +211,18 @@ $4
 rice
 ```
 
-That is the command in Redis's own wire format (each `$7` says "the next word has 7 bytes"). Replaying the file
-means running these commands again, in order.
+That is the command in Redis's own wire format (each `$7` says "the next word has 7 bytes"; we read the end of the
+incr file tonight, and after `rice` it went on with `$1`, `2`, `$3`, `dal`, `$1`, `1`). Replaying the file means
+running these commands again, in order.
 :::
 
 :::step{type=task task=fresh_snapshot title="Your turn: a snapshot, now"}
 Persistence was off, so the newest snapshot on disk is old, and everything since is unprotected. Take a fresh
 snapshot **without blocking** Redis, and confirm it finished: `LASTSAVE` should show a time from a moment ago, and
 `INFO persistence` should say `rdb_last_bgsave_status:ok`. Press **Check**.
+
+If `BGSAVE` answers with an error saying a background save or a rewrite of the log is already in progress, wait a few
+seconds and try again (or use `BGSAVE SCHEDULE`, which starts the snapshot as soon as it can).
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

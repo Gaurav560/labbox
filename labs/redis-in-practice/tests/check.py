@@ -368,8 +368,8 @@ def aof_on():
     if cfg.get("appendonly") != "yes":
         return report("aof_on", False, "The append-only file is off: a restart loses everything since the last snapshot.", "appendonly yes", cfg.get("appendonly"))
     if cfg.get("appendfsync") != "everysec":
-        hint = "always waits for the disk on every write" if cfg.get("appendfsync") == "always" else "leaves flushing to the operating system"
-        return report("aof_on", False, f"appendfsync {cfg.get('appendfsync')} {hint}.", "everysec", cfg.get("appendfsync"))
+        hint = "waits for the disk on every write" if cfg.get("appendfsync") == "always" else "leaves flushing to the operating system"
+        return report("aof_on", False, f"appendfsync is {cfg.get('appendfsync')}, which {hint}.", "everysec", cfg.get("appendfsync"))
     report("aof_on", True, "Every write is logged, and at most one second of writes can be lost.")
 
 
