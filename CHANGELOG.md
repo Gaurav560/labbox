@@ -2,6 +2,7 @@
 
 ## 29 November: Rust from zero rewritten (easy, detailed, checked)
 
+- Chapter 14: the program run three more times (three more HashMap orders, the same totals); a confusing sentence fixed (4 of the 40 turbines reported, so 36 are silent); let else with continue and the starter's let _ explained; steps in words and the check's cases; the insert-instead-of-entry slip explained (each turbine would keep only its last reading); history checked (Luhn 1953, hash flooding 2011).
 - Chapter 13: the program's output (28 bytes, room for 44) and the Ord error for sorting f64 re-run; NaN from 0.0 / 0.0 confirmed; steps in words for both tasks, with why total starts again for every window and the empty-window case; the leading-comma slip explained; the capacity number marked as the standard library's own choice; history checked (STL 1994, ArrayList 1998).
 - Chapter 12: the starter's own E0603 and the summary output re-run (exact); the check's inputs described; the use-without-pub slip tried (a warning inside the crate, E0603 from outside); history checked (Parnas 1972, Modula-2 1978).
 - Chapter 11: the program's output and E0004 re-run on Rust 1.100 (the shortened part described); the Guess first tried (warning: unreachable pattern, and the output it gives); why the guard needs *kw explained; the check's edge cases quoted (2,500 kW, faults 599 and 600, an empty line, five fields); the unwrap slip explained; history checked (ML 1973, Hope 1980, Python 3.10 in 2021, Java 21 in 2023).

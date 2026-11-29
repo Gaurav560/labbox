@@ -37,6 +37,14 @@ reaches the number; add to it. One line, one lookup, for the first reading and e
 In the loop of `energy_by_turbine`, replace `let _ = (turbine, kw);` with
 `*energy.entry(turbine.to_string()).or_insert(0.0) += kw * 10.0 / 60.0;`.
 
+The two lines above it are chapter 11's `let else`, with `continue` instead of `return`: a broken line skips to the
+next line of the loop. `let _ = (turbine, kw);` is only there so the starter compiles without "unused variable"
+warnings; it does nothing.
+
+The usual slip: `energy.insert(turbine.to_string(), kw * 10.0 / 60.0);`. `insert` **replaces** the value, so each
+turbine keeps only its last reading: T07 would show 373 kWh instead of 713 in the check's example. `entry` adds to
+what is there.
+
 Press **Check**.
 :::
 
@@ -94,7 +102,12 @@ onto a `Vec`; sort it and return it.
 cd /workspace/14-hashmap && cargo run
 ```
 
-Press **Check**.
+Press **Check**. It gives four turbines with T03 reported twice, and expects `["T02", "T04"]`; and a farm where every
+turbine reported, which gives an empty list.
+
+Your steps, in words: an empty `Vec`; a loop over `farm`; an `if` with `!heard.contains(id)` that pushes
+`id.to_string()`; then `sort()` and return it. (`farm` is already in order here, but sorting makes the promise in
+the comment true for any farm.)
 :::
 
 :::step{type=try title="The same program, two different orders"}
@@ -119,13 +132,13 @@ HashMap, in its own order:
 ...
 ```
 
-(The second run's last lines were the same, and are shortened with "...".) The totals are identical; the **order** is
-not. A `HashMap` keeps no order, and Rust's picks a new random hash key each run, on purpose. Never rely on a
+(The second run's last lines were the same, and are shortened with "...". We ran it three more times tonight and got
+three more orders.) The totals are identical; the **order** is not. A `HashMap` keeps no order, and Rust's picks a new random hash key each run, on purpose. Never rely on a
 `HashMap`'s order: when people will read it, collect it into a `BTreeMap` (sorted by key), as the next line did.
 
 T12 and T19 made the same energy, 50.8 kWh, in different ways: T12 sent two weak readings (140 and 165 kW), T19 one
-reading of 305. `energy.get("T40")` gave `None`: T40 never reported. And the silent list says only 4 of 40 turbines are
-in this small sample; on a real day, any turbine on that list is a phone call.
+reading of 305. `energy.get("T40")` gave `None`: T40 never reported. And in this small sample only 4 of the 40 turbines
+reported, so 36 are on the silent list; on a real day, any turbine on that list is a phone call.
 :::
 
 :::step{type=predict title="Guess first"}
