@@ -21,7 +21,7 @@ rewritten without new notes images, at the owner's request: their 35 notes pages
 | 8 | java-basics | Java from zero | 18 | done (18 of 18) | 28 Nov |
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
-| 11 | rust-basics | Rust from zero | 28 | in progress (8 of 28) | 29 Nov |
+| 11 | rust-basics | Rust from zero | 28 | in progress (9 of 28) | 29 Nov |
 | 12 | redis-in-practice | Redis in practice | 17 | done (17 of 17) | 29 Nov |
 | 13 | linux-on-call | Linux on call | 15 | done (15 of 15) | 29 Nov |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
@@ -42,6 +42,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Rust ch 9 FINDING: 'which is why the method checks expected > 0.0 first' was wrong (0 kW is never below 80% of 0; the guard-less method passed the check); corrected with the real reason (negative idle readings). Wind-power cube wording made exact, Betz limit added; output re-run; slips tried (no trim panics).
 - 29 Nov: Rust ch 8 done: output and the char-boundary panic re-run; the demo marked as the lesson's own; 'the first bug with a logo' softened; slips tried (len() - 6 overflows with 3 readings).
 - 29 Nov: Rust ch 7 done: output, E0502 and E0106 re-run; the non-lexical-lifetimes example corrected (the old one was a copy, not a borrow) and tried; slips tried (no as f64; no stars); the early return and NaN explained.
 - 29 Nov: Rust ch 6 done: malloc/free date made exact (C 1972; malloc and free by the late 1970s); output, E0382 and the starter's own error re-run; mut on the parameter tried without (E0596).
