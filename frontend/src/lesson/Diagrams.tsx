@@ -5339,6 +5339,23 @@ function FastapiSse() {
   );
 }
 
+function ExMiddleware() {
+  return (
+    <SketchSteps
+      title="One request through the middleware chain"
+      intro="Press Play to follow POST /hives through Hivelog's middleware, in the order app.use added them."
+      label="a request passes the logger, then requireJson, then express.json, then the route; each middleware either answers or calls next; when the response finishes, the logger prints its line"
+      steps={[
+        { label: "1. The logger", says: "Notes the time, asks to be told when the response finishes, and calls next()." },
+        { label: "2. requireJson", says: "A POST without a JSON Content-Type is answered here with 415, and the chain stops. A JSON one calls next()." },
+        { label: "3. express.json()", says: "Reads the body text and puts the object in req.body, then calls next()." },
+        { label: "4. The route", says: "app.post(\"/hives\") checks the body, stores the hive and answers 201. Nothing after it runs." },
+        { label: "5. finish", says: "The response has been sent. The logger's listener runs: POST /hives 201 4.5ms." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5378,6 +5395,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "rag-eval": RagEval,
   "rag-service": RagService,
   "rs-cli": RsCli,
+  "ex-middleware": ExMiddleware,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,
