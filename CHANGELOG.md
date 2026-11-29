@@ -2,6 +2,7 @@
 
 ## 29 November: Linux on call rewritten (easy, detailed, checked)
 
+- Chapter 2: every command re-run on the lab machine (mkdir without -p, tree, cp without -r, rmdir on a full folder, the space-in-a-name error, the globs and echo, the cp-twice surprise, file on the practice photos, a leading dot never matched by *); steps in words for both tasks; slips tried against the live check (mv to a folder not yet made); the backup check now explains the commonest mistake (cp -r run twice puts a second copy inside) instead of a generic 'not an exact copy'; the tidy pass message said twelve files (it is thirteen).
 - Chapter 1: the worked example was wrong. It ran cat tara/dishes/dish-3/status.txt from inside tara/dishes, which fails with 'No such file or directory' (tried); it now uses the right relative path, and the mistake is taught with its real message. Also: ls -l read column by column in a table; total 4 explained; 'ls is hashed' explained; why uname shows the host's kernel (a container) explained; the Linus photo's caption checked on Commons (Perth, 2003); steps in words for both tasks; the whole-sentence slip tried against the live check.
 
 ## 29 November: Redis in practice rewritten (easy, detailed, checked)
