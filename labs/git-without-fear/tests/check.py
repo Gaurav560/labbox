@@ -298,7 +298,9 @@ def rescue_commit():
     if not exists(r, "refs/heads/rescued"):
         return report("rescue_commit", False, "There is no branch called rescued yet. Find the lost commit with git reflog.")
     if by_message(r, "Add Visapur", "rescued") is None:
-        return report("rescue_commit", False, "rescued does not contain the \"Add Visapur\" commit.", "Add Visapur", "missing")
+        return report("rescue_commit", False, "rescued does not contain the \"Add Visapur\" commit. The reflog's numbers move "
+                      "with every command (after your revert, HEAD@{1} is no longer Visapur), so use the hash on the line that "
+                      "says \"commit: Add Visapur\", and move the branch with git branch -f rescued HASH.", "Add Visapur", "missing")
     if "## Visapur" not in (show(r, "rescued", "trails.md") or ""):
         return report("rescue_commit", False, "rescued has the commit, but trails.md there has no Visapur section.")
     report("rescue_commit", True, "The \"lost\" commit is back on a branch. Almost nothing in git is ever really gone.")

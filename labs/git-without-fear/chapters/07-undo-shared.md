@@ -104,7 +104,17 @@ Undo Ravi's pushed commit **"Make Kalsubai easy"** the shared-history way:
 3. Check that Kalsubai is `- Difficulty: hard` again in `trails.md`.
 4. Push, so everyone gets the correction.
 
-Do not use `reset` or `--amend` here: the commit is already on the server. Press **Check**.
+Do not use `reset` or `--amend` here: the commit is already on the server.
+
+Step by step: `git log --oneline` shows `bd200d6 Make Kalsubai easy`. `git revert --no-edit bd200d6` answers
+`[main ...] Revert "Make Kalsubai easy"` and `1 file changed, 1 insertion(+), 1 deletion(-)`. `grep -A3 Kalsubai
+trails.md` shows `- Difficulty: hard`. Then `git push`, which answers `To ../server/trails.git` and `4c1184b..`
+followed by your new hash (`../server/trails.git` is where this chapter's server lives, next to `trails`).
+
+The usual slip: **forgetting to push.** The fix is then only on your machine, and Check says `Push it, so everyone
+gets it`.
+
+Press **Check**.
 :::
 
 :::step{type=concept title="The reflog: nothing is ever really lost"}
@@ -148,7 +158,26 @@ In this chapter's repository, find Asha's lost **"Add Visapur"** commit in the r
 `rescued` that points at it.
 
 `git log --oneline rescued -1` should show `Add Visapur`, and `git show rescued:trails.md` should include the Visapur
-section. Press **Check**.
+section.
+
+Step by step: run `git reflog`. If you did the revert first, it begins:
+
+```text
+90653b2 HEAD@{0}: revert: Revert "Make Kalsubai easy"
+4c1184b HEAD@{1}: reset: moving to HEAD~1
+4f03f4b HEAD@{2}: commit: Add Visapur
+4c1184b HEAD@{3}: commit: Add trekking tips
+```
+
+(Your revert's hash differs; the others are the same for everyone.) The line that says `commit: Add Visapur` holds
+the hash you want: `git branch rescued 4f03f4b`.
+
+The usual slip: **copying `HEAD@{1}` from the example above.** Each command you run adds a reflog line on top and
+pushes the numbers down, so here `HEAD@{1}` is the reset, which points at "Add trekking tips". Check says rescued does
+not contain Visapur. Move the branch with `git branch -f rescued 4f03f4b` (`-f` lets `git branch` move an existing
+branch). Reading the message on each line, rather than counting, avoids the slip.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
