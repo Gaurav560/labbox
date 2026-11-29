@@ -23,7 +23,7 @@ rewritten without new notes images, at the owner's request: their 35 notes pages
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
 | 12 | redis-in-practice | Redis in practice | 17 | done (17 of 17) | 29 Nov |
-| 13 | linux-on-call | Linux on call | 15 | in progress (10 of 15) | 29 Nov |
+| 13 | linux-on-call | Linux on call | 15 | in progress (11 of 15) | 29 Nov |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
 | 15 | git-without-fear | Git without fear | 14 | not started | |
 | 16 | python-collections | Python collections (short) | 2 | not started | |
@@ -42,6 +42,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Linux ch 11 done: every loop, cut, while read, function, case and nullglob demo re-run; steps in words; slips tried against the live check (only the front cut leaves .JPG; counts with the header).
 - 29 Nov: Linux ch 10 FINDING: the deploy check passed a script with only set -e, which still runs rm -rf /site when TARGET is unset (the Steam accident this chapter tells); the check now puts a recording rm on the PATH and refuses it. Every demo re-run (quotes, args, tests, strict mode, exit 127, pipefail); steps in words; slips tried (unquoted $1).
 - 29 Nov: Linux ch 9 FINDING: the df example showed tmpfs 7.5G, a capture from a scratch machine; real lab workspaces live on the host's disk (ext4); corrected and explained. /dev/full, du, the deleted-but-open file with lsof +L1, truncate re-run; slips tried against the live check (rm on the log; fixed script names, which the check now names as 'a script you had not seen').
 - 29 Nov: Linux ch 8 FINDING: the lesson showed the runaway at 100% CPU, but under this lab's own limit (half a core) it shows about 50%; corrected and explained from a run with the real limit. Interactive job messages, signals, exit 143 re-run; top's columns explained; steps in words; four slips tried against the live check (pkill -f stops itself; KILL only; no nohup; $$ instead of $!).
