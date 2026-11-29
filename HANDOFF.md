@@ -7,6 +7,11 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **Syllabus for two new full courses, waiting for the owner's OK (29 November, afternoon).** The owner chose to grow
+  Express and Postgres from the short labs ("write full standard ... exceptional"). Both follow CONTENT_STANDARD and
+  the lesson rewrite rules (easy, detailed, every term at first use, every output captured, slips tried against the
+  real checks). Existing chapter and task ids are kept. Details below, under "Syllabus: Express and Postgres on call".
+
 - **SQL from zero and Git without fear rewritten (29 November, afternoon; owner approved the plan: SQL and Git next,
   then a proposal for the seven short labs).** All 14 SQL and 14 Git chapters rewritten to the lesson rules, every
   query and command re-run (SQL on Postgres 16 with the lab's settings; Git in the lab image, where the setups make the
@@ -360,3 +365,81 @@ expression (Python's `open(f, "w").write(open(f).read())` empties the file first
 - The VS Code explorer shows the lab name as a heading with `workspace` one level below (from the per-lab
   workspace file). Harmless; could be flattened later.
 - Handwritten notes pages are stored as generated (1536 by 1024, about 1.7 MB each); they could be shrunk.
+
+
+## Syllabus: Express and Postgres on call (29 November, waiting for the owner's OK)
+
+### Course 1: Express, a real API (lab `express-api`, grown from 1 chapter)
+
+Plain course (first framework), one running project: **Hivelog**, the hive records API of a beekeepers' cooperative
+near Mahabaleshwar (apiaries, hives, inspections, honey harvests, keepers). Express 5.3.0 (current on npm), Node 22
+(the lab's base image), Postgres 19 as a service from chapter 11, `node:test` + supertest for tests. Follows
+expressjs.com (Getting started, Guide, API reference, Advanced topics). Before you start: JavaScript from zero,
+chapters 9 (objects), 12 (modules and JSON), 13 (errors) and 15 (promises and async/await); SQL from zero chapters
+2, 5 and 10 for Part 3. Image `labbox/express-api:v2` (Express, pg, zod, helmet, pino, supertest,
+express-rate-limit baked in; v1 stays for the live site). Two tasks per chapter, run by hidden `node:test` checks.
+
+| # | id | Title | The idea | Tasks | Docs |
+|---|---|---|---|---|---|
+| Part 1: Foundations |||||
+| 1 | welcome | Hivelog, and the story of Express | what a web API is; Node 2009, Express 2010 (TJ Holowaychuk), the OpenJS Foundation, Express 5 in 2024 | first_run, hello_route | Getting started |
+| 2 | how-the-web-works | How the web works | HTTP by hand with `node:http` and curl: methods, paths, status codes, headers, JSON | raw_server, status_codes | (HTTP background) |
+| 3 | npm-and-packages | npm and package.json | packages, `package.json`, scripts, semver, the lockfile, why `node_modules` is not committed | npm_script, read_semver | Installing |
+| 4 | 01-orders-api (kept) | Routes | `app.get/post`, route params, query strings, 404 for a missing hive | get_order, create_order (kept) | Basic routing, Routing |
+| 5 | request-response | Request and response | `req.params/query/body/headers`, `res.status/json/set`, `express.json()` | read_query, set_status | API reference: req, res |
+| Part 2: A REST API |||||
+| 6 | middleware | Middleware | the chain, `next()`, order, a request logger and timer | log_middleware, middleware_order | Writing / Using middleware |
+| 7 | routers | Routers and files | `express.Router`, one file per resource, ES modules | hives_router, mount_router | Routing (express.Router) |
+| 8 | validation | Validating input | zod schemas, 400 with clear details, never trust the body | validate_hive, validate_query | (zod docs) |
+| 9 | errors | Errors | error-handling middleware, async errors in Express 5, a 404 handler, one error shape | error_handler, not_found | Error handling, Moving to Express 5 |
+| 10 | rest-design | Designing the API | resources, 201/204/404/409/422, pagination, filtering, idempotent PUT | paginate, conflict_409 | (REST practice) |
+| Part 3: Data |||||
+| 11 | postgres | Postgres from Node | `pg` Pool, parameterised queries, SQL injection shown and stopped | pool_query, no_injection | Database integration |
+| 12 | data-layer | A data layer and transactions | a repository module, a harvest recorded in one transaction | repository, harvest_tx | (pg docs) |
+| 13 | migrations | Migrations and seed data | numbered SQL migrations, a migrate script, seed data | first_migration, add_column | (practice) |
+| 14 | static-files | Static files and downloads | `express.static`, a CSV export with the right headers | serve_static, csv_export | Serving static files |
+| Part 4: Production |||||
+| 15 | auth | Who is calling? | password hashing (`node:crypto` scrypt), signed tokens, auth middleware, 401 against 403 | login_token, require_role | Security best practices |
+| 16 | security | Security headers, CORS and rate limits | helmet, CORS, express-rate-limit, `trust proxy` | helmet_cors, rate_limit | Security best practices, Behind proxies |
+| 17 | testing | Testing the API | `node:test` + supertest without a port, test data | test_routes, test_errors | (node:test) |
+| 18 | config-logging | Configuration and logging | env vars, pino, request ids | config_env, request_id | Debugging |
+| 19 | performance | Performance | the event loop measured (a blocking hash freezes every request), compression, ETags | unblock_loop, etag | Performance best practices |
+| 20 | deploy | Ready for production | health checks, graceful shutdown, NODE_ENV, running behind a proxy | health_check, graceful_shutdown | Health checks and graceful shutdown |
+| 21 | capstone | Capstone: the season report | a new feature end to end: route, validation, SQL, auth, tests | season_report, report_tests | all |
+
+### Course 2: Postgres on call (lab `postgres-transactions-and-locks`, grown; absorbs `postgres-indexing-incident`)
+
+Advanced course, so a story: you join the on-call rota of **Gridpay**, the prepaid electricity recharge platform of a
+power distribution company (meters, wallets, recharges, meter readings), and each chapter is a real incident or a
+night's work. Postgres 19.0 (current on Docker Hub), measured on the lab's own limits. Follows the PostgreSQL manual
+(Performance Tips, Indexes, Concurrency Control, Routine Maintenance, Backup and Restore, High Availability,
+Monitoring, Partitioning, Row Security). Before you start: SQL from zero (all of it, at least chapters 1 to 12) and
+Linux on call chapters 1 to 4. The three existing chapters keep their ids and task ids; the indexing lab's chapter
+moves in, and its old card is retired (owner to confirm). Services: a primary, and a replica for chapter 18.
+
+| # | id | Title | The idea | Tasks | Manual |
+|---|---|---|---|---|---|
+| Part 1: How Postgres works |||||
+| 1 | on-call | Your first night on call | Gridpay's database, psql, pg_stat_activity; the story of Postgres | find_sessions, size_report | Monitoring |
+| 2 | inside-a-table | Inside a table | pages, tuples, hidden columns (xmin, xmax, ctid), TOAST, real sizes | page_count, toast_size | Database Physical Storage |
+| 3 | wal | Never lose a recharge | the write-ahead log, fsync, checkpoints, synchronous_commit measured | wal_bytes, commit_setting | Reliability and the WAL |
+| 4 | configuration | Configuration that matters | shared_buffers, work_mem (a sort spilling to disk, measured), reload | work_mem_fix, setting_source | Server Configuration |
+| Part 2: Fast queries |||||
+| 5 | 01-slow-checkout (kept) | The slow recharge page | EXPLAIN ANALYZE, a B-tree index, measured before and after | add_index (kept), plan_read | Indexes, Using EXPLAIN |
+| 6 | reading-plans | Reading plans | nested loop, hash and merge joins; estimates against reality; ANALYZE | fix_estimate, join_plan | Performance Tips |
+| 7 | index-kinds | The right index | multicolumn, partial, expression, covering (INCLUDE), GIN on JSONB, BRIN on readings | partial_index, brin_readings | Indexes |
+| 8 | top-queries | Finding the worst query | pg_stat_statements, the N+1 pattern, the money arithmetic | top_query, fix_n_plus_1 | pg_stat_statements |
+| 9 | partitioning | A billion readings | partition readings by month, pruning, dropping a month in a millisecond | partition_readings, drop_old | Table Partitioning |
+| Part 3: Concurrency |||||
+| 10 | 01-all-or-nothing (kept) | Money that vanishes | transactions, CHECK, savepoints, a recharge as one unit | no_negative, atomic_transfer (kept) | Transactions |
+| 11 | isolation | Two recharges at once | MVCC snapshots, the lost update shown, FOR UPDATE, isolation levels, serialization retries | lost_update, serializable_retry | Concurrency Control |
+| 12 | 02-checkout-frozen (kept) | Recharges are frozen | locks, pg_locks, the blocking chain, idle in transaction, timeouts | kill_blocker, idle_timeout (kept) | Explicit Locking |
+| 13 | deadlocks | The deadlock at month end | reproduce, read the log, fix by ordering | read_deadlock, ordered_updates | Deadlocks |
+| 14 | vacuum | Vacuum and bloat | dead tuples, autovacuum, bloat measured, the long transaction that blocks cleanup, wraparound | find_bloat, vacuum_blocker | Routine Vacuuming |
+| 15 | connections | Too many connections | connection cost measured, max_connections, pooling with PgBouncer | conn_limit, use_pooler | Connections, PgBouncer |
+| Part 4: Keeping it alive |||||
+| 16 | backups | Backups you have tested | pg_dump and pg_restore, timed, a restore drill | dump_restore, restore_check | Backup and Restore |
+| 17 | pitr | The DELETE without a WHERE | base backup, WAL archive, recovery to the minute before | archive_on, recover_point | Continuous Archiving and PITR |
+| 18 | replication | A replica for the reports | streaming replication, lag measured, read-only queries, failover explained | replica_query, lag_check | High Availability |
+| 19 | security | Who may see what | roles, least privilege, row-level security per circle office, pg_hba | readonly_role, row_security | Roles, Row Security Policies |
+| 20 | capstone | Capstone: the 2 a.m. incident | a combined incident: diagnose, fix, prevent, write the report | capstone_fix, capstone_prevent | all |
