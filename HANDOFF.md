@@ -7,6 +7,17 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **SQL from zero and Git without fear rewritten (29 November, afternoon; owner approved the plan: SQL and Git next,
+  then a proposal for the seven short labs).** All 14 SQL and 14 Git chapters rewritten to the lesson rules, every
+  query and command re-run (SQL on Postgres 16 with the lab's settings; Git in the lab image, where the setups make the
+  same hashes for everyone). Both labs: `validate --strict` passes, `test-lab` green. No images: 28 old notes pages.
+  Real check fixes: SQL (ORDER BY luck refused; night_trips had tied times compared in order, now `ORDER BY departs_at,
+  id`; raise_fares failed learners who typed the lesson's own example; = NULL and quote hints), Git (init one folder too
+  high; a false pass in ch4 when `git branch` was used instead of `git switch -c`; ch7 reflog numbers; ch11 a squash
+  before rebase deleted main's work and still passed; answer files inside the repo; tag and push hints). Lesson facts
+  fixed: SQL ch10 route 7 belongs to Godavari Coaches (task renamed from Konkan Lines), ch9 the cancelled-seat catch of
+  UNIQUE (trip_id, seat_no). Next: the short-lab proposal (owner decides which to grow and which to fold).
+
 - **Linux on call and Rust from zero rewritten (29 November, unattended; owner: "go for Linux and Rust rewrite, same
   instruction").** All 15 Linux chapters and all 28 Rust chapters rewritten to the lesson rules, the same way as Go and
   Redis below: every output, timing and number re-run on the lab's own image (Rust timings also under the lab's 2-CPU
