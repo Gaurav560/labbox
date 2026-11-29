@@ -580,3 +580,30 @@ chapters:
             gives: "Cache-Control: public, max-age=60"
           - call: "the same with If-None-Match"
             gives: "304"
+  - id: deploy
+    title: Ready for production
+    file: chapters/20-deploy.md
+    minutes: 45
+    folder: 20-deploy
+    setup: [bash, /lab/setup/hivelog.sh]
+    tasks:
+      - id: health_check
+        title: "/healthz and /readyz"
+        hints:
+          - "The platform has nothing to ask: GET /healthz and GET /readyz are both 404."
+          - "/healthz answers at once without the database; /readyz runs a tiny query and needs a try and a catch around it."
+          - "In the catch, log a warning with req.log.warn and answer with status 503 and ready set to false."
+        examples:
+          - call: "GET /readyz"
+            gives: "{\"ready\":true}"
+          - call: "GET /readyz with the database down"
+            gives: "503 {\"ready\":false}"
+      - id: graceful_shutdown
+        title: "stop gracefully on SIGTERM"
+        hints:
+          - "Nothing handles SIGTERM, so the signal ends Node at once and the login in progress is cut."
+          - "Keep the server that app.listen returns; server.close stops new connections and calls its callback when the last one has finished."
+          - "Only inside close's callback: end the pool, log that it stopped cleanly and exit with 0; add an unref'd 10 second timer that exits with 1."
+        examples:
+          - call: "SIGTERM during a login"
+            gives: "the login gets 200, then exit code 0"
