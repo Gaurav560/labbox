@@ -61,12 +61,18 @@ process. First with nothing running, then with the app started in the background
 ```text
 $ cd /workspace/13-networking
 $ ss -ltn
-State     Recv-Q     Send-Q          Local Address:Port           Peer Address:Port     Process     
+State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess
+LISTEN 0      4096      127.0.0.11:40895      0.0.0.0:*
 $ python3 server.py 8080 > /tmp/server.log 2>&1 & sleep 1; ss -ltnp
 [1] 866
-State      Recv-Q     Send-Q         Local Address:Port           Peer Address:Port     Process     
-LISTEN     0          5                    0.0.0.0:8080                0.0.0.0:*         users:(("python3",pid=866,fd=3))
+State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess
+LISTEN 0      4096      127.0.0.11:40895      0.0.0.0:*
+LISTEN 0      5            0.0.0.0:8080       0.0.0.0:*    users:(("python3",pid=866,fd=3))
 ```
+
+Before the app starts, one line is already there: `127.0.0.11` on a high port (the number changes from machine to
+machine). That is the small name server the lab machine's private network provides, the thing that turns a name
+into an address on this network. It is not yours, and it has no process you can see; leave it alone.
 
 The app (`python3`, PID 866) is **LISTEN**ing on port **8080**. `0.0.0.0` means "on every address of this machine".
 On a real incident this one command answers "is anything listening on the port, and which program is it?".
@@ -144,6 +150,13 @@ In `/workspace/13-networking`:
 2. Fetch `http://localhost:8080/tonight` with curl, and save the answer's **body** into `tonight-fetched.json`.
 
 `head -3 tonight-fetched.json` should show the start of a JSON object. Press **Check**.
+
+Your steps, in words: start `python3 server.py 8080` with `&` (and its output sent to a file, as above, so it does not
+fill your terminal); then `curl -s` the address and `>` the answer into the file. Ours began with `{`, then
+`"date": "2026-11-23",`.
+
+The usual slip: `curl -i`. The headers go into the file too, so it no longer starts with `{`, and Check says the
+headers are in it.
 :::
 
 :::step{type=example title="Worked example: reading JSON answers"}
@@ -173,7 +186,9 @@ Tara observatory app listening on port 8080
 ```
 
 Three ways to ask "is it up?", each a step deeper: `ss -ltn` (is something listening?), `nc -zv localhost 8080` (can I
-connect to the port?), and `curl` (does it answer correctly?). A health check needs the last one: an app can be
+connect to the port?), and `curl` (does it answer correctly?). We ran `nc -zv localhost 8080`: it first tried the
+IPv6 form of localhost, `::1`, and was refused (the app listens on IPv4 only), then said
+`Connection to localhost (127.0.0.1) 8080 port [tcp/http-alt] succeeded!`. A health check needs the last one: an app can be
 listening and still answering 500 to everyone.
 :::
 
@@ -198,6 +213,17 @@ Finish `health.sh` in `/workspace/13-networking`. Given an address as `"$1"`:
 
 Try it with the app running and stopped: `bash health.sh http://localhost:8080/health`,
 `bash health.sh http://localhost:8080/nothing`. The check also tests a slow server. Press **Check**.
+
+Your steps, in words: put the status code in a variable with `$(curl ...)`, using `-s`, `-o /dev/null`,
+`--max-time 3` and `-w '%{http_code}'`; then an `if` that compares it with `200`, prints `UP`, and otherwise prints
+`DOWN` and exits with 1.
+
+The usual slips, each one tried against the check:
+
+- Trusting curl's exit code, `if curl -s ... "$1"; then echo UP`: a server answering 500 is still "a conversation that
+  worked", so it said UP. Check the status code.
+- Leaving out `--max-time 3`: a server that takes 5 seconds still answers 200, so it said UP. Check now reminds you
+  that a slow answer is a kind of DOWN.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
