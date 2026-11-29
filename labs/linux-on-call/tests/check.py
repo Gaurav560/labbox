@@ -602,6 +602,14 @@ def safe_deploy():
         return report("safe_deploy", False, "When the build fails, deploy.sh still copies the site and says Deployed. set -e stops a "
                       "script at the first command that fails.")
     env = {k: v for k, v in os.environ.items() if k != "TARGET"}
+    # A recording rm first on the PATH: it only notes what it was asked to delete, so we can see whether the script
+    # reached the rm line with an empty TARGET (rm -rf /site, the Steam accident).
+    spy = TMP / "spy"
+    spy.mkdir(exist_ok=True)
+    (spy / "rm").write_text(f'#!/bin/sh\necho "$@" >> {spy}/rm.log\n')
+    (spy / "rm").chmod(0o755)
+    (spy / "rm.log").unlink(missing_ok=True)
+    env["PATH"] = f"{spy}:{env.get('PATH', '')}"
     try:
         p = subprocess.run(["bash", "deploy.sh"], cwd=d, env=env, capture_output=True, text=True, timeout=10)
         code, out, err = p.returncode, p.stdout, p.stderr
@@ -610,6 +618,9 @@ def safe_deploy():
     if code == 0 or "Deployed" in out:
         return report("safe_deploy", False, "Without TARGET, deploy.sh still runs (and would run rm -rf /site). set -u makes an "
                       "unset variable an error.")
+    if "/site" in ((spy / "rm.log").read_text() if (spy / "rm.log").is_file() else ""):
+        return report("safe_deploy", False, "Without TARGET, deploy.sh stopped, but only after it ran rm -rf /site: on a server where "
+                      "that is allowed, the files would be gone. set -u stops the script before it uses an unset variable.")
     code, out, err = run(["bash", "deploy.sh"], cwd=d, env={"TARGET": "live"})
     if code != 0 or not (d / "live/site/index.html").is_file():
         return report("safe_deploy", False, "Now a normal deploy fails too: TARGET=live bash deploy.sh should copy the site." + last_line(err))
