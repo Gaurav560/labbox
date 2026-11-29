@@ -120,7 +120,21 @@ On `feature/lohagad`, with the Lohagad lines unfinished:
 3. Switch back to `feature/lohagad` and pop the stash.
 
 At the end you should be on `feature/lohagad`, `git diff` should show your Lohagad lines again, `git stash list`
-should be empty, and `git log --oneline main -1` should show the fix. Press **Check**.
+should be empty, and `git log --oneline main -1` should show the fix.
+
+Step by step:
+
+1. `git stash`: `Saved working directory and index state WIP on feature/lohagad: 8d39580 Add the README and two trails`.
+   `git status --short` now shows only the three untracked items (`??`).
+2. `git switch main`, then `sed -i 's/Sahyadry/Sahyadri/' README.md` (or edit the file), then
+   `git commit -am 'Fix the spelling of Sahyadri'`. With the stash done, `-a` can only pick up the README.
+3. `git switch feature/lohagad`, then `git stash pop`. It ends with `Dropped refs/stash@{0} (...)`, and `git diff`
+   shows the two Lohagad lines again.
+
+The usual slip: **skipping the stash.** The Lohagad lines travel to main with you, `git commit -am` takes them too,
+and Check says `The half-written Lohagad section ended up on main`. Press Reset lab and stash first.
+
+Press **Check**.
 :::
 
 :::step{type=concept title="git clean: deleting untracked files, carefully"}
@@ -153,8 +167,16 @@ The habit: **always run `git clean -n` first, and read the list.**
 :::step{type=task task=clean_untracked title="Your turn: remove the junk, keep the idea"}
 In this chapter's repository, delete the untracked junk, `preview/` and `draft.tmp`, and **keep** `ideas.md`.
 
-Run the dry run first and read it. Afterwards `ls` should show `ideas.md` and no `preview` or `draft.tmp`. Press
-**Check**.
+Run the dry run first and read it. Afterwards `ls` should show `ideas.md` and no `preview` or `draft.tmp`.
+
+Step by step: `git clean -n -d` lists all three. Then `git clean -f -d preview draft.tmp`, which answers
+`Removing draft.tmp` and `Removing preview/`. `ls` shows `README.md ideas.md trails.md`.
+
+The usual slip: **`git clean -fd` with no names.** It answers `Removing draft.tmp`, `Removing ideas.md`,
+`Removing preview/`, and Meera's ideas are gone for good. Check says `ideas.md was deleted too`; Reset lab is the only
+way back.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
