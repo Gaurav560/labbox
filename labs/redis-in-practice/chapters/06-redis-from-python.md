@@ -154,8 +154,15 @@ Write `GET /customers/{cid}` in `app.py`:
 3. Otherwise return `{"id": cid, "name": ..., "orders": ..., "tier": ...}`, with `orders` as an **int**.
 
 Save the file (uvicorn reloads it), and try `curl localhost:8000/customers/42` and `/customers/7`. Asha should come
-back with `"orders": 8`, a number, and customer 7 should get a 404. Press **Check**: it creates a customer of its own
-with a random id, and asks your API.
+back as `{"id":42,"name":"Asha","orders":8,"tier":"gold"}`, with `8` a number (no quotes), and customer 7 should get
+`404 Not Found`. Press **Check**: it creates a customer of its own with a random id, and asks your API.
+
+The usual slips, each one tried in this lab:
+
+- Returning `profile["orders"]` as it came: the answer shows `"orders": "12"`, in quotes, and Check says orders must
+  be a number, not text.
+- Leaving out the empty test: for customer 7, `profile["name"]` on an empty dict raises a `KeyError`, and FastAPI
+  answers `500 Internal Server Error` instead of 404. A missing customer is not a crash; say so with 404.
 :::
 
 :::step{type=concept title="Round trips: the hidden cost" file="06-redis-from-python/app.py" line="25-33"}
@@ -166,13 +173,17 @@ Each call is a **round trip**: Python sends one command over the network, then *
 then sends the next. Remember chapter 1: Redis needs a microsecond or two to do the work, and the rest of the
 round trip is the network. So this loop spends almost all its time waiting.
 
-Here is what it cost in this lab, measured three times, next to what Redis itself counted:
+Here is what it cost in this lab, measured three times, next to what Redis itself counted (`INFO stats` has a field
+`total_reads_processed`: how many times Redis has read a message from the network since it started; we read it before
+and after each import):
 
 | Run | Time for POST /import | Network reads Redis made |
 |---|---|---|
 | 1 | 67 ms | 2003 |
 | 2 | 75 ms | 2001 |
 | 3 | 54 ms | 2001 |
+
+(We measured again tonight: 68, 68 and 57 ms, and 2003, 2001 and 2001 reads.)
 
 Two thousand reads: one for every row. 60 milliseconds sounds harmless, but this lab's Redis sits on the same
 machine as your app, a few hundredths of a millisecond away. In a real data centre a round trip is about
@@ -218,7 +229,8 @@ To feel the difference, this lab ran 2000 plain `SET`s both ways, from Python:
 72.6 ms one by one, 10.1 ms pipelined
 ```
 
-Seven times faster here, on a network that is nearly free. On a real network the gap grows to hundreds of times,
+Seven times faster here, on a network that is nearly free. (A second run tonight gave 39.2 ms and 8.3 ms, about five
+times: the exact gap moves with the machine's load, the direction never does.) On a real network the gap grows to hundreds of times,
 because the pipeline pays the round trip once.
 :::
 
@@ -230,7 +242,13 @@ Make `import_sales()` in `app.py` send its 2000 `hset` calls in **one** pipeline
 3. After the loop, execute the pipeline once.
 
 Keep the same key and fields. Try it with `curl -X POST localhost:8000/import`, then press **Check**: it counts how
-many network reads Redis makes while your import runs. It should be a handful, not 2000.
+many network reads Redis makes while your import runs. It should be a handful, not 2000. With the pipeline, our run
+answered `2000 rows in 7 round trip(s), 20 ms`. (Why 7, not 1? A big pipeline is sent in several network packets,
+and Redis reads them as they arrive; it is still one wait.)
+
+The usual slip, tried in this lab: calling `pipe.execute()` **inside** the loop. Each pass then sends a pipeline of
+one command and waits for it, which is the slow loop again: Check counted about 2000 round trips. `execute()` belongs
+after the loop, once.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
