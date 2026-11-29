@@ -379,6 +379,54 @@ chapter("validation", "08-validation", {
   },
 });
 
+// ---------- chapter 9: errors ----------
+async function captureErrors(fn) {
+  const lines = [];
+  const original = console.error;
+  console.error = (...args) => lines.push(args.map((a) => (a instanceof Error ? a.stack : String(a))).join(" "));
+  try {
+    await fn();
+  } finally {
+    console.error = original;
+  }
+  return lines;
+}
+
+PASS.not_found = "A JSON 404 for any path Hivelog does not have, placed after every router: the last stop for requests nobody answered.";
+PASS.error_handler = "One error handler for everything: bad JSON is a 400, 4xx errors keep their status, and a 500 tells the client nothing secret while the log keeps the whole story.";
+chapter("errors", "09-errors", {
+  async not_found(f) {
+    const app = loadApp(f);
+    const res = await call(app, "GET", "/queens");
+    expectStatus(res, 404, "GET /queens");
+    expectJson(res, "The 404 for an unknown path");
+    if (res.body?.error !== "no route for GET /queens") fail('It should say {"error":"no route for GET /queens"} (the method and req.path).', '{"error":"no route for GET /queens"}', res.text);
+    const del = await call(app, "DELETE", "/nowhere");
+    if (del.body?.error !== "no route for DELETE /nowhere") fail("Use the request's own method and path in the message.", '{"error":"no route for DELETE /nowhere"}', del.text);
+    const hive = await call(app, "GET", "/hives/3");
+    expectStatus(hive, 200, "GET /hives/3 (the 404 handler must come after the routers)");
+  },
+  async error_handler(f) {
+    const app = loadApp(f);
+    let crash;
+    const logged = await captureErrors(async () => {
+      crash = await call(app, "GET", "/apiaries/2/inspections");
+    });
+    expectStatus(crash, 500, "GET /apiaries/2/inspections (its notebook cannot be read)");
+    expectJson(crash, "The 500");
+    if (crash.body?.error !== "something went wrong on our side") {
+      fail('A 500 should answer {"error":"something went wrong on our side"}, never the error\'s own message or stack.', "something went wrong on our side", crash.text);
+    }
+    if (!logged.some((l) => l.includes("inspection notebook"))) fail("The 500 should be logged with console.error(err), so the team can see what happened.", "the error in the log", "nothing logged");
+    const bad = await request(app).post("/hives").timeout(3000).set("Content-Type", "application/json").send("{name:MR}");
+    expectStatus(bad, 400, "POST /hives with broken JSON");
+    if (bad.body?.error !== "the body is not valid JSON") fail('Broken JSON should answer {"error":"the body is not valid JSON"}.', "the body is not valid JSON", bad.text);
+    const big = await request(app).post("/hives").timeout(3000).set("Content-Type", "application/json").send(JSON.stringify({ name: "x".repeat(200000) }));
+    expectStatus(big, 413, "A body over 100 KB (express.json sends a 413 error)");
+    if (!/too large/i.test(big.body?.error || "")) fail("An error with a 4xx status should keep it, with its own message in JSON.", '{"error":"request entity too large"}', big.text);
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);
