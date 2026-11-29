@@ -1,0 +1,6 @@
+{
+  "name": "hivelog",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The hive records API of a beekeepers' cooperative"
+}

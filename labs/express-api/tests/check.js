@@ -126,6 +126,40 @@ chapter("how-the-web-works", "02-how-the-web-works", {
   },
 });
 
+// ---------- chapter 3: npm and package.json ----------
+function readJson(folder, file) {
+  const full = path.join(W, folder, file);
+  if (!fs.existsSync(full)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(full, "utf8"));
+  } catch (e) {
+    fail(`${folder}/${file} is not valid JSON: ${e.message}. A missing comma or an extra one after the last item is the usual cause.`);
+  }
+}
+
+PASS.npm_script = "npm start and npm run dev now start Hivelog: scripts give every project the same, short commands.";
+PASS.read_semver = "express ^5.3.0 in dependencies, and the exact 5.3.0 written in package-lock.json: any 5.x for the range, one version for the lock.";
+chapter("npm-and-packages", "03-npm-and-packages", {
+  async npm_script(f) {
+    const pkg = readJson(f, "package.json");
+    if (!pkg) fail(`${f}/package.json is missing.`);
+    const scripts = pkg.scripts || {};
+    if (scripts.start !== "node server.js") fail('package.json needs a script "start": "node server.js".', "node server.js", scripts.start ?? "no start script");
+    if (!/^node --watch server\.js$/.test(scripts.dev || "")) fail('package.json needs a script "dev": "node --watch server.js".', "node --watch server.js", scripts.dev ?? "no dev script");
+  },
+  async read_semver(f) {
+    const pkg = readJson(f, "package.json");
+    if (!pkg) fail(`${f}/package.json is missing.`);
+    const want = (pkg.dependencies || {}).express;
+    if (!want) fail("express is not in dependencies yet. Run npm install express@5 in the chapter's folder.", "^5.3.0", "missing");
+    if (!/^\^5\./.test(want)) fail("The range for express should allow any 5.x release from 5.3.0 on: ^5.3.0.", "^5.3.0", want);
+    const lock = readJson(f, "package-lock.json");
+    if (!lock) fail("There is no package-lock.json. npm install writes it: run it in the chapter's folder (not in /workspace).");
+    const got = lock.packages?.["node_modules/express"]?.version;
+    if (!got || !got.startsWith("5.")) fail("package-lock.json does not record Express 5. Run npm install express@5 again.", "5.3.0", got ?? "missing");
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);

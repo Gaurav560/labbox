@@ -118,3 +118,28 @@ chapters:
             gives: '405, Allow: GET, {"error":"method not allowed"}'
           - call: "GET /queens"
             gives: '404, {"error":"not found"}'
+  - id: npm-and-packages
+    title: npm and package.json
+    file: chapters/03-npm-and-packages.md
+    minutes: 45
+    folder: 03-npm-and-packages
+    tasks:
+      - id: npm_script
+        title: "package.json: npm start and npm run dev"
+        hints:
+          - "package.json has no scripts yet, so npm start answers Missing script."
+          - "scripts is an object in package.json: each key is a name, each value is the command it runs."
+          - "Add two keys to scripts: start runs node server.js, dev runs node with --watch in front of server.js."
+        examples:
+          - call: "npm start"
+            gives: "Hivelog listening on http://localhost:3000"
+      - id: read_semver
+        title: "install Express 5, and read its range"
+        hints:
+          - "Express is not in this project's dependencies yet."
+          - "npm install with a package name adds it to dependencies and writes package-lock.json, in the folder you run it in."
+          - "Run npm install express@5 inside 03-npm-and-packages; @5 asks for the newest 5.x."
+        examples:
+          - call: "npm install express@5"
+            gives: "added 65 packages"
+            note: "dependencies gets ^5.3.0"
