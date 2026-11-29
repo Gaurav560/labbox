@@ -19,7 +19,7 @@ Status: **10 of 23 labs done** (221 of 339 chapters; FastAPI grew from 1 chapter
 | 7 | python-basics | Python from zero | 19 | done (19 of 19) | 28 Nov |
 | 8 | java-basics | Java from zero | 18 | done (18 of 18) | 28 Nov |
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
-| 10 | go-basics | Go from zero | 18 | in progress (9 of 18) | 29 Nov |
+| 10 | go-basics | Go from zero | 18 | in progress (10 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
 | 12 | redis-in-practice | Redis in practice | 17 | not started | |
 | 13 | linux-on-call | Linux on call | 15 | not started | |
@@ -41,6 +41,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Go ch 10 done: 'different every round' corrected (a random start: rounds can match; two real runs shown); fmt prints maps sorted (explained); hashing explained; Go 1.0 randomisation and Go 1.24's new map history; tie rule without it tried (poha 16, bun 4 of 20); nil-map panic quoted.
 - 29 Nov: Go ch 9 done: the task's hidden rule (Unique(nil) must be an empty slice) now taught; window table; sort-in-place slip tried; map vs Contains timed (3 ms vs 215 ms for 20,000); append growth measured (doubles to 512, then 848, 1280...); 'roughly doubles' corrected.
 - 29 Nov: Go ch 8 FINDING: the CleanName solution cut words by bytes (w[:1]), the very thing the lesson warns about; 'éLAN rao' gave '��lan Rao'. Solution fixed to runes, check gained the case with a kind hint, lab.yaml hint reworded. Lesson: byte table of José, UTF-8 sizes measured (Hindi 18 bytes for 6 runes, emoji 4), immutability error quoted, Split vs Fields tried.
 - 29 Nov: Go ch 7 done: exceptions and zero values explained; 'most written line' softened; strings.Cut table; ParseAmount got steps in words and a table of a real first try's three quiet bugs (1.5 gives 105, -3 gives -300, 12.505 gives 1705); append-alone error quoted.

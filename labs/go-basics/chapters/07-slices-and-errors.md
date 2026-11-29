@@ -76,7 +76,7 @@ func Heaviest(weights []int) int {
 :::
 
 :::step{type=task task=total title="Your turn: add up prices" file="07-slices-and-errors/till.go" line="4-7"}
-Open `till.go` (the depot's little counter, which sells boxes and packing tape) and make `Total(prices)` return the sum of a
+Open `till.go` (the depot's little counter, which sells boxes and tape, and snacks for the drivers) and make `Total(prices)` return the sum of a
 slice of prices in paise (chapter 3: whole paise keep money exact). An empty slice gives `0`.
 
 `Total([]int{1500, 2000})` gives `3500`.
