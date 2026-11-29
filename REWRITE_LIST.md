@@ -31,7 +31,7 @@ old ones. Left: the seven short labs (12 chapters), which need a syllabus and th
 | 16 | python-collections | Python collections (short) | 2 | not started | |
 | 17 | java-collections | Java collections (short) | 2 | not started | |
 | 18 | javascript-inside-out | JavaScript inside out (short) | 2 | not started | |
-| 19 | postgres-transactions-and-locks | Postgres: transactions and locks (short) | 2 | not started | |
+| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (1 of 20) | 29 Nov |
 | 20 | rate-limiter | System design: a rate limiter (short) | 2 | not started | |
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
 | 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | done (21 of 21) | 29 Nov |
@@ -44,6 +44,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Postgres on call ch 1 written: Gridpay on Postgres 19 (seeded data, chapter.sh rebuilds the database per chapter), pg_stat_activity, cancel vs terminate captured; slips tried: terminate (the job reconnects), ORDER BY the pretty text; checks run learner SQL through psycopg read-only (no psql meta-commands)
 - 29 Nov: Chapter 21 written (capstone): GET /reports/season with LEFT JOIN, GROUP BY, count(DISTINCT), casts; season.sql with two seasons (Tapola empty in 2026); slips tried: WHERE drops Tapola and MR-03, count without DISTINCT gives 5 hives, no cast gives text, z.number refuses every year; learner tests checked against 4 planted bugs (tests/ref21)
 - 29 Nov: Chapter 20 written: /healthz and /readyz (503 when Postgres is down), graceful shutdown on SIGTERM (captured: cut login vs 200 then exit 0); slips tried: no try/catch gives 500, exit before close cuts the login; shutdown diagram; semaphore signal photo
 - 29 Nov: Express ch 19 written: the event loop measured (/health 161-190 ms behind five sync logins, 25-27 ms async), autocannon load test captured, Cache-Control and a 304

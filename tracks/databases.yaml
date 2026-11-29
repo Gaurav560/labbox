@@ -53,14 +53,10 @@ nodes:
     title: Scaling Redis
     requires: [redis-operations]
     chapters: [redis-in-practice/12-scaling, redis-in-practice/13-production-capstone]
-  - id: pg-transactions
-    title: Transactions
+  - id: pg-inside
+    title: "Postgres on call: how Postgres works"
     requires: [pg-indexes]
-    chapters: [postgres-transactions-and-locks/01-all-or-nothing]
-  - id: pg-locks
-    title: Locks and blockers
-    requires: [pg-transactions]
-    chapters: [postgres-transactions-and-locks/02-checkout-frozen]
+    chapters: [postgres-transactions-and-locks/on-call]
   - id: mongodb
     title: MongoDB
     requires: [sql-select]

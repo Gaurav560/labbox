@@ -5427,6 +5427,24 @@ function ExShutdown() {
   );
 }
 
+function PgConnection() {
+  return (
+    <SketchSteps
+      title="One connection, one process"
+      intro="Press Play to follow the recharge API from connecting to Gridpay's database to its first answer."
+      label="the client connects to port 5432; the postmaster checks who it is and starts a backend process for it; the backend reads pages through shared buffers, writes changes to the WAL, and answers; the background processes (checkpointer, walwriter, autovacuum) work for everyone"
+      steps={[
+        { label: "1. Connect", says: "The recharge API opens a connection to db, port 5432, as user postgres, database gridpay." },
+        { label: "2. The postmaster", says: "Postgres's first process checks the password and starts a new backend process for this one connection." },
+        { label: "3. A backend of its own", says: "From now on this process serves only this connection: its row in pg_stat_activity has the process's pid." },
+        { label: "4. Shared memory", says: "To read a table, the backend looks in shared buffers, the pages every process shares, before going to disk." },
+        { label: "5. Background helpers", says: "The checkpointer, the walwriter and autovacuum work for all connections; pg_stat_activity lists them too." },
+        { label: "6. Disconnect", says: "When the client closes the connection, its backend process ends and its row disappears." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5471,6 +5489,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "ex-token": ExToken,
   "ex-event-loop": ExEventLoop,
   "ex-shutdown": ExShutdown,
+  "pg-connection": PgConnection,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,

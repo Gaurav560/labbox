@@ -1,87 +1,101 @@
 id: postgres-transactions-and-locks
 version: 2
-title: "Postgres: transactions and locks"
-subtitle: All-or-nothing money moves, then a checkout frozen by a forgotten transaction.
-description: All-or-nothing money moves, then a checkout frozen by a forgotten transaction.
+title: "Postgres on call"
+subtitle: Join the on-call rota of Gridpay, a prepaid electricity platform, and learn how Postgres really works, one night's incident at a time.
+description: 'An advanced Postgres course on Postgres 19, following the PostgreSQL manual: how a server and its tables
+  work inside, the write-ahead log, configuration, query plans and every kind of index, finding the worst query,
+  partitioning, transactions, isolation, locks, deadlocks, vacuum, connection pooling, backups you have tested,
+  point-in-time recovery, replication and security. Every chapter is a real incident on Gridpay, the prepaid
+  electricity recharge platform of a power company, measured on your own database.'
 language: sql
 track: databases
-tags: [postgres, sql, transactions]
-level: intermediate
-estimated_minutes: 40
+tags: [postgres, sql, performance, transactions, operations]
+level: advanced
+estimated_minutes: 1000
 story:
-  company: Book Point
-  character: { name: Kabir, role: "Backend lead, Book Point" }
-  pitch: "Loyalty money is vanishing and checkout keeps freezing. Both live in the database."
-cover_scene: "A glowing database vault with a padlock, coins moving between two wallets."
+  company: Gridpay
+  character: { name: Gridpay, role: "The prepaid electricity recharge platform of a power company" }
+  pitch: "Fifty thousand prepaid meters. If Gridpay's database stops, the lights go out at midnight. You are on call."
+cover_scene: "A dark control room at night, a wall of electricity meters glowing, a laptop with psql open."
 cover: cover.svg
 cover_credit: { by: "Logos: postgresql", source: "devicon (MIT)" }
 # What a learner needs to know first (shown on the course page; owner, 24 November).
 before_you_start:
-  summary: Basic SQL. You move money between accounts and then untangle a frozen checkout, so you should be comfortable
-    with INSERT, UPDATE and SELECT.
+  summary: Solid SQL and a little Linux. This course is about how Postgres works and how to keep it healthy, so it
+    expects you to write queries with joins and totals without thinking twice, and to be at home in a terminal.
+    Everything about Postgres itself (processes, pages, the WAL, plans, locks, vacuum, backups) is taught from the
+    start.
   needs:
-  - know: SELECT, INSERT and UPDATE
-    why: Both chapters change rows inside transactions and check the result.
+  - know: SELECT with WHERE, ORDER BY, JOIN and GROUP BY
+    why: Every chapter reads Gridpay's tables with queries like these, and the slow ones are what you fix.
     lab: sql-from-zero
-    where: chapters 1 to 3 and 10, Changing data safely
-image: labbox/postgres-transactions-and-locks:v1
+    where: chapters 2 to 6 (Asking for rows to Totals)
+  - know: INSERT, UPDATE, DELETE, constraints and transactions
+    why: Part 3 is about what happens when many sessions change the same rows at once.
+    lab: sql-from-zero
+    where: chapters 9 to 11 (Tables and constraints, Changing data safely, Transactions)
+  - know: What an index and EXPLAIN are, roughly
+    why: Part 2 goes deep into plans and indexes; the words should not be new.
+    lab: sql-from-zero
+    where: chapter 12 (Indexes and EXPLAIN)
+  - know: The terminal, files, processes and signals
+    why: You run psql and Postgres's own tools in a terminal, and Part 4 starts a second Postgres server yourself.
+    lab: linux-on-call
+    where: chapters 2 to 4 and 8 (Files to Pipes, Processes and signals)
+image: labbox/postgres-transactions-and-locks:v2
 resources: s
+# The chapters share one Gridpay database, which each chapter's setup rebuilds for its own incident: coming back to a
+# chapter sets it up again (your files are kept).
+setup_scope: lab
 workspace:
   mount_path: /workspace
   shell: /bin/bash
   network: lab
-  env: { PGHOST: db, PGUSER: postgres, PGPASSWORD: labpass, PGDATABASE: shop }
+  env: { PGHOST: db, PGUSER: postgres, PGPASSWORD: labpass, PGDATABASE: gridpay }
 services:
   - name: db
-    image: postgres:16
-    env: { POSTGRES_PASSWORD: labpass, POSTGRES_DB: shop }
-    resources: { cpus: 1, memory: 512m, pids_limit: 256 }
-    command: [postgres, -c, shared_buffers=32MB, -c, work_mem=4MB]
-    data: /var/lib/postgresql/data
+    image: postgres:19
+    env: { POSTGRES_PASSWORD: labpass, POSTGRES_DB: gridpay }
+    resources: { cpus: 1, memory: 1g, pids_limit: 512 }
+    # Sized for a small machine (one CPU): no parallel workers, modest memory. pg_stat_statements is loaded for
+    # chapter 8, and the server log goes to a file the course reads with pg_read_file (chapter 13).
+    command: [postgres, -c, shared_buffers=128MB, -c, work_mem=4MB, -c, maintenance_work_mem=64MB,
+              -c, max_parallel_maintenance_workers=0, -c, max_parallel_workers_per_gather=0, -c, jit=off,
+              -c, shared_preload_libraries=pg_stat_statements, -c, track_io_timing=on,
+              -c, logging_collector=on, -c, log_directory=log, -c, log_filename=postgresql.log,
+              -c, log_lock_waits=on, -c, max_wal_size=512MB]
+    data: /var/lib/postgresql
     ready: [pg_isready, -h, 127.0.0.1, -U, postgres]
 check:
   mode: live
+  image: labbox/postgres-transactions-and-locks:v2
   command: ["bash", "/check/tests/run_checks.sh"]
-  timeout_seconds: 60
-  network: none
+  mount_workspace: ro
+  timeout_seconds: 120
 chapters:
-  - id: 01-all-or-nothing
-    title: Money that vanishes
-    file: chapters/01-all-or-nothing.md
-    minutes: 20
-    setup: ["bash", "/lab/setup/01.sh"]
+  - id: on-call
+    title: Your first night on call
+    file: chapters/01-on-call.md
+    minutes: 45
+    part: How Postgres works
+    folder: 01-on-call
+    setup: [bash, /lab/setup/chapter.sh, "01"]
     tasks:
-      - id: no_negative
-        title: "No wallet below zero, ever"
-        xp: 30
+      - id: find_sessions
+        title: "Stop the runaway export, gently"
         hints:
-          - "Find the wallet that is already negative: a WHERE on balance_paise. A constraint cannot be added while bad rows exist."
-          - "Set that balance to 0 (the shop takes the loss), then make the database itself refuse negative balances."
-          - "ALTER TABLE wallets ADD CONSTRAINT with a CHECK on balance_paise being at least zero."
-      - id: atomic_transfer
-        title: "transfer.sql: all or nothing"
-        xp: 50
+          - "pg_stat_activity has one row per connection; sessions.sql already lists them with how long each query has run."
+          - "One session has state active and a query that started long ago: note its pid. Cancelling stops the query; terminating ends the whole session."
+          - "Call pg_cancel_backend with that pid, then run sessions.sql again: the export should now be idle."
+        examples:
+          - call: "psql -f sessions.sql"
+            gives: "statement-export | idle"
+      - id: size_report
+        title: "sizes.sql: how big is each table?"
         hints:
-          - "A function runs in one transaction: if it raises an error, every change it made is undone."
-          - "Two UPDATEs (take from one wallet, add to the other) and one INSERT into ledger. The CHECK constraint stops overdrafts for you."
-          - "An UPDATE that matches no row is not an error. After each UPDATE, test the special FOUND variable and raise an exception when it is false."
-  - id: 02-checkout-frozen
-    title: Checkout is frozen
-    file: chapters/02-checkout-frozen.md
-    minutes: 20
-    setup: ["bash", "/lab/setup/02.sh"]
-    tasks:
-      - id: kill_blocker
-        title: "Unfreeze order 42"
-        xp: 50
-        hints:
-          - "pg_stat_activity lists every session: who, what it ran last, and its state."
-          - "Look for a session whose state is idle in transaction: it holds its locks until it ends. pg_blocking_pids shows who blocks whom."
-          - "Pass that session's pid to pg_terminate_backend. Its transaction is rolled back and the lock is released."
-      - id: idle_timeout
-        title: "Make sure it cannot happen again"
-        xp: 30
-        hints:
-          - "Postgres can end sessions that sit idle inside a transaction for too long, on its own."
-          - "The setting is idle_in_transaction_session_timeout. ALTER DATABASE can set it for every new session of one database."
-          - "Set it on the shop database to something like 60s. SHOW in a new psql session confirms it."
+          - "sizes.sql is empty below its TODO. pg_class has one row per table and index; relkind 'r' marks a table."
+          - "pg_relation_size, pg_indexes_size and pg_total_relation_size take a table's oid; pg_size_pretty makes a size readable."
+          - "Order by the total size as a number, the biggest first, not by the readable text."
+        examples:
+          - call: "psql -f sizes.sql"
+            gives: "recharges | 13 MB | 4408 kB | 18 MB  (first row)"

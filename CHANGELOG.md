@@ -2,6 +2,7 @@
 
 ## 29 November: Postgres on call (new full course, Gridpay)
 
+- Chapter 1, your first night on call: Gridpay's database (rebuilt for each chapter, the same rows for everyone), psql, one process per connection, pg_stat_activity, cancel against terminate (the export job reconnects when terminated, so the check can tell), table sizes from pg_class; new diagram pg-connection.
 - `setup_scope: lab` in lab.yaml (additive; default unchanged): for a course whose chapters share one system that each chapter's setup rebuilds, coming back to a chapter whose setup is not the one in place runs it again (a mark next to the workspace folder says which is). `labbox test-lab` tests such a lab chapter by chapter (setup, starter fails, the chapter's solution and its apply.sh, solution passes). Two backend tests.
 - A lab can be left out of the lab list and the public catalog with `listed: false` in lab.yaml (additive; its pages still open, and a learner who passed a task in it still sees its card). For the slow-checkout lab, whose chapter moves into Postgres on call. Image labbox/postgres-transactions-and-locks:v2: Postgres 19 server and client programs, PgBouncer 1.26, psycopg (v1 stays for the live site).
 
