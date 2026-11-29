@@ -44,7 +44,7 @@ function loadApp(folder, file = "app.js") {
 
 /** Sends one request to the app, without opening a port. */
 async function call(app, method, url, body, headers = {}) {
-  let r = request(app)[method.toLowerCase()](url);
+  let r = request(app)[method.toLowerCase()](url).timeout({ response: 3000, deadline: 5000 });
   for (const [k, v] of Object.entries(headers)) r = r.set(k, v);
   if (body !== undefined) r = r.send(body);
   return r;
@@ -96,6 +96,36 @@ chapter("welcome", "01-welcome", {
   },
 });
 
+// ---------- chapter 2: how the web works (Node's http module, no Express) ----------
+function loadHandler(folder) {
+  return loadApp(folder, "raw-server.js");
+}
+const HIVES = require("/check/tests/hives.json");
+
+PASS.raw_server = "GET /hives answered by hand: a status line, a Content-Type header and JSON text in the body. Express does exactly this for you.";
+PASS.status_codes = "405 with an Allow header and 404 with a JSON body: every request gets an honest answer, even the wrong ones.";
+chapter("how-the-web-works", "02-how-the-web-works", {
+  async raw_server(f) {
+    const res = await call(loadHandler(f), "GET", "/hives");
+    expectStatus(res, 200, "GET /hives");
+    expectJson(res, "GET /hives");
+    if (show(res.body) !== show(HIVES)) fail("The body should be the hives array, as JSON text: JSON.stringify(hives).", "the 7 hives", res.text);
+  },
+  async status_codes(f) {
+    const h = loadHandler(f);
+    const post = await call(h, "POST", "/hives");
+    expectStatus(post, 405, "POST /hives");
+    if ((post.headers.allow || "") !== "GET") fail("A 405 must say which methods are allowed, in the Allow header.", "Allow: GET", post.headers.allow || "no Allow header");
+    if (post.body?.error !== "method not allowed") fail('The 405 body should be {"error":"method not allowed"}.', '{"error":"method not allowed"}', post.text);
+    const missing = await call(h, "GET", "/queens");
+    expectStatus(missing, 404, "GET /queens (a path Hivelog does not have)");
+    expectJson(missing, "The 404");
+    if (missing.body?.error !== "not found") fail('The 404 body should be {"error":"not found"}.', '{"error":"not found"}', missing.text);
+    const home = await call(h, "GET", "/");
+    expectStatus(home, 200, "GET / (keep the home route)");
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);
@@ -108,7 +138,10 @@ chapter("welcome", "01-welcome", {
         await fn(ch.folder);
         report(task, true, PASS[task] || "ok");
       } catch (e) {
-        if (e instanceof Fail) report(task, false, e.message, e.expected, e.actual);
+        if (e && (e.timeout || e.code === "ECONNABORTED")) {
+          report(task, false, "the request never got an answer (it waited 3 seconds). Every path through the code must end the " +
+            "response: res.end(...), res.send(...) or res.json(...).");
+        } else if (e instanceof Fail) report(task, false, e.message, e.expected, e.actual);
         else report(task, false, `the check stopped with an error: ${String(e.message || e).split("\n")[0]}`);
       }
     }

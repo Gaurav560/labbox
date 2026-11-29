@@ -33,7 +33,7 @@ old ones. Left: the seven short labs (12 chapters), which need a syllabus and th
 | 19 | postgres-transactions-and-locks | Postgres: transactions and locks (short) | 2 | not started | |
 | 20 | rate-limiter | System design: a rate limiter (short) | 2 | not started | |
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
-| 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | in progress (1 of 21) | 29 Nov |
+| 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | in progress (2 of 21) | 29 Nov |
 | 23 | postgres-indexing-incident | Postgres: the slow checkout (short) | 1 | not started | |
 
 The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs); the owner picks the next lab.
@@ -43,6 +43,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Express ch 2 written: HTTP by hand with node:http, every curl -v and error captured, the hanging request shown
 - 29 Nov: Express ch 1 written: Hivelog, Express history checked on npm, Express 5's listen error found and handled; image labbox/express-api:v2
 - 29 Nov: Git ch 14 rewritten: the whole rescue and release re-run; reset --soft HEAD~1, pushing first and pushing only the tag tried
 - 29 Nov: Git ch 13 rewritten: ignores and tags re-run; tagging after the .gitignore commit (wrong commit), lightweight tags and add . first tried; check messages say how to recover

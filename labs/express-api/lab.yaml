@@ -92,3 +92,29 @@ chapters:
           - call: "GET /apiaries"
             gives: '[{"id":1,"name":"Manghar Ridge",...}, ...]'
             note: "three apiaries"
+  - id: how-the-web-works
+    title: How the web works
+    file: chapters/02-how-the-web-works.md
+    minutes: 50
+    folder: 02-how-the-web-works
+    tasks:
+      - id: raw_server
+        title: "raw-server.js: GET /hives by hand"
+        hints:
+          - "The handler has no code for /hives yet, so the request never gets an answer. Look at how the / branch is written."
+          - "Compare req.method and req.url, then write the status and the Content-Type with res.writeHead."
+          - "res.end only sends text: turn the array into JSON text with JSON.stringify first, then return."
+        examples:
+          - call: "GET /hives"
+            gives: "200, the seven hives as JSON"
+      - id: status_codes
+        title: "raw-server.js: 405 and 404, honestly"
+        hints:
+          - "A POST to /hives and a request for /queens still get no answer at all."
+          - "A 405 needs the header Allow: GET; a 404 is whatever reaches the end of the handler."
+          - "Keep the catch-all 404 as the very last lines of the handler, after every other if."
+        examples:
+          - call: "POST /hives"
+            gives: '405, Allow: GET, {"error":"method not allowed"}'
+          - call: "GET /queens"
+            gives: '404, {"error":"not found"}'
