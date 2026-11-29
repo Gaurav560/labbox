@@ -558,8 +558,12 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
     from app import checker, containers, lab_setup, services, workspace_files
     from app.models import Workspace
 
+    from app.config import get_settings
+
     short = uuid.uuid4().hex[:6]
-    tmp = Path(tempfile.mkdtemp(prefix=f"labbox-test-{lab.id}-"))
+    # On disk, next to real workspaces: /tmp may be a tmpfs, whose pages count against a service's memory limit (a
+    # database service with a few hundred MB of data was killed that way, 29 November).
+    tmp = Path(tempfile.mkdtemp(prefix=f"labbox-test-{lab.id}-", dir=get_settings().VOLUMES_DIR))
     vol = tmp / "workspace"
     vol.mkdir()
     workspace_files.chown(vol)
