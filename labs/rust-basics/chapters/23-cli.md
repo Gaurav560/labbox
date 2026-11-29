@@ -45,6 +45,17 @@ pub struct Args {
 
 `Args::parse()` in `main.rs` reads the real command line, and on `--help` or a mistake prints a message and exits.
 
+Read the top of the struct in `src/lib.rs` line by line:
+
+- `/// Summarise a wind farm's turbine log.`: the doc comment on the struct becomes the first line of `--help`
+  (clap drops the final full stop).
+- `#[derive(Parser, Debug, PartialEq)]`: `derive` asks the compiler to write code for us. `Parser` is clap's: it
+  writes the function that turns the words typed in the terminal into an `Args`. `Debug` and `PartialEq` let the
+  checks print and compare an `Args`.
+- `#[command(name = "windwatch", version, about)]`: the program's name in the help, `version` adds `--version` (it
+  prints `windwatch 0.1.0`, taken from `Cargo.toml`), and `about` uses the doc comment above.
+- `pub file: PathBuf`: `PathBuf` is Rust's owned file path, like a `String` made for paths.
+
 :::diagram{name="rs-cli"}
 The command line becomes an Args struct: clap matches names, fills defaults, converts types, or explains the mistake.
 :::
@@ -54,6 +65,31 @@ The command line becomes an Args struct: clap matches names, fills defaults, con
 Right now `turbine` and `low_kw` have no `long`, so clap expects them as more positions (`windwatch farm.csv T07 150`).
 Add `#[arg(long)]` above `turbine`, and change the line above `low_kw` to `#[arg(long, default_value_t = 200.0)]`.
 Remove the TODO.
+
+Before you start, see what the starter's help says (you will get some yellow `warning:` lines about unused imports
+first; they go away in the next task):
+
+```text
+Usage: windwatch <FILE> [TURBINE] [LOW_KW]
+
+Arguments:
+  <FILE>     The log file: CSV with the header turbine,time,wind_ms,power_kw
+  [TURBINE]  Only this turbine, like T07
+  [LOW_KW]   Flag readings below this power (kW) while the wind is 6 m/s or more [default: 200]
+```
+
+Three positions, and `--turbine T12` is refused with `error: unexpected argument '--turbine' found`.
+
+Step by step:
+
+1. In `23-cli/src/lib.rs`, delete the three TODO lines (15 to 17).
+2. Under the doc comment `/// Only this turbine, like T07`, add the line `#[arg(long)]`. Doc comment first, then the
+   attribute, then the field: both belong to the field below them.
+3. Change `#[arg(default_value_t = 200.0)]` to `#[arg(long, default_value_t = 200.0)]`.
+4. Run the `--help` command below and compare it with the help in "The night shift's program" further down.
+
+The usual slip: **`long` on only one field.** With `turbine` done and `low_kw` left as it was, Check says
+`clap refused windwatch farm.csv --turbine T07 --low-kw 150: error: unexpected argument '--low-kw' found`.
 
 ```bash run
 cd /workspace/23-cli && cargo run -q -- --help
@@ -109,7 +145,10 @@ for row in reader.deserialize() {                      // one Result<Reading, cs
 }
 ```
 
-`reader.deserialize()` needs to know what to make, and `let reading: Reading` tells it. `with_context` is anyhow's
+`reader.deserialize()` needs to know what type to build from each row. Here Rust could work it out on its own (the
+rows are pushed into the `Vec<Reading>` the function returns), but `let reading: Reading` says it where a reader sees
+it. With neither, for example a loop that only prints each row, the compiler cannot guess and gives a long, confusing
+error that starts `the trait bound '!: serde::de::DeserializeOwned' is not satisfied`. Writing the type fixes it. `with_context` is anyhow's
 (chapter 16): it wraps the error with a line a person can act on, and keeps the original underneath, so the night shift
 reads both "which file" and "what was wrong".
 :::
@@ -118,6 +157,29 @@ reads both "which file" and "what was wrong".
 Finish `read_readings(path)`: open the file with `csv::Reader::from_path(path)` and the context
 `"cannot open {}"`; then for each `row` in `reader.deserialize()`, make a `Reading` with the context `"bad row in {}"`
 and push it. Return `Ok(readings)`.
+
+Step by step:
+
+1. Delete the TODO and the two placeholder lines `let _ = path;` and `todo!()` (until then, running the program
+   stops with `panicked at 23-cli/src/lib.rs:42:5: not yet implemented`).
+2. `let mut reader = csv::Reader::from_path(path).with_context(|| format!("cannot open {}", path.display()))?;`.
+   `path.display()` turns the path into something `format!` can print. The `?` returns the error if the file cannot
+   be opened.
+3. `let mut readings = Vec::new();`, an empty list to fill.
+4. `for row in reader.deserialize() {`, then inside it the `let reading: Reading = row.with_context(...)?;` line and
+   `readings.push(reading);`.
+5. After the loop, `Ok(readings)`.
+
+The usual slip: **`let reader` without `mut`.** Reading moves the reader forward through the file, so it must be
+changeable:
+
+```text
+error[E0596]: cannot borrow `reader` as mutable, as it is not declared as mutable
+  --> 23-cli/src/lib.rs:37:16
+   |
+37 |     for row in reader.deserialize() {
+   |                ^^^^^^ cannot borrow as mutable
+```
 
 ```bash run
 cd /workspace/23-cli && cargo run -q -- data/farm.csv
@@ -179,12 +241,19 @@ $ cargo run -q -- data/farm.csv --turbin T12
 error: unexpected argument '--turbin' found
 
   tip: a similar argument exists: '--turbine'
+
+Usage: windwatch --turbine <TURBINE> <FILE>
+
+For more information, try '--help'.
 ```
 
-In `broken.csv`, line 3 has `22O0` (a letter O) where the power should be: serde names the record, the line, the byte
-and the field. The second error comes from the operating system, wrapped by your context. The third is clap's own,
+In `broken.csv`, line 3 has `22O0` (a letter O) where the power should be. Read the cause from left to right:
+`record 2` (csv counts the header as record 0, so the broken row is record 2), `line: 3` (lines counted from 1),
+`byte: 61` (the row starts 61 bytes into the file: the header line is 30 bytes with its newline, the first row 31) and
+`field 3` (fields counted from 0, so field 3 is the fourth column, `power_kw`). The second error comes from the operating system, wrapped by your context. The third is clap's own,
 with a suggestion. None of them is a panic or a stack trace: `main` returns `anyhow::Result`, and anyhow prints the
-chain.
+chain. The program also tells the shell it failed through its **exit code** (a number every program returns, 0 for
+success): 1 for the two errors from your code, 2 for clap's usage error. Type `echo $?` straight after a run to see it.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -219,7 +288,8 @@ How does serde know which CSV column goes into `wind_ms`?
 - [x] By the header: the column named `wind_ms` fills the field named `wind_ms`
 - [ ] It does not; you match them by hand
 :::explain
-Reorder the columns in the file and it still works. Rename one and serde reports the missing field.
+Reorder the columns in the file and it still works. Rename one (say `wind` instead of `wind_ms`) and the row fails
+with `missing field 'wind_ms'`.
 :::
 :::
 
@@ -231,7 +301,8 @@ Reorder the columns in the file and it still works. Rename one and serde reports
 `cargo build` and `cargo test`.
 
 **Shipping it.** `cargo build --release` makes one file, `target/release/windwatch`, with everything inside: copy it to
-another Linux machine and it runs, with no Rust installed there. `cargo install --path .` puts it on your own `PATH`.
+another Linux machine and it runs, with no Rust installed there. (It still uses the machine's C library, glibc, so the
+other machine needs the same or a newer version; most do.) `cargo install --path .` puts it on your own `PATH`.
 
 **Big files.** `csv` reads row by row, so a 10 GB log never sits in memory at once if you process rows as they arrive
 instead of collecting them.

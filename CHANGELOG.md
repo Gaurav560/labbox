@@ -2,6 +2,7 @@
 
 ## 29 November: Rust from zero rewritten (easy, detailed, checked)
 
+- Chapter 23 (cli): corrected the claim that `let reading: Reading` is required (the return type already tells Rust; the note is needed only when nothing else does, error quoted); record, line, byte and field in the CSV error explained; exit codes 1 and 2 measured; the glibc caveat for copying a binary added; slips tried against the check.
 - Chapter 22 (testing): the unit test read line by line, steps in words, the 7.5 m/s value worked out, two slips per task tried against the check and quoted.
 - Chapter 21: the iterator-against-loop timings re-run on this lab's image (release: 3.57 vs 3.67 ms, then 4.03 vs 3.97 ms, so neither is faster; debug: 13.00 vs 10.35 ms), with a note that numbers depend on the machine; the laziness Guess first tried (nothing printed; 'unused Map that must be used' and the lazy note quoted); both chains read step by step, with the check's edge cases (24.0 m/s at 1,999 kW counts, 11.9 does not).
 - Chapter 20: the program's output and E0373 re-run (identical); T19's two false alarms checked against the rules' code; the starter's placeholder closure (move |_r| todo!()) and the _ explained; steps in words for alerts, with the loop order the check expects; the check's cases quoted; history checked (Church 1936, Lisp 1958, Scheme 1975, Java 8 2014).
