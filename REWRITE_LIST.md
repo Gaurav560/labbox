@@ -19,7 +19,7 @@ Status: **10 of 23 labs done** (221 of 339 chapters; FastAPI grew from 1 chapter
 | 7 | python-basics | Python from zero | 19 | done (19 of 19) | 28 Nov |
 | 8 | java-basics | Java from zero | 18 | done (18 of 18) | 28 Nov |
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
-| 10 | go-basics | Go from zero | 18 | not started | |
+| 10 | go-basics | Go from zero | 18 | in progress (1 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
 | 12 | redis-in-practice | Redis in practice | 17 | not started | |
 | 13 | linux-on-call | Linux on call | 15 | not started | |
@@ -41,6 +41,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Go ch 1 done: build story made exact (Pike's 45-minute build); every line of the programs read; timings and binary size measured (0.03 s cached, 2.3 MB static); go:build ignore explained with the real error; slips tried. No new notes image (owner: no AI images tonight).
 - 28 Nov: FastAPI Part 4 done (ch 16 to 21): security, roles, async and background, middleware and settings, SSE, capstone. FASTAPI COURSE DONE (21 chapters, 42 tasks); test-lab green; 296 fast backend tests.
 - 28 Nov: FastAPI Part 3 done (ch 11 to 15): dependencies, SQLModel, CRUD, routers, testing with planted bugs; index measured (6.11 vs 0.187 ms); test-lab green.
 - 28 Nov: FastAPI Part 2 done (ch 6 to 10): models, response models, 409 handler, PATCH/DELETE, headers and uploads; slips captured; test-lab green.
