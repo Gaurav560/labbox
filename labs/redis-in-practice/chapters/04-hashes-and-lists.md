@@ -125,8 +125,12 @@ Store three prices of Basket's catalogue, in rupees, in **one hash** called `cat
 | `dal` | `120` |
 | `mangoes` | `300` |
 
+Your steps, in words: one `HSET` with the key `catalogue`, then the three field and value pairs one after another.
+It should answer `(integer) 3`.
+
 Check it with `HGETALL catalogue`, then press **Check**. If you get a WRONGTYPE error, the key already holds
-something else: `DEL catalogue` and try again.
+something else: `DEL catalogue` and try again. (We tried it: after `SET catalogue x`, `HSET catalogue rice 60`
+answered `WRONGTYPE Operation against a key holding the wrong kind of value`.)
 :::
 
 :::step{type=task task=customer_profile title="Your turn: Asha's profile"}
@@ -137,6 +141,10 @@ Build Asha's customer profile as a hash, `customer:42`, and keep it up to date t
 3. She has reached the gold tier: add a field `tier` with the value `gold`.
 
 `HGETALL customer:42` should show name Asha, orders 8 and tier gold. Press **Check**.
+
+Step 2 is chapter 2's counter idea, for one field: `HINCRBY` with the key, the field and 1. It answers the new
+number, `(integer) 8`. Check compares all three fields exactly, so `Asha` needs its capital A, and there must be no
+other fields.
 :::
 
 :::step{type=concept title="Lists: things in order"}
@@ -182,7 +190,8 @@ A packer takes the next job from the right, so the oldest order goes first:
 :::
 
 Lists are also good for **"the last few"**: Basket's "recently viewed" row keeps a customer's last three items.
-Push each view on the left, then trim the list to three:
+Push each view on the left, then trim the list to three. Here `recent:42` already held three views, `mangoes`,
+`dal` and `rice` (newest first), and Asha has just looked at eggs:
 
 ```text
 > LPUSH recent:42 eggs
@@ -195,7 +204,8 @@ OK
 3) "dal"
 ```
 
-`LTRIM key 0 2` keeps positions 0 to 2 and throws the rest away, so the list never grows past three.
+`LPUSH` answered 4: for a moment the list had four entries. `LTRIM key 0 2` keeps positions 0 to 2 and throws the
+rest away (here the oldest, `rice`), so the list never grows past three.
 :::
 
 :::step{type=task task=order_queue title="Your turn: the order queue"}
@@ -206,6 +216,13 @@ Run Basket's order queue, `orders:pending`:
 
 `LRANGE orders:pending 0 -1` should now show the two orders still waiting, newest first: `o3`, `o2`. Press
 **Check**.
+
+`LPUSH` with several values pushes them one at a time, left to right, so `LPUSH orders:pending o1 o2 o3` leaves
+`o3` at the front, exactly as three separate pushes would.
+
+The usual slip, tried in this lab: `RPUSH` (on the right) and then `RPOP`. Both ends are the same, so the list
+behaves like a stack: `RPOP` took `o3`, the **newest**, and the queue shows `o1`, `o2`. Check says the two newest
+should still be waiting. A queue needs one end for in and the other for out.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -253,8 +270,10 @@ the list and was never finished. There is `LMOVE` (move it to a "processing" lis
 but there is no record of who is working on what, and no way for several teams to read the same jobs. Chapter 12's
 **streams** solve exactly that, with consumer groups and acknowledgements.
 
-**Hashes are compact.** A small hash (by default up to 128 fields with short values) is stored in a compact
-encoding called a listpack, which uses far less memory than the same data in separate keys. Storing a million
+**Hashes are compact.** A small hash is stored in a compact encoding called a **listpack**, which uses far less
+memory than the same data in separate keys. `OBJECT ENCODING stock:baner` answered `listpack`. How small is small?
+We asked this lab's Redis with `CONFIG GET hash-max-listpack-*`: up to 512 fields, each value up to 64 bytes. A
+bigger hash is converted to an ordinary hash table, which is faster for huge hashes but uses more memory. Storing a million
 small objects as hashes instead of a million separate string keys can save a lot of memory, which is exactly
 what Instagram described doing in 2011 for hundreds of millions of photo IDs.
 :::

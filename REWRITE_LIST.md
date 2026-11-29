@@ -21,7 +21,7 @@ Status: **10 of 23 labs done** (221 of 339 chapters; FastAPI grew from 1 chapter
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
-| 12 | redis-in-practice | Redis in practice | 17 | in progress (3 of 17) | 29 Nov |
+| 12 | redis-in-practice | Redis in practice | 17 | in progress (4 of 17) | 29 Nov |
 | 13 | linux-on-call | Linux on call | 15 | not started | |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
 | 15 | git-without-fear | Git without fear | 14 | not started | |
@@ -41,6 +41,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Redis ch 4 FINDING: 'small hashes up to 128 fields by default' was wrong for this Redis: CONFIG GET says 512 fields, 64-byte values. Corrected. Every hash and list output re-run; the recent:42 example now shows its earlier state; the RPUSH+RPOP slip tried against the check.
 - 29 Nov: Redis ch 3 done: every TTL output re-run (117, -2, -1, 600, the EX 0 error); OTP named; hz 10 shown; subexpiry explained; slips tried (EX 30 for minutes gives 30 seconds; EX 5, PX 300, SET then EXPIRE explained).
 - 29 Nov: Redis ch 2 done: every command re-run; the unquoted-spaces claim corrected (it is ERR syntax error, not three keys); slips tried against the check (basket, DEL with a pattern answers 0); honest note that Check cannot tell DECRBY from SET; xargs DEL shown.
 - 29 Nov: Redis ch 1 done: compare.py, --latency and redis-benchmark re-run on the lab Redis (0.019 ms, 204,498 GETs/s); p99 shown from a --csv run (0.311 ms, max 12.2 ms); epoll and io-threads read from the server; O(1) explained; Valkey claim made exact (forked from 7.2); release date checked (26 Feb 2009); slips tried (a unit, a thousands comma).
