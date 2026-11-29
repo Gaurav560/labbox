@@ -54,6 +54,17 @@ Finish `capacity_mw(turbines)`: return `turbines * RATED_POWER_KW / 1_000`.
 The functions you finish in this course live in `src/lib.rs`, the crate's **library**; `src/main.rs` is a small
 program that uses them, so you can see them work.
 
+Read the function's first line: `pub fn capacity_mw(turbines: u32) -> u32`. `pub` (public) lets `main.rs` use it,
+`turbines: u32` is its input, a whole number that cannot be negative (chapter 3 explains `u32`), and `-> u32` is the
+type it gives back. The `todo!()` in its body is a placeholder macro that stops the program with "not yet
+implemented" if the function is called; your line replaces it. The last expression in a function, written **without**
+a semicolon, is what it returns (chapter 4 explains why).
+
+Your steps, in words: delete `todo!()` and write the one expression from the task, with no `;` at the end.
+
+The usual slip, tried on this lab's machine: dividing first, `turbines / 1_000 * RATED_POWER_KW`. For 40 turbines,
+`40 / 1_000` is already 0 in whole numbers, so the answer is `0`, and Check shows it next to the wanted 100.
+
 Press **Check**.
 :::
 
@@ -109,6 +120,11 @@ cd /workspace/02-variables && cargo run --bin ch02-variables
 ```
 
 Press **Check**.
+
+The usual slip, tried on this lab's machine: skipping the middle shadow and parsing `"12.5 m/s"` straight away.
+`parse()` cannot read the unit, and `unwrap()` stops the program:
+`called Result::unwrap() on an Err value: ParseFloatError { kind: Invalid }`. Each shadow must clean the text a
+little more before the last one turns it into a number.
 :::
 
 :::step{type=try title="A capacity that lost half a megawatt"}

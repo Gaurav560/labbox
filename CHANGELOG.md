@@ -2,6 +2,7 @@
 
 ## 29 November: Rust from zero rewritten (easy, detailed, checked)
 
+- Chapter 2: the program's output and the E0384 error re-run on Rust 1.100 (exact); the task function's first line read (pub, u32, -> u32), todo!() explained, and the no-semicolon return explained where it is first needed; steps in words; slips tried (dividing first gives 0 MW; parsing '12.5 m/s' without removing the unit panics with ParseFloatError { kind: Invalid }); shadowing in a quick check re-run (20).
 - Chapter 1: the broken program's three errors re-run on Rust 1.100 (they match; the shortened part explained, 'and 57 others'); rustc --explain pointed out; a repeat cargo run timed (0.17 s); why 40 times 2.5 prints as 100; steps in words for both tasks; slips tried (text without quotes; as i32 on 2.5 gives Capacity: 80 MW).
 
 ## 29 November: Linux on call rewritten (easy, detailed, checked)

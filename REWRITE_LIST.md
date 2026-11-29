@@ -21,7 +21,7 @@ rewritten without new notes images, at the owner's request: their 35 notes pages
 | 8 | java-basics | Java from zero | 18 | done (18 of 18) | 28 Nov |
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
-| 11 | rust-basics | Rust from zero | 28 | in progress (1 of 28) | 29 Nov |
+| 11 | rust-basics | Rust from zero | 28 | in progress (2 of 28) | 29 Nov |
 | 12 | redis-in-practice | Redis in practice | 17 | done (17 of 17) | 29 Nov |
 | 13 | linux-on-call | Linux on call | 15 | done (15 of 15) | 29 Nov |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
@@ -42,6 +42,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Rust ch 2 done: main's output, E0384 and the parse panic re-run; pub, u32, todo!() and the returning last expression explained before the task; slips tried (dividing first gives 0; parsing with the unit panics).
 - 29 Nov: Rust ch 1 done: the three compiler errors re-run on Rust 1.100 (exact match; the cut part explained); --explain noted; run time measured (0.17 s); steps in words; slips tried (no quotes; as i32 gives 80 MW); why 100 prints without .0.
 - 29 Nov: Linux ch 15 done: the incident walked through on the lab machine (start.sh says started with exit 0 even after an error; the real fixes confirmed); method in words without a recipe; watchdog slips tried against the live check (no cd; logging when healthy). LINUX LAB DONE (15 of 15); validate passes; test-lab green.
 - 29 Nov: Linux ch 14 done: systemctl status cron, the cron unit and the apt-daily timer re-read on a real Ubuntu 24.04 server (matched); systemctl and crontab noted as absent from the lab machine; tar re-run; steps in words; slips tried against the live check (relative ExecStart; 9 0 * * 1; 5 instead of */5).
