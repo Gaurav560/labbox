@@ -1161,3 +1161,8 @@ html { scroll-behavior: smooth; }
 .uh-hero-print.is-rider img { object-position: 72% 40%; }
 /* "Learn to ride it." in red (owner, 28 November) */
 .uh-hero h1 em { color: var(--vermilion); }
+
+/* Coming soon (owner, 29 November): the shared cards, on paper with hairline rules. */
+.soon-card { border-color: var(--rule); border-top-color: var(--ink); border-radius: 6px; background: var(--panel); }
+.soon-strip { border-color: var(--rule); border-radius: 6px; }
+.soon-icon { border-radius: 6px; }

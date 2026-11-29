@@ -12,6 +12,7 @@ import { byCategory, TRACK_LABEL } from "../components/UkiyoDirectory";
 import { TRACK_INK, TrackArt } from "../components/UkiyoArt";
 import { SITE } from "../site";
 import { useTheme } from "../theme";
+import { UpcomingCards } from "../components/Upcoming";
 
 /*
  * The public home page in the Ukiyo design (owner, 25 November: "redesign the home page; the inside looks cool").
@@ -46,6 +47,7 @@ export default function HomePage() {
           <a href="#ai">AI labs</a>{/* jumps to the AI section (owner, 27 November) */}
           <Link to="/library">Premium Reads</Link>
           <Link to="/pricing">Pricing</Link>
+          <a href="#soon">Coming soon</a>
           <a href="#faq">FAQs</a>
         </nav>
         <span className="spacer" />
@@ -137,6 +139,16 @@ export default function HomePage() {
             <p className="uh-section-lead">Every lab you finish gives you a certificate with its own link, made automatically. Post it on LinkedIn, X, WhatsApp or anywhere else.</p>
           </header>
           <HomeCertificate />
+        </section>
+
+        {/* What is coming (owner, 29 November): display only, the owner says when each one is built. */}
+        <section id="soon" className="uh-section uh-soon" aria-labelledby="soon-title">
+          <header className="uh-head">
+            <p className="u-kicker">Coming soon</p>
+            <h2 id="soon-title">What we are building next. <em>For learners who want more.</em></h2>
+          </header>
+          <UpcomingCards />
+          <p className="uh-all"><Link to="/coming-soon">More about what is coming →</Link></p>
         </section>
 
         <section className="uh-final" aria-labelledby="final-title">
