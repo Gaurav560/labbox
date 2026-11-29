@@ -24,7 +24,7 @@ Status: **14 of 23 labs done** (299 of 339 chapters; FastAPI grew from 1 chapter
 | 11 | rust-basics | Rust from zero | 28 | done (28 of 28) | 29 Nov |
 | 12 | redis-in-practice | Redis in practice | 17 | done (17 of 17) | 29 Nov |
 | 13 | linux-on-call | Linux on call | 15 | done (15 of 15) | 29 Nov |
-| 14 | sql-from-zero | SQL from zero | 14 | in progress (2 of 14) | 29 Nov |
+| 14 | sql-from-zero | SQL from zero | 14 | in progress (3 of 14) | 29 Nov |
 | 15 | git-without-fear | Git without fear | 14 | not started | |
 | 16 | python-collections | Python collections (short) | 2 | not started | |
 | 17 | java-collections | Java collections (short) | 2 | not started | |
@@ -42,6 +42,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: SQL ch 3 rewritten: every query re-run; the tie-breaker slip and DISTINCT without ORDER BY tried (shuffled order shown)
 - 29 Nov: SQL ch 2 rewritten: every query re-run (35 seats, 1,541 cancelled, the AND/OR trap); slips tried; the quotes hint names the learner's word
 - 29 Nov: SQL ch 1 rewritten: every output re-run on Postgres 16; check now refuses a right answer without ORDER BY
 - 29 Nov: Rust ch 28 rewritten: the service and every curl re-run (201, 422, 415, 404, the summary); slips quoted; 422's name explained; binary measured (2.2 MB)
