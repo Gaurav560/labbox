@@ -76,7 +76,10 @@ GET: 41841.00 requests per second, p50=0.263 msec
 ```
 
 The same Redis now manages only about **7,000** writes a second, and the median write takes 2.7 ms instead of
-0.13 ms: every request moves a hundred thousand bytes. Put together:
+0.13 ms: every request moves a hundred thousand bytes. (We ran all four again tonight: 200,400, then 90,991, then
+2,262,443, and 14,641 SETs a second with 100 KB values. The big-value run moves the most from run to run, because
+it depends on how fast the machine copies memory at that moment; the order of the four never changed.) Put
+together:
 
 | How Redis is used | GETs per second, this lab |
 |---|---|
@@ -100,10 +103,11 @@ collection is O(N), and on a big collection that adds up fast. The lab's report 
 > ZCARD report:2025
 (integer) 100000
 > MEMORY USAGE report:2025
-(integer) 9689376
+(integer) 10809376
 ```
 
-A sorted set of 100,000 members, almost 10 MB. Asking for all of it at once (`ZRANGE report:2025 0 -1`) makes
+A sorted set of 100,000 members, about 10.8 MB (an earlier run of this lab measured 9.7 MB; the exact figure
+depends on the Redis version's memory allocator). Asking for all of it at once (`ZRANGE report:2025 0 -1`) makes
 Redis walk all 100,000 members and build one huge answer, while every other client waits.
 
 | Command | Cost | Careful with |
@@ -123,29 +127,32 @@ returns all million; `SISMEMBER` checks one.)
 :::
 
 :::step{type=example title="Worked example: what INFO commandstats says"}
-Redis keeps statistics per command: how many times each ran, and how long it took **inside the server**. Here, 200
-`GET`s and two `ZRANGE`s on the report key (one for everything, one for the top ten) ran, and then:
+Redis keeps statistics per command: how many times each ran, and how long it took **inside the server**. Here, the
+counters were reset (`CONFIG RESETSTAT`), then 200 `GET`s of existing keys and two `ZRANGE`s on the report key (one
+for everything, one for the top ten) ran, and then:
 
 ```bash run
 redis-cli INFO commandstats | grep -E "cmdstat_(get|zrange):"
 ```
 
 ```text
-cmdstat_get:calls=200,usec=190,usec_per_call=0.95,rejected_calls=0,failed_calls=0
-cmdstat_zrange:calls=2,usec=3409,usec_per_call=1704.50,rejected_calls=0,failed_calls=0
+cmdstat_zrange:calls=2,usec=3116,usec_per_call=1558.00,rejected_calls=0,failed_calls=0
+cmdstat_get:calls=200,usec=65,usec_per_call=0.32,rejected_calls=0,failed_calls=0
 ```
 
 Read each line:
 
 1. `calls=200`: `GET` ran 200 times.
-2. `usec=190`: in total, Redis spent 190 **microseconds** on them.
-3. `usec_per_call=0.95`: under one microsecond per `GET`. That is pure server time; everything else your app
-   waited for was the network.
-4. For `ZRANGE`: 2 calls, 3,409 microseconds, **1,704.5 per call** on average. The full read of 100,000 members
-   took almost all of that; the top-ten read was nearly free.
+2. `usec=65`: in total, Redis spent 65 **microseconds** on them.
+3. `usec_per_call=0.32`: about a third of a microsecond per `GET`. That is pure server time; everything else your
+   app waited for was the network.
+4. For `ZRANGE`: 2 calls, 3,116 microseconds, 1,558 per call **on average**. An average of two very different
+   calls hides the truth, so we measured the top-ten read on its own: 5 microseconds. The full read of 100,000
+   members took the other 3,111.
 
-So a single `ZRANGE` of the whole report cost Redis as much time as about **1,800 `GET`s**. During those
-milliseconds, nobody else was served. `CONFIG RESETSTAT` sets these counters back to zero, so you can measure a
+So a single `ZRANGE` of the whole report cost Redis as much time as about **9,700 `GET`s** (3,111 divided by 0.32).
+During those 3 milliseconds, nobody else was served. (`rejected_calls` and `failed_calls` count commands refused
+before running, or that ended in an error; both are 0 here.) `CONFIG RESETSTAT` sets these counters back to zero, so you can measure a
 quiet period and a busy one separately.
 :::
 
@@ -172,7 +179,8 @@ someone switched it off. It still holds what it caught:
 redis-cli SLOWLOG GET
 ```
 
-Here is what it showed in this lab (your ids, times and addresses will differ):
+Here is what it showed in this lab (your ids, times and addresses will differ: tonight's run showed 1,343, 2,879 and
+3,569 microseconds for the same three commands):
 
 ```text
 1) 1) (integer) 36
@@ -230,6 +238,9 @@ Store what you found in two keys:
 
 Press **Check**. If it says your key is in the slow log but not the slowest, compare the durations once more:
 newest is not slowest.
+
+The command name is what the slow log shows in its fourth part, without its arguments: `ZRANGE`, not
+`ZRANGE report:2025 0 -1`. Capitals or small letters both pass.
 :::
 
 :::step{type=concept title="Keep the slow log on"}
@@ -265,6 +276,10 @@ Turn the slow log back on, the way a production team would:
 2. Keep at least the last **1000** entries.
 
 Check both with `CONFIG GET slowlog*`, then press **Check**.
+
+The usual slip: thinking the unit is milliseconds and setting `CONFIG SET slowlog-log-slower-than 10`. That logs
+every command slower than 10 **microseconds**, which on a busy server is a great many ordinary ones, and Check (which
+accepts anything from 1 to 10,000) cannot tell you that is not what you meant. 10 ms is `10000`.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
