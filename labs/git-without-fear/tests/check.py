@@ -404,6 +404,18 @@ def merge_reviewed():
 
 # ---------- chapter 11: rebase ----------
 
+def sinhagad_undoes_main(r):
+    """The branch should change only trails.md compared with main. A squash with git reset --soft main done before the
+    rebase stages the branch's old files, so its one commit quietly undoes main's work (tips.md deleted)."""
+    _, names = git(r, "diff", "--name-only", "main", "feature/sinhagad")
+    extra = [n for n in names.split() if n != "trails.md"]
+    if extra:
+        return ("feature/sinhagad undoes work from main: " + ", ".join(extra) + " differ from main (tips.md deleted?). "
+                "That happens when git reset --soft main runs before the rebase: the staged files are the branch's old "
+                "ones. Reset lab, rebase first, then squash.")
+    return None
+
+
 def rebase_branch():
     r = "11-rebase/trails"
     if not repo_ok("rebase_branch", r, 11):
@@ -417,6 +429,9 @@ def rebase_branch():
         return report("rebase_branch", False, "The branch has a merge commit. Rebase replays your commits instead of merging (Reset lab to retry).")
     if "- Best season: all year" not in (show(r, "feature/sinhagad", "trails.md") or ""):
         return report("rebase_branch", False, "The Sinhagad section is incomplete on the branch.")
+    undo = sinhagad_undoes_main(r)
+    if undo:
+        return report("rebase_branch", False, undo)
     report("rebase_branch", True, "feature/sinhagad now sits on top of the latest main: a straight line of history.")
 
 
@@ -432,6 +447,9 @@ def squash_commits():
         return report("squash_commits", False, "Give the single commit a real message, like \"Add Sinhagad\".", "a clear message", subjects[0])
     if "- Best season: all year" not in (show(r, "feature/sinhagad", "trails.md") or ""):
         return report("squash_commits", False, "The squashed commit lost some of the Sinhagad lines.")
+    undo = sinhagad_undoes_main(r)
+    if undo:
+        return report("squash_commits", False, undo)
     report("squash_commits", True, f"One clear commit, \"{subjects[0]}\", instead of three wip ones.")
 
 
