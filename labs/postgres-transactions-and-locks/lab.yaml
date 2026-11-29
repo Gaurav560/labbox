@@ -408,3 +408,28 @@ chapters:
         examples:
           - call: "two crossing SELECT settle(...) calls"
             gives: "both finish; one waits about half a second"
+  - id: vacuum
+    title: Vacuum and bloat
+    file: chapters/14-vacuum.md
+    minutes: 55
+    folder: 14-vacuum
+    setup: [bash, /lab/setup/chapter.sh, "14"]
+    tasks:
+      - id: find_bloat
+        title: "bloat.sql: which tables carry dead versions?"
+        hints:
+          - "pg_stat_user_tables has one row per table, with n_live_tup and n_dead_tup."
+          - "The percentage is 100.0 times dead over live plus dead; nullif(..., 0) avoids dividing by zero."
+          - "Six columns as the TODO lists them, ordered by n_dead_tup, the most first."
+        examples:
+          - call: "psql -f bloat.sql"
+            gives: "wallets | 50000 | 400000 | 88.9 | 22 MB |"
+      - id: vacuum_blocker
+        title: "horizon.sql: free the cleaner"
+        hints:
+          - "VACUUM VERBOSE says the dead versions are not yet removable: some snapshot might still see them."
+          - "pg_stat_activity.backend_xmin shows each session's oldest needed transaction; the oldest one sets the cutoff."
+          - "Terminate the nightly export, idle in transaction, then VACUUM wallets again."
+        examples:
+          - call: "VACUUM (VERBOSE) wallets"
+            gives: "tuples: 400000 removed, 50000 remain, 0 are dead but not yet removable"

@@ -896,6 +896,48 @@ PASS["ordered_updates"] = "Settlements on the same pair now queue instead of dea
 chapter("deadlocks", read_deadlock=read_deadlock, ordered_updates=ordered_updates)
 
 
+# ---------- chapter 14: vacuum and bloat ----------
+
+def find_bloat():
+    got = run_sql_file("14-vacuum/bloat.sql")
+    if not got:
+        fail("bloat.sql printed no rows yet. Write the query below the TODO.")
+    if any(len(r) != 6 for r in got):
+        fail("Six columns, please: table_name, live, dead, dead_pct, size, last_autovacuum.", 6, len(got[0]))
+    want = dict(rows("SELECT relname, n_dead_tup FROM pg_stat_user_tables"))
+    names = [r[0] for r in got]
+    if sorted(names) != sorted(want):
+        fail("One row per table of Gridpay (pg_stat_user_tables).", ", ".join(sorted(want)), ", ".join(names))
+    try:
+        dead = [int(float(r[2])) for r in got]
+    except ValueError:
+        fail("dead should be a number (n_dead_tup).", "a number", got[0][2])
+    if dead != sorted(dead, reverse=True):
+        fail("Order the tables by dead row versions, the most first.", "descending dead", ", ".join(map(str, dead)))
+    for r in got:
+        if abs(int(float(r[2])) - want[r[0]]) > 1000:
+            fail(f"The dead column for {r[0]} should be n_dead_tup.", want[r[0]], r[2])
+
+
+def vacuum_blocker():
+    old = rows("""SELECT pid, application_name FROM pg_stat_activity
+                  WHERE application_name = 'nightly-export' AND backend_xmin IS NOT NULL""")
+    dead = one("SELECT n_dead_tup FROM pg_stat_user_tables WHERE relname = 'wallets'")
+    if old:
+        hint = (" VACUUM ran, and could not remove them: the export's snapshot might still need them."
+                if dead and dead >= 300000 and one("SELECT last_vacuum IS NOT NULL FROM pg_stat_user_tables WHERE relname = 'wallets'") else "")
+        fail(f"The nightly export (pid {old[0][0]}) still holds the oldest snapshot, idle in transaction." + hint,
+             "no session holding a snapshot from before the updates", f"pid {old[0][0]}, nightly-export")
+    if dead is None or dead > 50000:
+        fail("The export is gone, but wallets still carries its dead row versions. Run VACUUM wallets (autovacuum would "
+             "get there within a minute or two).", "fewer than 50000 dead", dead)
+
+
+PASS["find_bloat"] = "A bloat report: wallets carried eight dead versions for every live row."
+PASS["vacuum_blocker"] = "The oldest snapshot is gone, and VACUUM removed the dead versions it had been protecting."
+chapter("vacuum", find_bloat=find_bloat, vacuum_blocker=vacuum_blocker)
+
+
 # ---------- run ----------
 
 def main():
