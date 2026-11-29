@@ -21,7 +21,7 @@ Status: **10 of 23 labs done** (221 of 339 chapters; FastAPI grew from 1 chapter
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
-| 12 | redis-in-practice | Redis in practice | 17 | in progress (13 of 17) | 29 Nov |
+| 12 | redis-in-practice | Redis in practice | 17 | in progress (14 of 17) | 29 Nov |
 | 13 | linux-on-call | Linux on call | 15 | not started | |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
 | 15 | git-without-fear | Git without fear | 14 | not started | |
@@ -41,6 +41,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Redis ch 14 done: the incident recreated from its setup and re-investigated (OOM, 64.27M, 35,007 keys, --bigkeys, 25,659,240 bytes, 39.53M after UNLINK); volatile-lru re-run (17,945 evicted, carts intact); fragmentation and maxmemory-samples read from the server; chapter 8's 124 bytes updated to 92; why UNLINK works on a full Redis explained.
 - 29 Nov: Redis ch 13 FINDING: '1 ZRANGE = about 1,800 GETs' came from an average of a full and a top-ten read; measured separately (top ten 5 us, full 3,111 us, GET 0.32 us) it is about 9,700. Benchmarks, MEMORY USAGE (10.8 MB, not 9.7), commandstats and the slow log re-run; slips tried against the live check (the newest entry is not the slowest; the 10-microsecond threshold explained).
 - 29 Nov: Redis ch 12 done: stream commands, PUBLISH 0, XPENDING (idle 600,076 ms, delivery count 2) and XAUTOCLAIM re-run after the real setup; the ID's date made exact (22 Nov 2026); slips tried (a group made with $ reads nothing); XDEL vs XACK explained; steps in words.
 - 29 Nov: Redis ch 11 done: double booking re-run (3, 5, 5 told yes); the stolen release re-run; the fixed app re-run (1 of 30, three times; token-B refused); slip tried against the live check ('is False' on redis-py's None lets all 30 through); what Check cannot see (no lifetime, release outside finally) said honestly.
