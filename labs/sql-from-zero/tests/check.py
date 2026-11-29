@@ -33,7 +33,7 @@ QUERIES = {
     # chapter 4: text, numbers, dates and NULL
     "night_trips": ("04-text-dates-null/q1.sql",
                     "SELECT id, departs_at FROM trips WHERE departs_at >= '2026-11-15 21:00' AND departs_at < '2026-11-16' "
-                    "ORDER BY departs_at", True, None),
+                    "ORDER BY departs_at, id", True, None),
     "missing_emails": ("04-text-dates-null/q2.sql", "SELECT COUNT(*) FROM passengers WHERE email IS NULL", False, None),
     # chapter 5: joins
     "route_names": ("05-joins/q1.sql",
@@ -148,8 +148,12 @@ def check_query(conn, task, file, reference, ordered, names):
         got, want = sorted(got, key=str), sorted(want, key=str)
     if got != want:
         if ordered and sorted(got, key=str) == sorted(want, key=str):
-            return report(task, False, f"{file} returns the right rows, in the wrong order. Check ORDER BY.",
+            return report(task, False, f"{file} returns the right rows, in the wrong order. Check ORDER BY, and give "
+                          "equal values a tie-breaker (chapter 3).",
                           short(want), short(got))
+        if re.search(r"(=|<>|!=)\s*null\b", body, re.I):
+            return report(task, False, f"{file} compares with NULL using = or <>, which is never true. Use IS NULL or "
+                          "IS NOT NULL.", short(want), short(got))
         first = next(i for i, (a, b) in enumerate(zip(got, want)) if a != b)
         return report(task, False, f"Row {first + 1} of {file} is different (check the filter and the columns).",
                       short(want[first:]), short(got[first:]))
