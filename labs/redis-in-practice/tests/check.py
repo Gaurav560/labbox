@@ -625,7 +625,7 @@ def stampede_lock():
         return report("stampede_lock", False, f"{len(bad)} of 30 requests did not get the price.", "200 and 90 for all 30", f"{bad[0].status_code} {bad[0].text[:100]}")
     if calls > 2:
         return report("stampede_lock", False, f"30 requests at once on an empty cache made {calls} calls to the slow catalogue.", "1 (at most 2)", str(calls))
-    report("stampede_lock", True, f"30 requests at once, {calls} call to the catalogue. The stampede is over.")
+    report("stampede_lock", True, f"30 requests at once, {calls} call{'s' if calls != 1 else ''} to the catalogue. The stampede is over.")
 
 
 def jitter_ttl():
