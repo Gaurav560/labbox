@@ -2,6 +2,7 @@
 
 ## 29 November: Git without fear rewritten (easy, detailed, checked)
 
+- Chapter 8 (stash and clean): every command re-run (the switch that carries the change, stash, pop, both dry runs); steps in words with the real answers; skipping the stash and an unnamed git clean -fd tried, with the check's messages.
 - Chapter 7 (undoing shared history): status, revert, push and the real reflog re-run; found that a learner who copies the example's HEAD@{1} after doing the revert task gets "Add trekking tips", because every command pushes the reflog numbers down: the lesson shows the real reflog and the check now says to use the hash on the "commit: Add Visapur" line, with git branch -f to move the branch; forgetting to push tried.
 - Chapter 6 (undoing local work): every diagnosis command re-run (identical); the amend's real output shown and its Author line explained; four slips tried against the check (rm without --cached, a new removal commit, .gitignore not staged, restore . losing the notes edit), each with its message and the way back.
 - Chapter 5 (merge conflicts): the graph, both conflicts, the abort and the markers re-run (identical); steps in words for both tasks; committing before adding (refused), committing with markers left in (accepted by Git, refused by Check) and keeping only one credit tried, with the fix for each.
