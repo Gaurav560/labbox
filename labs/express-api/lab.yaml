@@ -501,3 +501,28 @@ chapters:
         examples:
           - call: "six wrong logins"
             gives: "401 401 401 401 401 429"
+  - id: testing
+    title: Testing the API
+    file: chapters/17-testing.md
+    minutes: 55
+    folder: 17-testing
+    setup: [bash, /lab/setup/hivelog.sh]
+    tasks:
+      - id: test_routes
+        title: "test/hives.test.js: one hive, a 404, a filter"
+        hints:
+          - "The file tests only /health, so a broken 404 or filter would pass unnoticed."
+          - "Copy the shape of the health test: request(app).get(...), then assert.equal on the status and the fields."
+          - "For the list, compare res.body.map((h) => h.name) with deepEqual; for the 404, compare the whole body."
+        examples:
+          - call: "npm test"
+            gives: "every test passes"
+      - id: test_errors
+        title: "test/auth.test.js: 201, 400 and 403"
+        hints:
+          - "The file tests only the 401, so a keeper allowed to delete would pass unnoticed."
+          - "authAs(\"keeper\") gives the header for a signed-in keeper; add it with .set(...) and send the body with .send(...)."
+          - "Three tests: a good POST is 201, a POST with frames 12 is 400, a DELETE /hives/1 as a keeper is 403."
+        examples:
+          - call: "npm test"
+            gives: "every test passes"
