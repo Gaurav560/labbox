@@ -458,3 +458,29 @@ chapters:
         examples:
           - call: "PGHOST=127.0.0.1 PGPORT=6432 PGUSER=recharge_api psql -c 'SELECT current_user'"
             gives: "recharge_api"
+  - id: backups
+    title: Backups you have tested
+    file: chapters/16-backups.md
+    minutes: 50
+    part: Keeping it alive
+    folder: 16-backups
+    setup: [bash, /lab/setup/chapter.sh, "16", "1000000"]
+    tasks:
+      - id: dump_restore
+        title: "a backup, restored and compared"
+        hints:
+          - "pg_dump writes a backup of one database; its custom format is compressed and has a table of contents."
+          - "Restore into a new, empty database (createdb), never into gridpay itself, with pg_restore."
+          - "Name the file gridpay.dump and the new database gridpay_restore, then run compare.sql in both."
+        examples:
+          - call: "psql -d gridpay_restore -f compare.sql"
+            gives: "1000000 | 50000 | 3747317905 (the same as gridpay)"
+      - id: restore_check
+        title: "nightly_backup.sh: test last night's backup, fix the script"
+        hints:
+          - "pg_restore --list on last night's file shows a TABLE DATA line for every table but one."
+          - "Restore it into gridpay_nightly and count: the script's options left a table's rows out."
+          - "Remove the exclude option from nightly_backup.sh and run the script once from the folder."
+        examples:
+          - call: "pg_restore --list nightly.dump | grep 'TABLE DATA public recharges'"
+            gives: "one line"

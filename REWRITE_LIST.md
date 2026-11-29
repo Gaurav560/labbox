@@ -31,7 +31,7 @@ old ones. Left: the seven short labs (12 chapters), which need a syllabus and th
 | 16 | python-collections | Python collections (short) | 2 | not started | |
 | 17 | java-collections | Java collections (short) | 2 | not started | |
 | 18 | javascript-inside-out | JavaScript inside out (short) | 2 | not started | |
-| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (15 of 20) | 29 Nov |
+| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (16 of 20) | 29 Nov |
 | 20 | rate-limiter | System design: a rate limiter (short) | 2 | not started | |
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
 | 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | done (21 of 21) | 29 Nov |
@@ -44,6 +44,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Postgres on call ch 16 written: pg_dump custom 1.3 s / 15.9 MB (plain 68.6 MB), pg_restore --jobs=2 1.2 s, counts and money identical; last night's dump (made with --exclude-table-data=recharges) restored with 0 recharges, seen first in pg_restore --list; check reads the dump's TOC with pg_restore and the script's non-comment lines; the GitLab 2017 story checked against its public report
 - 29 Nov: Postgres on call ch 15 written: too many clients captured (70 idle report connections), 1.4 MB per idle backend, pgbench 55,420 tps reused vs 196 with a new connection each (5 ms), a role connection limit captured refusing the 6th, PgBouncer 1.26 in the workspace (SCRAM both sides), 200 clients via 10 server connections at 42,053 tps; check drives 40 clients through workspace:6432 and watches server connections; found: my first slip runs had only 7 free slots (the timings meant nothing), and the session/transaction timing gap was too narrow, widened (2.9 s vs 8.9 s)
 - 29 Nov: Postgres on call ch 14 written: a forgotten REPEATABLE READ export holding backend_xmin while eight updates left 400,000 dead wallet versions (2.5 to 22 MB); VACUUM VERBOSE's 'dead but not yet removable' and removable cutoff matched to the export's xmin; after ending it, 400,000 removed, file stays 22 MB with 88.6% free and is reused; wraparound and age(datfrozenxid); found: pg_stat counters showed 100,000 consumers until an ANALYZE, now run by the setup; slip tried: VACUUM without ending the export
 - 29 Nov: Postgres on call ch 13 written: a real deadlock between two settle() calls (1207/3388, opposite directions) read from the server log with pg_read_file, the fix (lock both rows ORDER BY meter_id FOR UPDATE) captured turning it into a 501 ms queue; the check now calls settle with literal values so its own log lines are readable

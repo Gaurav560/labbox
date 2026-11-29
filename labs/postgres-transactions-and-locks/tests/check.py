@@ -1012,6 +1012,67 @@ PASS["use_pooler"] = "40 clients shared at most 10 server connections through Pg
 chapter("connections", conn_limit=conn_limit, use_pooler=use_pooler)
 
 
+# ---------- chapter 16: backups you have tested ----------
+
+COUNTS = """SELECT (SELECT count(*) FROM circles), (SELECT count(*) FROM consumers), (SELECT count(*) FROM meters),
+                   (SELECT count(*) FROM recharges), (SELECT count(*) FROM wallets), (SELECT sum(balance_paise) FROM wallets)"""
+
+
+def _toc(rel):
+    import subprocess
+    p = W / rel
+    if not p.is_file():
+        return None
+    r = subprocess.run(["pg_restore", "--list", str(p)], capture_output=True, text=True, timeout=60)
+    return r.stdout if r.returncode == 0 else ""
+
+
+def _db_exists(name):
+    return one("SELECT count(*) FROM pg_database WHERE datname = %s", (name,), dbname="postgres") == 1
+
+
+def dump_restore():
+    toc = _toc("16-backups/gridpay.dump")
+    if toc is None:
+        fail("There is no 16-backups/gridpay.dump yet. Run pg_dump --format=custom from the chapter's folder.")
+    if not toc:
+        fail("gridpay.dump is not a custom-format dump that pg_restore can read. Use --format=custom (or -Fc).")
+    if "TABLE DATA public recharges" not in toc:
+        fail("gridpay.dump has no data for recharges: back up everything.", "TABLE DATA public recharges", "missing")
+    if not _db_exists("gridpay_restore"):
+        fail("There is no database gridpay_restore yet. createdb gridpay_restore, then pg_restore into it.")
+    want = rows(COUNTS)[0]
+    got = rows(COUNTS, dbname="gridpay_restore")[0]
+    if got != want:
+        fail("gridpay_restore does not hold the same rows as gridpay (circles, consumers, meters, recharges, wallets, money).",
+             " | ".join(map(str, want)), " | ".join(map(str, got)))
+
+
+def restore_check():
+    if not _db_exists("gridpay_nightly"):
+        fail("Test last night's backup first: restore /tmp/gridpay-backups/nightly.dump into a new database, gridpay_nightly.")
+    nightly = rows("SELECT (SELECT count(*) FROM wallets), (SELECT count(*) FROM recharges)", dbname="gridpay_nightly")[0]
+    if nightly[0] != 50000:
+        fail("gridpay_nightly should hold last night's backup, restored: 50,000 wallets.", 50000, nightly[0])
+    script = "\n".join(l for l in learner_file("16-backups/nightly_backup.sh").read_text().splitlines()
+                        if not l.strip().startswith("#"))
+    if "exclude" in script:
+        fail(f"Last night's backup restored {nightly[1]} recharges: the nightly script still leaves data out "
+             "(--exclude-table-data). Fix nightly_backup.sh.", "no --exclude options", "an --exclude option")
+    toc = _toc("16-backups/nightly.dump")
+    if toc is None:
+        fail("Run the fixed script once (bash nightly_backup.sh, from the chapter's folder) to prove it works.",
+             "16-backups/nightly.dump", "missing")
+    if "TABLE DATA public recharges" not in toc:
+        fail("16-backups/nightly.dump still has no data for recharges. Run the fixed script again.",
+             "TABLE DATA public recharges", "missing")
+
+
+PASS["dump_restore"] = "A backup, restored into a new database, with every row and every paisa: now you know it works."
+PASS["restore_check"] = "Last night's backup was tested, found to have no recharges, and the script that made it is fixed."
+chapter("backups", dump_restore=dump_restore, restore_check=restore_check)
+
+
 # ---------- run ----------
 
 def main():
