@@ -21,7 +21,7 @@ Status: **10 of 23 labs done** (221 of 339 chapters; FastAPI grew from 1 chapter
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
-| 12 | redis-in-practice | Redis in practice | 17 | in progress (5 of 17) | 29 Nov |
+| 12 | redis-in-practice | Redis in practice | 17 | in progress (6 of 17) | 29 Nov |
 | 13 | linux-on-call | Linux on call | 15 | not started | |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
 | 15 | git-without-fear | Git without fear | 14 | not started | |
@@ -41,6 +41,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Redis ch 6 done: hello_redis, the 501, the import timings and reads (68/68/57 ms, 2003/2001/2001), the pipeline example and 2000 SETs re-run; total_reads_processed explained; why 7 round trips not 1; slips tried against the live check (orders as text, no 404 gives 500, execute inside the loop).
 - 29 Nov: Redis ch 5 FINDING: 'ZADD points 10 asha ... now 10, not 80' was wrong (Asha had 70; 80 was Ravi): corrected from a real run. Every set and sorted-set output re-run; slips tried (ZADD 5 dal sets 5; SINTERSTORE destination first); HyperLogLog size measured (104 bytes).
 - 29 Nov: Redis ch 4 FINDING: 'small hashes up to 128 fields by default' was wrong for this Redis: CONFIG GET says 512 fields, 64-byte values. Corrected. Every hash and list output re-run; the recent:42 example now shows its earlier state; the RPUSH+RPOP slip tried against the check.
 - 29 Nov: Redis ch 3 done: every TTL output re-run (117, -2, -1, 600, the EX 0 error); OTP named; hz 10 shown; subexpiry explained; slips tried (EX 30 for minutes gives 30 seconds; EX 5, PX 300, SET then EXPIRE explained).
