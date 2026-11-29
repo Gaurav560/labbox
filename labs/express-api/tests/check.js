@@ -246,6 +246,56 @@ chapter("request-and-response", "05-request-and-response", {
   },
 });
 
+// ---------- chapter 6: middleware ----------
+/** Runs fn while collecting everything the app prints with console.log. */
+async function captureLogs(fn) {
+  const lines = [];
+  const original = console.log;
+  console.log = (...args) => lines.push(args.map(String).join(" "));
+  try {
+    await fn();
+    await new Promise((r) => setTimeout(r, 50)); // "finish" fires just after the response
+  } finally {
+    console.log = original;
+  }
+  return lines;
+}
+
+PASS.log_middleware = "One line per request, written when the response has finished: method, path, status and time. Every request passes through it.";
+PASS.middleware_order = "requireJson stops a non-JSON POST with 415 before any route runs, and lets everything else through with next().";
+chapter("middleware", "06-middleware", {
+  async log_middleware(f) {
+    const app = loadApp(f);
+    let ok, missing;
+    const lines = await captureLogs(async () => {
+      ok = await call(app, "GET", "/apiaries");
+      missing = await call(app, "GET", "/hives/99");
+    });
+    expectStatus(ok, 200, "GET /apiaries (with your middleware in front)");
+    const want = /^GET \/apiaries 200 \d+\.\dms$/;
+    if (!lines.some((l) => want.test(l))) {
+      const hint = lines.length ? "" : " Nothing was logged: is it registered with app.use, and does it log inside res.on(\"finish\", ...)?";
+      fail("Each request should log one line like: GET /apiaries 200 1.3ms." + hint, "GET /apiaries 200 1.3ms", lines.join(" | ") || "no log lines");
+    }
+    if (!lines.some((l) => /^GET \/hives\/99 404 \d+\.\dms$/.test(l))) {
+      fail("The 404 should be logged too, with its real status: log in res.on(\"finish\"), after the route has answered.", "GET /hives/99 404 0.6ms", lines.join(" | "));
+    }
+  },
+  async middleware_order(f) {
+    const app = loadApp(f);
+    const form = await request(app).post("/hives").timeout(3000).type("form").send("name=MR-05");
+    if (form.status !== 415) {
+      const hint = form.status === 400 ? " It reached the POST route (which answered 400), so requireJson is missing or registered after the routes." : "";
+      fail("A POST that is not JSON should be stopped with 415." + hint, 415, form.status);
+    }
+    if (typeof form.body?.error !== "string") fail("The 415 should explain itself in an error field.", '{"error":"..."}', form.text);
+    const good = await call(app, "POST", "/hives", { name: "MR-04", apiaryId: 1 });
+    expectStatus(good, 201, "A JSON POST /hives (it must still get through)");
+    const get = await call(app, "GET", "/hives");
+    expectStatus(get, 200, "GET /hives (requireJson must let GETs through)");
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);

@@ -199,3 +199,31 @@ chapters:
             gives: "204, no body"
           - call: "DELETE /hives/5 (again)"
             gives: '404, {"error":"hive not found"}'
+  - id: middleware
+    title: Middleware
+    file: chapters/06-middleware.md
+    minutes: 50
+    folder: 06-middleware
+    part: A REST API
+    tasks:
+      - id: log_middleware
+        title: "a log line for every request"
+        hints:
+          - "Nothing is logged yet. A middleware is a function of req, res and next, added to every request with app.use."
+          - "The status and the time exist only after the route has answered: listen with res.on(\"finish\", ...) and log there."
+          - "Note performance.now() on the way in, compute the difference with toFixed(1) in the listener, and call next() at the end of the middleware."
+        examples:
+          - call: "GET /apiaries"
+            gives: "GET /apiaries 200 4.0ms"
+            note: "in the server's terminal"
+      - id: middleware_order
+        title: "requireJson: 415 for a non-JSON body"
+        hints:
+          - "A form POST still reaches the route, which answers 400."
+          - "req.is(\"application/json\") is false when the body is not JSON; only POST, PUT and PATCH carry bodies to check."
+          - "Answer res.status(415).json(...) with return, call next() otherwise, and register it with app.use before the routes."
+        examples:
+          - call: "POST /hives with a form body"
+            gives: "415"
+          - call: "POST /hives with JSON"
+            gives: "201"
