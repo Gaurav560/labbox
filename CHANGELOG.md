@@ -2,6 +2,7 @@
 
 ## 29 November: Go from zero rewritten (easy, detailed, checked)
 
+- Chapter 2: 'most languages hand back one answer' made exact (others pack several values into one bundle); a table of parameter, argument, return and result; / and % with 245 explained; every output line traced to its line of code; the assignment-mismatch error tried; a new step explains run.go, the library package and the module path; both tasks now open their TODO lines; -7 / 2 is -3 (tried); slips tried (missing return, (hours + minutes) * 60 gives 1020); named results, variadic and function values re-run.
 - Chapter 1: the 2007 build story made exact (Rob Pike's C++ build of about 45 minutes); every line of first.go, crash.go and fixme.go read aloud (package, import, func, slice, index, :=); the panic's goroutine, +0x73 and exit status explained; compile error vs panic table; go run timed (two seconds with an empty cache, 0.03 s cached) and go build measured (2.3 MB, static); the go:build ignore line explained with the real 'main redeclared' error; ten slips tried with their real messages. Notes image kept (needs a new sketchnote later).
 
 ## 29 November: Jarvis leads the conversation
