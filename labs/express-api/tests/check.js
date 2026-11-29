@@ -160,6 +160,51 @@ chapter("npm-and-packages", "03-npm-and-packages", {
   },
 });
 
+// ---------- chapter 4: routes (kept ids from the old one-chapter lab: 01-orders-api, get_order, create_order) ----------
+PASS.get_order = "GET /hives/:id: a route parameter, turned from text into a number, and an honest 404 when the hive is not there.";
+PASS.create_order = "POST /hives: 201 Created, a Location header pointing at the new hive, and 400 for a body that makes no sense.";
+chapter("01-orders-api", "04-routes", {
+  async get_order(f) {
+    const app = loadApp(f);
+    const res = await call(app, "GET", "/hives/3");
+    if (res.status === 404 && /Cannot GET/.test(res.text)) fail("There is no route for GET /hives/:id yet: Express answered with its own 404 page.", 200, 404);
+    if (res.status === 404) {
+      fail("GET /hives/3 answered 404, but hive 3 exists. req.params.id is the text \"3\", and the ids are numbers: " +
+        "\"3\" === 3 is false. Turn it into a number with Number(req.params.id) first.", 200, 404);
+    }
+    expectStatus(res, 200, "GET /hives/3");
+    expectJson(res, "GET /hives/3");
+    if (res.body?.name !== "MR-03") fail("GET /hives/3 should send hive 3 (MR-03).", '{"id":3,"name":"MR-03",...}', res.text);
+    for (const missing of ["/hives/99", "/hives/abc"]) {
+      const r = await call(app, "GET", missing);
+      expectStatus(r, 404, `GET ${missing}`);
+      if (r.body?.error !== "hive not found") fail(`GET ${missing} should send {"error":"hive not found"}.`, '{"error":"hive not found"}', r.text);
+    }
+  },
+  async create_order(f) {
+    const app = loadApp(f);
+    const res = await call(app, "POST", "/hives", { name: "MR-04", apiaryId: 1 });
+    if (res.status === 404) fail("POST /hives answered 404: there is no app.post route for /hives yet.", 201, 404);
+    if (res.status === 500) fail("POST /hives answered 500: the route crashed. Run the server and read the error in its terminal.", 201, 500);
+    expectStatus(res, 201, "POST /hives with a good body");
+    expectJson(res, "POST /hives");
+    const h = res.body || {};
+    if (h.id !== 8 || h.name !== "MR-04" || h.apiaryId !== 1) fail("The new hive should have id 8 (one more than 7), the name and the apiaryId sent.", '{"id":8,"apiaryId":1,"name":"MR-04",...}', res.text);
+    if (h.species !== "Apis cerana" || h.frames !== 0 || h.status !== "new") fail('Defaults: species "Apis cerana", frames 0, status "new".', '{..."species":"Apis cerana","frames":0,"status":"new"}', res.text);
+    if (res.headers.location !== "/hives/8") fail("A 201 should say where the new hive lives, in the Location header.", "/hives/8", res.headers.location ?? "no Location header");
+    const again = await call(app, "GET", "/hives/8");
+    expectStatus(again, 200, "GET /hives/8 right after creating it");
+    for (const [body, what] of [[{}, "an empty body"], [{ name: "X", apiaryId: 9 }, "apiaryId 9, which does not exist"], [{ apiaryId: 1 }, "no name"]]) {
+      const bad = await call(app, "POST", "/hives", body);
+      if (bad.status === 500) fail(`POST /hives with ${what} crashed with 500. Check the body before using it.`, 400, 500);
+      expectStatus(bad, 400, `POST /hives with ${what}`);
+      if (typeof bad.body?.error !== "string") fail("A 400 should explain itself in an error field.", '{"error":"..."}', bad.text);
+    }
+    const noBody = await request(app).post("/hives").timeout(3000).type("form").send("name=MR-05");
+    if (noBody.status === 500) fail("A POST with no JSON body crashed (500). In Express 5 req.body is undefined then: use req.body ?? {}.", 400, 500);
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);

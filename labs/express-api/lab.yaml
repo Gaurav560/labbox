@@ -143,3 +143,31 @@ chapters:
           - call: "npm install express@5"
             gives: "added 65 packages"
             note: "dependencies gets ^5.3.0"
+  - id: 01-orders-api
+    title: Routes
+    file: chapters/04-routes.md
+    minutes: 50
+    folder: 04-routes
+    tasks:
+      - id: get_order
+        title: "GET /hives/:id: one hive, or 404"
+        hints:
+          - "There is no route for one hive yet. A path part that starts with : is a parameter."
+          - "req.params.id is text, and the ids are numbers: turn it into a number before comparing."
+          - "Use hives.find with the number; when it gives undefined, return res.status(404).json(...) with the error."
+        examples:
+          - call: "GET /hives/3"
+            gives: '{"id":3,"name":"MR-03",...}'
+          - call: "GET /hives/99"
+            gives: '404, {"error":"hive not found"}'
+      - id: create_order
+        title: "POST /hives: check, then 201"
+        hints:
+          - "There is no app.post route for /hives yet; express.json() has already put the body in req.body."
+          - "In Express 5 req.body is undefined when there is no JSON body: start from req.body ?? {}, with defaults for species and frames."
+          - "Answer 400 when the name is missing or no apiary has that apiaryId; otherwise push the hive and answer res.status(201) with a Location header."
+        examples:
+          - call: 'POST /hives {"name":"MR-04","apiaryId":1}'
+            gives: "201, Location: /hives/8"
+          - call: 'POST /hives {"name":"X","apiaryId":9}'
+            gives: "400"
