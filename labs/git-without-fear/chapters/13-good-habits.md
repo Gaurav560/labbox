@@ -103,7 +103,18 @@ In this chapter's repository, write a `.gitignore` that ignores:
 - every `.log` file,
 - the `.env` file,
 
-then commit the `.gitignore`. Afterwards `git status --short` should show nothing at all to commit. Press **Check**.
+then commit the `.gitignore`. Afterwards `git status --short` should show nothing at all to commit.
+
+Step by step: `printf 'node_modules/\n*.log\n.env\n' > .gitignore` (or write the three lines in the editor).
+`git status --short` now shows only `?? .gitignore`. `git add .gitignore`, then
+`git commit -m 'Ignore dependencies, logs and secrets'`; `git status --short` prints nothing. To see each rule at
+work: `git check-ignore -v build.log .env node_modules/marked/index.js` names the line that ignores each one.
+
+The usual slip: **`git add .` before writing the `.gitignore`.** All three get committed, and the rules come too
+late: Check says `.env is already committed. Ignoring does not untrack`. Untrack them with
+`git rm -r --cached node_modules build.log .env` and commit again (Reset lab also works).
+
+Press **Check**.
 :::
 
 :::step{type=concept title="Tags: names for releases"}
@@ -164,7 +175,21 @@ The commit **"Ready for the first release"** is Trails version 1.0. Find its has
 it as `v1.0` with an **annotated** tag and a message.
 
 `git show v1.0` should show `tag v1.0`, your message, and that commit. (There is no server in this chapter, so no push
-is needed.) Press **Check**.
+is needed.)
+
+Step by step: `git log --oneline` shows `d102693 Ready for the first release` (the same hash for everyone). Then
+`git tag -a v1.0 -m 'First release' d102693`. `git show v1.0 --stat | head -12` starts with `tag v1.0`, `Tagger:
+Learner`, your message, then `commit d102693b18...` and `Ready for the first release`.
+
+The usual slips:
+
+- **No hash.** If you did the `.gitignore` task first, you are on your new commit, and `git tag -a v1.0 -m ...` marks
+  that one. Check says `v1.0 points at the wrong commit`.
+- **No `-a`.** `git tag v1.0 d102693` makes a lightweight tag, and Check asks for an annotated one.
+
+Either way, `git tag -d v1.0` deletes the tag (it answers `Deleted tag 'v1.0'`), and you tag again.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
