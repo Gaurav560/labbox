@@ -168,6 +168,58 @@ PASS["size_report"] = "A size report, biggest first, with the table, its indexes
 chapter("on-call", find_sessions=find_sessions, size_report=size_report)
 
 
+# ---------- chapter 2: inside a table ----------
+
+def page_count():
+    got = run_sql_file("02-inside-a-table/pages.sql")
+    if not got:
+        fail("pages.sql printed no rows yet. Write the query below the TODO.")
+    by = {r[0]: r for r in got}
+    for table in ("recharges", "meters"):
+        if table not in by:
+            fail(f"One row should start with {table}.", "recharges and meters", ", ".join(by) or "nothing")
+        r = by[table]
+        if len(r) != 4:
+            fail("Four columns, please: table_name, pages, rows, rows_per_page.", 4, len(r))
+        pages, count = rows(f"SELECT pg_relation_size('{table}') / 8192, count(*) FROM {table}")[0]
+        est = rows("SELECT relpages, reltuples::bigint FROM pg_class WHERE relname = %s", (table,))[0]
+        try:
+            g_pages, g_rows, g_per = int(float(r[1])), int(float(r[2])), float(r[3])
+        except ValueError:
+            fail(f"The {table} row should hold numbers.", "numbers", " | ".join(r))
+        if (g_pages, g_rows) == tuple(est) and (g_pages, g_rows) != (pages, count):
+            fail(f"For {table} these are pg_class's relpages and reltuples: estimates from the last VACUUM or ANALYZE, "
+                 "and recharges has had 5,000 rows since. Measure: pg_relation_size(...) / 8192 and count(*).",
+                 f"{pages} pages, {count} rows", f"{g_pages} pages, {g_rows} rows")
+        if g_pages != pages:
+            fail(f"{table} fills {pages} pages of 8192 bytes right now.", pages, g_pages)
+        if g_rows != count:
+            fail(f"{table} has {count} rows right now.", count, g_rows)
+        want = round(count / pages, 1)
+        if abs(g_per - want) > 0.05:
+            fail(f"rows_per_page for {table} is rows / pages, rounded to one decimal.", want, r[3])
+
+
+def toast_size():
+    cols = [r[0] for r in rows("""SELECT attname FROM pg_attribute WHERE attrelid = 'meters'::regclass
+                                  AND attnum > 0 AND NOT attisdropped""")]
+    if one("SELECT count(*) FROM meters") != 50000:
+        fail("meters should still have its 50,000 rows: only the reports go.", 50000, one("SELECT count(*) FROM meters"))
+    if "diagnostics" in cols:
+        fail("meters still has its diagnostics column.", "no diagnostics column", "diagnostics is there")
+    total = one("SELECT pg_total_relation_size('meters')")
+    toast = one("SELECT pg_relation_size(reltoastrelid) FROM pg_class WHERE relname = 'meters'")
+    if toast > 1024 * 1024 or total > 10 * 1024 * 1024:
+        fail("The column is gone, but its reports still fill the disk: dropping a column only marks it dropped, and "
+             "plain VACUUM keeps the space. VACUUM FULL meters writes a fresh copy without them.",
+             "about 6 MB in total", f"{total // 1024} kB in total, {toast // 1024} kB of TOAST")
+
+
+PASS["page_count"] = "Pages and rows measured now, not estimated: about 117 recharges fit on one 8 kB page."
+PASS["toast_size"] = "The reports are gone and their 20 MB of TOAST is back on the disk."
+chapter("inside-a-table", page_count=page_count, toast_size=toast_size)
+
+
 # ---------- run ----------
 
 def main():

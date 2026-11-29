@@ -99,3 +99,28 @@ chapters:
         examples:
           - call: "psql -f sizes.sql"
             gives: "recharges | 13 MB | 4408 kB | 18 MB  (first row)"
+  - id: inside-a-table
+    title: Inside a table
+    file: chapters/02-inside-a-table.md
+    minutes: 50
+    folder: 02-inside-a-table
+    setup: [bash, /lab/setup/chapter.sh, "02"]
+    tasks:
+      - id: page_count
+        title: "pages.sql: pages and rows, measured"
+        hints:
+          - "pages.sql is empty below its TODO. A table's size in bytes divided by 8192 is its number of pages."
+          - "count(*) gives the real number of rows; pg_class's relpages and reltuples are only estimates."
+          - "Two SELECTs joined with UNION ALL; cast the count to numeric before dividing, then round to one decimal."
+        examples:
+          - call: "psql -f pages.sql"
+            gives: "recharges | 1746 | 205000 | 117.4"
+      - id: toast_size
+        title: "reclaim.sql: drop the reports, get the space back"
+        hints:
+          - "The firmware reports live in the diagnostics column of meters, mostly in its TOAST table."
+          - "Dropping a column only marks it as dropped; the old values stay until the rows are rewritten."
+          - "After ALTER TABLE ... DROP COLUMN, VACUUM FULL meters writes a new copy without them."
+        examples:
+          - call: "psql -f reclaim.sql"
+            gives: "3336 kB | 0 bytes | 6008 kB"
