@@ -19,7 +19,7 @@ Status: **10 of 23 labs done** (221 of 339 chapters; FastAPI grew from 1 chapter
 | 7 | python-basics | Python from zero | 19 | done (19 of 19) | 28 Nov |
 | 8 | java-basics | Java from zero | 18 | done (18 of 18) | 28 Nov |
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
-| 10 | go-basics | Go from zero | 18 | in progress (17 of 18) | 29 Nov |
+| 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
 | 12 | redis-in-practice | Redis in practice | 17 | not started | |
 | 13 | linux-on-call | Linux on call | 15 | not started | |
@@ -41,6 +41,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Go ch 18 done: the shell pipe explained tool by tool; why Split is safe here (and chapter 15's reader elsewhere); steps in words; totals checked by hand (48 kg, 285 min, 40.7); slips (line counted late gives [5 6 9], int division gives 40.0, nil BadLines); generics example run. GO LAB DONE (18 of 18); validate passes; test-lab green (5 min 54 s). 4 real fixes: CleanName solution (bytes), circle check (2 pi r), ReadTotals (quoted commas taught, empty category), example paths.
 - 29 Nov: Go ch 17 done: Tacoma dates and wind made exact, 'every big bridge' softened; test file read line by line; quoted line number corrected (eta_test.go:21, depends on rows); one-row table shown passing on a planted bug, with 60% coverage; mutant defined; steps in words for both tasks.
 - 29 Nov: Go ch 16 done: 'the reason Go exists' made exact (one of three reasons); every program re-run with the lab's real CPU limit (0.5); data race, fatal error, deadlock defined; slips tried (no Wait gives empty strings, append gives finish order, Lock without Unlock deadlocks); -race not available on the lab machine (said so); 100,000 goroutines measured (0.3 s).
 - 29 Nov: Go ch 15 FINDINGS: the check has quoted commas, but the lesson taught strings.Split (which fails them): lesson now teaches encoding/csv, with a table of both tried; the solution counted rows with no category (the task says skip): fixed, check gained the case; lab.yaml examples named ./cmd/summary (the folder is ./summary): fixed. Plus readfile.go and args.go read line by line, exit codes measured on a built binary, cross-compile measured (2.7 MB).
