@@ -594,6 +594,56 @@ chapter("data-layer", "12-data-layer", {
   },
 });
 
+// ---------- chapter 13: migrations ----------
+async function emptyDb() {
+  await freshDb();
+  await sql("SET client_min_messages TO warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+}
+async function runMigrate(f) {
+  const migrate = loadApp(f, "migrate.js");
+  try {
+    return await migrate();
+  } catch (e) {
+    fail(`migrate() stopped with an error: ${e.message}`);
+  }
+}
+const columnsOf = async (table) =>
+  (await sql("SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_name = $1", [table])).rows;
+
+PASS.first_migration = "Pending files applied in order, each in its own transaction and recorded in schema_migrations; a second run applies nothing.";
+PASS.add_column = "A new numbered migration changed the schema, and every database that runs migrate gets the same change, exactly once.";
+chapter("migrations", "13-migrations", {
+  async first_migration(f) {
+    await emptyDb();
+    const first = await runMigrate(f);
+    if (!Array.isArray(first) || !first.includes("001_create_tables.sql")) {
+      fail("On an empty database, migrate() should apply 001_create_tables.sql and give back the names it applied.", '["001_create_tables.sql", ...]', JSON.stringify(first));
+    }
+    const tables = (await sql("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1")).rows.map((r) => r.table_name).join(",");
+    if (!tables.includes("hives") || !tables.includes("schema_migrations")) fail("After migrate(), the hives and schema_migrations tables should exist.", "apiaries,harvests,hives,inspections,schema_migrations", tables);
+    const recorded = (await sql("SELECT name FROM schema_migrations ORDER BY name")).rows.map((r) => r.name);
+    if (!recorded.includes("001_create_tables.sql")) fail("Each applied file's name should be recorded in schema_migrations.", "001_create_tables.sql", recorded.join(",") || "nothing");
+    const second = await runMigrate(f);
+    if (!Array.isArray(second) || second.length !== 0) fail("A second run should apply nothing: skip every name already in schema_migrations.", "[]", JSON.stringify(second));
+  },
+  async add_column(f) {
+    const original = fs.readFileSync(path.join(__dirname, "001_create_tables.sql"), "utf8").replace(/\s+/g, " ").trim();
+    const mine = fs.existsSync(path.join(W, f, "migrations/001_create_tables.sql"))
+      ? fs.readFileSync(path.join(W, f, "migrations/001_create_tables.sql"), "utf8").replace(/\s+/g, " ").trim() : "";
+    if (mine !== original) fail("migrations/001_create_tables.sql was changed. Never edit a migration that has run: databases that already applied it would never see the change. Put it in a new file, 002_...sql (Reset lab restores 001).");
+    const files = fs.readdirSync(path.join(W, f, "migrations")).filter((n) => /^002_.*\.sql$/.test(n));
+    if (files.length !== 1) fail("Add one new migration file whose name starts with 002_ and ends with .sql.", "002_add_queen_marked.sql", files.join(", ") || "none");
+    await emptyDb();
+    const applied = await runMigrate(f);
+    if (!applied.includes(files[0])) fail(`migrate() should apply ${files[0]} after 001.`, files[0], JSON.stringify(applied));
+    const col = (await columnsOf("hives")).find((c) => c.column_name === "queen_marked");
+    if (!col) fail("After the migrations, hives should have a column queen_marked.", "queen_marked", "missing");
+    if (col.data_type !== "boolean" || col.is_nullable !== "NO" || col.column_default !== "false") {
+      fail("queen_marked should be boolean NOT NULL DEFAULT false, so every existing hive gets false.", "boolean, not null, default false", `${col.data_type}, nullable ${col.is_nullable}, default ${col.column_default}`);
+    }
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);
