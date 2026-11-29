@@ -205,6 +205,47 @@ chapter("01-orders-api", "04-routes", {
   },
 });
 
+// ---------- chapter 5: request and response ----------
+const names = (res) => (Array.isArray(res.body) ? res.body.map((h) => h.name).join(",") : res.text);
+
+PASS.read_query = "req.query read, texts turned into numbers where needed, and filters that combine: one route, many questions.";
+PASS.set_status = "DELETE answers 204 with no body at all, and 404 for a hive that is not there: the status code says everything.";
+chapter("request-and-response", "05-request-and-response", {
+  async read_query(f) {
+    const app = loadApp(f);
+    const cases = [
+      ["/hives?status=weak", "MR-03,TL-02"],
+      ["/hives?species=Apis%20mellifera", "MR-03,BO-01"],
+      ["/hives?apiaryId=1", "MR-01,MR-02,MR-03"],
+      ["/hives?apiaryId=3&status=strong", "TL-01"],
+      ["/hives", "MR-01,MR-02,MR-03,BO-01,BO-02,TL-01,TL-02"],
+    ];
+    for (const [url, want] of cases) {
+      const res = await call(app, "GET", url);
+      expectStatus(res, 200, `GET ${url}`);
+      const got = names(res);
+      if (got !== want) {
+        const hint = url.includes("apiaryId") && got === "" ? " req.query values are text: compare with Number(apiaryId)." : "";
+        fail(`GET ${url} should give the hives ${want}.${hint}`, want, got || "[]");
+      }
+    }
+  },
+  async set_status(f) {
+    const app = loadApp(f);
+    const res = await call(app, "DELETE", "/hives/5");
+    if (res.status === 404 && /Cannot DELETE/.test(res.text)) fail("There is no app.delete route for /hives/:id yet.", 204, 404);
+    expectStatus(res, 204, "DELETE /hives/5");
+    if (res.text) fail("A 204 has no body at all: end it with res.status(204).end().", "no body", res.text);
+    const gone = await call(app, "GET", "/hives/5");
+    expectStatus(gone, 404, "GET /hives/5 after deleting it");
+    const again = await call(app, "DELETE", "/hives/5");
+    expectStatus(again, 404, "Deleting hive 5 a second time");
+    if (again.body?.error !== "hive not found") fail('The 404 should say {"error":"hive not found"}.', '{"error":"hive not found"}', again.text);
+    const health = await call(app, "GET", "/health");
+    if (health.body?.hives !== 6) fail("After one delete Hivelog should count 6 hives: remove it from the array (splice).", 6, health.body?.hives);
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);

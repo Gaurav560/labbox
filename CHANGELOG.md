@@ -2,6 +2,7 @@
 
 ## 29 November: Express, a real API (new full course, Hivelog)
 
+- Chapter 5 (request and response): req.query captured (texts, repeated keys become arrays), combinable filters, DELETE with 204 and 404; tried res.status(204).json(...) and found Node drops the body, so the lesson says so instead of calling it a slip; the Number(apiaryId) slip named by the check.
 - Chapter 4 (routes, the old chapter's id and task ids kept): route parameters, the text-id slip (the check names it), POST with defaults, 201 and Location, the Express 5 undefined req.body (the check sends a form body); found that a missing return before a 404 fails silently in Express 5 (no error logged), and taught that instead of the error the first draft claimed; Express 5 path syntax ({/:id}, *path) tried.
 - Chapter 3 (npm and package.json): npm init, install, ls, the lockfile and scripts captured in the lab image; found that npm in the lab (no internet) retried for minutes on a package it did not have: the image now sets npm to offline mode, so a miss fails at once with ENOTCACHED (captured); semver and ranges; the left-pad story (22 March 2016).
 - Chapter 2 (how the web works): a hand-written server with node:http; request and response anatomy from a real curl -v; the request that never ends captured (curl error 28); res.end with an array captured (ERR_INVALID_ARG_TYPE, curl error 52); HTTP's history checked against the RFCs; the check gives a kind message when a request never gets an answer.
