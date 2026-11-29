@@ -115,7 +115,18 @@ Write it (at least the first 7 characters) into `answer-tree.txt`, **next to** t
 echo HASH > /workspace/12-inside-git/answer-tree.txt
 ```
 
-Careful: the commit's own hash is a different one. Press **Check**.
+Careful: the commit's own hash is a different one.
+
+Step by step: `cd /workspace/12-inside-git/trails`, then `git cat-file -p HEAD`. This repository has two commits, so
+the answer has a `parent` line too: `tree ...`, `parent ...`, `author ...`, `committer ...`, then the message
+`Add Rajmachi and Kalsubai`. The hash on the **first** line, after `tree`, is the one to write.
+
+The usual slips:
+
+- **The commit's hash** (from `git rev-parse HEAD` or `git log`): Check says `That is the commit's hash`.
+- **The parent's hash**, from the second line: that is the previous commit, not a tree.
+
+Press **Check**.
 :::
 
 :::step{type=try title="Compute a hash yourself"}
@@ -154,7 +165,17 @@ branch is.
 In the same repository, list the last commit's tree with `git cat-file -p` and the tree's hash (or `HEAD^{tree}`),
 and find the hash on the `trails.md` line.
 
-Write it into `answer-blob.txt`, next to the trails folder. Press **Check**.
+Write it into `answer-blob.txt`, next to the trails folder.
+
+Step by step: `git cat-file -p 'HEAD^{tree}'` lists two lines, one blob for `README.md` and one for `trails.md`. Take
+the hash on the `trails.md` line and write it with `echo HASH > /workspace/12-inside-git/answer-blob.txt`. To check
+yourself, `git cat-file -p HASH | head -3` should print the start of the trails file (`# Trails`, an empty line,
+`## Rajmachi`).
+
+The usual slip: **writing the expression instead of its result**, for example `echo 'HEAD^{tree}' > ...`. The file
+must hold the 40-character hash itself; Check says `Write just the hash`. (`git rev-parse HEAD:trails.md` prints it.)
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -191,7 +212,8 @@ commits; only their storage is clever.
 
 **SHA-1 and SHA-256.** In 2017 researchers showed a practical way to make two different files with the same SHA-1
 hash. Git added protection against that attack, and newer versions can create repositories with SHA-256 names
-(`git init --object-format=sha256`), while most of the world still uses SHA-1 repositories.
+(`git init --object-format=sha256`), while most of the world still uses SHA-1 repositories. (The famous 2017 attack,
+"SHAttered", was by researchers at Google and CWI Amsterdam.)
 
 **The index.** The staging area from chapter 2 is a real file, `.git/index`: a list of paths, each with the blob hash
 it will have in the next commit. `git ls-files --stage` prints it. `git add` writes blobs and updates the index; `git

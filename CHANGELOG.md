@@ -2,6 +2,7 @@
 
 ## 29 November: Git without fear rewritten (easy, detailed, checked)
 
+- Chapter 12 (inside git): the blob hash computed both ways and matching (6f8a202...), the chapter's real repository walked from commit to blob, steps in words (the parent line this repository has explained), the commit-hash and written-expression slips tried.
 - Chapter 11 (rebase): a real check fix: squashing with `git reset --soft main` before rebasing makes one commit that deletes main's tips.md and reverts its README change, and both tasks passed; both checks now require the branch to change only trails.md, with a message that explains why. The real interactive todo list and squash message re-run; steps in words for both ways; the order rule taught.
 - Chapter 10 (a pull request): branch, first push (and the no-upstream refusal), diff, fix and merge re-run; corrected the task's promise of two commits "joined into main": a plain merge here is a fast-forward, a straight line (--no-ff explained, both accepted); the check now tells a learner who merged locally to push main.
 - Chapter 9 (remotes): every remote command re-run (identical hashes); steps in words; found that a learner who adds Visapur before pulling gets a rejected push and then a merge conflict (both trails added at the end of the file), which the lesson never mentioned: it now shows the real conflict, how to keep both, and how to leave the editor a plain git pull opens.
