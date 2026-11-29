@@ -40,6 +40,11 @@ a person can act on. A `String` is the simplest kind of error; chapter 16 makes 
 Finish `number(field, what)`: match `field.trim().parse::<f64>()`; `Ok(value)` gives `Ok(value)`, `Err(_)` gives
 `Err(format!("{what} is not a number: {field:?}"))`.
 
+`::<f64>` after `parse` (people call it the "turbofish") says which type to parse into, because here nothing else
+tells the compiler. `Err(_)` ignores the error that `parse` gave, since your message replaces it. `{field:?}` prints
+the field with quotes, so a technician can see `"windy"` exactly, spaces included. The check compares the message
+letter by letter: `wind speed is not a number: "windy"`.
+
 Press **Check**.
 :::
 
@@ -57,7 +62,9 @@ Without `?` each of those lines would be a five-line `match`. With it, the happy
 error still reaches the caller. `?` works for `Option` too, in functions that return `Option`.
 
 `main` can return a `Result` as well (`fn main() -> Result<(), Box<dyn Error>>`), so `?` works there: a missing file
-ends the program with the error printed, instead of a panic.
+ends the program with the error printed, instead of a panic. We moved `data/` away and ran this chapter's program: it
+printed `Error: Os { code: 2, kind: NotFound, message: "No such file or directory" }` and ended with exit code 1.
+(`Box<dyn Error>` means "any kind of error"; chapter 16 and chapter 24 explain both words.)
 
 :::diagram{name="rs-question-mark"}
 Each ? is an exit: an Err leaves the function at once, carrying its message; only Ok values continue.
@@ -98,6 +105,9 @@ cd /workspace/15-errors && cargo run
 ```
 
 Press **Check**.
+
+The usual slip: `number(parts[2], "wind speed").unwrap()` instead of `?`. It compiles, and the first broken line
+panics instead of returning its message. The `?` is what turns "stop everything" into "tell the caller".
 :::
 
 :::step{type=try title="Every broken line, explained"}
