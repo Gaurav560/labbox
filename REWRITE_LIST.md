@@ -31,7 +31,7 @@ old ones. Left: the seven short labs (12 chapters), which need a syllabus and th
 | 16 | python-collections | Python collections (short) | 2 | not started | |
 | 17 | java-collections | Java collections (short) | 2 | not started | |
 | 18 | javascript-inside-out | JavaScript inside out (short) | 2 | not started | |
-| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (3 of 20) | 29 Nov |
+| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (4 of 20) | 29 Nov |
 | 20 | rate-limiter | System design: a rate limiter (short) | 2 | not started | |
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
 | 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | done (21 of 21) | 29 Nov |
@@ -44,6 +44,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Postgres on call ch 4 written: settings layered (file, auto.conf, command line, database, role, session), the file's max_wal_size 1GB vs 512MB from the command line captured, two sorts spilling (7.5 MB file needs 13 MB in memory), work_mem 4/16/32/64 MB timed (155 vs 127 ms); slips tried: ALTER SYSTEM work_mem (the command line wins, changes nothing), 8 MB too small, source <> default brings client settings
 - 29 Nov: Postgres on call ch 3 written: one recharge's 4 WAL records (256 bytes) read with pg_walinspect, wal_bytes per statement (one 50,000-row UPDATE wrote 14 MB, 457 full-page images), pgbench on/off (2,173 vs 29,917 tps), a real crash: 609 acknowledged commits lost with synchronous_commit off, none with on; slips tried: ALTER SYSTEM loses to the database setting, forgetting meter_feed
 - 29 Nov: Postgres on call ch 2 written: pages read with pageinspect (header 24, lower 44, upper 7992 explained), ctid/xmin/xmax and an UPDATE's two versions captured, stale relpages/reltuples (1704/200000 vs 1746/205000), TOAST 20 MB for 5,000 reports, Postgres 19's lz4 default found; slips tried: estimates, DROP COLUMN + plain VACUUM keeps 26 MB
 - 29 Nov: Postgres on call ch 1 written: Gridpay on Postgres 19 (seeded data, chapter.sh rebuilds the database per chapter), pg_stat_activity, cancel vs terminate captured; slips tried: terminate (the job reconnects), ORDER BY the pretty text; checks run learner SQL through psycopg read-only (no psql meta-commands)

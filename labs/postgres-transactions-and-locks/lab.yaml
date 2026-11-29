@@ -151,3 +151,28 @@ chapters:
             gives: "on"
           - call: "PGUSER=meter_feed psql -tAc 'SHOW synchronous_commit'"
             gives: "off"
+  - id: configuration
+    title: Configuration that matters
+    file: chapters/04-configuration.md
+    minutes: 50
+    folder: 04-configuration
+    setup: [bash, /lab/setup/chapter.sh, "04", "1000000"]
+    tasks:
+      - id: work_mem_fix
+        title: "memory.sql: sort in memory, for reports only"
+        hints:
+          - "statement.sql's plan shows two sorts with Sort Method external merge: they spill to temporary files."
+          - "Try SET work_mem in your own session until both sorts say quicksort; a sort needs more memory than its file on disk."
+          - "Give that value to the reports role alone with ALTER ROLE ... SET; ALTER SYSTEM would not even win against this server's command line."
+        examples:
+          - call: "PGUSER=reports psql -f statement.sql"
+            gives: "Sort Method: quicksort  Memory: 14985kB"
+      - id: setting_source
+        title: "settings.sql: what has been changed, and where"
+        hints:
+          - "pg_settings has a row per setting, with its value, unit and source."
+          - "Leave out the defaults and what your own connection set: the sources default, client, session and override."
+          - "Four columns (name, setting, unit, source), ordered by source, then name."
+        examples:
+          - call: "psql -f settings.sql"
+            gives: "28 rows, from jit | off | | command line"

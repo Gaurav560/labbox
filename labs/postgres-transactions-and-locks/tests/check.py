@@ -272,6 +272,72 @@ PASS["commit_setting"] = "Recharges and billing are durable again; only the mete
 chapter("wal", wal_bytes=wal_bytes, commit_setting=commit_setting)
 
 
+# ---------- chapter 4: configuration that matters ----------
+
+STATEMENT = """SELECT m.serial, r.created_at, r.amount_paise,
+       sum(r.amount_paise) OVER (PARTITION BY r.meter_id ORDER BY r.created_at) AS running_total
+FROM recharges r JOIN meters m ON m.id = r.meter_id
+WHERE r.created_at >= '2026-11-01' AND r.created_at < '2026-12-01' AND r.status = 'success'
+ORDER BY m.serial, r.created_at"""
+
+
+def plan_nodes(plan):
+    yield plan
+    for child in plan.get("Plans", []):
+        yield from plan_nodes(child)
+
+
+def work_mem_fix():
+    with psycopg.connect(host="db", user="postgres", password="labpass", dbname="gridpay", connect_timeout=5,
+                         application_name="labbox-check") as c:
+        everyone = int(c.execute("SELECT setting FROM pg_settings WHERE name = 'work_mem'").fetchone()[0])
+    if everyone != 4096:
+        fail("work_mem changed for every session, not just reports. It is per sort, per connection: with 100 "
+             "connections, a big value everywhere can run the server out of memory. Put it back and set it on the role.",
+             "4MB for everyone else", f"{everyone} kB")
+    if one("SELECT count(*) FROM pg_file_settings WHERE name = 'work_mem' AND sourcefile LIKE '%auto.conf'"):
+        fail("ALTER SYSTEM wrote work_mem into postgresql.auto.conf, but this server is started with -c work_mem=4MB "
+             "on its command line, which wins (pg_settings says source: command line). And for every session it "
+             "would be risky anyway. Undo it with ALTER SYSTEM RESET work_mem, and set it on the reports role.",
+             "work_mem on the reports role", "ALTER SYSTEM")
+    with psycopg.connect(host="db", user="reports", password="labpass", dbname="gridpay", connect_timeout=5,
+                         application_name="labbox-check") as c:
+        mine = int(c.execute("SELECT setting FROM pg_settings WHERE name = 'work_mem'").fetchone()[0])
+        if mine > 256 * 1024:
+            fail("That is more than a quarter of the server's 1 GB, for one sort. Give reports what the plan needs, with some room.",
+                 "16MB to 256MB", f"{mine // 1024} MB")
+        plan = c.execute("EXPLAIN (ANALYZE, FORMAT JSON) " + STATEMENT).fetchone()[0][0]["Plan"]
+    spills = [n.get("Sort Method") for n in plan_nodes(plan) if n.get("Sort Method", "").startswith("external")]
+    if spills:
+        fail(f"For the reports role the statement still sorts on disk ({len(spills)} sort(s): external merge).",
+             "quicksort in memory", f"work_mem {mine // 1024} MB for reports")
+
+
+def setting_source():
+    got = run_sql_file("04-configuration/settings.sql")
+    if not got:
+        fail("settings.sql printed no rows yet. Write the query below the TODO.")
+    want = rows("""SELECT name, source FROM pg_settings WHERE source NOT IN ('default', 'client', 'session', 'override')
+                   ORDER BY source, name""")
+    if any(len(r) != 4 for r in got):
+        fail("Four columns, please: name, setting, unit, source.", 4, len(got[0]))
+    names = [r[0] for r in got]
+    extra = set(names) - {w[0] for w in want}
+    if extra:
+        fail("Leave out the settings your own connection made (sources client, session, override) and the defaults.",
+             "only settings made by the server's files, its command line, a database or a role", ", ".join(sorted(extra)))
+    missing = [w[0] for w in want if w[0] not in names]
+    if missing:
+        fail("Some changed settings are missing.", ", ".join(missing[:6]), f"{len(names)} rows")
+    if [(r[0], r[3]) for r in got] != [tuple(w) for w in want]:
+        fail("Order by source, then by name, and keep source as the last column.", f"{want[0][0]} first", names[0])
+
+
+PASS["work_mem_fix"] = "The statement sorts in memory for reports, and everyone else keeps the safe 4 MB."
+PASS["setting_source"] = "You can list everything changed on a server and say where each change was made."
+chapter("configuration", work_mem_fix=work_mem_fix, setting_source=setting_source)
+
+
 # ---------- run ----------
 
 def main():
