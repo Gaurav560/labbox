@@ -247,6 +247,7 @@ def fresh(monkeypatch):
     monkeypatch.setattr(s, "FISH_API_KEY", "test-fish")
     monkeypatch.setattr(s, "FISH_VOICE_ID", "voice-test")
     monkeypatch.setattr(s, "JARVIS_ENABLED", True)
+    monkeypatch.setattr(s, "JARVIS_LISTEN", "guarded")  # most tests here describe the guarded layer; see the "openai" ones at the end
 
 
 def signup(api: TestClient, plan: str = "pro") -> tuple[dict, int]:
@@ -1300,3 +1301,76 @@ def test_admin_can_change_the_daily_limits(api):
             a.is_admin = False
             s.add(a)
             s.commit()
+
+
+# ---------------------------------------------------------------- OpenAI decides (owner, 30 November)
+
+
+@pytest.fixture
+def openai_mode(monkeypatch):
+    """JARVIS_LISTEN "openai", the default: OpenAI's turn detection decides, Fish only speaks."""
+    monkeypatch.setattr(get_settings(), "JARVIS_LISTEN", "openai")
+
+
+def test_openai_decides_every_turn_it_hears_gets_a_reply_even_a_short_word(api, openai_mode):
+    h, uid = signup(api)
+    SCRIPT.transcripts = ["um", "What is a JWT?"]  # the guarded layer dropped "um" as noise; OpenAI said it was a turn
+    SCRIPT.replies = ["Yes? I am listening.", "A JWT is a signed token. The server checks it without a database."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 3)
+        first = read(ws, lambda e: e["type"] == "turn_end")
+        speak(ws, 10)
+        second = read(ws, lambda e: e["type"] == "turn_end")
+    said = [e["text"] for e in first + second if isinstance(e, dict) and e["type"] == "reply_text"]
+    assert " ".join(said) == "Yes? I am listening. A JWT is a signed token. The server checks it without a database."
+    assert not any(isinstance(e, dict) and e["type"] == "heard_none" for e in first + second)
+    assert len(SCRIPT.prompts) == 2  # one reply per turn, asked for as soon as OpenAI said the turn was over
+    with Session(engine) as s:
+        users = s.exec(select(JarvisTurn.text).where(JarvisTurn.user_id == uid, JarvisTurn.role == "user").order_by(JarvisTurn.id)).all()
+    assert users == ["um", "What is a JWT?"]
+
+
+def test_openai_decides_speech_over_him_stops_him_at_once_without_voice_reports(api, openai_mode):
+    h, uid = signup(api)
+    SCRIPT.word_delay = 0.03
+    SCRIPT.replies = [" ".join(f"Sentence number {i} is here and it goes on." for i in range(30)), "Yes, go on."]
+    SCRIPT.transcripts = ["Tell me everything.", "Wait, a question."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        got = _talk_over_him(ws)
+        ws.send_bytes(FRAME)  # OpenAI hears them start: no "voice" messages from the page are needed
+        got += read(ws, lambda e: e["type"] == "barge_in")
+        for _ in range(4):
+            ws.send_bytes(FRAME)
+        for _ in range(FakeBrain.SILENCE_TO_END):
+            ws.send_bytes(SILENCE)
+        after = read(ws, lambda e: e["type"] == "turn_end")
+    assert "resp_1" in SCRIPT.brains[0].cancelled
+    assert not any(isinstance(e, dict) and e["type"] == "duck" for e in got)  # no dipping and waiting: he stops
+    assert [e["text"] for e in after if isinstance(e, dict) and e["type"] == "reply_text"] == ["Yes, go on."]
+    with Session(engine) as s:
+        rows = s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid, JarvisTurn.role == "jarvis").order_by(JarvisTurn.id)).all()
+    assert [r.interrupted for r in rows] == [True, False]
+
+
+def test_openai_decides_his_own_voice_from_the_speakers_is_dropped_and_its_reply_stopped(api, openai_mode):
+    h, uid = signup(api)
+    SCRIPT.word_delay = 0.05
+    SCRIPT.replies = ["The loop stops when the list is empty. Shall we try one?",
+                      "This reply answers an echo and must stop early, before all of these words are spoken aloud."]
+    SCRIPT.transcripts = ["What stops the loop?", "the loop stops when the list is empty"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 5)
+        read(ws, lambda e: e["type"] == "turn_end")
+        speak(ws, 5)  # the microphone picks up his last sentence from the speakers
+        later = read(ws, lambda e: e["type"] == "heard_none")
+        ws.send_json({"type": "ping"})
+        later += read(ws, lambda e: e["type"] == "pong")
+    assert not any(isinstance(e, dict) and e.get("type") == "transcript" and "list is empty" in e["text"] for e in later)
+    assert "item_2" in SCRIPT.deleted  # the echo left the conversation
+    spoken = " ".join(e["text"] for e in later if isinstance(e, dict) and e["type"] == "reply_text")
+    assert "spoken aloud" not in spoken  # the reply to the echo was stopped

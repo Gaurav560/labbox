@@ -422,6 +422,11 @@ changeable in Admin, Jarvis. Pro is set by hand in Admin, Learners, until paymen
 - Known limits: a spoken reply cannot be filtered before it is heard (the rules and the tools keep solutions out);
   the browser reports usage, and the server caps the counted seconds by the wall clock and hangs up at a limit.
 
+**30 November (owner: "do all the work via gpt real time, just tts to fish audio"):** `JARVIS_LISTEN = "openai"` is the
+default: OpenAI decides turns and interruptions, Fish only speaks, our noise filters are off (kept as "guarded"). Next:
+the owner's real test on AWS with the new logs (`journalctl --user -u labbox-prod | grep "Jarvis live"`), in a quiet
+room and with people talking nearby.
+
 ### 2f. Chapter summaries instead of AI note images (owner, 28 November; parked, owner decides later)
 
 - **The problem (owner):** the AI-drawn notes and sketchnotes at the end of each chapter are "too much shortcut", use

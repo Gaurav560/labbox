@@ -1,5 +1,18 @@
 # Changelog
 
+## 30 November: Jarvis listens the way OpenAI decides; the terminal reconnects
+
+- Owner's test on AWS: Jarvis heard Hindi as made-up English, dropped real speech as noise (turns of 0.0 s), and kept
+  coming back after End. Now `JARVIS_LISTEN = "openai"` (the default): OpenAI's turn detection alone decides; every turn
+  it hears gets a reply at once (the model hears the audio itself; captions only fill the transcript), speech over him
+  stops him at once, and only a caption that repeats his own last words (an echo) is dropped. Fish Audio only speaks.
+  The earlier layer stays as `"guarded"`. Captions detect the language (no forced English). Every turn, drop, OpenAI
+  error and closed connection is logged.
+- Jarvis's close button ends the conversation and closes the panel in one click; after End or close, clicks and keys no
+  longer bring him back until the learner clicks his orb.
+- The terminal keeps reconnecting after a dropped connection (2, 3, 5, 8, 10, then every 15 s, about ten minutes),
+  showing "Reconnecting...": after a server restart it used to try once after 2 s and stay "Disconnected.".
+
 ## 30 November: more room to read, no onboarding questions, display names
 
 - Lessons: Back and Continue moved into the footer's action row (Back, the task's main button, Continue), so the

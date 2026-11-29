@@ -163,7 +163,14 @@ class Settings(BaseSettings):
     JARVIS_EAGERNESS: str = "high"  # how soon he decides they have finished ("low", "medium", "high", "auto"). Owner, 29 November, measured on test speech: medium waited 1.6 to 2.1 s and merged short answers in a room with hum; high ended turns in about 0.8 s with no merges and no sentence cut at a 1.2 s pause
     JARVIS_NOISE_REDUCTION: str = "far_field"  # laptop microphones and speakers; "near_field" for headsets; "" off
     JARVIS_CAPTION_MODEL: str = "gpt-4o-mini-transcribe"  # their words for captions, history and memory; "" off
-    JARVIS_CAPTION_LANGUAGE: str = "en"  # captions in English letters (Hinglish too); a Hindi word once came out in Urdu script
+    # The language of the captions: "" lets OpenAI detect it (owner, 30 November: "en" forced Hindi and other voices into
+    # made-up English, "At Salahat, now have tea"); captions in another script are rewritten in English letters anyway.
+    JARVIS_CAPTION_LANGUAGE: str = ""
+    # Who decides what the learner said (owner, 30 November: "do all the work via gpt real time, just tts to fish audio"):
+    # "openai": OpenAI's turn detection alone; every turn it hears gets a reply (the model hears the audio itself; the
+    # transcript is only for captions), speech over him stops him at once, and only an echo of his own words is dropped.
+    # "guarded": the earlier layer on top (noise words, too many words for the sound, a voice check before stopping him).
+    JARVIS_LISTEN: str = "openai"
     JARVIS_PRICE_CAPTION_AUDIO_IN: float = 3.0  # USD per million tokens (gpt-4o-mini-transcribe; check the pricing page)
     JARVIS_PRICE_CAPTION_TEXT_OUT: float = 5.0
     JARVIS_STT_MODEL: str = "gpt-transcribe"
