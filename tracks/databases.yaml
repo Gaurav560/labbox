@@ -64,7 +64,7 @@ nodes:
   - id: pg-concurrency
     title: "Postgres on call: concurrency"
     requires: [pg-fast]
-    chapters: [postgres-transactions-and-locks/01-all-or-nothing]
+    chapters: [postgres-transactions-and-locks/01-all-or-nothing, postgres-transactions-and-locks/isolation]
   - id: mongodb
     title: MongoDB
     requires: [sql-select]

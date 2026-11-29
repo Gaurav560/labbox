@@ -31,7 +31,7 @@ old ones. Left: the seven short labs (12 chapters), which need a syllabus and th
 | 16 | python-collections | Python collections (short) | 2 | not started | |
 | 17 | java-collections | Java collections (short) | 2 | not started | |
 | 18 | javascript-inside-out | JavaScript inside out (short) | 2 | not started | |
-| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (10 of 20) | 29 Nov |
+| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (11 of 20) | 29 Nov |
 | 20 | rate-limiter | System design: a rate limiter (short) | 2 | not started | |
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
 | 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | done (21 of 21) | 29 Nov |
@@ -44,6 +44,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Postgres on call ch 11 written: snapshots at read committed vs repeatable read captured, a lost update between two credits (one ₹500 lost), REPEATABLE READ's 40001, FOR UPDATE making the second wait (425 ms), write skew on emergency credits under read committed and repeatable read, SERIALIZABLE cancelling one; found: the refused request needed three attempts (its first retry began before the other committed)
 - 29 Nov: Postgres on call ch 10 written (keeps 01-all-or-nothing, no_negative, atomic_transfer): UPDATE 0 losing a balance captured, autocommit, aborted transactions and savepoints, CHECK refused while a row breaks it; found: transfers' foreign key hid the missing FOUND checks, so the setup adds meter 50001 without a wallet and the check transfers to it; slips tried: no FOUND (₹5 vanished)
 - 29 Nov: Postgres on call ch 9 written: a DELETE of 1.44M readings (396 ms, 121 MB WAL, table still 213 MB), monthly range partitions in India time, pruning to one partition (1.5 ms), queries without the key read all, a row with no partition refused, DETACH + DROP in 7 ms; slips tried: UTC bounds (the copy fails on 2026-08-31 18:30), DELETE leaves an empty partition
 - 29 Nov: Postgres on call ch 8 written: pg_stat_statements on a replayed day (the History tab's 0.014 ms query uses 56% of the time, the 134 ms report 27%), an N+1 page (7,415 queries, 153 ms, the database's own time 41 ms: the rest is round trips) replaced by one join (6 ms); found: psycopg sends small ints as smallint, so one statement shows as two rows (4,823 meters under id 32,768, verified); slip tried: ORDER BY mean

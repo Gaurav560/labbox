@@ -331,3 +331,28 @@ chapters:
         examples:
           - call: "SELECT transfer(2210, 418777, 500)"
             gives: "ERROR: no wallet for meter 418777"
+  - id: isolation
+    title: Two recharges at once
+    file: chapters/11-isolation.md
+    minutes: 60
+    folder: 11-isolation
+    setup: [bash, /lab/setup/chapter.sh, "11"]
+    tasks:
+      - id: lost_update
+        title: "credit.sql: no more lost credits"
+        hints:
+          - "credit reads the balance, waits for the gateway, then writes what it read plus the amount: two at once both read the same balance."
+          - "A read can lock the rows it returns until the transaction ends; a second such read on the same row waits."
+          - "Add FOR UPDATE to the SELECT that reads balance_paise, then load the function again."
+        examples:
+          - call: "two SELECT credit(4242, 50000) at the same moment"
+            gives: "the balance grows by 100000; the second call takes about 425 ms"
+      - id: serializable_retry
+        title: "isolation.sql: SERIALIZABLE for the credit desk"
+        hints:
+          - "Two requests for the same consumer each read 'no open credit' and each insert a row: write skew."
+          - "Only SERIALIZABLE tracks what transactions read; REPEATABLE READ lets write skew through."
+          - "ALTER ROLE credit_desk SET default_transaction_isolation to serializable; the service already retries on 40001."
+        examples:
+          - call: "PGUSER=credit_desk psql -c 'SHOW default_transaction_isolation'"
+            gives: "serializable"

@@ -718,6 +718,94 @@ PASS["atomic_transfer"] = "Good transfers move money and log it; bad ones change
 chapter("01-all-or-nothing", no_negative=no_negative, atomic_transfer=atomic_transfer)
 
 
+# ---------- chapter 11: two recharges at once ----------
+
+def _as(role, **kw):
+    return psycopg.connect(host="db", user=role, password="labpass", dbname="gridpay", connect_timeout=5,
+                           application_name="labbox-check", autocommit=True, **kw)
+
+
+def _together(fn, args):
+    import threading
+    out = [None] * len(args)
+
+    def run(i, a):
+        out[i] = fn(a)
+    ts = [threading.Thread(target=run, args=(i, a)) for i, a in enumerate(args)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join(30)
+    return out
+
+
+def lost_update():
+    if one("SELECT to_regprocedure('credit(integer,integer)')") is None:
+        fail("There is no credit(integer, integer) function. Load it with psql -f credit.sql.")
+    meter = 9999
+    before = one("SELECT balance_paise FROM wallets WHERE meter_id = %s", (meter,))
+
+    def credit(_):
+        try:
+            with _as("recharge_api") as c:
+                c.execute("SET lock_timeout = '10s'")
+                return c.execute("SELECT credit(%s, 1000)", (meter,)).fetchone()[0]
+        except psycopg.Error as e:
+            return f"ERROR {str(e).splitlines()[0]}"
+    try:
+        results = _together(credit, [1, 2])
+        after = one("SELECT balance_paise FROM wallets WHERE meter_id = %s", (meter,))
+    finally:
+        with connect() as c:  # put the wallet back as it was
+            c.execute("UPDATE wallets SET balance_paise = %s WHERE meter_id = %s", (before, meter))
+    errs = [r for r in results if isinstance(r, str)]
+    if errs:
+        fail(f"A credit failed: {errs[0]}. Under the default isolation, a locked read should make the second one wait, not fail.")
+    if after != before + 2000:
+        fail("Two credits of 1000 paise arrived at the same moment, and only one was kept: both read the same old "
+             "balance. Lock the row when you read it (FOR UPDATE).", before + 2000, after)
+
+
+def serializable_retry():
+    with _as("credit_desk") as c:
+        level = c.execute("SHOW default_transaction_isolation").fetchone()[0]
+    if level != "serializable":
+        fail("credit_desk's transactions still run at " + level + ". Make serializable that role's default.",
+             "serializable", level)
+    if one("SELECT count(*) FROM emergency_credits WHERE consumer_id = 2210 AND NOT repaid"):
+        fail("Ojas (consumer 2210) already has an open emergency credit from your own tries. Mark it repaid "
+             "(UPDATE emergency_credits SET repaid = true WHERE consumer_id = 2210) and press Check again.")
+    last = one("SELECT coalesce(max(id), 0) FROM emergency_credits")
+
+    def grant(meter):
+        for attempt in range(4):  # what the credit desk's service does: retry on serialization_failure
+            try:
+                with _as("credit_desk") as c:
+                    return ("granted", c.execute("SELECT grant_emergency(%s)", (meter,)).fetchone()[0])
+            except errors.SerializationFailure:
+                continue
+            except psycopg.Error as e:
+                return ("refused", str(e).splitlines()[0])
+        return ("gave up", "four serialization failures")
+    try:
+        results = _together(grant, [2210, 41877])
+        made = rows("SELECT meter_id FROM emergency_credits WHERE id > %s AND consumer_id = 2210", (last,))
+    finally:
+        with connect() as c:
+            c.execute("DELETE FROM emergency_credits WHERE id > %s", (last,))
+    if len(made) != 1:
+        fail(f"Two meters of the same consumer asked at once, and {len(made)} emergency credits were granted. One per "
+             "consumer is the rule.", 1, len(made))
+    if sorted(r[0] for r in results) != ["granted", "refused"]:
+        fail("One request should be granted and the other refused (after its retry).", "granted, refused",
+             ", ".join(r[0] for r in results))
+
+
+PASS["lost_update"] = "Two credits at the same moment both arrive: the second waits for the first's lock, then adds to the new balance."
+PASS["serializable_retry"] = "Under SERIALIZABLE the second emergency credit fails, is retried, and is refused: one per consumer, always."
+chapter("isolation", lost_update=lost_update, serializable_retry=serializable_retry)
+
+
 # ---------- run ----------
 
 def main():

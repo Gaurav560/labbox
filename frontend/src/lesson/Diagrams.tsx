@@ -5553,6 +5553,24 @@ function PgPartitions() {
   );
 }
 
+function PgLostUpdate() {
+  return (
+    <SketchSteps
+      title="A lost update, step by step"
+      intro="Press Play to follow two ₹500 recharges for meter 4242 that arrive in the same moment."
+      label="session 1 and session 2 both read the balance 133590, both wait for the gateway, session 1 writes 183590 and commits, session 2 writes 183590 too and commits; one recharge is lost; with FOR UPDATE the second read waits for the first transaction to end and reads 183590"
+      steps={[
+        { label: "1. Both read", says: "Session 1 and session 2 each read meter 4242's balance: 133,590 paise." },
+        { label: "2. Both wait", says: "Each asks the payment gateway to confirm its ₹500 (200 ms). Nothing is locked." },
+        { label: "3. Session 1 writes", says: "133,590 + 50,000 = 183,590. It commits." },
+        { label: "4. Session 2 writes", says: "It also computes 133,590 + 50,000 = 183,590, from its old read, and commits. Session 1's recharge is gone." },
+        { label: "5. With FOR UPDATE", says: "Session 1's read locks the row. Session 2's read waits until session 1 commits..." },
+        { label: "6. ...then reads 183,590", says: "and writes 233,590. Both recharges arrive; the second took 425 ms instead of 216." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5604,6 +5622,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "pg-brin": PgBrin,
   "pg-n-plus-1": PgNPlusOne,
   "pg-partitions": PgPartitions,
+  "pg-lost-update": PgLostUpdate,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,
