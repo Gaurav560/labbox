@@ -100,7 +100,12 @@ before you pull.
 
 :::step{type=task task=pull_changes title="Your turn: bring in Ravi's commit"}
 Bring Ravi's commit into your `main` with `git pull`. Afterwards `git log --oneline -1` should show `Add
-Harishchandragad`, and `git status` should say your branch is up to date. Press **Check**.
+Harishchandragad`, and `git status` should say your branch is up to date.
+
+Step by step: `git pull` answers `Updating 4a973c2..312f52a`, `Fast-forward`, `trails.md | 4 ++++`. A fast-forward,
+because you had no commits of your own: your `main` label simply slid forward to Ravi's commit.
+
+Press **Check**.
 :::
 
 :::step{type=example title="Worked example: a push the server refuses"}
@@ -176,7 +181,38 @@ Add this section to the end of `trails.md`, commit it on `main` with a clear mes
 ```
 
 `git status` should then say `Your branch is up to date with 'origin/main'`, and `git log --oneline origin/main -1`
-should show your commit. Press **Check**: it looks at the server's copy.
+should show your commit.
+
+Step by step: add the three lines (and a blank line before them) at the end of `trails.md`, then
+`git commit -am 'Add Visapur'`. `git status` says `Your branch is ahead of 'origin/main' by 1 commit.` Then
+`git push`, which answers `312f52a..` and your new hash, `main -> main`.
+
+The usual slips:
+
+- **Committing but not pushing.** Check says `Visapur is committed but not pushed yet`. `git status` saying "ahead
+  by 1 commit" is the clue.
+- **Adding Visapur before pulling Ravi's commit.** The push is refused (`[rejected] main -> main (fetch first)`),
+  as in the worked example. Here the pull then stops with a conflict, because Ravi's trail and yours were both added
+  at the end of the file, in the same place:
+
+```text
+<<<<<<< HEAD
+## Visapur
+- Distance: 9 km
+- Difficulty: moderate
+=======
+## Harishchandragad
+- Distance: 14 km
+- Difficulty: hard
+>>>>>>> 312f52accc7049c5a7b2d769267c122f158468a6
+```
+
+  Both trails are right, so keep both (chapter 5): delete the three marker lines, put a blank line between the two
+  sections, then `git add trails.md`, `git commit --no-edit` and `git push`. (A plain `git pull` that has to make a
+  merge commit opens the nano editor for its message: Ctrl+O, Enter, then Ctrl+X accepts it. `git pull --no-edit`
+  skips the editor.)
+
+Press **Check**: it looks at the server's copy.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
