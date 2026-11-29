@@ -33,7 +33,7 @@ old ones. Left: the seven short labs (12 chapters), which need a syllabus and th
 | 19 | postgres-transactions-and-locks | Postgres: transactions and locks (short) | 2 | not started | |
 | 20 | rate-limiter | System design: a rate limiter (short) | 2 | not started | |
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
-| 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | in progress (4 of 21) | 29 Nov |
+| 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | in progress (5 of 21) | 29 Nov |
 | 23 | postgres-indexing-incident | Postgres: the slow checkout (short) | 1 | not started | |
 
 The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs); the owner picks the next lab.
@@ -43,6 +43,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Express ch 5 written: req and res in full, query filters, DELETE 204; a 204 drops any body (tried)
 - 29 Nov: Express ch 4 written (keeps 01-orders-api, get_order, create_order): params, POST, 201 and Location; Express 5's silent double answer found and taught
 - 29 Nov: Express ch 3 written: npm and package.json; npm made offline in the image (a cache miss used to retry for minutes, now fails at once)
 - 29 Nov: Express ch 2 written: HTTP by hand with node:http, every curl -v and error captured, the hanging request shown

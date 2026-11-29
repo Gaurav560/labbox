@@ -171,3 +171,31 @@ chapters:
             gives: "201, Location: /hives/8"
           - call: 'POST /hives {"name":"X","apiaryId":9}'
             gives: "400"
+  - id: request-and-response
+    title: Request and response
+    file: chapters/05-request-and-response.md
+    minutes: 50
+    folder: 05-request-and-response
+    tasks:
+      - id: read_query
+        title: "GET /hives?status=weak: filters that combine"
+        hints:
+          - "GET /hives ignores the query string, so every filter gives all seven hives."
+          - "req.query holds the query as an object of texts; filter the list once for each key that was sent."
+          - "Start from let result = hives, narrow it with filter for status, species and Number(apiaryId), then res.json(result)."
+        examples:
+          - call: "GET /hives?status=weak"
+            gives: "MR-03 and TL-02"
+          - call: "GET /hives?apiaryId=3&status=strong"
+            gives: "TL-01"
+      - id: set_status
+        title: "DELETE /hives/:id: 204, or 404"
+        hints:
+          - "There is no app.delete route yet, so Express answers its own 404 page."
+          - "findIndex gives the position of the hive, or -1 when there is none; splice removes it from the array."
+          - "Answer res.status(204).end() after removing, and a JSON 404 when the index is -1."
+        examples:
+          - call: "DELETE /hives/5"
+            gives: "204, no body"
+          - call: "DELETE /hives/5 (again)"
+            gives: '404, {"error":"hive not found"}'
