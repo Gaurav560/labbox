@@ -70,8 +70,9 @@ redis-cli GET greeting
 "Hello from Basket"
 ```
 
-The quotes around `Hello from Basket` were needed only because of the spaces: without them, Redis would think you
-sent three separate words.
+The quotes around `Hello from Basket` were needed only because of the spaces. Without them, the terminal sends three
+separate words, and `SET` reads the extra words as options it does not know: we tried `SET greeting Hello from Basket`
+and Redis answered `(error) ERR syntax error`.
 
 Now ask for a key that was never stored:
 
@@ -130,6 +131,9 @@ Store two facts about the shop, as plain text values:
 | `shop:city` | `Pune` |
 
 Then read both back with `GET`, to see them with your own eyes. Press **Check**.
+
+The usual slip: a small letter, `SET shop:name basket`. Values are stored exactly as typed, and Check says
+`shop:name holds something else (capital letters matter)`.
 :::
 
 :::step{type=concept title="One command at a time"}
@@ -226,7 +230,12 @@ there are.
 2. One of the orders was a tray of **12 eggs**. Take 12 off `stock:eggs`, without typing the whole new number
    yourself (that would be the slow, racy "read, then write" way).
 
-`GET` both keys afterwards to see the result. Press **Check**.
+`GET` both keys afterwards to see the result: `orders:today` should be `"3"`, and the eggs 12 fewer than you started
+with. Press **Check**.
+
+An honest note: Check only sees the final numbers, so it cannot tell `DECRBY` from someone typing the new number with
+`SET`. The point of the task is the habit. On a real server, where another client may change the stock between your
+`GET` and your `SET`, only the one-step command is safe.
 :::
 
 :::step{type=concept title="Naming keys, and finding them again"}
@@ -267,6 +276,11 @@ redis-cli --scan --pattern 'tmp:*'
 ```
 
 Then delete them; `DEL` takes several names at once. Scan again to make sure none are left. Press **Check**.
+
+The usual slip, tried in this lab: `DEL 'tmp:import:*'`. `DEL` does not understand patterns: it looks for a key whose
+name is literally `tmp:import:*`, finds none, answers `(integer) 0`, and all five keys are still there. Give it the
+real names, as `--scan` printed them. (On the command line, `redis-cli --scan --pattern 'tmp:*' | xargs redis-cli DEL`
+pipes the names straight into `DEL`; we tried it, and it answered `5`.)
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -301,7 +315,7 @@ image. The limit is 512 MB per value, though values over a few kilobytes are a w
 14 shows why big values hurt).
 
 **Numbers are stored cleverly.** When a string holds a whole number, Redis stores it as a real integer inside
-(`OBJECT ENCODING stock:eggs` answers `"int"`), which saves memory and makes `INCR` fast.
+(we asked: `OBJECT ENCODING stock:eggs` answered `"int"`), which saves memory and makes `INCR` fast.
 
 **SET has options** that teams use every day:
 
@@ -309,7 +323,8 @@ image. The limit is 512 MB per value, though values over a few kilobytes are a w
   chapter 11.
 - `SET key value XX` writes only if the key **already** exists.
 - `SET key value EX 60` gives the key a lifetime of 60 seconds. That is the whole of chapter 3.
-- `SET key value GET` replaces the value and answers the old one, in one step.
+- `SET key value GET` replaces the value and answers the old one, in one step (we set `visits` to 99 this way, and
+  it answered the old `"10"`).
 
 **Several keys at once.** `MSET x 1 y 2` sets several keys in one command, and `MGET x y z` reads several,
 answering `(nil)` for the ones that are missing. One command means one round trip, an idea chapter 6 builds on.
