@@ -393,6 +393,10 @@ def make_executable():
 
 def private_key():
     key, d = WS / "07-permissions/keys/deploy-key.pem", WS / "07-permissions/keys"
+    if d.is_dir() and not mode_of(d) & stat.S_IXUSR:
+        return report("private_key", False, "The keys folder has no x for you, so even you cannot reach the files inside it (try cat "
+                      "keys/deploy-key.pem). A folder you use needs r and x: 700 for a private one.",
+                      "drwx------ (700)", f"{stat.filemode(d.stat().st_mode)} ({mode_of(d):o})")
     if not key.is_file():
         return report("private_key", False, "keys/deploy-key.pem is gone. Reset brings it back.")
     km, dm = mode_of(key), mode_of(d)
