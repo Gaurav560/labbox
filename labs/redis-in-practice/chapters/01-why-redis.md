@@ -32,8 +32,9 @@ You do not need to read every line yet. Open a terminal, go into the chapter's f
 cd 01-why-redis && python3 compare.py
 ```
 
-It takes about five seconds, almost all of it spent waiting for the catalogue. Here is what it printed in this lab
-when we ran it:
+(`cd 01-why-redis` moves the terminal into this chapter's folder; `&&` means "then, if that worked"; `python3
+compare.py` runs the program.) It takes about five seconds, almost all of it spent waiting for the catalogue. Here
+is what it printed in this lab when we ran it:
 
 ```text
 catalogue service:   1506.3 ms per answer
@@ -41,12 +42,20 @@ redis:                0.017 ms per answer
 Redis answered about 89,156 times faster.
 ```
 
+We ran it again tonight and got `0.019 ms` and `77,882 times`: the catalogue's 1.5 seconds never changes, but the
+Redis time moves a little from run to run with whatever else the machine is doing.
+
 Your numbers will be a little different, and that is fine. The shape is the point: one way takes a second and a
 half; the other takes **seventeen millionths of a second**. Same question, same answer, a difference of about a
 hundred thousand times.
 
-How can two answers to the same question be so far apart? The catalogue in this lab is slow on purpose, a
-stand-in for a real slow system. But real systems are slow for real reasons, and the next step shows where the
+How did the program time them? `time.perf_counter()` reads a precise clock. The program reads it before and after
+each batch, takes the difference, and divides by the number of questions (3 for the catalogue, 1,000 for Redis) to
+get the time of **one** answer. Asking Redis a thousand times makes the measurement steadier, because one answer
+alone is too quick to time well.
+
+How can two answers to the same question be so far apart? The catalogue in this lab is slow on purpose (line 22 of
+`catalogue.py` simply sleeps for 1.5 seconds), a stand-in for a real slow system. But real systems are slow for real reasons, and the next step shows where the
 time goes.
 :::
 
@@ -136,7 +145,8 @@ leaderboard or a login session became one command each, with no database trip at
 :::
 
 Today Redis is developed by **Redis Ltd** together with a large open-source community. Valkey, the Linux
-Foundation's fork, speaks exactly the same commands, so everything in this course works on both.
+Foundation's fork, began from Redis 7.2 and speaks the same commands for everything this course uses, so what you
+learn here works on both. (This lab runs Redis 7.4.)
 
 :::usedby{title="Used for"}
 - Caching
@@ -241,7 +251,8 @@ min: 0, max: 1, avg: 0.08 (493 samples)
 ```
 
 - **samples**: how many pings it sent, 493 here.
-- **min** and **max**: the fastest and slowest answers, in **whole milliseconds** (so 0 means under one).
+- **min** and **max**: the fastest and slowest answers, in **whole milliseconds** (so 0 means under one, and 1
+  means one slow answer took about a millisecond).
 - **avg**: the average, in milliseconds with decimals: **0.08 ms**, eighty microseconds.
 
 That avg is a full **round trip**: the question travels from your terminal to the Redis server over the lab's
@@ -263,6 +274,9 @@ redis-cli SET bench:latency_ms 0.08
 
 (Use your own number, not ours.) `SET` stores a value under a name; chapter 2 explains it properly. Press
 **Check**.
+
+The usual slip: typing the unit too, `SET bench:latency_ms "0.08 ms"`. Redis stores it happily (to Redis it is just
+text), but it is no longer a number, and Check asks for the number alone.
 :::
 
 :::step{type=example title="Worked example: reading redis-benchmark"}
@@ -290,6 +304,11 @@ Read it piece by piece:
    longer. (p50 means "50th percentile". Teams also watch p99, the time that 99% of requests beat, because the
    slow few are what customers complain about.)
 
+We ran it again tonight and got 175,746 SETs and 204,498 GETs a second: the same picture. With `--csv` instead of
+`-q`, `redis-benchmark` prints more columns, and one run showed what p99 means: for SET, p50 was 0.135 ms, p99 was
+0.311 ms, and the single slowest request (max) took 12.247 ms, about ninety times the median. A few slow requests
+hide behind every fast average.
+
 So one Redis served about 200,000 requests a second, each in about a tenth of a millisecond, on a single CPU
 core. A database answering the same small lookups has far more work to do for each one: parse the SQL, plan the
 query, take locks, and read pages that may be on disk. That is why it serves far fewer of them per core, and why
@@ -307,7 +326,11 @@ Run the benchmark yourself and keep the result:
 2. Store the two numbers it printed, as whole numbers, under `bench:get_per_sec` and `bench:set_per_sec`. For our
    run that would be `redis-cli SET bench:get_per_sec 203665`, then the same for SET.
 
-Press **Check**. The check tells you how many requests a day your number adds up to.
+Press **Check**. The check tells you how many requests a day your number adds up to (a day has 86,400 seconds, so
+200,000 a second is over 17 billion a day).
+
+The usual slip: copying the number with a thousands separator, `203,665`. To Redis that is text with a comma in it,
+and Check asks for a plain number. Leave out the comma; the decimals may stay or go.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -355,11 +378,15 @@ take and no threads to coordinate, so each command is short and predictable. The
 delays everyone behind it, which is the whole story of chapter 17.
 
 **Efficient waiting.** One thread can serve thousands of connections because Redis asks the operating system
-"which connections have something to read?" (`epoll` on Linux) instead of keeping a thread per client. Since
-Redis 6, extra threads can help with reading and writing network data, while the commands still run one at a time.
+"which connections have something to read?" (`epoll` on Linux) instead of keeping a thread per client. The lab's
+Redis says so itself: `redis-cli INFO server` shows `multiplexing_api:epoll`. Since Redis 6, extra threads can help
+with reading and writing network data, while the commands still run one at a time. They are off unless you turn them
+on: the lab's Redis shows `io-threads` set to `1`.
 
 **Simple data structures with known costs.** Most commands touch one key and take the same time however big the
-database is (written O(1)). Small values are stored in compact encodings, so memory goes further.
+database is. Programmers write this **O(1)** ("order one": constant time, whatever the size). A command whose time
+grows with the number of items, like reading a whole list, is written O(N). Small values are stored in compact
+encodings, so memory goes further.
 
 **When Redis is the wrong tool.** Redis is not a replacement for your main database. Memory is expensive, so huge
 datasets cost a lot to keep in Redis. It has no SQL, no joins and no ad-hoc queries over your data. And although it
