@@ -26,7 +26,7 @@ const fail = (message, expected, actual) => { throw new Fail(message, expected, 
 const show = (v) => (typeof v === "string" ? v : JSON.stringify(v));
 
 /** Loads a chapter's app.js fresh (every file of the chapter folder is reloaded). */
-function loadApp(folder, file = "app.js") {
+function loadApp(folder, file = "app.js", wantFunction = true) {
   const dir = path.join(W, folder);
   for (const key of Object.keys(require.cache)) if (key.startsWith(dir + path.sep)) delete require.cache[key];
   const full = path.join(dir, file);
@@ -38,7 +38,7 @@ function loadApp(folder, file = "app.js") {
     const where = (e.stack || "").split("\n").find((l) => l.includes(dir)) || "";
     fail(`${folder}/${file} does not load: ${e.message.split("\n")[0]}${where ? " (" + where.trim() + ")" : ""}. Run node server.js and read the error.`);
   }
-  if (typeof app !== "function") fail(`${folder}/${file} must end with module.exports = app.`);
+  if (wantFunction && typeof app !== "function") fail(`${folder}/${file} must end with module.exports = app.`);
   return app;
 }
 
@@ -529,6 +529,68 @@ chapter("postgres", "11-postgres", {
     expectStatus(quote, 200, "GET /hives?name=O'Brien");
     const both = await call(app, "GET", "/hives?name=mr&status=weak");
     if (names(both) !== "MR-03") fail("The name filter should combine with the others (ILIKE ignores capital letters).", "MR-03", names(both));
+  },
+});
+
+// ---------- chapter 12: a data layer and transactions ----------
+PASS.repository = "All the hive SQL lives in repos/hives.js; the routes only check input and choose status codes.";
+PASS.harvest_tx = "Both changes in one transaction: a failed insert rolls the honey back too, so the totals always match the harvests.";
+chapter("data-layer", "12-data-layer", {
+  async repository(f) {
+    await freshDb();
+    const repo = loadApp(f, "repos/hives.js", false);
+    for (const fn of ["list", "findById", "create", "remove"]) {
+      if (typeof repo[fn] !== "function") fail(`repos/hives.js should export ${fn}.`, "list, findById, create, remove", Object.keys(repo).join(", ") || "nothing");
+    }
+    const weak = await repo.list({ status: "weak" });
+    if (weak.map((h) => h.name).join(",") !== "MR-03,TL-02") fail("list({ status: \"weak\" }) should give MR-03 and TL-02.", "MR-03,TL-02", weak.map((h) => h.name).join(","));
+    const all = await repo.list();
+    if (all.length !== 7) fail("list() with no filters should give all seven hives.", 7, all.length);
+    const made = await repo.create({ apiaryId: 1, name: "MR-04", species: "Apis cerana", frames: 3 });
+    if (made?.name !== "MR-04" || typeof made?.id !== "number") fail("create should give back the new hive, with its id (RETURNING).", '{"id":8,"name":"MR-04",...}', JSON.stringify(made));
+    if ((await repo.remove(made.id)) !== true) fail("remove(id) should give true when it deleted a hive.", true, "something else");
+    if ((await repo.remove(made.id)) !== false) fail("remove(id) should give false when there was no such hive (rowCount 0).", false, "something else");
+    const src = fs.readFileSync(path.join(W, f, "routes/hives.js"), "utf8");
+    if (/pool\.query/.test(src)) fail("routes/hives.js still runs SQL itself (pool.query). Let it call the functions in repos/hives.js.");
+    const app = loadApp(f);
+    const res = await call(app, "GET", "/hives?name=mr&status=weak");
+    if (names(res) !== "MR-03") fail("GET /hives should still filter, through the repository.", "MR-03", names(res));
+  },
+  async harvest_tx(f) {
+    await freshDb();
+    const app = loadApp(f);
+    const good = await call(app, "POST", "/harvests", { hiveId: 4, date: "2026-11-28", kg: 6.5 });
+    expectStatus(good, 201, "POST /harvests for hive 4, 6.5 kg");
+    const bad = await call(app, "POST", "/harvests", { hiveId: 4, date: "2026-02-30", kg: 6.5 });
+    const honey = Number((await sql("SELECT honey_kg FROM hives WHERE id = 4")).rows[0].honey_kg);
+    const count = Number((await sql("SELECT count(*) FROM harvests")).rows[0].count);
+    if (honey !== 6.5 || count !== 1) {
+      fail("After one good harvest and one with an impossible date (30 February), hive 4 should have 6.5 kg and one harvest. The failed request still changed the hive: put both statements in one transaction.", "6.5 kg, 1 harvest", `${honey} kg, ${count} harvest(s)`);
+    }
+    expectStatus(bad, 400, "POST /harvests with the date 2026-02-30 (Postgres says 22008)");
+    const missing = await call(app, "POST", "/harvests", { hiveId: 99, date: "2026-11-28", kg: 2 });
+    expectStatus(missing, 404, "POST /harvests for hive 99");
+    const src = fs.readFileSync(path.join(W, f, "routes/harvests.js"), "utf8");
+    if (/pool\.query\(\s*["'`]BEGIN/.test(src)) {
+      fail("BEGIN goes through pool.query, so each statement may run on a different connection and the transaction does not hold them together. Borrow one connection with pool.connect() and run every statement on it.");
+    }
+    // Many requests at once: a transaction that is not on one connection shows up here.
+    await sql("UPDATE hives SET honey_kg = 0 WHERE id = 6");
+    const batch = [];
+    for (let i = 0; i < 6; i++) batch.push(call(app, "POST", "/harvests", { hiveId: 6, date: i % 2 ? "2026-02-30" : "2026-11-27", kg: 1 }));
+    try {
+      await Promise.all(batch);
+      for (let i = 0; i < 6; i++) await call(app, "POST", "/harvests", { hiveId: 6, date: "2026-02-30", kg: 1 });
+    } catch (e) {
+      if (e && (e.timeout || e.code === "ECONNABORTED")) {
+        fail("After a few harvests Hivelog stopped answering: the pool ran out of connections. Give each one back with client.release() in finally, whatever happened.");
+      }
+      throw e;
+    }
+    const totals = (await sql("SELECT (SELECT honey_kg FROM hives WHERE id = 6)::float AS honey, (SELECT coalesce(sum(kg), 0) FROM harvests WHERE hive_id = 6)::float AS harvested")).rows[0];
+    if (totals.honey !== totals.harvested) {
+      fail("With several harvests at the same moment, hive 6's honey and its harvests disagree: the statements are not all on one connection inside BEGIN ... COMMIT.", `${totals.harvested} kg`, `${totals.honey} kg`);
+    }
   },
 });
 
