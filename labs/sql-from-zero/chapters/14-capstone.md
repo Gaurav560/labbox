@@ -75,8 +75,9 @@ LEFT JOIN kind_sales s ON s.kind = k.kind
 ORDER BY bookings DESC, k.kind;
 ```
 
-Each step answers one small question and can be run on its own while you build it (select from it, look, then
-add the next step):
+It answered AC seater 5 buses and 3,947 bookings, AC sleeper 7 and 3,507, non-AC seater 4 and 3,010. Each step
+answers one small question and can be run on its own while you build it (select from it, look, then add the next
+step):
 
 1. `kind_buses`: one row per kind, counting buses. No bookings involved, so nothing multiplies.
 2. `kind_sales`: one row per kind, counting confirmed November bookings, through trips to buses.
@@ -112,7 +113,28 @@ In `14-capstone/q1.sql`, build **November's route report**: one row per route th
 | `revenue_paise` | the confirmed revenue (0 if none) |
 
 highest revenue first, then by route id. Build it in steps with `WITH`; run each step on its own before you join
-them. Press **Check**: it compares your sixteen rows with the expected report.
+them.
+
+Step by step:
+
+1. `WITH route_trips AS (SELECT route_id, COUNT(*) AS trips FROM trips WHERE departs_at < '2026-12-01' GROUP BY
+   route_id),`: run the inside on its own first; it gives 16 rows of 30.
+2. `route_sales AS (...)`: confirmed November bookings joined to their trips, grouped by `t.route_id`, with
+   `COUNT(*) AS bookings` and `SUM(b.amount_paise) AS revenue_paise`. On its own: route 8 has 910 bookings.
+3. The main query: `FROM routes r`, the two `cities` joins from chapter 5, `JOIN route_trips rt ON rt.route_id =
+   r.id`, `LEFT JOIN route_sales s ON s.route_id = r.id`, and `COALESCE(s.bookings, 0)` and `COALESCE(s.revenue_paise,
+   0)` in the `SELECT`.
+4. `ORDER BY revenue_paise DESC, r.id`. On fresh data the first row is route 16, Bengaluru to Pune, with 498 bookings
+   and 92,030,400 paise (fewer seats sold than route 8, but a longer, dearer trip). If you did chapter 11's refund,
+   route 4's numbers are lower than on fresh data; the check always compares with the data as it is now.
+
+The usual slips:
+
+- **One big join, then `COUNT(*)` for trips.** The trips column becomes a count of bookings (509 for route 16
+  instead of 30), and Check shows `Row 1 ... is different`.
+- **No November filter.** Once chapter 10's trip 481 is on sale, route 1 shows 31 trips instead of 30.
+
+Press **Check**: it compares your sixteen rows with the expected report.
 :::
 
 :::step{type=concept title="Ranks with ties, honestly"}
@@ -136,8 +158,9 @@ honest answer: neither is ahead. `ROW_NUMBER()` would have called one of them 5t
 Notice too: Zoya Reddy took the most trips (15), but Vikram Bose spent the most. "Best customer" depends on what you
 measure, and a good report says which.
 
-One more decision hides in "top five": the sixth customer may also have spent Rs 11,213. `LIMIT 5` cuts after five
-rows, so the order of equal rows must be fixed (by passenger id) to make the cut the same every time.
+One more decision hides in "top five": a sixth customer could also have spent Rs 11,213. In Safar's data the sixth,
+Farhan Sharma, spent Rs 11,047, so the cut is clear here, but `LIMIT 5` cuts after five rows whatever the values,
+so the order of equal rows must be fixed (by passenger id) to make the cut the same every time.
 :::
 
 :::step{type=task task=top_passengers title="Your turn: the five best customers"}
@@ -150,12 +173,24 @@ In `14-capstone/q2.sql`, return **Safar's five best customers by confirmed spend
 | `spent_paise` | the total of their confirmed `amount_paise` |
 | `rank` | `RANK()` by spend, 1 = spent the most |
 
-most first, equal spends by passenger id, five rows. Press **Check**.
+most first, equal spends by passenger id, five rows.
+
+Step by step: `FROM bookings b JOIN passengers p ON p.id = b.passenger_id WHERE b.status = 'confirmed'`, then
+`GROUP BY p.id, p.name` (by id too, because two passengers can share a name), the four columns with
+`RANK() OVER (ORDER BY SUM(b.amount_paise) DESC) AS rank` as the last, and `ORDER BY spent_paise DESC, p.id LIMIT 5;`.
+You should see the table above.
+
+The usual slip: **`ROW_NUMBER()` instead of `RANK()`.** When we tried it, Rohan Khan came out 4th and Vikram Reddy
+5th, the coin toss described above, and Check shows the expected rank 4 for both.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Your report shows 15 routes, but Safar has 16, and every route ran trips in November. What is the most likely bug?
+(Today every route sold seats, so this cannot happen yet with Safar's data; it is the bug to expect the day a route
+sells nothing.)
 :::
 - [ ] A missing `ORDER BY`
 - [x] An inner join to the sales step dropped a route with no confirmed bookings; use a LEFT JOIN with COALESCE

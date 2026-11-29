@@ -2,6 +2,7 @@
 
 ## 29 November: SQL from zero rewritten (easy, detailed, checked)
 
+- Chapter 14 (capstone): both reports re-run on fresh data and after the earlier chapters' changes; the "sixth customer may also have spent Rs 11,213" made exact (Farhan Sharma, Rs 11,047); steps in words; the big-join slip (509 trips) and the missing November filter (31 trips) tried; ROW_NUMBER tried and shown to pick an order for the tie.
 - Chapter 13 (designing tables): every statement of the worked migration re-run (UPDATE 16, seven AC sleepers renamed with one row); steps in words for both tasks; running the files twice and in the wrong order tried, with the real refusals and how to recover; the higher normal forms named.
 - Chapter 12 (indexes): every timing re-measured with the lab's Postgres settings and given as a range; the first run after building an index explained (about 2 ms cold, 0.5 to 0.7 ms warm); the lesson's claim that separate indexes combine "far less efficiently" measured (a BitmapAnd over about 540,000 entries, 8.6 ms against 0.5 ms); steps in words and slips for both tasks.
 - Chapter 11 (transactions): the failing script now shown before its output, every output re-run (the two-session test too); steps in words; the move script run twice (the COMMIT answers ROLLBACK) and taught as the chapter's own protection; the refund counted (38 of 45); honest note that leaving out BEGIN and COMMIT cannot be seen by the check.
