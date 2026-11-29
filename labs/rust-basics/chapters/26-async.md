@@ -1,10 +1,11 @@
 :::step{type=story title="Forty radios, mostly waiting"}
-Every ten minutes Windwatch asks each turbine for its power over the farm's radio link. Each answer takes 100 to 150
-ms to arrive, and T31, at the far end of the farm with a weak signal, takes three seconds or never answers at all.
+Every ten minutes Windwatch asks each turbine for its power over the farm's radio link. Each answer takes about 130 to
+140 ms to arrive (in this lab the radio is pretend: `delay_ms` in `src/lib.rs` makes up each turbine's wait), and T31, at the far end of the farm with a weak signal, takes three seconds or never answers at all.
 
-Asking one turbine after another, 40 answers take 8.3 seconds, three of them spent waiting for T31. Almost all of that time
+Asking one turbine after another, 40 answers take 8.3 seconds (we added up all 40 waits: 8,310 ms), three of them
+spent waiting for T31. Almost all of that time
 the program is doing **nothing**: it is waiting. Chapter 25's threads would help, but a thread is a lot of machinery
-(its own stack, two megabytes by default) to spend on waiting.
+(its own **stack**, the memory for its function calls: two megabytes by default for a Rust thread) to spend on waiting.
 
 **async** Rust is built for exactly this: thousands of things in progress at once, on a handful of threads, each one
 put aside while it waits and picked up when its answer arrives. The library that runs it is **Tokio**.
@@ -29,8 +30,22 @@ pub async fn poll(id: String) -> (String, f64) {
 | `#[tokio::main]` | starts the Tokio **runtime**, which runs futures and wakes them when their wait is over |
 | `tokio::time::sleep` | a wait that gives the thread back (`std::thread::sleep` would block it) |
 
+Read `poll` in `src/lib.rs` (lines 13 to 17): it waits `delay_ms(&id)` milliseconds with Tokio's `sleep`, then makes
+up a power from the same number (`1_800.0 + (delay % 7) * 100.0`), and returns the id with it.
+
 Futures are lazy, like iterators (chapter 21): `poll(id)` without `.await` does nothing at all, and the compiler
-warns about it. `.await` one after another still means one after another, which is what the starter's `poll_all` does.
+warns about it:
+
+```text
+warning: unused implementer of `Future` that must be used
+  --> 26-async/src/lib.rs:42:5
+   |
+42 |     poll("T07".to_string());
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: futures do nothing unless you `.await` or poll them
+```
+ `.await` one after another still means one after another, which is what the starter's `poll_all` does.
 :::
 
 :::step{type=concept title="Many at once: JoinSet" file="26-async/src/lib.rs" line="19-30"}
@@ -59,6 +74,22 @@ One thread starts every poll, parks each while it waits, and wakes each when its
 Rewrite `poll_all(ids)`: make a `JoinSet::new()`, `set.spawn(poll(id.to_string()))` for each id, then
 `while let Some(answer) = set.join_next().await` push `answer.unwrap()`, and sort the answers by id
 (`answers.sort_by(|a, b| a.0.cmp(&b.0))`). Remove the line with `JoinSet::<()>::new`.
+
+Before you start, run `cargo run -q` once: the starter asks the 39 turbines one after another and the second line
+says `39 turbines at once: 5.36 s`.
+
+Step by step:
+
+1. In `poll_all`, delete the TODO, the `for` loop that awaits each poll, and the line `let _ = JoinSet::<()>::new;`.
+2. `let mut set = JoinSet::new();`, then `for id in ids { set.spawn(poll(id.to_string())); }`. Each `spawn` hands the
+   future to Tokio, which starts it at once.
+3. `let mut answers = Vec::new();`, then the `while let` loop. `join_next()` gives `None` once every task has been
+   collected, and that ends the loop.
+4. `answers.sort_by(|a, b| a.0.cmp(&b.0));`, then `answers`. `a.0` is the id in each `(id, kw)` pair, and `cmp`
+   compares two ids.
+
+The usual slip: **forgetting the sort.** The answers come back in the order they finished (shortest wait first, not by id),
+and Check says "All 20 answered, but in the order they finished".
 
 Press **Check**.
 :::
@@ -115,6 +146,16 @@ That is the advantage of lazy futures. A thread cannot be stopped from outside l
 Rewrite `poll_with_timeout(id, limit)` with the `match` above: `Ok(answer)` gives `Ok(answer)`, `Err(_)` gives
 `Err(format!("{id} did not answer in {} ms", limit.as_millis()))`. Remove the two old lines.
 
+Step by step:
+
+1. Delete the TODO and the two lines starting `let _ = timeout` and `Ok(poll(`.
+2. Write the `match` from the step above. `timeout(...)` gives a `Result`: `Ok` with the poll's answer if it finished
+   within `limit`, or `Err` (an "elapsed" error) if not.
+3. `limit.as_millis()` turns the `Duration` into a whole number of milliseconds for the message.
+
+Before the change, the run's last line shows the starter waiting the full three seconds for T31:
+`T31: Ok(("T31", 2200.0)) after 3.00 s`.
+
 ```bash run
 cd /workspace/26-async && cargo run -q
 ```
@@ -131,7 +172,7 @@ T07: Ok(("T07", 2200.0)) after 0.14 s
 T31: Err("T31 did not answer in 500 ms") after 0.50 s
 ```
 
-Ten turbines one after another took 1.36 s, the sum of their waits. **Thirty-nine** at once took 0.14 s: the longest
+Ten turbines one after another took 1.36 s, the sum of their waits (1,346 ms). **Thirty-nine** at once took 0.14 s: the longest
 single wait (142 ms), and no more. Polled one by one, those 39 would take 5.3 s. All of it ran on the
 runtime's threads, with no thread per turbine.
 
@@ -149,7 +190,11 @@ What happens to the other turbines' polls?
 - [x] They stall: the thread is blocked for a second and cannot run other tasks while it sleeps
 - [ ] It does not compile
 :::explain
-It compiles, which is why it is a classic mistake. Inside async code, wait only with things you can `.await`.
+It compiles, which is why it is a classic mistake. We tried it in `poll`: the 39 turbines took 2.70 s instead of
+0.14 s on the lab machine, where Tokio starts two threads (one per CPU it sees), so only two polls could wait at a
+time. Worse, the time limit stopped working: T31 answered `Ok` after 3.00 s, because `timeout` can drop a future only
+when it is waiting at an `.await`, never in the middle of a blocked thread. Inside async code, wait only with things
+you can `.await`.
 :::
 :::
 
