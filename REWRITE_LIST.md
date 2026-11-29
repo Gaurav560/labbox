@@ -24,7 +24,7 @@ Status: **14 of 23 labs done** (299 of 339 chapters; FastAPI grew from 1 chapter
 | 11 | rust-basics | Rust from zero | 28 | done (28 of 28) | 29 Nov |
 | 12 | redis-in-practice | Redis in practice | 17 | done (17 of 17) | 29 Nov |
 | 13 | linux-on-call | Linux on call | 15 | done (15 of 15) | 29 Nov |
-| 14 | sql-from-zero | SQL from zero | 14 | in progress (10 of 14) | 29 Nov |
+| 14 | sql-from-zero | SQL from zero | 14 | in progress (11 of 14) | 29 Nov |
 | 15 | git-without-fear | Git without fear | 14 | not started | |
 | 16 | python-collections | Python collections (short) | 2 | not started | |
 | 17 | java-collections | Java collections (short) | 2 | not started | |
@@ -42,6 +42,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: SQL ch 11 rewritten: the failing transaction and the two sessions re-run (72000, then 99900); the move's second run shown to roll back; slips tried
 - 29 Nov: SQL ch 10 rewritten: raise_fares check failed learners who typed the lesson's own example (36 trips flagged); now compares with the original fares. Route 7 runs on Godavari Coaches' bus, not Konkan Lines: task renamed
 - 29 Nov: SQL ch 9 rewritten: the drivers example and every rule break re-run; the cancelled-seat catch of UNIQUE (trip_id, seat_no) found and taught; slips tried
 - 29 Nov: SQL ch 8 rewritten: every window re-run (ranks, partitions, 30 days to 833,231,200); the one-SUM and HAVING slips quoted
