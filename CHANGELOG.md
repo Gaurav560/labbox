@@ -2,7 +2,8 @@
 
 ## 29 November: SQL from zero rewritten (easy, detailed, checked)
 
-- Chapter 1 (why databases): \\d trips shown in full (Referenced by, Nullable explained), the error quoted as typed, the spreadsheet size claim made exact (1,048,576 rows in Excel), steps in words and slips for both tasks; the check now refuses an ordered answer whose query has no ORDER BY (it passed by luck before).
+- Chapter 2 (asking for rows): all queries re-run and matching; the sequential scan timed (0.35 ms, the lesson said about 1 ms) and the missing trip_id index noted; steps in words and three slips per task; the check's missing-quotes hint now quotes the learner's own word instead of always 'confirmed'.
+- Chapter 1 (why databases): `\d trips` shown in full (Referenced by, Nullable explained), the error quoted as typed, the spreadsheet size claim made exact (1,048,576 rows in Excel), steps in words and slips for both tasks; the check now refuses an ordered answer whose query has no ORDER BY (it passed by luck before).
 
 ## 29 November: Rust from zero rewritten (easy, detailed, checked)
 
