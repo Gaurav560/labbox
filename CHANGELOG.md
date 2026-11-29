@@ -2,6 +2,7 @@
 
 ## 29 November: Git without fear rewritten (easy, detailed, checked)
 
+- Chapter 14 (capstone): the diagnosis, the rescue and the release re-run on the chapter's repository; the capstone keeps its no-recipe design, with the usual slips added (going back one commit instead of to origin/main, pushing before cleaning, pushing only the tag), the merge editor and the two ls-remote lines explained.
 - Chapter 13 (good habits): .gitignore, check-ignore and both tag kinds re-run; steps in words; a tag made without a hash after the .gitignore task (it marks the wrong commit), a lightweight tag and git add . before the .gitignore tried; the check's tag messages now say how to delete and re-tag.
 - Chapter 12 (inside git): the blob hash computed both ways and matching (6f8a202...), the chapter's real repository walked from commit to blob, steps in words (the parent line this repository has explained), the commit-hash and written-expression slips tried.
 - Chapter 11 (rebase): a real check fix: squashing with `git reset --soft main` before rebasing makes one commit that deletes main's tips.md and reverts its README change, and both tasks passed; both checks now require the branch to change only trails.md, with a message that explains why. The real interactive todo list and squash message re-run; steps in words for both ways; the order rule taught.
