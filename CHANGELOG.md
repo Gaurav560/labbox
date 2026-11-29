@@ -2,6 +2,7 @@
 
 ## 29 November: Redis in practice rewritten (easy, detailed, checked)
 
+- Chapter 3: every TTL output re-run on the lab's Redis (117 after 3 s, -2 after expiry, -1 after a plain SET, KEEPTTL keeps 600, the EX 0 error); OTP explained; the backslashes in the session value explained; slips tried against the check (EXPIRE 30 thinking minutes gives 30 seconds) and explained (EX 5, PX 300, SET then EXPIRE leaves a gap); active expiry tied to the real hz setting (10); subexpiry in INFO keyspace explained.
 - Chapter 2: every command re-run on the lab's Redis; 'without quotes Redis would think you sent three words' corrected to what happens (SET reads the extra words as options: ERR syntax error); slips tried against the check (a small b in basket; DEL with a pattern deletes nothing and answers 0); an honest note that Check sees only the final numbers, so it cannot tell DECRBY from SET; --scan piped into DEL tried (5); OBJECT ENCODING and SET ... GET re-run.
 - Chapter 1: every measurement re-run on the lab's Redis 7.4 (compare.py gave 0.019 ms and 77,882 times; benchmark 175,746 SETs and 204,498 GETs a second); how compare.py times one answer explained; p50, p99 and max shown from a real --csv run (0.135, 0.311 and 12.247 ms); epoll and io-threads confirmed from INFO and CONFIG; O(1) and O(N) explained; 'Valkey speaks exactly the same commands' made exact (it began from 7.2; everything this course uses works on both); history checked (first public release 26 February 2009); slips tried against the check (storing '0.08 ms', a thousands comma in 175,746).
 
