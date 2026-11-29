@@ -307,3 +307,31 @@ chapters:
             gives: '500, {"error":"something went wrong on our side"}'
           - call: "POST /hives with {name:MR}"
             gives: '400, {"error":"the body is not valid JSON"}'
+  - id: rest-design
+    title: Designing the API
+    file: chapters/10-rest-design.md
+    minutes: 50
+    folder: 10-rest-design
+    tasks:
+      - id: paginate
+        title: "GET /inspections: one page, newest first"
+        hints:
+          - "GET /inspections still sends all 24 inspections as a plain array."
+          - "Check page and perPage with a zod schema (coerced, with defaults), sort a copy newest first, then slice."
+          - "The first index of page p is (p - 1) * perPage; send items with page, perPage, total and Math.ceil(total / perPage) as pages."
+        examples:
+          - call: "GET /inspections?page=2&perPage=5"
+            gives: "inspections 19 to 15, pages: 5"
+          - call: "GET /inspections?perPage=500"
+            gives: "400"
+      - id: conflict_409
+        title: "POST /apiaries: 201, 400 or 409"
+        hints:
+          - "There is no POST route on the apiaries router yet."
+          - "Check the body with ApiaryInput first; then compare the name with every apiary's, both in lowercase."
+          - "A clash answers 409 with an error; a new apiary gets the next id, a Location header and 201."
+        examples:
+          - call: 'POST /apiaries {"name":"Wai Riverbank","village":"Wai"}'
+            gives: "201, Location: /apiaries/4"
+          - call: 'POST /apiaries {"name":"manghar ridge",...}'
+            gives: "409"

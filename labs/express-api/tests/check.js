@@ -427,6 +427,46 @@ chapter("errors", "09-errors", {
   },
 });
 
+// ---------- chapter 10: designing the API ----------
+PASS.paginate = "One page at a time, newest first, with the numbers a client needs to draw page buttons: page, perPage, total and pages.";
+PASS.conflict_409 = "201 for a new apiary, 400 for a bad body, 409 for a name that is taken: three different answers a client can act on.";
+chapter("rest-design", "10-rest-design", {
+  async paginate(f) {
+    const app = loadApp(f);
+    const res = await call(app, "GET", "/inspections?page=2&perPage=5");
+    expectStatus(res, 200, "GET /inspections?page=2&perPage=5");
+    const b = res.body || {};
+    if (!Array.isArray(b.items)) fail('The answer should be an object with the page in "items": {"items":[...],"page":2,...}.', '{"items":[...],"page":2,"perPage":5,"total":24,"pages":5}', res.text);
+    const ids = b.items.map((i) => i.id).join(",");
+    if (ids !== "19,18,17,16,15") {
+      const hint = ids === "6,7,8,9,10" ? " These are the oldest first: sort newest first (by date, then by id), before slicing." : "";
+      fail("Page 2 of 5 a page, newest first (by date, then by id), should hold inspections 19, 18, 17, 16 and 15." + hint, "19,18,17,16,15", ids);
+    }
+    if (b.page !== 2 || b.perPage !== 5 || b.total !== 24 || b.pages !== 5) fail("Send page, perPage, total and pages as numbers.", '"page":2,"perPage":5,"total":24,"pages":5', JSON.stringify({ page: b.page, perPage: b.perPage, total: b.total, pages: b.pages }));
+    const def = await call(app, "GET", "/inspections");
+    if (def.body?.items?.length !== 10 || def.body?.page !== 1) fail("With no query: page 1, ten inspections.", "page 1, 10 items", `page ${def.body?.page}, ${def.body?.items?.length} items`);
+    const past = await call(app, "GET", "/inspections?page=9&perPage=5");
+    expectStatus(past, 200, "A page after the last one (page 9)");
+    if (!Array.isArray(past.body?.items) || past.body.items.length !== 0) fail("A page after the last one has an empty items list.", "[]", JSON.stringify(past.body?.items));
+    for (const q of ["perPage=500", "page=0", "page=abc"]) {
+      const bad = await call(app, "GET", `/inspections?${q}`);
+      expectStatus(bad, 400, `GET /inspections?${q}`);
+    }
+  },
+  async conflict_409(f) {
+    const app = loadApp(f);
+    const made = await call(app, "POST", "/apiaries", { name: "Wai Riverbank", village: "Wai" });
+    if (made.status === 404) fail("There is no POST route on the apiaries router yet.", 201, 404);
+    expectStatus(made, 201, "POST /apiaries for a new apiary");
+    if (made.body?.id !== 4 || made.headers.location !== "/apiaries/4") fail("The new apiary gets id 4 and Location: /apiaries/4.", "id 4, /apiaries/4", `${made.body?.id}, ${made.headers.location}`);
+    const dup = await call(app, "POST", "/apiaries", { name: "manghar ridge", village: "Manghar" });
+    expectStatus(dup, 409, 'POST /apiaries for "manghar ridge" (Manghar Ridge already exists, capital letters aside)');
+    if (!/already exists/.test(dup.body?.error || "")) fail('The 409 should say {"error":"an apiary called ... already exists"}.', "an apiary called manghar ridge already exists", dup.text);
+    const bad = await call(app, "POST", "/apiaries", { name: "W" });
+    expectStatus(bad, 400, "POST /apiaries with a one-letter name and no village");
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);
