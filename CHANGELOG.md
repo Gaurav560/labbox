@@ -2,6 +2,7 @@
 
 ## 29 November: Git without fear rewritten (easy, detailed, checked)
 
+- Chapter 7 (undoing shared history): status, revert, push and the real reflog re-run; found that a learner who copies the example's HEAD@{1} after doing the revert task gets "Add trekking tips", because every command pushes the reflog numbers down: the lesson shows the real reflog and the check now says to use the hash on the "commit: Add Visapur" line, with git branch -f to move the branch; forgetting to push tried.
 - Chapter 6 (undoing local work): every diagnosis command re-run (identical); the amend's real output shown and its Author line explained; four slips tried against the check (rm without --cached, a new removal commit, .gitignore not staged, restore . losing the notes edit), each with its message and the way back.
 - Chapter 5 (merge conflicts): the graph, both conflicts, the abort and the markers re-run (identical); steps in words for both tasks; committing before adding (refused), committing with markers left in (accepted by Git, refused by Check) and keeping only one credit tried, with the fix for each.
 - Chapter 4 (branches): the worked example re-run (fast-forward, merge commit, -d refusing unmerged work); a real check fix: after `git branch feature/monsoon` (which does not move you onto the branch) and a commit on main, merge_combo passed with no merge at all; it now needs the monsoon commit on the branch, and combo_branch explains git branch against git switch -c; `git merge main` from the feature branch tried (Already up to date); steps in words.
