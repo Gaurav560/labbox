@@ -31,7 +31,7 @@ old ones. Left: the seven short labs (12 chapters), which need a syllabus and th
 | 16 | python-collections | Python collections (short) | 2 | not started | |
 | 17 | java-collections | Java collections (short) | 2 | not started | |
 | 18 | javascript-inside-out | JavaScript inside out (short) | 2 | not started | |
-| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (4 of 20) | 29 Nov |
+| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (5 of 20) | 29 Nov |
 | 20 | rate-limiter | System design: a rate limiter (short) | 2 | not started | |
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
 | 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | done (21 of 21) | 29 Nov |
@@ -44,6 +44,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Postgres on call ch 5 written (keeps chapter id 01-slow-checkout and task add_index from the slow-checkout lab): plan reading on 1M recharges (Seq Scan 8,521 pages, 17 ms), three index variants compared, pgbench 45.6 vs 17,681 tps, CREATE INDEX's ShareLock blocking an insert captured, CONCURRENTLY; morning report Seq Scan from a function of the column, rewritten as a range; slips tried: UTC range (4089 vs 5290)
 - 29 Nov: Postgres on call ch 4 written: settings layered (file, auto.conf, command line, database, role, session), the file's max_wal_size 1GB vs 512MB from the command line captured, two sorts spilling (7.5 MB file needs 13 MB in memory), work_mem 4/16/32/64 MB timed (155 vs 127 ms); slips tried: ALTER SYSTEM work_mem (the command line wins, changes nothing), 8 MB too small, source <> default brings client settings
 - 29 Nov: Postgres on call ch 3 written: one recharge's 4 WAL records (256 bytes) read with pg_walinspect, wal_bytes per statement (one 50,000-row UPDATE wrote 14 MB, 457 full-page images), pgbench on/off (2,173 vs 29,917 tps), a real crash: 609 acknowledged commits lost with synchronous_commit off, none with on; slips tried: ALTER SYSTEM loses to the database setting, forgetting meter_feed
 - 29 Nov: Postgres on call ch 2 written: pages read with pageinspect (header 24, lower 44, upper 7992 explained), ctid/xmin/xmax and an UPDATE's two versions captured, stale relpages/reltuples (1704/200000 vs 1746/205000), TOAST 20 MB for 5,000 reports, Postgres 19's lz4 default found; slips tried: estimates, DROP COLUMN + plain VACUUM keeps 26 MB

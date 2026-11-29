@@ -2,6 +2,7 @@
 
 ## 29 November: Postgres on call (new full course, Gridpay)
 
+- Chapter 5, the slow recharge page (Part 2 begins; chapter id and task add_index kept from the slow-checkout lab): reading EXPLAIN ANALYZE, B-tree and two-column indexes measured (45 against 17,681 pages a second), CREATE INDEX's lock captured and CONCURRENTLY, an index ignored because of a function of the column, time zones in ranges.
 - Chapter 4, configuration that matters: where settings come from and which wins (found: ALTER SYSTEM cannot beat this server's command line), context and reloads, memory settings, a report's sorts spilling to disk measured and fixed with work_mem on its role only, a report of everything changed on the server.
 - Chapter 3, never lose a recharge: write-ahead logging, LSNs and segments, one recharge's WAL records, WAL per statement and full-page images, synchronous_commit measured (14 times faster off) and crash-tested (609 acknowledged commits lost off, none on), settings layered by database and role; new diagram pg-wal.
 - Chapter 2, inside a table: pages and line pointers read with pageinspect, hidden columns and row versions, measured counts against pg_class estimates, TOAST, and reclaiming a dropped column's 20 MB with VACUUM FULL (its lock explained); new diagram pg-page.
