@@ -476,3 +476,28 @@ chapters:
             gives: "401"
           - call: "DELETE /hives/8 as Ravi (a keeper)"
             gives: "403"
+  - id: security
+    title: Security headers, CORS and rate limits
+    file: chapters/16-security.md
+    minutes: 55
+    folder: 16-security
+    setup: [bash, /lab/setup/hivelog.sh]
+    tasks:
+      - id: helmet_cors
+        title: "helmet, CORS for one site, a script file"
+        hints:
+          - "Responses still carry X-Powered-By and no safety headers, and any website may call Hivelog."
+          - "helmet() and cors(...) are middleware: require them and add both right after the logger; cors takes an object naming the one origin."
+          - "helmet's Content-Security-Policy refuses scripts inside the page: move the dashboard's code to public/dashboard.js and load it with a script src."
+        examples:
+          - call: "curl -sI localhost:3000/hives/3"
+            gives: "Content-Security-Policy, no X-Powered-By"
+      - id: rate_limit
+        title: "5 logins per 15 minutes, then 429"
+        hints:
+          - "Six wrong passwords in a row all reach the login route."
+          - "express-rate-limit gives rateLimit({ windowMs, limit, ... }), a middleware that counts per address."
+          - "Use 15 minutes in milliseconds, a limit of 5, standardHeaders draft-8 and a JSON message, and mount it with the router: app.use(\"/login\", loginLimit, loginRouter)."
+        examples:
+          - call: "six wrong logins"
+            gives: "401 401 401 401 401 429"

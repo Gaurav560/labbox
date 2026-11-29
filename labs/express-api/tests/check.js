@@ -743,6 +743,52 @@ chapter("auth", "15-auth", {
   },
 });
 
+// ---------- chapter 16: security headers, CORS and rate limits ----------
+PASS.helmet_cors = "helmet's safety headers on every response, no X-Powered-By, CORS for the office site only, and a dashboard whose script lives in its own file.";
+PASS.rate_limit = "Five tries, then 429 for fifteen minutes, with RateLimit headers that say so: guessing a password is now hopeless.";
+chapter("security", "16-security", {
+  async helmet_cors(f) {
+    await freshDb();
+    const app = loadApp(f);
+    const res = await call(app, "GET", "/hives/3");
+    expectStatus(res, 200, "GET /hives/3");
+    if (res.headers["x-powered-by"]) fail("Responses still say X-Powered-By: Express. helmet() removes it.", "no X-Powered-By", res.headers["x-powered-by"]);
+    if (!res.headers["content-security-policy"] || res.headers["x-content-type-options"] !== "nosniff") fail("The safety headers are missing: add app.use(helmet()) before the routes.", "Content-Security-Policy, X-Content-Type-Options: nosniff, ...", "missing");
+    const office = await call(app, "GET", "/hives/3", undefined, { Origin: "https://office.hivelog.example" });
+    if (office.headers["access-control-allow-origin"] === "*") fail("Every site is allowed (Access-Control-Allow-Origin: *): cors() with no options does that. Give it the one origin.", "https://office.hivelog.example", "*");
+    if (office.headers["access-control-allow-origin"] !== "https://office.hivelog.example") {
+      fail("A request from the office site should be allowed: cors({ origin: \"https://office.hivelog.example\" }).", "Access-Control-Allow-Origin: https://office.hivelog.example", office.headers["access-control-allow-origin"] ?? "missing");
+    }
+    const evil = await call(app, "GET", "/hives/3", undefined, { Origin: "https://evil.example" });
+    const allow = evil.headers["access-control-allow-origin"];
+    if (allow === "*" || allow === "https://evil.example") fail("Another site must not be allowed. cors() with no options allows every site (*): give it the one origin.", "only https://office.hivelog.example", allow);
+    const home = await call(app, "GET", "/");
+    if (/<script>\s*[^<\s]/.test(home.text)) {
+      fail("public/index.html still has its code inside <script>...</script>. helmet's Content-Security-Policy makes browsers refuse that, so the dashboard stays empty: move it to public/dashboard.js.", '<script src="dashboard.js"></script>', "an inline script");
+    }
+    const js = await call(app, "GET", "/dashboard.js");
+    expectStatus(js, 200, "GET /dashboard.js");
+    if (!/fetch\(/.test(js.text)) fail("public/dashboard.js should hold the dashboard's code (the fetch of hives).", "the fetch(...) code", js.text.slice(0, 60));
+  },
+  async rate_limit(f) {
+    await freshDb();
+    const app = loadApp(f);
+    const codes = [];
+    for (let i = 0; i < 6; i++) {
+      const r = await call(app, "POST", "/login", { email: "ravi@hivelog.example", password: `guess${i}` });
+      codes.push(r.status);
+      if (i === 5) {
+        if (r.status !== 429) fail("The sixth login attempt in 15 minutes should be refused with 429.", "401 401 401 401 401 429", codes.join(" "));
+        if (!/too many/.test(r.body?.error || "")) fail('The 429 should explain itself: {"error":"too many login attempts, try again in 15 minutes"}.', "too many login attempts...", r.text);
+        if (!r.headers["ratelimit-policy"] && !r.headers.ratelimit) fail('Send the standard RateLimit headers: standardHeaders: "draft-8".', "RateLimit, RateLimit-Policy", "missing");
+      }
+    }
+    if (codes.slice(0, 5).some((c) => c !== 401)) fail("The first five attempts (wrong passwords) should still reach the login route and get 401.", "401 401 401 401 401", codes.slice(0, 5).join(" "));
+    const other = await call(app, "GET", "/hives/3");
+    expectStatus(other, 200, "GET /hives/3 (the limit is for /login only)");
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);
