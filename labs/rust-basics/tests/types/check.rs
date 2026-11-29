@@ -3,10 +3,11 @@ use ch03_types::*;
 #[test]
 fn labbox_checks() {
     task("energy_kwh", || {
-        for (p, m, want) in [(2100, 10, 350.0), (2500, 1440, 60000.0), (40, 45, 30.0)] {
+        for (p, m, want) in [(2100, 10, 350.0), (2500, 1440, 60000.0), (40, 45, 30.0), (40, 20, 40.0 * 20.0 / 60.0)] {
             let got = energy_kwh(p, m);
             if !close(got, want) {
-                return Err(differs(&format!("energy_kwh({p}, {m}) should be {want}: power * minutes / 60, in f64."), want, got));
+                let hint = if got == got.trunc() && want != want.trunc() { " It came out whole: convert to f64 before dividing, or the fraction is lost." } else { "" };
+                return Err(differs(&format!("energy_kwh({p}, {m}) should be {want}: power * minutes / 60, in f64.{hint}"), want, got));
             }
         }
         Ok("u32 to f64 with `as`, then floating-point maths: 2100 kW for 10 minutes is 350 kWh.".into())
