@@ -1,13 +1,18 @@
 // Chapter 8: strings. Run it with: go run run.go
 package words
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+)
 
 // CleanName trims a name, keeps one space between words, and capitalises each word.
 func CleanName(raw string) string {
 	parts := strings.Fields(raw)
 	for i, w := range parts {
-		parts[i] = strings.ToUpper(w[:1]) + strings.ToLower(w[1:])
+		runes := []rune(strings.ToLower(w))
+		runes[0] = unicode.ToUpper(runes[0])
+		parts[i] = string(runes)
 	}
 	return strings.Join(parts, " ")
 }
