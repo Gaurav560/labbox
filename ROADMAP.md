@@ -83,7 +83,7 @@ tasks a chapter. Photos count real photos only (not the notes pages).
 | java-collections | Java collections | languages | 2 | 4 | 0.5 | | 0 | short, to rewrite |
 | javascript-inside-out | JavaScript inside out | languages | 2 | 4 | 0.5 | | 0 | short, to rewrite |
 | fastapi-first-api | FastAPI | frameworks | 21 | 42 | 17.5 | Lostdesk, the lost-property API of a city metro (FastAPI 0.165.0, SQLModel, image v2) | 17 | full (28 Nov, rebuilt from the one-chapter lab) |
-| express-api | Express: an order tracking API | frameworks | 1 | 2 | 0.3 | | 0 | short, to rewrite |
+| express-api | Express, a real API | frameworks | 21 | 42 | 17.8 | Hivelog, the hive records API of a beekeepers' cooperative (Express 5.3, Node 22, Postgres 19, image v2) | 18 | full (29 Nov, grown from the one-chapter lab; no notes pages yet, owner) |
 | postgres-indexing-incident | Postgres: the slow checkout | databases | 1 | 1 | 0.3 | | 0 | short, to rewrite |
 | postgres-transactions-and-locks | Postgres: transactions and locks | databases | 2 | 4 | 0.7 | | 0 | short, to rewrite |
 | rate-limiter | System design: a rate limiter | system-design | 2 | 2 | 0.7 | | 0 | short, to rewrite (not on the home grid) |

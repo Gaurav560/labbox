@@ -2,6 +2,7 @@
 
 ## 29 November: Express, a real API (new full course, Hivelog)
 
+- Course complete: 21 chapters, 42 tasks; validate --strict passes, test-lab green (every starter fails, every solution passes); track groups express-first, express-rest, express-data, express-production in tracks/frameworks.yaml; ROADMAP row updated; two reveal tests now use postgres-indexing-incident as the one-chapter lab. No notes pages yet (owner).
 - Chapter 21, the capstone: a season report per apiary in SQL, and tests that must catch four planted bugs.
 - Chapter 20, ready for production: liveness and readiness routes and a graceful shutdown, checked by sending SIGTERM in the middle of a login.
 - Chapter 19 (performance): a scryptSync planted in the starter and measured under the lab's one CPU (GET /health waited 161 to 190 ms behind five logins, 25 to 27 ms with the asynchronous scrypt); my first measurement was wrong (supertest sends nothing until awaited) and was redone; an autocannon run captured (about 3,800 requests a second, p97.5 36 ms); Cache-Control on the apiary list and a 304 captured; new diagram ex-event-loop.

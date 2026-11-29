@@ -33,7 +33,8 @@ def test_which_labs_reveal_their_chapter_folders():
     fde = get_lab(FDE)
     assert len(fde.chapter_folders()) == len(fde.chapters) == 22
     assert fde.chapter_folders()["01-the-role"] == 0
-    assert get_lab("express-api").chapter_folders() == {}  # one chapter, one file: nothing to reveal
+    assert get_lab("postgres-indexing-incident").chapter_folders() == {}  # one chapter, one file: nothing to reveal
+    assert len(get_lab("express-api").chapter_folders()) == 21  # a folder per chapter, 01-welcome to 21-capstone
     # The shared module file of the Go course comes at once, with chapter 1.
     go = get_lab("go-basics")
     assert "go.mod" in containers.visible_files(go, 0)
@@ -95,8 +96,10 @@ def test_the_lab_page_learns_each_chapters_folder():
     assert fde.chapter_folder(fde.chapters[0]) == "01-the-role"
     git = get_lab("git-without-fear")  # folders made by each chapter's setup
     assert git.chapter_folder(git.chapters[0]) == "01-why-version-control"
+    single = get_lab("postgres-indexing-incident")
+    assert single.chapter_folder(single.chapters[0]) is None and single.folders_after(-1) == []
     express = get_lab("express-api")
-    assert express.chapter_folder(express.chapters[0]) is None and express.folders_after(-1) == []
+    assert express.chapter_folder(express.chapters[-1]) == "21-capstone"
     # VS Code: in chapter 3 the Explorer hides folders 4 to 22.
     import json
     from app import ide

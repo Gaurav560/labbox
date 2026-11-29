@@ -78,8 +78,20 @@ nodes:
     requires: [fastapi-data]
     chapters: [fastapi-first-api/security, fastapi-first-api/current-user, fastapi-first-api/async-and-background, fastapi-first-api/middleware-and-settings, fastapi-first-api/live-updates, fastapi-first-api/capstone]
   - id: express-first
-    title: Express, an orders API
-    chapters: [express-api/01-orders-api]
+    title: "Express: first steps"
+    chapters: [express-api/welcome, express-api/how-the-web-works, express-api/npm-and-packages, express-api/01-orders-api, express-api/request-and-response]
+  - id: express-rest
+    title: "Express: a REST API"
+    requires: [express-first]
+    chapters: [express-api/middleware, express-api/routers, express-api/validation, express-api/errors, express-api/rest-design]
+  - id: express-data
+    title: "Express: data and Postgres"
+    requires: [express-rest]
+    chapters: [express-api/postgres, express-api/data-layer, express-api/migrations, express-api/static-files]
+  - id: express-production
+    title: "Express: production"
+    requires: [express-data]
+    chapters: [express-api/auth, express-api/security, express-api/testing, express-api/config-logging, express-api/performance, express-api/deploy, express-api/capstone]
   - id: spring-production
     title: Spring Boot in production
     requires: [spring-capstone]

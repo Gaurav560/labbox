@@ -7,6 +7,15 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **Express, a real API: done (29 November, evening).** 21 chapters, 42 tasks, Hivelog (Express 5.3, Node 22,
+  Postgres 19, image `labbox/express-api:v2`; v1 stays for the live site until the next deploy). `validate --strict`
+  passes, `test-lab express-api` green (every starter fails, every solution passes). Chapter 1 keeps the old ids
+  (`01-orders-api`, `get_order`, `create_order`). DB chapters (11 to 21) use the `db` service (postgres:19) and
+  `setup/hivelog.sh` (chapter 13: `migrations.sh`; chapter 21: `season.sh`). The checks are `tests/check.js`
+  (chapters 17 and 21 run the learner's tests against `tests/ref17` and `tests/ref21` with planted bugs). No notes
+  pages (owner). Track groups in `tracks/frameworks.yaml`: express-first, express-rest, express-data, express-production.
+  Next: Postgres on call (syllabus below), in lab `postgres-transactions-and-locks`.
+
 - **Syllabus for two new full courses, waiting for the owner's OK (29 November, afternoon).** The owner chose to grow
   Express and Postgres from the short labs ("write full standard ... exceptional"). Both follow CONTENT_STANDARD and
   the lesson rewrite rules (easy, detailed, every term at first use, every output captured, slips tried against the
