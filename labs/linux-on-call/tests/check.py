@@ -546,7 +546,8 @@ def fix_perms():
         return report("fix_perms", False, "fix_perms.sh did not finish in 10 seconds.")
     for sh in sorted((target / "bin").glob("*.sh")):
         if not sh.stat().st_mode & stat.S_IXUSR:
-            return report("fix_perms", False, f"bin/{sh.name} is still not executable." + last_line(err),
+            unseen = " It is a script you have not seen (the check added it): a pattern, \"$1\"/bin/*.sh, catches every one." if sh.name == "backup.sh" else ""
+            return report("fix_perms", False, f"bin/{sh.name} is still not executable." + unseen + last_line(err),
                           "-rwx", stat.filemode(sh.stat().st_mode))
     secrets = target / "config/secrets.env"
     mode = secrets.stat().st_mode
