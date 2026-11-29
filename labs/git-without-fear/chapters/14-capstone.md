@@ -107,7 +107,17 @@ Rewrite **only the unpushed commits**, so that no commit on `main` ever containe
 `tips.md` and the pushed commit exactly as they are.
 
 Check your work: `git log -- credentials.json` prints nothing, `git log --oneline origin/main..main` shows your one
-clean commit, and `tips.md` is still there. Do not push yet. Press **Check**.
+clean commit, and `tips.md` is still there. Do not push yet.
+
+The usual slips:
+
+- **`git reset --soft HEAD~1`**, going back one commit instead of to `origin/main`. Only the "Remove credentials"
+  commit is undone, so `a0aa73b`, which added the file, is still on main: `git log --oneline -- credentials.json`
+  lists it, and so does Check. Go back to `origin/main` (Reset lab first if the history is tangled).
+- **Pushing before cleaning.** Then the key is on the server, and cleaning means rewriting shared history: Reset lab
+  and clean first.
+
+Press **Check**.
 :::
 
 :::step{type=task task=capstone_release title="Your turn: release Trails 2.0"}
@@ -118,7 +128,16 @@ Now ship it:
 3. Push `main`, then push the tag.
 
 `git ls-remote --tags origin` should list `v2.0`, and `git status` should say main is up to date with
-`origin/main`. Press **Check**: it inspects the server.
+`origin/main`.
+
+`ls-remote` prints two lines for an annotated tag: `refs/tags/v2.0` (the tag object) and `refs/tags/v2.0^{}` (the
+commit it marks). The merge is a real merge commit this time, because main has your clean commit and the branch has
+Meera's: a plain `git merge feature/maps` opens nano for the message (Ctrl+O, Enter, Ctrl+X), or add `--no-edit`.
+
+The usual slip: **pushing only the tag** (`git push --tags` or `git push origin v2.0`). The server then has a tag
+pointing at a commit its main does not have yet, and Check says `Push main too`.
+
+Press **Check**: it inspects the server.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
