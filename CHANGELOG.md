@@ -2,6 +2,7 @@
 
 ## 29 November: Rust from zero rewritten (easy, detailed, checked)
 
+- Chapter 20: the program's output and E0373 re-run (identical); T19's two false alarms checked against the rules' code; the starter's placeholder closure (move |_r| todo!()) and the _ explained; steps in words for alerts, with the loop order the check expects; the check's cases quoted; history checked (Church 1936, Lisp 1958, Scheme 1975, Java 8 2014).
 - Chapter 19: a wrong explanation corrected: for a line with no comma, the first fields.next() succeeds (the whole text becomes the turbine) and the second, for time, returns None. Also: the starter's real E0106 quoted in full (it names a and b); E0597 and the output re-run; split's iterator, next() and the starter's let _ line explained at the task, with the check's three- and five-field cases; history checked (Tofte and Talpin 1994, Cyclone 2002).
 - Chapter 18: the example program re-run (identical); the Guess first tried (E0046: not all trait items implemented, missing unit); the Display block read piece by piece (fmt, f, write!, fmt::Result) and how to turn the commented code into real code; the check's expected line quoted; history checked (type classes 1988, Java interfaces 1995).
 - Chapter 17: the program's output and E0369 re-run (the demo described as the lesson's own bound-less version); the Guess first tried (String: Copy is not satisfied); the task's first line read piece by piece (first(), ? on an Option, *); history checked (Ada 1983, C++ 1990, Java 2004, Go 2022).
