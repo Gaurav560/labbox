@@ -141,7 +141,17 @@ Write just their first name in a file called `answer-author.txt`, **next to** th
 echo NAME > /workspace/03-history/answer-author.txt
 ```
 
-(with the real name instead of NAME). Press **Check**.
+(with the real name instead of NAME).
+
+Step by step: inside the repository, `git blame trails.md`, and find the line that ends `- Distance: 51 km` (it is
+line 4). The name in brackets is your answer; the hash at the start of the line is the commit, which you can open
+with `git show`.
+
+The usual slip: **writing the file inside `trails`** (`echo NAME > answer-author.txt` while you are in the
+repository). Check looks next to the folder and tells you to move it one folder up. The full path in the command
+above avoids it.
+
+Press **Check**.
 :::
 
 :::step{type=concept title="git log -S: when did this text come or go?"}
@@ -171,7 +181,15 @@ Write its short hash (the first 7 characters are enough) in `answer-commit.txt`,
 echo HASH > /workspace/03-history/answer-commit.txt
 ```
 
-Careful: the search finds two commits. Press **Check**.
+Careful: the search finds two commits.
+
+Step by step: `git log -S 'Water: Udhewadi' --oneline` lists `0912977 Tidy up the Rajmachi section` and `6b3643e Add a
+water point to Rajmachi`. Newest is on top, so the top one removed it; `git show 0912977` confirms it, with a `-`
+in front of the water line. Write that hash.
+
+The usual slip: **the bottom hash.** That commit added the line, and Check says so.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
