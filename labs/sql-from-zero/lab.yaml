@@ -324,7 +324,7 @@ chapters:
     - call: SELECT * FROM trips WHERE id = 481
       gives: route 1, bus 1, 1 December 09:00
   - id: raise_fares
-    title: Konkan Lines raises its fares
+    title: Godavari Coaches raises its fares
     xp: 20
     hints:
     - 'Count the trips first: route 7, leaving on or after 20 November.'
