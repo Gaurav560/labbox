@@ -134,7 +134,9 @@ redis-cli DBSIZE
 ```
 
 In this lab it answered `(integer) 36007`, and `INFO stats` showed `evicted_keys:0`: nothing can be evicted
-under `noeviction`. Now find out **what** is filling it. You have the tools from the worked example.
+under `noeviction`. (We recreated the incident tonight: `35007` keys and `64.27M`. The exact numbers depend on how
+many cached pages fitted before Redis filled up; the picture is the same.) Now find out **what** is filling it. You
+have the tools from the worked example.
 :::
 
 :::step{type=incident task=find_big_key minutes=15 title="Pager: Redis is out of memory"}
@@ -147,12 +149,25 @@ Customers cannot sign in or add to their carts. Find the key that is eating the 
 
 Do not delete anything else, and never run `FLUSHALL`: the carts must survive. When `SET lab:test ok` works again,
 press **Check**.
+
+`--bigkeys` printed these three lines tonight, among its summary:
+
+```text
+Biggest   list found '"debug:log"' has 260000 items
+Biggest   hash found '"cart:41"' has 2 fields
+Biggest string found '"cache:page:22655"' has 1000 bytes
+```
+
+A cart with two fields is small and is real data; one cached page is 1,000 bytes. Only one key stands out.
+
+Can deleting a key work when Redis refuses writes? Yes: `UNLINK` and `DEL` free memory, so `noeviction` lets them
+through. It is only commands that **need** memory that are refused.
 :::
 
 :::step{type=concept title="Never refuse writes again"}
 You found it: a forgotten **debug log**, a list of 260,000 request lines that some code kept pushing to and nobody
 ever trimmed. In this lab `MEMORY USAGE debug:log` answered `25659240`: 25 MB, nearly half the budget, in one key.
-After `UNLINK debug:log`, `used_memory_human` fell to about 41 MB and writes worked again.
+After `UNLINK debug:log`, `used_memory_human` fell to about 41 MB (39.53 MB tonight) and writes worked again.
 
 But the incident is not really over. The debug log was the trigger; the real weakness is the policy. The rest of
 memory was full of cached pages, and they all have a TTL:
@@ -179,7 +194,8 @@ used_memory_human:64.00M
 evicted_keys:18951
 ```
 
-18,951 old pages evicted, and `EXISTS cart:41 cart:42 cart:43 cart:44 cart:45` still answered `(integer) 5`.
+18,951 old pages evicted, and `EXISTS cart:41 cart:42 cart:43 cart:44 cart:45` still answered `(integer) 5`. We
+repeated it tonight: `64.00M`, 17,945 evicted, and all five carts still there.
 
 One honest warning about `volatile-` policies: if memory fills up with keys that have **no** TTL (a real data
 leak), there is nothing they are allowed to evict, and Redis refuses writes again, just like `noeviction`. That
@@ -190,8 +206,12 @@ is why the cache keys must always have a TTL, and why you watch memory.
 Change this Redis's eviction policy so that when memory is full it removes **only keys with a TTL**, starting
 with the least recently used.
 
+Your steps, in words: one `CONFIG SET` of `maxmemory-policy`, to the policy from the table whose group is "only keys
+with a TTL" and whose last part is "least recently used".
+
 Check it with `CONFIG GET maxmemory-policy`, then press **Check**. (The check refuses `noeviction`, and it also
-refuses `allkeys-` policies, because they could evict carts and sessions.)
+refuses `allkeys-` policies, because they could evict carts and sessions. It accepts the other `volatile-` policies
+too, since they also spare keys without a TTL, but the task asks for LRU.)
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -224,12 +244,12 @@ so nobody waits. Chapter 17 shows the difference in the slow log.
 
 :::step{type=deep-dive title="Go deeper: where the memory really goes"}
 **Overhead per key.** Every key costs more than its value: the key name, a small object header, its entry in the
-main hash table, and a second entry if it has a TTL. That is why chapter 8 measured about 124 bytes for a price
-whose value is two digits. Millions of tiny keys add up; grouping them into hashes can cut memory a lot (chapter
+main hash table, and a second entry if it has a TTL. That is why chapter 8 measured about 92 bytes for a price
+whose value is two or three digits. Millions of tiny keys add up; grouping them into hashes can cut memory a lot (chapter
 4's deep dive).
 
 **Fragmentation.** `mem_fragmentation_ratio` in `INFO memory` compares what the operating system gave Redis with
-what Redis uses. Around 1.0 to 1.5 is normal. Much higher means freed memory is scattered in small holes; Redis
+what Redis uses. Around 1.0 to 1.5 is normal (this lab's Redis showed 1.17 after the eviction test). Much higher means freed memory is scattered in small holes; Redis
 can tidy it up with `CONFIG SET activedefrag yes`.
 
 **Leave headroom.** Saving a snapshot (chapter 15) forks the Redis process, and pages that change during the save
@@ -237,7 +257,8 @@ are copied, so a busy Redis can briefly need noticeably more memory than `used_m
 well below the machine's RAM, often around three quarters of it, so the server itself never runs out.
 
 **LRU is approximate.** Redis does not keep all keys in a perfect "last used" order; that would cost too much
-memory. It samples a few keys (5 by default, `maxmemory-samples`) and evicts the oldest of the sample. It is
+memory. It samples a few keys (5 by default: `CONFIG GET maxmemory-samples` answered `5` here) and evicts the oldest of the
+sample. It is
 close to true LRU, and far cheaper. LFU keeps a small, slowly decaying usage counter per key instead, which suits
 caches where a few keys are always popular.
 
