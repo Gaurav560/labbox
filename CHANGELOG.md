@@ -8,6 +8,9 @@
   stops him at once, and only a caption that repeats his own last words (an echo) is dropped. Fish Audio only speaks.
   The earlier layer stays as `"guarded"`. Captions detect the language (no forced English). Every turn, drop, OpenAI
   error and closed connection is logged.
+- The profile menu's Jarvis switch is On (he leads), Quiet (only when spoken to) or Off, the same choices as his own
+  settings and saved to the same setting; the two "On" options of the paused engine (offers and waits, talks first)
+  did the same thing in the live one and are gone.
 - Jarvis's laser works on every page (owner: "laser anywhere, everywhere"): besides lines, quoted lesson words and five
   named parts, the page itself finds what each sentence names (a button, link, tab or heading by its label, quoted
   words, six or more words read from the page), outside his own panel; "line six" counts like "line 6".

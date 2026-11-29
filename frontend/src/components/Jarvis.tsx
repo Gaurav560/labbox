@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ApiError, jarvisApi, type JarvisCheer, type JarvisMode, type JarvisNudge, type JarvisStatus, type JarvisWelcome } from "../api";
+import { ApiError, jarvisApi, jarvisLiveApi, type JarvisCheer, type JarvisMode, type JarvisNudge, type JarvisStatus, type JarvisWelcome } from "../api";
 import { VOICE_FX, VoicePlayer, type VoiceFx } from "./jarvisVoice";
 
 /*
@@ -99,17 +99,37 @@ function WhatHeSees({ pro }: { pro: boolean }) {
 }
 
 /* The on and off switch in the profile menu, so Jarvis can come back after he is turned off (step 4). */
+/* The profile menu's Jarvis switch (owner, 30 November: "what is this three options ... fix it"): the same choices his
+ * own settings make. On: he leads (greets, offers help, checks in now and then). Quiet: he speaks only when spoken to.
+ * Off: no Jarvis. On and Quiet set his "how much he leads" setting, so the menu and his panel always agree. */
+type Presence = "on" | "quiet" | "off";
 export function JarvisSwitch() {
   const [st, setSt] = useState<JarvisStatus | null>(null);
-  useEffect(() => { jarvisApi.status().then(setSt).catch(() => {}); }, []);
+  const [lead, setLead] = useState<string | null>(null);
+  useEffect(() => {
+    jarvisApi.status().then(setSt).catch(() => {});
+    jarvisLiveApi.status().then((s) => setLead(s.preferences.chattiness)).catch(() => {});
+  }, []);
   if (!st || !st.enabled) return null;
-  const change = (mode: JarvisMode) => jarvisApi.settings({ mode }).then((s) => { setSt(s); window.dispatchEvent(new CustomEvent(SETTINGS_EVENT)); }).catch(() => {});
+  const value: Presence = st.mode === "off" ? "off" : lead === "quiet" ? "quiet" : "on";
+  const change = async (v: Presence) => {
+    try {
+      if (v === "off") {
+        setSt(await jarvisApi.settings({ mode: "off" as JarvisMode }));
+      } else {
+        if (st.mode === "off") setSt(await jarvisApi.settings({ mode: "tap" as JarvisMode }));
+        const prefs = await jarvisLiveApi.setPreferences({ chattiness: v === "quiet" ? "quiet" : "leading" });
+        setLead(prefs.chattiness);
+      }
+      window.dispatchEvent(new CustomEvent(SETTINGS_EVENT));
+    } catch { /* the menu keeps its last state */ }
+  };
   return (
     <label className="profile-jarvis">
       <span>Jarvis</span>
-      <select value={st.mode} onChange={(e) => change(e.target.value as JarvisMode)} aria-label="Jarvis">
-        <option value="tap">On: offers, waits for my tap</option>
-        {st.plan === "pro" && <option value="first">On: talks first</option>}
+      <select value={value} onChange={(e) => change(e.target.value as Presence)} aria-label="Jarvis">
+        <option value="on">On: he leads</option>
+        <option value="quiet">Quiet: only when I talk to him</option>
         <option value="off">Off</option>
       </select>
     </label>
