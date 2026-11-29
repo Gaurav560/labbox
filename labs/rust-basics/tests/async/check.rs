@@ -10,6 +10,10 @@ fn labbox_checks() {
         let start = Instant::now();
         let answers = rt.block_on(poll_all(&ids));
         let took = start.elapsed();
+        if answers.len() == 20 && (answers[0].0 != "T01" || answers[19].0 != "T20") {
+            return Err(fail("All 20 answered, but in the order they finished. Sort them by id at the end: \
+                answers.sort_by(|a, b| a.0.cmp(&b.0));"));
+        }
         if answers.len() != 20 || answers[0].0 != "T01" || answers[19].0 != "T20" {
             return Err(fail("Every turbine's answer, sorted by id."));
         }

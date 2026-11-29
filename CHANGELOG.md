@@ -2,6 +2,7 @@
 
 ## 29 November: Rust from zero rewritten (easy, detailed, checked)
 
+- Chapter 26 (async): the radio delays labelled as made up and corrected to 130 to 140 ms (the lesson said 100 to 150); every total recomputed from delay_ms; the std::thread::sleep guess tried (2.70 s instead of 0.14 s on two Tokio threads, and the timeout no longer fires); the unused-future warning quoted; the check now names a missing sort.
 - Chapter 25 (threads): corrected "your lab machine has 2 CPUs, so expect about twice as fast" (the limit is a time quota: a 16 ms job still spread over many CPUs, 3.0 to 5.4 ms; a half-second job was held to it, 474 against 326 to 405 ms); the spawn-and-join-in-one-map guess measured (34 to 37 ms, slower than one thread); move shown optional in the first task and required in the second, error quoted.
 - Chapter 24 (smart pointers): sizes measured, E0072 quoted in full, the double-borrow program made runnable (with the two-binary caveat); the Python reference-counting claim qualified (CPython, plus a cycle collector); "removed before Rust 1.0 (2014)" reworded (1.0 was 2015); the check now names the arm-order slip instead of showing None.
 - Chapter 23 (cli): corrected the claim that `let reading: Reading` is required (the return type already tells Rust; the note is needed only when nothing else does, error quoted); record, line, byte and field in the CSV error explained; exit codes 1 and 2 measured; the glibc caveat for copying a binary added; slips tried against the check.
