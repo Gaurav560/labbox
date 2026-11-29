@@ -1176,6 +1176,7 @@ class LiveSession:
             args = {}
         with Session(engine) as db:
             target, where = navigate.resolve(db, self._user(db), args if isinstance(args, dict) else {}, self.page)
+        log.info("Jarvis live: learner %s: open %s -> %s", self.user_id, json.dumps(args)[:200], json.dumps(target) if target else f"refused: {where}")
         if target is None:
             return f"Not opened: {where}"
         rid = uuid.uuid4().hex[:12]
@@ -1202,7 +1203,9 @@ class LiveSession:
         finally:
             self.page_waits.pop(rid + "-place", None)
         mode = {"read": " in Read mode", "action": " in Action mode"}.get(str(target.get("mode") or ""), "")
-        return f"Opened{mode}: {where}. {there} Tell them in a few words where you took them."
+        log.info("Jarvis live: learner %s: page opened %s (%s)", self.user_id, where, there)
+        return (f"Opened{mode}: {where}. {there} Tell them in a few words where you took them: exactly this place, "
+                f"never a place you meant to open.")
 
     async def _on_presence(self, visible: bool, focused: bool) -> None:
         now = time.monotonic()
