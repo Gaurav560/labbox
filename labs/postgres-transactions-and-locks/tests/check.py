@@ -338,6 +338,77 @@ PASS["setting_source"] = "You can list everything changed on a server and say wh
 chapter("configuration", work_mem_fix=work_mem_fix, setting_source=setting_source)
 
 
+# ---------- chapter 5: the slow recharge page (task add_index comes from the old slow-checkout lab) ----------
+
+HISTORY = """SELECT id, amount_paise, channel, status, created_at FROM recharges
+             WHERE meter_id = %s ORDER BY created_at DESC LIMIT 20"""
+
+
+def metric(name, value, target, better):
+    print("@@METRIC " + json.dumps({"name": name, "value": value, "target": target, "better": better}), flush=True)
+
+
+def add_index():
+    count = one("SELECT count(*) FROM recharges")
+    if count < 990_000:
+        fail(f"Only {count} recharges are left. Make the page fast without deleting data (open the chapter again to "
+             "rebuild the database).", ">= 1000000 recharges", count)
+    broken = rows("""SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+                     WHERE i.indrelid = 'recharges'::regclass AND NOT i.indisvalid""")
+    if broken:
+        fail(f"The index {broken[0][0]} is marked invalid: a CREATE INDEX CONCURRENTLY did not finish. Drop it "
+             "(DROP INDEX CONCURRENTLY ...) and build it again.", "a valid index", "invalid")
+    worst, seq = 0.0, False
+    with connect() as c:
+        for meter in (4242, 7, 31337):
+            for _ in range(2):  # the first run warms the cache; keep the second
+                plan = c.execute("EXPLAIN (ANALYZE, FORMAT JSON) " + HISTORY, (meter,)).fetchone()[0][0]
+            worst = max(worst, plan["Execution Time"])
+            seq |= any(n["Node Type"] == "Seq Scan" and n.get("Relation Name") == "recharges" for n in plan_nodes(plan["Plan"]))
+    metric("history_ms", round(worst, 2), 5.0, "lower")
+    if seq:
+        fail("The history page still reads the whole recharges table (Seq Scan) for one meter.",
+             "an index scan", f"Seq Scan, {worst:.1f} ms")
+    if worst > 5.0:
+        fail(f"It uses an index now, but the page takes {worst:.1f} ms.", "< 5 ms", f"{worst:.1f} ms")
+
+
+def _single_statement(rel):
+    text = "\n".join(l for l in learner_file(rel).read_text().splitlines() if not l.strip().startswith("--")).strip()
+    text = text.rstrip().rstrip(";").strip()
+    if not text:
+        fail(f"{rel} has no query.")
+    if ";" in text:
+        fail(f"Keep one query in {rel}.")
+    return text
+
+
+def plan_read():
+    got = run_sql_file("05-slow-recharge/daily.sql")
+    want = rows("""SELECT count(*), sum(amount_paise) / 100 FROM recharges WHERE status = 'success'
+                   AND created_at >= '2026-11-27 00:00+05:30' AND created_at < '2026-11-28 00:00+05:30'""")[0]
+    if not got or [str(v) for v in got[0][:2]] != [str(v) for v in want]:
+        actual = " | ".join(got[0]) if got else "no rows"
+        hint = ""
+        utc = rows("""SELECT count(*), sum(amount_paise) / 100 FROM recharges WHERE status = 'success'
+                      AND created_at >= '2026-11-27' AND created_at < '2026-11-28'""")[0]
+        if got and [str(v) for v in got[0][:2]] == [str(v) for v in utc]:
+            hint = (" That is 27 November in UTC, the server's time zone: from 05:30 to 05:30 India time. Write the "
+                    "limits with their offset, such as '2026-11-27 00:00+05:30'.")
+        fail("The answer changed: yesterday in India time had other totals." + hint, f"{want[0]} | {want[1]}", actual)
+    with connect() as c:
+        plan = c.execute("EXPLAIN (FORMAT JSON) " + _single_statement("05-slow-recharge/daily.sql")).fetchone()[0][0]["Plan"]
+    if any(n["Node Type"] == "Seq Scan" and n.get("Relation Name") == "recharges" for n in plan_nodes(plan)):
+        fail("Same answer, but the plan still reads every recharge (Seq Scan). An index on created_at cannot help when "
+             "the WHERE puts created_at inside a function or a cast; compare created_at itself with a range.",
+             "Index Scan using recharges_created_at_idx", "Seq Scan on recharges")
+
+
+PASS["add_index"] = "The history page reads a few index pages instead of the whole table: under a millisecond."
+PASS["plan_read"] = "The morning report uses the index now, with the same totals: a range on the column, not a function of it."
+chapter("01-slow-checkout", add_index=add_index, plan_read=plan_read)
+
+
 # ---------- run ----------
 
 def main():

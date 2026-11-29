@@ -176,3 +176,30 @@ chapters:
         examples:
           - call: "psql -f settings.sql"
             gives: "28 rows, from jit | off | | command line"
+  - id: 01-slow-checkout
+    title: The slow recharge page
+    file: chapters/05-slow-recharge.md
+    minutes: 55
+    part: Fast queries
+    folder: 05-slow-recharge
+    setup: [bash, /lab/setup/chapter.sh, "05", "1000000"]
+    tasks:
+      - id: add_index
+        title: "index.sql: make the History tab fast"
+        xp: 50
+        hints:
+          - "Run history.sql: the plan reads the whole recharges table (Seq Scan) to find one meter's 16 recharges."
+          - "An index that starts with meter_id lets Postgres jump to one meter; adding created_at DESC also gives the page's order."
+          - "CREATE INDEX CONCURRENTLY on recharges (meter_id, created_at DESC), outside any BEGIN."
+        examples:
+          - call: "psql -f history.sql"
+            gives: "Index Scan using recharges_meter_created_idx ... Execution Time: 0.035 ms"
+      - id: plan_read
+        title: "daily.sql: let the morning report use its index"
+        hints:
+          - "The plan shows a Seq Scan with a Filter on (created_at AT TIME ZONE ...)::date: a value computed from the column."
+          - "An index on created_at helps only when the WHERE compares created_at itself, for example with >= and <."
+          - "Write the day's start and the next day's start with their India offset (+05:30); without it they mean UTC."
+        examples:
+          - call: "psql -f daily.sql"
+            gives: "5290 | 3029100"
