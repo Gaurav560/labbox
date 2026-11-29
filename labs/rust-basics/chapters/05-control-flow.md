@@ -39,6 +39,16 @@ The same works in a `let`: `let state = if running { "on" } else { "off" };`.
 Finish `status(wind_ms)`: below `3.0` return `"too calm"`, below `25.0` return `"generating"`, otherwise
 `"storm stop"`.
 
+Your steps, in words: replace `todo!()` with the `if` / `else if` / `else` from the concept step. Each branch's text
+has no semicolon after it, because each one is the value of the whole `if`.
+
+The usual slips, each one tried against the check:
+
+- `<= 3.0` instead of `< 3.0`: then exactly 3 m/s counts as too calm, and Check says `status(3)` should be
+  "generating". The rule is "below 3".
+- A semicolon after a branch's text, `"too calm";`: that branch then gives `()`, and the compiler answers
+  `mismatched types`, as in chapter 4.
+
 Press **Check**.
 :::
 
@@ -78,7 +88,11 @@ Finish `hours_generating(winds)`: start with `let mut hours = 0;`, loop with `fo
 cd /workspace/05-control-flow && cargo run
 ```
 
-Press **Check**.
+Press **Check**. It tries a day of steady 10 m/s wind (all 24 hours generate), then the same day with one calm hour,
+one hour at 2.9 m/s and one storm hour (21).
+
+`winds: [f64; 24]` is an array of exactly 24 decimal numbers (chapter 3), so the loop runs 24 times. `hours += 1` is
+short for `hours = hours + 1`, which is why `hours` must be `mut`.
 :::
 
 :::step{type=history title="Branches and loops, and the end of GOTO"}
@@ -122,7 +136,8 @@ First storm stop at 18:00
 T12 answered after 3 tries
 ```
 
-The edges are right: exactly 3 m/s generates, exactly 25 m/s stops (`{wind:>4}` lined the numbers up to the right).
+The edges are right: exactly 3 m/s generates, exactly 25 m/s stops (`{wind:>4}` lined the numbers up to the right,
+in 4 characters). We re-ran it tonight: the same nine lines.
 
 Monday had **18** generating hours: four calm hours in the night (1.5 to 2.4 m/s) and two storm hours in the evening (26.1
 and 28.4 m/s) made nothing. `first_storm_hour` used a `while` loop to find the first storm at 18:00, and the last line
