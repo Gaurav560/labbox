@@ -2,6 +2,7 @@
 
 ## 29 November: Postgres on call (new full course, Gridpay)
 
+- Chapter 9, a billion readings (Part 2 ends): what a big DELETE costs, partitioning readings by month in India time, pruning, partitions created ahead, and retention by detaching and dropping a partition (7 ms against 396 ms and 121 MB of WAL); new diagram pg-partitions.
 - Chapter 8, finding the worst query: pg_stat_statements ranked by total and by mean, an N+1 page found by its calls and replaced by one join (153 ms to 6 ms on the lab, seconds on a real network), and why one statement can be counted twice; new diagram pg-n-plus-1.
 - Chapter 7, the right index: a partial index for the refund queue, BRIN for time-ordered readings (a thousandth of a B-tree's size), expression, covering and GIN indexes measured on Gridpay's data; new diagram pg-brin.
 - Chapter 6, reading plans: statistics and why the planner multiplies conditions (12 estimated, 250 real), extended statistics, the three join methods timed, a subquery run once per row found by its loops and rewritten as a join (5.6 s to 45 ms); new diagram pg-joins, photo of Pat Selinger.

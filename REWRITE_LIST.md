@@ -31,7 +31,7 @@ old ones. Left: the seven short labs (12 chapters), which need a syllabus and th
 | 16 | python-collections | Python collections (short) | 2 | not started | |
 | 17 | java-collections | Java collections (short) | 2 | not started | |
 | 18 | javascript-inside-out | JavaScript inside out (short) | 2 | not started | |
-| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (8 of 20) | 29 Nov |
+| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (9 of 20) | 29 Nov |
 | 20 | rate-limiter | System design: a rate limiter (short) | 2 | not started | |
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
 | 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | done (21 of 21) | 29 Nov |
@@ -44,6 +44,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Postgres on call ch 9 written: a DELETE of 1.44M readings (396 ms, 121 MB WAL, table still 213 MB), monthly range partitions in India time, pruning to one partition (1.5 ms), queries without the key read all, a row with no partition refused, DETACH + DROP in 7 ms; slips tried: UTC bounds (the copy fails on 2026-08-31 18:30), DELETE leaves an empty partition
 - 29 Nov: Postgres on call ch 8 written: pg_stat_statements on a replayed day (the History tab's 0.014 ms query uses 56% of the time, the 134 ms report 27%), an N+1 page (7,415 queries, 153 ms, the database's own time 41 ms: the rest is round trips) replaced by one join (6 ms); found: psycopg sends small ints as smallint, so one statement shows as two rows (4,823 meters under id 32,768, verified); slip tried: ORDER BY mean
 - 29 Nov: Postgres on call ch 7 written: partial index 896 kB vs 30 MB full, BRIN 24 kB vs B-tree 20 MB on 2.88M time-ordered readings (0.75 vs 0.21 vs 54 ms), expression, covering (Heap Fetches 0) and GIN on JSONB measured; found: my first load was not in time order (correlation -0.005) and BRIN was rightly ignored, now a lesson point; slips tried: full indexes instead of partial and BRIN
 - 29 Nov: Postgres on call ch 6 written: pg_stats read, the planner's 12 vs 250 for correlated feeder/substation fixed with CREATE STATISTICS (dependencies), three join methods timed on one join, a SubPlan with loops=250 (5,556 ms) rewritten as LEFT JOIN + GROUP BY (45 ms); slips tried: stats without ANALYZE, LATERAL (still loops=250), inner JOIN drops a never-recharged meter (added to the data for it)

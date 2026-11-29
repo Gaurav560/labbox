@@ -278,3 +278,28 @@ chapters:
         examples:
           - call: "python3 page.py"
             gives: "249 meters under ₹50 in Satara: 1 queries, 6 ms"
+  - id: partitioning
+    title: A billion readings
+    file: chapters/09-partitioning.md
+    minutes: 60
+    folder: 09-partitioning
+    setup: [bash, /lab/setup/chapter.sh, "09"]
+    tasks:
+      - id: partition_readings
+        title: "partition.sql: readings by month"
+        hints:
+          - "A partitioned table is declared with PARTITION BY RANGE (read_at); each month is a table created PARTITION OF it."
+          - "Write each bound in India time, with +05:30; without an offset it means a UTC midnight."
+          - "Copy the rows with INSERT ... SELECT, add the BRIN index on the new table, then swap the two names in one transaction."
+        examples:
+          - call: "psql -f hour.sql"
+            gives: "Bitmap Heap Scan on readings_2026_11 ... 1.493 ms"
+      - id: drop_old
+        title: "retention.sql: September leaves in milliseconds"
+        hints:
+          - "A DELETE visits and logs every row; a partition can leave the table all at once."
+          - "ALTER TABLE readings DETACH PARTITION turns September's partition into an ordinary table."
+          - "Then drop that table, and drop readings_old, the plain table you no longer use."
+        examples:
+          - call: "SELECT min(read_at) FROM readings"
+            gives: "2026-09-30 18:30:00+00"

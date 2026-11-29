@@ -5535,6 +5535,24 @@ function PgNPlusOne() {
   );
 }
 
+function PgPartitions() {
+  return (
+    <SketchSteps
+      title="One table, one partition per month"
+      intro="Press Play to see a partitioned readings table take new rows, answer a query, and lose a month."
+      label="the partitioned table holds no rows itself; each month is its own table; a new reading goes to its month's partition; a query for one hour reads only that month's partition; dropping September removes one table without touching any row"
+      steps={[
+        { label: "1. The parent", says: "readings is now a partitioned table: it has columns and a partition key, read_at, but no rows of its own." },
+        { label: "2. The months", says: "readings_2026_09 to readings_2026_12 are ordinary tables, each taking one month in India time." },
+        { label: "3. A new reading", says: "An INSERT into readings is routed to the partition whose range holds its read_at." },
+        { label: "4. Pruning", says: "A query for 19:00 on 27 November: Postgres sees from the bounds that only November can match, and reads only it." },
+        { label: "5. Retention", says: "DETACH PARTITION readings_2026_09: September leaves the table. DROP TABLE deletes its file. 7 ms, no row touched." },
+        { label: "6. Ahead of time", says: "December's partition exists before December starts; a reading with no partition would be refused." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5585,6 +5603,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "pg-joins": PgJoins,
   "pg-brin": PgBrin,
   "pg-n-plus-1": PgNPlusOne,
+  "pg-partitions": PgPartitions,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,
