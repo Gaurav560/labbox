@@ -130,6 +130,9 @@ def find_author():
         return
     got = answer("03-history", "answer-author.txt")
     if got is None:
+        if (WS / r / "answer-author.txt").is_file():
+            return report("find_author", False, "answer-author.txt is inside the trails repository. Move it one folder up: "
+                          "mv answer-author.txt ../ (it belongs next to the trails folder, not in it).")
         return report("find_author", False, "Write the name in 03-history/answer-author.txt (next to the trails folder).")
     if got.lower() == "ravi":
         return report("find_author", True, "Ravi changed it, in \"Update Rajmachi's distance\": blame shows who touched a line last.")
@@ -144,6 +147,9 @@ def find_commit():
     removed = by_message(r, "Tidy up the Rajmachi section")
     added = by_message(r, "Add a water point to Rajmachi")
     got = (answer("03-history", "answer-commit.txt") or "").lower()
+    if not got and (WS / r / "answer-commit.txt").is_file():
+        return report("find_commit", False, "answer-commit.txt is inside the trails repository. Move it one folder up: "
+                      "mv answer-commit.txt ../ (it belongs next to the trails folder, not in it).")
     if not got:
         return report("find_commit", False, "Write the commit's hash (the first 7 characters are enough) in 03-history/answer-commit.txt.")
     if len(got) < 7 or not re.fullmatch(r"[0-9a-f]+", got):
