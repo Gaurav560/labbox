@@ -35,6 +35,15 @@ Rust never converts between number types on its own. To mix them, convert with `
 :::step{type=task task=energy_kwh title="Your turn: energy from power and time" file="03-types/src/lib.rs" line="3-6"}
 Finish `energy_kwh(power_kw, minutes)`: `power_kw as f64 * minutes as f64 / 60.0`.
 
+Why that formula? Energy is power times time. A kilowatt for one hour is one kilowatt-hour (kWh), and an hour is 60
+minutes, so kW times minutes, divided by 60, gives kWh. Note `60.0`, not `60`: an `f64` can only be divided by
+another `f64`.
+
+The usual slip, tried on this lab's machine: converting at the end, `(power_kw * minutes / 60) as f64`. It compiles,
+but the division already happened in whole numbers: 40 kW for 20 minutes gave `13.0` instead of 13.33. Check tries
+that case and says the fraction was lost. `as` binds more tightly than `*` and `/`, so `power_kw as f64 * ...`
+converts first, which is what you want.
+
 Press **Check**.
 :::
 
@@ -95,6 +104,10 @@ cd /workspace/03-types && cargo run --bin ch03-types
 ```
 
 Press **Check**.
+
+Your steps, in words: two lines in place of `todo!()`: the `let` that takes the tuple apart, then the `format!`, with
+no semicolon after it (it is the value the function returns). The check also tries `(31, 24.96, 2500)`, which must
+round up to `25.0`.
 :::
 
 :::step{type=try title="Three readings, and a counter that overflows"}
@@ -115,7 +128,8 @@ rounded it to **3.0**, not 3.1. 3.05 cannot be stored exactly in binary; the nea
 down. Decimal numbers are approximations, so never compare two `f64` values with `==` after arithmetic, and never use
 them for money.
 
-Here is the faults counter from the story, with 250 read from a file at run time, then 10 added:
+Here is the faults counter from the story, in a small program we wrote for this lesson (it is not in your project):
+it reads 250 from a file while it runs, so the compiler cannot see the number in advance, then adds 10:
 
 ```text
 $ cargo run -q --bin overflow
