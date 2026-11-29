@@ -6,8 +6,8 @@ real code and data, still pictures with real numbers, new notes pages. The rules
 After each lab: stop, tell the owner, do the owner's small tasks, then the next lab. What was wrong and fixed in each
 chapter is in `CHANGELOG.md`.
 
-Status: **12 of 23 labs done** (256 of 339 chapters; FastAPI grew from 1 chapter to 21). Go and Redis (29 Nov) were
-rewritten without new notes images, at the owner's request: their 35 notes pages are still the old ones.
+Status: **14 of 23 labs done** (299 of 339 chapters; FastAPI grew from 1 chapter to 21). Go, Redis, Linux and Rust
+(29 Nov) were rewritten without new notes images, at the owner's request: their 78 notes pages are still the old ones.
 
 | # | Lab | Title | Chapters | Status | Done on |
 |---|---|---|---|---|---|

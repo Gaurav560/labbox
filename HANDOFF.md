@@ -7,6 +7,18 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **Linux on call and Rust from zero rewritten (29 November, unattended; owner: "go for Linux and Rust rewrite, same
+  instruction").** All 15 Linux chapters and all 28 Rust chapters rewritten to the lesson rules, the same way as Go and
+  Redis below: every output, timing and number re-run on the lab's own image (Rust timings also under the lab's 2-CPU
+  quota), steps in words and the usual slips tried against the real checks. One commit per chapter on both branches.
+  Both labs: `validate --strict` passes, `test-lab` green (Rust about 37 s). **No images made**: all 43 chapters still
+  have their old notes pages (Rust 27's says "Copying cost 2x"; the measured cost is about 2.9x). Check fixes: Linux
+  `check.py` (thirteen files, cp -r twice, a script ignoring $1, a folder without x, an empty TARGET caught by an rm spy,
+  slow-server hint); Rust `types` (energy case), `smart-pointers` (arms in the wrong order), `async` (missing sort),
+  `speed` (split_once twice). Lesson corrections worth a look: Rust 23 (the `: Reading` note is not required), 25 (the
+  lab's 2 CPUs are a quota, so a short job is not "twice as fast", it spreads over every core), 26 (made-up radio delays
+  130 to 140 ms; blocking sleep measured), 27 (copying version 2.9x, not 2.3x). Lab images were not rebuilt.
+
 - **Go from zero and Redis in practice rewritten (29 November, morning, unattended; owner: "Go and Redis ... start").**
   All 18 Go chapters and all 17 Redis chapters rewritten to the lesson rules (easy, detailed, plain; every term
   explained at first use; every output, timing and number re-run on the lab's own image and services tonight; steps in
