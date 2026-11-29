@@ -454,7 +454,7 @@ chapters:
         hints:
           - "PgBouncer is installed; pgbouncer.ini already says where the database is and how clients sign in."
           - "In transaction mode a client borrows a server connection only until COMMIT; default_pool_size caps the pool."
-          - "Set the pool mode to transaction and the pool size to 10 in pgbouncer.ini, then run pgbouncer -d pgbouncer.ini from the folder."
+          - "Set the pool mode to transaction and the pool size to 10 in pgbouncer.ini, then start PgBouncer in the background (its -d option) from the folder."
         examples:
           - call: "PGHOST=127.0.0.1 PGPORT=6432 PGUSER=recharge_api psql -c 'SELECT current_user'"
             gives: "recharge_api"
