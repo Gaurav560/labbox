@@ -19,7 +19,7 @@ Status: **10 of 23 labs done** (221 of 339 chapters; FastAPI grew from 1 chapter
 | 7 | python-basics | Python from zero | 19 | done (19 of 19) | 28 Nov |
 | 8 | java-basics | Java from zero | 18 | done (18 of 18) | 28 Nov |
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
-| 10 | go-basics | Go from zero | 18 | in progress (12 of 18) | 29 Nov |
+| 10 | go-basics | Go from zero | 18 | in progress (13 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
 | 12 | redis-in-practice | Redis in practice | 17 | not started | |
 | 13 | linux-on-call | Linux on call | 15 | not started | |
@@ -41,6 +41,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Go ch 13 done: Go 1.13 history added; wrap.go read bottom up with a layers table; %v slip tried; strconv's ErrSyntax and ErrRange shown; the negative-withdrawal slip explained; defer argument timing tried; errors.As and Join re-run.
 - 29 Nov: Go ch 12 FINDING: the areas check used only radius 2, where the wrong formula 2*pi*r equals pi*r*r (both 12.566), so a wrong Area passed. Check now tries radii 1 and 3 and names the mix-up. Lesson: deliver.go read line by line with the sums; io.Reader explained; type switch, embedding and nil interface re-run.
 - 29 Nov: Go ch 11 done: copy.go traced in a table; memory address defined; the two jobs of * tabled; receivers explained; SIGSEGV and dereference explained; swap slips tried (a, b = b, a gives 1 2; two lines give 2 2; XOR on one variable gives 0); escape analysis shown with -gcflags=-m; pointer arithmetic error quoted.
 - 29 Nov: Go ch 10 done: 'different every round' corrected (a random start: rounds can match; two real runs shown); fmt prints maps sorted (explained); hashing explained; Go 1.0 randomisation and Go 1.24's new map history; tie rule without it tried (poha 16, bun 4 of 20); nil-map panic quoted.
