@@ -915,6 +915,42 @@ chapter("config-logging", "18-config-logging", {
   },
 });
 
+// ---------- chapter 19: performance ----------
+PASS.unblock_loop = "Password checks run outside the event loop again: five logins at once no longer freeze /health.";
+PASS.etag = "Cache-Control lets clients keep the apiaries for a minute, and Express's ETag turns a repeat question into a tiny 304.";
+chapter("performance", "19-performance", {
+  async unblock_loop(f) {
+    await freshDb();
+    const src = fs.readFileSync(path.join(W, f, "auth/passwords.js"), "utf8");
+    if (/scryptSync\s*\(/.test(src)) fail("auth/passwords.js still calls crypto.scryptSync: while it runs, no other request is answered. Use the asynchronous scrypt (await scrypt(...)).");
+    const app = loadApp(f);
+    const logins = [];
+    for (let i = 0; i < 5; i++) logins.push(call(app, "POST", "/login", { email: "ravi@hivelog.example", password: "waggle-dance-7" }));
+    await new Promise((r) => setTimeout(r, 2));
+    const t = performance.now();
+    const health = await call(app, "GET", "/health");
+    const ms = performance.now() - t;
+    const statuses = (await Promise.all(logins)).map((r) => r.status);
+    if (statuses.some((s) => s !== 200)) fail("The five logins for Ravi should still succeed.", "200 200 200 200 200", statuses.join(" "));
+    expectStatus(health, 200, "GET /health");
+    if (ms > 120) fail(`/health took ${Math.round(ms)} ms while five logins ran: something still blocks the event loop.`, "under 120 ms", `${Math.round(ms)} ms`);
+  },
+  async etag(f) {
+    await freshDb();
+    const app = loadApp(f);
+    const first = await call(app, "GET", "/apiaries");
+    expectStatus(first, 200, "GET /apiaries");
+    const cc = first.headers["cache-control"] || "";
+    if (!/public/.test(cc) || !/max-age=60\b/.test(cc)) fail("GET /apiaries should say Cache-Control: public, max-age=60.", "public, max-age=60", cc || "no Cache-Control");
+    const etag = first.headers.etag;
+    if (!etag) fail("GET /apiaries has no ETag. Send it with res.json, which lets Express compute one.", "an ETag", "none");
+    const again = await call(app, "GET", "/apiaries", undefined, { "If-None-Match": etag });
+    expectStatus(again, 304, "GET /apiaries with If-None-Match set to its ETag");
+    const other = await call(app, "GET", "/hives/3");
+    if (/max-age=60/.test(other.headers["cache-control"] || "")) fail("Only the apiaries list should be cached for a minute; hives change all day.", "no max-age on /hives/3", other.headers["cache-control"]);
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);

@@ -553,3 +553,30 @@ chapters:
         examples:
           - call: "GET /hives/3"
             gives: "X-Request-Id: 3a0725a0-..."
+  - id: performance
+    title: Performance
+    file: chapters/19-performance.md
+    minutes: 50
+    folder: 19-performance
+    setup: [bash, /lab/setup/hivelog.sh]
+    tasks:
+      - id: unblock_loop
+        title: "unfreeze the event loop"
+        hints:
+          - "verifyPassword computes its hash with scryptSync, which holds Node's only JavaScript thread for about 25 ms."
+          - "auth/passwords.js already has an asynchronous scrypt (made with promisify); hashPassword uses it."
+          - "Replace the scryptSync call with await scrypt(...), with the same three arguments."
+        examples:
+          - call: "five logins and GET /health at once"
+            gives: "/health in about 25 ms, not 170"
+      - id: etag
+        title: "Cache-Control for the apiary list"
+        hints:
+          - "GET /apiaries says nothing about caching, so clients ask again every time."
+          - "Set the header in that one route, before res.json; Express adds the ETag itself."
+          - "The header is Cache-Control with the value public, max-age=60."
+        examples:
+          - call: "GET /apiaries"
+            gives: "Cache-Control: public, max-age=60"
+          - call: "the same with If-None-Match"
+            gives: "304"
