@@ -117,6 +117,9 @@ This morning's app opens, in order, were: **asha, ravi, asha, meera, ravi**.
 
 Add all five to a set called `visitors:today`, in **one** `SADD`. Then ask `SCARD visitors:today`: it should say
 3. Press **Check**.
+
+`SADD` itself answers `(integer) 3` here: it was sent five members and added three. (Names are case sensitive, like
+keys: `Asha` and `asha` would be two different members.)
 :::
 
 :::step{type=task task=common_customers title="Your turn: customers of both stores"}
@@ -124,6 +127,13 @@ Basket wants to thank the customers who order from **both** stores, Kothrud and 
 
 Store exactly those customers in a new set called `customers:both`, with one command. Do not change
 `customers:kothrud` or `customers:baner`. Check with `SMEMBERS customers:both`, then press **Check**.
+
+Your steps, in words: the STORE twin of the intersection command, with the new key first and then the two store
+sets. It answers how many members it stored: `(integer) 3`.
+
+The usual slip: putting a store set first, `SINTERSTORE customers:kothrud customers:baner ...`. The first key is
+always the **destination**, so that would overwrite Kothrud's customers with the result. Check notices the store
+sets changed and asks you to reset the lab.
 :::
 
 :::step{type=concept title="Sorted sets: a leaderboard that sorts itself"}
@@ -188,8 +198,8 @@ A few more questions a sorted set answers in one command:
 | Who has between 60 and 100 points? | `ZRANGEBYSCORE points 60 100 WITHSCORES` | meera 65, asha 70, ravi 80 |
 | How many members? | `ZCARD points` | `(integer) 3` |
 
-Careful: `ZADD` on an existing member **replaces** its score. `ZADD points 10 asha` answers `0` (no new member)
-and Asha's score is now 10, not 80. To add to a score, use `ZINCRBY`.
+Careful: `ZADD` on an existing member **replaces** its score. We tried `ZADD points 10 asha`: it answered `0` (no new
+member), and `ZSCORE points asha` then said `"10"`, not 70 and not 80. To add to a score, use `ZINCRBY`.
 :::
 
 :::step{type=task task=top_sellers title="Your turn: today's best sellers"}
@@ -199,6 +209,9 @@ Keep today's sales, in units, in a sorted set called `sales:today`:
 2. Five more packets of dal were just sold. Add 5 to dal's score, without typing its new total.
 
 `ZREVRANGE sales:today 0 -1 WITHSCORES` should show mangoes 120, rice 80, dal 50. Press **Check**.
+
+The usual slip, tried in this lab: `ZADD sales:today 5 dal`. It **sets** dal to 5 instead of adding 5, so dal drops
+to the bottom with 5, and Check asks whether dal got its 5 extra.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -233,7 +246,8 @@ answer "how many?".
 
 Redis has a structure made for exactly that question, the **HyperLogLog**. It never stores the members, only a
 clever summary of them, and it estimates how many different ones it has seen with an error of about 0.81%,
-using at most **12 KB**, whether it saw a hundred visitors or a billion:
+using at most **12 KB**, whether it saw a hundred visitors or a billion (a small one is stored even more compactly:
+`MEMORY USAGE hll:today` said 104 bytes for the three names below):
 
 ```text
 > PFADD hll:today asha ravi asha meera
