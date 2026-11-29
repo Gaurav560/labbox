@@ -37,6 +37,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const adopt = useCallback((res: AuthResponse) => {
     setToken(res.token);
     setUser(res.user);
+    // The sign-in answer is the short form; /api/me adds the display name for the profile panel (owner, 30 November).
+    api.me().then(setUser).catch(() => {});
   }, []);
 
   const logout = useCallback(() => {
