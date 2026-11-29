@@ -371,3 +371,13 @@ def test_an_unprompted_line_keeps_his_point_and_his_question():
     assert trim("This chapter is loops. Shall I sketch it?") == ["This chapter is loops.", "Shall I sketch it?"]
     assert trim("Loops repeat work. They save typing. Look at line 4. Shall I sketch one?") == ["Loops repeat work.", "Shall I sketch one?"]
     assert trim("Loops repeat work. They save typing. I can show you one.") == ["Loops repeat work.", "I can show you one."]
+
+
+def test_the_laser_follows_line_numbers_said_in_words():
+    """Owner's test, 30 November: he said "Line six" and the laser, which read only digits, never moved."""
+    from app.jarvis_live import pointing
+    assert pointing.auto("Line six is the println.") == [{"kind": "line", "from": 6, "to": 6}]
+    assert pointing.auto("Look at lines four to six in hello_windwatch.rs") == [
+        {"kind": "line", "from": 4, "to": 6, "file": "hello_windwatch.rs"}]
+    assert pointing.auto("Then line twenty-one.") == [{"kind": "line", "from": 21, "to": 21}]
+    assert pointing.auto("I have one line here, and lines of text.") == []
