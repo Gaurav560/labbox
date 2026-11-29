@@ -6,6 +6,9 @@
   `https://labbox-aws.gauravships.systems` through its own Cloudflare tunnel; the laptop's live site is unchanged.
   Set up with the laptop's own deploy scripts; lab images copied from the laptop, not built. New: `deploy/aws/bootstrap.sh`
   (Docker, Node 22, metadata block, swap), `deploy/aws/server` (start, stop, status, ssh, allow-me), `deploy/aws/README.md`.
+- Straight to the server instead of through Cloudflare's proxy: the free plan served India from Marseille (630 to 900 ms
+  a request); now 170 ms for a first request and about 70 ms after. An Elastic IP, Caddy with its own certificate
+  (`deploy/aws/Caddyfile`, the learner's real address for rate limits), a "DNS only" record.
 
 ## 29 November: Coming soon on the website
 
