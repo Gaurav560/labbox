@@ -110,6 +110,14 @@ cd /workspace/01-why-rust && cargo run --bin hello_windwatch
 ```
 
 Press **Check**.
+
+Your steps, in words: replace the one `println!("Hello, world!");` line with two `println!` lines, each with its text
+in double quotes, in the order shown. The comment lines starting with `//` are notes for you; leave them or delete
+them, Rust ignores them.
+
+The usual slip, tried on this lab's machine: forgetting the quotes, `println!(Windwatch 0.1);`. The compiler answers
+with the error expected `,`, found `0.1`, and points at the `0.1`: without quotes, Rust tries to read `Windwatch` as a name and
+then cannot make sense of what follows. The text must be inside double quotes.
 :::
 
 :::step{type=try title="What cargo run did"}
@@ -119,7 +127,8 @@ Windwatch 0.1
 Kutch Coast Wind Farm: 40 turbines, 100 MW
 ```
 
-(`-q`, quiet, hides Cargo's own progress lines.) Cargo asked the Rust compiler, `rustc`, to turn your text into a real
+(`-q`, quiet, hides Cargo's own progress lines.) Once it is built, a second run is quick: we timed it at about
+0.17 seconds, most of it Cargo checking that nothing changed. Cargo asked the Rust compiler, `rustc`, to turn your text into a real
 machine-code program, saved it in the build folder, and ran it. Nothing interprets your code while it runs: what runs is
 the program the compiler made, which is a big part of why Rust is fast.
 
@@ -161,7 +170,10 @@ error[E0277]: cannot multiply `{integer}` by `{float}`
    ...
 ```
 
-(The last error is shortened with "...". This is a copy of the file, named `broken.rs`.) Read each one in three parts:
+(The last error is shortened with "...": in full it goes on to list some of the number types that can be multiplied,
+"and 57 others". This is a copy of the file, named `broken.rs`; we ran it tonight on Rust 1.100 and got exactly these
+three errors.) At the very end, the compiler adds `For more information about an error, try rustc --explain E0277`:
+every error with a code has a long explanation, with examples, behind that command. Read each one in three parts:
 the **error** line says what is wrong; the `-->` line says which file, line and column; the picture underneath points at
 the exact spot, and `help:` suggests a fix. The third error is a rule you will meet in chapter 3: Rust never mixes a
 whole number (`40`) and a decimal number (`2.5`) in arithmetic on its own. Write `turbines as f64` to turn 40 into a
@@ -184,6 +196,13 @@ Capacity: 100 MW
 ```
 
 Press **Check**.
+
+Why does it print `100` and not `100.0`? `{}` prints a decimal number as briefly as it can, so 40 times 2.5 shows as
+`100`.
+
+The usual slip, tried on this lab's machine: converting the wrong number, `turbines * rated_mw as i32`. That compiles,
+but `as i32` turns 2.5 into the whole number 2 (it drops the fraction), and the program prints `Capacity: 80 MW`.
+Turn the whole number into a decimal, not the other way round.
 :::
 
 :::step{type=predict title="Guess first"}
