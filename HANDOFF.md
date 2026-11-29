@@ -1,4 +1,4 @@
-# Handoff: where the work stands (28 November 2026)
+# Handoff: where the work stands (29 November 2026)
 
 Read this first when a session starts. `AGENTS.md` has the rules and how to run and test, `ROADMAP.md`
 the status of every lab and phase, `CHANGELOG.md` the history (newest first), `CONTENT_STANDARD.md` what a
@@ -6,6 +6,19 @@ course must be, and `COURSE_PRODUCTION.md` how one is built. This file is only t
 update it at the end of every session. Earlier, longer versions of it are in git history.
 
 ## Resume here
+
+- **Jarvis, the night of 28 to 29 November (16 hours, 56 commits):** now a live voice assistant that listens with
+  OpenAI Realtime and speaks with Fish Audio, sees the LabBox page and terminals, knows the learner's history, gets live
+  notes, opens places (labs, chapters, steps, modes, the dashboard), points with a laser at what he names, and leads the
+  conversation ("How chatty", Leading by default). Learners have their own laser pen (Alt+L). Read `JARVIS.md` from the
+  top ("Current state" and the table of what was tried, what worked and what did not) and `specs/jarvis-status.md`
+  (the spec's items: done, different on purpose, left). Best version: tag `jarvis-best-2026-11-29-v8` and the fix after
+  it (master ef9cbd6, Ukiyo ebdd254). Owner's last test (29 November, morning): "working cool"; the lesson laser and
+  "go to the dashboard" were fixed after it and are waiting for the owner's check. Not deployed to the live site.
+  Next: the owner's minor changes, then the spec's leftovers (final report, two security tests, load tests) or the next
+  lab rewrite (Go from zero is next in REWRITE_LIST). Migrations 0021 (screen switch) and 0022 (chattiness) are new.
+  The dev daily voice limit is 120 minutes for testing (back to 15 before launch). The laptop's swap is full: the
+  browser suite on 4 workers crashes some Chrome tabs; rerun the failed files one at a time.
 
 - **Chapter summaries (28 November, parked):** the owner rejected the AI note images (shortcuts, examples, cost: $60+
   of OpenAI, nearly all images). Plan and options in ROADMAP B 2f; recommended: a plain-text "Chapter summary" in each

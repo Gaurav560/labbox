@@ -53,7 +53,8 @@ Backend venv: `backend/.venv`. Frontend: `frontend/`. Playwright uses the system
   quick-start mode); run it only when a change touches the database, migrations or the no-Redis fallbacks;
   `.venv/bin/pytest -m "not docker"` for the fast set; `cd frontend && npm run test:e2e` (29 tests,
   needs backend, Vite and Docker running); `scripts/labbox validate --strict` (all labs must pass).
-- Last known state: green (28 November night, after the Python and Java rewrites: both labs valid, test-lab green; 296 fast backend tests after Jarvis step 4; 27 November, after the Forward Deployed Engineer course: lab valid, test-lab green, 337 backend tests on Postgres and Redis in 30 minutes; 26 November, after the LangGraph lab rewrite: lab valid, test-lab green; after the LangChain4j lab rewrite: lab valid, test-lab green; after the Spring AI lab rewrite: lab valid, test-lab green; after LangChain: lab valid, test-lab green; after the RAG rewrite: 232 fast backend tests, 31 browser tests; the last full Postgres run was 24 November) (284 backend tests on Postgres and
+- Last known state: green (29 November morning, after the Jarvis night: 383 backend tests on Postgres and Redis
+  without Docker, 102 Jarvis tests, the browser suite with crash-failed tests rerun singly; 28 November night, after the Python and Java rewrites: both labs valid, test-lab green; 296 fast backend tests after Jarvis step 4; 27 November, after the Forward Deployed Engineer course: lab valid, test-lab green, 337 backend tests on Postgres and Redis in 30 minutes; 26 November, after the LangGraph lab rewrite: lab valid, test-lab green; after the LangChain4j lab rewrite: lab valid, test-lab green; after the Spring AI lab rewrite: lab valid, test-lab green; after LangChain: lab valid, test-lab green; after the RAG rewrite: 232 fast backend tests, 31 browser tests; the last full Postgres run was 24 November) (284 backend tests on Postgres and
   Redis, about 30 minutes with every lab's test-lab, 27 browser tests on 4 workers, 23 labs valid). Metrics: `curl -s localhost:8000/metrics`.
 
 ## How a lab is made
@@ -158,7 +159,12 @@ standard, seven short; see the table in `ROADMAP.md`).
 - Lab limit (owner, 26 November): with a limit on, a fresh account's labs are locked (403 on lessons, machine,
   checks). Browser runs switch it off in global setup and restore it in teardown (`scripts/labbox lab-limit`);
   backend tests set a per-learner `lab_limit` instead and must leave the site's setting as they found it.
-- Jarvis (owner, 28 November; `app/jarvis.py`, ROADMAP B 2e): realtime voice over WebRTC with OpenAI, paid, on a
+- Jarvis live (owner, 28 and 29 November; `app/jarvis_live/`, `JARVIS.md` from the top, `specs/jarvis-status.md`):
+  OpenAI Realtime listens and thinks (text out), Fish Audio speaks; the voice id lives in `backend/.env` (never test
+  with it: real checks use the licensed test voice passed in the backend's environment for that run only). Tests use
+  fakes (FakeBrain, FakeVoice, FakeLlm in `tests/test_jarvis_live_session.py`) and never call OpenAI or Fish. Never put
+  sample phrases in his prompts: the model copies them. The older WebRTC engine (`app/jarvis.py`, paused): realtime
+  voice over WebRTC with OpenAI, paid, on a
   $50 credit. Tests use `JARVIS_PROVIDER=fake` (conftest) and must never call OpenAI; budgets and trial counts are
   site-wide, so tests lift them in a fixture and put the site's settings back. A real check costs about a cent per
   half minute; keep them short and few. Browser tests can talk to him with Chrome's fake microphone and a text item

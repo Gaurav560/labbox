@@ -2,6 +2,8 @@
 
 ## 29 November: Jarvis leads the conversation
 
+- The night's record: `JARVIS.md` starts with the current state and a table of what was tried, what worked and what
+  did not; `specs/jarvis-status.md` maps the specification's items to done, different on purpose, and left.
 - The laser finds lesson text reliably (any quotes, punctuation or case, across formatting; the step title by name)
   and he can take them to the dashboard or a course page ("close this lab").
 - Captions in English only (other scripts and Hinglish translated). He knows where they are after opening a place (waits
