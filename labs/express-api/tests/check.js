@@ -829,7 +829,7 @@ function testerTask(task) {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), "t17-"));
     const prepare = (bug) => {
       const dir = fs.mkdtempSync(path.join(base, "run-"));
-      fs.cpSync(path.join(__dirname, "ref17"), dir, { recursive: true });
+      fs.cpSync(path.join(__dirname, BUGS[task].ref || "ref17"), dir, { recursive: true });
       fs.copyFileSync(mine, path.join(dir, "test", file));
       if (bug) {
         const target = path.join(dir, bug[1]);
@@ -1013,6 +1013,98 @@ chapter("deploy", "20-deploy", {
     }
     if (!r.exit || r.exit.code !== 0) fail("After the last request, Hivelog should close the pool and exit with code 0.", "exit code 0", r.exit ? `code ${r.exit.code}, signal ${r.exit.signal}` : "still running after 12 s");
   },
+});
+
+// ---------- chapter 21: the capstone, a season report ----------
+async function seasonDb() {
+  await freshDb();
+  await sql(fs.readFileSync(path.join(__dirname, "season.sql"), "utf8"));
+}
+const SEASON = {
+  2026: [
+    { apiary: "Bhilar Orchard", village: "Bhilar", hives: 2, harvests: 3, kg: 29.75 },
+    { apiary: "Manghar Ridge", village: "Manghar", hives: 3, harvests: 4, kg: 23.75 },
+    { apiary: "Tapola Lakeside", village: "Tapola", hives: 2, harvests: 0, kg: 0 },
+  ],
+  2025: [
+    { apiary: "Manghar Ridge", village: "Manghar", hives: 3, harvests: 3, kg: 18.5 },
+    { apiary: "Tapola Lakeside", village: "Tapola", hives: 2, harvests: 2, kg: 17 },
+    { apiary: "Bhilar Orchard", village: "Bhilar", hives: 2, harvests: 1, kg: 10 },
+  ],
+};
+const short = (v) => JSON.stringify(v);
+
+BUGS.report_tests = {
+  file: "reports.test.js",
+  ref: "ref21",
+  bugs: [
+    ["the report is open to anyone, without signing in", "routes/reports.js",
+      'router.get("/season", requireAuth, async', 'router.get("/season", async'],
+    ["Tapola Lakeside, with no harvest in 2026, disappears from the report (the year filter moved into a WHERE)", "routes/reports.js",
+      "  LEFT JOIN harvests hv ON hv.hive_id = h.id\n                       AND hv.harvested_on >= make_date($1, 1, 1)\n                       AND hv.harvested_on <  make_date($1 + 1, 1, 1)\n",
+      "  LEFT JOIN harvests hv ON hv.hive_id = h.id\n  WHERE hv.harvested_on >= make_date($1, 1, 1)\n    AND hv.harvested_on <  make_date($1 + 1, 1, 1)\n"],
+    ["a hive is counted once per harvest (Manghar Ridge shows 5 hives, not 3)", "routes/reports.js",
+      "count(DISTINCT h.id)::int", "count(h.id)::int"],
+    ["kg comes back as text, \"29.75\" instead of 29.75", "routes/reports.js",
+      "coalesce(sum(hv.kg), 0)::float8", "coalesce(sum(hv.kg), 0)"],
+  ],
+};
+
+PASS.season_report = "GET /reports/season checks the year, needs a token, and gives every apiary with the right counts and totals, as numbers, the best first.";
+PASS.report_tests = "Your tests pass on a correct report and fail for each planted bug: an open report, a vanished apiary, hives counted twice and text instead of numbers.";
+chapter("capstone", "21-capstone", {
+  async season_report(f) {
+    await seasonDb();
+    const app = loadApp(f);
+    const anon = await call(app, "GET", "/reports/season?year=2026");
+    if (anon.status === 404) fail("There is no GET /reports/season yet. Write it in routes/reports.js (app.js already mounts the router at /reports).", 401, 404);
+    if (anon.status !== 401) fail("Without a token the report should answer 401: put requireAuth before the handler.", 401, anon.status);
+    // Since chapter 18 the development secret comes from config.js.
+    const secret = loadApp(f, "config.js", false).secret;
+    const keeper = { Authorization: `Bearer ${tokenFor({ sub: 2, role: "keeper", exp: later() }, secret)}` };
+    for (const q of ["year=abc", "", "year=1850"]) {
+      const bad = await call(app, "GET", `/reports/season?${q}`, undefined, keeper);
+      if (bad.status === 500) fail(`?${q || "(no year)"} crashed with 500. Check req.query with a zod schema first and answer 400.`, 400, 500);
+      expectStatus(bad, 400, `GET /reports/season?${q || "(no year)"}`);
+    }
+    for (const year of [2026, 2025]) {
+      const res = await call(app, "GET", `/reports/season?year=${year}`, undefined, keeper);
+      if (res.status === 400) fail(`?year=${year} was refused with 400. Everything in req.query is text ("${year}"), so the schema needs z.coerce.number(), which turns it into a number first.`, 200, 400);
+      expectStatus(res, 200, `GET /reports/season?year=${year}`);
+      const got = res.body?.apiaries;
+      if (!Array.isArray(got)) fail('The answer should look like {"year":2026,"apiaries":[...],"totalKg":53.5}.', '{"year":...,"apiaries":[...],"totalKg":...}', res.text);
+      if (res.body.year !== year) fail(`"year" should be the number ${year} (after zod's coerce), not text.`, year, short(res.body.year));
+      const want = SEASON[year];
+      const byName = Object.fromEntries(got.map((a) => [a?.apiary, a]));
+      const WHERE_HINT = " A WHERE on the harvest date throws away the rows where the LEFT JOIN found no harvest (a hive, or a whole apiary, with nothing that year); put the date condition in the LEFT JOIN's ON instead.";
+      for (const w of want) {
+        const a = byName[w.apiary];
+        if (!a) {
+          const hint = w.harvests === 0 ? " It had no harvest that year." + WHERE_HINT : "";
+          fail(`${w.apiary} is missing from the ${year} report.${hint}`, w.apiary, got.map((x) => x?.apiary).join(", "));
+        }
+        if (typeof a.kg === "string" || typeof a.hives === "string" || typeof a.harvests === "string") {
+          fail(`Numbers arrive as text: Postgres sums and counts are numeric and bigint, which pg sends as strings. Cast them in SQL (::float8, ::int).`, "29.75", short(a.kg));
+        }
+        if (a.hives !== w.hives) {
+          const hint = a.hives > w.hives ? " Joining the harvests repeats a hive once per harvest; count each hive once with count(DISTINCT h.id)." : WHERE_HINT;
+          fail(`${w.apiary} has ${w.hives} hives in ${year}.${hint}`, w.hives, a.hives);
+        }
+        if (a.harvests !== w.harvests) fail(`${w.apiary} had ${w.harvests} harvests in ${year}. Count only that year's (from 1 January up to, not including, 1 January of the next year).`, w.harvests, a.harvests);
+        if (a.kg !== w.kg) fail(`${w.apiary} gave ${w.kg} kg in ${year}.`, w.kg, a.kg);
+        if (a.village !== w.village) fail(`Each line should also carry the apiary's village.`, w.village, short(a.village));
+      }
+      if (got.length !== want.length) fail(`The ${year} report should have one line per apiary, ${want.length} in all.`, want.length, got.length);
+      const order = got.map((a) => a.apiary).join(", ");
+      if (order !== want.map((a) => a.apiary).join(", ")) fail(`Order the apiaries by kg, the most first (then by name).`, want.map((a) => a.apiary).join(", "), order);
+      const total = Math.round(want.reduce((t, a) => t + a.kg, 0) * 100) / 100;
+      if (res.body.totalKg !== total) fail(`totalKg should be the sum of the apiaries' kg for ${year}.`, total, short(res.body.totalKg));
+    }
+    const empty = await call(app, "GET", "/reports/season?year=2030", undefined, keeper);
+    expectStatus(empty, 200, "GET /reports/season?year=2030");
+    if (empty.body?.apiaries?.length !== 3) fail("A year with no harvests still lists all three apiaries, each with 0 kg.", 3, empty.body?.apiaries?.length);
+  },
+  report_tests: testerTask("report_tests"),
 });
 
 // ---------- run ----------
