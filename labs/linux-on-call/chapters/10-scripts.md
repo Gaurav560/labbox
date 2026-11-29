@@ -132,6 +132,17 @@ Finish `check_file.sh` in `/workspace/10-scripts`. Given a file name as `"$1"`:
 
 (NAME is the name as given.) Names may contain spaces. Try `bash check_file.sh deploy.sh; echo $?`, then a name that
 does not exist, then `touch "empty one.txt"` and that. Press **Check**.
+
+Your steps, in words:
+
+1. `file="$1"`, so the rest reads clearly.
+2. `if` the file does **not** exist (`!` and `-e`): echo the MISSING line to standard error (`>&2`) and `exit 1`.
+3. `elif` it is **not** non-empty (`!` and `-s`): the EMPTY line to standard error, `exit 2`.
+4. Otherwise, after `fi`, echo the OK line (standard output; the script then ends with 0 by itself).
+
+Put `"$file"` in double quotes everywhere. The usual slip, tried against the check: `[ ! -e $1 ]` without quotes. For
+a name like `no such file.txt`, the test receives four words instead of one, bash complains about too many
+arguments, and the script printed `OK:` for a file that does not exist.
 :::
 
 :::step{type=history title="One missing variable"}
@@ -225,6 +236,15 @@ Fix `deploy.sh` in `/workspace/10-scripts`:
 
 Try all three: `BUILD_FAILS=1 TARGET=live bash deploy.sh`, `bash deploy.sh`, and `TARGET=live bash deploy.sh`, with
 `echo $?` after each. Press **Check**.
+
+Your steps, in words: one line near the top, before `./build.sh`, that turns on the strict mode from the worked
+example. That single line covers all three points.
+
+The usual slip, tried against the check: only `set -e`. A failed build then stops the deploy, and without `TARGET`
+the script also stops, because `cp` fails. But it stops **after** running `rm -rf /site`: here a normal user may not
+delete at the root, so nothing happened, but on a server where the script runs as root, `/site` would be gone. Check
+puts a harmless stand-in for `rm` in the script's way to see what it was asked to delete, and asks for `set -u` as
+well.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
