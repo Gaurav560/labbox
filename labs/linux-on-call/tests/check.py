@@ -752,7 +752,8 @@ def health_check():
                 return report("health_check", False, f"For {what}, health.sh waited too long. curl --max-time 3 gives up after 3 seconds.")
             if out.strip() != want_text or code != want_code:
                 hint = (" curl alone does not fail on a 500 answer; check the status code (-w '%{http_code}') or use --fail."
-                        if what.endswith("500") else "")
+                        if what.endswith("500") else
+                        " A slow answer is a kind of DOWN: give curl a time limit, --max-time 3." if "5 seconds" in what else "")
                 return report("health_check", False, f"For {what}, health.sh gave something else.{hint}",
                               f"{want_text}, exit {want_code}", f"{out.strip()[:40] or '(nothing)'}, exit {code}")
     finally:
