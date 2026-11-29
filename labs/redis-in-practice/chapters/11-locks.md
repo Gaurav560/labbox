@@ -56,7 +56,8 @@ the slot is stored for: c25
 ```
 
 Four, six, three customers told "it is yours", and only one of them is actually stored: the last one to write.
-Everyone else who was told yes will find out at 6 pm.
+Everyone else who was told yes will find out at 6 pm. (Three more runs tonight gave 3, 5 and 5: the number changes
+with timing, the bug never goes away.)
 :::
 
 :::step{type=concept title="A lock is just a key"}
@@ -134,6 +135,14 @@ Make `book()` in `11-locks/app.py` safe:
    release safe.
 
 Run `python3 book_race.py`: it should tell exactly one customer yes, every time. Press **Check**.
+
+The usual slip, tried in this lab: `if r.set(lock, token, nx=True, px=2000) is False:`. When the lock is taken,
+redis-py answers `None`, not `False`, so that test is never true, nobody is ever turned away, and Check reported 30
+customers told the slot is theirs. Test with `if not r.set(...)`, which treats `None` as "did not get it".
+
+Check cannot see two other mistakes, so watch for them yourself: a lock with no lifetime (it works until the day a
+request crashes while holding it, and then the slot is blocked for ever), and a release outside `finally` (an error
+while booking would leave the lock behind for its full lifetime).
 :::
 
 :::step{type=concept title="Release only your own lock" file="11-locks/app.py" line="35-41"}
@@ -174,7 +183,10 @@ Make `release_lock()` safe:
 3. Return `{"released": ...}`: `True` when the script deleted the lock, `False` otherwise.
 
 Use the same script in `book()`'s `finally` too, with the token you made there. Try the token-B release again: the
-lock should survive. Press **Check**.
+lock should survive. Press **Check**: it sets a lock for token-A, releases with token-B (the lock must stay), then
+with token-A (it must go).
+
+The script returns `1` or `0`, so `bool(...)` of it gives the `True` or `False` the endpoint should answer.
 :::
 
 :::step{type=try title="Locked and safe"}
