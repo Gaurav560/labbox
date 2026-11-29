@@ -7,6 +7,8 @@ import { TERMINAL_THEMES, useTheme } from "../theme";
 import { FAILURE, lastLines, noteToJarvis, useScreenSource } from "./jarvisScreen";
 
 const JARVIS_LINES = 150; // the terminal lines Jarvis gets when he looks
+// Seconds between reconnection attempts after a dropped connection: about ten minutes in all.
+const RETRY_GAPS = [2, 3, 5, 8, 10, ...Array(36).fill(15)];
 
 interface Props {
   labId: string;
@@ -33,6 +35,7 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
   const wsRef = useRef<WebSocket | null>(null);
   const [state, setState] = useState<ConnState>("connecting");
   const [manualKey, setManualKey] = useState(0);
+  const [retrying, setRetrying] = useState(false);
   const onConnectedRef = useRef(onConnected);
   onConnectedRef.current = onConnected;
 
@@ -177,7 +180,7 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
       return;
     }
     let disposed = false;
-    let retried = false;
+    let tries = 0; // reconnection attempts since the last good connection
     let retryTimer = 0;
     let pingTimer = 0;
 
@@ -205,7 +208,8 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
           term.reset();
           scan.current.next = 0;
           setState("connected");
-          retried = false;
+          tries = 0;
+          setRetrying(false);
           onConnectedRef.current();
           // No auto focus: the lesson keeps the keyboard (arrow keys move between steps).
         } else if (msg.type === "exit") {
@@ -219,10 +223,15 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
         window.clearInterval(pingTimer);
         if (disposed) return;
         setState("disconnected");
-        // A dropped connection gets one automatic retry; a shell that exited (or a stopped machine) does not.
-        if (!shellExited && !retried) {
-          retried = true;
-          retryTimer = window.setTimeout(connect, 2000);
+        // A dropped connection keeps retrying with growing gaps (owner, 30 November: after a server restart, which
+        // takes 10 to 20 seconds, the single retry after 2 s failed and the terminal stayed "Disconnected."). About ten
+        // minutes in all; a shell that exited (or a stopped machine) does not retry.
+        if (!shellExited && tries < RETRY_GAPS.length) {
+          retryTimer = window.setTimeout(connect, RETRY_GAPS[tries] * 1000);
+          tries += 1;
+          setRetrying(true);
+        } else {
+          setRetrying(false);
         }
       };
     };
@@ -246,7 +255,7 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
           <div className="terminal-overlay">
             {enabled ? (
               <>
-                Disconnected.{" "}
+                {retrying ? "Reconnecting..." : "Disconnected."}{" "}
                 <button className="btn btn-small" onClick={() => setManualKey((k) => k + 1)}>Reconnect</button>
               </>
             ) : (

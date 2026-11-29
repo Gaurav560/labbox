@@ -150,6 +150,9 @@ function Live() {
   const retried = useRef(false);
   const greetPending = useRef(false);
   const autoTried = useRef(false);
+  // They ended him (End, or the panel's close button): no click or key brings him back until they click his orb
+  // (owner, 30 November: "first end button then cross button then again cross button").
+  const userEnded = useRef(false);
   const movedRef = useRef(false);
   const logRef = useRef<HTMLDivElement | null>(null);
   const [audioObj, setAudioObj] = useState<LiveAudio | null>(null);
@@ -512,7 +515,7 @@ function Live() {
       lastSent[kind] = now;
       send({ type: "activity", kind });
       // after an idle end, a click or a key brings him back (he leads)
-      if (!ws.current && leadsRef.current && phase === "idle" && enabled && st?.availability.available) connect(false, false);
+      if (!ws.current && !userEnded.current && leadsRef.current && phase === "idle" && enabled && st?.availability.available) connect(false, false);
     };
     const key = () => act("typing");
     const click = () => act("click");
@@ -551,6 +554,7 @@ function Live() {
 
   /* They open him: he starts the conversation (a new one, or, if connected, the server's opener after a quiet while). */
   const start = async () => {
+    userEnded.current = false;
     setOpen(true);
     setView("main");
     await ensureMic();
@@ -607,7 +611,8 @@ function Live() {
             </span>
             <button type="button" className="jl-icon" aria-label="Jarvis settings" title="Settings" aria-pressed={view !== "main"}
               onClick={() => setView((v) => (v === "main" ? "settings" : "main"))}>⚙</button>
-            <button type="button" className="jl-icon" aria-label="Close the panel (Jarvis keeps listening)" title="Close" onClick={() => setOpen(false)}>✕</button>
+            <button type="button" className="jl-icon" aria-label="End the conversation and close" title="End and close"
+              onClick={() => { userEnded.current = true; disconnect(); setOpen(false); }}>✕</button>
           </header>
 
           {view === "settings" ? (
@@ -732,7 +737,7 @@ function Live() {
                       <input type="range" min={0} max={VOLUME_MAX} step={0.05} value={volume} aria-label="Jarvis's volume"
                         onChange={(e) => turnVolume(Number(e.target.value))} />
                     </label>
-                    <button type="button" className="jl-btn jl-end" onClick={() => disconnect()} title="End the conversation">End</button>
+                    <button type="button" className="jl-btn jl-end" onClick={() => { userEnded.current = true; disconnect(); }} title="End the conversation">End</button>
                   </>
                 ) : phase === "lost" ? (
                   <button type="button" className="btn btn-small btn-primary" onClick={() => connect(false, true)}>{moved ? "Talk here instead" : "Reconnect"}</button>
