@@ -41,7 +41,7 @@ error[E0277]: the trait bound `{float}: Ord` is not satisfied
 ...
 ```
 
-(Shortened with "...".) Floating-point numbers include **NaN** ("not a number", from 0.0 / 0.0), which is neither
+(Shortened with "...", re-run tonight.) Floating-point numbers include **NaN** ("not a number", from 0.0 / 0.0), which is neither
 smaller nor larger than anything, so `f64` has no complete order. `total_cmp` gives one, with NaN at the end. The
 `|a, b| a.total_cmp(b)` is a **closure**, a small function written in place; chapter 20 explains them.
 :::
@@ -49,6 +49,13 @@ smaller nor larger than anything, so `f64` has no complete order. `total_cmp` gi
 :::step{type=task task=moving_average title="Your turn: a moving average" file="13-vec-and-string/src/lib.rs" line="3-10"}
 Finish `moving_average(log, window)`: `let mut averages = Vec::new();`, then `for group in log.windows(window)`, add up
 the group, `averages.push(total / window as f64)`, and return `averages`.
+
+Your steps, in words: an empty vector; an outer loop over the windows; inside it, chapter 7's adding loop (a
+`total` starting at 0.0, plus each reading of the group); push the average; after the outer loop, return the vector.
+`total` must start again at 0.0 for every window, so it belongs **inside** the outer loop.
+
+The check also gives it one reading with a window of 3: `windows(3)` then gives nothing, and the answer is an empty
+vector, with no special code needed.
 
 Press **Check**.
 :::
@@ -108,7 +115,10 @@ then push `" and "` and `last`, and return the text.
 cd /workspace/13-vec-and-string && cargo run --bin ch13-vec-and-string
 ```
 
-Press **Check**.
+Press **Check**. It tries four ids too: `"T07, T12, T31 and T40"`.
+
+The usual slip: pushing `", "` before **every** id of `rest`, without the `i > 0` test. The sentence then starts with
+a comma, `", T07, T12 and T31"`. The comma goes **between** items, so the first one gets none.
 :::
 
 :::step{type=try title="A gust, smoothed"}
@@ -127,7 +137,9 @@ and the drop cancel out, and nobody gets called out. Six readings with a window 
 
 The averages print with every digit: `{:.0}` would round them for people. The ids were sorted and deduplicated
 (`T07` appeared twice), then joined into a sentence; an empty list said "no turbines". The last line shows a `String`
-keeping spare room: 28 bytes used, room for 44, so the next few pushes need no new memory.
+keeping spare room: 28 bytes used, room for 44, so the next few pushes need no new memory. (We re-ran it tonight: the
+same six lines, and the same 28 and 44. The exact spare room is the standard library's choice and may change between
+Rust versions.)
 :::
 
 :::step{type=predict title="Guess first"}

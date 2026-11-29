@@ -2,6 +2,7 @@
 
 ## 29 November: Rust from zero rewritten (easy, detailed, checked)
 
+- Chapter 13: the program's output (28 bytes, room for 44) and the Ord error for sorting f64 re-run; NaN from 0.0 / 0.0 confirmed; steps in words for both tasks, with why total starts again for every window and the empty-window case; the leading-comma slip explained; the capacity number marked as the standard library's own choice; history checked (STL 1994, ArrayList 1998).
 - Chapter 12: the starter's own E0603 and the summary output re-run (exact); the check's inputs described; the use-without-pub slip tried (a warning inside the crate, E0603 from outside); history checked (Parnas 1972, Modula-2 1978).
 - Chapter 11: the program's output and E0004 re-run on Rust 1.100 (the shortened part described); the Guess first tried (warning: unreachable pattern, and the output it gives); why the guard needs *kw explained; the check's edge cases quoted (2,500 kW, faults 599 and 600, an empty line, five fields); the unwrap slip explained; history checked (ML 1973, Hope 1980, Python 3.10 in 2021, Java 21 in 2023).
 - Chapter 10: the program's output re-run (identical); the Guess first's Option-plus-number tried (E0369, quoted); steps in words for classify, with a block as a match arm explained, and the check's calm-wind fault case; the empty-log slip tried (index out of bounds: the len is 0 but the index is 0); history checked (Hoare 1965 and 2009, Haskell's Maybe 1990).
