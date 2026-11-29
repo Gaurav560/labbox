@@ -1,5 +1,9 @@
 # Changelog
 
+## 29 November: Rust from zero rewritten (easy, detailed, checked)
+
+- Chapter 1: the broken program's three errors re-run on Rust 1.100 (they match; the shortened part explained, 'and 57 others'); rustc --explain pointed out; a repeat cargo run timed (0.17 s); why 40 times 2.5 prints as 100; steps in words for both tasks; slips tried (text without quotes; as i32 on 2.5 gives Capacity: 80 MW).
+
 ## 29 November: Linux on call rewritten (easy, detailed, checked)
 
 - Chapter 15: the incident walked through tonight on the lab machine from its own setup (exit 7, Permission denied, the missing logs folder, start.sh printing 'started' and exiting 0 after an error, the PermissionError in the log, then ok and the plan); the method in words without giving away the fixes; a tip for stale copies on the port; watchdog steps in words and two slips tried against the live check (no cd; logging even when healthy). The Linux lab is done: 15 of 15 chapters, validate --strict passes, test-lab green. Notes pages are still the old ones (no new images tonight).
