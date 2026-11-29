@@ -42,7 +42,7 @@ next line of the loop. `let _ = (turbine, kw);` is only there so the starter com
 warnings; it does nothing.
 
 The usual slip: `energy.insert(turbine.to_string(), kw * 10.0 / 60.0);`. `insert` **replaces** the value, so each
-turbine keeps only its last reading: T07 would show 373 kWh instead of 713 in the check's example. `entry` adds to
+turbine keeps only its last reading: T07 would show 363 kWh (its last reading, 2,180 kW for ten minutes) instead of 713 in the check's example. `entry` adds to
 what is there.
 
 Press **Check**.
