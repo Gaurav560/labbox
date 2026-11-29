@@ -13,7 +13,7 @@ import Logo from "../components/Logo";
 import { useToast } from "../components/Toasts";
 import ThemeButton from "../components/ThemeButton";
 import LockIcon from "../components/LockIcon";
-import { UPCOMING as COMING_FEATURES } from "../components/Upcoming";
+import { SHOW_UPCOMING, UPCOMING as COMING_FEATURES } from "../components/Upcoming";
 
 export const TRACK_LABEL: Record<string, string> = {
   languages: "Languages",
@@ -107,7 +107,7 @@ export default function LabsPage() {
             )}
           </section>
         ))}
-        {labs && <SoonStrip />}
+        {labs && SHOW_UPCOMING && <SoonStrip />}
       </main>
       </div>
       <Jarvis />

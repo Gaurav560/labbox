@@ -8,6 +8,9 @@
   stops him at once, and only a caption that repeats his own last words (an echo) is dropped. Fish Audio only speaks.
   The earlier layer stays as `"guarded"`. Captions detect the language (no forced English). Every turn, drop, OpenAI
   error and closed connection is logged.
+- "Coming soon" hidden everywhere for now (owner: "remove the coming soon from prod"): the home section, the menu and
+  footer links, the dashboard card; `/coming-soon` goes to the home page. One switch brings it back:
+  `SHOW_UPCOMING` in `frontend/src/components/Upcoming.tsx`.
 - The profile menu's Jarvis switch is On (he leads), Quiet (only when spoken to) or Off, the same choices as his own
   settings and saved to the same setting; the two "On" options of the paused engine (offers and waits, talks first)
   did the same thing in the live one and are gone.

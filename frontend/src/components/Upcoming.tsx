@@ -4,6 +4,10 @@ import type { CSSProperties, ReactNode } from "react";
  * What is coming to LabBox (owner, 29 November): shown on the home page, the /coming-soon page and the dashboard.
  * Display only; the owner decides when each one is built. One copy here so the three places never disagree.
  */
+/** Shown on the site, or hidden everywhere (owner, 30 November: "remove the coming soon from prod"); the cards stay
+ * here for when it comes back. */
+export const SHOW_UPCOMING = false;
+
 export type Upcoming = { id: string; title: string; blurb: string; more: string; ink: string; icon: ReactNode };
 
 const svg = (children: ReactNode) => (

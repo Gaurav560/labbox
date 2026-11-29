@@ -461,6 +461,7 @@ room and with people talking nearby.
   (see 2c); a live leaderboard of the most active learners (opt-in names, as personal data); AI hackathons; live quiz
   battles in real time; open-source models on LabBox's own servers with an API key for learners' projects.
 - **Next:** the owner says when each one is built; plan it then. Remove its card when it ships.
+- **Hidden for now (owner, 30 November):** `SHOW_UPCOMING = false` hides all of it; set it to true to show it again.
 
 ### 2h. AWS trial server (owner, 29 November: "deploy first to aws ... on and off ... for a week")
 

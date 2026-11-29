@@ -8,7 +8,7 @@ import HeroTour from "../components/HeroTour";
 import HomeCertificate from "../components/HomeCertificate";
 import HomeAiLabs from "../components/HomeAiLabs";
 import { HomeFaq, InsideLab } from "../components/HomeSections";
-import { UpcomingCards } from "../components/Upcoming";
+import { SHOW_UPCOMING, UpcomingCards } from "../components/Upcoming";
 import { SITE } from "../site";
 import { useTheme } from "../theme";
 
@@ -93,7 +93,7 @@ export default function HomePage() {
           <a href="#ai">AI labs</a>
           <Link to="/library">Premium Reads</Link>
           <Link to="/pricing">Pricing</Link>
-          <a href="#soon">Coming soon</a>
+          {SHOW_UPCOMING && <a href="#soon">Coming soon</a>}
           <a href="#faq">FAQs</a>
         </nav>
         <span className="spacer" />
@@ -185,12 +185,14 @@ export default function HomePage() {
         </section>
 
         {/* What is coming (owner, 29 November): display only, the owner says when each one is built. */}
+        {SHOW_UPCOMING && (
         <section id="soon" className="h-section" aria-labelledby="soon-title">
           <p className="h-kicker">Coming soon</p>
           <h2 id="soon-title">What we are building next. <span className="h-soft">For learners who want more.</span></h2>
           <UpcomingCards />
           <p className="h-labs-more"><Link className="h-btn h-btn-ghost" to="/coming-soon">More about what is coming →</Link></p>
         </section>
+        )}
 
         <section className="home-tracks h-section" id="tracks" aria-labelledby="tracks-title">
           <p className="h-kicker">Also on LabBox</p>
