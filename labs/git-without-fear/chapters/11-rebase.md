@@ -109,7 +109,14 @@ you replace it, with `git push --force-with-lease`. On shared branches, do not r
 
 :::step{type=task task=rebase_branch title="Your turn: Sinhagad on top of the latest main"}
 On `feature/sinhagad`, rebase the branch onto `main`. Then look at `git log --oneline --graph --all --decorate`: one
-straight line, with the three Sinhagad commits on top of main's two new commits. Press **Check**.
+straight line, with the three Sinhagad commits on top of main's two new commits.
+
+Step by step: `git switch feature/sinhagad` if you are not on it, then `git rebase main`. It prints `Rebasing (1/3)`
+to `(3/3)` and `Successfully rebased and updated refs/heads/feature/sinhagad.` The graph now shows `wip`, `wip again`
+and `done Sinhagad` above `181b8a1 (main)`, with new hashes (they differ for everyone, because the replayed commits
+get the time you rebased).
+
+Press **Check**.
 :::
 
 :::step{type=concept title="Interactive rebase: edit history like a list"}
@@ -152,7 +159,21 @@ Turn Meera's three commits on `feature/sinhagad` into **one** commit with a clea
 Use either way: `git rebase -i main` with `squash`, or `git reset --soft main` followed by one commit.
 
 `git log --oneline main..feature/sinhagad` should show exactly one commit, and `trails.md` should still have the
-whole Sinhagad section. Press **Check**.
+whole Sinhagad section.
+
+Step by step, the interactive way: `git rebase -i main` opens nano with three `pick` lines. Change the second and
+third `pick` to `squash`, save (Ctrl+O, Enter) and quit (Ctrl+X). Nano opens again with all three messages
+(`# This is a combination of 3 commits.`, then `wip`, `wip again`, `done Sinhagad`). Delete them, write
+`Add Sinhagad` on the first line, save and quit. Or the short way: `git reset --soft main`, then
+`git commit -m 'Add Sinhagad'`.
+
+The usual slip, and a dangerous one: **squashing with `git reset --soft main` before the rebase.** The branch then
+still starts from the old commit, so the staging area holds the branch's old files: `git status --short` shows
+`D  tips.md` and `M  README.md` next to `M  trails.md`, and the one commit quietly deletes main's tips page and undoes
+its README change. Check spots it (`feature/sinhagad undoes work from main`). Press Reset lab, rebase first, then
+squash. The rule: `reset --soft main` combines commits safely only when the branch already sits on top of main.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
