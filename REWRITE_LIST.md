@@ -21,7 +21,7 @@ Status: **10 of 23 labs done** (221 of 339 chapters; FastAPI grew from 1 chapter
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
-| 12 | redis-in-practice | Redis in practice | 17 | not started | |
+| 12 | redis-in-practice | Redis in practice | 17 | in progress (1 of 17) | 29 Nov |
 | 13 | linux-on-call | Linux on call | 15 | not started | |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
 | 15 | git-without-fear | Git without fear | 14 | not started | |
@@ -41,6 +41,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Redis ch 1 done: compare.py, --latency and redis-benchmark re-run on the lab Redis (0.019 ms, 204,498 GETs/s); p99 shown from a --csv run (0.311 ms, max 12.2 ms); epoll and io-threads read from the server; O(1) explained; Valkey claim made exact (forked from 7.2); release date checked (26 Feb 2009); slips tried (a unit, a thousands comma).
 - 29 Nov: Go ch 18 done: the shell pipe explained tool by tool; why Split is safe here (and chapter 15's reader elsewhere); steps in words; totals checked by hand (48 kg, 285 min, 40.7); slips (line counted late gives [5 6 9], int division gives 40.0, nil BadLines); generics example run. GO LAB DONE (18 of 18); validate passes; test-lab green (5 min 54 s). 4 real fixes: CleanName solution (bytes), circle check (2 pi r), ReadTotals (quoted commas taught, empty category), example paths.
 - 29 Nov: Go ch 17 done: Tacoma dates and wind made exact, 'every big bridge' softened; test file read line by line; quoted line number corrected (eta_test.go:21, depends on rows); one-row table shown passing on a planted bug, with 60% coverage; mutant defined; steps in words for both tasks.
 - 29 Nov: Go ch 16 done: 'the reason Go exists' made exact (one of three reasons); every program re-run with the lab's real CPU limit (0.5); data race, fatal error, deadlock defined; slips tried (no Wait gives empty strings, append gives finish order, Lock without Unlock deadlocks); -race not available on the lab machine (said so); 100,000 goroutines measured (0.3 s).

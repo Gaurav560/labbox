@@ -1,5 +1,9 @@
 # Changelog
 
+## 29 November: Redis in practice rewritten (easy, detailed, checked)
+
+- Chapter 1: every measurement re-run on the lab's Redis 7.4 (compare.py gave 0.019 ms and 77,882 times; benchmark 175,746 SETs and 204,498 GETs a second); how compare.py times one answer explained; p50, p99 and max shown from a real --csv run (0.135, 0.311 and 12.247 ms); epoll and io-threads confirmed from INFO and CONFIG; O(1) and O(N) explained; 'Valkey speaks exactly the same commands' made exact (it began from 7.2; everything this course uses works on both); history checked (first public release 26 February 2009); slips tried against the check (storing '0.08 ms', a thousands comma in 175,746).
+
 ## 29 November: Go from zero rewritten (easy, detailed, checked)
 
 - Chapter 18: wc, cut, sort and uniq explained tool by tool, with the pipe; why strings.Split is safe for this file and chapter 15's reader for others; the line-counting order explained; DepotReport got steps in words following the plan; the totals checked by hand (48 kg, 285 minutes, 40.7); slips (counting a line after the blank test gives [5 6 9], dividing ints gives 40.0, a nil BadLines); the generics example run (12 and 2.5); what the report is worth. The Go lab is done: 18 of 18 chapters, validate --strict passes, test-lab green. Notes pages are still the old ones (no new images tonight, at the owner's request): all 18 chapters need a new sketchnote later.
