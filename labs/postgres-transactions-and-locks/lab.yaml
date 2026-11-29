@@ -433,3 +433,28 @@ chapters:
         examples:
           - call: "VACUUM (VERBOSE) wallets"
             gives: "tuples: 400000 removed, 50000 remain, 0 are dead but not yet removable"
+  - id: connections
+    title: Too many connections
+    file: chapters/15-connections.md
+    minutes: 55
+    folder: 15-connections
+    setup: [bash, /lab/setup/chapter.sh, "15"]
+    tasks:
+      - id: conn_limit
+        title: "limits.sql: the report tool gets five"
+        hints:
+          - "limits.sql shows the report tool holding 70 idle connections as the reports role."
+          - "ALTER ROLE can set a CONNECTION LIMIT, checked whenever that role connects."
+          - "Set it to 5, then end the reports sessions already open with pg_terminate_backend."
+        examples:
+          - call: "a tool asking for 7 connections as reports"
+            gives: "FATAL: too many connections for role \"reports\" (from the 6th)"
+      - id: use_pooler
+        title: "pgbouncer.ini: 40 clients, 10 server connections"
+        hints:
+          - "PgBouncer is installed; pgbouncer.ini already says where the database is and how clients sign in."
+          - "In transaction mode a client borrows a server connection only until COMMIT; default_pool_size caps the pool."
+          - "Set the pool mode to transaction and the pool size to 10 in pgbouncer.ini, then run pgbouncer -d pgbouncer.ini from the folder."
+        examples:
+          - call: "PGHOST=127.0.0.1 PGPORT=6432 PGUSER=recharge_api psql -c 'SELECT current_user'"
+            gives: "recharge_api"

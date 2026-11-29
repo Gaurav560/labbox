@@ -1,5 +1,5 @@
-"""Background sessions for an incident: python3 sessions.py NAME:COUNT[:SQL] ... opens COUNT connections named NAME
-(application_name). With SQL, each runs it once. Like many job runners, a job treats a cancelled query as an order to
+"""Background sessions for an incident: python3 sessions.py NAME[@ROLE]:COUNT[:SQL] ... opens COUNT connections named
+NAME (application_name), as ROLE (postgres if none). With SQL, each runs it once. Like many job runners, a job treats a cancelled query as an order to
 stop (it stays connected, idle) and a lost connection as a glitch (it reconnects after 3 seconds and starts again).
 Started by a chapter's NN.sh with setsid, so chapter.sh can stop the whole group later."""
 import sys
@@ -13,7 +13,8 @@ idle = []  # connections kept open (a closed one would vanish from pg_stat_activ
 
 
 def connect(name):
-    return psycopg.connect(host="db", user="postgres", password="labpass", dbname="gridpay",
+    name, _, role = name.partition("@")
+    return psycopg.connect(host="db", user=role or "postgres", password="labpass", dbname="gridpay",
                            application_name=name, autocommit=True)
 
 

@@ -938,6 +938,80 @@ PASS["vacuum_blocker"] = "The oldest snapshot is gone, and VACUUM removed the de
 chapter("vacuum", find_bloat=find_bloat, vacuum_blocker=vacuum_blocker)
 
 
+# ---------- chapter 15: too many connections ----------
+
+def conn_limit():
+    limit = one("SELECT rolconnlimit FROM pg_roles WHERE rolname = 'reports'")
+    if limit is None or limit < 0:
+        fail("The reports role has no connection limit yet (-1 means unlimited).", "CONNECTION LIMIT 5", limit)
+    if limit == 0 or limit > 5:
+        fail("The report tool needs a few connections, never more than 5.", 5, limit)
+    held = one("SELECT count(*) FROM pg_stat_activity WHERE usename = 'reports'")
+    if held > limit:
+        fail(f"The limit applies to new connections: the report tool still holds {held} it opened before. End them.",
+             f"at most {limit}", held)
+
+
+def use_pooler():
+    import threading
+    import time as _t
+
+    def pooled(app):
+        return psycopg.connect(host="workspace", port=6432, user="recharge_api", password="labpass", dbname="gridpay",
+                               connect_timeout=5, application_name=app, autocommit=True)
+    try:
+        with pooled("labbox-check") as c:
+            c.execute("SELECT 1")
+    except psycopg.OperationalError as e:
+        fail("Nothing answers on your machine's port 6432. Start PgBouncer from the chapter's folder: "
+             f"pgbouncer -d pgbouncer.ini (and read pgbouncer.log). ({str(e).strip().splitlines()[0][:160]})")
+    peak, done, errs = [0], [], []
+    stop = threading.Event()
+
+    def watch():
+        with connect() as c:
+            while not stop.is_set():
+                n = c.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name = 'labbox-check-pool'").fetchone()[0]
+                peak[0] = max(peak[0], n)
+                _t.sleep(0.05)
+
+    def client(_):
+        try:
+            with pooled("labbox-check-pool") as c:
+                with c.transaction():
+                    c.execute("SELECT pg_sleep(0.2)")
+                _t.sleep(2.0)  # connected, between two transactions, as an app server's connection is
+                with c.transaction():
+                    c.execute("SELECT 1")
+            done.append(1)
+        except psycopg.Error as e:
+            errs.append(str(e).strip().splitlines()[-1])
+    w = threading.Thread(target=watch)
+    w.start()
+    start = _t.perf_counter()
+    try:
+        _together(client, list(range(40)))
+    finally:
+        stop.set()
+        w.join()
+    took = _t.perf_counter() - start
+    if errs:
+        fail(f"Some of 40 clients through PgBouncer failed: {errs[0][:150]}", "40 clients served", f"{len(done)} served")
+    if peak[0] > 10:
+        fail(f"40 clients used {peak[0]} server connections at once. Keep at most 10 per user and database "
+             "(default_pool_size), then restart PgBouncer.", "10 or fewer", peak[0])
+    print(f"pooler: 40 clients in {took:.1f} s, at most {peak[0]} server connections", flush=True)
+    if took > 6:
+        fail(f"The 40 clients needed {took:.1f} s: each kept its server connection while idle between transactions. "
+             "In transaction mode a connection returns to the pool at each COMMIT (pool_mode), then restart PgBouncer.",
+             "under 6 s", f"{took:.1f} s")
+
+
+PASS["conn_limit"] = "The report tool can never take more than 5 connections again."
+PASS["use_pooler"] = "40 clients shared at most 10 server connections through PgBouncer, each lent for one transaction."
+chapter("connections", conn_limit=conn_limit, use_pooler=use_pooler)
+
+
 # ---------- run ----------
 
 def main():
