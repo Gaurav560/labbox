@@ -57,6 +57,10 @@ promise to the code that uses it.
 :::step{type=task task=make_public title="Your turn: open the summary" file="12-modules/src/report.rs" line="13-16"}
 In `report.rs`, add `pub` in front of `fn farm_summary`.
 
+Run `cargo build` before and after: before, it stops with exactly the E0603 above (we ran it on your starter tonight);
+after, the crate builds. The check calls `ch12_modules::report::farm_summary` from outside, with four lines it
+chose (two turbines, three good readings, one skipped).
+
 Press **Check**.
 :::
 
@@ -113,6 +117,11 @@ cd /workspace/12-modules && cargo run
 ```
 
 Press **Check**.
+
+The usual slip, tried on this lab's machine: `use report::farm_summary;` without `pub`. Inside `lib.rs` that brings
+the name in, and the compiler even warns `unused import`; from outside, `ch12_modules::farm_summary` is refused with
+E0603 again, because a plain `use` is private like everything else. The `pub` makes the new path part of the front
+door.
 :::
 
 :::step{type=try title="A summary from three files"}
