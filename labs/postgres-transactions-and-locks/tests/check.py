@@ -643,6 +643,81 @@ PASS["drop_old"] = "September left in milliseconds: a dropped partition writes n
 chapter("partitioning", partition_readings=partition_readings, drop_old=drop_old)
 
 
+# ---------- chapter 10: money that vanishes (chapter and task ids kept from the first version of this lab) ----------
+
+def no_negative():
+    total, negative = rows("SELECT count(*), count(*) FILTER (WHERE balance_paise < 0) FROM wallets")[0]
+    if total < 50000:
+        fail("Wallets were deleted. Fix the balance instead (open the chapter again to rebuild them).", "50000 wallets", total)
+    if negative:
+        fail(f"{negative} wallet(s) are still below zero. Fix the data first: a constraint cannot be added while a row "
+             "breaks it.", 0, negative)
+
+    def try_negative(c):
+        try:
+            with c.transaction():
+                c.execute("UPDATE wallets SET balance_paise = -1 WHERE meter_id = 1")
+            return "allowed"
+        except errors.CheckViolation:
+            return "blocked"
+    if trial(try_negative) != "blocked":
+        fail("The database still accepts a negative balance. Add a CHECK constraint.", "a check_violation error",
+             "the update went through")
+
+
+def atomic_transfer():
+    if one("SELECT to_regprocedure('transfer(integer,integer,integer)')") is None:
+        fail("There is no transfer(integer, integer, integer) function yet. Load it with psql -f transfer.sql.")
+
+    def snapshot(c):
+        balances = dict(c.execute("SELECT meter_id, balance_paise FROM wallets").fetchall())
+        return balances, c.execute("SELECT count(*) FROM transfers").fetchone()[0]
+
+    def call(c, a, b, amount):
+        before, n_before = snapshot(c)
+        error = None
+        try:
+            with c.transaction():
+                c.execute("SELECT transfer(%s, %s, %s)", (a, b, amount))
+        except psycopg.Error as e:
+            error = type(e).__name__
+        after, n_after = snapshot(c)
+        last = c.execute("SELECT from_meter, to_meter, amount_paise FROM transfers ORDER BY id DESC LIMIT 1").fetchone()
+        return error, before, after, n_before, n_after, last
+
+    def good(c):
+        src = c.execute("SELECT meter_id FROM wallets WHERE balance_paise >= 1500 AND meter_id <> 41877 ORDER BY meter_id LIMIT 1").fetchone()[0]
+        err, b, a, nb, na, last = call(c, src, 41877, 1500)
+        if err:
+            return f"transfer({src}, 41877, 1500) failed with {err}, but meter {src} has enough money."
+        if a[src] != b[src] - 1500 or a[41877] != b[41877] + 1500:
+            return f"After transfer({src}, 41877, 1500) the balances are {a[src]} and {a[41877]}; expected {b[src] - 1500} and {b[41877] + 1500}."
+        if na != nb + 1 or tuple(last) != (src, 41877, 1500):
+            return f"transfer({src}, 41877, 1500) should add one row ({src}, 41877, 1500) to transfers."
+        return None
+
+    def all_or_nothing(c):
+        poor, has = c.execute("SELECT meter_id, balance_paise FROM wallets WHERE meter_id <> 1 ORDER BY balance_paise, meter_id LIMIT 1").fetchone()
+        for args, why in (((poor, 1, has + 100), f"meter {poor} only has {has} paise"),
+                          ((1, 50001, 500), "meter 50001 has no wallet yet (an UPDATE that matches no row is not an error: check FOUND)"),
+                          ((1, 424242, 500), "meter 424242 does not exist")):
+            err, b, a, nb, na, _ = call(c, *args)
+            if not err:
+                return f"transfer{args} succeeded, but {why}. It must fail with an error."
+            if a != b or na != nb:
+                return f"transfer{args} failed, but some changes stayed. All or nothing."
+        return None
+
+    problem = trial(good) or trial(all_or_nothing)
+    if problem:
+        fail(problem)
+
+
+PASS["no_negative"] = "No wallet can go below zero, whatever any application does."
+PASS["atomic_transfer"] = "Good transfers move money and log it; bad ones change nothing at all."
+chapter("01-all-or-nothing", no_negative=no_negative, atomic_transfer=atomic_transfer)
+
+
 # ---------- run ----------
 
 def main():
