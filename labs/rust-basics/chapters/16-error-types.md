@@ -51,6 +51,13 @@ with `{}` for people. `&'static str` for `field` means "a fixed name written in 
 Add the variant `TooMuchPower { kw: f64 }` with `#[error("power {kw} kW is more than the turbine's 2500 kW")]`, and in
 `parse_reading`, when `power_kw > 2_500.0`, return `Err(ReadingError::TooMuchPower { kw: power_kw })`.
 
+Your steps, in words: in the enum, the `#[error(...)]` line goes directly above the variant it describes, and the
+variant ends with a comma, like the two above it. In `parse_reading`, an `if` with an early `return Err(...)` goes
+after both numbers are parsed and before the final `Ok(...)`. The check also tries exactly 2,500 kW, which is
+allowed: use `>`, not `>=`.
+
+Notice the message: `{kw}` prints 9999.0 as `9999`, the same short form as chapter 1's `100`.
+
 Press **Check**.
 :::
 
@@ -104,7 +111,11 @@ cd /workspace/16-error-types && cargo run -- data/t12.log
 
 (`--` passes what follows to your program instead of to Cargo.)
 
-Press **Check**.
+Press **Check**. It loads a good file, a file whose line 2 is cut short (the error must mention `line 2` and
+`expected 4 fields, found 3`), and a path that does not exist.
+
+The usual slip: `?` without `with_context`. It still compiles, because anyhow takes any error; but the message then
+says only `expected 4 fields, found 3`, with no file and no line, and Check asks for both.
 :::
 
 :::step{type=try title="A good file, a glitch, and a file that is not there"}
@@ -123,7 +134,8 @@ Caused by:
     No such file or directory (os error 2)
 ```
 
-The good file loaded. The glitch file stopped at **line 3**, and the message has two layers: where (the context added
+(Re-run tonight; the same three answers, and exit code 1 for the two errors.) The good file loaded. The glitch file
+stopped at **line 3**, and the message has two layers: where (the context added
 by `load`) and why (the `TooMuchPower` message from your variant). The missing file got the same treatment, with the
 operating system's reason underneath. Nobody had to write a `match` in `main`: `?` and anyhow did it, and the program
 exited with a failure code that scripts can see.
