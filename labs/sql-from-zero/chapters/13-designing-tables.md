@@ -126,7 +126,18 @@ In `13-designing-tables/operators.sql`, create a table called `operators` with a
 primary key) and a `name` that is required and **unique**. Fill it with every operator name that appears in `buses`,
 each once.
 
-Run it with `psql -f operators.sql` and look at the table: five operators. Press **Check**.
+Run it with `psql -f operators.sql` and look at the table: five operators.
+
+Step by step: steps 1 and 2 of the worked example, with new names. `CREATE TABLE operators (id integer GENERATED ALWAYS
+AS IDENTITY PRIMARY KEY, name text NOT NULL UNIQUE);`, then `INSERT INTO operators (name) SELECT DISTINCT operator
+FROM buses ORDER BY operator;` (psql: `INSERT 0 5`). `SELECT * FROM operators;` shows ids 1 to 5, Deccan Rides to
+Sahyadri Travels.
+
+The usual slip: **running the file twice.** The second time both statements are refused (`relation "operators"
+already exists`, and the `UNIQUE` name refuses `Deccan Rides` again), and the table stays as it was: five operators.
+The rules you wrote are already protecting it.
+
+Press **Check**.
 :::
 
 :::step{type=task task=buses_operator_id title="Your turn: buses point at their operator"}
@@ -136,7 +147,17 @@ In `13-designing-tables/operator_id.sql`, finish the move, the way the worked ex
 2. Fill it in for every bus, by matching the operator's name.
 3. Check that no bus is left without one, then make the column `NOT NULL`.
 
-(Keep the old `operator` text column for now; the check uses it to compare.) Press **Check**.
+(Keep the old `operator` text column for now; the check uses it to compare.)
+
+Step by step: step 3 and step 4 of the worked example, with `operator_id`, `operators o` and `o.name = b.operator`.
+psql should answer `ALTER TABLE`, `UPDATE 16` and `ALTER TABLE`.
+
+The usual slip: **running this file before `operators.sql`.** The operators table is then missing, or empty: the
+`UPDATE` fills nothing (`UPDATE 0`), and the last line is refused with `column "operator_id" of relation "buses"
+contains null values`. That refusal is the `NOT NULL` rule doing its job. Run `operators.sql`, then this file again
+(its first line will say the column already exists; the other two will work).
+
+Press **Check**.
 :::
 
 :::step{type=concept title="Do not split too far"}
@@ -183,7 +204,7 @@ facts that must not change after the event.
 :::step{type=deep-dive title="Go deeper: normal forms, and changing a live database"}
 **The normal forms.** First normal form: one value per cell (no "Pune, Mumbai, Goa" in one column; that is a separate
 table of rows). Second and third: every column depends on the key, the whole key, and nothing but the key, the rule
-of thumb from this chapter. Beyond third normal form there are more, but most real designs stop at the third.
+of thumb from this chapter. Beyond third normal form there are more (Boyce-Codd, fourth and fifth), but most real designs stop at the third.
 
 **Migrations.** In a real app the four steps of the worked example ship as a **migration**: a versioned script the
 deploy runs once, recorded in a table so it never runs twice (tools such as Flyway, Liquibase and Alembic do this;
