@@ -1229,6 +1229,83 @@ PASS["row_security"] = "Each circle office sees only its own consumers; the rech
 chapter("security", readonly_role=readonly_role, row_security=row_security)
 
 
+# ---------- chapter 20: the capstone, a 2 a.m. incident ----------
+
+def capstone_fix():
+    if rows("SELECT 1 FROM pg_stat_activity WHERE application_name = 'psql-support' AND state LIKE 'idle in transaction%'"):
+        fail("Recharges for meter 4242 still wait: something is holding its wallet's row. Follow blocked_by in "
+             "pg_stat_activity to the root (chapter 12).", "the root blocker gone", "still there")
+
+    def pay(c):
+        try:
+            with c.transaction():
+                c.execute("UPDATE wallets SET balance_paise = balance_paise + 100 WHERE meter_id = 4242")
+            return None
+        except errors.LockNotAvailable:
+            return "waiting"
+    if trial(pay) == "waiting":
+        fail("A recharge for meter 4242 still waits on a lock.", "the update finishes", "still waiting after 2 s")
+    broken = rows("""SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+                     WHERE i.indrelid = 'recharges'::regclass AND NOT i.indisvalid""")
+    if broken:
+        fail(f"The index {broken[0][0]} is invalid (a CONCURRENTLY build did not finish). Drop it and build it again.")
+    worst, seq = 0.0, False
+    with connect() as c:
+        for meter in (4242, 7, 31337):
+            for _ in range(2):
+                plan = c.execute("EXPLAIN (ANALYZE, FORMAT JSON) " + HISTORY, (meter,)).fetchone()[0][0]
+            worst = max(worst, plan["Execution Time"])
+            seq |= any(n["Node Type"] == "Seq Scan" and n.get("Relation Name") == "recharges" for n in plan_nodes(plan["Plan"]))
+    if seq or worst > 5:
+        fail("The History tab still reads the whole recharges table (chapter 5).", "an index scan under 5 ms",
+             f"{'Seq Scan, ' if seq else ''}{worst:.1f} ms")
+
+
+def capstone_prevent():
+    import re
+
+    def setting(sql, params):
+        for (cfg,) in rows(sql, params):
+            k, _, v = cfg.partition("=")
+            yield k, v
+
+    def ms(value):
+        m = re.fullmatch(r"(\d+)\s*(ms|s|min)?", value.strip())
+        return int(m.group(1)) * {"ms": 1, None: 1, "s": 1000, "min": 60000}[m.group(2)] if m else None
+
+    db = dict(setting("""SELECT unnest(s.setconfig) FROM pg_db_role_setting s JOIN pg_database d ON d.oid = s.setdatabase
+                         WHERE d.datname = 'gridpay' AND s.setrole = 0""", None))
+    t = ms(db.get("idle_in_transaction_session_timeout", "0"))
+    if not t or t > 300_000:
+        fail("Forgotten transactions on gridpay can still last for ever: set idle_in_transaction_session_timeout on the "
+             "database (chapter 12), a minute or so.", "1 s to 5 min", db.get("idle_in_transaction_session_timeout", "none"))
+    role = dict(setting("""SELECT unnest(s.setconfig) FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole
+                           WHERE r.rolname = 'recharge_api'""", None))
+    lt = ms(role.get("lock_timeout", "0"))
+    if not lt or lt > 10_000:
+        fail("A recharge that waits for a lock still hangs: set lock_timeout on the recharge_api role, a few seconds.",
+             "1 ms to 10 s", role.get("lock_timeout", "none"))
+    text = learner_file("20-capstone/report.md").read_text()
+    sections = re.split(r"^##\s+", text, flags=re.M)[1:]
+    found = {sec.splitlines()[0].strip().lower(): sec for sec in sections}
+    for name in ("timeline", "cause", "fix", "prevention"):
+        body = next((v for k, v in found.items() if k.startswith(name)), None)
+        if body is None:
+            fail(f"report.md has no '## {name.capitalize()}' section.", "Timeline, Cause, Fix, Prevention", ", ".join(found) or "none")
+        words = len(body.split()) - 1
+        if "TODO" in body:
+            fail(f"The {name.capitalize()} section of report.md still has its TODO: replace it with what happened.",
+                 "your own sentences", "TODO")
+        if words < 15:
+            fail(f"The {name.capitalize()} section of report.md is too short to help the team (a few sentences).",
+                 "15 words or more", f"{max(words, 0)} words")
+
+
+PASS["capstone_fix"] = "Recharges flow again and the History tab is fast: both causes found and fixed, without a restart."
+PASS["capstone_prevent"] = "Timeouts guard the next night, and the incident is written down for the team. That is on call."
+chapter("capstone", capstone_fix=capstone_fix, capstone_prevent=capstone_prevent)
+
+
 # ---------- run ----------
 
 def main():
