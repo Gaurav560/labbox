@@ -62,6 +62,10 @@ $ find server -type f | wc -l
 ```
 
 **Check yourself:** how would you list every folder under `server`? (`find server -type d`.)
+
+What do the quotes really protect? We tried it without them. With a file called `x.log` in the current folder,
+`find . -name *.log` printed only `./x.log`: the shell had already turned `*.log` into `x.log`, so find searched for
+that one name everywhere. With quotes, find receives the pattern itself and finds all seven logs.
 :::
 
 :::step{type=try title="How is the space used?"}
@@ -88,6 +92,9 @@ In `/workspace/06-finding`, use `find` to list every **file** under `server` tha
 list into `big-files.txt`, one path per line.
 
 Careful: one file is a little under 1 MB, and does not belong in the list. Press **Check**.
+
+Your steps, in words: one `find` on `server`, with the test for files and the test for "bigger than 1 MB" from the
+table, and `>` to send its list into `big-files.txt`. Then `cat big-files.txt`: three paths.
 :::
 
 :::step{type=concept title="grep -r: search inside every file"}
@@ -167,6 +174,13 @@ Find the file.
 
 Write its path (as grep shows it, for example `server/...`) into `answer-secret.txt` in `/workspace/06-finding`.
 Careful: another file has a line that looks similar but holds no password. Press **Check**.
+
+Your steps, in words: `grep -r` for the exact text including the equals sign, in `server`. It prints the path, a
+colon, and the line; `echo` just the path into the answer file. (`-l` prints the path alone, which is handy.)
+
+The usual slip: searching for `DB_PASSWORD` without the `=`. We tried it: it printed two files,
+`server/config/database.env:DB_PASSWORD_FILE=/run/secrets/db` first, and that file holds only the place where a
+password is kept, not the password. Check recognises that answer and points you to the exact text.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
