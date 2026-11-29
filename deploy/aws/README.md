@@ -12,14 +12,14 @@ smallest ones"). Touch only the resources in the table below, and ask the owner 
 
 | | |
 |---|---|
-| Server | `i-02d747637ecf4d94f`, EC2 `t3.medium` (2 CPU, 4 GB), Ubuntu 24.04, Mumbai (ap-south-1), tag `Name=labbox`, CPU credits "standard" (a busy CPU slows down, it never bills extra), termination protection on, IMDSv2 only |
+| Server | `i-02d747637ecf4d94f`, EC2 `t3a.large` (2 CPU AMD, 8 GB; was t3.medium until 30 November), Ubuntu 24.04, Mumbai (ap-south-1), tag `Name=labbox`, CPU credits "standard" (a busy CPU slows down, it never bills extra), termination protection on, IMDSv2 only |
 | Disk | 40 GB gp3, deleted with the instance |
 | Network | `labbox-vpc` (10.50.0.0/16, no link to the account's other networks), `labbox-subnet` (10.50.1.0/24, ap-south-1b), `labbox-igw`, `labbox-rt` |
 | Firewall | `labbox-vpc-sg`: SSH from the owner's address only; 80 and 443 open to everyone (the site) |
 | Fixed address | Elastic IP `labbox-eip`, 13.204.22.68 (about $3.65 a month, on or off) |
 | Key | `~/.ssh/labbox-aws.pem` on the laptop |
 | Address | `https://labbox-aws.gauravships.systems`: a Cloudflare "DNS only" A record to the fixed address; Caddy does HTTPS (Let's Encrypt, renewed by itself) |
-| Cost | about $40 a month on all the time (server $32.70, address $3.65, disk $3.65); stopped, about $7.30 (address and disk). Prices checked 29 and 30 November |
+| Cost | about $43 a month on all the time (server $35.99, address $3.65, disk $3.65); stopped, about $7.30 (address and disk). Prices checked 29 and 30 November |
 
 **Why no Cloudflare proxy or tunnel (30 November):** on the free plan Cloudflare served Indian visitors from Marseille,
 about 700 ms a request; straight to the server it is about 70 ms. The tunnel `labbox-aws` still exists in Cloudflare
