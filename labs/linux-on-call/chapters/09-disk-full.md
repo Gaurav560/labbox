@@ -35,10 +35,12 @@ Two commands answer the two questions of every full disk.
 ```text
 $ df -h /workspace | head -2
 Filesystem      Size  Used Avail Use% Mounted on
-tmpfs           7.5G  779M  6.7G  11% /workspace
+/dev/nvme0n1p2  915G  218G  652G  26% /workspace
 ```
 
-On a real server, `df -h` alone lists every disk; you look for the one near `100%`.
+That is the disk of the computer that hosts this lab, so your numbers (and even the name in the first column, the
+disk's device) depend on where your lab runs. `Size` is the whole disk, `Used` and `Avail` what is taken and free, and
+`Use%` the one to watch. On a real server, `df -h` alone lists every disk; you look for the one near `100%`.
 
 **What is using it?** `du` (disk usage), going down one level at a time, biggest last with `sort -h` (which understands
 `K`, `M` and `G`):
@@ -64,7 +66,8 @@ $ head -2 server/var/log/app/debug.log
 2026-11-19T00:00:01 DEBUG cache probe key=frame:76229 hit=no took=9us
 ```
 
-A line for every cache lookup, every second, all night: that is debug logging.
+A line for every cache lookup, every second, all night: that is debug logging. (`ls -l` puts it at 633,630 bytes; the
+two other logs together are under 9,000.)
 :::
 
 :::step{type=concept title="The trap: deleting a file that is still open"}
@@ -128,6 +131,12 @@ In `/workspace/09-disk-full/server/var/log/app`, one log is far bigger than the 
 **without deleting it**, and leave the other logs exactly as they are.
 
 `ls -l server/var/log/app` should show `debug.log` at 0 bytes. Press **Check**.
+
+Your steps, in words: `cd` into that folder (or use the full path), confirm which log is the big one with `ls -l` or
+`du -sh *`, and empty it with the command from the concept step.
+
+The usual slip, tried against the check: `rm` on the log. Check answers that it is gone, that the app still has it
+open (so the space would not come back until a restart), and tells you how to put an empty one back with `touch`.
 :::
 
 :::step{type=example title="Worked example: from symptom to root cause"}
@@ -203,6 +212,13 @@ Finish `fix_perms.sh` in `/workspace/09-disk-full`, so that `bash fix_perms.sh s
 
 The check runs it on a fresh copy of the folder, with a script name you have not seen, so use a pattern, not names.
 Press **Check**.
+
+Your steps, in words: two `chmod` lines. One adds `x` to every `.sh` file in `"$1"/bin`, with a `*` pattern. The other
+gives `"$1/config/secrets.env"` the private-file number from chapter 7. Keep the `"$1"` in quotes, so a folder name
+with a space would still work; the `*` must stay outside the quotes, or the shell would not expand it.
+
+The usual slip, tried against the check: naming the two scripts you can see, `deploy.sh` and `rotate-logs.sh`. The
+check's copy also has a `backup.sh`, which stays without `x`, and Check now says it is a script you had not seen.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
