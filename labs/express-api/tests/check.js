@@ -296,6 +296,50 @@ chapter("middleware", "06-middleware", {
   },
 });
 
+// ---------- chapter 7: routers ----------
+PASS.hives_router = "routes/hives.js is a Router with all four hive routes, written without the /hives prefix: it works wherever it is mounted.";
+PASS.mount_router = "app.js mounts one router per resource, and GET /apiaries/:id/hives lives with the apiary routes. app.js just puts the pieces together.";
+chapter("routers", "07-routers", {
+  async hives_router(f) {
+    const router = loadApp(f, "routes/hives.js");
+    if (!Array.isArray(router.stack) || router.stack.length === 0) {
+      fail("routes/hives.js exports a router with no routes yet. Move the hive routes into it (router.get, router.post, router.delete).");
+    }
+    const express = require("express");
+    const test = express();
+    test.use(express.json());
+    test.use("/somewhere", router);
+    const one = await call(test, "GET", "/somewhere/3");
+    if (one.status === 404 && /Cannot GET/.test(one.text)) {
+      fail("Mounted at /somewhere, GET /somewhere/3 found no route. Inside a router, write the paths without /hives: \"/:id\", not \"/hives/:id\".", 200, 404);
+    }
+    expectStatus(one, 200, "The router's GET /:id");
+    if (one.body?.name !== "MR-03") fail("GET /:id on the router should send hive 3.", "MR-03", one.text);
+    const weak = await call(test, "GET", "/somewhere?status=weak");
+    if (names(weak) !== "MR-03,TL-02") fail("The router's GET / should keep the query filters from chapter 5.", "MR-03,TL-02", names(weak));
+    const made = await call(test, "POST", "/somewhere", { name: "MR-04", apiaryId: 1 });
+    expectStatus(made, 201, "The router's POST /");
+    const del = await call(test, "DELETE", "/somewhere/5");
+    expectStatus(del, 204, "The router's DELETE /:id");
+  },
+  async mount_router(f) {
+    const app = loadApp(f);
+    const src = fs.readFileSync(path.join(W, f, "app.js"), "utf8");
+    if (/app\.(get|post|delete)\(\s*["'`]\/hives/.test(src)) {
+      fail("app.js still has its own /hives routes. Delete them there: they live in routes/hives.js now.");
+    }
+    const hive = await call(app, "GET", "/hives/3");
+    expectStatus(hive, 200, "GET /hives/3 (through the mounted router)");
+    const list = await call(app, "GET", "/apiaries/1/hives");
+    if (list.status === 404 && /Cannot GET/.test(list.text)) fail("There is no route for GET /apiaries/:id/hives yet: add it to routes/apiaries.js.", 200, 404);
+    expectStatus(list, 200, "GET /apiaries/1/hives");
+    if (names(list) !== "MR-01,MR-02,MR-03") fail("GET /apiaries/1/hives should send the three hives of apiary 1.", "MR-01,MR-02,MR-03", names(list));
+    const none = await call(app, "GET", "/apiaries/9/hives");
+    expectStatus(none, 404, "GET /apiaries/9/hives (there is no apiary 9)");
+    if (none.body?.error !== "apiary not found") fail('It should say {"error":"apiary not found"}.', '{"error":"apiary not found"}', none.text);
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);

@@ -227,3 +227,29 @@ chapters:
             gives: "415"
           - call: "POST /hives with JSON"
             gives: "201"
+  - id: routers
+    title: Routers and files
+    file: chapters/07-routers.md
+    minutes: 45
+    folder: 07-routers
+    tasks:
+      - id: hives_router
+        title: "routes/hives.js: the hive routes in a router"
+        hints:
+          - "routes/hives.js exports a router with no routes yet; the hive routes are still in app.js."
+          - "Cut the four hive routes from app.js into the router file and write router. instead of app."
+          - "The router is mounted at /hives, so its paths leave /hives out: the list is \"/\" and one hive is \"/:id\"."
+        examples:
+          - call: "GET /hives/3"
+            gives: "hive 3, now from routes/hives.js"
+      - id: mount_router
+        title: "mount it, and GET /apiaries/:id/hives"
+        hints:
+          - "app.js does not mount the hives router yet, and the apiary router has no route for an apiary's hives."
+          - "app.use with a path sends every request that starts with it into a router; require the router first."
+          - "In routes/apiaries.js the nested route is \"/:id/hives\": a 404 when no apiary has that id, otherwise the filtered hives."
+        examples:
+          - call: "GET /apiaries/1/hives"
+            gives: "MR-01, MR-02 and MR-03"
+          - call: "GET /apiaries/9/hives"
+            gives: '404, {"error":"apiary not found"}'

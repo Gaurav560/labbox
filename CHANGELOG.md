@@ -2,6 +2,7 @@
 
 ## 29 November: Express, a real API (new full course, Hivelog)
 
+- Chapter 7 (routers): routes/ and middleware/ folders, express.Router, mount paths, a nested route GET /apiaries/:id/hives; the check mounts the learner's router at another path to prove it is reusable; the doubled-prefix slip tried (GET /hives/hives/3 answered).
 - Chapter 6 (middleware, Part 2 begins): the chain and next(), a request logger on the finish event, requireJson answering 415; tried logging before the response (it printed 200 0.0ms for a 404) and registering requireJson after the routes (the form POST reached the route); the check captures the app's log lines; new playing diagram ex-middleware.
 - Chapter 5 (request and response): req.query captured (texts, repeated keys become arrays), combinable filters, DELETE with 204 and 404; tried res.status(204).json(...) and found Node drops the body, so the lesson says so instead of calling it a slip; the Number(apiaryId) slip named by the check.
 - Chapter 4 (routes, the old chapter's id and task ids kept): route parameters, the text-id slip (the check names it), POST with defaults, 201 and Location, the Express 5 undefined req.body (the check sends a form body); found that a missing return before a 404 fails silently in Express 5 (no error logged), and taught that instead of the error the first draft claimed; Express 5 path syntax ({/:id}, *path) tried.
