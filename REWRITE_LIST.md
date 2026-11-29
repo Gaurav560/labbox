@@ -33,7 +33,7 @@ old ones. Left: the seven short labs (12 chapters), which need a syllabus and th
 | 19 | postgres-transactions-and-locks | Postgres: transactions and locks (short) | 2 | not started | |
 | 20 | rate-limiter | System design: a rate limiter (short) | 2 | not started | |
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
-| 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | in progress (7 of 21) | 29 Nov |
+| 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | in progress (8 of 21) | 29 Nov |
 | 23 | postgres-indexing-incident | Postgres: the slow checkout (short) | 1 | not started | |
 
 The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs); the owner picks the next lab.
@@ -43,6 +43,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Express ch 8 written: zod 4 schemas for the body and the query; zod's real messages captured; the req.body-after-validation slip named by the check
 - 29 Nov: Express ch 7 written: routers and files, a nested route; the /hives/hives prefix slip tried
 - 29 Nov: Express ch 6 written: middleware chain (new diagram ex-middleware), a finish-time logger and requireJson; logging before finish tried (200 0.0ms for a 404)
 - 29 Nov: Express ch 5 written: req and res in full, query filters, DELETE 204; a 204 drops any body (tried)

@@ -253,3 +253,31 @@ chapters:
             gives: "MR-01, MR-02 and MR-03"
           - call: "GET /apiaries/9/hives"
             gives: '404, {"error":"apiary not found"}'
+  - id: validation
+    title: Validating input
+    file: chapters/08-validation.md
+    minutes: 50
+    folder: 08-validation
+    tasks:
+      - id: validate_hive
+        title: "HiveInput: a schema for POST /hives"
+        hints:
+          - "HiveInput is an empty z.object, and POST /hives still reads req.body directly."
+          - "Each field is a chain read left to right: z.string().trim().min(...).max(...), z.number().int()..., z.enum([...]).default(...)."
+          - "In the route, safeParse req.body, answer 400 with details(parsed.error) when it fails, then take the fields from parsed.data."
+        examples:
+          - call: 'POST /hives {"name":" M ","apiaryId":"1","frames":12}'
+            gives: "400 with three details: name, apiaryId, frames"
+          - call: 'POST /hives {"name":"  MR-04  ","apiaryId":1}'
+            gives: '201, "name":"MR-04"'
+      - id: validate_query
+        title: "HiveQuery: check the hive list's query"
+        hints:
+          - "GET /hives?status=Weak still answers 200 with an empty list."
+          - "Query values are text: z.coerce.number() converts before checking, and .optional() lets a field be missing."
+          - "safeParse req.query at the start of the route, answer 400 with details when it fails, and filter with parsed.data."
+        examples:
+          - call: "GET /hives?status=Weak"
+            gives: '400, path "status"'
+          - call: "GET /hives?apiaryId=3&status=strong"
+            gives: "TL-01"
