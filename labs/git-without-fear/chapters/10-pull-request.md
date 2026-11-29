@@ -153,7 +153,17 @@ In `/workspace/10-pull-request/trails`:
 
 3. Push the branch to the server, with `-u`.
 
-`git branch -vv` should show `[origin/feature/torna]` next to your branch. Press **Check**.
+`git branch -vv` should show `[origin/feature/torna]` next to your branch.
+
+Step by step: `git switch -c feature/torna`; add the three lines (with a blank line before them) at the end of
+`trails.md`; `git commit -am 'Add Torna'`; `git push -u origin feature/torna`, which answers `* [new branch]
+feature/torna -> feature/torna` and `branch 'feature/torna' set up to track 'origin/feature/torna'.`
+
+The usual slip: **plain `git push` the first time.** Git answers `fatal: The current branch feature/torna has no
+upstream branch.` and prints the exact command to use (`git push --set-upstream origin feature/torna`, the long form
+of `-u`). Nothing went wrong; run that.
+
+Press **Check**.
 :::
 
 :::step{type=concept title="Being a good reviewer, and a good author"}
@@ -180,9 +190,24 @@ Do what the review asked, then merge:
    the branch.
 2. Switch to `main`, merge `feature/torna` into it, and push main.
 
-`git log --oneline --graph -5` should show your two Torna commits joined into main. Press **Check**: it looks at the
+`git log --oneline --graph -5` should show your two Torna commits on main. Press **Check**: it looks at the
 server's main and the server's branch.
+
+Step by step: `echo '- Best season: October to February' >> trails.md` (Torna is the last section, so the end of the
+file is the right place), `git commit -am "Add Torna's best season, from the review"`, `git push` (now plain push
+works). Then `git switch main`, `git merge feature/torna`, `git push`.
+
+Your merge says `Fast-forward`: nobody changed main during the review, so the graph is one straight line. Add
+`--no-ff` to the merge if you want the merge commit a platform's Merge button makes, as in the worked example; Check
+accepts either.
+
+The usual slips:
+
+- **Merging before pushing the fix.** Check looks at the branch on the server and says the review's best season is
+  missing there. Push the branch.
+- **Merging but not pushing main.** Check says `Your main has the merge, but the server's main does not: push main.`
 :::
+
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question

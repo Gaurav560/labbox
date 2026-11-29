@@ -396,7 +396,9 @@ def merge_reviewed():
     if "- Best season: October to February" not in branch:
         return report("merge_reviewed", False, "The review asked for Torna's best season. Add it on feature/torna, commit, and push the branch.")
     if not is_ancestor(server, "feature/torna", "main"):
-        return report("merge_reviewed", False, "The reviewed branch is not merged into main on the server yet.")
+        local = is_ancestor("10-pull-request/trails", "feature/torna", "main")
+        return report("merge_reviewed", False, "Your main has the merge, but the server's main does not: push main." if local
+                      else "The reviewed branch is not merged into main on the server yet. Switch to main, merge feature/torna, push.")
     report("merge_reviewed", True, "Reviewed, fixed, merged and pushed: a pull request, end to end.")
 
 
