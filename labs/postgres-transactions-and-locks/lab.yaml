@@ -303,3 +303,31 @@ chapters:
         examples:
           - call: "SELECT min(read_at) FROM readings"
             gives: "2026-09-30 18:30:00+00"
+  - id: 01-all-or-nothing
+    title: Money that vanishes
+    file: chapters/10-all-or-nothing.md
+    minutes: 50
+    part: Concurrency
+    folder: 10-all-or-nothing
+    setup: [bash, /lab/setup/chapter.sh, "10"]
+    tasks:
+      - id: no_negative
+        title: "No wallet below zero, ever"
+        xp: 30
+        hints:
+          - "Find the wallet that is already negative: a WHERE on balance_paise. A constraint cannot be added while bad rows exist."
+          - "Set that balance to 0 (Gridpay takes the loss), then make the database itself refuse negative balances."
+          - "ALTER TABLE wallets ADD CONSTRAINT with a CHECK on balance_paise being at least zero."
+        examples:
+          - call: "UPDATE wallets SET balance_paise = -1 WHERE meter_id = 1"
+            gives: "ERROR: ... violates check constraint"
+      - id: atomic_transfer
+        title: "transfer.sql: all or nothing"
+        xp: 50
+        hints:
+          - "A function runs in one transaction: if it raises an error, every change it made is undone."
+          - "Two UPDATEs (take from one wallet, add to the other) and one INSERT into transfers. The CHECK constraint stops overdrafts for you."
+          - "An UPDATE that matches no row is not an error. After each UPDATE, test the special FOUND variable and raise an exception when it is false."
+        examples:
+          - call: "SELECT transfer(2210, 418777, 500)"
+            gives: "ERROR: no wallet for meter 418777"

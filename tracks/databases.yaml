@@ -56,7 +56,15 @@ nodes:
   - id: pg-inside
     title: "Postgres on call: how Postgres works"
     requires: [pg-indexes]
-    chapters: [postgres-transactions-and-locks/on-call, postgres-transactions-and-locks/inside-a-table, postgres-transactions-and-locks/wal, postgres-transactions-and-locks/configuration, postgres-transactions-and-locks/01-slow-checkout, postgres-transactions-and-locks/reading-plans, postgres-transactions-and-locks/index-kinds, postgres-transactions-and-locks/top-queries, postgres-transactions-and-locks/partitioning]
+    chapters: [postgres-transactions-and-locks/on-call, postgres-transactions-and-locks/inside-a-table, postgres-transactions-and-locks/wal, postgres-transactions-and-locks/configuration]
+  - id: pg-fast
+    title: "Postgres on call: fast queries"
+    requires: [pg-inside]
+    chapters: [postgres-transactions-and-locks/01-slow-checkout, postgres-transactions-and-locks/reading-plans, postgres-transactions-and-locks/index-kinds, postgres-transactions-and-locks/top-queries, postgres-transactions-and-locks/partitioning]
+  - id: pg-concurrency
+    title: "Postgres on call: concurrency"
+    requires: [pg-fast]
+    chapters: [postgres-transactions-and-locks/01-all-or-nothing]
   - id: mongodb
     title: MongoDB
     requires: [sql-select]
