@@ -3,7 +3,7 @@ Your price cache works. Requests are fast. Then, in a planning meeting, someone 
 eventually hears: "We pay for a Redis server now. **What does it actually save us?**"
 
 "It is faster" is not an answer anyone can put in a budget. "Yesterday it answered 96% of price reads, which
-saved 400 hours of waiting and Rs 96,000 in catalogue fees, and it costs us 124 MB of memory" is.
+saved 400 hours of waiting and Rs 96,000 in catalogue fees, and it costs us about 90 MB of memory" is.
 
 To say that, you need numbers, and the cheapest place to keep them is Redis itself. In this chapter Basket's app
 starts measuring its own cache: every hit, every miss, and what they add up to in seconds and rupees.
@@ -56,17 +56,18 @@ Now look at Redis's own counters:
 redis-cli INFO stats | grep keyspace
 ```
 
-In this lab, after a fresh start, it showed:
+In this lab, after the counters were reset (`CONFIG RESETSTAT`), it showed:
 
 ```text
 keyspace_hits:9
-keyspace_misses:2
+keyspace_misses:3
 ```
 
-Nine hits: the nine reads after the first. But **two** misses, not one. Why? The second miss was a `GET` this lab
-ran on a key that did not exist yet, nothing to do with prices. Redis counts **every** lookup of **every** key:
-prices, sessions, counters, your own typing in `redis-cli`. On a real server shared by many features, the global
-numbers mix everything together.
+Nine hits: the nine reads after the first. But **three** misses, not one. Why? Before the ten reads, this run had
+asked the app for `/savings` once (you will write it later in this chapter), and that reads two counter keys that
+did not exist yet: two misses, nothing to do with prices. Redis counts **every** lookup of **every** key: prices,
+sessions, counters, your own typing in `redis-cli`. On a real server shared by many features, the global numbers
+mix everything together.
 
 That is why apps count their own hits and misses, per feature, with names like `stats:price:hits`. Then the
 price cache's hit rate is the price cache's, and nothing else's.
@@ -125,8 +126,12 @@ In `price()` in `08-cache-savings/app.py` (the cache-aside you wrote in chapter 
 1. On a **hit**, add one to `stats:price:hits` before returning.
 2. On a **miss**, after storing the price, add one to `stats:price:misses`.
 
-Unknown items (the 404) are neither: do not count them. Run the ten-onions loop again and `GET` both counters.
+Each is one line, `r.incr(...)`, exactly like the worked example. Unknown items (the 404) are neither: do not count
+them. Run the ten-onions loop again and `GET` both counters.
 Press **Check**: it resets the counters and makes exactly one miss and nine hits.
+
+The usual slip: the two `incr` lines swapped. Check notices `1 hit, 9 misses` and says the counters are the wrong
+way round: the first read is the miss.
 :::
 
 :::step{type=concept title="From counts to money, and what Redis costs"}
@@ -142,16 +147,17 @@ a million price reads a day in our story. At a 96% hit rate:
 | Catalogue fees | Rs 100,000 | Rs 4,000 | Rs 96,000 |
 | Customer waiting | 417 hours | 17 hours | 400 hours |
 
-**What the cache costs** is mostly **memory**. You can measure that too. This lab stored 100,000 cached prices,
-each with a lifetime, and `INFO memory` went from about 1.2 MB to about 13.6 MB: roughly **124 bytes per cached
-price**, key, value, lifetime and Redis's own bookkeeping included. A million cached prices would need about
-124 MB of RAM, a small slice of a single server.
+**What the cache costs** is mostly **memory**. You can measure that too. This lab stored 100,000 cached prices
+(keys like `price:item123`, each with a lifetime) in one pipeline, and `used_memory` in `INFO memory` went from
+1,232,528 bytes to 10,435,256: about **92 bytes per cached price**, key, value, lifetime and Redis's own
+bookkeeping included. A million cached prices would need about 92 MB of RAM, a small slice of a single server.
+(Longer keys or values cost more; measure your own.)
 
 ```bash run
 redis-cli MEMORY USAGE price:onions
 ```
 
-(`MEMORY USAGE` answered `56` bytes for one price key in this lab: the key and its value. The rest of the 124 is
+(`MEMORY USAGE` answered `56` bytes for one price key in this lab: the key and its value. The rest of the 92 is
 the shared tables Redis keeps to find keys and their lifetimes.)
 
 That is the honest comparison: a few hundred megabytes of memory against hundreds of hours and tens of thousands
@@ -172,6 +178,12 @@ Write `GET /savings` in the same file. Read the two counters (a missing one coun
 
 `SECONDS_PER_CALL` and `RUPEES_PER_CALL` are already imported from `catalogue.py`. Try `curl
 localhost:8000/savings` before and after some reads, then press **Check**.
+
+Your steps, in words: read both counters with the worked example's `int(r.get(...) or 0)`; add them to get the
+number of reads; build the dictionary with `round(...)` for each figure, and `if reads else 0` for the hit rate.
+
+The usual slip: dividing without the guard. With no reads, `hits / (hits + misses)` is `0 / 0`, Python raises
+`ZeroDivisionError`, and FastAPI answers 500. Check asks for `/savings` with empty counters on purpose.
 :::
 
 :::step{type=try title="Watch the savings grow"}
@@ -241,7 +253,7 @@ are what keep p99 high, which is one reason to raise the hit rate further.
 **Hit rate per kind of key.** One counter pair per feature (`stats:price:*`, `stats:eta:*`), graphed over time.
 A sudden drop usually means a deploy changed the key names, or expired everything at once (chapter 9).
 
-**Count cheaply.** Two `INCR` commands per read is one extra round trip each. At high volume, teams send the
+**Count cheaply.** One `INCR` per read is one extra round trip for every read. At high volume, teams send the
 counter `INCR` in the same pipeline as other commands, or count in the app's memory and add the totals to Redis
 every few seconds. Metric systems such as Prometheus do this for you.
 
@@ -255,12 +267,13 @@ You can now:
 
 - calculate a hit rate, and explain why the misses decide the load on the slow system;
 - count hits and misses per feature with `INCR`, and read counters safely with `or 0`;
-- turn counts into time and money saved, and measure what the cache costs in memory;
+- turn counts into time and money saved, and measure what the cache costs in memory (about 92 bytes a price here);
 - read Redis's own `keyspace_hits` and `keyspace_misses`, and know why they mix features together.
 
 Next, chapter 9: what happens when the cache is empty and everyone arrives at once.
 
 :::photo{src="/lesson-images/redis/redis-08-notes.webp" alt="Handwritten notes about what the cache saves: hit rate = hits / (hits + misses); INCR stats:price:hits; saved = hits x cost of a call; a cached price: about 124 bytes; measure before you promise" ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (The page says about 124 bytes for a cached price, from an earlier measurement;
+measured again on this lab's Redis, it is about 92 bytes. A corrected page will follow.)
 :::
 :::
