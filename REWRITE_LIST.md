@@ -21,7 +21,7 @@ rewritten without new notes images, at the owner's request: their 35 notes pages
 | 8 | java-basics | Java from zero | 18 | done (18 of 18) | 28 Nov |
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
-| 11 | rust-basics | Rust from zero | 28 | in progress (13 of 28) | 29 Nov |
+| 11 | rust-basics | Rust from zero | 28 | in progress (14 of 28) | 29 Nov |
 | 12 | redis-in-practice | Redis in practice | 17 | done (17 of 17) | 29 Nov |
 | 13 | linux-on-call | Linux on call | 15 | done (15 of 15) | 29 Nov |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
@@ -42,6 +42,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Rust ch 14 done: three more runs showed three more HashMap orders; totals and silent list re-run; the confusing '4 of 40 are in this sample' sentence fixed; let else with continue and 'let _' explained; the insert-instead-of-entry slip explained.
 - 29 Nov: Rust ch 13 done: output (incl. String capacity 44) and the f64 sort error re-run; NaN confirmed; steps in words; total inside the loop explained; the comma slip explained; capacity marked as the library's choice.
 - 29 Nov: Rust ch 12 done: the starter's E0603 and the output re-run; the energy checked by hand (723 kWh); the use-without-pub slip tried (unused import, then E0603 from outside).
 - 29 Nov: Rust ch 11 done: output, E0004 and the arm-order guess (unreachable pattern warning; 'generating 2500 kW') re-run; *kw in the guard explained; the check's edge cases quoted; history checked.
