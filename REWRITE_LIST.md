@@ -23,7 +23,7 @@ rewritten without new notes images, at the owner's request: their 35 notes pages
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
 | 12 | redis-in-practice | Redis in practice | 17 | done (17 of 17) | 29 Nov |
-| 13 | linux-on-call | Linux on call | 15 | in progress (13 of 15) | 29 Nov |
+| 13 | linux-on-call | Linux on call | 15 | in progress (14 of 15) | 29 Nov |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
 | 15 | git-without-fear | Git without fear | 14 | not started | |
 | 16 | python-collections | Python collections (short) | 2 | not started | |
@@ -42,6 +42,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Linux ch 14 done: systemctl status cron, the cron unit and the apt-daily timer re-read on a real Ubuntu 24.04 server (matched); systemctl and crontab noted as absent from the lab machine; tar re-run; steps in words; slips tried against the live check (relative ExecStart; 9 0 * * 1; 5 instead of */5).
 - 29 Nov: Linux ch 13 FINDING: the lesson showed ss -ltn empty before the app starts, but every lab machine's private network has Docker's name server on 127.0.0.11; corrected and explained. Lab network confirmed internal (curl exit 6); every curl, ss, jq, nc output re-run; slips tried against the live check (curl -i; curl's exit code for a 500; no --max-time, which the check now names).
 - 29 Nov: Linux ch 12 FINDING: the lesson showed echo $USER printing learner, but the lab terminal (bash -l started directly) has no USER: it prints an empty line; corrected and turned into a lesson (whoami; scripts must not assume a variable). printenv output re-captured from a real login shell; all demos re-run; slips tried against the live check (single quotes; relative PATH; PATH replaced).
 - 29 Nov: Linux ch 11 done: every loop, cut, while read, function, case and nullglob demo re-run; steps in words; slips tried against the live check (only the front cut leaves .JPG; counts with the header).

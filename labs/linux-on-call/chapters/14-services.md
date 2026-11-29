@@ -63,8 +63,10 @@ $ ps -o pid,comm -p 1
       1 docker-init
 ```
 
-So in this chapter you write the files exactly as on a real server, and the check reads them the way systemd and cron
-would.
+Neither `systemctl` nor `crontab` is installed on this lab machine (`which systemctl crontab` prints nothing). So in
+this chapter you write the files exactly as on a real server, and the check reads them the way systemd and cron
+would. (The `status` output above and the unit file below come from a real Ubuntu 24.04 server; we read them there
+tonight, and only the dates, times and memory figures had moved.)
 :::
 
 :::step{type=example title="Worked example: reading a real unit file"}
@@ -112,6 +114,13 @@ Write `tara.service` in `/workspace/14-services`, for the observatory's app on t
 | [Service] | the command `/usr/bin/python3 /srv/tara/server.py 8080` |
 | [Service] | restart it when it fails |
 | [Install] | wanted by `multi-user.target` |
+
+Your steps, in words: three section headings in square brackets, in the order of the table, with one `Key=value` per
+line under each, as in the cron unit above. The keys are `Description`, `After`, `User`, `WorkingDirectory`,
+`Environment`, `ExecStart`, `Restart` and `WantedBy`; the comment line at the top may stay.
+
+The usual slip, tried against the check: `ExecStart=python3 server.py 8080`, the way you would type it in a terminal.
+systemd uses no PATH and no current folder of yours, so Check asks for the full paths.
 
 Press **Check**.
 :::
@@ -168,6 +177,14 @@ Add three jobs to `crontab.txt` in `/workspace/14-services`, one line each, with
 1. `/srv/tara/backup.sh` every day at **02:30**;
 2. `/srv/tara/report.sh` every **Monday** at **09:00**;
 3. `/srv/tara/health.sh` every **5 minutes**.
+
+Your steps, in words: below the comments, three lines, each with five time fields (minute first, then hour) and the
+full path of the script. Write each time in words first ("minute 30, hour 2, any day, any month, any weekday"), then
+turn the words into fields.
+
+The usual slips, each one tried against the check: hour and minute swapped, `9 0 * * 1` (that is 00:09 on Mondays),
+and `5 * * * *` for "every 5 minutes", which really means "at minute 5 of every hour". Check names the job and the
+schedule it wanted.
 
 Press **Check**.
 :::
