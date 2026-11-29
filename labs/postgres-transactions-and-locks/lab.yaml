@@ -124,3 +124,30 @@ chapters:
         examples:
           - call: "psql -f reclaim.sql"
             gives: "3336 kB | 0 bytes | 6008 kB"
+  - id: wal
+    title: Never lose a recharge
+    file: chapters/03-wal.md
+    minutes: 55
+    folder: 03-wal
+    setup: [bash, /lab/setup/chapter.sh, "03"]
+    tasks:
+      - id: wal_bytes
+        title: "wal.sql: who wrote the most WAL?"
+        hints:
+          - "pg_stat_statements has a row per kind of statement, with its role (userid), calls and wal_bytes."
+          - "userid::regrole gives the role's name; pg_size_pretty makes wal_bytes readable, and wal_bytes / calls is the cost of one call."
+          - "Order by wal_bytes itself, the most first, and keep three rows."
+        examples:
+          - call: "psql -f wal.sql"
+            gives: "billing | 1 | 14 MB | ... | UPDATE wallets ..."
+      - id: commit_setting
+        title: "durability.sql: durable money, fast readings"
+        hints:
+          - "The query at the top of durability.sql shows a setting made on the whole gridpay database."
+          - "ALTER DATABASE ... RESET removes a database's setting; ALTER ROLE ... SET gives one role its own."
+          - "A database's setting wins over ALTER SYSTEM, so the database's off must go; then give only meter_feed the fast setting."
+        examples:
+          - call: "PGUSER=recharge_api psql -tAc 'SHOW synchronous_commit'"
+            gives: "on"
+          - call: "PGUSER=meter_feed psql -tAc 'SHOW synchronous_commit'"
+            gives: "off"

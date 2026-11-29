@@ -220,6 +220,58 @@ PASS["toast_size"] = "The reports are gone and their 20 MB of TOAST is back on t
 chapter("inside-a-table", page_count=page_count, toast_size=toast_size)
 
 
+# ---------- chapter 3: never lose a recharge ----------
+
+def wal_bytes():
+    got = run_sql_file("03-wal/wal.sql")
+    if not got:
+        fail("wal.sql printed no rows yet. Write the query below the TODO.")
+    want = rows("""SELECT userid::regrole::text, calls::text, pg_size_pretty(wal_bytes) FROM pg_stat_statements
+                   ORDER BY wal_bytes DESC LIMIT 3""")
+    if len(got) != 3:
+        fail("Three rows: the three statements that wrote the most WAL (LIMIT 3).", 3, len(got))
+    if any(len(r) != 5 for r in got):
+        fail("Five columns, please: role, calls, wal, wal_per_call, query.", 5, len(got[0]))
+    if [r[0] for r in got] != [w[0] for w in want] or [r[1] for r in got] != [w[1] for w in want]:
+        fail("Order the statements by wal_bytes, the most first (the number, not the readable text).",
+             ", ".join(f"{w[0]} ({w[1]} calls)" for w in want), ", ".join(f"{r[0]} ({r[1]} calls)" for r in got))
+    for r, w in zip(got, want):
+        if r[2] != w[2]:
+            fail("The wal column should be pg_size_pretty(wal_bytes).", w[2], r[2])
+
+
+def _setting_as(role):
+    with psycopg.connect(host="db", user=role, password="labpass", dbname="gridpay", connect_timeout=5,
+                         application_name="labbox-check") as c:
+        return c.execute("SHOW synchronous_commit").fetchone()[0]
+
+
+def commit_setting():
+    db_level = rows("""SELECT unnest(s.setconfig) FROM pg_db_role_setting s JOIN pg_database d ON d.oid = s.setdatabase
+                       WHERE d.datname = 'gridpay' AND s.setrole = 0""")
+    still_off = any(r[0] == "synchronous_commit=off" for r in db_level)
+    api = _setting_as("recharge_api")
+    if still_off:
+        system = one("SELECT setting FROM pg_settings WHERE name = 'synchronous_commit' AND source = 'database'")
+        auto = one("SELECT count(*) FROM pg_file_settings WHERE name = 'synchronous_commit' AND applied")
+        hint = (" ALTER SYSTEM changes the server's default, but a setting on the database wins over it."
+                if auto else "")
+        fail("The gridpay database still sets synchronous_commit = off for everyone." + hint,
+             "recharge_api: on", f"recharge_api: {api}")
+    if api != "on" or _setting_as("billing") != "on":
+        fail("Recharges and billing move money: their sessions must commit with synchronous_commit = on.",
+             "on", f"recharge_api: {api}, billing: {_setting_as('billing')}")
+    feed = _setting_as("meter_feed")
+    if feed != "off":
+        fail("The meter feed may keep its speed: set synchronous_commit = off on its role (ALTER ROLE meter_feed ...).",
+             "meter_feed: off", f"meter_feed: {feed}")
+
+
+PASS["wal_bytes"] = "You found who writes the WAL: one UPDATE of 50,000 wallets wrote more than everything else together."
+PASS["commit_setting"] = "Recharges and billing are durable again; only the meter feed trades safety for speed, on purpose."
+chapter("wal", wal_bytes=wal_bytes, commit_setting=commit_setting)
+
+
 # ---------- run ----------
 
 def main():
