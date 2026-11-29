@@ -23,7 +23,7 @@ rewritten without new notes images, at the owner's request: their 35 notes pages
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
 | 12 | redis-in-practice | Redis in practice | 17 | done (17 of 17) | 29 Nov |
-| 13 | linux-on-call | Linux on call | 15 | in progress (4 of 15) | 29 Nov |
+| 13 | linux-on-call | Linux on call | 15 | in progress (5 of 15) | 29 Nov |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
 | 15 | git-without-fear | Git without fear | 14 | not started | |
 | 16 | python-collections | Python collections (short) | 2 | not started | |
@@ -42,6 +42,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Linux ch 5 done: every grep, awk and sort re-run on the access log; slips tried against the live check (grep ' 50' right today but 58 of 70 on an unseen log; counts left in top_ips; sort without -n; a fixed file name, which the check now names: 'it reads access.log by name, use $1').
 - 29 Nov: Linux ch 4 done: every pipeline and redirection re-run (23 errors, uniq 58, the counts, the CSV top three, exit code 1, tee 9, the empty out.txt); the 2>&1 order shown with a real count (3 lines); steps in words; slips tried against the live check (2>&1 saves the progress too; uniq without sort).
 - 29 Nov: Linux ch 3 done: every output re-run after the setup (head, tail, wc, ls -lh, cat -n, sed -n, man, man -k); steps in words; slips tried against the live check (wc -l with the name and header saved; tail run twice with >> gives 40 lines); 'the same on almost every server' softened.
 - 29 Nov: Linux ch 2 done: every command re-run (mkdir -p, cp -r, rmdir, globs, the cp-twice surprise, file); slips tried against the live check (mv before mkdir; cp -r twice now gets its own clear message in the check); pass message's 'twelve files' corrected to thirteen.
