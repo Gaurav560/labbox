@@ -70,6 +70,10 @@ why `let also_rated = rated;` leaves `rated` usable.
 `let backup = log.clone();`.
 
 Press **Check**. (This crate does not compile until this is fixed, so do this task first.)
+
+Before you fix it, run `cargo check` in this folder and read what the compiler says about your own file: we got
+`error[E0382]: use of moved value: log`, pointing at `src/lib.rs:8:6`, the `log` in `(log, backup)`. Same error as
+above, in your code. Add `.clone()` and run `cargo check` again: the error is gone.
 :::
 
 :::step{type=history title="malloc, garbage collectors, and a third way"}
@@ -78,7 +82,8 @@ Manual memory management was fast and dangerous; garbage collection was safe and
 unpredictable moments.
 :::
 
-C's `malloc` and `free` (**1972**) left cleaning up to the programmer. **John McCarthy** invented garbage collection for
+**C** (**1972**) left cleaning up to the programmer; by the late 1970s its library had the two functions everyone
+used for it, `malloc` (ask for memory) and `free` (give it back). **John McCarthy** invented garbage collection for
 **Lisp** in **1959**, and Java (1995), Python, C# and Go followed. C++ gave a middle way in the **1980s**: an object
 cleans up its resources when its scope ends (Bjarne Stroustrup called it RAII), but nothing stopped a program from
 keeping a pointer to an object that was gone. Research languages like **Cyclone** (**2002**) showed that a compiler
@@ -92,7 +97,7 @@ it afterwards.
 
 :::timeline
 - **1959** Garbage collection in Lisp.
-- **1972** malloc and free in C.
+- **1972** C: memory by hand, later with malloc and free.
 - **1980s** C++ cleans up at the end of a scope.
 - **2002** Cyclone: the compiler tracks memory regions.
 - **2015** Rust 1.0: ownership for everyone.
@@ -128,6 +133,10 @@ cd /workspace/06-ownership && cargo run --bin ch06-ownership
 ```
 
 Press **Check**.
+
+Why `mut log` in the parameter list? Owning a value does not yet allow changing it: the function's own variable
+`log` must be `mut`, like any `let mut`. We tried it without the `mut`: `error[E0596]: cannot borrow log as mutable,
+as it is not declared as mutable`, with a `help:` that adds it back. The starter already has the `mut`; keep it.
 :::
 
 :::step{type=try title="Moves, a clone, and a copy"}
@@ -145,7 +154,8 @@ site: Kutch Coast
 - `site` is a `String`, which lives on the heap like a `Vec`, so `name = site` moved it; `site` cannot be printed
   after that line.
 
-None of this costs anything when the program runs. Every check happened when it was compiled.
+None of this costs anything when the program runs. Every check happened when it was compiled. (Re-run tonight: the
+same four lines.)
 :::
 
 :::step{type=predict title="Guess first"}
