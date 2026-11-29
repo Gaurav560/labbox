@@ -12,7 +12,7 @@ import (
 )
 
 // ReadTotals reads a CSV with the header date,category,amount and returns the total per category,
-// rounded to 2 decimals. Rows with a missing or bad amount are skipped.
+// rounded to 2 decimals. Rows with no category, or a missing or bad amount, are skipped.
 func ReadTotals(path string) (map[string]float64, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -35,7 +35,7 @@ func ReadTotals(path string) (map[string]float64, error) {
 			first = false
 			continue
 		}
-		if len(row) < 3 {
+		if len(row) < 3 || row[1] == "" {
 			continue
 		}
 		amount, err := strconv.ParseFloat(row[2], 64)

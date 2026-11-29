@@ -32,7 +32,7 @@ func guard(task string) {
 	}
 }
 
-const sample = "date,category,amount\n2026-03-02,food,120\n2026-03-02,travel,40.50\n\n2026-03-03,food,80\n2026-03-04,food,abc\n2026-03-04,travel,\n"
+const sample = "date,category,amount\n2026-03-02,food,120\n2026-03-02,travel,40.50\n\n2026-03-03,food,80\n2026-03-04,food,abc\n2026-03-04,travel,\n2026-03-05,,350\n"
 
 func writeTemp(t *testing.T, name, text string) string {
 	p := filepath.Join(t.TempDir(), name)
