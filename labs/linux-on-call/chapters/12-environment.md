@@ -33,22 +33,26 @@ Make the start script read its settings from the environment, and make tara-stat
 An **environment variable** is a name with a value, carried by a process. Some are set for you:
 
 ```text
-$ echo $HOME; echo $USER; echo $SHELL
+$ echo $HOME; echo $SHELL
 /home/learner
-learner
 /bin/bash
-$ printenv | sort | head -8
-COLUMNS=100
+$ printenv | sort | head -6
 DEBIAN_FRONTEND=noninteractive
 HOME=/home/learner
-HOSTNAME=e36f5c554a0e
+HOSTNAME=linux-on-call
 LANG=C.UTF-8
 LESSCLOSE=/usr/bin/lesspipe %s %s
 LESSOPEN=| /usr/bin/lesspipe %s
-LS_COLORS=
 ```
 
-`printenv` (or `env`) lists them all. By habit their names are in capitals.
+`printenv` (or `env`) lists them all. By habit their names are in capitals. `HOME` is your home folder, `HOSTNAME`
+the machine's name, `LANG` the language and character set, and the two `LESS...` ones are settings for the `less`
+program.
+
+One you will see in many tutorials is missing here: `USER`. On a normal server it holds your user name, set by the
+program that logs you in. This lab's terminal starts bash directly, without that program, so we tried `echo $USER`
+and it printed an empty line. `whoami` asks the system instead, and always works: `learner`. A useful lesson in
+itself: a script should not depend on a variable that might not be set (chapter 10's `set -u` would stop it).
 
 The important rule: a variable you set in the shell stays **in the shell**, until you **export** it. Exported variables
 are copied into every program the shell starts:
@@ -118,6 +122,12 @@ Starting Tara on port PORT in APP_ENV mode
 
 with the values of `PORT` (default `8080`) and `APP_ENV` (default `development`). Try `bash start.sh`,
 `PORT=9000 bash start.sh` and `APP_ENV=production bash start.sh`. Press **Check**.
+
+Your steps, in words: one `echo` in double quotes, with `${PORT:-8080}` and `${APP_ENV:-development}` in the right
+places. The check tries four combinations, including `APP_ENV` set without `PORT`.
+
+The usual slip: single quotes around the line. Then nothing is filled in, and the script prints the
+`${PORT:-8080}` text itself (chapter 10: single quotes take everything literally).
 :::
 
 :::step{type=concept title="PATH: where commands come from"}
@@ -192,6 +202,13 @@ In `/workspace/12-environment`:
 
 Then `source env.sh`, `cd /`, and `tara-status` should work from anywhere, and `ls` should still work too. Press
 **Check**.
+
+Your steps, in words: `chmod` adds `x` (chapter 7). In `env.sh`, one `export PATH=` line, in double quotes, with the
+full path `/workspace/12-environment/bin`, then a colon, then `$PATH`.
+
+The usual slips, tried against the check: a relative path, `export PATH="bin:$PATH"`, which works only while you
+stand in `12-environment` (after `cd /`, `tara-status` is not found again); and `export PATH="/workspace/12-environment/bin"`
+without `:$PATH`, after which even `ls` is not found. Check tells you which one happened.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
