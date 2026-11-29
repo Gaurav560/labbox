@@ -5643,6 +5643,24 @@ function PgPooler() {
   );
 }
 
+function PgPitr() {
+  return (
+    <SketchSteps
+      title="Recovery to a point in time"
+      intro="Press Play to follow Gridpay from the base backup to the second before the DELETE."
+      label="a base backup is a copy of the data files at one moment; the WAL archive holds every change after it; a new server starts from the base backup and replays archived WAL until the target time, stopping just before the DELETE's commit; the wallets are copied back to the damaged primary"
+      steps={[
+        { label: "1. The archive", says: "pg_receivewal streams every WAL record into wal/, as it is written. A replication slot makes the server keep WAL until it has." },
+        { label: "2. The base backup", says: "pg_basebackup copies the data files at one moment into base/: 79 MB in 0.17 s." },
+        { label: "3. 02:13, the DELETE", says: "DELETE FROM wallets runs and commits. The primary has no wallets; the WAL archive has the DELETE, and everything before it." },
+        { label: "4. A second server", says: "A copy of base/, with restore_command (where to find WAL) and recovery_target_time, starts on port 5433." },
+        { label: "5. Replay, then stop", says: "It replays the archived WAL and stops just before the DELETE's commit: recovery stopping before commit of transaction 477374." },
+        { label: "6. Copy back", says: "pg_dump --data-only --table=wallets from port 5433, into gridpay: 50,000 wallets, to the paisa." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5699,6 +5717,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "pg-deadlock": PgDeadlock,
   "pg-vacuum": PgVacuum,
   "pg-pooler": PgPooler,
+  "pg-pitr": PgPitr,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,

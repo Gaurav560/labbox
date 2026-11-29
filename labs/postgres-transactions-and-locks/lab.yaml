@@ -484,3 +484,28 @@ chapters:
         examples:
           - call: "pg_restore --list nightly.dump | grep 'TABLE DATA public recharges'"
             gives: "one line"
+  - id: pitr
+    title: The DELETE without a WHERE
+    file: chapters/17-pitr.md
+    minutes: 60
+    folder: 17-pitr
+    setup: [bash, /lab/setup/chapter.sh, "17"]
+    tasks:
+      - id: archive_on
+        title: "a WAL archive and a base backup"
+        hints:
+          - "pg_receivewal streams WAL into a folder; a replication slot makes the server keep WAL until it is received."
+          - "Create the slot once with --create-slot, then start pg_receivewal in the background so it keeps running."
+          - "Then pg_basebackup -D base, streaming the WAL it needs (-X stream), with an immediate checkpoint (-c fast)."
+        examples:
+          - call: "SELECT application_name, state FROM pg_stat_replication"
+            gives: "pg_receivewal | streaming"
+      - id: recover_point
+        title: "recover to the second before the DELETE"
+        hints:
+          - "After night.sql, close the current WAL segment so the DELETE is archived, and note the time of 'before bulk fix'."
+          - "A copy of base/ with restore_command, recovery_target_time and recovery.signal, started on port 5433, replays and stops."
+          - "Copy the recovered wallets back with pg_dump --data-only --table=wallets from port 5433 into gridpay."
+        examples:
+          - call: "psql -c 'SELECT count(*), sum(balance_paise) FROM wallets'"
+            gives: "50000 | the total the support log recorded"
