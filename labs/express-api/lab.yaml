@@ -281,3 +281,29 @@ chapters:
             gives: '400, path "status"'
           - call: "GET /hives?apiaryId=3&status=strong"
             gives: "TL-01"
+  - id: errors
+    title: Errors
+    file: chapters/09-errors.md
+    minutes: 50
+    folder: 09-errors
+    tasks:
+      - id: not_found
+        title: "a JSON 404 for unknown paths"
+        hints:
+          - "Unknown paths still get Express's HTML page."
+          - "A middleware with no path, after the routers, runs only for requests nobody answered."
+          - "Answer res.status(404).json(...) with a message built from req.method and req.path."
+        examples:
+          - call: "GET /queens"
+            gives: '404, {"error":"no route for GET /queens"}'
+      - id: error_handler
+        title: "one error handler, safe 500s"
+        hints:
+          - "Errors still end in Express's HTML page, with the stack."
+          - "An error handler has exactly four parameters, err first, and goes last in the file."
+          - "Broken JSON has err.type entity.parse.failed; keep a 4xx err.status; for everything else console.error(err) and send a fixed 500 message."
+        examples:
+          - call: "GET /apiaries/2/inspections"
+            gives: '500, {"error":"something went wrong on our side"}'
+          - call: "POST /hives with {name:MR}"
+            gives: '400, {"error":"the body is not valid JSON"}'

@@ -2,6 +2,7 @@
 
 ## 29 November: Express, a real API (new full course, Hivelog)
 
+- Chapter 9 (errors): an async route whose read fails (data.js gains inspections and loadInspections), Express's HTML error page captured in development and production, a JSON 404 and a four-parameter error handler (bad JSON 400, 413 kept, safe 500 with the stack logged); tried an error handler with three parameters (Express treats it as normal middleware, the error page comes back) and a 404 handler placed before the routers.
 - Chapter 8 (validation): zod 4.6.7 schemas for POST /hives and GET /hives, every message captured from the lab's Node, unknown keys dropped (tried), coercion for query texts; zod's history checked on npm (1.0 on 7 March 2020, 4.0 on 9 July 2025, 434,902,994 downloads last week); the check catches using req.body after validating.
 - Chapter 7 (routers): routes/ and middleware/ folders, express.Router, mount paths, a nested route GET /apiaries/:id/hives; the check mounts the learner's router at another path to prove it is reusable; the doubled-prefix slip tried (GET /hives/hives/3 answered).
 - Chapter 6 (middleware, Part 2 begins): the chain and next(), a request logger on the finish event, requireJson answering 415; tried logging before the response (it printed 200 0.0ms for a 404) and registering requireJson after the routes (the form POST reached the route); the check captures the app's log lines; new playing diagram ex-middleware.
