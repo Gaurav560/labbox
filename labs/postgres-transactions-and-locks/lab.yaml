@@ -509,3 +509,28 @@ chapters:
         examples:
           - call: "psql -c 'SELECT count(*), sum(balance_paise) FROM wallets'"
             gives: "50000 | the total the support log recorded"
+  - id: replication
+    title: A replica for the reports
+    file: chapters/18-replication.md
+    minutes: 60
+    folder: 18-replication
+    setup: [bash, /lab/setup/chapter.sh, "18", "1000000"]
+    tasks:
+      - id: replica_query
+        title: "a streaming replica on port 5433"
+        hints:
+          - "pg_basebackup -R writes standby.signal and the connection to the primary, so the copy starts as a replica."
+          - "Add a slot (-C -S reports_replica), stream the WAL (-X stream), then start it with pg_ctl on port 5433."
+          - "Free port 5433 first if chapter 17's recovered server still runs; read replica.log if it does not start."
+        examples:
+          - call: "PGHOST=127.0.0.1 PGPORT=5433 psql -c 'SELECT pg_is_in_recovery()'"
+            gives: "t"
+      - id: standby_feedback
+        title: "no more cancelled reports"
+        hints:
+          - "A long report on the replica is cancelled when the primary's VACUUM removes rows it still needs."
+          - "The replica can tell the primary which rows its queries need: a setting called hot_standby_feedback."
+          - "Set it on the replica with ALTER SYSTEM, then reload the replica's configuration."
+        examples:
+          - call: "SELECT slot_name, xmin FROM pg_replication_slots"
+            gives: "reports_replica | an xmin"
