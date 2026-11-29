@@ -104,6 +104,13 @@ Every line is counted, including the header line with the column names. One line
 :::step{type=task task=count_observations title="Your turn: count the observations"}
 How many observations did Tara record? Write **just the number** into `answer-observations.txt` in
 `/workspace/03-reading-files`. Careful with the header. Press **Check**.
+
+Your steps, in words: count the lines with `wc -l`, take one off for the header, and `echo` that number into the
+file (chapter 1's `echo ... >`).
+
+The usual slip, tried against the check: `wc -l observations.csv > answer-observations.txt`. It saves
+`1249 observations.csv`: the file's name is in it, and the header was counted. Check notices the 1249 and reminds
+you about the header.
 :::
 
 :::step{type=example title="Worked example: reading a log like an engineer"}
@@ -126,7 +133,8 @@ $ sed -n "500,502p" observations.csv
 ```
 
 1. Every log line starts with the date and time, then a **level**: `INFO` (all is well), `WARN` (worth a look),
-   `ERROR` (something failed). That shape is the same on almost every server.
+   `ERROR` (something failed). That shape is common to most servers' logs, though each program chooses its own
+   exact layout. (This log has 23 `ERROR` lines; chapter 4 counts them with one command.)
 2. `cat -n` numbers the lines. Handy when someone says "look at line 500".
 3. `sed -n "500,502p"` prints only lines 500 to 502. (`sed` can do much more; this one use is worth remembering.)
 
@@ -139,8 +147,14 @@ stops it. Engineers keep a `tail -f` open in one terminal during almost every in
 Anjali wants the end of the night on her desk. Save the **last 20 lines** of `app.log` into a new file called
 `recent.log`, in `/workspace/03-reading-files`.
 
-`wc -l recent.log` should say 20, and `head -1 recent.log` should be a line from about 5:40 in the morning. Press
-**Check**.
+`wc -l recent.log` should say 20, and `head -1 recent.log` should be a line from about 5:40 in the morning (ours:
+`2026-11-24 05:40:40 INFO  capture=20580 capture saved`). Press **Check**.
+
+Your steps, in words: `tail` with the option for 20 lines, and `>` to send the result into `recent.log` instead of
+the screen.
+
+The usual slip, tried against the check: running it a second time with `>>` instead of `>`. `>>` **adds** to the end
+of a file (chapter 4), so `recent.log` had 40 lines, and Check said so. `>` replaces the file's contents each time.
 :::
 
 :::step{type=concept title="Help when you need it: man pages"}
