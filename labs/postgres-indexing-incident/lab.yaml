@@ -6,6 +6,9 @@ description: Find and fix a slow query on a real Postgres with a million orders.
 language: sql
 track: databases
 tags: [postgres, sql, indexes]
+# Folded into "Postgres on call" (postgres-transactions-and-locks, chapter 5 keeps this lab's chapter and task ids):
+# left out of the lab list and catalog (owner, 29 November). Nothing is deleted; learners with progress still see it.
+listed: false
 level: intermediate
 estimated_minutes: 20
 story:

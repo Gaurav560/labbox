@@ -2,6 +2,7 @@
 
 ## 29 November: Postgres on call (new full course, Gridpay)
 
+- Course complete: 20 chapters, 40 tasks; validate --strict passes, test-lab green chapter by chapter (every starter fails, every solution passes). The slow-checkout lab is unlisted (`listed: false`), its chapter living on as chapter 5. test-lab keeps its temporary workspace under VOLUMES_DIR (on /tmp, a tmpfs here, chapter 9's data counted against the db service's memory and the server was killed); chapter 18's scripted solution stops chapter 17's recovered server first, as the README tells learners. No notes pages yet (owner).
 - Chapter 20, the capstone: a 2 a.m. incident with two causes found with the course's runbook, service restored without a restart, prevention by timeouts on the database and the recharge API's role, and a blameless incident report.
 - Chapter 19, who may see what: roles, pg_hba.conf and SCRAM, privileges, a read-only auditor with pg_read_all_data, and row-level security per circle office, with the deny-by-default trap that hid every consumer from the recharge API and the auditor; new diagram pg-access.
 - Chapter 18, a replica for the reports: streaming replication built for real, lag read and sampled, a conflict with recovery reproduced and fixed with hot_standby_feedback, slots and their xmin, promotion and failover tools; new diagram pg-replica. The lab image is now built on postgres:19, so physical copies match the server's C library.

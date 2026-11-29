@@ -7,6 +7,25 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **Postgres on call: done (29 November, night).** Lab `postgres-transactions-and-locks`, 20 chapters, 40 tasks,
+  Gridpay (a power company's prepaid electricity platform), Postgres 19. Chapter ids `01-slow-checkout`,
+  `01-all-or-nothing`, `02-checkout-frozen` and their task ids are kept (chapters 5, 10, 12); the slow-checkout lab is
+  folded in and unlisted (`listed: false`). How it works:
+  - `setup_scope: lab` (new, additive): every chapter's setup (`setup/chapter.sh NN [recharges]`) rebuilds the gridpay
+    database (reset.sql drops course databases, roles, slots and ALTER SYSTEM settings), so coming back to a chapter
+    runs its setup again. test-lab tests such labs chapter by chapter, with `solution/<folder>/apply.sh`.
+  - Background sessions for incidents: `setup/sessions.py` (NAME[@ROLE]:COUNT[:SQL]) and psql pipes, as root, with
+    pid files in /tmp/gridpay-bg (killed by the next setup).
+  - Checks (`tests/check.py`) run learner SQL files through psycopg read-only (psql meta-commands refused); chapters
+    15, 17, 18 reach the learner's machine at host `workspace` (PgBouncer :6432, recovered server and replica :5433).
+  - Image `labbox/postgres-transactions-and-locks:v2` is built on `postgres:19` (same Debian and glibc as the db
+    service, so base backups restore without a collation mismatch), with PgBouncer 1.26 and psycopg; v1 stays for the
+    live site. The service has pg_stat_statements preloaded and a log file read with pg_read_file (chapter 13);
+    chapters 17 and 18 add a `host replication all all scram-sha-256` line to pg_hba.conf through COPY TO PROGRAM.
+  - test-lab now keeps its temporary workspace under VOLUMES_DIR: /tmp is a tmpfs here, and its pages counted against
+    the db service's 1 GB limit (chapter 9's 4.27 million readings got the server killed).
+  - No notes pages (owner). Track groups pg-inside, pg-fast, pg-concurrency, pg-operations in tracks/databases.yaml.
+
 - **Express, a real API: done (29 November, evening).** 21 chapters, 42 tasks, Hivelog (Express 5.3, Node 22,
   Postgres 19, image `labbox/express-api:v2`; v1 stays for the live site until the next deploy). `validate --strict`
   passes, `test-lab express-api` green (every starter fails, every solution passes). Chapter 1 keeps the old ids

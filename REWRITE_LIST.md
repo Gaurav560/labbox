@@ -6,10 +6,11 @@ real code and data, still pictures with real numbers, new notes pages. The rules
 After each lab: stop, tell the owner, do the owner's small tasks, then the next lab. What was wrong and fixed in each
 chapter is in `CHANGELOG.md`.
 
-Status: **17 of 23 labs done** (348 of 359 chapters; FastAPI grew from 1 chapter to 21, Express from 1 to 21 on
-29 Nov, without notes pages: the owner asked for none yet). Go, Redis, Linux, Rust, SQL
-and Git (29 Nov) were rewritten without new notes images, at the owner's request: their 106 notes pages are still the
-old ones. Left: the seven short labs (12 chapters), which need a syllabus and the owner's decision first.
+Status: **19 of 23 labs done** (369 of 377 chapters; FastAPI grew from 1 chapter to 21, Express from 1 to 21 and
+Postgres on call from 2 to 20 on 29 Nov, the last two without notes pages: the owner asked for none yet; the slow
+checkout lab is folded into Postgres on call). Go, Redis, Linux, Rust, SQL and Git (29 Nov) were rewritten without new
+notes images, at the owner's request: their 106 notes pages are still the old ones. Left: four short labs (8
+chapters), which need a syllabus and the owner's decision first.
 
 | # | Lab | Title | Chapters | Status | Done on |
 |---|---|---|---|---|---|
@@ -31,11 +32,11 @@ old ones. Left: the seven short labs (12 chapters), which need a syllabus and th
 | 16 | python-collections | Python collections (short) | 2 | not started | |
 | 17 | java-collections | Java collections (short) | 2 | not started | |
 | 18 | javascript-inside-out | JavaScript inside out (short) | 2 | not started | |
-| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (20 of 20) | 29 Nov |
+| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | done (20 of 20) | 29 Nov |
 | 20 | rate-limiter | System design: a rate limiter (short) | 2 | not started | |
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
 | 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | done (21 of 21) | 29 Nov |
-| 23 | postgres-indexing-incident | Postgres: the slow checkout (short) | 1 | not started | |
+| 23 | postgres-indexing-incident | Postgres: the slow checkout (short) | 1 | folded into Postgres on call, chapter 5 (ids kept); card hidden (listed: false) | 29 Nov |
 
 The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs); the owner picks the next lab.
 
