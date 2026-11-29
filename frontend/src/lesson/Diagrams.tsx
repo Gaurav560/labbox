@@ -5481,6 +5481,24 @@ function PgWal() {
   );
 }
 
+function PgJoins() {
+  return (
+    <SketchSteps
+      title="Three ways to join"
+      intro="Press Play to join 7,142 commercial meters to their wallets, three ways, with the times we measured."
+      label="nested loop: for each meter, look up its wallet with the primary key index; hash join: build a hash table of the meters, then read every wallet once and probe it; merge join: sort both sides by meter id and walk them together"
+      steps={[
+        { label: "Nested loop", says: "For each of the 7,142 meters, look up its wallet through wallets_pkey: 7,142 small index lookups. 6.6 ms." },
+        { label: "Good for", says: "Few outer rows and an index on the inner side. Terrible when the inner side is a full scan, repeated." },
+        { label: "Hash join", says: "Put the 7,142 meters into a hash table in memory, then read the 50,000 wallets once and probe it. 6.0 ms." },
+        { label: "Good for", says: "Larger inputs with an equality condition, when the smaller side fits in work_mem." },
+        { label: "Merge join", says: "Read wallets in meter order (its index), sort the meters by id, then walk both lists together. 8.4 ms." },
+        { label: "Good for", says: "Inputs that are already sorted on the join key, or must be sorted anyway for ORDER BY." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5528,6 +5546,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "pg-connection": PgConnection,
   "pg-page": PgPage,
   "pg-wal": PgWal,
+  "pg-joins": PgJoins,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,

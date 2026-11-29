@@ -203,3 +203,28 @@ chapters:
         examples:
           - call: "psql -f daily.sql"
             gives: "5290 | 3029100"
+  - id: reading-plans
+    title: Reading plans
+    file: chapters/06-reading-plans.md
+    minutes: 55
+    folder: 06-reading-plans
+    setup: [bash, /lab/setup/chapter.sh, "06", "1000000"]
+    tasks:
+      - id: fix_estimate
+        title: "stats.sql: the planner learns feeders and substations"
+        hints:
+          - "outage.sql's plan expects 12 meters and finds 250: the planner multiplies the two conditions as if unrelated."
+          - "Extended statistics of the kind dependencies, on the two columns of meters, describe a column that determines another."
+          - "CREATE STATISTICS ... (dependencies) ON substation_id, feeder_id FROM meters, then ANALYZE meters to fill it."
+        examples:
+          - call: "psql -f outage.sql"
+            gives: "rows=249 ... actual rows=250"
+      - id: join_plan
+        title: "last_recharge.sql: read recharges once"
+        hints:
+          - "EXPLAIN ANALYZE shows a SubPlan with loops=250: the subquery reads all recharges for every meter."
+          - "Take max(r.created_at) into the main SELECT and join recharges to the meters, grouping by the other columns."
+          - "It must be a LEFT JOIN: one meter on the feeder has never been recharged and must stay on the list."
+        examples:
+          - call: "psql -f last_recharge.sql"
+            gives: "250 rows, GP00000160 with no last recharge"
