@@ -131,6 +131,19 @@ Exactly two values exist, in small letters. This is the habit that would have sa
 Answer the marketing team. In `03-sorting-and-shaping/q1.sql`, return the **three longest routes**: their `id` and
 `distance_km`, longest first. When two routes are equally long, the lower id comes first.
 
+Step by step:
+
+1. `SELECT id, distance_km FROM routes`.
+2. `ORDER BY distance_km DESC, id`: longest first, and the tie-breaker for equal distances.
+3. `LIMIT 3;`. You should see routes 15 and 16 (840 km) and then route 9 (710 km).
+
+The usual slips:
+
+- **No tie-breaker.** `ORDER BY distance_km DESC LIMIT 3` gave route 10 as the third row when we ran it, and Check
+  says `Row 3 ... is different` (`expected [[9, 710]]`, `actual [[10, 710]]`). Routes 9 and 10 are equally long, so
+  without `, id` the database picked one.
+- **Forgetting `DESC`** gives the three shortest routes (150, 150 and 230 km).
+
 Run it with `psql -f q1.sql`, then press **Check**.
 :::
 
@@ -162,7 +175,8 @@ safar=# SELECT 7 / 2 AS whole, 7 / 2.0 AS exact, round(7 / 2.0, 1) AS rounded;
 ```
 
 `7 / 2` is 3, not 3.5. Make one side a decimal (`2.0`) to keep the fraction, and `round(value, places)` to tidy
-it. (Fares divide cleanly here only because every fare is a whole number of rupees.)
+it. (Fares divide cleanly here only because every fare is a whole number of rupees: we counted, and no trip's
+`fare_paise` has leftover paise.)
 
 **CASE** turns values into labels, like an if-else inside a query. It checks each `WHEN` in order and uses the
 first that is true:
@@ -192,6 +206,16 @@ Route 5 is 450 km: not under 300, but under 600, so `medium`. Anything else fall
 Safar works with several bus operators, and each runs several buses. In `03-sorting-and-shaping/q2.sql`, list
 **every operator's name exactly once**, from A to Z.
 
+Step by step: `SELECT DISTINCT operator FROM buses ORDER BY operator;`. `DISTINCT` goes straight after `SELECT`, and
+`ORDER BY` with no direction sorts text from A to Z. You should see five names, from Deccan Rides to Sahyadri Travels
+(the `buses` table has 16 rows: each operator runs three or four buses).
+
+The usual slips:
+
+- **No `DISTINCT`:** 16 rows, every name three or four times, and Check says `returns 16 row(s); the answer has 5`.
+- **No `ORDER BY`.** `DISTINCT` removes repeats but does not sort: our run gave Sahyadri Travels, Godavari Coaches,
+  Konkan Lines, Kaveri Travels, Deccan Rides, and Check says `the right rows, in the wrong order`.
+
 Press **Check** when `psql -f q2.sql` shows a short, sorted list without repeats.
 :::
 
@@ -215,7 +239,8 @@ What does `SELECT 450 / 60` return in Postgres?
 - [x] 7
 - [ ] 8
 :::explain
-Whole number divided by whole number gives a whole number, rounded towards zero. `450 / 60.0` would give 7.5.
+Whole number divided by whole number gives a whole number, with the fraction cut off ("rounded towards zero":
+`-7 / 2` gives -3, not -4). `450 / 60.0` would give 7.5.
 :::
 :::
 
