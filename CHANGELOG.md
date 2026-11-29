@@ -1,5 +1,9 @@
 # Changelog
 
+## 29 November: Linux on call rewritten (easy, detailed, checked)
+
+- Chapter 1: the worked example was wrong. It ran cat tara/dishes/dish-3/status.txt from inside tara/dishes, which fails with 'No such file or directory' (tried); it now uses the right relative path, and the mistake is taught with its real message. Also: ls -l read column by column in a table; total 4 explained; 'ls is hashed' explained; why uname shows the host's kernel (a container) explained; the Linus photo's caption checked on Commons (Perth, 2003); steps in words for both tasks; the whole-sentence slip tried against the live check.
+
 ## 29 November: Redis in practice rewritten (easy, detailed, checked)
 
 - Chapter 17: the incident recreated from the chapter's own setup and every fact re-measured (KEYS session:* at 2,457 and 2,628 us, the two ZRANGEs at 5,727 and 9,128 us, analytics:raw at 17,546,528 bytes, a DEL of its copy at 12,460 us while UNLINK never reached the slow log, the SCAN walk at 30 calls of 142.5 us); slow-log ids and SCAN cursors explained as run-specific; steps in words; slips tried against the live check (a single r.scan call counts 1,000 of 30,000; DEL analytics:raw is caught by the slow log). The Redis lab is done: 17 of 17 chapters, validate --strict passes, test-lab green (every starter task fails, every solution task passes, on the real Redis stack). Notes pages are still the old ones (no new images tonight); chapter 8's page shows an outdated 124 bytes.
