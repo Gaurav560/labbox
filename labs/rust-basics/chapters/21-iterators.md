@@ -37,6 +37,10 @@ Items flow one at a time through every step; nothing happens until collect asks,
 :::step{type=task task=total_energy title="Your turn: total energy in one chain" file="21-iterators/src/lib.rs" line="16-21"}
 Finish `total_energy_mwh(readings)`: `readings.iter().map(|r| r.power_kw * 10.0 / 60.0).sum::<f64>() / 1_000.0`.
 
+Read the chain left to right: `.iter()` hands out each reading, `.map(...)` turns each one into its kWh for ten
+minutes, `.sum::<f64>()` adds them all up, and the last division turns kWh into MWh. The `::<f64>` is needed because
+`sum` can add into several types. An empty log sums to 0.0, which the check also tries.
+
 Press **Check**.
 :::
 
@@ -81,7 +85,11 @@ cd /workspace/21-iterators && cargo run --release
 cd /workspace/21-iterators && cargo run
 ```
 
-Press **Check**.
+Press **Check**. Its list has a reading at exactly 24.0 m/s with 1,999 kW (it counts) and one at 11.9 m/s (it does
+not): the ids must come out as `["T12", "T33"]`, in order.
+
+Delete the starter's `let _ = readings;` line; the chain is the function's last expression, with no semicolon.
+`collect()` knows to build a `Vec<&str>` from the function's return type.
 :::
 
 :::step{type=try title="Iterator against loop, release against debug"}
@@ -101,10 +109,13 @@ iterator: 595648.6 MWh, 12.99 ms a pass
 ```
 
 In the **release** build (optimised), the iterator and the loop take the same time, about 4 ms to total two million
-readings: about half a billion readings a second. The small difference is noise between runs; neither is faster.
+readings: about half a billion readings a second. The small difference is noise between runs; neither is faster. We
+ran it twice more tonight on this lab's image: 3.57 against 3.67 ms, then 4.03 against 3.97 ms. Once the iterator
+won, once the loop: that is what "the same" looks like when you measure. (Your numbers depend on the machine your lab
+runs on.)
 
-In the **debug** build (`cargo run` without `--release`), the iterator is slower than the loop (13.0 against 9.6 ms), and
-both are about three times slower than release. Debug builds keep every step as a real function call so a debugger
+In the **debug** build (`cargo run` without `--release`), the iterator is slower than the loop (13.0 against 9.6 ms;
+tonight 13.00 against 10.35), and both are about three times slower than release. Debug builds keep every step as a real function call so a debugger
 can stop in it. "Zero cost" is a promise about optimised code. Measure in release, always.
 :::
 
@@ -116,7 +127,8 @@ can stop in it. "Zero cost" is a promise about optimised code. Measure in releas
 - [x] Never: adapters are lazy, and nothing consumed the chain
 - [ ] Once
 :::explain
-The compiler even warns: "iterators are lazy and do nothing unless consumed".
+We tried it: nothing was printed, and the compiler warned `unused Map that must be used`, adding the note
+"iterators are lazy and do nothing unless consumed".
 :::
 :::
 
