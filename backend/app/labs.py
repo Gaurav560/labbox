@@ -248,6 +248,9 @@ class LabConfig(_Strict):
     # chapter's starter folder only once the learner reaches that chapter. auto = on when 3 or more chapters have their
     # own top-level folder in starter/; files outside the chapter folders (go.mod, README.md) always come at once.
     reveal: Literal["auto", "all", "chapters"] = "auto"
+    # false: the lab is left out of the lab list and the public catalog (owner, 29 November: a short lab folded into a
+    # bigger course). Nothing is deleted: its pages still open, and a learner who passed a task in it still sees it.
+    listed: bool = True
 
     # Set by the loader, not read from YAML.
     root: Path = Field(default=Path("."), exclude=True)

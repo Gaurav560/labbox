@@ -153,6 +153,8 @@ def list_labs(user: User = Depends(get_current_user), session: Session = Depends
     out = []
     for lab in all_labs():
         states = task_states(session, user.id, lab)
+        if not lab.listed and not any(states.values()):
+            continue  # an unlisted lab stays only for learners who already passed a task in it
         out.append(
             LabSummary(
                 **_info(lab),
@@ -433,7 +435,7 @@ def _parts(lab) -> list[str]:
 @public_router.get("/catalog", response_model=list[CatalogLab])
 def catalog() -> list[CatalogLab]:
     return [CatalogLab(**_info(lab), id=lab.id, title=lab.title, chapter_count=len(lab.chapters), parts=_parts(lab))
-            for lab in all_labs()]
+            for lab in all_labs() if lab.listed]
 
 
 # The AI courses' intro pages are public (owner, 27 November: the home page's AI rows open "the actual intro page

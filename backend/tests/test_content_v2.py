@@ -268,7 +268,8 @@ def test_public_catalog_needs_no_login_and_leaks_nothing(client: TestClient):
     r = client.get("/api/catalog")
     assert r.status_code == 200
     by_id = {lab["id"]: lab for lab in r.json()}
-    assert {"python-basics", "java-basics", "postgres-indexing-incident"} <= set(by_id)
+    assert {"python-basics", "java-basics", "sql-from-zero"} <= set(by_id)
+    assert not any(lab.id in by_id for lab in labs.all_labs() if not lab.listed)  # unlisted labs stay out
     assert set(by_id["python-basics"]) == {"id", "title", "subtitle", "track", "tags", "level", "estimated_minutes", "chapter_count", "cover_url", "cover_credit", "parts"}
     # The part names, in order, for the home page's course details (owner, 27 November); names only.
     fde = by_id.get("forward-deployed-engineer")
@@ -335,3 +336,17 @@ def test_cover_route(client: TestClient):
         assert client.get("/api/labs/python-basics/cover").status_code == 404
     finally:
         lab.cover = saved
+
+
+def test_an_unlisted_lab_stays_only_for_learners_with_progress(client: TestClient, monkeypatch):
+    # listed: false (owner, 29 November): left out of the list and the catalog, kept for anyone who passed a task.
+    from app.routers import lab_routes
+    lab = labs.get_lab("python-basics")
+    monkeypatch.setattr(lab, "listed", False)
+    h = auth(client)
+    assert "python-basics" not in {x["id"] for x in client.get("/api/labs", headers=h).json()}
+    assert "python-basics" not in {x["id"] for x in client.get("/api/catalog").json()}
+    assert client.get("/api/labs/python-basics", headers=h).status_code == 200  # its pages still open
+    real = lab_routes.task_states
+    monkeypatch.setattr(lab_routes, "task_states", lambda s, u, l: {"first": True} if l.id == "python-basics" else real(s, u, l))
+    assert "python-basics" in {x["id"] for x in client.get("/api/labs", headers=h).json()}
