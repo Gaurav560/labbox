@@ -144,6 +144,7 @@ Step by step:
 The usual slip: **one join, used for both ends.** `c.name AS from_city, c.name AS to_city` with a single
 `JOIN cities c ON c.id = r.from_city_id` gives `Pune, Pune` for route 1, and Check shows the expected
 `[1, "Pune", "Mumbai"]` beside it. A second end needs a second join.
+:::
 
 
 :::step{type=concept title="LEFT JOIN: keep the rows that have no match"}
