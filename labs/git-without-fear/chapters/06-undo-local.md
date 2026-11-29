@@ -160,14 +160,51 @@ Fix the last commit so that it **never contained `secrets.env`**, but still has 
 3. Replace the last commit with `git commit --amend` (keeping its message is fine).
 
 Then `git show --stat HEAD` should list `README.md` and `.gitignore`, and `ls` should still show `secrets.env` on
-disk. Press **Check**.
+disk.
+
+Step by step:
+
+1. `git rm --cached secrets.env`: `--cached` means "from the staging area only", so the file stays on disk.
+2. `echo secrets.env > .gitignore`, then `git add .gitignore`.
+3. `git commit --amend --no-edit`. Git answers with a new hash and the old message:
+
+```text
+[main f751e61] Add the maps settings
+ Author: Asha <asha@trails.example>
+ Date: Fri Nov 13 10:00:00 2026 +0530
+ 2 files changed, 3 insertions(+)
+ create mode 100644 .gitignore
+```
+
+(`Author` and `Date` are shown because the commit keeps Asha as its author while you, Learner, made the new
+version.) `git log --oneline` now shows `f751e61` where `d21492f` was.
+
+The usual slips:
+
+- **`git rm secrets.env`** without `--cached` deletes the file from your disk too, and Check says
+  `secrets.env is gone from your folder`.
+- **A new commit "Remove secrets"** instead of `--amend`: Check lists both commits and says the old one still holds
+  the file. Press Reset lab and amend instead.
+- **Forgetting `git add .gitignore`** before amending: the file is only in your folder, and Check asks for a
+  committed `.gitignore`. Add it and amend again.
+
+Press **Check**.
 :::
 
 :::step{type=task task=discard_changes title="Your turn: throw away the accident, keep the good edit"}
 `trails.md` was half deleted by accident. Put it back exactly as it is in the last commit, **without** touching
 `notes.md`, whose edit is good.
 
-Restore that one file by name. Afterwards `git status --short` should show only ` M notes.md`. Press **Check**.
+Restore that one file by name. Afterwards `git status --short` should show only ` M notes.md`.
+
+Step by step: `git diff trails.md` (seven lines lost), then `git restore trails.md`, then `git status --short`.
+
+The usual slip, and the one this chapter warns about: **`git restore .`** (the dot is "everything here"). It brings
+back `trails.md`, and it also throws away the good line in `notes.md`, for good. Check says `Your good edit to
+notes.md was thrown away too`. That edit was never committed, so not even Git can return it; Reset lab gives you
+the chapter again.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
