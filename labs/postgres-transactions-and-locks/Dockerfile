@@ -1,23 +1,23 @@
-# labbox/postgres-transactions-and-locks:v2 for "Postgres on call" (Gridpay). Python 3.12 from labbox/python:v1.
-FROM labbox/python:v1
+# labbox/postgres-transactions-and-locks:v2 for "Postgres on call" (Gridpay).
+# Built on the official postgres:19 image, the same Debian and C library as the db service: a base backup restored
+# here (chapters 17 and 18) sorts text exactly as the server does, so no collation version mismatch.
+FROM postgres:19
 USER root
-# Postgres 19 from the PostgreSQL project's own apt repository, to match the db service: psql and pg_dump, and the
-# server programs too (initdb, pg_ctl, pg_basebackup, pg_receivewal), because chapters 16 to 18 restore a backup,
-# recover to a point in time and run a replica inside the workspace, with the en_US.UTF-8 locale the db service's
-# databases use. PgBouncer for chapter 15.
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
-    && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /usr/share/keyrings/pgdg.gpg \
-    && echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" \
-       > /etc/apt/sources.list.d/pgdg.list \
-    && apt-get update \
-    && mkdir -p /etc/postgresql-common/createcluster.d \
-    && echo "create_main_cluster = false" > /etc/postgresql-common/createcluster.d/no-main.conf \
-    && apt-get install -y --no-install-recommends postgresql-19 postgresql-client-19 pgbouncer locales \
-    && locale-gen en_US.UTF-8 \
+ENV DEBIAN_FRONTEND=noninteractive
+# What labbox/base gives every lab machine: a few tools, the learner (uid 1000) and the lab helper.
+# Then psql, pg_dump, pgbench and the server programs (already in this image), PgBouncer for chapter 15, and Python
+# with psycopg for the chapters' scripts and the checks.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      bash ca-certificates curl git less nano procps vim-tiny pgbouncer python3 python3-pip \
     && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir --break-system-packages "psycopg[binary]==3.2.3"
-ENV PATH=/usr/lib/postgresql/19/bin:$PATH
+    && pip install --no-cache-dir --break-system-packages "psycopg[binary]==3.2.3" \
+    && useradd -m -u 1000 -s /bin/bash learner
+COPY --from=labbox/base:v1 /usr/local/bin/lab /usr/local/bin/lab
+ENV PATH=/usr/lib/postgresql/19/bin:$PATH PS1="\[\e[32m\]learner\[\e[0m\]:\[\e[34m\]\w\[\e[0m\]$ "
 # Chapter setup scripts: run as root by LabBox, unreadable for the learner (they would spoil the incidents).
 COPY setup/ /lab/setup/
 RUN chmod -R go-rwx /lab
+ENTRYPOINT []
 USER 1000
+WORKDIR /workspace
+CMD ["sleep", "infinity"]

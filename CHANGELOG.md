@@ -2,6 +2,7 @@
 
 ## 29 November: Postgres on call (new full course, Gridpay)
 
+- Chapter 18, a replica for the reports: streaming replication built for real, lag read and sampled, a conflict with recovery reproduced and fixed with hot_standby_feedback, slots and their xmin, promotion and failover tools; new diagram pg-replica. The lab image is now built on postgres:19, so physical copies match the server's C library.
 - Chapter 17, the DELETE without a WHERE: point-in-time recovery done for real, a WAL archive with pg_receivewal and a slot, a base backup, a copy recovered to the second before the DELETE and the wallets copied back, timelines, and a collation warning explained; new diagram pg-pitr; the lab image gains the en_US.UTF-8 locale.
 - Chapter 16, backups you have tested (Part 4 begins): logical and physical backups, pg_dump formats, a dump restored and proved with counts and sums, last night's backup tested and found to have skipped the recharges for a year, roles and pg_dumpall, and GitLab's 2017 night.
 - Chapter 15, too many connections (Part 3 ends): what a connection costs, measured, the slots reserved for superusers, a connection limit on the report tool's role, and PgBouncer in transaction mode serving 200 clients over 10 server connections; new diagram pg-pooler.

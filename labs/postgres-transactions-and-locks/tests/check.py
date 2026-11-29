@@ -1109,6 +1109,53 @@ PASS["recover_point"] = "Recovered to the second before the DELETE, and every wa
 chapter("pitr", archive_on=archive_on, recover_point=recover_point)
 
 
+# ---------- chapter 18: a replica for the reports ----------
+
+def _replica():
+    try:
+        return psycopg.connect(host="workspace", port=5433, user="postgres", password="labpass", dbname="gridpay",
+                               connect_timeout=5, application_name="labbox-check", autocommit=True)
+    except psycopg.OperationalError as e:
+        fail("Nothing answers on your machine's port 5433. Start the replica: pg_ctl -D replica -o \"-p 5433 -c "
+             "unix_socket_directories=/tmp\" -l replica.log -w start, and read replica.log.",
+             "a replica on port 5433", str(e).strip().splitlines()[0][:120])
+
+
+def replica_query():
+    import time as _t
+    with _replica() as r:
+        if not r.execute("SELECT pg_is_in_recovery()").fetchone()[0]:
+            fail("The server on port 5433 is not a replica: it is not in recovery. Build it with pg_basebackup -R "
+                 "(which writes standby.signal and primary_conninfo).", "pg_is_in_recovery() = true", "false")
+        if not rows("SELECT 1 FROM pg_stat_replication WHERE state = 'streaming' AND application_name <> 'pg_receivewal'"):
+            fail("The replica is not streaming from the primary (pg_stat_replication shows no walreceiver). Read replica.log.")
+        with connect() as c:
+            c.execute("SELECT txid_current()")  # a small committed transaction, so there is new WAL to replay
+            target = str(c.execute("SELECT pg_current_wal_flush_lsn()").fetchone()[0])
+        for _ in range(50):
+            if r.execute("SELECT pg_wal_lsn_diff(pg_last_wal_replay_lsn(), %s::pg_lsn) >= 0", (target,)).fetchone()[0]:
+                return
+            _t.sleep(0.2)
+    fail("The replica did not replay the primary's latest WAL within 10 seconds.", "caught up", "behind")
+
+
+def standby_feedback():
+    with _replica() as r:
+        value = r.execute("SHOW hot_standby_feedback").fetchone()[0]
+        pending = r.execute("SELECT count(*) FROM pg_file_settings WHERE name = 'hot_standby_feedback' AND setting = 'on'").fetchone()[0]
+    if value != "on":
+        hint = " It is in postgresql.auto.conf: reload the replica (SELECT pg_reload_conf();)." if pending else ""
+        fail("hot_standby_feedback is still off on the replica." + hint, "on", value)
+    if not rows("SELECT 1 FROM pg_replication_slots WHERE slot_name = 'reports_replica' AND xmin IS NOT NULL"):
+        fail("The replica's feedback has not reached the primary yet (the slot reports_replica has no xmin). Wait a few "
+             "seconds and press Check again.")
+
+
+PASS["replica_query"] = "A streaming replica on your machine: read-only, and caught up with the primary."
+PASS["standby_feedback"] = "The replica tells the primary which rows its queries still need: long reports are no longer cancelled."
+chapter("replication", replica_query=replica_query, standby_feedback=standby_feedback)
+
+
 # ---------- run ----------
 
 def main():

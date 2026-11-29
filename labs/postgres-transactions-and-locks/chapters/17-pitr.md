@@ -144,18 +144,20 @@ $ PGHOST=127.0.0.1 PGPORT=5433 psql -c "SELECT count(*), sum(balance_paise) FROM
  50000 | 3747567905
 ```
 
-The same 3,747,567,905 paise the support tool logged before its fix. Connecting also printed a warning worth
-understanding:
+The same 3,747,567,905 paise the support tool logged before its fix.
+
+When we first built this lab, its machine ran a different operating system from the database server, and connecting
+to the recovered copy printed a warning worth knowing:
 
 ```text
 WARNING:  database "gridpay" has a collation version mismatch
 DETAIL:  The database was created using collation version 2.41, but the operating system provides version 2.39.
 ```
 
-A physical backup carries the server's files, and text indexes are sorted by the operating system's C library. Your
-machine's library is older than the database server's, so text sorting might differ: indexes on text columns could be
-subtly wrong. For tonight's job (reading wallets by their integer keys, once) that is acceptable. For a server that
-will **stay** in production, restore on the same operating system version, or rebuild the text indexes.
+A physical backup carries the server's files, and text indexes are sorted by the operating system's C library. A
+different library version may sort some text differently, so indexes on text columns could be subtly wrong. Your lab
+machine now uses the same system as the server, so you will not see it; on real servers, restore physical backups on
+the same operating system version, or rebuild the text indexes.
 :::
 
 :::step{type=predict title="Guess first"}

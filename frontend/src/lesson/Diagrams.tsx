@@ -5661,6 +5661,24 @@ function PgPitr() {
   );
 }
 
+function PgReplica() {
+  return (
+    <SketchSteps
+      title="A streaming replica"
+      intro="Press Play to follow a recharge from the primary to the reports' replica."
+      label="the primary writes the recharge to its WAL; a walsender process streams the WAL to the replica's walreceiver; the replica writes, flushes and replays it; read-only queries on the replica see the recharge a few milliseconds later; the slot keeps WAL the replica has not received"
+      steps={[
+        { label: "1. A recharge", says: "The primary commits it: WAL records, flushed to disk (chapter 3)." },
+        { label: "2. walsender", says: "A process on the primary streams new WAL to each replica as it is written, over a replication connection." },
+        { label: "3. walreceiver", says: "On the replica, it writes the WAL to disk and reports back how far it has written, flushed and replayed." },
+        { label: "4. Replay", says: "The replica's startup process replays the WAL, exactly as crash recovery does, forever." },
+        { label: "5. Read-only queries", says: "Reports run on the replica, in hot standby: they see the recharge milliseconds later, and may not write." },
+        { label: "6. The slot", says: "reports_replica makes the primary keep WAL until the replica has it, and carries the replica's xmin back." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5718,6 +5736,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "pg-vacuum": PgVacuum,
   "pg-pooler": PgPooler,
   "pg-pitr": PgPitr,
+  "pg-replica": PgReplica,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,
