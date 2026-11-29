@@ -457,6 +457,15 @@ changeable in Admin, Jarvis. Pro is set by hand in Admin, Learners, until paymen
   battles in real time; open-source models on LabBox's own servers with an API key for learners' projects.
 - **Next:** the owner says when each one is built; plan it then. Remove its card when it ships.
 
+### 2h. AWS trial server (owner, 29 November: "deploy first to aws ... on and off ... for a week")
+
+- **Done:** one t3.medium in Mumbai in its own VPC, `https://labbox-aws.gauravships.systems` (separate from the
+  laptop's live site, owner's choice), Ukiyo head 4e75b6c8 live, invite only. Everything in `deploy/aws/README.md`;
+  on and off with `deploy/aws/server start | stop`.
+- **The account is Telusko's production account:** use nothing that existed before; ask before creating anything.
+- **Left:** the owner's keys copied in (Google, GitHub, OpenAI); later, the main address and the laptop's data moved
+  to AWS once credits are sorted; gVisor and the memory savings before sign-ups open.
+
 ### 3. More labs in the other tracks (after the AI track)
 
 **Left over from the batch 2 proposal:** FastAPI CRUD with Postgres, SQL traps.
