@@ -59,6 +59,18 @@ cancelled? (No: the transaction never committed, so its change was rolled back.)
 Here is a move that fails halfway, run as one psql script. The second statement uses a booking id that already
 exists:
 
+```sql
+BEGIN;
+UPDATE bookings SET status = 'cancelled' WHERE id = 940;
+INSERT INTO bookings (id, trip_id, passenger_id, seat_no, status, booked_at, amount_paise)
+VALUES (1, 74, 5, 2, 'confirmed', now(), 33000);
+SELECT status FROM bookings WHERE id = 940;
+ROLLBACK;
+SELECT status FROM bookings WHERE id = 940;
+```
+
+What psql printed:
+
 ```text
 BEGIN
 UPDATE 1
@@ -139,6 +151,26 @@ Passenger 398 holds **booking 936** (trip 42, seat 1). Move them to **trip 74**,
 
 Wrap both in `BEGIN;` and `COMMIT;`. Run it with `psql -f move_booking.sql`, then press **Check**. If it fails
 halfway, look: nothing changed. Fix the script and run it again.
+
+Step by step:
+
+1. `BEGIN;`
+2. `UPDATE bookings SET status = 'cancelled' WHERE id = 936;` (psql: `UPDATE 1`).
+3. `INSERT INTO bookings (id, trip_id, passenger_id, seat_no, status, booked_at, amount_paise)`, then on the next line
+   `SELECT 12006, 74, 398, 1, 'confirmed', now(), fare_paise FROM trips WHERE id = 74;`. An `INSERT ... SELECT`
+   stores whatever the `SELECT` returns: here one row, with trip 74's fare (113600 paise) as the amount.
+4. `COMMIT;`. psql prints `BEGIN`, `UPDATE 1`, `INSERT 0 1`, `COMMIT`.
+
+Trip 74 is trip 42's route (route 10) on 5 November instead of 3 November, at the same time, 22:45.
+
+The usual slips:
+
+- **Running the file a second time.** Booking 12006 now exists, so the `INSERT` fails, and the `COMMIT` at the end
+  answers `ROLLBACK`: Postgres will not commit a failed transaction, so the second run changed nothing. Exactly the
+  protection this chapter is about.
+- **Typing the amount** (say 33000, trip 1's fare): Check says `The new booking's amount should be trip 74's fare`.
+- **No `BEGIN` and `COMMIT`.** The end state is the same, so Check cannot see it, but the two changes are no longer
+  one unit. Keep them.
 :::
 
 :::step{type=concept title="Many rows, one decision"}
@@ -162,7 +194,16 @@ Two habits make transactions safe in daily work:
 In `11-transactions/refund_trip.sql`, cancel **every confirmed booking on trip 100**, in a transaction. Keep the rows
 (status `'cancelled'`), and change nothing on any other trip.
 
-Before you `COMMIT`, count the rows you are about to change. Press **Check**.
+Before you `COMMIT`, count the rows you are about to change.
+
+Step by step: `SELECT COUNT(*) FROM bookings WHERE trip_id = 100 AND status = 'confirmed';` gives 38 (of the trip's
+45 bookings, 7 were already cancelled). Then `BEGIN;`, `UPDATE bookings SET status = 'cancelled' WHERE trip_id = 100
+AND status = 'confirmed';` (psql: `UPDATE 38`, the number you counted), and `COMMIT;`.
+
+The usual slip: **`DELETE` instead of `UPDATE`.** The refunds need the rows, and Check says `Trip 100's bookings were
+deleted. Cancel them instead`. Reset lab brings them back.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
