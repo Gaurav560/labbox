@@ -102,6 +102,17 @@ In `/workspace/15-capstone/app`, find and fix every problem, until:
 
 Do not change `server.py`: fix the server, not the code. The check copies your `app` folder and runs `./start.sh`
 itself, so the fixes must be in the files, not only in your terminal. Press **Check**.
+
+There is no recipe here, only the method, in words: run `./start.sh`; read the **first** line of whatever it says; fix
+that one thing with a tool from the chapters named in the story; run `./start.sh` again; and after every run, check
+for real with `curl` and the app's log, not with what `start.sh` printed.
+
+One thing we saw on our own run is worth knowing before you start: at one point `start.sh` printed an error **and**
+then `Tara app started (PID 322) on port 8090`, and ended with exit code 0. A script that prints "started" whatever
+happened is exactly why rule 4 exists.
+
+If you start the app several times while you work, an old copy may still hold the port: `ss -ltnp` shows it, and
+`pkill -f "python3 server.py"` stops every copy before you try again.
 :::
 
 :::step{type=concept title="Never again: a watchdog"}
@@ -137,6 +148,17 @@ Finish `watchdog.sh` in `/workspace/15-capstone`:
 It must work when started from any folder. Try it: stop the app (`pkill -f "python3 server.py"`), run
 `cd / && bash /workspace/15-capstone/watchdog.sh`, check that the app answers, and run it again: the log should still
 have one line. Press **Check**.
+
+Your steps, in words: first `cd` to the full path of this folder; then an `if` on `curl -sf --max-time 3 -o /dev/null`
+with the health address (`-f` makes an error status fail, chapter 13), which simply `exit 0`s when the app is fine;
+after that, run `./app/start.sh` (its message sent to `/dev/null`) and `>>` one line with the date into the log.
+
+The usual slips, each one tried against the check:
+
+- No `cd` at the top: run from another folder, as cron does, the script could not find `app/start.sh` and tried to
+  write `watchdog.log` in the wrong place, and Check said it did not bring the app back.
+- Writing the log line outside the "it is down" branch: on a healthy app the log still grew, and Check counted a
+  second line.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
