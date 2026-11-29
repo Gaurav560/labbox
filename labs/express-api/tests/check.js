@@ -688,6 +688,61 @@ chapter("static-files", "14-static-files", {
   },
 });
 
+// ---------- chapter 15: who is calling? ----------
+function tokenFor(claims, secret = process.env.HIVELOG_SECRET || "dev-only-secret-change-me") {
+  const crypto = require("node:crypto");
+  const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
+  return `${payload}.${crypto.createHmac("sha256", secret).update(payload).digest("base64url")}`;
+}
+const later = () => Math.floor(Date.now() / 1000) + 3600;
+
+PASS.login_token = "POST /login checks the password against its scrypt hash and hands out a signed token; a wrong email and a wrong password get the same answer.";
+PASS.require_role = "401 when we do not know who you are, 403 when we do and you may not: anyone reads, keepers add, only admins delete.";
+chapter("auth", "15-auth", {
+  async login_token(f) {
+    await freshDb();
+    const app = loadApp(f);
+    const wrong = await call(app, "POST", "/login", { email: "ravi@hivelog.example", password: "wrong" });
+    if (wrong.status === 404) fail("There is no POST route on the login router yet.", 401, 404);
+    expectStatus(wrong, 401, "POST /login with a wrong password");
+    const nobody = await call(app, "POST", "/login", { email: "nobody@hivelog.example", password: "wrong" });
+    expectStatus(nobody, 401, "POST /login with an email nobody has");
+    if (wrong.body?.error !== nobody.body?.error) fail("A wrong email and a wrong password must get the same answer, or attackers can find out which emails exist.", wrong.body?.error, nobody.body?.error);
+    const ok = await call(app, "POST", "/login", { email: "Ravi@hivelog.example", password: "waggle-dance-7" });
+    expectStatus(ok, 200, "POST /login for Ravi with his password (email with a capital R)");
+    const { verify } = loadApp(f, "auth/tokens.js", false);
+    const claims = verify(ok.body?.token);
+    if (!claims || claims.sub !== 2 || claims.role !== "keeper") fail('The token should be sign({ sub: keeper.id, role: keeper.role }): Ravi is keeper 2.', '{"sub":2,"role":"keeper",...}', JSON.stringify(claims));
+    const bad = await call(app, "POST", "/login", { email: 42 });
+    expectStatus(bad, 400, "POST /login with no password");
+  },
+  async require_role(f) {
+    await freshDb();
+    const app = loadApp(f);
+    const hive = { name: "MR-04", apiaryId: 1 };
+    const anon = await call(app, "POST", "/hives", hive);
+    if (anon.status === 201) fail("POST /hives worked without signing in. requireAuth must answer 401 when there is no valid token.", 401, 201);
+    expectStatus(anon, 401, "POST /hives with no token");
+    if (anon.headers["www-authenticate"] !== "Bearer") fail("A 401 should say how to sign in: the header WWW-Authenticate: Bearer.", "Bearer", anon.headers["www-authenticate"] ?? "missing");
+    const keeper = { Authorization: `Bearer ${tokenFor({ sub: 2, role: "keeper", exp: later() })}` };
+    const admin = { Authorization: `Bearer ${tokenFor({ sub: 1, role: "admin", exp: later() })}` };
+    const made = await call(app, "POST", "/hives", hive, keeper);
+    expectStatus(made, 201, "POST /hives as Ravi, a keeper");
+    const forged = { Authorization: `Bearer ${tokenFor({ sub: 2, role: "admin", exp: later() }, "not-the-secret")}` };
+    const f1 = await call(app, "DELETE", `/hives/${made.body?.id}`, undefined, forged);
+    expectStatus(f1, 401, "DELETE with a token signed with the wrong secret");
+    const expired = { Authorization: `Bearer ${tokenFor({ sub: 1, role: "admin", exp: 1000 })}` };
+    const e1 = await call(app, "DELETE", `/hives/${made.body?.id}`, undefined, expired);
+    expectStatus(e1, 401, "DELETE with an admin token that expired long ago");
+    const asKeeper = await call(app, "DELETE", `/hives/${made.body?.id}`, undefined, keeper);
+    expectStatus(asKeeper, 403, "DELETE /hives/:id as a keeper (only admins may delete)");
+    const asAdmin = await call(app, "DELETE", `/hives/${made.body?.id}`, undefined, admin);
+    expectStatus(asAdmin, 204, "DELETE /hives/:id as Asha, an admin");
+    const open = await call(app, "GET", "/hives/3");
+    expectStatus(open, 200, "GET /hives/3 without a token (reading stays open)");
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);

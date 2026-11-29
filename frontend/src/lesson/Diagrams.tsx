@@ -5373,6 +5373,24 @@ function ExPgPool() {
   );
 }
 
+function ExToken() {
+  return (
+    <SketchSteps
+      title="Sign in once, show the token every time"
+      intro="Press Play to follow Ravi from POST /login to a protected route."
+      label="Ravi sends his email and password once; Hivelog checks the password against its scrypt hash and signs a token with its secret; Ravi sends the token in the Authorization header with every request; requireAuth checks the signature and the expiry; requireRole checks the role"
+      steps={[
+        { label: "1. POST /login", says: "Ravi's app sends his email and password, once." },
+        { label: "2. Check the hash", says: "Hivelog hashes the password with the stored salt and compares. The password itself is never stored." },
+        { label: "3. Sign a token", says: "The claims {sub: 2, role: keeper, exp} are signed with Hivelog's secret: payload.signature." },
+        { label: "4. Bearer token", says: "Every later request carries Authorization: Bearer <token>. No password travels again." },
+        { label: "5. requireAuth", says: "The signature is checked with the secret and the expiry with the clock: a forged or old token gets 401." },
+        { label: "6. requireRole", says: "Ravi is a keeper: he may add a hive (201), but DELETE needs an admin (403)." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5414,6 +5432,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "rs-cli": RsCli,
   "ex-middleware": ExMiddleware,
   "ex-pg-pool": ExPgPool,
+  "ex-token": ExToken,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,
