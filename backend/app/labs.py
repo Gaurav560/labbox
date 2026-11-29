@@ -251,6 +251,10 @@ class LabConfig(_Strict):
     # false: the lab is left out of the lab list and the public catalog (owner, 29 November: a short lab folded into a
     # bigger course). Nothing is deleted: its pages still open, and a learner who passed a task in it still sees it.
     listed: bool = True
+    # chapter: each chapter's setup runs once, the first time it is opened (most labs). lab: the chapters share one
+    # system that each setup rebuilds for its own incident (Postgres on call, 29 November), so opening a chapter whose
+    # setup is not the one in place runs it again.
+    setup_scope: Literal["chapter", "lab"] = "chapter"
 
     # Set by the loader, not read from YAML.
     root: Path = Field(default=Path("."), exclude=True)
