@@ -21,7 +21,7 @@ Status: **10 of 23 labs done** (221 of 339 chapters; FastAPI grew from 1 chapter
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
-| 12 | redis-in-practice | Redis in practice | 17 | in progress (9 of 17) | 29 Nov |
+| 12 | redis-in-practice | Redis in practice | 17 | in progress (10 of 17) | 29 Nov |
 | 13 | linux-on-call | Linux on call | 15 | not started | |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
 | 15 | git-without-fear | Git without fear | 14 | not started | |
@@ -41,6 +41,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Redis ch 10 done: race re-run ('fails the same way every time' corrected: 18 and 20 got through on two runs); EVAL 150/50/-1 re-run; solution race 5/15/0 three times. Honest notes: Check cannot catch EXPIRE-on-every-INCR, nor a racy redeem with only the sleep removed (both tried, both passed); the lesson now says so.
 - 29 Nov: Redis ch 9 done: the stampede re-run both ways (30 calls in 1.9 s; 1 call in 1.8 s); counters 29 hits, 7 misses confirmed; jitter TTLs re-run; slips tried against the live check (GET-then-SET lock gave 2 calls once, explained as a race; random.uniform makes redis-py refuse the float ex); check message plural fixed.
 - 29 Nov: Redis ch 8 FINDINGS: keyspace misses re-run gave 3, not 2 (explained exactly: /savings read two missing counters); memory per cached price measured at 92 bytes, not 124 (100,000 prices: 1,232,528 to 10,435,256 bytes); '124 MB' story figure corrected to about 90 MB. The notes image still says 124: caption corrected, page NEEDS A REDRAW. Savings outputs and the on-time example re-run; slips (swapped counters, 0/0).
 - 29 Nov: Redis ch 7 done: every timing re-run (1.5 s starter; 1.526 s then 0.7 ms solution; caviar 1.5 s); catalogue:calls made exact (a running counter, 3 to 4); redis-py ex= explained; slips tried against the live check (no ex: TTL -1 fails; writing the new price passes but drops the TTL, shown).
