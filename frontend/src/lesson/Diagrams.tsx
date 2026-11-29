@@ -5679,6 +5679,24 @@ function PgReplica() {
   );
 }
 
+function PgAccess() {
+  return (
+    <SketchSteps
+      title="Four gates between a user and a row"
+      intro="Press Play to follow the Satara office's query from its laptop to the rows it may see."
+      label="pg_hba.conf decides whether this address may connect as this role to this database and how it must prove who it is; the password is checked with SCRAM; privileges decide which tables the role may read or change; row-level security policies decide which rows of a table it sees"
+      steps={[
+        { label: "1. pg_hba.conf", says: "May circle_satara connect to gridpay from this address, and how must it prove itself? Here: from anywhere, with scram-sha-256." },
+        { label: "2. The password", says: "SCRAM proves the password without sending it; the server stores only a salted verifier." },
+        { label: "3. Privileges", says: "circle_staff may SELECT consumers, meters and wallets, nothing else: an UPDATE fails with permission denied." },
+        { label: "4. Row-level security", says: "On consumers, the policy own_circle adds a hidden WHERE: circle_id = the circle of current_user." },
+        { label: "5. The answer", says: "circle_satara sees 7,414 consumers, all in Satara. circle_kolhapur sees 7,599, all in Kolhapur." },
+        { label: "6. No policy, no rows", says: "With row-level security on, a role that no policy mentions sees nothing at all, until it gets a policy too." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5737,6 +5755,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "pg-pooler": PgPooler,
   "pg-pitr": PgPitr,
   "pg-replica": PgReplica,
+  "pg-access": PgAccess,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,

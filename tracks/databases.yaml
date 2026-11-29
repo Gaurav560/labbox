@@ -68,7 +68,7 @@ nodes:
   - id: pg-operations
     title: "Postgres on call: keeping it alive"
     requires: [pg-concurrency]
-    chapters: [postgres-transactions-and-locks/backups, postgres-transactions-and-locks/pitr, postgres-transactions-and-locks/replication]
+    chapters: [postgres-transactions-and-locks/backups, postgres-transactions-and-locks/pitr, postgres-transactions-and-locks/replication, postgres-transactions-and-locks/security]
   - id: mongodb
     title: MongoDB
     requires: [sql-select]

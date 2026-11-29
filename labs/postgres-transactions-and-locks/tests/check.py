@@ -1156,6 +1156,79 @@ PASS["standby_feedback"] = "The replica tells the primary which rows its queries
 chapter("replication", replica_query=replica_query, standby_feedback=standby_feedback)
 
 
+# ---------- chapter 19: who may see what ----------
+
+def _as_role(role, sql):
+    """Runs sql as role (SET LOCAL ROLE) in a rolled-back transaction: returns rows, or the error's first line."""
+    def run(c):
+        try:
+            with c.transaction():
+                c.execute(f'SET LOCAL ROLE "{role}"')
+                return c.execute(sql).fetchall()
+        except psycopg.Error as e:
+            return str(e).splitlines()[0]
+    return trial(run)
+
+
+def readonly_role():
+    info = rows("SELECT rolcanlogin, rolsuper, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname = 'auditor'")
+    if not info:
+        fail("There is no role called auditor yet.", "CREATE ROLE auditor LOGIN ...", "none")
+    login, sup, createrole, createdb = info[0]
+    if not login:
+        fail("auditor cannot log in: create it with LOGIN and a password.", "LOGIN", "NOLOGIN")
+    if sup or createrole or createdb:
+        fail("auditor has more power than reading: no SUPERUSER, CREATEROLE or CREATEDB.", "read only", "extra attributes")
+    got = _as_role("auditor", "SELECT count(*) FROM recharges")
+    if isinstance(got, str):
+        fail(f"auditor cannot read recharges: {got}", "SELECT on every table", got)
+    for sql in ("UPDATE wallets SET balance_paise = 0 WHERE meter_id = 1", "DELETE FROM recharges WHERE id = 1",
+                "INSERT INTO circles VALUES (99, 'Test')"):
+        res = _as_role("auditor", sql)
+        if not (isinstance(res, str) and "permission denied" in res):
+            fail(f"auditor could run: {sql.split(' WHERE')[0]}. An auditor must change nothing.", "permission denied", "allowed")
+
+    def later(c):
+        try:
+            with c.transaction():
+                c.execute("CREATE TABLE labbox_later (x int)")
+                c.execute("SET LOCAL ROLE auditor")
+                c.execute("SELECT count(*) FROM labbox_later")
+                return None
+        except psycopg.Error as e:
+            return str(e).splitlines()[0]
+    res = trial(later)
+    if res:
+        fail("auditor can read today's tables, not a table created tomorrow. Grant the predefined role pg_read_all_data "
+             "(or add default privileges).", "SELECT on future tables", res)
+
+
+def row_security():
+    if not one("SELECT relrowsecurity FROM pg_class WHERE oid = 'consumers'::regclass"):
+        fail("Row-level security is still off for consumers (ALTER TABLE ... ENABLE ROW LEVEL SECURITY).")
+    want = dict(rows("SELECT circle_id, count(*) FROM consumers GROUP BY 1"))
+    for role, circle in (("circle_satara", 3), ("circle_kolhapur", 4)):
+        got = _as_role(role, "SELECT count(*), count(DISTINCT circle_id), min(circle_id) FROM consumers")
+        if isinstance(got, str):
+            fail(f"{role} cannot read consumers: {got}")
+        n, circles, first = got[0]
+        if n != want[circle] or circles != 1 or first != circle:
+            fail(f"{role} should see exactly the {want[circle]} consumers of its own circle.", want[circle], n)
+    for role in ("recharge_api", "auditor"):
+        if not one("SELECT count(*) FROM pg_roles WHERE rolname = %s", (role,)):
+            continue
+        got = _as_role(role, "SELECT count(*) FROM consumers")
+        n = got if isinstance(got, str) else got[0][0]
+        if n != 50000:
+            fail(f"{role} now sees {n} consumers: with row-level security on, a role with no policy sees no rows at all. "
+                 f"Give {role} a policy that lets it see every consumer.", 50000, n)
+
+
+PASS["readonly_role"] = "The auditor reads every table, today's and tomorrow's, and can change nothing."
+PASS["row_security"] = "Each circle office sees only its own consumers; the recharge API and the auditor still see them all."
+chapter("security", readonly_role=readonly_role, row_security=row_security)
+
+
 # ---------- run ----------
 
 def main():

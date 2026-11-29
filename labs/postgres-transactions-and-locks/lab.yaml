@@ -534,3 +534,28 @@ chapters:
         examples:
           - call: "SELECT slot_name, xmin FROM pg_replication_slots"
             gives: "reports_replica | an xmin"
+  - id: security
+    title: Who may see what
+    file: chapters/19-security.md
+    minutes: 50
+    folder: 19-security
+    setup: [bash, /lab/setup/chapter.sh, "19"]
+    tasks:
+      - id: readonly_role
+        title: "roles.sql: an account for the auditor"
+        hints:
+          - "A login role with a password, and only the right to read: never a superuser."
+          - "GRANT SELECT ON ALL TABLES covers today's tables only; tomorrow's new table would be denied."
+          - "Postgres has a predefined role that reads every table, now and later: pg_read_all_data. Grant it to auditor."
+        examples:
+          - call: "PGUSER=auditor psql -c 'UPDATE circles SET name = name'"
+            gives: "ERROR: permission denied for table circles"
+      - id: row_security
+        title: "rls.sql: each office sees its own consumers"
+        hints:
+          - "ALTER TABLE ... ENABLE ROW LEVEL SECURITY, then a policy that compares circle_id with the circle of current_user."
+          - "staff_circles maps each office's role name to its circle; the policy is FOR SELECT, TO circle_staff."
+          - "With row-level security on, a role with no policy sees nothing: give recharge_api and auditor policies that see every row."
+        examples:
+          - call: "psql -f whoami.sql"
+            gives: "circle_satara 7414, circle_kolhapur 7599, recharge_api 50000"

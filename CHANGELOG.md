@@ -2,6 +2,7 @@
 
 ## 29 November: Postgres on call (new full course, Gridpay)
 
+- Chapter 19, who may see what: roles, pg_hba.conf and SCRAM, privileges, a read-only auditor with pg_read_all_data, and row-level security per circle office, with the deny-by-default trap that hid every consumer from the recharge API and the auditor; new diagram pg-access.
 - Chapter 18, a replica for the reports: streaming replication built for real, lag read and sampled, a conflict with recovery reproduced and fixed with hot_standby_feedback, slots and their xmin, promotion and failover tools; new diagram pg-replica. The lab image is now built on postgres:19, so physical copies match the server's C library.
 - Chapter 17, the DELETE without a WHERE: point-in-time recovery done for real, a WAL archive with pg_receivewal and a slot, a base backup, a copy recovered to the second before the DELETE and the wallets copied back, timelines, and a collation warning explained; new diagram pg-pitr; the lab image gains the en_US.UTF-8 locale.
 - Chapter 16, backups you have tested (Part 4 begins): logical and physical backups, pg_dump formats, a dump restored and proved with counts and sums, last night's backup tested and found to have skipped the recharges for a year, roles and pg_dumpall, and GitLab's 2017 night.
