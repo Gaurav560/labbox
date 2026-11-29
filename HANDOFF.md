@@ -7,6 +7,22 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **Go from zero and Redis in practice rewritten (29 November, morning, unattended; owner: "Go and Redis ... start").**
+  All 18 Go chapters and all 17 Redis chapters rewritten to the lesson rules (easy, detailed, plain; every term
+  explained at first use; every output, timing and number re-run on the lab's own image and services tonight; steps in
+  words and the usual slips, tried against the real checks, for every task). One commit per chapter on both branches;
+  REWRITE_LIST log and CHANGELOG entries for each. Both labs: `validate --strict` passes, `test-lab` green. **No images
+  were made** (owner: no AI images until the owner decides on handwritten notes): every chapter of both labs still has
+  its old notes page, and all 35 need a new one later. Redis chapter 8's page shows an outdated "124 bytes" (the
+  caption under it gives the measured 92). Real fixes beyond the text: Go 8 (the CleanName solution cut words by bytes
+  and broke é; solution, check and hint fixed), Go 12 (the circle check passed the wrong formula 2 pi r; radii 1 and 3
+  added), Go 15 (the check has quoted commas the lesson never taught: encoding/csv now taught; the solution counted
+  rows with no category; lab.yaml examples named ./cmd/summary), Redis 9 and 15 (check messages worded), Redis 16 (the
+  hash_tags check judged the first pair it found, so an earlier untagged attempt failed a correct answer). Wrong
+  numbers corrected: Go 4 (year length), Redis 4 (listpack limit is 512 here, not 128), 5 (a score), 8 (3 misses, not
+  2; 92 bytes a price, not 124), 13 (a ZRANGE costs about 9,700 GETs, not 1,800). Honest notes added where a check
+  cannot see a bug (Redis 2, 10, 11). Not run: browser tests (no frontend change). Lab images were not rebuilt.
+
 - **Jarvis, the night of 28 to 29 November (16 hours, 56 commits):** now a live voice assistant that listens with
   OpenAI Realtime and speaks with Fish Audio, sees the LabBox page and terminals, knows the learner's history, gets live
   notes, opens places (labs, chapters, steps, modes, the dashboard), points with a laser at what he names, and leads the
