@@ -100,6 +100,13 @@ In `/workspace/04-pipes`, run `./build.sh` so that **only its problems** (the wa
 a file called `errors.txt`. The progress lines must not be in it; they can go to the screen, or to `/dev/null`.
 
 `cat errors.txt` should show exactly three lines. Press **Check**.
+
+Your steps, in words: run the build once, with stream 2 redirected into the file (and, if you like, stream 1 sent to
+`/dev/null` so the screen stays quiet). Look at the table above for the number that goes before the `>`.
+
+The usual slip, tried against the check: `./build.sh > errors.txt 2>&1`, the "both" line from the table. Then the
+progress lines are in the file too, and Check says so. That line is right for a full log of a run; here you want
+stream 2 alone.
 :::
 
 :::step{type=concept title="Pipes: one tool's output is the next tool's input"}
@@ -202,6 +209,12 @@ In `/workspace/04-pipes`, make `tonight-targets.txt`: every target from `targets
 alphabetical order, one per line.
 
 `cat tonight-targets.txt` should show 9 lines, starting with `Andromeda Galaxy`. Press **Check**.
+
+Your steps, in words: `sort` the file, pipe it into `uniq`, and redirect the result into `tonight-targets.txt`. (Or
+`sort -u` alone, which does both.)
+
+The usual slip, tried against the check: `uniq targets.txt > tonight-targets.txt` without sorting first. That keeps
+58 lines, many targets still repeated, and Check reminds you that `uniq` only merges neighbours.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -213,7 +226,9 @@ Which line saves both the results and the problems of `./build.sh` into `all.txt
 - [x] `./build.sh > all.txt 2>&1`
 :::explain
 `> all.txt` points stream 1 at the file, then `2>&1` points stream 2 at the same place as stream 1. The order matters:
-`2>&1 > all.txt` would point stream 2 at the screen (where 1 was at that moment), then move only 1.
+`2>&1 > all.txt` would point stream 2 at the screen (where 1 was at that moment), then move only 1. We tried
+`./build.sh 2>&1 > /tmp/a.txt | wc -l`: the pipe received 3 lines, the three problems, because only stream 2 still
+went where the screen used to be.
 :::
 :::
 
