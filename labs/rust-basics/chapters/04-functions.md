@@ -33,6 +33,11 @@ pub fn tip_speed(rotor_rpm: f64, blade_m: f64) -> f64 {
 :::step{type=task task=tip_speed title="Your turn: how fast a blade tip moves" file="04-functions/src/lib.rs" line="4-9"}
 Finish `tip_speed`: return `2.0 * PI * blade_m * rotor_rpm / 60.0` as the last expression, with no semicolon.
 
+Where does the formula come from? In one turn, the tip travels once around a circle whose radius is the blade's
+length: `2 * PI * blade_m` metres (for 50 m blades, about 314 m). The rotor makes `rotor_rpm` turns a minute, and a
+minute has 60 seconds, so multiplying by `rotor_rpm` and dividing by 60 gives metres per **second**. The check tries
+12 rpm and 15.5 rpm with 50 m blades, and 8 rpm with 40 m blades (about 33.5 m/s).
+
 Press **Check**.
 :::
 
@@ -52,15 +57,18 @@ A **statement** does something and gives back nothing; in Rust "nothing" is a re
 
 ```text
 error[E0308]: mismatched types
- --> 04-functions/src/bin/semicolon.rs:3:47
+ --> 04-functions/src/bin/semicolon.rs:2:47
   |
-3 | fn tip_speed(rotor_rpm: f64, blade_m: f64) -> f64 {
+2 | fn tip_speed(rotor_rpm: f64, blade_m: f64) -> f64 {
   |    ---------                                  ^^^ expected `f64`, found `()`
   |    |
   |    implicitly returns `()` as its body has no tail or `return` expression
-4 |     2.0 * PI * blade_m * rotor_rpm / 60.0;
+3 |     2.0 * PI * blade_m * rotor_rpm / 60.0;
   |                                          - help: remove this semicolon to return this value
 ```
+
+(We made this mistake on purpose in a small copy, `semicolon.rs`, and ran it on Rust 1.100: that is its real
+answer. "Tail" means the last expression of the body.)
 
 `return value;` also works, and is used to leave a function early. At the end of a function, Rust style is the
 expression without `return`.
@@ -105,6 +113,10 @@ as a percentage of what it would have made at full power the whole time.
 
 Finish `capacity_factor(energy_mwh, rated_kw, hours)`: divide `energy_mwh` by `max_energy_mwh(rated_kw, hours)` and
 multiply by `100.0`.
+
+`max_energy_mwh`, just above it in the file, is already written: full power in kW times the hours, divided by 1,000 to
+turn kWh into MWh. Your function calls it with two of its own parameters, the way the worked example's block used
+`circle`.
 
 ```bash run
 cd /workspace/04-functions && cargo run --bin ch04-functions
