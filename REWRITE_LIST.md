@@ -21,7 +21,7 @@ rewritten without new notes images, at the owner's request: their 35 notes pages
 | 8 | java-basics | Java from zero | 18 | done (18 of 18) | 28 Nov |
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
-| 11 | rust-basics | Rust from zero | 28 | in progress (21 of 28) | 29 Nov |
+| 11 | rust-basics | Rust from zero | 28 | in progress (22 of 28) | 29 Nov |
 | 12 | redis-in-practice | Redis in practice | 17 | done (17 of 17) | 29 Nov |
 | 13 | linux-on-call | Linux on call | 15 | done (15 of 15) | 29 Nov |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
@@ -42,6 +42,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Rust ch 22 rewritten: failure re-run with the planted bug, weak tests tried against the check, &str slip quoted
 - 29 Nov: Rust ch 21 done: release and debug timings re-run (3.57 vs 3.67 ms, 4.03 vs 3.97 ms; debug 13.00 vs 10.35); the laziness guess tried (warning and note quoted); chains read step by step; edge cases quoted.
 - 29 Nov: Rust ch 20 done: output and E0373 re-run; T19's false alarms checked against the rules; the starter's placeholder closure and _r explained; loop order for the check explained.
 - 29 Nov: Rust ch 19 FINDING: 'the first ? after it returned None' was wrong (the broken line becomes the turbine; the second next(), for time, returns None); corrected. The starter's real E0106 quoted in full; E0597 and output re-run; split's iterator and the starter's let _ explained.
