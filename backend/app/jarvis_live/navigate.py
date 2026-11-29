@@ -22,6 +22,7 @@ TOOLS = [
          "lab": {"type": "string", "description": "The lab's name or id; leave out for the lab they are in (or used last)."},
          "chapter": {"type": "string", "description": "A chapter number ('2'), its title, 'next' or 'previous'; leave out to keep the chapter."},
          "step": {"type": "string", "description": "A step number ('3', counted from 1), 'next', 'previous', 'first', 'last' or a step's title; leave out to open the chapter where they left off."},
+         "place": {"type": "string", "enum": ["dashboard", "course"], "description": "Out of the lab: their dashboard (\"go home\", \"close this lab\") or the lab's course page (its overview and skill map)."},
          "mode": {"type": "string", "enum": ["read", "action"], "description": "Read mode (the lesson only) or Action mode (lesson, editor and terminal), when they ask to switch."},
      }}},
 ]
@@ -42,6 +43,14 @@ def _match(items, query: str, title):
 def resolve(session: Session, user: User, args: dict, page: dict) -> tuple[dict | None, str]:
     """(where to go, how to say it) or (None, why not)."""
     lab_q = str(args.get("lab") or "").strip() or None
+    place = str(args.get("place") or "").strip().lower()
+    if place == "dashboard" or (lab_q or "").lower() in ("dashboard", "home", "my labs", "labs", "the dashboard"):
+        return {"path": "/labs"}, "their dashboard (no lab open)"
+    if place == "course":
+        cfg = history._find_lab(lab_q, user.id, session, page.get("lab"))
+        if not cfg:
+            return None, "Say which lab's course page."
+        return {"path": f"/courses/{cfg.id}"}, f"the course page of {cfg.title}"
     chapter_q = str(args.get("chapter") or "").strip().lower() or None
     step_q = str(args.get("step") or "").strip().lower() or None
     mode = str(args.get("mode") or "").strip().lower()

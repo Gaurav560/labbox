@@ -22,7 +22,7 @@ import TutorBox from "../lesson/TutorBox";
 import { labBrand } from "../brand";
 import { MODEL_PREFIX, modelUri, monaco } from "../monaco";
 import { usePersistentState } from "../persist";
-import { noteToJarvis, OPEN_EVENT, peekPendingOpen, takePendingOpen, usePointer, useScreenSource, type OpenTarget } from "../components/jarvisScreen";
+import { findText, noteToJarvis, OPEN_EVENT, peekPendingOpen, takePendingOpen, usePointer, useScreenSource, type OpenTarget } from "../components/jarvisScreen";
 import ReadCode from "../lesson/ReadCode";
 import StepOutline, { PanelIcon } from "../lesson/StepOutline";
 import { useStats } from "../stats";
@@ -738,34 +738,15 @@ function LabWorkspace() {
   }, []);
   // Where things are, for Jarvis's laser: words of the lesson (found, scrolled into view), and the parts of the page.
   usePointer((t) => {
-    if (t.kind === "lesson") {
-      const root = document.querySelector(".step-card") ?? document.querySelector(".lesson");
-      if (!root) return null;
-      const want = t.text.toLowerCase().replace(/\s+/g, " ").trim();
-      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      const nodes: Text[] = [];
-      let all = "";
-      for (let n = walk.nextNode(); n; n = walk.nextNode()) { nodes.push(n as Text); all += (n.textContent ?? "").replace(/\s+/g, " ").toLowerCase(); }
-      // match on the words alone (the page's spacing differs): find the run of text nodes holding them
-      let at = all.indexOf(want);
-      if (at < 0) at = all.indexOf(want.split(" ").slice(0, 4).join(" "));
-      if (at < 0) return null;
-      let pos = 0;
-      for (const n of nodes) {
-        const len = (n.textContent ?? "").replace(/\s+/g, " ").length;
-        if (pos + len > at) {
-          const el = n.parentElement!;
-          el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
-          const range = document.createRange();
-          const start = Math.max(0, at - pos);
-          range.setStart(n, Math.min(start, n.length));
-          range.setEnd(n, Math.min(n.length, start + want.length));
-          const rects = [...range.getClientRects()];
-          return rects[0] ? new DOMRect(rects[0].left, rects[0].top, Math.max(...rects.filter((r) => Math.abs(r.top - rects[0].top) < 4).map((r) => r.right)) - rects[0].left, rects[0].height) : el.getBoundingClientRect();
-        }
-        pos += len;
-      }
-      return null;
+    if (t.kind === "lesson") { // words of the lesson: matched loosely (findText), scrolled into view, the whole passage
+      const root = document.querySelector(".lesson") ?? document.querySelector(".step-card") ?? document.querySelector("main");
+      const range = root ? findText(root, t.text) : null;
+      if (!range) return null;
+      range.startContainer.parentElement?.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
+      const rects = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
+      if (!rects.length) return null;
+      const left = Math.min(...rects.map((r) => r.left)), top = Math.min(...rects.map((r) => r.top));
+      return new DOMRect(left, top, Math.max(...rects.map((r) => r.right)) - left, Math.max(...rects.map((r) => r.bottom)) - top);
     }
     if (t.kind !== "ui") return null;
     const pick = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].find((e) => e.offsetWidth > 0 && e.offsetHeight > 0) ?? null;
@@ -779,10 +760,11 @@ function LabWorkspace() {
       lesson: () => pick(".step-card") ?? pick(".lesson"),
       output: () => byText(".bottom-tab", /^\s*Output\s*$/),
       tutor: () => pick(".tutor") ?? pick(".tutor-open"),
+      title: () => pick("#step-title") ?? pick(".step-card h2"),
     };
     const el = parts[t.name]?.();
     if (!el) return null;
-    if (t.name === "task" || t.name === "hint" || t.name === "tutor") el.scrollIntoView({ block: "nearest", behavior: "instant" as ScrollBehavior });
+    if (["task", "hint", "tutor", "title"].includes(t.name)) el.scrollIntoView({ block: "nearest", behavior: "instant" as ScrollBehavior });
     return el.getBoundingClientRect();
   });
   // Jarvis's laser names a line of a file that is not open ("line 15 in main.py"): open it in the Lite editor.

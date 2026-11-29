@@ -2,6 +2,8 @@
 
 ## 29 November: Jarvis leads the conversation
 
+- The laser finds lesson text reliably (any quotes, punctuation or case, across formatting; the step title by name)
+  and he can take them to the dashboard or a course page ("close this lab").
 - Captions in English only (other scripts and Hinglish translated). He knows where they are after opening a place (waits
   for the page; told when the lab or chapter changes). The laser follows what he names ("line 15 in main.py", a quoted
   lesson sentence, Check, the terminal), opening the file first. No "let me take a quick look". Read and Action mode on

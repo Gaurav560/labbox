@@ -230,3 +230,28 @@ test("the laser opens the file he names before pointing at its line", async ({ p
   await expect(page.locator(".tab.active")).toContainText("first.py", { timeout: 5000 }); // so the page opens first.py
   await expect(page.locator("canvas.jarvis-laser")).toHaveAttribute("data-found", "yes", { timeout: 5000 }); // and points
 });
+
+test("the laser finds lesson words however they are quoted, the title, and he can leave the lab", async ({ page }) => {
+  await signIn(page, "jlwords");
+  const token = await page.evaluate(() => localStorage.getItem("labbox.token"));
+  await page.request.post("/api/onboarding/skip", { headers: { Authorization: `Bearer ${token}` } }); // the dashboard, not onboarding
+  await page.goto("/labs/python-basics");
+  await expect(page.locator(".step-card h2")).toBeVisible({ timeout: 60_000 });
+  type T = { kind: string; [k: string]: unknown };
+  const point = (t: T) => page.evaluate((t) => (window as unknown as { labboxPoint: (t: T) => boolean }).labboxPoint(t), t);
+  const title = await page.locator(".step-card h2").innerText();
+  // curly quotes and other punctuation, different case: still found
+  const mangled = title.replace(/'/g, "’").replace(/\?/g, "").toUpperCase();
+  expect(await point({ kind: "lesson", text: mangled })).toBe(true);
+  const para = (await page.locator(".step-card p").first().innerText()).split(/\s+/).slice(2, 12).join(" ");
+  expect(await point({ kind: "lesson", text: `“${para}”` })).toBe(true); // a passage, in curly quotes
+  expect(await point({ kind: "lesson", text: `${para} and then some words he made up` })).toBe(true); // the part that is there
+  expect(await point({ kind: "ui", name: "title" })).toBe(true);
+  const [, ty] = (await page.locator("canvas.jarvis-laser").getAttribute("data-rect"))!.split(",").map(Number);
+  const h2 = (await page.locator(".step-card h2").boundingBox())!;
+  expect(Math.abs(ty - h2.y)).toBeLessThan(3);
+  await page.evaluate(() => (window as unknown as { marker: number }).marker = 7);
+  await page.evaluate(() => (window as unknown as { labboxOpen: (t: unknown) => void }).labboxOpen({ lab: "", chapter: null, step: null, path: "/labs" }));
+  await expect(page).toHaveURL(/\/labs$/);
+  expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(7); // no reload
+});

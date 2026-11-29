@@ -370,6 +370,14 @@ and matches the ffmpeg audition within about 1 Hz of median pitch and 1 dB of le
   anywhere to hear Jarvis" shows beside the orb until sound is allowed ("voice is silent now": after a refresh Chrome
   waited for a click). The learner's own laser pen (`components/LaserPen.tsx`, the top bar's Laser button or Alt+L):
   drag to draw a fading red line, Esc to stop, the wheel still scrolls.
+- Owner's test, 29 November, morning ("the laser on the lesson does not work ... he could not go to the dashboard"):
+  lesson words are now matched the way a person reads them (`findText` in `jarvisScreen.ts`: letters and numbers only,
+  any case or quotes, "Harsh’s" matches "Harsh's", across bold and code; the longest run of four or more words if not
+  all are there); a passage over lines is circled; "the title" / "the heading" points at the step title; quotes of two
+  or more words count; and when he says the current step's or chapter's title, quoted or not, the laser finds it. The
+  open action also goes to the dashboard ("go home", "close this lab") or a lab's course page; the panel tells the
+  server when no lab is open. Real voice test: "Open the Python lab" then "close this lab and go to the dashboard":
+  "You're back on the dashboard."
 - Known: an interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
   The voice is whatever `FISH_VOICE_ID` in `backend/.env` names; a community clone of the film's voice was declined
   (the specification asks for an original voice).

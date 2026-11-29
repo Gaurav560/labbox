@@ -189,6 +189,10 @@ class PlaceWait:
 
     def check(self, page: dict) -> None:
         t = self.target
+        if t.get("path"):  # the dashboard or a course page: arrived once no lab is open
+            if not page.get("lab"):
+                self.done.set()
+            return
         if page.get("lab") == t.get("lab") and (t.get("chapter") is None or page.get("chapter") == t.get("chapter")) \
                 and (t.get("step") is None or page.get("step") == t.get("step")):
             self.done.set()
@@ -1142,6 +1146,17 @@ class LiveSession:
             self.hidden_at = None
         self.visible, self.focused = visible, focused
 
+    def _titles(self) -> list[str]:
+        """The titles on their screen now (the step's, the chapter's), so the laser finds them when he says them."""
+        lab = jarvis._safe_lab(self.page.get("lab"))
+        ch = next((c for c in lab.chapters if c.id == self.page.get("chapter")), None) if lab else None
+        if not ch:
+            return []
+        steps = lab.chapter_steps(ch.id)
+        step = self.page.get("step")
+        title = steps[step].title if isinstance(step, int) and 0 <= step < len(steps) else None
+        return [t for t in (title, ch.title) if t]
+
     def _where(self) -> str:
         """Where they are, in words, for his unprompted lines."""
         lab = jarvis._safe_lab(self.page.get("lab"))
@@ -1355,7 +1370,7 @@ class LiveSession:
         if not piece:
             return
         if turn.marks and turn.marks.enabled:  # the laser also follows what he names, marks or not
-            for t in pointing.auto(piece):
+            for t in pointing.auto(piece, self._titles()):
                 if len(turn.pointed) < pointing.MAX_POINTS and t not in points and t not in turn.pointed:
                     points.append(t)
             turn.pointed += [p for p in points if p not in turn.pointed]
