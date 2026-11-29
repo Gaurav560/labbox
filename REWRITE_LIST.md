@@ -23,7 +23,7 @@ rewritten without new notes images, at the owner's request: their 35 notes pages
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
 | 12 | redis-in-practice | Redis in practice | 17 | done (17 of 17) | 29 Nov |
-| 13 | linux-on-call | Linux on call | 15 | in progress (2 of 15) | 29 Nov |
+| 13 | linux-on-call | Linux on call | 15 | in progress (3 of 15) | 29 Nov |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
 | 15 | git-without-fear | Git without fear | 14 | not started | |
 | 16 | python-collections | Python collections (short) | 2 | not started | |
@@ -42,6 +42,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Linux ch 3 done: every output re-run after the setup (head, tail, wc, ls -lh, cat -n, sed -n, man, man -k); steps in words; slips tried against the live check (wc -l with the name and header saved; tail run twice with >> gives 40 lines); 'the same on almost every server' softened.
 - 29 Nov: Linux ch 2 done: every command re-run (mkdir -p, cp -r, rmdir, globs, the cp-twice surprise, file); slips tried against the live check (mv before mkdir; cp -r twice now gets its own clear message in the check); pass message's 'twelve files' corrected to thirteen.
 - 29 Nov: Linux ch 1 FINDING: the worked example ran cat tara/dishes/dish-3/status.txt from inside tara/dishes, which fails (No such file or directory); fixed and the mistake taught. ls -l explained column by column; the container's kernel in uname explained; Linus photo's place and year checked (Perth 2003); slips tried against the live check.
 - 29 Nov: Redis ch 17 done: the incident recreated from its setup and every fact re-measured (KEYS 2,457/2,628 us, ZRANGE 5,727/9,128, 17.5 MB, DEL 12,460 us, SCAN 30 x 142.5 us); slips tried against the live check (one r.scan call gives 1000; DEL is caught by the slow log). REDIS LAB DONE (17 of 17); validate passes; test-lab green.
