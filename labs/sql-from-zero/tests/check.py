@@ -141,6 +141,9 @@ def check_query(conn, task, file, reference, ordered, names):
     if names and [c.lower() for c in cols] != names:
         return report(task, False, "The answer is right, but name the column as the task asks (with AS).",
                       ", ".join(names), ", ".join(cols))
+    if sorted(got, key=str) != sorted(want, key=str) and re.search(r"(=|<>|!=)\s*null\b", body, re.I):
+        return report(task, False, f"{file} compares with NULL using = or <>, which is never true. Use IS NULL or "
+                      "IS NOT NULL.", short(want), short(got))
     if len(got) != len(want):
         return report(task, False, f"{file} returns {len(got)} row(s); the answer has {len(want)}. Check the filter.",
                       f"{len(want)} rows", f"{len(got)} rows")
@@ -151,9 +154,6 @@ def check_query(conn, task, file, reference, ordered, names):
             return report(task, False, f"{file} returns the right rows, in the wrong order. Check ORDER BY, and give "
                           "equal values a tie-breaker (chapter 3).",
                           short(want), short(got))
-        if re.search(r"(=|<>|!=)\s*null\b", body, re.I):
-            return report(task, False, f"{file} compares with NULL using = or <>, which is never true. Use IS NULL or "
-                          "IS NOT NULL.", short(want), short(got))
         first = next(i for i, (a, b) in enumerate(zip(got, want)) if a != b)
         return report(task, False, f"Row {first + 1} of {file} is different (check the filter and the columns).",
                       short(want[first:]), short(got[first:]))

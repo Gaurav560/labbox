@@ -60,6 +60,8 @@ When both tables have a column with the same name, you must say which one you me
 ```text
 safar=# SELECT id, name FROM routes JOIN cities ON cities.id = routes.from_city_id LIMIT 1;
 ERROR:  column reference "id" is ambiguous
+LINE 1: SELECT id, name FROM routes JOIN cities ON cities.id = route...
+               ^
 ```
 
 `routes` and `cities` both have an `id`. Write `routes.id` (or `r.id` with an alias) and the error is gone.
@@ -106,7 +108,8 @@ JOIN cities c ON c.id = r.from_city_id
 ORDER BY r.id;
 ```
 
-That gives the start city (route 1 from Pune, route 2 from Mumbai, route 4 from Kolhapur, and so on). For the end
+That gives the start city (route 1 from Pune, route 2 from Mumbai, route 3 from Pune, route 4 from Kolhapur, and
+so on). For the end
 city you join `cities` a second time, under another alias, on `to_city_id`.
 :::
 
@@ -129,7 +132,19 @@ In `05-joins/q1.sql`, list **every route** with both city names: the route's `id
 from as `from_city`, and the name of the city it goes to as `to_city`, ordered by route id.
 
 You need `cities` twice, under two aliases. Run it (16 rows), then press **Check**.
-:::
+
+Step by step:
+
+1. `FROM routes r`.
+2. `JOIN cities f ON f.id = r.from_city_id`: `f` is the city the route starts **f**rom.
+3. `JOIN cities t ON t.id = r.to_city_id`: `t` is the city it goes **t**o. Same table, second alias, other key.
+4. `SELECT r.id, f.name AS from_city, t.name AS to_city`, then `ORDER BY r.id;`. The first rows: 1 Pune to Mumbai, 2
+   Mumbai to Pune, 3 Pune to Kolhapur.
+
+The usual slip: **one join, used for both ends.** `c.name AS from_city, c.name AS to_city` with a single
+`JOIN cities c ON c.id = r.from_city_id` gives `Pune, Pune` for route 1, and Check shows the expected
+`[1, "Pune", "Mumbai"]` beside it. A second end needs a second join.
+
 
 :::step{type=concept title="LEFT JOIN: keep the rows that have no match"}
 The join you have used is an **inner join**: it keeps only pairs that match. A row with no partner simply
@@ -193,8 +208,23 @@ An inner join keeps only matching pairs; a left join keeps every left row, with 
 Safar wants to send a welcome offer to people who signed up but never booked. In `05-joins/q2.sql`, list **the
 passengers who have never booked anything**: their `id` and `name`, ordered by id.
 
-Use a `LEFT JOIN` from `passengers` to `bookings`, and keep only the rows where the booking side is NULL. Press
-**Check**.
+Use a `LEFT JOIN` from `passengers` to `bookings`, and keep only the rows where the booking side is NULL.
+
+Step by step:
+
+1. `SELECT p.id, p.name FROM passengers p`.
+2. `LEFT JOIN bookings b ON b.passenger_id = p.id`: every passenger stays, with NULLs where no booking matched.
+3. `WHERE b.id IS NULL`: only those. `b.id` is a good column to test because a real booking always has an id.
+4. `ORDER BY p.id;`. You should see the three passengers the counts above promised: 304 Zoya Bose, 1075 Dev Desai and
+   1123 Ravi Kulkarni.
+
+The usual slips:
+
+- **`JOIN` instead of `LEFT JOIN`.** The inner join has already dropped the passengers without bookings, so
+  `WHERE b.id IS NULL` finds nobody: 0 rows.
+- **`b.id = NULL`**: 0 rows again, and Check reminds you to write `IS NULL`.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -214,7 +244,8 @@ exactly how you would find "cities without routes".
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
 A query joins `trips` (480 rows) and `bookings` (12,005 rows) on `b.trip_id = t.id`, then sums `t.fare_paise`.
-Why is the total far bigger than the sum of all fares?
+Why is the total far bigger than the sum of all fares? (We ran both: 40,155,000 paise for all 480 fares, and
+953,617,000 after the join, almost 24 times as much.)
 :::
 - [ ] Postgres adds the fares twice
 - [x] Each trip appears once per booking, so its fare is added once for every booking
