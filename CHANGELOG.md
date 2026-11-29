@@ -2,6 +2,7 @@
 
 ## 29 November: Rust from zero rewritten (easy, detailed, checked)
 
+- Chapter 19: a wrong explanation corrected: for a line with no comma, the first fields.next() succeeds (the whole text becomes the turbine) and the second, for time, returns None. Also: the starter's real E0106 quoted in full (it names a and b); E0597 and the output re-run; split's iterator, next() and the starter's let _ line explained at the task, with the check's three- and five-field cases; history checked (Tofte and Talpin 1994, Cyclone 2002).
 - Chapter 18: the example program re-run (identical); the Guess first tried (E0046: not all trait items implemented, missing unit); the Display block read piece by piece (fmt, f, write!, fmt::Result) and how to turn the commented code into real code; the check's expected line quoted; history checked (type classes 1988, Java interfaces 1995).
 - Chapter 17: the program's output and E0369 re-run (the demo described as the lesson's own bound-less version); the Guess first tried (String: Copy is not satisfied); the task's first line read piece by piece (first(), ? on an Option, *); history checked (Ada 1983, C++ 1990, Java 2004, Go 2022).
 - Chapter 16: the three runs re-run (a good file, the glitch at line 3, the missing file; exit codes 0, 1, 1); steps in words for both tasks, with the 2,500 kW edge and the check's broken file; why 9999.0 prints as 9999; the ?-without-context slip explained; history checked (error-chain 2016, failure 2017, thiserror and anyhow 2019).

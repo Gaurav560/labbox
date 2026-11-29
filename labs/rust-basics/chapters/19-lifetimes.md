@@ -17,13 +17,19 @@ line.
 :::
 
 :::step{type=concept title="Naming a lifetime" file="19-lifetimes/src/lib.rs" line="17-24"}
-Without lifetimes, the function does not compile:
+Without lifetimes, the function does not compile. This is what the compiler said about your starter tonight:
 
 ```text
 error[E0106]: missing lifetime specifier
+  --> 19-lifetimes/src/lib.rs:21:46
+   |
+21 | pub fn stronger(a: &Reading, b: &Reading) -> &Reading {
+   |                    --------     --------     ^ expected named lifetime parameter
+   |
+   = help: this function's return type contains a borrowed value, but the signature does not say whether it is borrowed from `a` or `b`
 ```
 
-The compiler adds a helpful sketch, the same one this TODO shows:
+Then it adds a helpful sketch, the same one this TODO shows:
 
 ```rust
 pub fn stronger<'a>(a: &'a Reading, b: &'a Reading) -> &'a Reading {
@@ -107,6 +113,11 @@ Finish `LogLine::parse`: take `let turbine = fields.next()?;`, then `time`, `win
 `fields.next().is_some()` (a fifth field), return `None`; otherwise return `Some(LogLine { turbine, time, wind,
 power })`.
 
+`line.split(',')` gives an **iterator** (chapter 21): each `fields.next()` hands out the next piece as an
+`Option<&str>`, `Some(piece)` or `None` when there are no more. `?` turns a missing piece into `None` for the whole
+function. Delete the starter's `let _ = &mut fields;` line, which only kept the compiler quiet. The check tries three
+fields and five fields: both must give `None`.
+
 ```bash run
 cd /workspace/19-lifetimes && cargo run --bin ch19-lifetimes
 ```
@@ -124,7 +135,9 @@ not a log line: "broken line"
 ```
 
 `stronger` returned a reference to T07's reading (2,100 against 140 kW). The two `LogLine`s are eight views into one
-`String`, `log`: no field was copied. The broken line has one field, so the first `?` after it returned `None`.
+`String`, `log`: no field was copied. The broken line has no comma at all, so `split` gives it just one field: the
+first `fields.next()` returned the whole text as the turbine, and the second one, for `time`, found nothing, so its
+`?` returned `None`. (Re-run tonight: the same four lines.)
 
 The check also confirms the "no copy" part: it compares the address of `turbine` with the address of the line, and they
 are the same.
