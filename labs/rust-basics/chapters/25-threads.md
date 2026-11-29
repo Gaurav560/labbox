@@ -46,6 +46,17 @@ Finish `parallel_totals(logs)`: inside `thread::scope(|s| { ... })`, start one t
 `s.spawn(move || log.iter().sum::<f64>())`, keep the handles in a `Vec`, then join each one in order and collect the
 sums.
 
+Step by step:
+
+1. In `25-threads/src/lib.rs`, delete the TODO and the placeholder lines in `parallel_totals`.
+2. Write `thread::scope(|s| { ... })` as the function's last expression, so its result is what the function returns.
+3. Inside: `let handles: Vec<_> = logs.iter().map(|log| s.spawn(move || log.iter().sum::<f64>())).collect();`.
+   `Vec<_>` means "a Vec, you work out of what": here, of thread handles. `sum::<f64>()` says the sum is an `f64`.
+4. Then, as the scope's last line: `handles.into_iter().map(|h| h.join().unwrap()).collect()`.
+
+`move` is optional in this task: each `log` is already a reference, and Rust copies the reference into the thread
+either way. In the next task it is not optional.
+
 Press **Check**.
 :::
 
@@ -106,6 +117,30 @@ In `collect_alerts`, replace the `let _ = ...` line with a thread: `s.spawn(move
 readings below `low_kw` and, when there are any, sends `format!("{id}: {low} low readings")` with
 `tx.send(...).unwrap()`.
 
+Step by step:
+
+1. Delete the TODO and the line `let _ = (tx, id, log, s);`.
+2. `s.spawn(move || {`, then inside it `let low = log.iter().filter(|&&kw| kw < low_kw).count();`. `log.iter()` gives
+   `&f64` items and `filter` passes each one as a reference again (`&&f64`), so the pattern `|&&kw|` takes off both
+   `&` and `kw` is a plain `f64`.
+3. `if low > 0 { tx.send(format!("{id}: {low} low readings")).unwrap(); }`, then close the closure with `});`.
+
+The usual slip: **`s.spawn(|| {` without `move`.** The `tx` clone belongs to one turn of the `for` loop and is gone
+at the end of it, but the thread may still be running, so it must own `tx` instead of borrowing it:
+
+```text
+error[E0373]: closure may outlive the current function, but it borrows `tx`, which is owned by the current function
+  --> 25-threads/src/lib.rs:20:21
+   |
+20 |             s.spawn(|| {
+   |                     ^^ may outlive borrowed value `tx`
+...
+23 |                     tx.send(format!("{id}: {low} low readings")).unwrap();
+   |                     -- `tx` is borrowed here
+```
+
+(Shortened with "...".) The same error follows for `id`. `move` fixes both.
+
 ```bash run
 cd /workspace/25-threads && cargo run -q --release
 ```
@@ -114,20 +149,26 @@ Press **Check**.
 :::
 
 :::step{type=try title="One thread against forty"}
-On a 16-thread laptop:
+On a laptop with 16 CPU threads (`--release` builds the fast, optimised program, chapter 27):
 
 ```text
 $ cargo run -q --release
 this machine has 16 CPU threads
-one thread:  2852760917 kW expected in total, 15.9 ms
-40 threads:  2852760917 kW expected in total, 3.6 ms
+one thread:  2852760917 kW expected in total, 16.0 ms
+40 threads:  2852760917 kW expected in total, 3.5 ms
 totals: [4280.0, 305.0, 305.0]
 alerts: ["T12: 3 low readings", "T19: 1 low readings"]
 ```
 
-The same total both ways, 4.4 times faster with threads. Not 16 times: starting 40 threads costs time, and 16 ms of work
-is very little. Your lab machine has **2** CPUs, so expect about twice as fast there; the first line tells you what
-your machine has. More threads than CPUs never makes work faster, it only takes turns.
+The same total both ways, about 4.6 times faster with threads (we ran it three times: 3.4 to 3.7 ms). Not 16 times:
+starting 40 threads costs time, and 16 ms of work is very little.
+
+On your lab machine the first line says **2**. That number is a **quota**, not two fixed CPUs: the lab may use two CPUs'
+worth of time in every tenth of a second, spread over any of the server's CPUs. A job as short as this one fits
+inside the quota, so it still ran on many CPUs at once: we measured 16.0 ms against 3.0 to 5.4 ms in a lab machine on
+this laptop. A job 30 times longer (half a second) used up the quota and was slowed down to fit it: 474 ms on one
+thread against 326 to 405 ms on 40. On the same laptop without a quota, that long job took 63 ms on 40 threads. More
+threads than CPUs never makes work faster; they only take turns.
 
 The channel's alerts came back from three threads in an unknown order and were sorted at the end; T07 sent nothing.
 
@@ -145,7 +186,8 @@ error[E0277]: `Rc<Vec<f64>>` cannot be sent between threads safely
   = help: within `{closure@25-threads/src/bin/rc_thread.rs:6:32: 6:39}`, the trait `Send` is not implemented for `Rc<Vec<f64>>`
 ```
 
-(Shortened with "...".) `Rc` is not `Send`, so this program never runs. The thread-safe version is `Arc` (**a**tomic
+(Shortened with "...". The program is short: an `Rc::new(vec![2100.0, 2180.0])` moved into `thread::spawn`.)
+`Rc` is not `Send`, so this program never runs. The thread-safe version is `Arc` (**a**tomic
 reference count), used in chapter 28.
 :::
 
@@ -157,7 +199,9 @@ reference count), used in chapter 28.
 - [x] No faster than one thread: each thread is joined before the next one starts
 - [ ] It does not compile
 :::explain
-Iterators are lazy (chapter 21): each item goes through spawn and join before the next. Collect the handles first.
+Iterators are lazy (chapter 21): each item goes through spawn and join before the next. We measured it: 34 to 37 ms,
+slower than one thread's 16 ms, because it pays for starting 40 threads and still does one log at a time. Collect the
+handles first.
 :::
 :::
 
