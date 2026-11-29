@@ -2,6 +2,7 @@
 
 ## 29 November: Git without fear rewritten (easy, detailed, checked)
 
+- Chapter 5 (merge conflicts): the graph, both conflicts, the abort and the markers re-run (identical); steps in words for both tasks; committing before adding (refused), committing with markers left in (accepted by Git, refused by Check) and keeping only one credit tried, with the fix for each.
 - Chapter 4 (branches): the worked example re-run (fast-forward, merge commit, -d refusing unmerged work); a real check fix: after `git branch feature/monsoon` (which does not move you onto the branch) and a commit on main, merge_combo passed with no merge at all; it now needs the monsoon commit on the branch, and combo_branch explains git branch against git switch -c; `git merge main` from the feature branch tried (Already up to date); steps in words.
 - Chapter 3 (history): every command re-run and matching (the hashes are fixed by the setup); steps in words for both tasks; the check now says when an answer file was written inside the repository instead of next to it; picking the adding commit instead of the removing one tried.
 - Chapter 2 (commits): every status and diff re-run (identical, fixed hashes confirmed); why the worked example's new hashes differ explained; steps in words; `git commit -a` (takes notes.txt too) and a vague message tried, with the fix for each.
