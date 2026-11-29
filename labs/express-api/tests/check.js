@@ -951,6 +951,70 @@ chapter("performance", "19-performance", {
   },
 });
 
+// ---------- chapter 20: ready for production ----------
+function stopMidRequest(dir) {
+  // Starts the learner's server.js, begins a login, sends SIGTERM half way through it, then finishes the request.
+  const { spawn } = require("node:child_process");
+  const net = require("node:net");
+  const port = 3100 + Math.floor(Math.random() * 800);
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, ["server.js"], { cwd: dir, env: { ...process.env, PORT: String(port), LOG_LEVEL: "info" } });
+    let out = "";
+    let reply = "";
+    let exit = null;
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (out += d));
+    child.on("exit", (code, signal) => (exit = { code, signal }));
+    const finish = () => resolve({ reply: reply.split("\r\n")[0], exit, out });
+    setTimeout(() => {
+      const body = JSON.stringify({ email: "ravi@hivelog.example", password: "waggle-dance-7" });
+      const sock = net.connect(port, "127.0.0.1", () => {
+        sock.write(`POST /login HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n${body.slice(0, 10)}`);
+        setTimeout(() => child.kill("SIGTERM"), 150);
+        setTimeout(() => sock.write(body.slice(10)), 450);
+      });
+      sock.on("data", (d) => (reply += d));
+      sock.on("error", () => {});
+      sock.on("close", () => setTimeout(finish, 1500));
+      setTimeout(() => { if (exit === null) child.kill("SIGKILL"); finish(); }, 12000);
+    }, 1800);
+  });
+}
+
+PASS.health_check = "/healthz says the process is alive, /readyz says it can do real work: 200 with the database, 503 without it.";
+PASS.graceful_shutdown = "On SIGTERM Hivelog stops taking new connections, finishes the request in progress, closes the pool and exits with 0.";
+chapter("deploy", "20-deploy", {
+  async health_check(f) {
+    await freshDb();
+    const app = loadApp(f);
+    const live = await call(app, "GET", "/healthz");
+    if (live.status === 404) fail("There is no GET /healthz yet.", 200, 404);
+    expectStatus(live, 200, "GET /healthz");
+    if (live.body?.status !== "alive") fail('GET /healthz should answer {"status":"alive"}.', '{"status":"alive"}', live.text);
+    const ready = await call(app, "GET", "/readyz");
+    expectStatus(ready, 200, "GET /readyz with the database up");
+    if (ready.body?.ready !== true) fail('GET /readyz should answer {"ready":true}.', '{"ready":true}', ready.text);
+    process.env.PGDATABASE = "no_such_database";
+    const broken = loadApp(f); // a fresh copy, whose pool points at a database that does not exist
+    const down = await call(broken, "GET", "/readyz");
+    const liveDown = await call(broken, "GET", "/healthz");
+    process.env.PGDATABASE = "hivelog_check";
+    if (down.status === 500) fail("With the database unreachable, /readyz crashed into the error handler (500). Catch the failed query and answer 503 yourself.", 503, 500);
+    expectStatus(down, 503, "GET /readyz with the database unreachable");
+    if (down.body?.ready !== false) fail('It should answer {"ready":false}.', '{"ready":false}', down.text);
+    expectStatus(liveDown, 200, "GET /healthz with the database unreachable (liveness must not depend on it)");
+  },
+  async graceful_shutdown(f) {
+    await freshDb();
+    const r = await stopMidRequest(path.join(W, f));
+    if (!/^HTTP\/1\.1 200/.test(r.reply || "")) {
+      const how = r.exit?.signal === "SIGTERM" ? " The process was killed by the signal at once: nothing handles SIGTERM yet." : "";
+      fail("A login in progress when SIGTERM arrived never got its answer." + how, "HTTP/1.1 200 OK", r.reply || "nothing, the connection was cut");
+    }
+    if (!r.exit || r.exit.code !== 0) fail("After the last request, Hivelog should close the pool and exit with code 0.", "exit code 0", r.exit ? `code ${r.exit.code}, signal ${r.exit.signal}` : "still running after 12 s");
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);

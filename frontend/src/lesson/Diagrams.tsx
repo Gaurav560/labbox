@@ -5409,6 +5409,24 @@ function ExEventLoop() {
   );
 }
 
+function ExShutdown() {
+  return (
+    <SketchSteps
+      title="A graceful shutdown"
+      intro="Press Play to follow Hivelog from SIGTERM to a clean exit, with one login still in progress."
+      label="the platform sends SIGTERM; Hivelog logs it and calls server.close, so no new connections are accepted; the login in progress finishes and gets its 200; close's callback ends the pool and exits with 0; if requests never finish, a 10 second timer exits with 1"
+      steps={[
+        { label: "1. SIGTERM", says: "Docker, Kubernetes or systemd asks Hivelog to stop. Ravi's login is half way through." },
+        { label: "2. server.close()", says: "Hivelog stops accepting new connections. The ones already open may finish." },
+        { label: "3. The login finishes", says: "Ravi's request completes normally: 200 and his token." },
+        { label: "4. close's callback", says: "The last connection has closed. await pool.end() closes the Postgres connections politely." },
+        { label: "5. exit 0", says: "\"stopped cleanly\", and the process exits with 0: the platform knows all went well." },
+        { label: "6. The safety timer", says: "If a request never ends, the 10 second timer exits with 1 before the platform has to kill Hivelog." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5452,6 +5470,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "ex-pg-pool": ExPgPool,
   "ex-token": ExToken,
   "ex-event-loop": ExEventLoop,
+  "ex-shutdown": ExShutdown,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,
