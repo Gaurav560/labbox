@@ -77,7 +77,7 @@ tasks a chapter. Photos count real photos only (not the notes pages).
 | go-basics | Go from zero | languages | 18 | 36 | 13.5 | Parcel, a parcel tracker | 11 | full (22 Nov); rewritten and fact-checked 29 Nov (notes pages are still the old ones: no new images, owner) |
 | redis-in-practice | Redis in practice | databases | 17 | 39 | 13 | Basket, 10-minute grocery delivery in Pune | 15 | full (22 Nov); rewritten and fact-checked 29 Nov (notes pages are still the old ones: no new images, owner) |
 | sql-from-zero | SQL from zero | databases | 14 | 28 | 10.5 | Safar, bus ticket booking | 9 | full (22 Nov) |
-| linux-on-call | Linux on call | devops | 15 | 31 | 11.3 | Tara, a radio telescope observatory | 17 | full (23 Nov) |
+| linux-on-call | Linux on call | devops | 15 | 31 | 11.3 | Tara, a radio telescope observatory | 17 | full (23 Nov); rewritten and fact-checked 29 Nov (notes pages are still the old ones: no new images, owner) |
 | git-without-fear | Git without fear | devops | 14 | 28 | 10 | Trails, a trekking website | 10 | full (22 Nov) |
 | python-collections | Python collections | languages | 2 | 4 | 0.5 | | 0 | short, to rewrite |
 | java-collections | Java collections | languages | 2 | 4 | 0.5 | | 0 | short, to rewrite |
