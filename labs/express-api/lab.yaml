@@ -365,3 +365,30 @@ chapters:
             gives: "MR-01, MR-02, MR-03"
           - call: "GET /hives?name=' OR 1=1 --"
             gives: "[]"
+  - id: data-layer
+    title: A data layer and transactions
+    file: chapters/12-data-layer.md
+    minutes: 55
+    folder: 12-data-layer
+    setup: [bash, /lab/setup/hivelog.sh]
+    tasks:
+      - id: repository
+        title: "repos/hives.js: the hive SQL in one place"
+        hints:
+          - "repos/hives.js exports only findById, and routes/hives.js still runs its own SQL."
+          - "Cut each query from the route into a function that takes plain values and returns rows, a row, or true and false."
+          - "Export list, findById, create and remove; require the module in the route as hives and call those instead of pool.query."
+        examples:
+          - call: 'list({ status: "weak" })'
+            gives: "MR-03 and TL-02"
+          - call: "remove(99)"
+            gives: "false"
+      - id: harvest_tx
+        title: "POST /harvests: both changes or neither"
+        hints:
+          - "A harvest with the date 2026-02-30 still adds its honey to the hive before the insert fails."
+          - "A transaction lives on one connection: borrow it with pool.connect() and send BEGIN, both statements and COMMIT on it."
+          - "ROLLBACK in catch (400 for error code 22008, otherwise throw), and client.release() in finally."
+        examples:
+          - call: 'POST /harvests {"hiveId":4,"date":"2026-02-30","kg":6.5}'
+            gives: "400, hive 4 unchanged"
