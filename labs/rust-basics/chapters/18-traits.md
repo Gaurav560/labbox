@@ -44,6 +44,11 @@ error[E0277]: `Reading` doesn't implement `std::fmt::Display`
 :::step{type=task task=impl_display title="Your turn: Reading for people" file="18-traits/src/lib.rs" line="16-23"}
 Replace the TODO with the `impl fmt::Display for Reading` block shown in it.
 
+Read the block once: `fmt` is the one method `Display` requires; `f` is where the text goes; `write!` works like
+`format!`, but writes into `f`; and `fmt::Result` says whether writing worked (it almost always does). The comment
+lines start with `//`: remove those two slashes and the spaces after them, so the code is real code. The check prints
+`Reading::new("T07", 12.43, 2100.0)` and wants `T07: 12.4 m/s, 2100 kW`.
+
 Press **Check**.
 :::
 
@@ -130,7 +135,7 @@ T07 power meter reads 2100.0 kW
 T12 anemometer reads 7.5 m/s
 ```
 
-The first two lines are the same reading through two traits: `Display` for people (rounded, with units) and `Debug`
+(Re-run tonight: the same five lines.) The first two lines are the same reading through two traits: `Display` for people (rounded, with units) and `Debug`
 for programmers (every digit, every field name).
 
 The report held two kinds of sensor in one `Vec<Box<dyn Sensor>>`, and called the same `describe` on each. Neither
@@ -146,7 +151,9 @@ The report held two kinds of sensor in one `Vec<Box<dyn Sensor>>`, and called th
 - [x] It does not compile: every required method must be implemented
 - [ ] Only `describe` fails at run time
 :::explain
-Required methods are a promise checked by the compiler; only methods with a default may be left out.
+We tried it: `error[E0046]: not all trait items implemented, missing: unit`, pointing at both the trait's `unit` and
+your `impl` block. Required methods are a promise checked by the compiler; only methods with a default may be left
+out.
 :::
 :::
 
