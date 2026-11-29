@@ -21,7 +21,7 @@ rewritten without new notes images, at the owner's request: their 35 notes pages
 | 8 | java-basics | Java from zero | 18 | done (18 of 18) | 28 Nov |
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
-| 11 | rust-basics | Rust from zero | 28 | in progress (3 of 28) | 29 Nov |
+| 11 | rust-basics | Rust from zero | 28 | in progress (4 of 28) | 29 Nov |
 | 12 | redis-in-practice | Redis in practice | 17 | done (17 of 17) | 29 Nov |
 | 13 | linux-on-call | Linux on call | 15 | done (15 of 15) | 29 Nov |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
@@ -42,6 +42,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Rust ch 4 done: output and E0308 (the semicolon) re-run (line numbers corrected to the real copy); the tip-speed formula derived; max_energy_mwh read; 'tail' explained.
 - 29 Nov: Rust ch 3 FINDING: the energy check's three cases all divide evenly by 60, so the whole-number slip (p * m / 60) as f64 passed; added 40 kW for 20 minutes (13.33) with a hint. Outputs, the overflow demo (debug panic, release 4) re-run; the demo program marked as not in the project; kWh explained; history checked.
 - 29 Nov: Rust ch 2 done: main's output, E0384 and the parse panic re-run; pub, u32, todo!() and the returning last expression explained before the task; slips tried (dividing first gives 0; parsing with the unit panics).
 - 29 Nov: Rust ch 1 done: the three compiler errors re-run on Rust 1.100 (exact match; the cut part explained); --explain noted; run time measured (0.17 s); steps in words; slips tried (no quotes; as i32 gives 80 MW); why 100 prints without .0.
