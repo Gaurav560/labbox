@@ -95,6 +95,8 @@ aggregate**. A pile of AC sleepers has many operators; which one should Postgres
 ```text
 safar=# SELECT kind, operator, COUNT(*) FROM buses GROUP BY kind;
 ERROR:  column "buses.operator" must appear in the GROUP BY clause or be used in an aggregate function
+LINE 1: SELECT kind, operator, COUNT(*) FROM buses GROUP BY kind;
+                     ^
 ```
 
 Group by `kind, operator` instead, and you get one row per pair.
@@ -117,7 +119,26 @@ Finance needs the payouts. In `06-totals/q1.sql`, return the **confirmed revenue
 November: the `operator` and the total of `amount_paise` as `revenue_paise`, biggest first.
 
 A booking knows its trip, and a trip knows its bus, and the bus knows its operator: join `bookings` to `trips` to
-`buses`, keep the confirmed bookings, then group. Press **Check**.
+`buses`, keep the confirmed bookings, then group.
+
+Step by step:
+
+1. `FROM bookings b JOIN trips t ON t.id = b.trip_id JOIN buses bu ON bu.id = t.bus_id`. (`bu` for the bus, because
+   `b` is already the booking.)
+2. `WHERE b.status = 'confirmed'`: rows first, before any grouping.
+3. `GROUP BY bu.operator`: one pile per operator.
+4. `SELECT bu.operator, SUM(b.amount_paise) AS revenue_paise`, then `ORDER BY revenue_paise DESC;`. You may sort by
+   the name you gave in `SELECT` (the deep dive of chapter 3 said why). Kaveri Travels comes first with 207,934,600
+   paise, about Rs 20.8 lakh.
+
+The usual slips:
+
+- **Forgetting `WHERE b.status = 'confirmed'`.** Cancelled bookings get paid too, and Kaveri's total grows to
+  235,628,000; Check shows both numbers.
+- **Forgetting `GROUP BY`.** Postgres refuses: `column "bu.operator" must appear in the GROUP BY clause`, the same
+  error as above.
+
+Press **Check**.
 :::
 
 :::step{type=concept title="HAVING: filtering the groups"}
@@ -159,7 +180,18 @@ every booking. **Total the "many" side (bookings), or total before you join.**
 In `06-totals/q2.sql`, find Safar's **busiest route**: the `route_id` with the most **confirmed** bookings, and that
 number of bookings. Return only the top route.
 
-Group the confirmed bookings by their trip's route, sort by the count, and keep one row. Press **Check**.
+Group the confirmed bookings by their trip's route, sort by the count, and keep one row.
+
+Step by step: join `bookings b` to `trips t`, keep `b.status = 'confirmed'`, `GROUP BY t.route_id`, select
+`t.route_id, COUNT(*) AS bookings`, then `ORDER BY bookings DESC LIMIT 1;`. The answer is route 8, Panaji to Mumbai,
+with 910 confirmed bookings. (We looked at the next few too, to be sure the top is not a tie: route 7 has 820.)
+
+The usual slips:
+
+- **Counting every booking.** Without the confirmed filter, route 8 shows 1,040.
+- **Forgetting `DESC`** gives the quietest route instead: route 9, with 393.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
