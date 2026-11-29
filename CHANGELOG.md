@@ -2,6 +2,7 @@
 
 ## 29 November: Postgres on call (new full course, Gridpay)
 
+- Chapter 16, backups you have tested (Part 4 begins): logical and physical backups, pg_dump formats, a dump restored and proved with counts and sums, last night's backup tested and found to have skipped the recharges for a year, roles and pg_dumpall, and GitLab's 2017 night.
 - Chapter 15, too many connections (Part 3 ends): what a connection costs, measured, the slots reserved for superusers, a connection limit on the report tool's role, and PgBouncer in transaction mode serving 200 clients over 10 server connections; new diagram pg-pooler.
 - Chapter 14, vacuum and bloat: dead row versions measured with pg_stat_user_tables and pgstattuple, a forgotten snapshot found as the removable cutoff in VACUUM VERBOSE and ended, space reused but not returned, freezing and transaction id wraparound; new diagram pg-vacuum.
 - Chapter 13, the deadlock at month end: how a deadlock forms and how Postgres breaks it, a real deadlock report read from the server log, and a consistent lock order that turns the cycle into a queue; new diagram pg-deadlock.

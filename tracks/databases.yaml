@@ -65,6 +65,10 @@ nodes:
     title: "Postgres on call: concurrency"
     requires: [pg-fast]
     chapters: [postgres-transactions-and-locks/01-all-or-nothing, postgres-transactions-and-locks/isolation, postgres-transactions-and-locks/02-checkout-frozen, postgres-transactions-and-locks/deadlocks, postgres-transactions-and-locks/vacuum, postgres-transactions-and-locks/connections]
+  - id: pg-operations
+    title: "Postgres on call: keeping it alive"
+    requires: [pg-concurrency]
+    chapters: [postgres-transactions-and-locks/backups]
   - id: mongodb
     title: MongoDB
     requires: [sql-select]
