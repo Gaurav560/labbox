@@ -140,6 +140,12 @@ SHORT_REPLY = """This reply: short. One or two sentences, about 15 to 35 words: 
 then at most one short question. Nothing more: no second suggestion, no "if you'd like"."""
 LONG_REPLY = """This reply: they asked for an explanation. Explain it fully and clearly in plain spoken sentences, up to
 about 150 words, each sentence doing work. Then stop, with at most one short question."""
+# The length rule for a reply asked for before their words are known (JARVIS_LISTEN "openai"): the model hears them
+# and judges (owner's rig, 30 November: without it, "keep it short" still got five sentences).
+AUTO_REPLY = """This reply: if they asked you to explain something ("explain", "how", "why", "step by step", "in
+detail"), explain it fully in plain spoken sentences, up to about 150 words. Otherwise keep it short: one to three
+sentences, under 50 words, the point first, then at most one short question. If they asked for short, one or two
+sentences."""
 # What makes a reply long: they asked for an explanation (English or Hinglish).
 DETAIL = re.compile(r"\b(explain|explanation|why|how (do|does|did|can|could|would|should|is|are|to)|step by step|in detail|"
                     r"detail(ed|s)?|elaborate|walk me through|tell me (more|about)|difference between|compare|"
@@ -840,7 +846,8 @@ class LiveSession:
             await self._ask(f"{PERSONA}\n\n{LIMIT_TASK}", count_history=False)
             return
         if text is None and gate is None:
-            await self._ask(item=item)  # no words to go by yet: the session's own instructions
+            # No words to go by yet: OpenAI decides (the model hears them and judges the length), or no captions at all.
+            await self._ask(self._instructions(f"{CONVERSATION_TASK}\n\n{AUTO_REPLY}") if openai_decides() else None, item=item)
             return
         size = LONG_REPLY if text is not None and wants_detail(text) else SHORT_REPLY
         self.reply_size = size

@@ -8,6 +8,12 @@
   stops him at once, and only a caption that repeats his own last words (an echo) is dropped. Fish Audio only speaks.
   The earlier layer stays as `"guarded"`. Captions detect the language (no forced English). Every turn, drop, OpenAI
   error and closed connection is logged.
+- `tools/jarvis_rig.py`: a real check of the live Jarvis (real OpenAI and Fish with the licensed test voice, dev only,
+  a few cents a run): a simulated tab streams microphone audio at real speed in 11 situations and times everything.
+  First run: a turn is detected about 0.7 s after the learner stops, his voice starts about 2.1 s after; room noise
+  never counted as speech; speech over him stopped him in about 0.5 s. Found and fixed: replies ran long ("keep it
+  short" got five sentences), now a length rule goes with every reply. Open: a quiet TV voice counts as the learner, and
+  his own voice leaking into the microphone (no echo cancellation in the rig) makes him stop himself.
 - Jarvis's close button ends the conversation and closes the panel in one click; after End or close, clicks and keys no
   longer bring him back until the learner clicks his orb.
 - The terminal keeps reconnecting after a dropped connection (2, 3, 5, 8, 10, then every 15 s, about ten minutes),
