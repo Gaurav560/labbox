@@ -38,6 +38,19 @@ turbine it returns borrows from the line (chapter 19's elision connects them).
 Finish `turbine_and_power(line)` with the three lines above: `split_once(',')`, then `rsplit_once(',')` on the rest,
 then parse the power. Each `?` turns a line without enough commas, or with a bad number, into `None`.
 
+Step by step:
+
+1. In `27-speed/src/lib.rs`, delete the TODO and the placeholder lines in `turbine_and_power`.
+2. `let (turbine, rest) = line.split_once(',')?;` splits at the **first** comma: `turbine` is `"T07"`, `rest` the
+   other three fields.
+3. `let (_, power) = rest.rsplit_once(',')?;` splits `rest` at its **last** comma (the `r` is for "from the right").
+   `_` throws away the middle part: the time and the wind.
+4. `Some((turbine, power.trim().parse().ok()?))`. `trim()` removes spaces, `parse()` gives a `Result`, and `.ok()?`
+   turns a bad number into `None` for the whole function. Rust knows to parse an `f64` from the return type.
+
+The usual slip: **`split_once` twice.** The second split then stops at the first comma of `rest`, so `power` is
+`"12.4,2100"`, which is not a number: every line gives `None`, and Check asks whether you split from the right.
+
 Press **Check**.
 :::
 
@@ -99,6 +112,29 @@ One 16 MB string; every key in the map is a slice pointing into it, so totalling
 Finish `energy_by_turbine(text)` as above: make the map `mut`, and for each line that `turbine_and_power` accepts, add
 `kw * 10.0 / 60.0` to `*totals.entry(turbine).or_insert(0.0)`.
 
+Step by step:
+
+1. Change `let totals` to `let mut totals` and delete the TODO and `let _ = text;`.
+2. `for line in text.lines() {`: `lines()` gives each line as a slice of `text`, without the newline.
+3. `if let Some((turbine, kw)) = turbine_and_power(line) {`: lines the parser rejects are skipped.
+4. `*totals.entry(turbine).or_insert(0.0) += kw * 10.0 / 60.0;`. `entry(turbine)` finds the turbine's place in the
+   map, `or_insert(0.0)` creates it at zero the first time, and the `*` reaches the number to add to. A reading is the
+   power over ten minutes, a sixth of an hour, so `kw * 10.0 / 60.0` is the energy in kWh (2,100 kW for ten minutes is
+   350 kWh).
+
+The usual slip: **`entry(turbine.to_string())`.** That makes a `String` per line again, and the map then has `String`
+keys, which no longer matches the return type:
+
+```text
+16 |             *totals.entry(turbine.to_string()).or_insert(0.0) += kw * 10.0 / 60.0;
+   |              ------       ------------------- this argument has type `String`...
+   |              |
+   |              ... which causes `totals` to have type `HashMap<String, f64>`
+...
+19 |     totals
+   |     ^^^^^^ expected `HashMap<&str, f64>`, found `HashMap<String, f64>`
+```
+
 ```bash run
 cd /workspace/27-speed && cargo run -q --release
 ```
@@ -111,7 +147,8 @@ Press **Check**.
 :::
 
 :::step{type=try title="The race"}
-The first run writes `data/quarter.log`; then each program reads the 16 MB file and totals it:
+The first run writes `data/quarter.log` (16,174,088 bytes); then each program reads the 16 MB file and totals it. We
+ran each one several times on a lab machine; the times here are typical:
 
 ```text
 $ cargo run -q --release
@@ -133,16 +170,15 @@ read and totalled in 176.5 ms
 
 | Version | Time | Against Rust release |
 |---|---|---|
-| Rust, `--release`, slices and borrowed keys | 27 ms | 1 × |
-| Rust, `--release`, a `Vec<String>` and a `String` key per line | 62 ms | 2.3 × slower |
-| Rust, debug build | 177 ms | 6.5 × slower |
-| Python, the same job | 182 ms | 6.7 × slower |
+| Rust, `--release`, slices and borrowed keys | 26 to 28 ms | 1 × |
+| Rust, `--release`, a `Vec<String>` and a `String` key per line | 76 to 77 ms | about 2.9 × slower |
+| Rust, debug build | 177 to 179 ms | about 6.5 × slower |
+| Python 3.12, the same job | 179 to 186 ms | about 6.7 × slower |
 
 The same answer every time, 2,696,858 kWh for T07. Rust in release is **6.7 times** faster than Python here, which is
 typical for simple text work; arithmetic in plain Python loops often shows 20 to 100 times. The second row is the same Rust
-program written the copying way (`split(',')` into `String`s), timed in a later run on the same machine (62.3 ms, while
-the fast version took 25.8 ms in that run): more than twice as slow.
-Half of Rust's advantage here came from not copying. And a debug build is as slow as Python: always measure with
+program written the copying way (each line split into a `Vec<String>`, and a `String` key cloned for the map), timed
+in the same session: almost three times as slow. Copying alone cost about 50 ms here, a third of the gap to Python. And a debug build is as slow as Python: always measure with
 `--release` (chapter 21).
 
 For one file, the difference is a fraction of a second. For a server that does this work all day, it is the difference
