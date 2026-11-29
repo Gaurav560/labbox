@@ -30,6 +30,14 @@ owner still has its value. To change the value through a reference, use `*` to r
 Finish `average_power(log)`: add the readings with `for kw in log { total += kw; }` (start with `let mut total = 0.0;`)
 and return `total / log.len() as f64`.
 
+The `if log.is_empty() { return 0.0; }` at the top is already there: dividing by a length of 0 would give `NaN` ("not
+a number"), so an empty log returns early. `log.len()` is a `usize` (a whole number, chapter 3), which is why it needs
+`as f64` before dividing.
+
+The usual slip, tried on this lab's machine: `total / log.len()` without `as f64`. The compiler answers
+`error[E0277]: cannot divide f64 by usize`, and a long list of what it could divide instead; the first line is the
+one to read.
+
 Press **Check**.
 :::
 
@@ -75,8 +83,9 @@ help: instead, you are more likely to want to return an owned value
 1 + fn latest() -> Vec<f64> {
 ```
 
-(Shortened with "...".) "There is no value for it to be borrowed from": return the vector itself, not a reference to
-it. Chapter 19 explains lifetimes, the compiler's word for "how long a reference is valid".
+(Shortened with "...": the part left out suggests the `'static` lifetime, which the compiler itself calls uncommon.)
+"There is no value for it to be borrowed from": return the vector itself, not a reference to it. Both errors were
+re-run tonight on Rust 1.100, from small files we wrote for the lesson. Chapter 19 explains lifetimes, the compiler's word for "how long a reference is valid".
 
 :::diagram{name="rs-borrow"}
 Many readers, or one writer: why push is refused while a reference into the vector is still in use.
@@ -114,7 +123,12 @@ A meter glitch sometimes reports 9,999 kW from a turbine that can make 2,500. Fi
 cd /workspace/07-borrowing && cargo run --bin ch07-borrowing
 ```
 
-Press **Check**.
+Press **Check**. It caps `[2100.0, 9999.0, 2500.0, 3100.5]` at 2,500 and expects `[2100.0, 2500.0, 2500.0, 2500.0]`:
+a reading of exactly 2,500 stays as it is.
+
+The usual slip, tried on this lab's machine: forgetting the stars, `if kw > max_kw { kw = max_kw; }`. `kw` is a
+reference, not a number, so the compiler answers `mismatched types`: you cannot compare a `&mut f64` with an `f64`,
+or store a number in a reference. `*kw` is the reading itself.
 :::
 
 :::step{type=try title="One glitch, and a wrong average"}
@@ -172,8 +186,10 @@ What does `*kw = max_kw;` change?
 :::
 
 :::step{type=deep-dive title="Go deeper: borrowing in practice"}
-**Non-lexical lifetimes.** Since 2018 a borrow ends at its **last use**, not at the end of the block, so code like
-`let first = log[0]; log.push(x);` (a copy, not a reference) and many other patterns compile.
+**Non-lexical lifetimes.** Since 2018 a borrow ends at its **last use**, not at the end of the block. Move the
+`println!` in the conflict example **before** the `push`, and it compiles: we tried it, and it printed `2100`, then
+the vector with three readings. The reference was finished with before anything changed. (Copying the value out,
+`let first = log[0];` without `&`, also works: then there is no reference at all.)
 
 **Methods borrow too.** `log.len()` borrows `log` to read it; `log.push(x)` borrows it mutably. The `.` does the `&` for
 you.
