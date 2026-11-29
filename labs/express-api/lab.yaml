@@ -526,3 +526,30 @@ chapters:
         examples:
           - call: "npm test"
             gives: "every test passes"
+  - id: config-logging
+    title: Configuration and logging
+    file: chapters/18-config-logging.md
+    minutes: 50
+    folder: 18-config-logging
+    setup: [bash, /lab/setup/hivelog.sh]
+    tasks:
+      - id: config_env
+        title: "config.js: settings checked at start-up"
+        hints:
+          - "config.js copies process.env without checking it: PORT=8080 stays text and PORT=abc is accepted."
+          - "A zod schema of process.env with enums, coerced numbers and defaults; a refine adds the production rule for HIVELOG_SECRET."
+          - "safeParse process.env, throw an Error listing each issue's path and message when it fails, and export env, port, logLevel and secret from the data."
+        examples:
+          - call: "PORT=abc node server.js"
+            gives: "Error: Hivelog's settings are wrong: PORT: ..."
+          - call: "NODE_ENV=production node server.js"
+            gives: "an error naming HIVELOG_SECRET"
+      - id: request_id
+        title: "an id for every request"
+        hints:
+          - "Responses carry no X-Request-Id, and the log lines cannot be told apart."
+          - "Keep a sane incoming X-Request-Id (8 to 64 letters, digits and dashes) or make one with crypto.randomUUID(); store it in req.id."
+          - "Send it back with res.set, make req.log with log.child({ reqId }), and add requestId: req.id to the 500 body in app.js."
+        examples:
+          - call: "GET /hives/3"
+            gives: "X-Request-Id: 3a0725a0-..."

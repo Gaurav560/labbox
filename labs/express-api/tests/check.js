@@ -858,6 +858,63 @@ chapter("testing", "17-testing", {
   test_errors: testerTask("test_errors"),
 });
 
+// ---------- chapter 18: configuration and logging ----------
+function loadConfig(f, extra) {
+  const { spawnSync } = require("node:child_process");
+  const env = { PATH: process.env.PATH, NODE_PATH: process.env.NODE_PATH, ...extra };
+  const p = spawnSync(process.execPath, ["-e", "process.stdout.write(JSON.stringify(require('./config')))"], { cwd: path.join(W, f), env, encoding: "utf8", timeout: 15000 });
+  let value = null;
+  try {
+    value = JSON.parse(p.stdout);
+  } catch {}
+  return { ok: p.status === 0, value, err: p.stderr || "" };
+}
+const SECRET32 = "a-long-random-secret-for-the-check-0123456789";
+
+PASS.config_env = "Settings read once, checked, typed and defaulted: a wrong PORT or a missing production secret stops Hivelog at start-up with a clear message.";
+PASS.request_id = "Every request has an id, in the response, in every log line and in the 500 body: a keeper can quote it and you can find the exact log line.";
+chapter("config-logging", "18-config-logging", {
+  async config_env(f) {
+    const plain = loadConfig(f, {});
+    if (!plain.ok) fail(`config.js fails with no settings at all; every setting has a default. ${plain.err.split("\n").find((l) => /Error/.test(l)) || ""}`);
+    if (plain.value?.port !== 3000 || plain.value?.logLevel !== "info" || plain.value?.env !== "development") {
+      fail("With nothing set: port 3000 (a number), logLevel info, env development.", '{"env":"development","port":3000,"logLevel":"info",...}', JSON.stringify(plain.value));
+    }
+    const port = loadConfig(f, { PORT: "8080" });
+    if (port.value?.port !== 8080) fail("PORT=8080 should give the number 8080 (environment variables are text: coerce it).", 8080, JSON.stringify(port.value?.port));
+    const bad = loadConfig(f, { PORT: "abc" });
+    if (bad.ok) fail("PORT=abc should stop Hivelog with an error, not start on port NaN.", "an error naming PORT", JSON.stringify(bad.value));
+    if (!/PORT/.test(bad.err)) fail("The error should name the setting that is wrong (PORT).", "...PORT: ...", bad.err.split("\n").find((l) => /Error/.test(l)) || bad.err.slice(0, 120));
+    const level = loadConfig(f, { LOG_LEVEL: "loud" });
+    if (level.ok) fail("LOG_LEVEL=loud should be refused: only debug, info, warn and error.", "an error", JSON.stringify(level.value));
+    const prod = loadConfig(f, { NODE_ENV: "production" });
+    if (prod.ok) fail("In production, a missing HIVELOG_SECRET must stop Hivelog: tokens signed with the development secret could be forged by anyone who read the code.", "an error naming HIVELOG_SECRET", "it started");
+    if (!/HIVELOG_SECRET/.test(prod.err)) fail("The production error should name HIVELOG_SECRET.", "HIVELOG_SECRET ...", prod.err.split("\n").find((l) => /Error/.test(l)) || "");
+    const good = loadConfig(f, { NODE_ENV: "production", HIVELOG_SECRET: SECRET32 });
+    if (!good.ok || good.value?.secret !== SECRET32) fail("NODE_ENV=production with a long HIVELOG_SECRET should start, using that secret.", SECRET32, good.value?.secret ?? good.err.slice(0, 120));
+  },
+  async request_id(f) {
+    await freshDb();
+    const app = loadApp(f);
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+    const a = await call(app, "GET", "/hives/3");
+    if (!uuid.test(a.headers["x-request-id"] || "")) fail("Every response should carry X-Request-Id, a new id from crypto.randomUUID().", "X-Request-Id: 3a0725a0-b86b-...", a.headers["x-request-id"] ?? "missing");
+    const b = await call(app, "GET", "/hives/3");
+    if (b.headers["x-request-id"] === a.headers["x-request-id"]) fail("Each request needs its own id: make it inside the middleware, per request.", "two different ids", "the same id twice");
+    const kept = await call(app, "GET", "/hives/3", undefined, { "X-Request-Id": "phone-7f3a-2026" });
+    if (kept.headers["x-request-id"] !== "phone-7f3a-2026") fail("An id the caller sent (8 to 64 letters, digits and dashes) should be kept and sent back.", "phone-7f3a-2026", kept.headers["x-request-id"]);
+    const odd = await call(app, "GET", "/hives/3", undefined, { "X-Request-Id": "drop table; <script>" });
+    if (!uuid.test(odd.headers["x-request-id"] || "")) fail("An id that does not look sane must be replaced by a new one, never copied into logs and headers.", "a new uuid", odd.headers["x-request-id"]);
+    await sql("ALTER TABLE inspections RENAME TO inspections_gone");
+    const crash = await call(app, "GET", "/inspections");
+    await sql("ALTER TABLE inspections_gone RENAME TO inspections");
+    expectStatus(crash, 500, "GET /inspections with its table missing");
+    if (!crash.body?.requestId || crash.body.requestId !== crash.headers["x-request-id"]) {
+      fail("The 500 body should include requestId, the same id as the X-Request-Id header, so a keeper can quote it.", `"requestId":"${crash.headers["x-request-id"]}"`, crash.text);
+    }
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);
