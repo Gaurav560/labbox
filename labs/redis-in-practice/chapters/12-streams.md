@@ -36,7 +36,7 @@ Edison's stock telegraph ticker.
 ```
 
 `XADD` takes the stream's key, the ID, and the fields. `'*'` means "Redis, choose the ID". The ID it chose is two
-numbers: the time in **milliseconds since 1970** when the entry was added (1795356002481 is in November 2026),
+numbers: the time in **milliseconds since 1970** when the entry was added (1795356002481 is 22 November 2026, 2 pm UTC),
 and a sequence number for entries added in the same millisecond. IDs only ever grow, so they also give you the
 order.
 
@@ -111,6 +111,9 @@ fields, `order` and `item`:
 | `o3` | `mangoes` |
 
 Let Redis choose the IDs. `XRANGE orders:stream - +` should show all three, oldest first. Press **Check**.
+
+Your steps, in words: three `XADD` commands, one per order, each with `'*'` for the ID and then `order`, its value,
+`item`, its value. Run them in the table's order: the stream keeps the order you add things in.
 :::
 
 :::step{type=concept title="Consumer groups: share the work, track it"}
@@ -172,6 +175,12 @@ Set up Basket's packing team on `orders:stream`:
 3. `packer1` has packed the first order. Acknowledge **only** that one, using its ID.
 
 `XPENDING orders:stream packing` should now show two pending orders, both held by `packer1`. Press **Check**.
+
+To find the first order's ID for step 3, look at what step 2 printed, or ask `XRANGE orders:stream - + COUNT 1`.
+
+The usual slip, tried in this lab: creating the group with `$` instead of `0`. `$` means "only entries added from now
+on", so the three orders already in the stream are invisible to the group, and `packer1`'s `XREADGROUP` answered
+nothing at all. To start again: `XGROUP DESTROY orders:stream packing`, then create it with `0`.
 :::
 
 :::step{type=try title="Look at a crashed worker's work"}
@@ -238,6 +247,10 @@ Finish the crashed worker's payments:
 2. `worker-2` has now processed them: acknowledge **both**, by their IDs. Do not delete them from the stream.
 
 `XPENDING payments:stream billing` should show 0 pending. Press **Check**.
+
+`XACK` accepts several IDs at once: `XACK payments:stream billing <first id> <second id>`. The usual slip is reaching
+for `XDEL` instead. That removes the entries from the stream itself, the record of the payments, and Check asks for
+both to stay. Acknowledging says "done"; deleting says "it never happened".
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
