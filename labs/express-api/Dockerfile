@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && ln -s /opt/labdeps/node_modules /node_modules \
     && ln -s /opt/labdeps/node_modules/.bin/autocannon /usr/local/bin/autocannon \
     && chown -R 1000:1000 /opt/npm-cache
-# npm reads the cache first, so `npm install express` works in the lab without the internet.
-ENV NODE_PATH=/opt/labdeps/node_modules NPM_CONFIG_CACHE=/opt/npm-cache NPM_CONFIG_PREFER_OFFLINE=true \
+# The lab has no internet: npm works only from this cache (offline=true), and says so at once for anything else.
+ENV NODE_PATH=/opt/labdeps/node_modules NPM_CONFIG_CACHE=/opt/npm-cache NPM_CONFIG_OFFLINE=true \
     NPM_CONFIG_AUDIT=false NPM_CONFIG_FUND=false
 USER 1000
