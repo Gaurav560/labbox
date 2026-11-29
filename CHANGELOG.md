@@ -2,6 +2,7 @@
 
 ## 29 November: SQL from zero rewritten (easy, detailed, checked)
 
+- Chapter 5 (joins): all queries re-run and matching; the ambiguous-column error quoted in full; the fare total measured before and after the join (40,155,000 against 953,617,000 paise); steps in words and slips for both tasks; the check's = NULL hint now fires even when the answer has no rows.
 - Chapter 4 (text, dates and NULL): all queries re-run; a real check fix: night_trips compared eight trips in order by departs_at alone, but three leave at 21:30 and three at 22:45, so the expected order itself was luck (our run gave 233, 227, 239). The task, hint, example, starter comment, reference and solution now ask for `ORDER BY departs_at, id` (progress already earned is kept). The check now names `= NULL` and asks for a tie-breaker when the order is wrong. Steps in words and slips for both tasks.
 - Chapter 3 (sorting and shaping): all queries re-run and matching; steps in words; the no-tie-breaker slip shown with the check's real message; DISTINCT without ORDER BY tried (it came back shuffled) and taught; rounding towards zero shown with -7 / 2; the whole-rupee claim counted.
 - Chapter 2 (asking for rows): all queries re-run and matching; the sequential scan timed (0.35 ms, the lesson said about 1 ms) and the missing trip_id index noted; steps in words and three slips per task; the check's missing-quotes hint now quotes the learner's own word instead of always 'confirmed'.
