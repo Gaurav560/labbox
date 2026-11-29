@@ -16,7 +16,7 @@ import {
 import { useAuth } from "../auth";
 import { usePhone } from "../usePhone";
 import JarvisVisual from "./JarvisVisual";
-import { NOTE_EVENT, OPEN_EVENT, setPendingOpen, snapshot, type JarvisNote, type OpenTarget, type PointTarget } from "./jarvisScreen";
+import { autoTargets, NOTE_EVENT, OPEN_EVENT, setPendingOpen, snapshot, type JarvisNote, type OpenTarget, type PointTarget } from "./jarvisScreen";
 import { pointAt } from "./jarvisLaser";
 import { LiveAudio, VOLUME_DEFAULT, VOLUME_MAX } from "./liveAudio";
 
@@ -88,6 +88,11 @@ function Live() {
     if (import.meta.env.DEV) {
       (window as unknown as { labboxOpen?: (t: OpenTarget) => void }).labboxOpen = (t) => openPlaceRef.current(t);
       (window as unknown as { labboxPoint?: (t: PointTarget) => boolean }).labboxPoint = (t) => pointAt(t); // browser tests
+      (window as unknown as { labboxSay?: (s: string) => PointTarget[] }).labboxSay = (s) => { // what a sentence would point at
+        const ts = autoTargets(s);
+        ts.forEach((t) => pointAt(t));
+        return ts;
+      };
     }
   }, []);
   const seesScreen = useRef(true); // their switch "Let Jarvis see my LabBox screen and terminal" (the server checks it too)
@@ -320,9 +325,18 @@ function Live() {
         if (n !== current.current) break;
         const before = turnChars.current[n] ?? 0;
         turnChars.current[n] = before + piece.length + 1;
-        if (Array.isArray(ev.points) && ev.points.length && seesScreen.current) {
-          pointQueue.current.push({ turn: n, at: before, targets: ev.points as PointTarget[] });
-          schedulePoints();
+        if (seesScreen.current) {
+          // His marks and what the server found, then what this page itself shows of the sentence: a button by its
+          // label, quoted words, words read from the page (owner, 30 November: "laser anywhere, everywhere").
+          const given = Array.isArray(ev.points) ? (ev.points as PointTarget[]) : [];
+          let found: PointTarget[] = [];
+          try { found = autoTargets(piece); } catch { found = []; }
+          const lessonGiven = given.some((t) => t.kind === "lesson");
+          const targets = [...given, ...found.filter((t) => !(lessonGiven && t.kind === "page"))].slice(0, 4);
+          if (targets.length) {
+            pointQueue.current.push({ turn: n, at: before, targets });
+            schedulePoints();
+          }
         }
         setLines((ls) => ls.map((l) => (l.who === "jarvis" && l.turn === n ? { ...l, text: l.text ? `${l.text} ${piece}` : piece } : l)));
         if (!openRef.current) { // the panel is closed: what he says shows beside the orb

@@ -181,7 +181,9 @@ export function takePendingOpen(labId: string): OpenTarget | null {
 export type PointTarget =
   | { kind: "line"; from: number; to: number; file?: string }
   | { kind: "lesson"; text: string }
-  | { kind: "ui"; name: string };
+  | { kind: "ui"; name: string }
+  | { kind: "page"; text: string } // any visible words on any page (owner, 30 November: "laser anywhere, everywhere")
+  | { kind: "label"; text: string }; // a button, link, tab or heading by the words on it
 type Pointer = (t: PointTarget) => DOMRect | null;
 const pointers = new Set<Pointer>();
 
@@ -195,24 +197,116 @@ export function usePointer(find: Pointer): void {
   }, []);
 }
 
-/** Where the target is on screen now, or null when nothing on the page shows it. */
+/** Where the target is on screen now, or null when nothing on the page shows it. The parts of the lab page answer
+ * first (the editor knows its lines); then the page as a whole, on every page of LabBox. */
 export function findTarget(t: PointTarget): DOMRect | null {
   for (const p of pointers) {
     let r: DOMRect | null = null;
     try { r = p(t); } catch { r = null; }
     if (r && r.width > 0 && r.height > 0) return r;
   }
+  try { return findOnPage(t); } catch { return null; }
+}
+
+// ------------------------------------------------------------------ the laser on any page (owner, 30 November)
+
+/* Jarvis's own panel, his bubble and the laser's canvas are never pointed at: his captions repeat his words. */
+const NOT_PAGE = ".jl-card, .jl-bubble, .jl-orb, canvas.jarvis-laser, script, style, noscript, [aria-hidden='true']";
+const CLICKABLE = "button, a[href], [role='button'], [role='tab'], [role='link'], summary, label, h1, h2, h3, h4, th, .btn, a strong, button strong, a h3, a h4";
+
+function shown(el: Element): boolean {
+  const r = el.getBoundingClientRect();
+  if (r.width < 2 || r.height < 2) return false;
+  const cs = getComputedStyle(el);
+  return cs.visibility !== "hidden" && cs.display !== "none" && Number(cs.opacity || "1") > 0.05;
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+function labelOf(el: Element): string {
+  return ((el.getAttribute("aria-label") || (el as HTMLElement).innerText || el.textContent || "").replace(/\s+/g, " ")).trim();
+}
+
+/** The page's buttons, links, tabs and headings with the words on them (visible, outside Jarvis's panel). */
+function labels(): { el: Element; text: string }[] {
+  const out: { el: Element; text: string }[] = [];
+  document.querySelectorAll(CLICKABLE).forEach((el) => {
+    if (el.closest(NOT_PAGE) || !shown(el)) return;
+    const text = labelOf(el);
+    if (text.length >= 2 && text.length <= 60 && text.split(" ").length <= 8) out.push({ el, text });
+  });
+  return out;
+}
+
+function pageRoot(): Element {
+  return document.querySelector("main") || document.body;
+}
+
+/** Any target on the page as a whole: words anywhere (outside his panel), or an element by its label. */
+function findOnPage(t: PointTarget): DOMRect | null {
+  if (t.kind === "label" || t.kind === "ui") {
+    const want = norm(t.kind === "label" ? t.text : t.name);
+    if (!want) return null;
+    const all = labels();
+    const hit = all.find((l) => norm(l.text) === want) || all.find((l) => norm(l.text).startsWith(want + " "))
+      || (want.split(" ").length >= 2 ? all.find((l) => norm(l.text).includes(want)) : undefined);
+    if (!hit) return null;
+    hit.el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return hit.el.getBoundingClientRect();
+  }
+  if (t.kind === "page" || t.kind === "lesson") {
+    const range = findText(pageRoot(), t.text, (n) => !!n.parentElement?.closest(NOT_PAGE));
+    if (!range) return null;
+    (range.startContainer.parentElement as Element | null)?.scrollIntoView({ block: "nearest" });
+    const r = range.getBoundingClientRect();
+    return r.width > 0 ? r : null;
+  }
   return null;
+}
+
+/** What a sentence of his names on the page (owner, 30 November: "he should be able to use laser anywhere"): a button,
+ * link, tab or heading by its label (two or more words anywhere in the sentence; one word only as written, capital and
+ * all, and not as the sentence's first word), words he quotes, and a run of six or more words read from the page. */
+export function autoTargets(sentence: string): PointTarget[] {
+  const out: PointTarget[] = [];
+  const said = ` ${norm(sentence)} `;
+  const firstWord = (sentence.trim().match(/^[\p{L}\p{N}]+/u) || [""])[0];
+  const seen = new Set<string>();
+  for (const { text } of labels()) {
+    const n = norm(text);
+    if (!n || seen.has(n)) continue;
+    const words = n.split(" ");
+    // one word ("Continue →" is the word Continue): only as written on the button, capital and all, not opening the sentence
+    const word = (text.match(/[\p{L}\p{N}]+/u) || [""])[0];
+    const named = words.length >= 2 ? said.includes(` ${n} `)
+      : word.length >= 3 && /^\p{Lu}/u.test(word) && word !== firstWord
+        && new RegExp(`(^|[^\\p{L}])${word}([^\\p{L}]|$)`, "u").test(sentence);
+    if (named) { seen.add(n); out.push({ kind: "label", text }); }
+    if (out.length >= 2) break;
+  }
+  for (const m of sentence.matchAll(/[\u201c"]([^\u201d"]{3,160})[\u201d"]/g)) {
+    const q = m[1].trim();
+    if (q.split(/\s+/).length >= 2 && !seen.has(norm(q))) { seen.add(norm(q)); out.push({ kind: "page", text: q }); }
+  }
+  if (!out.some((t) => t.kind === "page")) {
+    const words = norm(sentence).split(" ").filter(Boolean);
+    if (words.length >= 6) {
+      const range = findText(pageRoot(), words.join(" "), (n) => !!n.parentElement?.closest(NOT_PAGE), 6);
+      if (range) out.push({ kind: "page", text: range.toString().slice(0, 160) });
+    }
+  }
+  return out;
 }
 
 /** Finds words on the page the way a person reads them (owner, 29 November: "texts in the lesson, Jarvis found hard to
  * laser"): letters and numbers only, any case, any quotes or punctuation ("Harsh’s" matches "Harsh's"), across bold
  * and code. If the whole passage is not there, the longest run of four or more of its words that is. */
-export function findText(root: Element, text: string): Range | null {
+export function findText(root: Element, text: string, skip?: (n: Text) => boolean, least = 4): Range | null {
   const map: { node: Text; at: number }[] = [];
   let flat = "";
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
+    if (skip && skip(n)) continue;
     const s = n.textContent ?? "";
     for (let i = 0; i < s.length; i++) {
       const ch = /[\p{L}\p{N}]/u.test(s[i]) ? s[i].toLowerCase() : " ";
@@ -225,7 +319,7 @@ export function findText(root: Element, text: string): Range | null {
   const words = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").filter(Boolean);
   if (!words.length) return null;
   let at = -1, len = 0;
-  for (let size = words.length; size >= Math.min(4, words.length) && at < 0; size--) {
+  for (let size = words.length; size >= Math.min(least, words.length) && at < 0; size--) {
     for (let from = 0; from + size <= words.length && at < 0; from++) {
       const want = words.slice(from, from + size).join(" ");
       const i = flat.indexOf(want);
