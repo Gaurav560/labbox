@@ -28,7 +28,8 @@ safar=# SELECT id, name FROM passengers WHERE name LIKE 'Asha%' ORDER BY id LIMI
 (4 rows)
 ```
 
-`'Asha%'` means "starts with Asha". `'%Patil'` would mean "ends with Patil", and `'%an%'` "contains an anywhere".
+`'Asha%'` means "starts with Asha". `'%Patil'` means "ends with Patil" (Safar has 133 of them, the answer for the
+support team), and `'%an%'` "contains an anywhere".
 
 Like `=`, `LIKE` cares about capital letters. `ILIKE` (a Postgres extra; the I is for "insensitive") does not:
 
@@ -50,7 +51,7 @@ Postgres has many text functions too. `upper(name)` gives `PUNE`, `lower(...)` t
 characters (4 for Pune), and `||` joins texts: `name || ', ' || state` gives `Pune, Maharashtra`.
 
 **Check yourself:** which names does `LIKE '_avi%'` match? (Names whose second, third and fourth letters are
-"avi", like Ravi: one character, then "avi", then anything.)
+"avi", like Ravi Khan: one character, then "avi", then anything.)
 :::
 
 :::step{type=example title="Worked example: dates and times"}
@@ -85,7 +86,7 @@ safar=# SELECT id, departs_at, departs_at + interval '9 hours' AS arrives_about 
 ```
 
 It crosses midnight into 2 November, and Postgres handles that for you. To compare, write a timestamp as text in
-`'YYYY-MM-DD HH:MM'` form; Postgres turns it into a timestamp. The cleanest way to ask for "one day" is a range:
+`'YYYY-MM-DD HH:MM'` form; Postgres turns it into a timestamp. The cleanest way to ask for "one day" is a **half-open range**:
 **from** the start of the day, **up to but not including** the next day:
 
 ```sql
@@ -151,10 +152,27 @@ Now with `IS NULL` instead, and see the real number.
 
 :::step{type=task task=night_trips title="Your turn: the night buses of 15 November"}
 Operations needs to check the drivers' rest hours. In `04-text-dates-null/q1.sql`, list every trip that leaves
-**at 21:00 or later on 15 November 2026**: its `id` and `departs_at`, earliest first.
+**at 21:00 or later on 15 November 2026**: its `id` and `departs_at`, earliest first. Several buses leave at the same minute, so give equal times a tie-breaker: the lowest `id` first
+(chapter 3).
 
-Use a range for "on 15 November, from 21:00": from `'2026-11-15 21:00'`, up to but not including the next day. Run
-it, then press **Check**.
+Use a range for "on 15 November, from 21:00": from `'2026-11-15 21:00'`, up to but not including the next day.
+
+Step by step:
+
+1. `SELECT id, departs_at FROM trips`.
+2. `WHERE departs_at >= '2026-11-15 21:00' AND departs_at < '2026-11-16'`.
+3. `ORDER BY departs_at, id;`. You should see eight trips: three at 21:30 (227, 233, 239), three at 22:45 and two
+   at 23:30.
+
+The usual slips:
+
+- **`ORDER BY departs_at` alone.** When we ran it, the three 21:30 trips came back as 233, 227, 239, and Check says
+  `the right rows, in the wrong order`. Equal times need the `id` to decide.
+- **`departs_at = '2026-11-15'`** means exactly midnight, and gives 0 rows.
+- **`<= '2026-11-16'`** happens to give the same eight trips (no bus leaves at exactly midnight), but it would also
+  catch one that did. Keep the half-open `<` habit.
+
+Run it, then press **Check**.
 :::
 
 :::step{type=concept title="Living with NULL: COUNT and COALESCE"}
@@ -195,7 +213,15 @@ on every column except `email`. Chapter 9 shows how to set that rule yourself.
 The marketing team wants to know how many passengers they cannot email. In `04-text-dates-null/q2.sql`, return
 **how many passengers have no email address**: one number.
 
-Press **Check**. If you get 0, look at the previous step again.
+Step by step: `SELECT COUNT(*) FROM passengers WHERE email IS NULL;`. The answer is 2,000 minus 1,715.
+
+The usual slips:
+
+- **`email = NULL`** gives 0 with no error, and Check says it compares with NULL using `=`.
+- **`COUNT(email)`** counts the emails that **are** there: 1,715.
+- **`email = ''`** looks for an empty text, which is a real value, not NULL: 0 here.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

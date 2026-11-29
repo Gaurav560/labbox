@@ -150,11 +150,11 @@ chapters:
     hints:
     - Trips leaving from 21:00 on 15 November until the end of that day.
     - 'Compare departs_at with timestamps written as text: ''2026-11-15 21:00''.'
-    - departs_at >= '2026-11-15 21:00' AND departs_at < '2026-11-16', sorted by departs_at.
+    - departs_at >= '2026-11-15 21:00' AND departs_at < '2026-11-16', sorted by departs_at and then id.
     examples:
     - call: psql -f q1.sql
       gives: id, departs_at
-      note: earliest first
+      note: earliest first, equal times by id
   - id: missing_emails
     title: passengers without an email
     xp: 20
