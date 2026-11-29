@@ -335,3 +335,33 @@ chapters:
             gives: "201, Location: /apiaries/4"
           - call: 'POST /apiaries {"name":"manghar ridge",...}'
             gives: "409"
+  - id: postgres
+    title: Postgres from Node
+    file: chapters/11-postgres.md
+    minutes: 55
+    folder: 11-postgres
+    part: Data
+    setup: [bash, /lab/setup/hivelog.sh]
+    tasks:
+      - id: pool_query
+        title: "GET /hives/:id from Postgres"
+        hints:
+          - "routes/hives.js has no route for one hive yet."
+          - "Make the id safe with idFrom first (a 404 when it gives null): Postgres refuses NaN as an integer."
+          - "await pool.query with the HIVE query, WHERE id = $1 and [id] as the values; answer rows[0], or a 404 when rows is empty."
+        examples:
+          - call: "GET /hives/3"
+            gives: '{"id":3,"apiaryId":1,"name":"MR-03",...}'
+          - call: "GET /hives/abc"
+            gives: "404"
+      - id: no_injection
+        title: "?name= as a parameter, not SQL text"
+        hints:
+          - "The name filter glues the client's text into the SQL, so ' OR 1=1 -- returns every hive."
+          - "Do it like the status filter: push the value into values and refer to it by its position."
+          - "The value to push is the name with a % after it; the condition is name ILIKE followed by the placeholder for values.length."
+        examples:
+          - call: "GET /hives?name=MR"
+            gives: "MR-01, MR-02, MR-03"
+          - call: "GET /hives?name=' OR 1=1 --"
+            gives: "[]"

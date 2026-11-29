@@ -19,4 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 # The lab has no internet: npm works only from this cache (offline=true), and says so at once for anything else.
 ENV NODE_PATH=/opt/labdeps/node_modules NPM_CONFIG_CACHE=/opt/npm-cache NPM_CONFIG_OFFLINE=true \
     NPM_CONFIG_AUDIT=false NPM_CONFIG_FUND=false
+# Chapter setup scripts (chapters 11 on): build Hivelog's database.
+COPY setup/ /lab/setup/
+RUN chmod -R a+rX /lab
 USER 1000
