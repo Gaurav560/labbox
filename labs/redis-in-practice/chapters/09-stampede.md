@@ -151,6 +151,12 @@ Change `price()` in `09-stampede/app.py` so that on a miss, only one request ask
    return it. If it never appears, ask the catalogue yourself.
 
 Run `python3 stampede.py paneer` again: it should say `catalogue calls: 1`. Press **Check**.
+
+The usual slip, tried in this lab: checking the lock and taking it in **two** commands, `if r.get(lock) is None:`
+and then `r.set(lock, "1", ex=5)`. That is chapter 2's read-then-write race again. Two requests can both see "no
+lock" before either sets it. We ran Check twice on that version: once 2 catalogue calls, once 1. Check allows 2,
+because a machine this small rarely shows more, but under real load many requests would slip through the gap. Only
+`nx=True` makes "is it free?" and "take it" one step.
 :::
 
 :::step{type=concept title="A herd of expiries: why lifetimes need jitter"}
@@ -193,6 +199,10 @@ fixed 60. (Python's `random` module needs an `import random` at the top of the f
 Cache a few prices at once (open several in parallel, or run the stampede script for different items) and look at
 their TTLs: they should differ. Press **Check**: it caches six prices at the same moment and compares their
 lifetimes.
+
+The usual slip, tried in this lab: `random.uniform(45, 60)`, which gives a decimal like 51.7. redis-py refuses it:
+`DataError: ex must be datetime.timedelta or int`, so every request fails with a 500. `randint` gives whole
+seconds.
 :::
 
 :::step{type=try title="The stampede, tamed"}
@@ -216,7 +226,8 @@ onions 60
 ```
 
 The expiries are now spread over fifteen seconds instead of landing in one (two of them happen to share 60,
-which is fine: what matters is that they no longer all arrive together). And the counters agree with the story: `MGET stats:price:hits stats:price:misses`
+which is fine: what matters is that they no longer all arrive together). A run tonight gave 45, 49, 46, 51, 52 and
+46: different numbers each time, because they are random. And the counters agree with the story: `MGET stats:price:hits stats:price:misses`
 answered 29 hits and 7 misses: the stampede's 29 waiters were served from the cache (hits), and the 7 misses were
 the stampede's single winner plus the six new prices.
 :::
