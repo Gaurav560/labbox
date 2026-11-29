@@ -45,6 +45,10 @@ Each arm is a **pattern** and what to do when it fits. Chapter 11 goes deep into
 Finish `classify(wind_ms, power_kw, fault)`: `match fault`. With `Some(code)`, return `Status::Fault(code)`. With
 `None`: below 3.0 m/s `Status::Calm`, from 25.0 `Status::StormStop`, otherwise `Status::Generating { kw: power_kw }`.
 
+Your steps, in words: a `match fault { ... }` with two arms. The `Some(code)` arm is one line. The `None` arm needs
+several, so its right side is a block in curly brackets holding chapter 5's `if` / `else if` / `else`, whose value
+becomes the arm's value. The check also tries a fault in calm wind (`1.0` m/s with fault 7): a fault always wins.
+
 Press **Check**.
 :::
 
@@ -116,6 +120,10 @@ cd /workspace/10-enums && cargo run
 ```
 
 Press **Check**.
+
+The usual slip, tried on this lab's machine: leaving out the empty check. For an empty log, `log[0]` asks for a
+reading that does not exist, and the program stops: `index out of bounds: the len is 0 but the index is 0`. The
+`return None;` must come before the first `log[0]`.
 :::
 
 :::step{type=try title="Four statuses and a day with no readings"}
@@ -146,6 +154,7 @@ call, with `unwrap_or(0.0)`, where it is visible. A dashboard might prefer to pr
 - [x] No: `Option<f64>` is not an `f64`; you must handle `None` first
 - [ ] Only if the log is not empty
 :::explain
+We tried it: `error[E0369]: cannot add {float} to Option<f64>`, with the left side labelled `Option<f64>`.
 `peak_power(&log).unwrap_or(0.0) + 100.0` compiles, and makes the choice visible.
 :::
 :::
