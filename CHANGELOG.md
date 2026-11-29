@@ -2,6 +2,7 @@
 
 ## 29 November: Postgres on call (new full course, Gridpay)
 
+- Chapter 11, two recharges at once: snapshots and isolation levels, a lost update caught and fixed with FOR UPDATE, write skew that only SERIALIZABLE stops, and retrying serialization failures (more than once, as the captured run shows); new diagram pg-lost-update.
 - Chapter 10, money that vanishes (Part 3 begins; chapter and task ids kept from the first version): autocommit and UPDATE 0, transactions, aborted transactions and savepoints, a CHECK constraint after repairing the data, and a transfer function that is all or nothing with FOUND checks (a meter with no wallet yet proves why); photo of Jim Gray.
 - Chapter 9, a billion readings (Part 2 ends): what a big DELETE costs, partitioning readings by month in India time, pruning, partitions created ahead, and retention by detaching and dropping a partition (7 ms against 396 ms and 121 MB of WAL); new diagram pg-partitions.
 - Chapter 8, finding the worst query: pg_stat_statements ranked by total and by mean, an N+1 page found by its calls and replaced by one join (153 ms to 6 ms on the lab, seconds on a real network), and why one statement can be counted twice; new diagram pg-n-plus-1.
