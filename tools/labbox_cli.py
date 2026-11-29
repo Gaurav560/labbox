@@ -569,6 +569,8 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
         containers.seed(lab, vol)
         services.ensure_services(lab, ws)
         containers._create(lab, ws)
+        if lab.setup_scope == "lab":
+            return _test_live_by_chapter(lab, ws, folder, vol)
         for ch in lab.chapters:
             if ch.setup:
                 lab_setup.exec_setup(lab, ws, ch)
@@ -601,6 +603,43 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
             pass
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.rmtree(f"{vol}.services", ignore_errors=True)
+
+
+def _test_live_by_chapter(lab: LabConfig, ws, folder: Path, vol: Path) -> bool:
+    """setup_scope lab: the chapters share one system that each setup rebuilds, so each chapter is tested on its own:
+    setup -> check must FAIL -> the chapter's solution files and its apply.sh (solution/<folder>/apply.sh) -> PASS."""
+    from app import checker, containers, lab_setup, workspace_files
+
+    ok = True
+    box = containers.client().containers.get(ws.container_name)
+    for ch in lab.chapters:
+        if ch.setup:
+            lab_setup.exec_setup(lab, ws, ch)
+        res = checker.check_live(lab, ch.id, ws)
+        print(f"  {ch.id} starter  {res.passed_count}/{res.total_count} passed ({res.duration_ms} ms, live)")
+        for r in res.results:
+            if r.passed:
+                ok = False
+                print(f"    ✗ {r.task}: should FAIL on starter: {r.message}")
+        sub = ch.folder or ch.id
+        src = folder / "solution" / sub
+        if src.is_dir():
+            shutil.copytree(src, vol / sub, dirs_exist_ok=True)
+            workspace_files.chown_tree(vol)
+            if (src / "apply.sh").is_file():
+                r = box.exec_run(["bash", "apply.sh"], user=containers.LEARNER_USER,
+                                 workdir=f"{lab.workspace.mount_path}/{sub}")
+                if r.exit_code != 0:
+                    print(f"    ✗ solution/{sub}/apply.sh failed: {r.output.decode(errors='replace')[-500:]}")
+                    ok = False
+                    continue
+        res = checker.check_live(lab, ch.id, ws)
+        print(f"  {ch.id} solution {res.passed_count}/{res.total_count} passed ({res.duration_ms} ms, live)")
+        for r in res.results:
+            if not r.passed:
+                ok = False
+                print(f"    ✗ {r.task}: should PASS on solution: {r.message}")
+    return ok
 
 
 def cmd_test_lab(args: argparse.Namespace) -> int:

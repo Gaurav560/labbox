@@ -1,6 +1,7 @@
 """Chapter setup (v2 spec 4.4): a script baked into the image runs once per learner per chapter,
 as root, the first time the chapter is opened on a running machine. Seed data, injected failures."""
 import logging
+from pathlib import Path
 
 from docker.errors import APIError
 from fastapi import HTTPException
@@ -40,6 +41,18 @@ def exec_setup(lab: LabConfig, ws: Workspace, chapter: Chapter) -> None:
         raise HTTPException(500, f"The chapter setup failed (exit {result.exit_code}). Try Reset lab.\n{output}")
 
 
+def _in_place_path(ws: Workspace) -> Path:
+    """setup_scope lab: which chapter's setup the shared system holds now (a mark next to the workspace folder)."""
+    return Path(f"{ws.volume_path}.setup-chapter")
+
+
+def chapter_in_place(ws: Workspace) -> str | None:
+    try:
+        return _in_place_path(ws).read_text().strip() or None
+    except OSError:
+        return None
+
+
 def run_setup(session: Session, user: User, lab: LabConfig, chapter_id: str) -> SetupResult:
     assert user.id is not None
     chapter = lab.chapter(chapter_id)
@@ -48,8 +61,15 @@ def run_setup(session: Session, user: User, lab: LabConfig, chapter_id: str) -> 
     ran = False
     with shared.lock(f"{ws.container_name}:setup"):
         session.refresh(cp)
-        if chapter.setup and not cp.setup_done:
+        # A shared system (setup_scope lab) holds one chapter at a time: coming back to a chapter sets it up again.
+        back = lab.setup_scope == "lab" and cp.setup_done and chapter_in_place(ws) != chapter_id
+        if chapter.setup and (not cp.setup_done or back):
             exec_setup(lab, ws, chapter)
+            if lab.setup_scope == "lab":
+                try:
+                    _in_place_path(ws).write_text(chapter_id)
+                except OSError:
+                    log.warning("Could not note the chapter in place for %s", ws.container_name)
             cp.setup_done = True
             ran = True
             log.info("Setup done user=%s lab=%s chapter=%s", user.id, lab.id, chapter_id)
