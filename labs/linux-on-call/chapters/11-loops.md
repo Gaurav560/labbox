@@ -123,6 +123,13 @@ prefix, and a lowercase `.jpg`.
 
 Use one loop (a dry run with `echo` first is a good idea). `ls photos` should end up showing `sky-0001.jpg` to
 `sky-0012.jpg`. Press **Check**.
+
+Your steps, in words: `cd photos`; loop over `IMG_*.JPG`; inside the loop cut `IMG_` from the front into a variable
+(`n=${f#IMG_}` gives `0001.JPG`), then `mv "$f"` to `sky-`, the number with `.JPG` cut from its end, and `.jpg`.
+
+The usual slip, tried against the check: cutting only the front, `mv "$f" "sky-${f#IMG_}"`. The names became
+`sky-0001.JPG`, with the capital ending, and Check shows them next to the wanted `sky-0001.jpg`. If that happens, a
+second loop over `sky-*.JPG` fixes the endings.
 :::
 
 :::step{type=concept title="while, read and functions"}
@@ -186,7 +193,15 @@ Finish `report.sh` in `/workspace/11-loops`. Given a folder as `"$1"`, it prints
 
 the date, a space, and the number of captures (lines minus the header). Ignore any other files in the folder.
 
-`bash report.sh captures` should print six lines. The check runs it on a folder it makes itself. Press **Check**.
+`bash report.sh captures` should print six lines, starting `2026-11-17 212` and ending `2026-11-22 187`. The check
+runs it on a folder it makes itself. Press **Check**.
+
+Your steps, in words: loop over `"$1"/captures-*.csv` (the quotes around `"$1"`, the `*` outside them, so it still
+expands); for each file, `basename` with `.csv` and a `#` cut give the date; `wc -l <` gives the lines; `echo` the
+date and `$((lines - 1))`. The glob is already in alphabetical order, which for these dates is oldest first.
+
+The usual slip, tried against the check: printing `wc -l` as it is. Every count is one too high, and Check says the
+header line is not a capture.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
