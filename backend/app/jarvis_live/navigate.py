@@ -22,7 +22,7 @@ TOOLS = [
          "lab": {"type": "string", "description": "The lab's name or id; leave out for the lab they are in (or used last)."},
          "chapter": {"type": "string", "description": "A chapter number ('2'), its title, 'next' or 'previous'; leave out to keep the chapter."},
          "step": {"type": "string", "description": "A step number ('3', counted from 1), 'next', 'previous', 'first', 'last' or a step's title; leave out to open the chapter where they left off."},
-         "place": {"type": "string", "enum": ["dashboard", "course"], "description": "Out of the lab: their dashboard (\"go home\", \"close this lab\") or the lab's course page (its overview and skill map)."},
+         "place": {"type": "string", "enum": ["dashboard", "course"], "description": "Only to leave the lessons: their dashboard (\"go home\", \"close this lab\") or a lab's course page, its overview and skill map, when they ask for the overview. Never together with a chapter or step: to open a chapter, give the chapter."},
          "mode": {"type": "string", "enum": ["read", "action"], "description": "Read mode (the lesson only) or Action mode (lesson, editor and terminal), when they ask to switch."},
      }}},
 ]
@@ -44,6 +44,10 @@ def resolve(session: Session, user: User, args: dict, page: dict) -> tuple[dict 
     """(where to go, how to say it) or (None, why not)."""
     lab_q = str(args.get("lab") or "").strip() or None
     place = str(args.get("place") or "").strip().lower()
+    if args.get("chapter") or args.get("step"):
+        # A chapter or step named wins over "place" (owner's test, 30 November: on the Rust course page, "open chapter
+        # one" came with place "course", the course page stayed, and he said he had opened the chapter).
+        place = ""
     if place == "dashboard" or (lab_q or "").lower() in ("dashboard", "home", "my labs", "labs", "the dashboard"):
         return {"path": "/labs"}, "their dashboard (no lab open)"
     if place == "course":

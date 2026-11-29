@@ -1374,3 +1374,19 @@ def test_openai_decides_his_own_voice_from_the_speakers_is_dropped_and_its_reply
     assert "item_2" in SCRIPT.deleted  # the echo left the conversation
     spoken = " ".join(e["text"] for e in later if isinstance(e, dict) and e["type"] == "reply_text")
     assert "spoken aloud" not in spoken  # the reply to the echo was stopped
+
+
+def test_a_chapter_named_wins_over_the_course_page(api):
+    """Owner's test, 30 November: on the Rust course page, "open chapter one" came with place "course"; the course page
+    stayed and he said he had opened the chapter. A chapter or step named now always opens the chapter."""
+    from app.jarvis_live import navigate
+    from app.labs import get_lab
+    lab = get_lab("python-basics")
+    h, uid = signup(api)
+    with Session(engine) as s:
+        user = s.get(User, uid)
+        target, where = navigate.resolve(s, user, {"lab": lab.title, "place": "course", "chapter": "1", "mode": "action"},
+                                         {"lab": lab.id})
+        assert target == {"lab": lab.id, "chapter": lab.chapters[0].id, "step": None, "mode": "action"}, where
+        course, _ = navigate.resolve(s, user, {"lab": lab.title, "place": "course"}, {})
+        assert course == {"path": f"/courses/{lab.id}"}  # the overview, when that is all they asked for
