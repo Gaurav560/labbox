@@ -446,3 +446,33 @@ chapters:
         examples:
           - call: "GET /harvests/export.csv"
             gives: "id,hive,apiary,date,kg, then one line per harvest"
+  - id: auth
+    title: Who is calling?
+    file: chapters/15-auth.md
+    minutes: 60
+    folder: 15-auth
+    part: Production
+    setup: [bash, /lab/setup/hivelog.sh]
+    tasks:
+      - id: login_token
+        title: "POST /login: a signed token"
+        hints:
+          - "The login router has no route yet, so POST /login is a 404."
+          - "Find the keeper by email with a parameter, then check the password with verifyPassword against password_hash."
+          - "Any failure gets one and the same 401; success answers res.json with a token from sign({ sub, role })."
+        examples:
+          - call: 'POST /login {"email":"ravi@hivelog.example","password":"waggle-dance-7"}'
+            gives: '{"token":"eyJ..."}'
+          - call: "the same with a wrong password"
+            gives: '401, {"error":"wrong email or password"}'
+      - id: require_role
+        title: "requireAuth (401) and requireRole (403)"
+        hints:
+          - "Both middleware functions just call next(), so anyone can add and delete hives."
+          - "Read the Authorization header, split it on the space, and verify the token when the first word is Bearer."
+          - "No claims: 401 with WWW-Authenticate: Bearer. Otherwise set req.keeper and call next(); requireRole answers 403 when req.keeper.role differs."
+        examples:
+          - call: "POST /hives with no token"
+            gives: "401"
+          - call: "DELETE /hives/8 as Ravi (a keeper)"
+            gives: "403"

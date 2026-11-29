@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hivelog</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>Hivelog</h1>
+  <p>The hives of the cooperative, live from the API.</p>
+  <table>
+    <thead><tr><th>Hive</th><th>Species</th><th>Frames</th><th>Status</th></tr></thead>
+    <tbody id="hives"><tr><td colspan="4">Loading...</td></tr></tbody>
+  </table>
+  <p><a href="harvests/export.csv">Download this season's harvests (CSV)</a></p>
+  <script>
+    // The page asks the same API a phone app would. A relative path (no leading /) keeps it working in the Preview tab.
+    fetch("hives")
+      .then((res) => res.json())
+      .then((hives) => {
+        document.getElementById("hives").innerHTML = hives
+          .map((h) => `<tr><td>${h.name}</td><td>${h.species}</td><td>${h.frames}</td><td class="${h.status}">${h.status}</td></tr>`)
+          .join("");
+      });
+  </script>
+</body>
+</html>
