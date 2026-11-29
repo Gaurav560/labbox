@@ -659,7 +659,7 @@ function Live() {
                 <span>Let him see my LabBox screen and terminal<small>Only LabBox, only when he looks; secrets are hidden.</small></span>
               </label>
               <label className="jv-choice jv-field">
-                <span>Call me<small>Leave empty for your first name.</small></span>
+                <span>Call me<small>Leave empty for "Sir".</small></span>
                 <input type="text" maxLength={40} defaultValue={st.preferences.address ?? ""} placeholder="Your first name"
                   onBlur={(e) => { const v = e.target.value.trim(); setPrefs(v ? { address: v } : { clear_address: true }); }} />
               </label>

@@ -248,6 +248,7 @@ def fresh(monkeypatch):
     monkeypatch.setattr(s, "FISH_VOICE_ID", "voice-test")
     monkeypatch.setattr(s, "JARVIS_ENABLED", True)
     monkeypatch.setattr(s, "JARVIS_LISTEN", "guarded")  # most tests here describe the guarded layer; see the "openai" ones at the end
+    monkeypatch.setattr(s, "JARVIS_DEFAULT_ADDRESS", "")  # no default title, so replies are compared word for word
 
 
 def signup(api: TestClient, plan: str = "pro") -> tuple[dict, int]:
@@ -1390,3 +1391,24 @@ def test_a_chapter_named_wins_over_the_course_page(api):
         assert target == {"lab": lab.id, "chapter": lab.chapters[0].id, "step": None, "mode": "action"}, where
         course, _ = navigate.resolve(s, user, {"lab": lab.title, "place": "course"}, {})
         assert course == {"path": f"/courses/{lab.id}"}  # the overview, when that is all they asked for
+
+
+def test_sir_by_default_and_at_least_once_every_four_replies(api, monkeypatch):
+    """Owner, 30 November: "every 4 ... he should say at least 1 time sir to me. keep it by default hardcoded"."""
+    monkeypatch.setattr(get_settings(), "JARVIS_DEFAULT_ADDRESS", "Sir")  # the site's default
+    h, uid = signup(api)  # no "Call me" set: Sir by default
+    SCRIPT.replies = ["Good evening. How has your day been?", "That's fair.", "I would start with arrays.",
+                      "It takes ten minutes.", "Good choice.", "Happy to help."]
+    SCRIPT.transcripts = ["Hi.", "Tired.", "What next?", "How long?", "Okay.", "Thanks."]
+    said = []
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        for _ in range(6):
+            speak(ws, 8)
+            got = read(ws, lambda e: e["type"] == "turn_end")
+            said.append(" ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"))
+    assert said == ["Good evening, Sir. How has your day been?", "That's fair.", "I would start with arrays.",
+                    "It takes ten minutes.", "Good choice, Sir.", "Happy to help."]
+    assert live.with_title("Ready?", "Sir") == "Ready, Sir?"
+    assert live.with_title("It costs 3.5 rupees.", "Sir") == "It costs 3.5 rupees, Sir."
