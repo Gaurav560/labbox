@@ -22,7 +22,8 @@ INSTRUCTIONS = """Your laser: a real, visible red laser on their screen points a
 you say a line of their open file ("line 15", "lines 4 to 6", and the file's name if it is another file), quote a
 sentence of the lesson word for word in quotation marks, or mention Check, the terminal, the hint or the Output tab, the
 laser shows it to them. So name things exactly, and do not describe where things are on the screen: the laser does
-that. Never call it verbal or imaginary, and never say you cannot point."""
+that. Write line numbers as digits ("line 6", not "line six"). Never call it verbal or imaginary, and never say you
+cannot point: you can."""
 # Page parts are said by their name alone, so "press [[check]]" and "the [[check]] button" both read right.
 SAY = {"check": "Check", "terminal": "terminal", "task": "task", "hint": "hint", "editor": "editor", "lesson": "lesson",
        "output": "Output", "tutor": "tutor", "title": "title"}
@@ -129,11 +130,32 @@ def _plain(text: str) -> str:
     return " ".join(re.sub(r"[^\w]+", " ", text.lower()).split())
 
 
+_ONES = {w: i for i, w in enumerate("one two three four five six seven eight nine".split(), 1)}
+_TEENS = {w: i for i, w in enumerate("ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(), 10)}
+_TENS = {w: i * 10 for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
+_WORD_NUM = (r"(?:(?:" + "|".join(_TENS) + r")(?:[\s-](?:" + "|".join(_ONES) + r"))?|" + "|".join(_TEENS) + "|"
+             + "|".join(_ONES) + ")")
+_LINE_WORDS = re.compile(rf"\b(lines?\s+)({_WORD_NUM})\b(?:(\s*(?:-|to|and)\s*)({_WORD_NUM})\b)?", re.I)
+
+
+def _number(words: str) -> int:
+    parts = re.split(r"[\s-]+", words.lower())
+    return sum(_TENS.get(p, 0) + _TEENS.get(p, 0) + _ONES.get(p, 0) for p in parts)
+
+
+def digits(sentence: str) -> str:
+    """ "line six" -> "line 6", "lines four to six" -> "lines 4 to 6" (owner's test, 30 November: he said "Line six"
+    and the laser, which reads digits, never moved)."""
+    return _LINE_WORDS.sub(lambda m: m.group(1) + str(_number(m.group(2)))
+                           + ((m.group(3) + str(_number(m.group(4)))) if m.group(4) else ""), sentence)
+
+
 def auto(sentence: str, titles: list[str] | None = None) -> list[dict]:
     """Targets found in what he says, marks or not (owner, 29 November: "laser game needs to be super strong"; he never
     wrote a mark and said he could not point): "line 15 in main.py", a quoted sentence of the lesson, "press Check",
     "the terminal", "the hint", "the Output tab". The page draws only what it finds."""
     out: list[dict] = []
+    sentence = digits(sentence)
     file = _FILE.search(sentence)
     for m in _AUTO_LINE.finditer(sentence):
         a = int(m.group(1))
