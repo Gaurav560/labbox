@@ -81,7 +81,7 @@ built products on it, and today Linux runs most of the world's servers, every An
 and all of the fastest supercomputers.
 :::
 
-Linus Torvalds in 2003, at a Linux conference in Australia. He still leads the kernel today.
+Linus Torvalds in 2003, at a Linux conference in Perth, Australia. He still leads the kernel today.
 
 :::photo{src="/lesson-images/linux/linus-torvalds.webp" alt="A young Linus Torvalds, smiling broadly, in a white polo shirt under a gum tree" credit="Alex Dawson (photo), Bff (crop)" license="CC BY-SA 2.0" source="https://commons.wikimedia.org/wiki/File:Linus_Torvalds,_2002,_Australian_Linux_conference2.jpg"}
 Linus Torvalds in 2003, aged 33.
@@ -212,8 +212,19 @@ drwxr-xr-x 5 learner learner 100 Nov 22 18:15 dishes
 drwxr-xr-x 3 learner learner  60 Nov 22 18:15 observations
 ```
 
-A `d` at the very start means a folder (directory); `-` means a plain file. Then come the permissions (chapter 7), the
-owner, the size in bytes, and the date it last changed.
+Read one line from left to right:
+
+| Part | In the README line | Means |
+|---|---|---|
+| first character | `-` | the kind: `-` a plain file, `d` a folder (directory) |
+| the next nine | `rw-r--r--` | the permissions: who may read and change it (chapter 7) |
+| a number | `1` | how many names point at this file (a detail you can ignore for now) |
+| two names | `learner learner` | the owner, and the owner's group |
+| a number | `234` | the size in bytes: `README.txt` is 234 characters long |
+| a date | `Nov 22 18:15` | when it last changed (yours shows when your lab started) |
+| the name | `README.txt` | the file itself |
+
+The first line, `total 4`, is the disk space used by the files listed, in blocks of 1,024 bytes; you can ignore it.
 
 **Check yourself:** you are in `/workspace/01-why-linux/tara/dishes`. Where does `cd ..` take you? (To
 `/workspace/01-why-linux/tara`.)
@@ -231,6 +242,12 @@ echo WORD > /workspace/01-why-linux/answer-hidden.txt
 
 with the real word instead of WORD. (`echo` prints what you give it, and `>` sends that into a file instead of the
 screen. Chapter 4 explains `>` properly.) Press **Check**.
+
+Your steps, in words: go into the chapter folder, list the `tara` folder with the option that shows hidden files, and
+`cat` the file whose name starts with a dot. You will see a whole sentence; only its last word goes in the answer.
+
+The usual slip: saving the whole sentence. Check notices the words "secret word" in your file and says it should hold
+only the word itself. (Capital or small letters do not matter here.)
 :::
 
 :::step{type=example title="Worked example: reading a dish's status"}
@@ -241,14 +258,20 @@ $ cd /workspace/01-why-linux
 $ cd tara/dishes && pwd && ls
 /workspace/01-why-linux/tara/dishes
 dish-1  dish-2  dish-3
-$ cat tara/dishes/dish-3/status.txt
+$ cat dish-3/status.txt
 Dish 3: under repair, back on Friday
 ```
 
 1. `cd tara/dishes` used a relative path: from here, into `tara`, then into `dishes`. (`&&` runs the next command
    only if the one before it worked.)
 2. `ls` showed three folders, one per dish.
-3. `cat` with a longer path read the file directly, without moving there first. You can always give the whole path.
+3. `cat dish-3/status.txt` read the file with a path relative to where we now are, `tara/dishes`.
+
+Relative paths always start from where you are **now**, and that catches everyone at first. We tried
+`cat tara/dishes/dish-3/status.txt` from inside `tara/dishes`, and got
+`cat: tara/dishes/dish-3/status.txt: No such file or directory`: there is no `tara` folder inside `dishes`. When in
+doubt, `pwd` tells you where you are, or give the whole absolute path,
+`cat /workspace/01-why-linux/tara/dishes/dish-3/status.txt`, which works from anywhere.
 
 And when you mistype? Linux tells you, plainly:
 
@@ -284,6 +307,11 @@ folder for each year, month and day.
    needs quotes: `echo 'Two Words' > ...`).
 
 Press **Check**.
+
+Your steps, in words: `cd` down one level at a time from `tara/observations` (year, then month, then day), with `ls`
+at each level to see the next folder's name; or type the whole path at once with **Tab** completing each part. Then
+`cat plan.txt`. Without quotes, `echo` still prints two words with one space, but quotes make your intent clear and
+keep any extra spaces exactly as typed.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -325,6 +353,9 @@ cd is a shell builtin
 ls is /usr/bin/ls
 ```
 
+(If you have already run `ls` in this terminal, the second line says `ls is hashed (/usr/bin/ls)`: bash remembers
+where it found the program, so it need not search again.)
+
 `cd` has to be built in: a separate program could not change the folder of the shell that started it.
 
 **Asking for help.** Every command has a manual page: `man ls` (press `q` to leave it, space for the next page).
@@ -339,7 +370,10 @@ Sort entries alphabetically if none of -cftuvSUX nor --sort is specified.
 
 Chapter 3 shows how to read man pages quickly.
 
-**About this machine.** `uname -a` prints the kernel's version, and `cat /etc/os-release` names the distribution:
+**About this machine.** `uname -a` prints the kernel's version, and `cat /etc/os-release` names the distribution.
+One surprise: in this lab, `uname -r` shows the kernel of the computer that hosts the lab (tonight `7.0.0-43-generic`),
+because a lab machine is a **container**, a walled-off part of that computer that shares its kernel, while the files
+and tools around it are Ubuntu's:
 
 ```text
 $ cat /etc/os-release | head -2

@@ -23,7 +23,7 @@ rewritten without new notes images, at the owner's request: their 35 notes pages
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
 | 12 | redis-in-practice | Redis in practice | 17 | done (17 of 17) | 29 Nov |
-| 13 | linux-on-call | Linux on call | 15 | not started | |
+| 13 | linux-on-call | Linux on call | 15 | in progress (1 of 15) | 29 Nov |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
 | 15 | git-without-fear | Git without fear | 14 | not started | |
 | 16 | python-collections | Python collections (short) | 2 | not started | |
@@ -42,6 +42,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Linux ch 1 FINDING: the worked example ran cat tara/dishes/dish-3/status.txt from inside tara/dishes, which fails (No such file or directory); fixed and the mistake taught. ls -l explained column by column; the container's kernel in uname explained; Linus photo's place and year checked (Perth 2003); slips tried against the live check.
 - 29 Nov: Redis ch 17 done: the incident recreated from its setup and every fact re-measured (KEYS 2,457/2,628 us, ZRANGE 5,727/9,128, 17.5 MB, DEL 12,460 us, SCAN 30 x 142.5 us); slips tried against the live check (one r.scan call gives 1000; DEL is caught by the slow log). REDIS LAB DONE (17 of 17); validate passes; test-lab green.
 - 29 Nov: Redis ch 16 FINDINGS: the hash_tags check judged the first cart and wishlist it found, so a learner who had first made untagged keys failed even after making the tagged pair: the check now judges the best pair. A real, dangerous slip found: REPLICAOF redis 6379 sent to the main Redis is accepted, makes it a replica of itself and refuses every write (READONLY): now taught with the way back. Notes alt text said parentheses where the page shows braces: fixed. Replication and slots re-run.
 - 29 Nov: Redis ch 15 done: the restart re-run on a copy of the lab's Redis (DBSIZE 2 then 0; CONFIG back to appendonly yes); 'everything gone' made exact (only writes after AOF was switched off); restart with persistence on re-run (cart kept); BGSAVE, LASTSAVE and COW (565,248) re-run; the Redis 7 AOF folder's base, incr and manifest files explained from the real disk; check message 'always always' fixed; slips tried.
