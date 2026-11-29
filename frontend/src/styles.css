@@ -2753,3 +2753,23 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
   transition: opacity .3s; }
 .laser-pen-layer.drawing .laser-pen-hint { opacity: 0; }
 @media (max-width: 700px) { .laser-pen-label { display: none; } }
+
+/* Coming soon (owner, 29 November): six cards on the home page and /coming-soon, a slim strip on the dashboard.
+   Each card has its own ink colour (--ink) for the icon and the top edge. */
+.soon-cards { list-style: none; margin: var(--space-6) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.soon-card { position: relative; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-6); border: 1px solid var(--border); border-top: 3px solid var(--ink); border-radius: 16px; background: var(--panel); }
+.soon-card h3 { margin: var(--space-2) 0 0; font-size: 18px; letter-spacing: -0.01em; }
+.soon-card p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.6; }
+.soon-icon { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; color: var(--ink); background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.soon-chip { display: inline-block; padding: 3px 10px; border-radius: 999px; border: 1px dashed color-mix(in srgb, var(--ink, var(--muted)) 60%, var(--border)); color: var(--muted); font: 700 11px var(--font-code); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.soon-card .soon-chip { position: absolute; top: var(--space-6); right: var(--space-6); }
+.soon-cards.is-detailed { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.soon-notify { margin-top: var(--space-8); color: var(--muted); }
+.soon-strip { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4); margin: var(--space-8) 0 88px; padding: var(--space-4) var(--space-6); border: 1px dashed var(--border); border-radius: 14px; background: var(--panel); color: var(--text); }
+.soon-strip:hover { border-color: var(--muted); }
+.soon-strip-list { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); flex: 1; font-size: 14px; }
+.soon-strip-list span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--ink); vertical-align: 1px; }
+.soon-strip-go { font-weight: 600; white-space: nowrap; }
+@media (max-width: 900px) { .soon-cards, .soon-cards.is-detailed { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) { .soon-cards, .soon-cards.is-detailed { grid-template-columns: 1fr; } }
+.info-article .soon-cards { padding-left: 0; } .info-article .soon-card { margin-bottom: 0; }

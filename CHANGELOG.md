@@ -1,5 +1,13 @@
 # Changelog
 
+## 29 November: Coming soon on the website
+
+- Six "coming soon" cards, display only (owner: "first just show on the website"): interview reels for every lab (a
+  collection per lab), labs made for you, a live leaderboard (opt-in), AI hackathons, live quiz battles, and open
+  models with your own API key. On the home page of both designs (`#soon`, in the top menu), on a new public page
+  `/coming-soon` (linked from the footer), and as a slim card under the labs on the dashboard. One source:
+  `frontend/src/components/Upcoming.tsx`. Browser test `home.spec.ts` checks all three places.
+
 ## 29 November: Postgres on call (new full course, Gridpay)
 
 - Course complete: 20 chapters, 40 tasks; validate --strict passes, test-lab green chapter by chapter (every starter fails, every solution passes). The slow-checkout lab is unlisted (`listed: false`), its chapter living on as chapter 5. test-lab keeps its temporary workspace under VOLUMES_DIR (on /tmp, a tmpfs here, chapter 9's data counted against the db service's memory and the server was killed); chapter 18's scripted solution stops chapter 17's recovered server first, as the README tells learners. No notes pages yet (owner).

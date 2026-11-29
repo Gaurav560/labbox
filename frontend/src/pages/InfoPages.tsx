@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import Logo from "../components/Logo";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
+import { UpcomingCards } from "../components/Upcoming";
 import { SITE } from "../site";
 import { useTheme } from "../theme";
 
@@ -192,6 +193,19 @@ export function PricingPage() {
           </details>
         ))}
       </div>
+    </InfoLayout>
+  );
+}
+
+/** What is coming (owner, 29 November): display only; each one is built when the owner says so. */
+export function ComingSoonPage() {
+  return (
+    <InfoLayout wide title="Coming soon" intro={<p>What we are building next for {SITE.product}. None of these is ready yet; this page shows what is on the way.</p>}>
+      <UpcomingCards detailed />
+      <p className="soon-notify">
+        Want to hear when one opens? <a href={`mailto:${SITE.contactEmail}?subject=${encodeURIComponent("Tell me when it opens")}`}>Write to us</a> and
+        say which one.
+      </p>
     </InfoLayout>
   );
 }

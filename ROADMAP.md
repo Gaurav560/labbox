@@ -447,6 +447,16 @@ changeable in Admin, Jarvis. Pro is set by hand in Admin, Learners, until paymen
 - **Next, when the owner says go:** write one chapter's summary as plain text (FastAPI 7) for the owner to read on
   :5173; if approved, every chapter, then delete the AI note images (about 47 MB) and stop image spend for notes.
 
+### 2g. Coming soon on the website (owner, 29 November: "first just show on the website. i will tell each one when to build")
+
+- **Shown now (display only):** six "coming soon" cards on the home page (both designs, `#soon`, linked from the top
+  menu), a public page `/coming-soon` (linked from every footer), and a slim card under the labs on the dashboard. The
+  text lives in one place: `frontend/src/components/Upcoming.tsx`.
+- **The six, none built:** interview reels, one collection per lab (owner: per lab, not per lesson); labs made for you
+  (see 2c); a live leaderboard of the most active learners (opt-in names, as personal data); AI hackathons; live quiz
+  battles in real time; open-source models on LabBox's own servers with an API key for learners' projects.
+- **Next:** the owner says when each one is built; plan it then. Remove its card when it ships.
+
 ### 3. More labs in the other tracks (after the AI track)
 
 **Left over from the batch 2 proposal:** FastAPI CRUD with Postgres, SQL traps.

@@ -14,6 +14,7 @@ import { useToast } from "../components/Toasts";
 import { useStats } from "../stats";
 import ThemeButton from "../components/ThemeButton";
 import LockIcon from "../components/LockIcon";
+import { UPCOMING as COMING_FEATURES } from "../components/Upcoming";
 
 export const TRACK_LABEL: Record<string, string> = {
   languages: "Languages",
@@ -112,10 +113,22 @@ export default function LabsPage() {
             )}
           </section>
         ))}
+        {labs && <SoonStrip />}
       </main>
       </div>
       <Jarvis />
     </div>
+  );
+}
+
+/** What is coming (owner, 29 November): one slim card under the labs; signed-in learners never see the home page. */
+function SoonStrip() {
+  return (
+    <Link to="/coming-soon" className="soon-strip" aria-label="Coming soon to LabBox">
+      <span className="soon-chip">Coming soon</span>
+      <span className="soon-strip-list">{COMING_FEATURES.map((u) => <span key={u.id} style={{ "--ink": u.ink } as CSSProperties}>{u.title}</span>)}</span>
+      <span className="soon-strip-go">See what is next →</span>
+    </Link>
   );
 }
 

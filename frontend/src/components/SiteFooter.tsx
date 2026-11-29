@@ -7,6 +7,7 @@ export function SiteLinks({ className = "", faq = true }: { className?: string; 
     <nav aria-label="About" className={`site-links ${className}`}>
       {faq && <Link to="/faq">FAQs</Link>}
       <Link to="/pricing">Pricing</Link>
+      <Link to="/coming-soon">Coming soon</Link>
       <Link to="/privacy">Privacy policy</Link>
       <Link to="/terms">Terms of Service</Link>
     </nav>
