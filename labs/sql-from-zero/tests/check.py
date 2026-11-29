@@ -151,6 +151,9 @@ def check_query(conn, task, file, reference, ordered, names):
         first = next(i for i, (a, b) in enumerate(zip(got, want)) if a != b)
         return report(task, False, f"Row {first + 1} of {file} is different (check the filter and the columns).",
                       short(want[first:]), short(got[first:]))
+    if ordered and len(want) > 1 and "order by" not in " ".join(body.lower().split()):
+        return report(task, False, f"{file} gives the right rows, but only by luck: it has no ORDER BY, and without one "
+                      "Postgres may return rows in any order. Add the ORDER BY the task asks for.")
     report(task, True, f"{len(got)} row(s), all correct.")
 
 

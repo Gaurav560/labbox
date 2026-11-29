@@ -1,5 +1,9 @@
 # Changelog
 
+## 29 November: SQL from zero rewritten (easy, detailed, checked)
+
+- Chapter 1 (why databases): \\d trips shown in full (Referenced by, Nullable explained), the error quoted as typed, the spreadsheet size claim made exact (1,048,576 rows in Excel), steps in words and slips for both tasks; the check now refuses an ordered answer whose query has no ORDER BY (it passed by luck before).
+
 ## 29 November: Rust from zero rewritten (easy, detailed, checked)
 
 - Chapter 28 (capstone): every request re-run against the service, plus the "fast" guess (422 with serde's message) and a missing content-type (415); the router read line by line; steps in words for both tasks; "a handler that forgets a case does not compile" replaced with what the types really promise; the 2.2 MB binary measured and the container note corrected (it still needs the C library unless built for musl); the Berners-Lee photo's date checked on Commons.

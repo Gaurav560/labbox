@@ -171,11 +171,15 @@ Indexes:
 Foreign-key constraints:
     "trips_bus_id_fkey" FOREIGN KEY (bus_id) REFERENCES buses(id)
     "trips_route_id_fkey" FOREIGN KEY (route_id) REFERENCES routes(id)
+Referenced by:
+    TABLE "bookings" CONSTRAINT "bookings_trip_id_fkey" FOREIGN KEY (trip_id) REFERENCES trips(id)
 ```
 
 Read it: five columns; `departs_at` is a date and time; `fare_paise` is a whole number of paise (Rs 330 is
 33000 paise, so no rounding trouble ever). The **foreign keys** say that `bus_id` must be the id of a real bus,
-and `route_id` of a real route: the database refuses anything else.
+and `route_id` of a real route: the database refuses anything else. **Referenced by** is the other direction: the
+`bookings` table points at `trips`, so every booking's `trip_id` must be a real trip. **Nullable** says `not null`
+for every column: none of them may be left empty. `btree` is the kind of index behind the primary key (chapter 12).
 
 `\q` leaves psql. Try `\d bookings` and `\d passengers` yourself.
 :::
@@ -239,6 +243,19 @@ to read.
 Open `01-why-databases/q1.sql`. Below the comment, write one query that returns **how many cities** Safar serves:
 one number.
 
+Step by step:
+
+1. Leave the two comment lines (starting `--`) as they are: SQL ignores them.
+2. Below them, write the counting query from the worked example, but `FROM cities` instead of `FROM bookings`.
+3. End it with `;`. (Inside a file, `psql -f` also runs a last query without one, but the habit saves you in the
+   psql prompt.)
+
+The usual slips:
+
+- **`SELECT * FROM cities`** lists the eight cities instead of counting them, and Check says `returns 3 column(s);
+  the answer has 1`.
+- **The wrong table:** `FROM routes` gives 16, and Check shows `expected [[8]]` against `actual [[16]]`.
+
 Run it from the chapter's folder to see what it returns:
 
 ```bash
@@ -255,7 +272,7 @@ meant. Here is a misspelt column name:
 ```text
 safar=# SELECT nmae FROM cities;
 ERROR:  column "nmae" does not exist
-LINE 1: SELECT nmae FROM cities
+LINE 1: SELECT nmae FROM cities;
                ^
 HINT:  Perhaps you meant to reference the column "cities.name".
 ```
@@ -273,6 +290,20 @@ these every day.
 :::step{type=task task=first_trips title="Your turn: the first five trips"}
 In `01-why-databases/q2.sql`, write one query that returns the **first five trips by id**: only the columns `id`
 and `departs_at`, lowest id first.
+
+Step by step:
+
+1. `SELECT id, departs_at`: name the two columns, separated by a comma, instead of `*`.
+2. `FROM trips`, then `ORDER BY id`, then `LIMIT 5;`. The clauses always come in this order.
+3. Run it: you should see trips 1 to 5, from `2026-11-01 09:00:00` to `2026-11-01 23:30:00`.
+
+The usual slips:
+
+- **`SELECT *`** returns all five columns, and Check says `returns 5 column(s); the answer has 2`.
+- **`ORDER BY departs_at`** sorts by time, and the earliest buses (trips 6 and 12 leave at 06:30) are not the lowest
+  ids.
+- **No `ORDER BY` at all.** Today the rows happen to come back in id order, so the answer looks right, but Check
+  refuses it: without `ORDER BY` the order is luck (the second quick check below explains why).
 
 Run it with `psql -f q2.sql`, then press **Check**.
 :::
@@ -315,7 +346,7 @@ exist, a missing fare, or a duplicate id (chapter 9). Bad data is stopped at the
 **It survives crashes.** Postgres writes every change to a log on disk before saying "done", so a crash or a power
 cut never leaves half a booking behind.
 
-**Size and speed.** A spreadsheet slows down at a few hundred thousand rows. A database handles billions, and with
+**Size and speed.** An Excel sheet stops at 1,048,576 rows, and most spreadsheets get slow long before that. A database handles billions, and with
 indexes (chapter 12) finds one row among them in a fraction of a millisecond.
 
 **One language.** SQL works, with small differences, on Postgres, MySQL, SQLite, SQL Server, Oracle and many
