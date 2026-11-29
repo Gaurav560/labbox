@@ -789,6 +789,75 @@ chapter("security", "16-security", {
   },
 });
 
+// ---------- chapter 17: the learner writes the tests ----------
+// Each test file runs against a correct Hivelog (tests/ref17), where it must pass, and against copies with one bug
+// planted, where it must fail. A test that never fails catches nothing.
+const BUGS = {
+  test_routes: {
+    file: "hives.test.js",
+    bugs: [
+      ["a missing hive answers 200 with null instead of 404", "routes/hives.js",
+        '  if (!hive) {\n    return res.status(404).json({ error: "hive not found" });\n  }', "  if (!hive) {\n    return res.json(null);\n  }"],
+      ["?status=weak is ignored and every hive comes back", "repos/hives.js", '  if (status) add("status = ?", status);\n', ""],
+    ],
+  },
+  test_errors: {
+    file: "auth.test.js",
+    bugs: [
+      ["a keeper may delete hives (requireRole lets everyone through)", "auth/middleware.js", "if (req.keeper?.role !== role) {", "if (false) {"],
+      ["frames above 10 are accepted", "schemas.js", "frames: z.number().int().min(0).max(10).default(0),", "frames: z.number().int().min(0).default(0),"],
+    ],
+  },
+};
+
+function runTests(dir, file) {
+  const { spawnSync } = require("node:child_process");
+  const env = { ...process.env, PGHOST: PG.host, PGUSER: PG.user, PGPASSWORD: PG.password, PGDATABASE_TEST: "hivelog_check" };
+  const p = spawnSync(process.execPath, ["--test", "--test-concurrency=1", `test/${file}`], { cwd: dir, env, encoding: "utf8", timeout: 60000 });
+  return { ok: p.status === 0, out: (p.stdout || "") + (p.stderr || "") };
+}
+
+function testerTask(task) {
+  return async (f) => {
+    const { file, bugs } = BUGS[task];
+    const mine = path.join(W, f, "test", file);
+    if (!fs.existsSync(mine)) fail(`${f}/test/${file} is missing. Press Reset lab to get it back.`);
+    const src = fs.readFileSync(mine, "utf8");
+    const count = (src.match(/\btest\(/g) || []).length;
+    await freshDb();
+    const os = require("node:os");
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "t17-"));
+    const prepare = (bug) => {
+      const dir = fs.mkdtempSync(path.join(base, "run-"));
+      fs.cpSync(path.join(__dirname, "ref17"), dir, { recursive: true });
+      fs.copyFileSync(mine, path.join(dir, "test", file));
+      if (bug) {
+        const target = path.join(dir, bug[1]);
+        const text = fs.readFileSync(target, "utf8");
+        if (!text.includes(bug[2])) throw new Error(`the planted bug did not apply to ${bug[1]}`);
+        fs.writeFileSync(target, text.replace(bug[2], bug[3]));
+      }
+      return dir;
+    };
+    const good = runTests(prepare(null), file);
+    if (!good.ok) {
+      const line = good.out.split("\n").find((l) => /not ok|Error|AssertionError|expected|actual/.test(l)) || "";
+      fail(`Your tests in test/${file} fail on a correct Hivelog. Run npm test and read the first failure.${line ? " (" + line.trim().slice(0, 160) + ")" : ""}`);
+    }
+    for (const bug of bugs) {
+      const run = runTests(prepare(bug), file);
+      if (run.ok) fail(`Your ${count} test(s) in test/${file} still pass when ${bug[0]}. Add a test that this bug would break.`, "a failing test", "all passed");
+    }
+  };
+}
+
+PASS.test_routes = "Your tests pass on a correct Hivelog and fail when a missing hive gets 200 or the status filter is ignored: tests that guard real behaviour.";
+PASS.test_errors = "Your tests catch a keeper who may delete and a hive with 12 frames: the rules are now guarded, run after run.";
+chapter("testing", "17-testing", {
+  test_routes: testerTask("test_routes"),
+  test_errors: testerTask("test_errors"),
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);
