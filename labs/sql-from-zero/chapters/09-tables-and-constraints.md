@@ -22,7 +22,7 @@ which decides what kind of value it can hold:
 
 | Type | Holds | Example |
 |---|---|---|
-| `integer` | whole numbers (up to about 2 billion) | `14`, `33000` |
+| `integer` | whole numbers (up to 2,147,483,647, about 2 billion) | `14`, `33000` |
 | `bigint` | bigger whole numbers | ids of a huge table |
 | `text` | text of any length | `'Suresh Pawar'` |
 | `numeric(10, 2)` | exact decimals | `796.28` |
@@ -30,7 +30,8 @@ which decides what kind of value it can hold:
 | `date` | a day | `'2026-11-22'` |
 | `timestamp` | a day and a time | `'2026-11-22 21:30'` |
 
-The type is already a first rule: `integer` refuses `'fourteen'`, `date` refuses `'2026-13-45'`. Choose the most
+The type is already a first rule: `integer` refuses `'fourteen'` (`invalid input syntax for type integer`), `date`
+refuses `'2026-13-45'` (`date/time field value out of range`). Choose the most
 precise type that fits: a number stored as text cannot be added up or sorted properly.
 
 The smallest useful table:
@@ -78,11 +79,13 @@ safar=# INSERT INTO drivers (name, licence_no, bus_id, years)
 safar-# VALUES ('Suresh Pawar', 'MH12-2011-0042', 1, 14) RETURNING *;
  id |     name     |   licence_no   | bus_id | years | joined_on
 ----+--------------+----------------+--------+-------+------------
-  1 | Suresh Pawar | MH12-2011-0042 |      1 |    14 | 2026-11-22
+  1 | Suresh Pawar | MH12-2011-0042 |      1 |    14 | 2026-11-29
 (1 row)
 ```
 
-The id (1) and the date (today) were filled in by the database.
+The id (1) and the date (today: the day we ran it, 29 November 2026; yours shows your own date) were filled in by the
+database. Try to choose the id yourself and Postgres refuses with `cannot insert a non-DEFAULT value into column
+"id"`: `ALWAYS` means always.
 :::
 
 :::step{type=try title="Break every rule, on purpose"}
@@ -91,7 +94,7 @@ Now try four bad drivers and watch each rule say no. Every refused `INSERT` chan
 ```text
 safar=# INSERT INTO drivers (licence_no, bus_id, years) VALUES ('MH14-2019-0007', 2, 6);
 ERROR:  null value in column "name" of relation "drivers" violates not-null constraint
-DETAIL:  Failing row contains (2, null, MH14-2019-0007, 2, 6, 2026-11-22).
+DETAIL:  Failing row contains (2, null, MH14-2019-0007, 2, 6, 2026-11-29).
 ```
 
 A licence number that is already taken:
@@ -115,12 +118,12 @@ A negative number of years:
 ```text
 safar=# INSERT INTO drivers (name, licence_no, bus_id, years) VALUES ('Lata Jadhav', 'GA07-2015-0110', 5, -2);
 ERROR:  new row for relation "drivers" violates check constraint "drivers_years_check"
-DETAIL:  Failing row contains (5, Lata Jadhav, GA07-2015-0110, 5, -2, 2026-11-22).
+DETAIL:  Failing row contains (5, Lata Jadhav, GA07-2015-0110, 5, -2, 2026-11-29).
 ```
 
 Each error names the rule that refused, and `DETAIL` shows the row that was refused. Notice one curious thing in the
 last `DETAIL`: the id is 5. Every attempt took the next id, even the refused ones, so the next good driver will be
-number 6, not 2. Gaps in identity ids are normal and harmless: an id is a name, not a count.
+number 6, not 2 (we tried: Lata Jadhav with 8 years got id 6). Gaps in identity ids are normal and harmless: an id is a name, not a count.
 
 `\d drivers` lists every rule in one place. When you are done, remove the example with `DROP TABLE drivers;`.
 `DROP` deletes a table and all its rows, with no undo, so read it twice before you press Enter.
@@ -150,8 +153,19 @@ Write the `CREATE TABLE` for `reviews` in `09-tables-and-constraints/reviews.sql
 | `comment` | text; optional |
 | `created_at` | a timestamp; always there; the current time when not given (`now()`) |
 
-Run it with `psql -f reviews.sql`. If you need to start again, `DROP TABLE reviews;` and run it again. Press
-**Check**: it tries a good review and three bad ones, inside a transaction it throws away, so your table stays
+Run it with `psql -f reviews.sql`. If you need to start again, `DROP TABLE reviews;` and run it again.
+
+Step by step: copy the shape of the `drivers` example. `id` gets `GENERATED ALWAYS AS IDENTITY PRIMARY KEY`;
+`booking_id` gets `integer NOT NULL REFERENCES bookings(id)`; `stars` gets `integer NOT NULL CHECK (stars BETWEEN 1
+AND 5)`; `comment` is plain `text`; `created_at` gets `timestamp NOT NULL DEFAULT now()`. Commas between the columns,
+none after the last, and `);` at the end. `\d reviews` should then list one primary key, one check and one foreign key.
+
+The usual slips, and what Check says:
+
+- **No `CHECK` on stars:** `A review with 0 stars was accepted`.
+- **No `DEFAULT now()`:** `created_at should fill itself in`.
+
+Press **Check**: it tries a good review and three bad ones, inside a transaction it throws away, so your table stays
 empty.
 :::
 
@@ -197,8 +211,25 @@ In `09-tables-and-constraints/one_seat.sql`, add a constraint to the existing `b
 bookings can have the same `trip_id` and `seat_no`**. Give it a name you would understand in an error message, like
 `one_booking_per_seat`.
 
-Run it with `psql -f one_seat.sql`, then try to book seat 1 of trip 42 again yourself and read the error. Press
-**Check**.
+Step by step: `ALTER TABLE bookings ADD CONSTRAINT one_booking_per_seat UNIQUE (trip_id, seat_no);`. psql answers
+`ALTER TABLE`. Then book seat 1 of trip 42 again:
+
+```text
+safar=# INSERT INTO bookings (id, trip_id, passenger_id, seat_no, status, booked_at, amount_paise)
+safar-# VALUES (99999, 42, 5, 1, 'confirmed', now(), 33000);
+ERROR:  duplicate key value violates unique constraint "one_booking_per_seat"
+DETAIL:  Key (trip_id, seat_no)=(42, 1) already exists.
+```
+
+The usual slip: **`UNIQUE (seat_no)` alone.** Seat 13 exists on hundreds of trips, so Postgres checks the existing
+rows and refuses the rule: `could not create unique index ... Key (seat_no)=(13) is duplicated`. It is the pair that
+must be unique.
+
+One catch, worth knowing: Safar keeps cancelled bookings with their seat numbers, so with this rule a cancelled
+seat can never be sold again (we tried seat 7 of trip 42, cancelled, and the new booking was refused). The deep dive
+shows the rule a real booking system would use instead.
+
+Run it with `psql -f one_seat.sql`, then press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -237,7 +268,8 @@ it can never go out of date.
 
 **Partial unique rules.** Sometimes a rule should apply only to some rows: "a seat may be taken by at most one
 **confirmed** booking" (cancelled ones do not count). Postgres does that with a unique index with a condition:
-`CREATE UNIQUE INDEX ON bookings (trip_id, seat_no) WHERE status = 'confirmed'`.
+`CREATE UNIQUE INDEX ON bookings (trip_id, seat_no) WHERE status = 'confirmed'`. We tried it: a new confirmed
+booking for trip 42's cancelled seat 7 was accepted, and one for its taken seat 1 was still refused.
 
 **Deleting with foreign keys.** If a booking has reviews, Postgres refuses to delete the booking (the reviews would
 point at nothing). `REFERENCES bookings(id) ON DELETE CASCADE` deletes the reviews with it; `ON DELETE SET NULL`
