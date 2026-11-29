@@ -62,7 +62,9 @@ temporary image, and the first server, its security group and the image were del
    Cloudflare, `deploy/aws/Caddyfile` installed as described above.
 7. Secrets: the owner adds `OPENAI_API_KEY` (and any other key) to `/srv/labbox/prod/shared/.env` on the server.
 
-## Before opening sign-ups
+## Sign-up is open (owner, 30 November)
 
-The server runs learners' code. Before `ALLOW_SIGNUP=true`: gVisor for lab machines (`CONTAINER_RUNTIME=runsc`,
-more memory per lab), and the memory savings in ROADMAP (a t3.medium fits only a handful of learners at once).
+`ALLOW_SIGNUP=true` on the AWS site for the trial week ("keep it open"). The server runs strangers' code: it sits in
+its own VPC, containers cannot reach the metadata service, and the OpenAI budgets stay on. Before announcing it widely:
+gVisor for lab machines (`CONTAINER_RUNTIME=runsc`, more memory per lab) and the memory savings in ROADMAP (a t3.medium
+fits only a handful of learners at once).
