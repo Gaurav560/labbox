@@ -5,7 +5,7 @@ from sqlmodel import Session
 from .. import auth, limits, metrics, shared
 from ..config import get_settings
 from ..db import get_session
-from ..models import User
+from ..models import User, UserProfile
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
@@ -20,6 +20,7 @@ class UserOut(BaseModel):
     username: str
     is_admin: bool = False  # Phase J: shows the Admin link
     plan: str = "free"  # "free" or "pro" (owner, 28 November: Jarvis's voice is for Pro)
+    display_name: str | None = None  # shown in the profile panel instead of the username when set (owner, 30 November)
 
 
 class TokenOut(BaseModel):
@@ -85,6 +86,8 @@ def login(body: Credentials, request: Request, session: Session = Depends(get_se
 
 
 @router.get("/me", response_model=UserOut)
-def me(user: User = Depends(auth.get_current_user)) -> UserOut:
+def me(user: User = Depends(auth.get_current_user), session: Session = Depends(get_session)) -> UserOut:
     assert user.id is not None
-    return UserOut(id=user.id, username=user.username, is_admin=user.is_admin, plan=user.plan)
+    profile = session.get(UserProfile, user.id)
+    return UserOut(id=user.id, username=user.username, is_admin=user.is_admin, plan=user.plan,
+                   display_name=(profile.display_name or None) if profile else None)

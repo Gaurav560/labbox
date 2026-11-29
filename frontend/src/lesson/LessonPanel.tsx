@@ -56,18 +56,8 @@ export default function LessonPanel({ steps, current, visited, onGo, children }:
           {children}
         </div>
       </div>
-      {count > 1 && (
-        <div className="step-buttons">
-          <button className="btn" onClick={() => onGo(current - 1)} disabled={current === 0}>
-            ← Back
-          </button>
-          <span className="spacer" />
-          <span className="muted kbd-hint" aria-hidden="true">← → keys</span>
-          <button className="btn btn-primary" onClick={() => onGo(current + 1)} disabled={current >= count - 1}>
-            Continue →
-          </button>
-        </div>
-      )}
+      {/* Back and Continue live in the footer's action row (LabPage), not here: one row fewer, more lines to read
+          (owner, 30 November). The arrow keys still move between scenes. */}
     </section>
   );
 }

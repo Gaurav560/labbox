@@ -60,9 +60,9 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   await expect(page.getByLabel("Username")).toHaveCount(0);
   await signIn(page, `home${Date.now() % 1_000_000_000}`, { first: true });
-  await expect(page.getByRole("heading", { name: "What do you want to get better at?" })).toBeVisible();
-  await page.getByRole("button", { name: "Skip" }).click();
+  // No onboarding questions for now (owner, 30 November): a new account lands on its labs.
   await expect(page.getByText("Your labs")).toBeVisible();
+  await expect(page).toHaveURL(/\/labs$/);
   // What is coming (owner, 29 November): one slim card under the labs, linking to /coming-soon.
   await expect(page.getByRole("link", { name: "Coming soon to LabBox" })).toHaveAttribute("href", "/coming-soon");
 

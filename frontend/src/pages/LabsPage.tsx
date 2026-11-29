@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import Jarvis from "../components/Jarvis";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { api, type LabDetail, type LabSummary, type NextStep, type Slots } from "../api";
 import { inkOn, labDeck, labTone, mix } from "../brand";
 import RetroComputer from "../components/RetroComputer";
@@ -11,7 +11,6 @@ import LabCover from "../components/LabCover";
 import ProfileMenu from "../components/ProfileMenu";
 import Logo from "../components/Logo";
 import { useToast } from "../components/Toasts";
-import { useStats } from "../stats";
 import ThemeButton from "../components/ThemeButton";
 import LockIcon from "../components/LockIcon";
 import { UPCOMING as COMING_FEATURES } from "../components/Upcoming";
@@ -51,8 +50,6 @@ function byCategory(labs: LabSummary[]): { id: string; labs: LabSummary[] }[] {
 export default function LabsPage() {
   const { user } = useAuth();
   const toast = useToast();
-  const { stats } = useStats();
-  const navigate = useNavigate();
   const [labs, setLabs] = useState<LabSummary[] | null>(null);
   const [next, setNext] = useState<NextStep | null>(null);
   const [nextLab, setNextLab] = useState<LabDetail | null>(null);   // the lab of the next step (deck keys, rail)
@@ -68,10 +65,7 @@ export default function LabsPage() {
     if (next) api.lab(next.lab_id).then(setNextLab).catch(() => setNextLab(null));
   }, [next]);
 
-  // Brand new learners start with the 60 second onboarding.
-  useEffect(() => {
-    if (stats?.needs_onboarding) navigate("/welcome", { replace: true });
-  }, [stats, navigate]);
+  // The onboarding questions (/welcome) are off for now (owner, 30 November: "i will design it later"); the page stays.
 
   return (
     <div className="labs-page">

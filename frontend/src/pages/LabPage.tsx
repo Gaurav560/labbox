@@ -327,6 +327,17 @@ function LabWorkspace() {
     },
     [steps, labId, chapterId],
   );
+  // Back and Continue between scenes, in the footer's action row (owner, 30 November). Continue is the red button
+  // only when the row has no other main button (Practice or Check).
+  const hasScenes = !!steps && steps.length > 1;
+  const stepBack = hasScenes ? (
+    <button className="btn step-btn" onClick={() => goStep(step - 1)} disabled={step === 0}>← Back</button>
+  ) : null;
+  const stepNext = (primary: boolean) => hasScenes ? (
+    <button className={`btn step-btn ${primary ? "btn-primary" : ""}`} onClick={() => goStep(step + 1)} disabled={step >= steps!.length - 1}>
+      Continue →
+    </button>
+  ) : null;
 
   // Jarvis opens a chapter or step of this lab (the learner asked him to): another chapter loads at that step (or where
   // they left off in it); the same chapter just moves to the step.
@@ -954,6 +965,7 @@ function LabWorkspace() {
             <ChapterPanel markdown={markdown === null ? null : ""} />
           )}
           <div className="left-footer">
+            {/* Back and Continue sit in this row, left and right of the task's own buttons (owner, 30 November). */}
             {chapter && (
               <TaskList
                 ahead={upcoming}
@@ -972,14 +984,19 @@ function LabWorkspace() {
               <p className="phone-note" role="note">
                 Reading mode. Writing and checking code works on a laptop or tablet; your place is saved, so you can pick it up there.
               </p>
-            ) : reading ? (
-              activeTask && !activeTask.passed && (
-                <div className="footer-actions">
-                  <button className="btn btn-primary read-practice" onClick={() => setMode("action")}>Practice in Action mode</button>
-                </div>
-              )
+            ) : null}
+            {phone && hasScenes && <div className="footer-actions">{stepBack}<span className="spacer" />{stepNext(true)}</div>}
+            {phone ? null : reading ? (
+              <div className="footer-actions">
+                {stepBack}
+                {activeTask && !activeTask.passed
+                  ? <button className="btn btn-primary read-practice" onClick={() => setMode("action")}>Practice in Action mode</button>
+                  : <span className="spacer" />}
+                {stepNext(!(activeTask && !activeTask.passed))}
+              </div>
             ) : (
             <div className="footer-actions">
+              {stepBack}
               <button className="btn btn-primary btn-check" onClick={runCheck} disabled={checking || !chapterId || setupState === "running"}>
                 {checking ? <><span className="spinner" /> Checking...</> : "Check"}
               </button>
@@ -1008,6 +1025,8 @@ function LabWorkspace() {
                   <span aria-hidden="true">✦</span>
                 </button>
               )}
+              <span className="spacer" />
+              {stepNext(false)}
             </div>
             )}
           </div>

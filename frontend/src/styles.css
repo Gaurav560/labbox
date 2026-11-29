@@ -2773,3 +2773,8 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 @media (max-width: 900px) { .soon-cards, .soon-cards.is-detailed { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 600px) { .soon-cards, .soon-cards.is-detailed { grid-template-columns: 1fr; } }
 .info-article .soon-cards { padding-left: 0; } .info-article .soon-card { margin-bottom: 0; }
+
+/* Back and Continue in the footer's action row (owner, 30 November): the lesson gets the old button row's height. */
+.footer-actions { align-items: center; }
+.footer-actions .step-btn { flex: none; white-space: nowrap; }
+.lab-page.is-reading .footer-actions .step-btn { min-height: 44px; }

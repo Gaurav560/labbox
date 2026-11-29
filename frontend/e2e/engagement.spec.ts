@@ -33,9 +33,12 @@ test("onboarding, daily drill, streak, XP and skill map", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
-  // 1. Sign up: onboarding starts by itself.
+  // 1. Sign up: new accounts go straight to their labs (owner, 30 November: the questions come back redesigned);
+  // the onboarding page itself still works at /welcome.
   const started = Date.now();
   await signIn(page, `ob${Date.now() % 1_000_000_000}`, { first: true });
+  await expect(page.getByText("Your labs")).toBeVisible();
+  await page.goto("/welcome");
   await expect(page.getByRole("heading", { name: "What do you want to get better at?" })).toBeVisible();
 
   // 2. Goal, then 3 placement questions, then the path.

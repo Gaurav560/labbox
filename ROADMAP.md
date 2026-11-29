@@ -466,6 +466,11 @@ changeable in Admin, Jarvis. Pro is set by hand in Admin, Learners, until paymen
 - **Left:** the owner's keys copied in (Google, GitHub, OpenAI); later, the main address and the laptop's data moved
   to AWS once credits are sorted; gVisor and the memory savings before sign-ups open.
 
+### 2i. Onboarding questions off (owner, 30 November: "remove these three step questions, i will design it later")
+
+- New accounts skip `/welcome`; the page and the backend's placement stay for the redesign. Turn the redirect back on
+  in `LoginPage.tsx` and `LabsPage.tsx` (both designs) when the new version is ready.
+
 ### 3. More labs in the other tracks (after the AI track)
 
 **Left over from the batch 2 proposal:** FastAPI CRUD with Postgres, SQL traps.

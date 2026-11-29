@@ -1,5 +1,15 @@
 # Changelog
 
+## 30 November: more room to read, no onboarding questions, display names
+
+- Lessons: Back and Continue moved into the footer's action row (Back, the task's main button, Continue), so the
+  separate button row above it is gone and the lesson shows more lines; the arrow keys still move between scenes.
+  Continue is red only when the row has no other main button.
+- New accounts go straight to their labs: the three onboarding questions are off until the owner redesigns them
+  (`/welcome` still works when opened directly).
+- `/api/me` returns the display name (a new optional field), and the profile panel shows it instead of the username
+  when one is set.
+
 ## 30 November: LabBox on AWS (trial)
 
 - A t3.medium in Mumbai in LabBox's own VPC (no link to the account's other networks), at
