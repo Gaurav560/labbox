@@ -186,7 +186,27 @@ that Rajmachi's distance is Ravi's:
 
 Remove all the marker lines and leave the rest of the file as it is, then `git add trails.md` and `git commit` to
 finish the merge. (In VS Code, the editor shows the conflict with buttons such as "Accept Incoming Change", which
-does the same edit for you.) Press **Check**.
+does the same edit for you.)
+
+Step by step:
+
+1. `git switch main` if you are not on it, then `git merge ravi/rajmachi`: `CONFLICT (content): Merge conflict in
+   trails.md`.
+2. Open `trails.md`. In the Rajmachi section, delete four lines: `<<<<<<< HEAD`, `- Distance: 15.5 km`, `=======` and
+   `>>>>>>> ravi/rajmachi`. What is left is `- Distance: 16 km`.
+3. `grep -n '<<<<<<<\|>>>>>>>' trails.md` prints nothing when no marker is left.
+4. `git add trails.md`. `git status` now says `All conflicts fixed but you are still merging.`
+5. `git commit --no-edit`: `[main ...] Merge branch 'ravi/rajmachi'`.
+
+The usual slips:
+
+- **`git commit` before `git add`.** Git refuses: `Committing is not possible because you have unmerged files.`
+  Nothing is lost; add the file and commit.
+- **Adding the file with the markers still in it.** Git accepts it (it does not read your text), and Check says
+  `trails.md on main still has conflict markers`. Edit them out, then `git add` and `git commit` again: a second
+  commit that fixes the file is fine.
+
+Press **Check**.
 :::
 
 :::step{type=concept title="When both sides are right"}
@@ -214,6 +234,13 @@ Photos by Meera.
 ```
 
 Delete only the marker lines, then add and commit. `tail -4 README.md` should show both credits and no markers.
+
+Step by step: `git merge meera/readme` stops with a conflict in `README.md`. The end of the file reads `<<<<<<< HEAD`,
+`Maps by Asha.`, `=======`, `Photos by Meera.`, `>>>>>>> meera/readme`. Delete the three marker lines and keep both
+credits, then `git add README.md` and `git commit --no-edit`.
+
+The usual slip: **keeping only one side** out of habit. Check says `Both credits belong in the README`.
+
 Press **Check**.
 :::
 
