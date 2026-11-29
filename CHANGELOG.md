@@ -2,6 +2,7 @@
 
 ## 29 November: Postgres on call (new full course, Gridpay)
 
+- Chapter 14, vacuum and bloat: dead row versions measured with pg_stat_user_tables and pgstattuple, a forgotten snapshot found as the removable cutoff in VACUUM VERBOSE and ended, space reused but not returned, freezing and transaction id wraparound; new diagram pg-vacuum.
 - Chapter 13, the deadlock at month end: how a deadlock forms and how Postgres breaks it, a real deadlock report read from the server log, and a consistent lock order that turns the cycle into a queue; new diagram pg-deadlock.
 - Chapter 12, recharges are frozen (chapter and task ids kept from the first version): lock modes and the lock queue, a blocking chain followed to its idle-in-transaction root and ended, and the timeouts that prevent the next freeze; new diagram pg-lock-queue.
 - Chapter 11, two recharges at once: snapshots and isolation levels, a lost update caught and fixed with FOR UPDATE, write skew that only SERIALIZABLE stops, and retrying serialization failures (more than once, as the captured run shows); new diagram pg-lost-update.

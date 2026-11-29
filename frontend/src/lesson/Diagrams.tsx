@@ -5607,6 +5607,24 @@ function PgDeadlock() {
   );
 }
 
+function PgVacuum() {
+  return (
+    <SketchSteps
+      title="Dead versions, and what keeps them"
+      intro="Press Play to follow one wallet row through a week of updates and a forgotten export."
+      label="each update leaves the old version dead; VACUUM may remove a dead version only if no snapshot still running could see it; the export's old snapshot keeps every version since it began; when it ends, VACUUM removes them all and the space is reused, though the file does not shrink"
+      steps={[
+        { label: "1. An old snapshot", says: "The nightly export began REPEATABLE READ at 01:00 and never ended. Its snapshot shows the database as it was at 01:00." },
+        { label: "2. Updates", says: "Each update of a wallet writes a new version and marks the old one dead (chapter 2). Eight updates: eight dead versions per wallet." },
+        { label: "3. The horizon", says: "VACUUM may only remove versions that no running snapshot could still see. The export could see all of them." },
+        { label: "4. Not yet removable", says: "VACUUM runs and reports 400,000 dead but not yet removable. The table has grown from 2.5 MB to 22 MB." },
+        { label: "5. End the export", says: "pg_terminate_backend: its snapshot is gone, and the horizon jumps forward to now." },
+        { label: "6. Removed, reused", says: "VACUUM removes all 400,000. The file stays 22 MB, now 88.6% free: new versions reuse that space." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5661,6 +5679,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "pg-lost-update": PgLostUpdate,
   "pg-lock-queue": PgLockQueue,
   "pg-deadlock": PgDeadlock,
+  "pg-vacuum": PgVacuum,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,
