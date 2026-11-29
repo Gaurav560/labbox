@@ -5517,6 +5517,24 @@ function PgBrin() {
   );
 }
 
+function PgNPlusOne() {
+  return (
+    <SketchSteps
+      title="7,415 trips or one"
+      intro="Press Play to follow the low-balance page to the database and back, the old way and the new."
+      label="the app asks for Satara's 7,414 meters, then asks for each meter's balance one at a time, so 7,415 round trips over the network; with a join it asks once and gets the 249 meters it needs"
+      steps={[
+        { label: "1. The list", says: "The page asks for Satara's meters: one query, 7,414 rows back." },
+        { label: "2. One more each", says: "For every meter it asks again: SELECT balance_paise FROM wallets WHERE meter_id = $1." },
+        { label: "3. Round trips", says: "Each question crosses the network and waits for its answer: 7,415 trips. The database works 1 microsecond per trip." },
+        { label: "4. Where the time goes", says: "On the lab, 153 ms in all, almost all of it travel. Between two cloud machines, each trip costs far more." },
+        { label: "5. One join", says: "The page asks once: meters JOIN consumers JOIN wallets WHERE balance < 5000. The database does the matching." },
+        { label: "6. 249 rows, 6 ms", says: "Only the rows the page shows travel back. One trip instead of 7,415." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5566,6 +5584,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "pg-wal": PgWal,
   "pg-joins": PgJoins,
   "pg-brin": PgBrin,
+  "pg-n-plus-1": PgNPlusOne,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,

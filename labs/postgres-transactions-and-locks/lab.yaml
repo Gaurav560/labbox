@@ -253,3 +253,28 @@ chapters:
         examples:
           - call: "psql -f grid_load.sql"
             gives: "Bitmap Index Scan on readings_read_at_brin ... 0.753 ms"
+  - id: top-queries
+    title: Finding the worst query
+    file: chapters/08-top-queries.md
+    minutes: 50
+    folder: 08-top-queries
+    setup: [bash, /lab/setup/chapter.sh, "08", "1000000"]
+    tasks:
+      - id: top_query
+        title: "top.sql: where the server's time goes"
+        hints:
+          - "pg_stat_statements has one row per kind of statement, with calls, total_exec_time and mean_exec_time."
+          - "The share is 100 times a row's total_exec_time divided by the total of all rows; sum(...) OVER () gives that total."
+          - "Order by total_exec_time, the most first, and keep five rows."
+        examples:
+          - call: "psql -f top.sql"
+            gives: "20000 | 281 | 0.014 | 56.5 | SELECT id, amount_paise, ..."
+      - id: fix_n_plus_1
+        title: "low_balance.sql: one query for the page"
+        hints:
+          - "page.py asks for 7,414 meters, then once more for each meter's wallet: 7,415 round trips."
+          - "Join meters, consumers and wallets, and let the WHERE keep Satara's meters under 5000 paise."
+          - "Four columns (serial, name, phone, balance_paise), circle_id 3, ordered by serial."
+        examples:
+          - call: "python3 page.py"
+            gives: "249 meters under ₹50 in Satara: 1 queries, 6 ms"
