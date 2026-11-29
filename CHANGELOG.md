@@ -2,6 +2,7 @@
 
 ## 29 November: Rust from zero rewritten (easy, detailed, checked)
 
+- Chapter 18: the example program re-run (identical); the Guess first tried (E0046: not all trait items implemented, missing unit); the Display block read piece by piece (fmt, f, write!, fmt::Result) and how to turn the commented code into real code; the check's expected line quoted; history checked (type classes 1988, Java interfaces 1995).
 - Chapter 17: the program's output and E0369 re-run (the demo described as the lesson's own bound-less version); the Guess first tried (String: Copy is not satisfied); the task's first line read piece by piece (first(), ? on an Option, *); history checked (Ada 1983, C++ 1990, Java 2004, Go 2022).
 - Chapter 16: the three runs re-run (a good file, the glitch at line 3, the missing file; exit codes 0, 1, 1); steps in words for both tasks, with the 2,500 kW edge and the check's broken file; why 9999.0 prints as 9999; the ?-without-context slip explained; history checked (error-chain 2016, failure 2017, thiserror and anyhow 2019).
 - Chapter 15: the program's output re-run (identical); main returning an error tried by moving data/ away (Error: Os { code: 2, ... }, exit code 1); Box<dyn Error> pointed forward; the turbofish, Err(_) and {field:?} explained at the task, with the exact message the check wants; the unwrap-instead-of-? slip explained; history checked (? in Rust 1.13, 2016).
