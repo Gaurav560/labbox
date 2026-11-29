@@ -2,6 +2,7 @@
 
 ## 29 November: Postgres on call (new full course, Gridpay)
 
+- Chapter 12, recharges are frozen (chapter and task ids kept from the first version): lock modes and the lock queue, a blocking chain followed to its idle-in-transaction root and ended, and the timeouts that prevent the next freeze; new diagram pg-lock-queue.
 - Chapter 11, two recharges at once: snapshots and isolation levels, a lost update caught and fixed with FOR UPDATE, write skew that only SERIALIZABLE stops, and retrying serialization failures (more than once, as the captured run shows); new diagram pg-lost-update.
 - Chapter 10, money that vanishes (Part 3 begins; chapter and task ids kept from the first version): autocommit and UPDATE 0, transactions, aborted transactions and savepoints, a CHECK constraint after repairing the data, and a transfer function that is all or nothing with FOUND checks (a meter with no wallet yet proves why); photo of Jim Gray.
 - Chapter 9, a billion readings (Part 2 ends): what a big DELETE costs, partitioning readings by month in India time, pruning, partitions created ahead, and retention by detaching and dropping a partition (7 ms against 396 ms and 121 MB of WAL); new diagram pg-partitions.

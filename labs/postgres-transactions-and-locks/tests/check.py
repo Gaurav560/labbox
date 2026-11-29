@@ -806,6 +806,48 @@ PASS["serializable_retry"] = "Under SERIALIZABLE the second emergency credit fai
 chapter("isolation", lost_update=lost_update, serializable_retry=serializable_retry)
 
 
+# ---------- chapter 12: recharges are frozen (chapter and task ids kept from the first version of this lab) ----------
+
+def kill_blocker():
+    # Every query here touches wallets, which may be locked: each runs inside trial(), with a 2-second lock_timeout.
+    def pay(c):
+        try:
+            with c.transaction():
+                cur = c.execute("UPDATE wallets SET balance_paise = balance_paise + 100 WHERE meter_id = 4242")
+                return "gone" if cur.rowcount == 0 else None
+        except errors.LockNotAvailable:
+            return "waiting"
+    result = trial(pay)
+    if result == "gone":
+        fail("Meter 4242's wallet is gone. Its consumer still needs it (open the chapter again to rebuild it).")
+    if result == "waiting":
+        fail("A recharge for meter 4242 still waits on a lock. The waiting sessions are the victims: follow blocked_by "
+             "to the root, the session that blocks others and waits for nobody.", "the update finishes",
+             "still waiting after 2 s")
+
+
+def idle_timeout():
+    import re
+    settings = [r[0] for r in rows("""SELECT unnest(s.setconfig) FROM pg_db_role_setting s JOIN pg_database d ON d.oid = s.setdatabase
+                                      WHERE d.datname = 'gridpay' AND s.setrole = 0""")]
+    value = next((x.split("=", 1)[1] for x in settings if x.startswith("idle_in_transaction_session_timeout=")), None)
+    if value is None:
+        fail("The gridpay database has no idle_in_transaction_session_timeout yet.", "a timeout on the database", "none")
+    m = re.fullmatch(r"(\d+)\s*(ms|s|min)?", value.strip())
+    if not m:
+        fail(f"Could not read the timeout {value!r}.")
+    ms = int(m.group(1)) * {"ms": 1, None: 1, "s": 1000, "min": 60000}[m.group(2)]
+    if ms == 0:
+        fail("A timeout of 0 means no timeout at all.", "1 s to 5 min", value)
+    if ms > 300_000:
+        fail("That is too long: a forgotten transaction would still block recharges for minutes.", "5 min or less", value)
+
+
+PASS["kill_blocker"] = "The forgotten transaction is gone: the migration finished, and every recharge behind it went through."
+PASS["idle_timeout"] = "Forgotten transactions now end on their own, and release their locks."
+chapter("02-checkout-frozen", kill_blocker=kill_blocker, idle_timeout=idle_timeout)
+
+
 # ---------- run ----------
 
 def main():

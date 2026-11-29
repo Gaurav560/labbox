@@ -356,3 +356,30 @@ chapters:
         examples:
           - call: "PGUSER=credit_desk psql -c 'SHOW default_transaction_isolation'"
             gives: "serializable"
+  - id: 02-checkout-frozen
+    title: Recharges are frozen
+    file: chapters/12-recharges-frozen.md
+    minutes: 50
+    folder: 12-recharges-frozen
+    setup: [bash, /lab/setup/chapter.sh, "12"]
+    tasks:
+      - id: kill_blocker
+        title: "Unfreeze the recharges"
+        xp: 50
+        hints:
+          - "pg_stat_activity lists every session: who, what it ran last, and its state; blockers.sql adds who blocks whom."
+          - "Follow blocked_by to the session that blocks others and waits for nobody. Its state is idle in transaction: it holds its locks until it ends."
+          - "Pass that session's pid to pg_terminate_backend. Its transaction is rolled back and the lock is released."
+        examples:
+          - call: "psql -f blockers.sql"
+            gives: "(0 rows)"
+      - id: idle_timeout
+        title: "Make sure it cannot happen again"
+        xp: 30
+        hints:
+          - "Postgres can end sessions that sit idle inside a transaction for too long, on its own."
+          - "The setting is idle_in_transaction_session_timeout. ALTER DATABASE can set it for every new session of one database."
+          - "Set it on the gridpay database to something like 60s. SHOW in a new psql session confirms it."
+        examples:
+          - call: "SHOW idle_in_transaction_session_timeout"
+            gives: "1min"

@@ -5571,6 +5571,24 @@ function PgLostUpdate() {
   );
 }
 
+function PgLockQueue() {
+  return (
+    <SketchSteps
+      title="The lock queue"
+      intro="Press Play to see how one forgotten transaction froze every recharge."
+      label="the analysis holds a weak lock on wallets and is forgotten; the migration asks for the strongest lock and waits; recharges ask for a weak lock that would fit beside the analysis, but queue behind the waiting migration; terminating the analysis lets the migration run in milliseconds, then all recharges"
+      steps={[
+        { label: "1. The analysis", says: "BEGIN; SELECT ... FROM wallets. It holds ACCESS SHARE on wallets until its transaction ends, and it never ends." },
+        { label: "2. Harmless so far", says: "Recharges need ROW EXCLUSIVE, which does not conflict with ACCESS SHARE. They keep flowing." },
+        { label: "3. The migration", says: "ALTER TABLE wallets ADD COLUMN needs ACCESS EXCLUSIVE, which conflicts with everything. It waits for the analysis." },
+        { label: "4. The queue", says: "Now each recharge must wait too: it may not jump ahead of the migration already waiting. Every recharge freezes." },
+        { label: "5. Terminate the root", says: "pg_terminate_backend on the analysis: its transaction is rolled back and its lock released." },
+        { label: "6. Unfrozen", says: "The migration takes its lock, adds the column in milliseconds, and releases it. The recharges go through." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5623,6 +5641,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "pg-n-plus-1": PgNPlusOne,
   "pg-partitions": PgPartitions,
   "pg-lost-update": PgLostUpdate,
+  "pg-lock-queue": PgLockQueue,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,
