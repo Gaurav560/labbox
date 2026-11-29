@@ -28,10 +28,10 @@ safar=# SELECT COUNT(*) FROM searches WHERE passenger_id = 42;
   1000
 (1 row)
 
-Time: 46.242 ms
+Time: 39.979 ms
 ```
 
-46 milliseconds to find 1,000 rows. To see **why**, put `EXPLAIN ANALYZE` in front of a query: Postgres runs it and
+40 milliseconds to find 1,000 rows (run it again and the time changes a little: we saw 40 to 58 ms). To see **why**, put `EXPLAIN ANALYZE` in front of a query: Postgres runs it and
 reports the plan it used, with real timings:
 
 ```text
@@ -54,7 +54,8 @@ Read it from the inside out:
 1. **Seq Scan on searches**: a sequential scan, reading **every row** of the table. "Parallel" means two
    processes shared the work.
 2. **Rows Removed by Filter: 999500**: each process read about a million rows and threw away all but 500.
-3. **Execution Time: 83.671 ms**: the real time (fetching every column took longer than just counting).
+3. **Execution Time: 83.671 ms**: the real time (fetching every column took longer than just counting). Our later
+   runs gave 84 to 90 ms; timings always move a little, so compare them in rough sizes, not to the last digit.
 
 To find 1,000 rows, Postgres read 2,000,000. That is the whole problem.
 :::
@@ -80,7 +81,7 @@ You create one with `CREATE INDEX`, naming the table and the column:
 CREATE INDEX searches_passenger_idx ON searches (passenger_id);
 ```
 
-Here is the same query after that index was built (building it took 0.86 seconds):
+Here is the same query after that index was built (building it took under a second: 0.73 to 0.86 s in our runs):
 
 ```text
 safar=# EXPLAIN ANALYZE SELECT * FROM searches WHERE passenger_id = 42;
@@ -97,7 +98,9 @@ safar=# EXPLAIN ANALYZE SELECT * FROM searches WHERE passenger_id = 42;
 ```
 
 **Bitmap Index Scan on searches_passenger_idx**: Postgres looked up passenger 42 in the index, found where the
-1,000 rows live, and read only those. **0.676 ms instead of 83.671 ms: about 120 times faster.** The index takes 14 MB
+1,000 rows live, and read only those. **0.676 ms instead of 83.671 ms: about 120 times faster.** (The very first run
+after building the index can be slower, about 2 ms when we tried, because those table pages are not in memory yet;
+run it twice and look at the second.) The index takes 14 MB
 of disk. Nothing in the query changed; Postgres's planner noticed the index and chose it by itself.
 
 **Check yourself:** does a query need to mention the index by name to use it? (No: you only create it; the planner
@@ -146,7 +149,16 @@ Make "all searches of one passenger" fast. In `12-indexes/passenger_index.sql`, 
 table that the query `SELECT * FROM searches WHERE passenger_id = 42` can use.
 
 Run it with `psql -f passenger_index.sql`, then run the `EXPLAIN ANALYZE` above yourself and compare the
-execution time with before. Press **Check**: it looks at the indexes and at the plan.
+execution time with before.
+
+Step by step: write the `CREATE INDEX` line from the concept step in the file. psql answers `CREATE INDEX` after
+about a second. Then run `EXPLAIN ANALYZE SELECT * FROM searches WHERE passenger_id = 42;` twice and look for
+`Bitmap Index Scan on searches_passenger_idx` and an execution time under a few milliseconds.
+
+The usual slip: **running the file twice.** The second time Postgres answers `relation "searches_passenger_idx"
+already exists`: the index is there, nothing is wrong. (`CREATE INDEX IF NOT EXISTS ...` avoids the message.)
+
+Press **Check**: it looks at the indexes and at the plan.
 :::
 
 :::step{type=concept title="One index, several columns"}
@@ -157,7 +169,8 @@ SELECT * FROM searches
 WHERE from_city_id = 1 AND to_city_id = 2 AND travel_date = '2026-11-20';
 ```
 
-Today it scans everything: `Execution Time: 42.223 ms`, with `Rows Removed by Filter: 999604` per worker.
+Today it scans everything: `Execution Time: 42.223 ms` (40 to 42 ms in our runs), with `Rows Removed by Filter:
+999604` per worker.
 
 An index can hold **several columns**, sorted by the first, then by the second within each first, and so on, like a
 phone book sorted by surname, then by first name. An index on `(from_city_id, to_city_id, travel_date)` keeps all
@@ -170,7 +183,7 @@ lookup finds exactly the 793 rows the badge needs. With that index, this lab mea
  Execution Time: 2.362 ms
 ```
 
-**2.4 ms instead of 42 ms.**
+**2.4 ms instead of 42 ms**, and 0.5 ms on the second run, once the rows were in memory.
 
 The order of columns matters, because of how the index is sorted. A multi-column index helps queries that use its
 **first** column (and then the next ones, in order). A phone book cannot find "everyone called Asha" without a
@@ -184,15 +197,27 @@ safar=# EXPLAIN ANALYZE SELECT * FROM searches WHERE to_city_id = 2 AND travel_d
  Execution Time: 42.604 ms
 ```
 
-Back to a full scan. And three separate indexes, one per column, are not the same as one index on all three: the
-planner can combine them, but far less efficiently than one index built for the question.
+Back to a full scan. And three separate indexes, one per column, are not the same as one index on all three. We
+tried it: the planner combined them (a `BitmapAnd` of three index scans), but each scan first collected every
+match for its own column (44,444 rows for the date, about 250,000 each for the two cities) before keeping the 793
+in common. **8.6 ms, against 0.5 ms** for the one index built for the question.
 :::
 
 :::step{type=task task=index_trip_search title="Your turn: fast trip search"}
 In `12-indexes/trip_search_index.sql`, create **one** index that makes the badge's query fast: searches
 `WHERE from_city_id = ... AND to_city_id = ... AND travel_date = ...`.
 
-Run it, then `EXPLAIN ANALYZE` the query above and find your index's name in the plan. Press **Check**.
+Run it, then `EXPLAIN ANALYZE` the query above and find your index's name in the plan.
+
+Step by step: `CREATE INDEX searches_trip_idx ON searches (from_city_id, to_city_id, travel_date);`, the columns
+inside one pair of brackets, separated by commas. Then `EXPLAIN ANALYZE` the badge's query and look for
+`Bitmap Index Scan on searches_trip_idx`.
+
+The usual slip: **three indexes, one per column.** They do help (8.6 ms above), but Check says `One index per
+column is not the same: the search needs all three together, in one index`. (`DROP INDEX name;` removes an index
+you no longer want.)
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
