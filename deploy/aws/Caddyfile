@@ -1,0 +1,51 @@
+# The AWS site's web server (deploy/aws/README.md). Learners come straight to this server (owner, 30 November: Cloudflare's
+# free plan sent Indian visitors through Marseille, about 700 ms a request), so Caddy does HTTPS itself (a free
+# certificate, renewed by Caddy) and the learner's address is the connection's own. The plain :8180 site stays for
+# release.sh's health check. Installed as /srv/labbox/prod/shared/Caddyfile; a systemd drop-in points Caddy at it.
+{
+	admin off
+	persist_config off
+}
+
+(app) {
+	# The backend: the API, the terminal websocket, previews, VS Code, and /c/<id> (certificate share pages).
+	# /metrics is left out on purpose: it is for this machine only.
+	@backend path /api/* /ws/* /preview/* /ide/* /ide-fonts/* /c/*
+	handle @backend {
+		reverse_proxy 127.0.0.1:8100 {
+			# The learner's real address: the backend's rate limits count per address.
+			header_up X-Forwarded-For {args[0]}
+			header_up X-Forwarded-Proto https
+			flush_interval -1
+			transport http {
+				read_timeout 3600s
+				write_timeout 3600s
+			}
+		}
+	}
+
+	# The single page app: hashed assets cached for long, every other path gets index.html.
+	handle {
+		root * /srv/labbox/prod/current/frontend/dist
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=2592000, immutable"
+		@page not path /assets/*
+		header @page Cache-Control "no-cache"
+		try_files {path} /index.html
+		encode zstd gzip
+		file_server
+	}
+
+	request_body {
+		max_size 10MB
+	}
+}
+
+labbox-aws.gauravships.systems {
+	import app {remote_host}
+}
+
+http://:8180 {
+	bind 127.0.0.1
+	import app {remote_host}
+}

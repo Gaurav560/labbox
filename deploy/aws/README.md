@@ -15,10 +15,18 @@ smallest ones"). Touch only the resources in the table below, and ask the owner 
 | Server | `i-02d747637ecf4d94f`, EC2 `t3.medium` (2 CPU, 4 GB), Ubuntu 24.04, Mumbai (ap-south-1), tag `Name=labbox`, CPU credits "standard" (a busy CPU slows down, it never bills extra), termination protection on, IMDSv2 only |
 | Disk | 40 GB gp3, deleted with the instance |
 | Network | `labbox-vpc` (10.50.0.0/16, no link to the account's other networks), `labbox-subnet` (10.50.1.0/24, ap-south-1b), `labbox-igw`, `labbox-rt` |
-| Firewall | `labbox-vpc-sg`: SSH from the owner's address only; nothing else open (the site goes out through Cloudflare Tunnel) |
+| Firewall | `labbox-vpc-sg`: SSH from the owner's address only; 80 and 443 open to everyone (the site) |
+| Fixed address | Elastic IP `labbox-eip`, 13.204.22.68 (about $3.65 a month, on or off) |
 | Key | `~/.ssh/labbox-aws.pem` on the laptop |
-| Address | `https://labbox-aws.gauravships.systems` (its own tunnel, `labbox-aws`) |
-| Cost | $0.0448 an hour while running; the disk about $3.65 a month, also while stopped (prices checked 29 November) |
+| Address | `https://labbox-aws.gauravships.systems`: a Cloudflare "DNS only" A record to the fixed address; Caddy does HTTPS (Let's Encrypt, renewed by itself) |
+| Cost | about $40 a month on all the time (server $32.70, address $3.65, disk $3.65); stopped, about $7.30 (address and disk). Prices checked 29 and 30 November |
+
+**Why no Cloudflare proxy or tunnel (30 November):** on the free plan Cloudflare served Indian visitors from Marseille,
+about 700 ms a request; straight to the server it is about 70 ms. The tunnel `labbox-aws` still exists in Cloudflare
+but is off on the server (`~/.cloudflared/labbox.yml.unused`). Caddy runs from `deploy/aws/Caddyfile`, installed as
+`/srv/labbox/prod/shared/Caddyfile` with the drop-in `~/.config/systemd/user/labbox-prod-caddy.service.d/aws.conf`, and
+may bind ports 80 and 443 through `setcap cap_net_bind_service` on `~/.local/bin/caddy` (redo it if setup.sh replaces
+Caddy).
 
 On the server everything is as on the laptop's live site: `/srv/labbox/prod`, user services (`systemctl --user`),
 Postgres and Redis containers from `scripts/devdb.sh`, `deploy/laptop/prod status | logs | deploy | labbox | invite`.
@@ -50,7 +58,8 @@ temporary image, and the first server, its security group and the image were del
    `docker save <images> | zstd | ssh ... 'zstd -d | docker load'`.
 4. VS Code: the openvscode-server download from `scripts/openvscode.sh`, with the laptop's `extensions` and `fonts`.
 5. The first release: `/srv/labbox/prod/src/deploy/laptop/prod deploy <commit>`.
-6. The tunnel: created on the laptop's Cloudflare login, only its credentials file copied to the server.
+6. The address: an Elastic IP on the server, ports 80 and 443 in `labbox-vpc-sg`, an A record "DNS only" in
+   Cloudflare, `deploy/aws/Caddyfile` installed as described above.
 7. Secrets: the owner adds `OPENAI_API_KEY` (and any other key) to `/srv/labbox/prod/shared/.env` on the server.
 
 ## Before opening sign-ups
