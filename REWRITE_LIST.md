@@ -31,7 +31,7 @@ old ones. Left: the seven short labs (12 chapters), which need a syllabus and th
 | 16 | python-collections | Python collections (short) | 2 | not started | |
 | 17 | java-collections | Java collections (short) | 2 | not started | |
 | 18 | javascript-inside-out | JavaScript inside out (short) | 2 | not started | |
-| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (6 of 20) | 29 Nov |
+| 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | in progress (7 of 20) | 29 Nov |
 | 20 | rate-limiter | System design: a rate limiter (short) | 2 | not started | |
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
 | 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | done (21 of 21) | 29 Nov |
@@ -44,6 +44,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Postgres on call ch 7 written: partial index 896 kB vs 30 MB full, BRIN 24 kB vs B-tree 20 MB on 2.88M time-ordered readings (0.75 vs 0.21 vs 54 ms), expression, covering (Heap Fetches 0) and GIN on JSONB measured; found: my first load was not in time order (correlation -0.005) and BRIN was rightly ignored, now a lesson point; slips tried: full indexes instead of partial and BRIN
 - 29 Nov: Postgres on call ch 6 written: pg_stats read, the planner's 12 vs 250 for correlated feeder/substation fixed with CREATE STATISTICS (dependencies), three join methods timed on one join, a SubPlan with loops=250 (5,556 ms) rewritten as LEFT JOIN + GROUP BY (45 ms); slips tried: stats without ANALYZE, LATERAL (still loops=250), inner JOIN drops a never-recharged meter (added to the data for it)
 - 29 Nov: Postgres on call ch 5 written (keeps chapter id 01-slow-checkout and task add_index from the slow-checkout lab): plan reading on 1M recharges (Seq Scan 8,521 pages, 17 ms), three index variants compared, pgbench 45.6 vs 17,681 tps, CREATE INDEX's ShareLock blocking an insert captured, CONCURRENTLY; morning report Seq Scan from a function of the column, rewritten as a range; slips tried: UTC range (4089 vs 5290)
 - 29 Nov: Postgres on call ch 4 written: settings layered (file, auto.conf, command line, database, role, session), the file's max_wal_size 1GB vs 512MB from the command line captured, two sorts spilling (7.5 MB file needs 13 MB in memory), work_mem 4/16/32/64 MB timed (155 vs 127 ms); slips tried: ALTER SYSTEM work_mem (the command line wins, changes nothing), 8 MB too small, source <> default brings client settings

@@ -5499,6 +5499,24 @@ function PgJoins() {
   );
 }
 
+function PgBrin() {
+  return (
+    <SketchSteps
+      title="BRIN: one summary per block range"
+      intro="Press Play to find one hour among 2.88 million readings with a 24 kB index."
+      label="readings fill the table in time order; BRIN keeps the lowest and highest read_at of each range of 128 pages; a query for one hour skips every range whose summary cannot match and reads only the ranges that might"
+      steps={[
+        { label: "1. Time order", says: "The meter feed appends readings as time passes: page 0 holds the first half hour, the last page the newest." },
+        { label: "2. Block ranges", says: "BRIN cuts the table into ranges of 128 pages (1 MB) and stores only the lowest and highest read_at of each." },
+        { label: "3. Tiny", says: "143 MB of readings give about 140 ranges: the whole index is 24 kB. A B-tree on the same column is 20 MB." },
+        { label: "4. The query", says: "19:00 to 20:00 on 27 November: every range whose lowest and highest times are outside that hour is skipped." },
+        { label: "5. Lossy", says: "One range might match: Postgres reads its 128 pages and rechecks each row, keeping 2,000 of 20,096." },
+        { label: "6. The condition", says: "It only works while the column follows the physical order. Shuffle the rows and every range spans all times." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5547,6 +5565,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "pg-page": PgPage,
   "pg-wal": PgWal,
   "pg-joins": PgJoins,
+  "pg-brin": PgBrin,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,

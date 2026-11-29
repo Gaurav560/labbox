@@ -228,3 +228,28 @@ chapters:
         examples:
           - call: "psql -f last_recharge.sql"
             gives: "250 rows, GP00000160 with no last recharge"
+  - id: index-kinds
+    title: The right index
+    file: chapters/07-index-kinds.md
+    minutes: 60
+    folder: 07-index-kinds
+    setup: [bash, /lab/setup/chapter.sh, "07", "1000000"]
+    tasks:
+      - id: partial_index
+        title: "a partial index for the refund queue"
+        hints:
+          - "refunds.sql reads a million recharges to find the newest failed ones, which are only 4% of the table."
+          - "An index can have its own WHERE and hold only the rows that match it."
+          - "Index created_at (newest first) on recharges, with WHERE status = 'failed'; drop any full index you made on status."
+        examples:
+          - call: "psql -f refunds.sql"
+            gives: "Index Scan Backward using recharges_failed_idx ... 0.035 ms"
+      - id: brin_readings
+        title: "a BRIN index for the hourly grid load"
+        hints:
+          - "readings grows in time order and is never updated; pg_stats shows a correlation near 1 for read_at."
+          - "A block range index keeps only the lowest and highest value of every 128 pages."
+          - "CREATE INDEX ... ON readings USING brin (read_at); a B-tree would be 20 MB and is not what Check wants."
+        examples:
+          - call: "psql -f grid_load.sql"
+            gives: "Bitmap Index Scan on readings_read_at_brin ... 0.753 ms"
