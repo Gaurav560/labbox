@@ -1,7 +1,8 @@
 :::step{type=story title="Which trips cost more than average?"}
 The pricing team asks a question that sounds simple: "Which trips cost more than the average fare?" Try to write
-it with what you know. `WHERE fare_paise > AVG(fare_paise)`? Postgres refuses: an aggregate cannot be used in
-`WHERE`, because `WHERE` runs before any totals exist (chapter 6's running order).
+it with what you know. `WHERE fare_paise > AVG(fare_paise)`? Postgres refuses with
+`ERROR: aggregate functions are not allowed in WHERE`: `WHERE` runs before any totals exist (chapter 6's running
+order).
 
 The answer needs **two steps**: first work out the average, then compare every trip with it. SQL lets you put a
 whole query inside another one, as a **subquery**, and lets you give a step a name, with `WITH`, so a long
@@ -47,6 +48,8 @@ The brackets matter. Without them, Postgres does not see a subquery:
 ```text
 safar=# SELECT id FROM trips WHERE fare_paise > SELECT AVG(fare_paise) FROM trips;
 ERROR:  syntax error at or near "SELECT"
+LINE 1: SELECT id FROM trips WHERE fare_paise > SELECT AVG(fare_pais...
+                                                ^
 ```
 
 A subquery can also return a **list** of values, for `IN`. The names of the passengers in seats 1 to 3 on trip 42:
@@ -121,7 +124,18 @@ expression". For a list of values, use `IN` (or `> ALL (...)`, `> ANY (...)`).
 In `07-subqueries-and-ctes/q1.sql`, list the **routes that are longer than the average route**: their `id` and
 `distance_km`, ordered by id.
 
-Compute the average inside a subquery, in the `WHERE`. Press **Check**.
+Compute the average inside a subquery, in the `WHERE`.
+
+Step by step:
+
+1. First run the inner query alone: `SELECT AVG(distance_km) FROM routes;` gives 485 km.
+2. Then `SELECT id, distance_km FROM routes WHERE distance_km > (SELECT AVG(distance_km) FROM routes) ORDER BY id;`.
+3. You should see eight routes: 7 and 8 (590 km), 9 and 10 (710), 11 and 12 (560), 15 and 16 (840).
+
+The usual slip: **typing 485 instead of the subquery.** It gives the same eight rows today, so Check cannot tell,
+but the answer goes stale the day a route is added. The subquery always uses the current average.
+
+Press **Check**.
 :::
 
 :::step{type=concept title="WITH: giving each step a name"}
@@ -182,7 +196,27 @@ Build it in two steps with `WITH`:
    of that join, so it does not throw those trips away.
 2. A main query that counts the rows of that step where confirmed bookings are at least `0.9 * seats`.
 
-One number. Press **Check**.
+One number.
+
+Step by step:
+
+1. `WITH sold AS (`, then `SELECT t.id, bu.seats, COUNT(b.id) AS confirmed`.
+2. `FROM trips t JOIN buses bu ON bu.id = t.bus_id`.
+3. `LEFT JOIN bookings b ON b.trip_id = t.id AND b.status = 'confirmed'`.
+4. `GROUP BY t.id, bu.seats )`: close the bracket of the step.
+5. `SELECT COUNT(*) FROM sold WHERE confirmed >= 0.9 * seats;`. The answer is 131.
+
+`COUNT(b.id)` (not `COUNT(*)`) counts only real bookings: for a trip with none, the LEFT JOIN makes one row with
+NULLs, and `COUNT(*)` would count it as 1.
+
+The usual slip: **no confirmed filter at all.** Counting cancelled seats too makes buses look fuller: 324 trips.
+
+Two other mistakes give the right number here **by luck**: `b.status = 'confirmed'` in `WHERE` instead of `ON`, and
+`COUNT(*)` instead of `COUNT(b.id)`. Both answered 131 when we tried them, because an empty bus is never 90% full.
+Ask a different question, such as "the trips with no confirmed bookings", and both give wrong answers. The quick
+check below shows why.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -222,7 +256,7 @@ management chain, a category and all its subcategories, or every city reachable 
 
 **A puzzle in Safar's data.** Chapter 6 counted 480 trips, but the average above was only over trips that have
 confirmed bookings. Count the trips that have **no** bookings at all, with what you learned in chapter 5: you
-will find a surprising number of empty buses.
+will find a surprising number of empty buses. (We counted 156 of the 480, spread over the whole month.)
 :::
 
 :::step{type=recap}
