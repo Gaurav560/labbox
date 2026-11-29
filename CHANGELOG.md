@@ -1,5 +1,9 @@
 # Changelog
 
+## 29 November: Go from zero rewritten (easy, detailed, checked)
+
+- Chapter 1: the 2007 build story made exact (Rob Pike's C++ build of about 45 minutes); every line of first.go, crash.go and fixme.go read aloud (package, import, func, slice, index, :=); the panic's goroutine, +0x73 and exit status explained; compile error vs panic table; go run timed (two seconds with an empty cache, 0.03 s cached) and go build measured (2.3 MB, static); the go:build ignore line explained with the real 'main redeclared' error; ten slips tried with their real messages. Notes image kept (needs a new sketchnote later).
+
 ## 29 November: Jarvis leads the conversation
 
 - The night's record: `JARVIS.md` starts with the current state and a table of what was tried, what worked and what
