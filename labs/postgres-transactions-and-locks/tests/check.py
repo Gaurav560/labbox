@@ -513,6 +513,56 @@ PASS["brin_readings"] = "A few kilobytes of BRIN index find one hour among 2.88 
 chapter("index-kinds", partial_index=partial_index, brin_readings=brin_readings)
 
 
+# ---------- chapter 8: finding the worst query ----------
+
+def top_query():
+    got = run_sql_file("08-top-queries/top.sql")
+    if not got:
+        fail("top.sql printed no rows yet. Write the query below the TODO.")
+    want = rows("""SELECT calls, round((100 * total_exec_time / sum(total_exec_time) OVER ())::numeric, 1)
+                   FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 5""")
+    if len(got) != 5:
+        fail("Five rows: the five statements with the most total time (LIMIT 5).", 5, len(got))
+    if any(len(r) != 5 for r in got):
+        fail("Five columns, please: calls, total_ms, mean_ms, share, query.", 5, len(got[0]))
+    first = [int(float(r[0])) for r in got]
+    if first[:2] != [w[0] for w in want][:2]:
+        slow = one("SELECT calls FROM pg_stat_statements ORDER BY mean_exec_time DESC LIMIT 1")
+        hint = (" You ordered by the mean: the slowest single statement is not the one that uses the most time."
+                if first[0] == slow else "")
+        fail("Order by total_exec_time, the most first." + hint,
+             ", ".join(str(w[0]) for w in want) + " calls", ", ".join(str(c) for c in first) + " calls")
+    try:
+        share = float(got[0][3])
+    except ValueError:
+        fail("share should be a number (a percentage).", want[0][1], got[0][3])
+    if abs(share - float(want[0][1])) > 1.0:
+        fail("share is 100 * this statement's total_exec_time / the total of all statements "
+             "(sum(total_exec_time) OVER () gives that total on every row).", want[0][1], got[0][3])
+
+
+def fix_n_plus_1():
+    rel = "08-top-queries/low_balance.sql"
+    got = run_sql_file(rel)
+    if not got:
+        fail("low_balance.sql has no query yet. Write it below the TODO.")
+    _single_statement(rel)
+    want = [[str(v) for v in w] for w in rows("""SELECT m.serial, c.name, c.phone, w.balance_paise FROM meters m
+            JOIN consumers c ON c.id = m.consumer_id JOIN wallets w ON w.meter_id = m.id
+            WHERE c.circle_id = 3 AND w.balance_paise < 5000 ORDER BY m.serial""")]
+    if [r[:4] for r in got] != want:
+        if len(got) != len(want):
+            fail("A different number of meters than the page shows: Satara (circle 3), balance under 5000 paise.",
+                 len(want), len(got))
+        fail("Same meters, but not the same rows: serial, name, phone, balance_paise, ordered by serial.",
+             " | ".join(want[0]), " | ".join(got[0]))
+
+
+PASS["top_query"] = "You can rank where the server's time goes, and see that the busiest statement is a cheap one."
+PASS["fix_n_plus_1"] = "One query instead of 7,415: the page asks the database once, and the round trips are gone."
+chapter("top-queries", top_query=top_query, fix_n_plus_1=fix_n_plus_1)
+
+
 # ---------- run ----------
 
 def main():
