@@ -78,8 +78,9 @@ python3 race.py
 200: 20, 409: 0, coins left: -1500
 ```
 
-All twenty went through. Asha got 2,000 coins' worth of discounts from 500 coins. Run it a few times: it fails the
-same way every time, because the 100 ms payments check leaves a wide gap.
+All twenty went through. Asha got 2,000 coins' worth of discounts from 500 coins. Run it a few times: we got
+`200: 18, 409: 2, coins left: -1300` on one run and all twenty on the next. The exact number moves with timing, but
+far more than five get through every time, because the 100 ms payments check leaves a wide gap.
 
 And the login codes: four in a row, all sent.
 
@@ -157,6 +158,10 @@ In `send_otp()` in `app.py`, allow at most **3** login codes per phone number pe
 3. When the count goes over 3, raise `HTTPException(status_code=429, ...)` instead of sending.
 
 Four calls in a row (the loop above) should now print `200 200 200 429`. Press **Check**.
+
+An honest note: Check sends four codes quickly and looks at the key's lifetime, so it cannot see the "`EXPIRE` after
+every `INCR`" mistake from the Guess first above: we tried that version, and it passed. It only shows up over
+minutes of steady attempts. Start the clock on the first code only.
 :::
 
 :::step{type=concept title="Scripts: your own atomic command"}
@@ -213,6 +218,12 @@ Make `redeem()` in `app.py` safe against twenty requests at once:
 
 You may keep or drop the payments check: once the spend is one step, the gap no longer matters. Run
 `python3 race.py`: it should say `200: 5, 409: 15, coins left: 0`, every time. Press **Check**.
+
+A trap worth knowing, tried in this lab: deleting only the `time.sleep(0.1)` line and keeping the `GET`, check and
+`DECRBY`. The gap shrinks from 100 ms to a fraction of a millisecond, and on this lab's quiet machine Check passed
+three times out of three. The bug is still there: on a busy server, where requests wait for threads and the
+network, a fraction of a millisecond is plenty of room for two requests to read the same balance. Check cannot
+prove the gap is closed; only a single step can. Use the script.
 :::
 
 :::step{type=try title="Both fixed"}
@@ -222,7 +233,7 @@ With both tasks done, this lab's app answered:
 200 200 200 429
 ```
 
-and the fifth attempt said why:
+and a fifth attempt said why:
 
 ```text
 {"detail":"Too many login codes. Try again in a minute."}
