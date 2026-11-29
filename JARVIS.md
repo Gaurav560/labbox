@@ -1,6 +1,79 @@
 # Jarvis: implementation record
 
-## Realtime (active): `specs/jarvis-realtime.md`, 28 November 2026, evening
+## Current state (29 November 2026, 06:00 IST): read this first
+
+**Architecture (engine "fish", `JARVIS_ENGINE=fish`):** the page (`frontend/src/components/JarvisLive.tsx`, mounted
+once in `App.tsx`) streams the microphone as 24 kHz PCM over one authenticated WebSocket (`/api/jarvis/live/ws`). The
+server (`backend/app/jarvis_live/session.py`) holds one OpenAI Realtime connection per conversation (`brain.py`,
+`gpt-realtime-2.1-mini`, text out only, semantic turn detection "high", far-field noise reduction, captions by
+`gpt-4o-mini-transcribe`) and speaks each sentence of the reply through Fish Audio (`tts.py`, model `s2.1-pro-free`,
+voice from `FISH_VOICE_ID` in `backend/.env`, speed 1.08). His voice plays through a local WebRTC loop so Chrome's
+echo cancellation works on speakers.
+
+**What he can do now:** talk and listen like a person (barge-in with a voice-pitch check, noise and short "okay"s do
+not stop him); see the learner's LabBox page and terminals (`screen.py`); know their history (`history.py`, "Today so
+far"); get live notes of Checks, chapters, failed commands and tutor answers; open a lab, chapter, step, Read or Action
+mode, the dashboard or a course page (`navigate.py`); point with a red laser at what he names (`pointing.py`,
+`components/jarvisLaser.ts`); lead the conversation (`initiative.py`: chapter intros, passed Checks, repeated failures,
+stuck check-ins, tips, breaks; "How chatty": Leading by default). Learners also have their own laser pen (Alt+L).
+
+**Best version so far:** tag `jarvis-best-2026-11-29-v8` (master 2ea6633, Ukiyo 1fd8996), plus the lesson-laser and
+dashboard fix after it (master ef9cbd6, Ukiyo ebdd254). Earlier best versions v1 to v7 are tagged too
+(`git tag -l 'jarvis-best*'`). To compare: `git diff jarvis-best-2026-11-29-v8 -- backend/app/jarvis_live frontend/src/components`.
+
+**Settings that matter** (`backend/app/config.py`): `FISH_SPEED` 1.08, `FISH_VOLUME` 0, `JARVIS_EAGERNESS` "high",
+`JARVIS_NOISE_REDUCTION` "far_field", `JARVIS_CAPTION_MODEL` "gpt-4o-mini-transcribe", `JARVIS_CAPTION_LANGUAGE`
+"en", `JARVIS_STUCK_SECONDS` 240, `JARVIS_TIP_SECONDS` 420, `JARVIS_BREAK_MINUTES` 90, `JARVIS_MOMENT_GAP` 20,
+`JARVIS_IDLE_END_MINUTES` 30. Not in git: the voice id (`backend/.env`), the dev database's daily limits (raised to
+120 minutes for testing; put back to 15 before launch).
+
+**How to check by hand:** `frontend/scripts/jarvis-fish-check.mjs` (a spoken conversation; `Q1`, `Q2`, `NOISE=1`,
+`OPENER=1`), `jarvis-lead-check.mjs` (he leads, with short timings in the backend's environment),
+`jarvis-resilience-check.mjs` (reconnects, idle end, wake on click). They use the licensed test voice through the
+backend's environment for that run only, never the owner's `.env` voice.
+
+### The 16 hours from 28 November 14:00 to 29 November 06:00 IST: what was tried, what worked, what did not
+
+| What | Tried | Outcome |
+|---|---|---|
+| Engine | Fish spec build (steps 1 to 5), reverted; OpenAI Realtime with "verse" and browser voice processing; back to Fish | Kept: OpenAI Realtime listens and thinks, Fish speaks (owner: "use OpenAI Realtime to answer and listen and Fish Audio to just speak") |
+| Voice | A clone of the film voice offered by the owner | Declined (a real person's voice); the voice is whatever `FISH_VOICE_ID` names |
+| Listening | Our own voice detection in the browser (thresholds, syllable gaps) | Did not work in a real room ("keeps on listening ... rubbish"); replaced by OpenAI's semantic turn detection |
+| Turn end | Semantic "medium" | Too slow (1.6 to 2.1 s) and merged short answers in a room with hum; "high" measured 0.8 s, no merges, no sentence cut at a 1.2 s pause: kept |
+| Speed | 1.15, 1.2, 1.1, 1.05, 1.08 | 1.08 kept |
+| Loudness | +5 dB, +2 dB with compressor | Distorted; removed. A look-ahead limiter riding each syllable made him waver ("high and low"); kept: one steady gain from his loudest moment, remembered, ceiling -4 dBFS |
+| Bluetooth speaker | Constant -60 dBFS hiss to keep it awake | Fixed the cut first words but was heard as "a CPU over working"; kept: a soft low rumble only around his speech |
+| Interruptions | Stop on any sound | A chair or hair cut him off; kept: dip his voice, stop only for a voice (pitch check on the page) or real words |
+| Echo guard | Single-word overlap with his reply | Ignored "What do you say?" twice; kept: word-pair overlap |
+| Captions | A vocabulary hint (labs, Hindi) | Invented sentences from noise ("main Python seekhna chahta hoon"); removed; impossibly fast words count as noise |
+| Captions | Language "en" only | Odia script once ("Open Python"); kept: anything non-Latin or Hinglish is translated into English by the text model |
+| Manner | A sample phrase in the address line | Copied into every reply ("Certainly, Sir"); never put sample phrases in prompts |
+| "Sir" | Every reply | Awkward after five or six turns; kept: the greeting and then at most one reply in four, enforced on the server |
+| Length | A 40-word rule in the instructions | Ignored; kept: length per reply (short, long when asked to explain), a short draft swapped unheard |
+| Narration | "Let me take a quick look" before tools | Removed: a reply's first sentence waits up to 0.7 s and is dropped if a lookup follows; unprompted lines are written whole |
+| Screen | Seeing the LabBox page (not screenshots) | Works: editor, VS Code lines, Check, tutor, terminals; secrets hidden twice |
+| History | Activity and lab history tools, "Today so far" | Works; "yesterday" needs at least two days of activity (fixed) |
+| Live notes | Checks, chapters, failed commands, tutor | Works; a help offer after a second failed Check |
+| Opening places | open_in_labbox | Works; he once described the old lab while the new one loaded (fixed: he waits for the page, and is told when the lab or chapter changes); dashboard and course page added |
+| Laser | Marks in his text ([[line 12]]) | He never wrote them and said he could not point; kept: the server points at what he names (line numbers, quoted lesson text, the step title, Check, terminal, hint, Output tab), files opened first; loose text matching on the page |
+| Leading | Moments (chapter, Check, stuck, tip, break, welcome back) | Works; first runs talked about the wrong chapter and ran long; fixed (notes after the chapter loads, lines kept to two sentences) |
+| Connection | One retry after a drop | After a backend restart he stayed silent; kept: retries with growing pauses, a click wakes him after an idle end, "Click anywhere to hear Jarvis" after a refresh |
+| UI | A holographic sphere (original canvas drawing), bigger and orange | Kept; what he says shows beside the orb; a red dot while the microphone is on |
+| Tests | Browser suite on 4 workers | Chrome tabs crash when the laptop's memory is short (swap full); failed tests pass when rerun one at a time |
+
+### Open issues (29 November)
+
+- Before launch: Fish Audio's paid model (`s2.1-pro`, needs credit); the dev daily limit back to 15 minutes;
+  Firefox, Safari and phones untested; the live site still runs the version from before these changes (deploy with
+  `deploy/laptop/prod`, migrations 0021 and 0022).
+- Captions: technical words ("strptime") and some names are misheard; Hinglish is translated, so the learner's own
+  words in Hindi are not shown as said (the owner asked for English only).
+- The laser cannot point inside VS Code's own terminal (drawn as a picture); in VS Code it points only at visible lines.
+- An interrupted reply counts the audio Fish generated, not only what was heard, against the daily minutes.
+- The spec's remaining items: the final report, performance tests with many conversations, credential and refresh
+  security tests (see `specs/jarvis-status.md`).
+
+## Realtime (paused since 28 November, evening): `specs/jarvis-realtime.md`
 
 ### Phase A: audit of the existing realtime Jarvis
 

@@ -338,6 +338,13 @@ What it takes, per course:
 
 ### 2e. Jarvis, each learner's realtime voice assistant (owner, 28 November)
 
+**Status 29 November, 06:00 IST:** the live Jarvis (Fish Audio voice, OpenAI Realtime ears and mind) is built and
+tested through the night: screen and terminal, history, live notes, opening places, the laser, leading the
+conversation, the learner's laser pen. What is done, what differs from the spec and what is left:
+`specs/jarvis-status.md`; the record of what was tried and what did not work: `JARVIS.md`, top. Left: the final
+report, two security tests, load tests, Fish's paid model, the daily limit back to 15, other browsers, a deploy.
+The items below are the earlier realtime engine (paused).
+
 Steps 1 to 4 are done (see CHANGELOG, 28 November). Tone rewritten and a voice audition run (28 November); the owner picks the voice by ear (`tools/jarvis_voices.py`), then `JARVIS_VOICE` is set. The film's voice is not copied: it is a real actor's, and India's courts protect voices against AI cloning. The owner's brief: an assistant for each learner, with context of
 everything about them, that notices when they sign up, log in, study or get stuck, and talks like a human. Realtime
 speech to speech only (OpenAI `gpt-realtime-2.1-mini` over WebRTC). Agreed limits: $1.50 a day, a hard stop at $40 a
