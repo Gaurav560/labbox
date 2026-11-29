@@ -31,7 +31,7 @@ $ cd /workspace/08-processes
 $ ./hogger > /dev/null & sleep 2; ps -o pid,ppid,%cpu,%mem,etime,comm -C hogger; pgrep -x hogger; pkill -x hogger; sleep 0.3; pgrep -x hogger || echo "no hogger left"
 [1] 2302
     PID    PPID %CPU %MEM     ELAPSED COMMAND
-   2302    2289  100  0.0       00:02 hogger
+   2302    2289 50.5  0.0       00:02 hogger
 2302
 [1]+  Terminated              ./hogger > /dev/null
 no hogger left
@@ -41,7 +41,9 @@ That one line did a lot, so here it is in order:
 
 1. `./hogger > /dev/null &` started the runaway program **in the background** (the `&`); the shell printed its job
    number `[1]` and PID `2302`.
-2. `ps` showed it: PID 2302, **100 percent** of one processor core, running for 2 seconds.
+2. `ps` showed it: PID 2302, about **50 percent** of a processor core, running for 2 seconds. Why 50 and not 100?
+   This lab machine is allowed half of one core, and the runaway takes **all** of what it is allowed: nothing is
+   left for anything else. (We ran it on a machine without that limit, and it showed 100.)
 3. `pgrep -x hogger` printed the PIDs of every process named exactly `hogger`.
 4. `pkill -x hogger` sent it a signal, and the shell reported it `Terminated`.
 
@@ -52,9 +54,14 @@ by CPU, refreshed every few seconds (`q` quits; `htop` is a friendlier version):
 $ ./hogger & sleep 1; top -b -n 1 | head -9 | tail -3; kill %1
 [1] 2337
     PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
-   2337 learner   20   0    4764   3540   3276 R 100.0   0.0   0:01.20 hogger
+   2337 learner   20   0    4764   3540   3276 R  50.0   0.0   0:01.20 hogger
       1 learner   20   0    1108    764    720 S   0.0   0.0   0:00.02 docker-init
 ```
+
+The columns that matter: `S` is the state (`R` running, `S` sleeping, waiting for something), `%CPU` and `%MEM` the
+share of processor and memory, and `TIME+` the processor time used so far. `-b -n 1` (batch, one round) prints one
+screen and stops, which is handy in a script; the normal `top` keeps refreshing. Process 1, `docker-init`, is the
+first process of this lab machine: it starts everything else and collects finished children.
 
 The runaway always floats to the top of `top`. On a real incident, that is where you look first.
 :::
@@ -133,6 +140,22 @@ Finish `stop.sh` in `/workspace/08-processes`. Given a process name as `"$1"`, i
 
 It must never stop itself, or a process with another name. Try it: `./hogger &`, `./hogger stubborn &`, then
 `bash stop.sh hogger`, then `pgrep -x hogger`. The check runs it on processes it starts itself. Press **Check**.
+
+Your steps, in words:
+
+1. Save `"$1"` in a variable, `name="$1"`, so the script reads clearly.
+2. `pkill -TERM -x "$name"`. If that finds nothing (`pkill` then fails), there is nothing to do: `|| exit 0`.
+3. A loop that runs six times (`for _ in 1 2 3 4 5 6; do ... done`; chapter 11 explains loops): if `pgrep -x`
+   finds none left, `exit 0`; otherwise `sleep 0.5`. Six half-seconds are the 3 seconds. Send `pgrep`'s output to
+   `/dev/null`: you only need its answer, yes or no.
+4. After the loop, `pkill -KILL -x "$name"` for whatever is left.
+
+The usual slips, each one tried against the check:
+
+- `pkill -f "$1"`: the script's own command line, `bash stop.sh hog123`, contains the name, so it stopped itself
+  half-way. Check spots it.
+- Only `pkill -KILL -x "$1"`: everything stops at once, the stubborn one included, but nobody got a polite TERM
+  and a moment to clean up. Check notices that it finished instantly.
 :::
 
 :::step{type=concept title="Background jobs, and surviving a closed terminal"}
@@ -182,6 +205,16 @@ A process ended by a signal exits with 128 plus the signal's number: 143 is 128 
 
 Try it: `bash start-report.sh`, then `cat report.pid`, `ps -p $(cat report.pid)`, and a few seconds later
 `cat report.log`. Press **Check**.
+
+Your steps, in words: one line that starts the report with `nohup`, sends both streams into `report.log`
+(chapter 4's `> file 2>&1`) and ends with `&`; then one line that writes `$!` into `report.pid`. (`$(cat report.pid)`
+in the try line runs the command inside and puts its answer in that place; chapter 10 explains it.)
+
+The usual slips, each one tried against the check:
+
+- No `nohup`: the report runs, but closing the terminal would end it, and Check says so.
+- `echo $$` instead of `$!`: `$$` is the PID of the script itself, which has already finished, so report.pid holds a
+  process that is no longer running.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -216,7 +249,9 @@ files. `pstree` draws the parent and child tree.
 
 **Load average.** `uptime` and `top` show three numbers, like `load average: 1.64, 2.04, 2.70`: the average number of
 processes running or waiting for the processor over the last 1, 5 and 15 minutes. Compare them with the number of cores
-(`nproc`). On a 4-core machine, a load of 4 is fully busy; 8 means processes are queuing.
+(`nproc`). On a 4-core machine, a load of 4 is fully busy; 8 means processes are queuing. In a container like this
+lab machine, both numbers describe the whole host computer: `nproc` answered 16 here, although this machine may use
+only half a core.
 
 **Zombies.** A process that has ended but whose parent has not yet collected its exit code shows as `Z` (zombie) in
 `ps`. It uses no CPU or memory, only a line in the table; it goes when the parent collects it or ends.
