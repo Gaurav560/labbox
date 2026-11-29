@@ -415,7 +415,9 @@ def hash_tags():
     wishes = [k for k in r.scan_iter(match="*customer:42*", count=1000) if k.endswith(":wishlist")]
     if not carts or not wishes:
         return report("hash_tags", False, "Create customer 42's cart (a hash) and wishlist (a set), with key names that end in :cart and :wishlist.")
-    cart, wish = carts[0], wishes[0]
+    # A learner often makes the untagged keys first and the tagged ones after: judge the best pair, not the first found.
+    pairs = sorted(((c, w) for c in carts for w in wishes), key=lambda p: key_slot(p[0].encode()) != key_slot(p[1].encode()))
+    cart, wish = pairs[0]
     if kind(cart) != "hash" or r.hget(cart, "rice") != "2":
         return report("hash_tags", False, f"{cart} should be a hash with rice = 2.")
     if kind(wish) != "set" or not r.sismember(wish, "mangoes"):

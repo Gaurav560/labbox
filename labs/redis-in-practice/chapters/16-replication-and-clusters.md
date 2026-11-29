@@ -85,6 +85,9 @@ connected_slaves:1
 slave0:ip=10.77.3.3,port=6379,state=online,offset=1,lag=1
 ```
 
+(Tonight's run showed `offset=15`: a few more bytes had been sent by the time we looked. The address is the
+replica's place on the lab's private network, and changes from lab to lab.)
+
 `offset` counts the bytes of replication data sent, and `lag` is the seconds since that replica last
 acknowledged. Watching the gap between the primary's offset and each replica's is how teams measure
 **replication lag**.
@@ -134,6 +137,12 @@ Make the lab's second server, `replica`, a live copy of `redis`:
 3. Write any key on `redis`, and read it on `replica`.
 
 Press **Check**: it writes a key of its own on the primary and waits for it to appear on the replica.
+
+The usual slip, and a dangerous one, tried in this lab: sending `REPLICAOF redis 6379` to the main Redis (plain
+`redis-cli`, without `-h replica`). Redis does **not** refuse it: it answered `OK` and made itself a replica of
+itself. Its link stayed `down` (it can never finish copying itself), and every write was refused with `READONLY You
+can't write against a read only replica.` In a real shop that is an outage. If it happens, send `REPLICAOF NO ONE`
+to `redis` (plain `redis-cli`) to make it a primary again, then send the right command with `-h replica`.
 :::
 
 :::step{type=concept title="Clusters: splitting the data"}
@@ -180,6 +189,13 @@ Customer 42 needs two keys that a cluster will always place together:
 
 Both names must contain `customer:42`, and they must land in the **same slot**. You can test a name with the
 `key_slot` one-liner above. Press **Check**.
+
+Your steps, in words: one `HSET` and one `SADD`, each on a name that starts with the same hash tag, the braces around
+`customer:42`, followed by `:cart` or `:wishlist`. In `redis-cli`, put such a name in quotes, as in
+`'{customer:42}:cart'`, so the terminal passes the braces on unchanged.
+
+If you first made `customer:42:cart` and `customer:42:wishlist` without braces (we did, to see Check's answer: slots
+10688 and 6132), you do not need to delete them: Check looks for a pair that shares a slot.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -237,7 +253,7 @@ You can now:
 
 Next, chapter 17, the capstone: production is slow, and you have the tools.
 
-:::photo{src="/lesson-images/redis/redis-16-notes.webp" alt="Handwritten notes about replication and clusters: REPLICAOF redis 6379; replicas are read-only; replication is asynchronous; 16384 slots, by key name; (customer:42) = the same slot" ai="true"}
+:::photo{src="/lesson-images/redis/redis-16-notes.webp" alt="Handwritten notes about replication and clusters: REPLICAOF redis 6379; replicas are read-only; replication is asynchronous; 16384 slots, by key name; customer:42 in curly braces = the same slot" ai="true"}
 One page of notes for this chapter.
 :::
 :::
