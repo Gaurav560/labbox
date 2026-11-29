@@ -2,6 +2,7 @@
 
 ## 29 November: Rust from zero rewritten (easy, detailed, checked)
 
+- Chapter 8: the program's output and the char-boundary panic re-run on Rust 1.100 (the boundary demo now described as the lesson's own three lines); steps in words and the check's edge cases for turbine_id; the &str -> &str signature linked to chapter 19; the len() - 6 slip tried (with 3 readings: attempt to subtract with overflow); 'the first security bug with its own name and logo' softened to one of the first.
 - Chapter 7: the deep dive's non-lexical-lifetimes example was not about borrowing (it copied the value); it now moves the println! before the push, which compiles (tried); output, E0502 and E0106 re-run (the shortened part explained); the early return for an empty log and NaN explained; slips tried (dividing by log.len() without as f64; comparing and assigning kw without *); the check's cap case quoted.
 - Chapter 6: 'C's malloc and free (1972)' made exact (C is from 1972; malloc and free were in its library by the late 1970s); the program's output and E0382 re-run (exact); the starter's own error quoted so learners read it in their file first; the mut parameter tried without (E0596, with its help).
 - Chapter 5: the program's output re-run (identical); the 18 generating hours checked against Monday's 24 numbers (4 calm, 2 storm); steps in words for both tasks, with the check's cases; [f64; 24] and += explained at the task; slips tried against the check (<= 3.0 makes 3 m/s too calm; a semicolon after a branch is a mismatched-types error).

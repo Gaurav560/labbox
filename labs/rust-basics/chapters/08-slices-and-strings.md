@@ -52,6 +52,13 @@ both (chapter 11 is all about `match`).
 Finish `turbine_id(line)`: `match line.find(',') { Some(comma) => &line[..comma], None => line }`.
 
 Press **Check**. (The check also makes sure you return a slice of the line, not a new `String`.)
+
+Your steps, in words: replace `todo!()` with the `match` from the task line, written over four lines like the
+solution of any `match`: `Some(comma) => ...,` and `None => line,`, each ending with a comma. The check also tries a
+line with no comma (`"T12"`, the whole line comes back) and one that starts with a comma (`""`).
+
+The function's type, `fn turbine_id(line: &str) -> &str`, already promises that it returns a view into `line`: the
+compiler links the two, so the id can never outlive the line. That is chapter 19's lifetimes, done for you.
 :::
 
 :::step{type=concept title="Slices of lists, and bytes of text" file="08-slices-and-strings/src/lib.rs" line="12-22"}
@@ -68,6 +75,9 @@ $ cargo run -q --bin boundary
 thread 'main' (335) panicked at 08-slices-and-strings/src/bin/boundary.rs:3:26:
 end byte index 1 is not a char boundary; it is inside '₹' (bytes 0..3 of string)
 ```
+
+(`boundary.rs` is a three-line program we wrote for the lesson: it takes `&price[..1]` of `"₹4.20"`, one byte, which
+is a third of the rupee sign.)
 
 Find positions with `find`, `split` or `char_indices`, never by counting letters yourself.
 
@@ -100,7 +110,7 @@ half.
 - **2015** Rust: slices carry their length.
 :::
 
-The Heartbleed bug was the first security bug with its own name and logo. It came from one missing length check.
+The Heartbleed bug was one of the first security bugs with its own name and logo. It came from one missing length check.
 
 :::photo{src="/lesson-images/rust/heartbleed.webp" alt="A white heart with a thick red outline, red drops dripping from its bottom, on a black background" credit="Leena Kurjenniska / Codenomicon" license="CC0" source="https://commons.wikimedia.org/wiki/File:Heartbleed.svg"}
 The Heartbleed logo, 2014.
@@ -116,6 +126,10 @@ cd /workspace/08-slices-and-strings && cargo run --bin ch08-slices-and-strings
 ```
 
 Press **Check**.
+
+The usual slip, tried on this lab's machine: `readings.len() - 6`. With ten readings it works; with three, `3 - 6` is
+below zero, which a `usize` cannot hold, and the program stops: `attempt to subtract with overflow` (chapter 3's
+overflow, in a debug build). `saturating_sub` stops at 0 instead.
 :::
 
 :::step{type=try title="Ids, the last hour, and a rupee of three bytes"}
