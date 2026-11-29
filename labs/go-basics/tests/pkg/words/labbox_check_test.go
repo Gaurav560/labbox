@@ -3,7 +3,9 @@ package words
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // Hidden checks (LabBox). Each test reports with @@RESULT and never fails, so every task reports.
@@ -27,14 +29,19 @@ func guard(task string) {
 
 func TestLabboxCheckCleanName(t *testing.T) {
 	defer guard("clean_name")
-	cases := map[string]string{"  riya   SHARMA ": "Riya Sharma", "ARJUN": "Arjun", "   ": "", "meera\tnair": "Meera Nair", "a b": "A B"}
-	for in, want := range cases {
+	cases := [][2]string{{"  riya   SHARMA ", "Riya Sharma"}, {"ARJUN", "Arjun"}, {"   ", ""}, {"meera\tnair", "Meera Nair"}, {"a b", "A B"}, {"éLAN rao", "Élan Rao"}}
+	for _, c := range cases {
+		in, want := c[0], c[1]
 		if got := CleanName(in); got != want {
-			report("clean_name", false, fmt.Sprintf("CleanName(%q) returned %q", in, got), want, got)
+			msg := fmt.Sprintf("CleanName(%q) returned %q", in, got)
+			if !utf8.ValidString(got) || strings.ContainsRune(got, utf8.RuneError) {
+				msg += ". The é was cut in half: cut a word by runes, not bytes ([]rune, as in the worked example)."
+			}
+			report("clean_name", false, msg, want, got)
 			return
 		}
 	}
-	report("clean_name", true, "Tidy: strings.Fields, a little slicing and strings.Join did it.", nil, nil)
+	report("clean_name", true, "Tidy: strings.Fields, runes for the first letter and strings.Join did it, even for Élan.", nil, nil)
 }
 
 func TestLabboxCheckCountWords(t *testing.T) {

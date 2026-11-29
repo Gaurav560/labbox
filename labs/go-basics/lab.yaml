@@ -267,8 +267,8 @@ chapters:
     title: 'words.go: CleanName(raw)'
     hints:
     - strings.Fields splits on any run of spaces and drops the empty pieces.
-    - 'For each word: the first letter upper case, the rest lower case (strings.ToUpper and strings.ToLower on slices
-      of the word).'
+    - 'For each word: the first letter upper case, the rest lower case. Work on the word as a []rune, so a first letter
+      like é stays whole (the worked example shows how).'
     - strings.Join puts the words back together with a single space.
     examples:
     - call: "CleanName(\"  riya   SHARMA \")"
