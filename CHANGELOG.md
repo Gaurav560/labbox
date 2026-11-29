@@ -2,6 +2,7 @@
 
 ## 29 November: Postgres on call (new full course, Gridpay)
 
+- Chapter 6, reading plans: statistics and why the planner multiplies conditions (12 estimated, 250 real), extended statistics, the three join methods timed, a subquery run once per row found by its loops and rewritten as a join (5.6 s to 45 ms); new diagram pg-joins, photo of Pat Selinger.
 - Chapter 5, the slow recharge page (Part 2 begins; chapter id and task add_index kept from the slow-checkout lab): reading EXPLAIN ANALYZE, B-tree and two-column indexes measured (45 against 17,681 pages a second), CREATE INDEX's lock captured and CONCURRENTLY, an index ignored because of a function of the column, time zones in ranges.
 - Chapter 4, configuration that matters: where settings come from and which wins (found: ALTER SYSTEM cannot beat this server's command line), context and reloads, memory settings, a report's sorts spilling to disk measured and fixed with work_mem on its role only, a report of everything changed on the server.
 - Chapter 3, never lose a recharge: write-ahead logging, LSNs and segments, one recharge's WAL records, WAL per statement and full-page images, synchronous_commit measured (14 times faster off) and crash-tested (609 acknowledged commits lost off, none on), settings layered by database and role; new diagram pg-wal.

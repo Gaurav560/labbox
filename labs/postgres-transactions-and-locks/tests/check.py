@@ -409,6 +409,54 @@ PASS["plan_read"] = "The morning report uses the index now, with the same totals
 chapter("01-slow-checkout", add_index=add_index, plan_read=plan_read)
 
 
+# ---------- chapter 6: reading plans ----------
+
+def fix_estimate():
+    with connect() as c:
+        plan = c.execute("EXPLAIN (FORMAT JSON) SELECT * FROM meters WHERE substation_id = 5 AND feeder_id = 41").fetchone()[0][0]["Plan"]
+    est = plan["Plan Rows"]
+    stats = rows("""SELECT s.stxname, d.stxddependencies IS NOT NULL FROM pg_statistic_ext s
+                    LEFT JOIN pg_statistic_ext_data d ON d.stxoid = s.oid WHERE s.stxrelid = 'meters'::regclass""")
+    if not (125 <= est <= 500):
+        if stats and not any(filled for _, filled in stats):
+            fail(f"The statistics object {stats[0][0]} exists but is still empty: extended statistics are filled by "
+                 "ANALYZE, like the ordinary ones.", "about 250 rows", f"rows={est}")
+        fail("The planner still multiplies the two conditions as if they were unrelated.", "about 250 rows", f"rows={est}")
+
+
+def join_plan():
+    rel = "06-reading-plans/last_recharge.sql"
+    got = run_sql_file(rel)
+    want = rows("""SELECT m.serial, c.name, c.phone, max(r.created_at) FROM meters m JOIN consumers c ON c.id = m.consumer_id
+                   LEFT JOIN recharges r ON r.meter_id = m.id WHERE m.substation_id = 5 AND m.feeder_id = 41
+                   GROUP BY m.serial, c.name, c.phone ORDER BY m.serial""")
+    want = [["" if v is None else str(v) for v in w] for w in want]
+    if [r[:4] for r in got] != want:
+        if len(got) < len(want):
+            fail("Some meters are missing. A meter with no recharge must stay: LEFT JOIN, not JOIN.", len(want), len(got))
+        fail("The rows changed: same meters, names, phones and last recharge, ordered by serial.",
+             " | ".join(want[0]), " | ".join(got[0]) if got else "no rows")
+    with connect() as c:
+        c.execute("SET statement_timeout = '30s'")
+        plan = c.execute("EXPLAIN (ANALYZE, FORMAT JSON) " + _single_statement(rel)).fetchone()[0][0]
+    nodes = list(plan_nodes(plan["Plan"]))
+    if any(n.get("Parent Relationship") == "SubPlan" for n in nodes):
+        fail("The plan still has a SubPlan: the subquery runs once per meter.", "a join, recharges read once",
+             f"SubPlan, {plan['Execution Time']:.0f} ms")
+    repeated = [n for n in nodes if n["Node Type"] == "Seq Scan" and n.get("Relation Name") == "recharges"
+                and n.get("Actual Loops", 1) > 1]
+    if repeated:
+        fail("recharges is still read once per meter (a Seq Scan with loops above 1), for example through LATERAL. "
+             "Join and GROUP BY instead.", "loops=1", f"loops={repeated[0]['Actual Loops']}")
+    if plan["Execution Time"] > 1000:
+        fail("Same rows, but it still takes too long.", "well under a second", f"{plan['Execution Time']:.0f} ms")
+
+
+PASS["fix_estimate"] = "The planner now knows a feeder belongs to one substation: it expects about 250 meters, not 12."
+PASS["join_plan"] = "recharges is read once, and the outage list comes back in milliseconds instead of seconds."
+chapter("reading-plans", fix_estimate=fix_estimate, join_plan=join_plan)
+
+
 # ---------- run ----------
 
 def main():
