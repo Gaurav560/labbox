@@ -457,6 +457,62 @@ PASS["join_plan"] = "recharges is read once, and the outage list comes back in m
 chapter("reading-plans", fix_estimate=fix_estimate, join_plan=join_plan)
 
 
+# ---------- chapter 7: the right index ----------
+
+REFUNDS = """SELECT id, meter_id, amount_paise, created_at FROM recharges WHERE status = 'failed'
+             ORDER BY created_at DESC LIMIT 50"""
+GRID = """SELECT round(sum(kwh)), count(*) FROM readings
+          WHERE read_at >= '2026-11-27 19:00+05:30' AND read_at < '2026-11-27 20:00+05:30'"""
+
+
+def _plan(sql):
+    with connect() as c:
+        c.execute(sql)  # warm the cache
+        return c.execute("EXPLAIN (ANALYZE, FORMAT JSON) " + sql).fetchone()[0][0]
+
+
+def _used_indexes(plan):
+    return {n["Index Name"] for n in plan_nodes(plan["Plan"]) if n.get("Index Name")}
+
+
+def partial_index():
+    plan = _plan(REFUNDS)
+    used = _used_indexes(plan)
+    if not used:
+        fail("The refund desk's query still reads the whole recharges table.", "an index scan", "Seq Scan")
+    info = rows("""SELECT c.relname, i.indpred IS NOT NULL, pg_relation_size(c.oid) FROM pg_index i
+                   JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = ANY(%s)""", (list(used),))
+    name, partial, size = info[0]
+    if not partial:
+        fail(f"Fast, but {name} indexes all million recharges ({size // (1024 * 1024)} MB) to serve the 4% that "
+             "failed. Index only those: CREATE INDEX ... WHERE status = 'failed'. Drop the full one.",
+             "a partial index, under 2 MB", f"{name}, {size // 1024} kB")
+    if plan["Execution Time"] > 5:
+        fail("It uses the partial index, but slowly.", "< 5 ms", f"{plan['Execution Time']:.1f} ms")
+
+
+def brin_readings():
+    plan = _plan(GRID)
+    used = _used_indexes(plan)
+    kinds = dict(rows("""SELECT c.relname, a.amname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+                         JOIN pg_am a ON a.oid = c.relam WHERE i.indrelid = 'readings'::regclass"""))
+    if not used:
+        hint = " A BRIN index exists, but the planner did not use it." if "brin" in kinds.values() else ""
+        fail("The hourly load still reads all 2.88 million readings." + hint, "a BRIN index scan", "Seq Scan")
+    if not any(kinds.get(u) == "brin" for u in used):
+        b = next(iter(used))
+        fail(f"Fast, but {b} is a {kinds.get(b, 'B-tree')} index of 20 MB that every new reading must update. The "
+             "readings arrive in time order: a BRIN index does the job in a few kB. Drop the B-tree, create USING brin.",
+             "USING brin", kinds.get(b, "btree"))
+    if plan["Execution Time"] > 20:
+        fail("It uses BRIN, but slowly.", "< 20 ms", f"{plan['Execution Time']:.1f} ms")
+
+
+PASS["partial_index"] = "The refund queue has its own small index: the failed recharges only, under a megabyte."
+PASS["brin_readings"] = "A few kilobytes of BRIN index find one hour among 2.88 million readings."
+chapter("index-kinds", partial_index=partial_index, brin_readings=brin_readings)
+
+
 # ---------- run ----------
 
 def main():
