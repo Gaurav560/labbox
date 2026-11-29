@@ -419,3 +419,30 @@ chapters:
         examples:
           - call: "npm run migrate"
             gives: "applied: 002_add_queen_marked.sql"
+  - id: static-files
+    title: Static files and downloads
+    file: chapters/14-static-files.md
+    minutes: 45
+    folder: 14-static-files
+    setup: [bash, /lab/setup/hivelog.sh]
+    tasks:
+      - id: serve_static
+        title: "serve public/: the dashboard at /"
+        hints:
+          - "GET / still answers the old text, and /style.css is a 404."
+          - "express.static(folder) is middleware that answers GET requests with files from that folder."
+          - "Give it path.join(__dirname, \"public\"), add it right after the logger, and delete the old GET / route."
+        examples:
+          - call: "GET /"
+            gives: "the dashboard page"
+          - call: "GET /style.css"
+            gives: "text/css"
+      - id: csv_export
+        title: "GET /harvests/export.csv"
+        hints:
+          - "The harvests router has no export route yet."
+          - "One query joins harvests to hives and apiaries, ordered by date then id; each line joins five values with commas."
+          - "Quote a value holding a comma or a quote (doubling its quotes), and answer with res.type(\"text/csv\") and res.attachment(\"harvests.csv\")."
+        examples:
+          - call: "GET /harvests/export.csv"
+            gives: "id,hive,apiary,date,kg, then one line per harvest"
