@@ -172,6 +172,10 @@ def combo_branch():
         return report("combo_branch", False, "There is no branch called feature/monsoon.", "feature/monsoon", "missing")
     content = show(r, "feature/monsoon", "monsoon.md")
     if content is None:
+        if show(r, "main", "monsoon.md") is not None:
+            return report("combo_branch", False, "monsoon.md was committed on main, not on feature/monsoon. git branch makes "
+                          "a branch but leaves you where you were; git switch -c makes it and moves you onto it. "
+                          "Reset lab, then start again with git switch -c feature/monsoon.")
         return report("combo_branch", False, "monsoon.md is not committed on feature/monsoon.")
     if MONSOON not in content:
         return report("combo_branch", False, "monsoon.md needs the line from the task.", MONSOON, content.strip())
@@ -184,6 +188,8 @@ def merge_combo():
         return
     if not exists(r, "refs/heads/feature/monsoon"):
         return report("merge_combo", False, "Make the feature/monsoon branch first.")
+    if show(r, "feature/monsoon", "monsoon.md") is None:
+        return report("merge_combo", False, "feature/monsoon has no monsoon.md commit to merge yet. Finish the task before this one.")
     if not is_ancestor(r, "feature/monsoon", "main"):
         return report("merge_combo", False, "main does not have the feature/monsoon commits yet. Switch to main, then merge.")
     if show(r, "main", "trails.md") is None:
