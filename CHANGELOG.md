@@ -1,5 +1,9 @@
 # Changelog
 
+## 29 November: Git without fear rewritten (easy, detailed, checked)
+
+- Chapter 1 (why version control): every command re-run in the lab image (the outputs match); the commit hash explained (why yours differs); steps in words; a new check message for `git init` run one folder too high, where `git status` inside trails looks right but Check said only "not a repository".
+
 ## 29 November: SQL from zero rewritten (easy, detailed, checked)
 
 - Chapter 14 (capstone): both reports re-run on fresh data and after the earlier chapters' changes; the "sixth customer may also have spent Rs 11,213" made exact (Farhan Sharma, Rs 11,047); steps in words; the big-join slip (509 trips) and the missing November filter (31 trips) tried; ROW_NUMBER tried and shown to pick an order for the tie.
