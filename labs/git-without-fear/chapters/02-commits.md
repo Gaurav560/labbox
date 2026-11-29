@@ -120,6 +120,10 @@ cab50c3 Add the README and a notes file
 3. Then the README, staged and committed on its own.
 4. `git log --oneline` shows one line per commit, newest first: the history now reads like a list of ideas.
 
+(Run it yourself and the two new hashes will be different, because they include the moment you commit. The two
+older ones, `0819462` and `cab50c3`, are the same for everyone: the lab made those commits with fixed names and
+dates.)
+
 Everything not added (here, the other changed files) stayed out of both commits. That is the whole point of the
 staging area.
 
@@ -146,7 +150,16 @@ people have been surprised by a missing new file this way; `git add` by name is 
 Asha wrote three safety rules in a new file, `rules.md`. Commit **only that file**, with a message that mentions the
 safety rules.
 
-Use `git status` before and after, and `git log --oneline` to see your commit on top. Press **Check**.
+Use `git status` before and after, and `git log --oneline` to see your commit on top.
+
+Step by step: `git add rules.md`, then `git status` (only `rules.md` under "Changes to be committed"), then
+`git commit -m 'Add the safety rules'`, then `git log --oneline`: your commit is on top of `0819462`.
+
+The usual slip: **a message that says nothing**, like `Add a new file`. Check says `its message should mention the
+rules`. Fix the message of the last commit with `git commit --amend -m 'Add the safety rules'` (the deep dive below
+explains `--amend`).
+
+Press **Check**.
 :::
 
 :::step{type=concept title="Staging part of your work, and unstaging"}
@@ -193,7 +206,15 @@ Commit the new **Harishchandragad** trail in `trails.md`, with a message about i
 its scratch line must stay in your folder, changed but uncommitted.
 
 Afterwards, `git status --short` should still show ` M notes.txt`, and `git show --stat` should list only
-`trails.md`. Press **Check**.
+`trails.md`.
+
+Step by step: `git add trails.md`, `git diff --staged` (only the five Harishchandragad lines), then
+`git commit -m 'Add Harishchandragad'`. `git show --stat` ends with `trails.md | 5 +++++` and `1 file changed`.
+
+The usual slip: **`git commit -a`.** It stages every modified tracked file, and `notes.txt` is one: the commit lists
+`notes.txt | 1 +` as well, and Check says `notes.txt was committed too`. Press Reset lab and do it again by name.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

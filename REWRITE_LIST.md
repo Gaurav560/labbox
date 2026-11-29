@@ -25,7 +25,7 @@ Status: **14 of 23 labs done** (299 of 339 chapters; FastAPI grew from 1 chapter
 | 12 | redis-in-practice | Redis in practice | 17 | done (17 of 17) | 29 Nov |
 | 13 | linux-on-call | Linux on call | 15 | done (15 of 15) | 29 Nov |
 | 14 | sql-from-zero | SQL from zero | 14 | done (14 of 14) | 29 Nov |
-| 15 | git-without-fear | Git without fear | 14 | in progress (1 of 14) | 29 Nov |
+| 15 | git-without-fear | Git without fear | 14 | in progress (2 of 14) | 29 Nov |
 | 16 | python-collections | Python collections (short) | 2 | not started | |
 | 17 | java-collections | Java collections (short) | 2 | not started | |
 | 18 | javascript-inside-out | JavaScript inside out (short) | 2 | not started | |
@@ -42,6 +42,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Git ch 2 rewritten: status, diff and both tasks re-run; the commit -a and vague-message slips tried with the check's real messages
 - 29 Nov: Git ch 1 rewritten: every command re-run; check now names a git init made one folder too high
 - 29 Nov: SQL ch 14 rewritten: both reports re-run on fresh data and after chapters 10 and 11; the sixth-customer claim corrected (Rs 11,047); ROW_NUMBER's coin toss shown
 - 29 Nov: SQL ch 13 rewritten: the bus_kinds migration and both tasks re-run; the wrong-order slip and its recovery tried
