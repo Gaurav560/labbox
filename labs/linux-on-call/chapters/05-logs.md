@@ -154,7 +154,18 @@ given as `"$1"`.
 bash count_5xx.sh access.log
 ```
 
-The check runs it on two logs it has never seen, so use `"$1"`, not `access.log`. Press **Check**.
+The check runs it on two logs it has never seen, so use `"$1"`, not `access.log`. Press **Check**. On this
+afternoon's log the answer is 60 (21 + 20 + 19, from the worked example below).
+
+Your steps, in words: on the one line under the comments, an `awk` with the condition "status is at least 500 and at
+most 599" on the file `"$1"`, piped into the tool that counts lines.
+
+The usual slips, each one tried against the check:
+
+- `grep -c " 50"`: it finds 500, 502 and 503, but not a 510 or a 599. On today's log it happens to give the right 60,
+  because today has no other 5xx statuses, so it looks finished. On one of the check's logs, which has 501s and 599s,
+  it gave 58 where 70 was right. Ask about the field, not the text.
+- Writing `access.log` instead of `"$1"`: the script answers 60 whatever log it is given, and Check now says so.
 :::
 
 :::step{type=example title="Worked example: the status codes, ranked"}
@@ -187,6 +198,10 @@ bash top_ips.sh access.log
 ```
 
 Press **Check**.
+
+The usual slip, tried against the check: stopping after `head -3`. The lines still start with their counts, like
+`60 192.168.7.62`, and the task wants the addresses alone. The last `awk '{print $2}'` keeps only the second field of
+each line.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -226,6 +241,11 @@ bash slowest.sh access.log
 ```
 
 Press **Check**.
+
+Your steps, in words: `sort` by field 6, as numbers, reversed, then keep the first three lines.
+
+The usual slip, tried against the check: `sort -k6 -r` without `-n`. It sorts the durations as text, so a `999ms`
+beats a `4992ms`, and Check shows the three lines it expected next to yours.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

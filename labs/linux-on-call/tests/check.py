@@ -317,6 +317,12 @@ def log_tool(task):
             msg = f"On a log you have not seen, {task}.sh printed something else."
             if not got:
                 msg = f"{task}.sh printed nothing." + last_line(err)
+            elif (WS / "05-logs/access.log").is_file():
+                _, own, _ = run(["bash", str(script), str(WS / "05-logs/access.log")], cwd=WS / "05-logs")
+                _, other, _ = run(["bash", str(script), str(TMP / "no-such.log")], cwd=WS / "05-logs")
+                if own.strip() and own.strip() == other.strip() == got:
+                    msg = (f"{task}.sh gives the same answer whatever file it is given: it reads access.log by name. "
+                           "Use \"$1\", the file the script is given.")
             return report(task, False, msg, want[task], got)
     report(task, True, "Right on two logs it had never seen.")
 
