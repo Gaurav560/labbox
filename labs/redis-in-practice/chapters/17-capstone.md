@@ -87,6 +87,11 @@ Check the second one's size:
 
 150,000 members, 18 MB, in one key. And `INFO commandstats` confirms the first: `cmdstat_keys:calls=2,usec=4990,
 usec_per_call=2495.00`.
+
+We recreated the incident tonight from the chapter's own setup, and the facts held: `KEYS session:*` took 2,457 and
+2,628 microseconds, the two `ZRANGE`s 5,727 and 9,128, `MEMORY USAGE analytics:raw` answered 17,546,528 (about
+17.5 MB), and `cmdstat_keys` showed 2 calls at 2,542.5 microseconds each. The ids in the slow log are numbered from
+when it was last reset, so yours will not match ours.
 :::
 
 :::step{type=concept title="SCAN: walk the keys in small steps"}
@@ -108,7 +113,8 @@ Here are the first three steps in this lab, starting from cursor `0`:
 | `SCAN 19208 MATCH session:* COUNT 1000` | 17816 | 1001 |
 
 The cursors jump around (they are positions in Redis's internal table, not counts), and the walk is done when a
-call returns cursor `0`.
+call returns cursor `0`. Your cursors will differ: tonight's first three were 18960, 19720 and 152, with 1000, 999
+and 1000 keys.
 
 `COUNT 1000` is a hint for how much work to do per call, not how many keys come back. Between two calls, Redis
 serves everybody else, so no client ever waits long.
@@ -130,6 +136,13 @@ Change `active_sessions()` in `17-capstone/app.py` to count the `session:*` keys
 1000, instead of `KEYS`. The answer must stay the same: `{"active": 30000}`.
 
 Press **Check**: it watches `INFO commandstats` while your endpoint runs, and fails if `KEYS` was called.
+
+Your steps, in words: replace the `len(r.keys(...))` with a count of what `r.scan_iter(match="session:*", count=1000)`
+gives you; `sum(1 for _ in ...)` counts the items of anything you can loop over.
+
+The usual slip, tried against the check: calling `r.scan(...)` **once**. That is a single step of the walk: it
+returned 1,000 keys and a cursor, and Check reported `1000` instead of `30000`. Either loop until the cursor is 0, or
+let `scan_iter` do the loop for you.
 :::
 
 :::step{type=concept title="Removing a big key: DEL or UNLINK"}
@@ -154,7 +167,7 @@ and the slow log caught it:
       2) "analytics:copy"
 ```
 
-13 ms of freezing to delete one key. `UNLINK` does the same job in two halves: it removes the **key** from the
+13 ms of freezing to delete one key (12,460 microseconds tonight). `UNLINK` does the same job in two halves: it removes the **key** from the
 database at once (so nobody can see it any more), and hands the freeing of its memory to a background thread.
 
 ```text
@@ -175,7 +188,8 @@ Remove the key behind the slow `ZRANGE` entries, **without blocking Redis** whil
 30,000 sessions alone.
 
 Press **Check**: it looks in the slow log for a `DEL` of that key, so a blocking delete fails the task (Reset lab
-lets you try again).
+lets you try again). We tried `DEL analytics:raw` against it: the key was gone, and Check answered that DEL froze
+Redis while it freed the key, because the slow log had caught it.
 :::
 
 :::step{type=try title="After the fix"}
@@ -191,7 +205,8 @@ and `INFO commandstats` showed how it got there:
 cmdstat_scan:calls=30,usec=4658,usec_per_call=155.27,rejected_calls=0,failed_calls=0
 ```
 
-Thirty small `SCAN` calls of about 0.16 ms each instead of one `KEYS` of 2.5 ms: a little more work in total, but
+(Tonight: 30 calls at 142.5 microseconds each.) Thirty small `SCAN` calls of about 0.15 ms each instead of one
+`KEYS` of 2.5 ms: a little more work in total, but
 no client ever waited more than a fraction of a millisecond for the dashboard. And `KEYS` does not appear at all.
 
 `EXISTS analytics:raw` answered `(integer) 0`, `DBSIZE` showed the 30,000 sessions still there, and the slow log
