@@ -5445,6 +5445,24 @@ function PgConnection() {
   );
 }
 
+function PgPage() {
+  return (
+    <SketchSteps
+      title="Inside one 8 kB page"
+      intro="Press Play to build the page that holds Gridpay's five circle offices, byte by byte."
+      label="a page starts with a 24-byte header; line pointers grow from the front, rows are written from the back; the free space is in between; a ctid names a page and a line pointer"
+      steps={[
+        { label: "1. The header", says: "24 bytes at the start: where the free space begins (lower) and ends (upper), and more." },
+        { label: "2. A row arrives", says: "Pune Urban is written at the very end of the page: a 24-byte row header, then its id and name (37 bytes)." },
+        { label: "3. Its line pointer", says: "A 4-byte pointer after the header says where the row starts (8152) and how long it is." },
+        { label: "4. More rows", says: "Each new row goes just below the last one; each new pointer just after the last pointer. lower 44, upper 7992." },
+        { label: "5. ctid (0,3)", says: "Page 0, pointer 3: Satara. Indexes store ctids, so a row can move on its page without changing its address." },
+        { label: "6. Full", says: "When lower meets upper, the page is full and the next row goes to another page." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5490,6 +5508,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "ex-event-loop": ExEventLoop,
   "ex-shutdown": ExShutdown,
   "pg-connection": PgConnection,
+  "pg-page": PgPage,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,
