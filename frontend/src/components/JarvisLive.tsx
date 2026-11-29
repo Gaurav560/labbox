@@ -70,12 +70,14 @@ export default function JarvisLive() {
 }
 
 function Live() {
+  const { pathname: here } = useLocation();
   const [base, setBase] = useState<JarvisStatus | null>(null);
   const [st, setSt] = useState<JarvisLiveStatus | null>(null);
   const goTo = useNavigate();
   /* Jarvis opens a place (the server's "navigate"): the lab page takes it, now if it shows that lab, else once it has
    * loaded the lab this moves to. No reload: the conversation goes on. */
   const openPlace = (t: OpenTarget) => {
+    if (t.path) { goTo(t.path); return; } // the dashboard, or a course page (out of the lab)
     setPendingOpen(t);
     if (window.location.pathname === `/labs/${t.lab}`) window.dispatchEvent(new CustomEvent<OpenTarget>(OPEN_EVENT, { detail: t }));
     else goTo(`/labs/${t.lab}`);
@@ -187,6 +189,15 @@ function Live() {
     window.addEventListener(NOTE_EVENT, onNote);
     return () => { window.removeEventListener(PAGE_EVENT, on); window.removeEventListener(NOTE_EVENT, onNote); };
   }, []);
+  // Out of a lab (the dashboard, a course page): no lab is open. The lab page says where it is itself; other pages do
+  // not, so the panel tells the server, and "go to the dashboard" knows it has arrived.
+  useEffect(() => {
+    if (/^\/labs\/[^/]+/.test(here)) return;
+    lastPage = {};
+    page.current = {};
+    send({ type: "page", page: {} });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [here]);
 
   /* Interruption: silence him here at once, drop the rest of that turn, then tell the server. */
   const cutOff = () => {
@@ -370,7 +381,8 @@ function Live() {
         break;
       case "navigate": { // Jarvis opens a lab, chapter or step they asked for
         try {
-          openPlaceRef.current({ lab: String(ev.lab), chapter: ev.chapter ? String(ev.chapter) : null, step: typeof ev.step === "number" ? ev.step : null,
+          openPlaceRef.current({ lab: String(ev.lab ?? ""), chapter: ev.chapter ? String(ev.chapter) : null, step: typeof ev.step === "number" ? ev.step : null,
+            ...(typeof ev.path === "string" && ev.path.startsWith("/") ? { path: ev.path } : {}),
             ...(ev.mode === "read" || ev.mode === "action" ? { mode: ev.mode } : {}) });
           send({ type: "navigated", id: ev.id, ok: true });
         } catch (e) {

@@ -152,3 +152,13 @@ def test_he_finds_the_place_they_ask_for(monkeypatch):
         monkeypatch.setattr(slots, "access", lambda s, u, lab: "locked")
         target, why = go({"lab": "Python"}, {})
         assert target is None and "locked" in why and "do not open it" in why
+
+
+def test_he_can_take_them_out_of_the_lab_to_the_dashboard_or_a_course_page():
+    with Session(engine) as s:
+        u = _learner(s)
+        here = {"lab": "python-basics", "chapter": get_lab("python-basics").chapters[0].id}
+        assert navigate.resolve(s, u, {"place": "dashboard"}, here)[0] == {"path": "/labs"}
+        assert navigate.resolve(s, u, {"lab": "home"}, here)[0] == {"path": "/labs"}  # "go home", "close this lab"
+        target, where = navigate.resolve(s, u, {"place": "course"}, here)
+        assert target == {"path": "/courses/python-basics"} and where == "the course page of Python from zero"

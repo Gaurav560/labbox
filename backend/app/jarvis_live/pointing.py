@@ -13,7 +13,7 @@ as its words (or dropped), never as brackets.
 import re
 
 MAX_POINTS = 3
-UI = {"check", "terminal", "task", "hint", "editor", "lesson", "output", "tutor"}
+UI = {"check", "terminal", "task", "hint", "editor", "lesson", "output", "tutor", "title"}
 _BASE = 0xE000  # private-use characters: one placeholder per mark in a reply
 _LINE = re.compile(r"^line\s+(\d{1,5})(?:\s*(?:-|to)\s*(\d{1,5}))?$")
 _LESSON = re.compile(r"^lesson\s*:\s*(.+)$", re.S)
@@ -25,7 +25,7 @@ laser shows it to them. So name things exactly, and do not describe where things
 that. Never call it verbal or imaginary, and never say you cannot point."""
 # Page parts are said by their name alone, so "press [[check]]" and "the [[check]] button" both read right.
 SAY = {"check": "Check", "terminal": "terminal", "task": "task", "hint": "hint", "editor": "editor", "lesson": "lesson",
-       "output": "Output", "tutor": "tutor"}
+       "output": "Output", "tutor": "tutor", "title": "title"}
 
 
 def spoken(target: dict) -> str:
@@ -117,14 +117,19 @@ def take(piece: str, targets: list[dict]) -> tuple[str, list[dict]]:
 
 _AUTO_LINE = re.compile(r"\blines?\s+(?:number\s+)?(\d{1,4})(?:\s*(?:-|to|and|through)\s*(\d{1,4}))?\b", re.I)
 _FILE = re.compile(r"\b([\w.-]+\.(?:py|js|mjs|ts|tsx|jsx|java|go|rs|json|html|css|sql|md|txt|ya?ml|toml|sh|kt))\b")
-_QUOTE = re.compile(r"[“\"]([^”\"]{12,200})[”\"]")
+_QUOTE = re.compile(r"[“\"]([^”\"]{6,200})[”\"]")
 _AUTO_UI = [(re.compile(r"\bcheck button\b|\bpress check\b|\bthe check\b|\bclick check\b", re.I), "check"),
             (re.compile(r"\b(?:the|your|in the) terminal\b", re.I), "terminal"),
             (re.compile(r"\b(?:the|a) hint\b|\bhint button\b", re.I), "hint"),
-            (re.compile(r"\boutput tab\b|\bthe output\b", re.I), "output")]
+            (re.compile(r"\boutput tab\b|\bthe output\b", re.I), "output"),
+            (re.compile(r"\bthe (?:step |lesson |page )?(?:title|heading)\b", re.I), "title")]
 
 
-def auto(sentence: str) -> list[dict]:
+def _plain(text: str) -> str:
+    return " ".join(re.sub(r"[^\w]+", " ", text.lower()).split())
+
+
+def auto(sentence: str, titles: list[str] | None = None) -> list[dict]:
     """Targets found in what he says, marks or not (owner, 29 November: "laser game needs to be super strong"; he never
     wrote a mark and said he could not point): "line 15 in main.py", a quoted sentence of the lesson, "press Check",
     "the terminal", "the hint", "the Output tab". The page draws only what it finds."""
@@ -138,8 +143,13 @@ def auto(sentence: str) -> list[dict]:
             t["file"] = file.group(1)
         out.append(t)
     for m in _QUOTE.finditer(sentence):
-        if len(m.group(1).split()) >= 4:
+        if len(m.group(1).split()) >= 2:
             out.append({"kind": "lesson", "text": m.group(1).strip()[:120]})
+    said = _plain(sentence)
+    for title in titles or []:  # he names the step or chapter he is on, quotes or not: point at it in the lesson
+        if title and len(_plain(title).split()) >= 2 and _plain(title) in said and not any(
+                t.get("kind") == "lesson" and _plain(t["text"]) == _plain(title) for t in out):
+            out.append({"kind": "lesson", "text": title[:120]})
     for pattern, name in _AUTO_UI:
         if pattern.search(sentence):
             out.append({"kind": "ui", "name": name})

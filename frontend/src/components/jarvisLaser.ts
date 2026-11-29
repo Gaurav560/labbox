@@ -124,7 +124,7 @@ function pointNow(target: PointTarget): boolean {
   if (!r) return false;
   c.dataset.rect = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { steady(r); return true; }
-  const loop = target.kind === "ui";
+  const loop = target.kind === "ui" || (target.kind === "lesson" && r.height > 34); // a passage over lines: circled
   const pts = path(start(), r, loop, performance.now());
   const end = pts[pts.length - 1];
   last = { x: end.x, y: end.y };

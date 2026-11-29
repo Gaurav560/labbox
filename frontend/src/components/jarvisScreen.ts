@@ -154,7 +154,7 @@ export const FAILURE = /Traceback \(most recent call last\)|^\s*\w*(Error|Except
  * sends "navigate"; JarvisLive keeps it here and moves to the lab if needed; the lab page takes it when it is showing that
  * lab (at once, or as soon as the lab has loaded). */
 export const OPEN_EVENT = "labbox:jarvis-open";
-export type OpenTarget = { lab: string; chapter: string | null; step: number | null; mode?: "read" | "action" };
+export type OpenTarget = { lab: string; chapter: string | null; step: number | null; mode?: "read" | "action"; path?: string };
 let pendingOpen: OpenTarget | null = null;
 
 export function setPendingOpen(t: OpenTarget): void {
@@ -203,4 +203,39 @@ export function findTarget(t: PointTarget): DOMRect | null {
     if (r && r.width > 0 && r.height > 0) return r;
   }
   return null;
+}
+
+/** Finds words on the page the way a person reads them (owner, 29 November: "texts in the lesson, Jarvis found hard to
+ * laser"): letters and numbers only, any case, any quotes or punctuation ("Harsh’s" matches "Harsh's"), across bold
+ * and code. If the whole passage is not there, the longest run of four or more of its words that is. */
+export function findText(root: Element, text: string): Range | null {
+  const map: { node: Text; at: number }[] = [];
+  let flat = "";
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
+    const s = n.textContent ?? "";
+    for (let i = 0; i < s.length; i++) {
+      const ch = /[\p{L}\p{N}]/u.test(s[i]) ? s[i].toLowerCase() : " ";
+      if (ch === " " && (flat.endsWith(" ") || flat === "")) continue;
+      flat += ch;
+      map.push({ node: n, at: i });
+    }
+    if (!flat.endsWith(" ") && flat) { flat += " "; map.push({ node: n, at: Math.max(0, s.length - 1) }); }
+  }
+  const words = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").filter(Boolean);
+  if (!words.length) return null;
+  let at = -1, len = 0;
+  for (let size = words.length; size >= Math.min(4, words.length) && at < 0; size--) {
+    for (let from = 0; from + size <= words.length && at < 0; from++) {
+      const want = words.slice(from, from + size).join(" ");
+      const i = flat.indexOf(want);
+      if (i >= 0) { at = i; len = want.length; }
+    }
+  }
+  if (at < 0) return null;
+  const a = map[at], z = map[at + len - 1];
+  const range = document.createRange();
+  range.setStart(a.node, a.at);
+  range.setEnd(z.node, Math.min(z.node.length, z.at + 1));
+  return range;
 }
