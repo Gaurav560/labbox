@@ -392,3 +392,30 @@ chapters:
         examples:
           - call: 'POST /harvests {"hiveId":4,"date":"2026-02-30","kg":6.5}'
             gives: "400, hive 4 unchanged"
+  - id: migrations
+    title: Migrations and seed data
+    file: chapters/13-migrations.md
+    minutes: 50
+    folder: 13-migrations
+    setup: [bash, /lab/setup/migrations.sh]
+    tasks:
+      - id: first_migration
+        title: "migrate.js: apply what is pending, once"
+        hints:
+          - "migrate() returns an empty list and changes nothing, so the database stays empty."
+          - "Keep the applied names in a table schema_migrations; read them into a Set, list the .sql files sorted by name, and skip the ones in the Set."
+          - "Each pending file: one connection, BEGIN, the file's SQL, an INSERT of its name, COMMIT; ROLLBACK and throw on failure; release in finally."
+        examples:
+          - call: "npm run migrate"
+            gives: "applied: 001_create_tables.sql"
+          - call: "npm run migrate (again)"
+            gives: "nothing to apply"
+      - id: add_column
+        title: "002: hives get queen_marked"
+        hints:
+          - "There is no migration after 001 yet. Do not edit 001: it has run."
+          - "A new file in migrations/ whose name starts with 002_ holds one ALTER TABLE statement."
+          - "The column is boolean, NOT NULL, with DEFAULT false so every existing hive gets a value."
+        examples:
+          - call: "npm run migrate"
+            gives: "applied: 002_add_queen_marked.sql"
