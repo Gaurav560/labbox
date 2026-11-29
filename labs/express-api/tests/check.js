@@ -467,6 +467,71 @@ chapter("rest-design", "10-rest-design", {
   },
 });
 
+// ---------- Part 3: a database of the checks' own ----------
+// The checks never touch the learner's hivelog database: they use hivelog_check, rebuilt before every task.
+const PG = { host: process.env.PGHOST || "db", user: "postgres", password: "labpass" };
+async function sql(text, values, database = "hivelog_check") {
+  const { Client } = require("pg");
+  const c = new Client({ ...PG, database });
+  await c.connect();
+  try {
+    return await c.query(text, values);
+  } finally {
+    await c.end();
+  }
+}
+async function freshDb() {
+  try {
+    const exists = await sql("SELECT 1 FROM pg_database WHERE datname = 'hivelog_check'", [], "postgres");
+    if (exists.rowCount === 0) await sql("CREATE DATABASE hivelog_check", [], "postgres");
+  } catch (e) {
+    fail(`the check could not reach the database (${e.message}). Wait a few seconds for it to start, then press Check again.`);
+  }
+  await sql(fs.readFileSync(path.join(__dirname, "hivelog.sql"), "utf8"));
+  Object.assign(process.env, { PGHOST: PG.host, PGUSER: PG.user, PGPASSWORD: PG.password, PGDATABASE: "hivelog_check" });
+}
+// A pool error from a connection the check closed must not stop the check itself.
+process.on("uncaughtException", (e) => console.error("ignored:", e.message));
+
+// ---------- chapter 11: Postgres from Node ----------
+PASS.pool_query = "GET /hives/:id reads Postgres through the pool, with the id as a parameter, and an honest 404 for a hive that is not there.";
+PASS.no_injection = "The name travels as a parameter, never inside the SQL text: ' OR 1=1 -- is just a strange name that matches nothing.";
+chapter("postgres", "11-postgres", {
+  async pool_query(f) {
+    await freshDb();
+    await sql("UPDATE hives SET frames = 2 WHERE id = 3");
+    const app = loadApp(f);
+    const res = await call(app, "GET", "/hives/3");
+    if (res.status === 404 && /no route/.test(res.text)) fail("There is no route for GET /hives/:id in routes/hives.js yet.", 200, 404);
+    expectStatus(res, 200, "GET /hives/3");
+    if (res.body?.name !== "MR-03") fail("GET /hives/3 should send hive 3 from Postgres.", "MR-03", res.text);
+    if (res.body?.frames !== 2) fail("The hive should come from the database (the check changed hive 3's frames to 2 there).", 2, res.body?.frames);
+    if (res.body?.apiaryId !== 1) fail('Send apiary_id as "apiaryId", like the HIVE query at the top of the file does.', '"apiaryId":1', res.text);
+    const missing = await call(app, "GET", "/hives/99");
+    expectStatus(missing, 404, "GET /hives/99");
+    const text = await call(app, "GET", "/hives/abc");
+    if (text.status === 500) fail("GET /hives/abc crashed with 500: Postgres refuses NaN as an integer. Use idFrom and answer 404 when it gives null.", 404, 500);
+    expectStatus(text, 404, "GET /hives/abc");
+  },
+  async no_injection(f) {
+    await freshDb();
+    const app = loadApp(f);
+    const mr = await call(app, "GET", "/hives?name=MR");
+    expectStatus(mr, 200, "GET /hives?name=MR");
+    if (names(mr) !== "MR-01,MR-02,MR-03") fail("?name=MR should find the hives whose name starts with MR.", "MR-01,MR-02,MR-03", names(mr));
+    const attack = await call(app, "GET", "/hives?name=" + encodeURIComponent("' OR 1=1 --"));
+    if (Array.isArray(attack.body) && attack.body.length > 0) {
+      fail("?name=' OR 1=1 -- returned every hive: the name is still glued into the SQL text, so it changed the query. Send it as a parameter ($n) in values.", "[]", names(attack));
+    }
+    expectStatus(attack, 200, "GET /hives?name=' OR 1=1 --");
+    const quote = await call(app, "GET", "/hives?name=" + encodeURIComponent("O'Brien"));
+    if (quote.status === 500) fail("?name=O'Brien crashed the query (500): a quote in the name broke the SQL text.", 200, 500);
+    expectStatus(quote, 200, "GET /hives?name=O'Brien");
+    const both = await call(app, "GET", "/hives?name=mr&status=weak");
+    if (names(both) !== "MR-03") fail("The name filter should combine with the others (ILIKE ignores capital letters).", "MR-03", names(both));
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);

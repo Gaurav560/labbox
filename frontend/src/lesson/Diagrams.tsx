@@ -5356,6 +5356,23 @@ function ExMiddleware() {
   );
 }
 
+function ExPgPool() {
+  return (
+    <SketchSteps
+      title="A query through the pool"
+      intro="Press Play to follow GET /hives/3 from the route to Postgres and back."
+      label="the route asks the pool for a connection, sends the SQL text and the values separately, Postgres plans and runs it, the rows come back as objects, the connection returns to the pool"
+      steps={[
+        { label: "1. pool.query(text, values)", says: "The route hands the pool two things: the SQL with $1 in it, and [3]." },
+        { label: "2. Borrow a connection", says: "The pool lends one of its open connections (up to 5); opening a new one would take far longer." },
+        { label: "3. Text and values travel apart", says: "Postgres receives the SQL first, then the value 3 separately. A value can never become SQL." },
+        { label: "4. Rows come back", says: "Each row arrives as a JavaScript object, with the column names as keys." },
+        { label: "5. Return the connection", says: "The connection goes back to the pool for the next request. The route answers res.json(rows[0])." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5396,6 +5413,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "rag-service": RagService,
   "rs-cli": RsCli,
   "ex-middleware": ExMiddleware,
+  "ex-pg-pool": ExPgPool,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,
