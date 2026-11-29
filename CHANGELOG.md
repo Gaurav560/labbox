@@ -8,6 +8,11 @@
   stops him at once, and only a caption that repeats his own last words (an echo) is dropped. Fish Audio only speaks.
   The earlier layer stays as `"guarded"`. Captions detect the language (no forced English). Every turn, drop, OpenAI
   error and closed connection is logged.
+- Jarvis's laser works on every page (owner: "laser anywhere, everywhere"): besides lines, quoted lesson words and five
+  named parts, the page itself finds what each sentence names (a button, link, tab or heading by its label, quoted
+  words, six or more words read from the page), outside his own panel; "line six" counts like "line 6".
+- He talks like a person (owner: "overexplaining too much ... humanise it"): one or two short sentences as a rule, a
+  short version (about 60 words) when asked to explain, no lists or recaps, a question only when a person would ask.
 - `tools/jarvis_rig.py`: a real check of the live Jarvis (real OpenAI and Fish with the licensed test voice, dev only,
   a few cents a run): a simulated tab streams microphone audio at real speed in 11 situations and times everything.
   First run: a turn is detected about 0.7 s after the learner stops, his voice starts about 2.1 s after; room noise

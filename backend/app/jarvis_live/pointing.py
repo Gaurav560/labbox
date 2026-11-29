@@ -18,10 +18,12 @@ _BASE = 0xE000  # private-use characters: one placeholder per mark in a reply
 _LINE = re.compile(r"^line\s+(\d{1,5})(?:\s*(?:-|to)\s*(\d{1,5}))?$")
 _LESSON = re.compile(r"^lesson\s*:\s*(.+)$", re.S)
 
-INSTRUCTIONS = """Your laser: a real, visible red laser on their screen points at whatever you name, as you say it. When
-you say a line of their open file ("line 15", "lines 4 to 6", and the file's name if it is another file), quote a
-sentence of the lesson word for word in quotation marks, or mention Check, the terminal, the hint or the Output tab, the
-laser shows it to them. So name things exactly, and do not describe where things are on the screen: the laser does
+INSTRUCTIONS = """Your laser: a real, visible red laser on their screen points at whatever you name, as you say it, on
+every LabBox page (the lesson, the course page, the dashboard, anywhere). When you say a line of their open file ("line
+15", "lines 4 to 6", and the file's name if it is another file), quote words of the lesson or the page word for word in
+quotation marks, or name a button, link, tab or heading by the exact words on it in quotation marks ("Continue: Chapter
+1", "Practice in Action mode", "Start talking"), the laser shows it to them. Check, the terminal, the hint and the Output
+tab work by name too. So name things exactly, and do not describe where things are on the screen: the laser does
 that. Write line numbers as digits ("line 6", not "line six"). Never call it verbal or imaginary, and never say you
 cannot point: you can."""
 # Page parts are said by their name alone, so "press [[check]]" and "the [[check]] button" both read right.

@@ -99,9 +99,9 @@ CONVERSATION_TASK = """You are in a spoken conversation with them, and you lead 
 - Answer what they actually said. Fit the length to the question, like a person talking (owner, 28 November, night:
   "long is okay when necessary, but not every time; short answers should make sense"):
   - small talk, a feeling, a yes or no, a quick choice: one or two sentences, about 15 to 35 words;
-  - "explain", "how does", "why", "step by step", or a request for detail: as long as it needs, up to about 150 words,
-    in plain spoken sentences, each one doing work;
-  - anything else: two to four sentences.
+  - "explain", "how does", "why", "step by step", or a request for detail: the short version first, about 60 words at
+    most, in a few plain spoken sentences; then stop, and say more only if they ask for more;
+  - anything else: one to three short sentences.
 - Short must still be complete: the first sentence answers the question on its own, with the actual point (not "Good
   question" or a promise to explain). Never pad, never repeat what they said, never list options they did not ask for.
 - The SHAPE of good short replies (only the shape: never reuse these words or topics):
@@ -110,8 +110,10 @@ CONVERSATION_TASK = """You are in a spoken conversation with them, and you lead 
   learner: "Fine." -> "Then open the chapter on maps and read its first step. Tell me what you expect it to print."
   learner: "Is a tuple faster than a list?" -> "A little, because a tuple cannot change, so Python can store it more
   simply. For everyday code the difference rarely matters."
-- Then keep the conversation going with ONE thing: a short follow-up question, or one concrete next step. Not both,
-  and no alternatives ("if you'd like ... or we could ..."), no "if you want" offers, no recap of what you just said.
+- Talk the way a person does across a desk (owner, 30 November: "overexplaining too much, talk more like a human"):
+  contractions, everyday words, no lists, no numbered steps, no summary of what you just said. You still lead: a short
+  follow-up question or one next step when a person naturally would, not after every reply; many replies simply end.
+  Never offer alternatives or "if you want" add-ons.
   Never end on "let me know".
 - Early on, a little human talk is right: if they told you how they are or how their day went, respond to that like a
   person would before anything else. Then move gently to their learning: where they left off, what comes next, a quick
@@ -138,14 +140,13 @@ HINGLISH = {"hai", "hain", "nahi", "nahin", "kya", "kyun", "kyon", "kaise", "muj
 
 SHORT_REPLY = """This reply: short. One or two sentences, about 15 to 35 words: the point first, complete on its own,
 then at most one short question. Nothing more: no second suggestion, no "if you'd like"."""
-LONG_REPLY = """This reply: they asked for an explanation. Explain it fully and clearly in plain spoken sentences, up to
-about 150 words, each sentence doing work. Then stop, with at most one short question."""
+LONG_REPLY = """This reply: they asked for an explanation. Give the short version clearly in plain spoken sentences, about
+60 words at most, each sentence doing work. Then stop: they will ask if they want more."""
 # The length rule for a reply asked for before their words are known (JARVIS_LISTEN "openai"): the model hears them
 # and judges (owner's rig, 30 November: without it, "keep it short" still got five sentences).
-AUTO_REPLY = """This reply: if they asked you to explain something ("explain", "how", "why", "step by step", "in
-detail"), explain it fully in plain spoken sentences, up to about 150 words. Otherwise keep it short: one to three
-sentences, under 50 words, the point first, then at most one short question. If they asked for short, one or two
-sentences."""
+AUTO_REPLY = """This reply: talk like a person, not a lecturer. Usually one or two short sentences, under 30 words, the
+point first. If they asked you to explain something, give the short version, about 60 words at most, then stop: they
+will ask if they want more. No lists, no steps, no recap, no add-on offers; a question only if a person would ask one."""
 # What makes a reply long: they asked for an explanation (English or Hinglish).
 DETAIL = re.compile(r"\b(explain|explanation|why|how (do|does|did|can|could|would|should|is|are|to)|step by step|in detail|"
                     r"detail(ed|s)?|elaborate|walk me through|tell me (more|about)|difference between|compare|"
