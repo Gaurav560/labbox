@@ -1,5 +1,9 @@
 # Changelog
 
+## 29 November: Postgres on call (new full course, Gridpay)
+
+- A lab can be left out of the lab list and the public catalog with `listed: false` in lab.yaml (additive; its pages still open, and a learner who passed a task in it still sees its card). For the slow-checkout lab, whose chapter moves into Postgres on call. Image labbox/postgres-transactions-and-locks:v2: Postgres 19 server and client programs, PgBouncer 1.26, psycopg (v1 stays for the live site).
+
 ## 29 November: Express, a real API (new full course, Hivelog)
 
 - Course complete: 21 chapters, 42 tasks; validate --strict passes, test-lab green (every starter fails, every solution passes); track groups express-first, express-rest, express-data, express-production in tracks/frameworks.yaml; ROADMAP row updated; two reveal tests now use postgres-indexing-incident as the one-chapter lab. No notes pages yet (owner).
