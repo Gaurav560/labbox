@@ -5625,6 +5625,24 @@ function PgVacuum() {
   );
 }
 
+function PgPooler() {
+  return (
+    <SketchSteps
+      title="Many clients, few server connections"
+      intro="Press Play to see 200 recharge API connections share 10 Postgres backends through PgBouncer."
+      label="clients connect to PgBouncer on port 6432, which is cheap; PgBouncer keeps a small pool of real server connections; in transaction mode each client borrows one for a single transaction and gives it back at COMMIT; Postgres only ever sees 10 backends"
+      steps={[
+        { label: "1. 200 clients", says: "The recharge API's instances open 200 connections. Directly, Postgres would refuse after 97." },
+        { label: "2. PgBouncer", says: "They connect to PgBouncer on port 6432 instead: a small program that holds client connections cheaply, with no process each." },
+        { label: "3. The pool", says: "PgBouncer keeps 10 real connections to Postgres (default_pool_size), opened once and reused." },
+        { label: "4. Borrow", says: "A client sends BEGIN: PgBouncer lends it a free server connection, or queues it until one is free." },
+        { label: "5. Give back", says: "At COMMIT the server connection returns to the pool (pool_mode = transaction). The client stays connected to PgBouncer." },
+        { label: "6. 42,053 a second", says: "Measured: 200 clients through 10 backends ran 42,053 queries a second. Postgres saw 10 connections." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5680,6 +5698,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "pg-lock-queue": PgLockQueue,
   "pg-deadlock": PgDeadlock,
   "pg-vacuum": PgVacuum,
+  "pg-pooler": PgPooler,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,

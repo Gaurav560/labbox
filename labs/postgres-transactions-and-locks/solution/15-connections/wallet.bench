@@ -1,0 +1,2 @@
+-- One recharge API query, for pgbench: pgbench -n -T 5 -c 200 -f wallet.bench gridpay
+SELECT balance_paise FROM wallets WHERE meter_id = 4242;
