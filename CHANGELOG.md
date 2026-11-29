@@ -2,6 +2,7 @@
 
 ## 29 November: Express, a real API (new full course, Hivelog)
 
+- Chapter 21, the capstone: a season report per apiary in SQL, and tests that must catch four planted bugs.
 - Chapter 20, ready for production: liveness and readiness routes and a graceful shutdown, checked by sending SIGTERM in the middle of a login.
 - Chapter 19 (performance): a scryptSync planted in the starter and measured under the lab's one CPU (GET /health waited 161 to 190 ms behind five logins, 25 to 27 ms with the asynchronous scrypt); my first measurement was wrong (supertest sends nothing until awaited) and was redone; an autocannon run captured (about 3,800 requests a second, p97.5 36 ms); Cache-Control on the apiary list and a 304 captured; new diagram ex-event-loop.
 - Chapter 18 (configuration and logging): config.js validates process.env (PORT=8080 shown arriving as text in the starter, PORT=abc and LOG_LEVEL=loud refused together, production refused without HIVELOG_SECRET); pino JSON lines captured with levels; a request id kept from a sane X-Request-Id or made with randomUUID, in the header, every log line (log.child) and the 500 body; the check starts config.js with several environments and sends a hostile id.

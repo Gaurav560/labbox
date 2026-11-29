@@ -607,3 +607,30 @@ chapters:
         examples:
           - call: "SIGTERM during a login"
             gives: "the login gets 200, then exit code 0"
+  - id: capstone
+    title: "Capstone: the season report"
+    file: chapters/21-capstone.md
+    minutes: 60
+    folder: 21-capstone
+    setup: [bash, /lab/setup/season.sh]
+    tasks:
+      - id: season_report
+        title: "GET /reports/season"
+        hints:
+          - "routes/reports.js has no route yet, so GET /reports/season is 404."
+          - "requireAuth, then a zod schema with a coerced year, then one query: apiaries LEFT JOIN hives LEFT JOIN harvests, grouped by apiary."
+          - "The year range belongs in the harvests join's ON; count each hive with DISTINCT; cast the count and the sum so pg sends numbers."
+        examples:
+          - call: "GET /reports/season?year=2026 (as a keeper)"
+            gives: "Bhilar Orchard 29.75, Manghar Ridge 23.75, Tapola Lakeside 0"
+          - call: "GET /reports/season?year=abc"
+            gives: "400"
+      - id: report_tests
+        title: "tests that guard the report"
+        hints:
+          - "The example test passes even when the report needs no token at all."
+          - "One test without a token (401), and one as a keeper that compares the whole 2026 answer."
+          - "Use assert.deepEqual on res.body with all three apiaries, their villages, hives, harvests and kg, and totalKg 53.5."
+        examples:
+          - call: "npm test"
+            gives: "12 tests pass"

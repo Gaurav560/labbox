@@ -1,0 +1,6 @@
+body { font-family: system-ui, sans-serif; margin: 2rem; color: #222; background: #fffdf6; }
+h1 { color: #9a6b00; }
+table { border-collapse: collapse; }
+th, td { border-bottom: 1px solid #e5dcc0; padding: 0.4rem 1rem; text-align: left; }
+.weak { color: #b45309; }
+.queenless { color: #b91c1c; }
