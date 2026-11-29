@@ -6,6 +6,7 @@ tasks in LABBOX_TASKS run (all of them when it is not set). The learner's files 
 """
 import json
 import os
+import re
 from decimal import Decimal
 from pathlib import Path
 
@@ -130,7 +131,8 @@ def check_query(conn, task, file, reference, ordered, names):
         cols, got = run(conn, body)
     except Exception as e:
         msg = str(e).splitlines()[0]
-        hint = " Text values need single quotes: 'confirmed'." if "column" in msg and "does not exist" in msg else ""
+        word = re.search(r'column "([^".]+)" does not exist', msg)
+        hint = f" If you meant the text {word.group(1)}, put it in single quotes: '{word.group(1)}'." if word else ""
         return report(task, False, f"{file} failed: {msg}.{hint}")
     want_cols = len(want[0]) if want else len(cols)
     if len(cols) != want_cols:

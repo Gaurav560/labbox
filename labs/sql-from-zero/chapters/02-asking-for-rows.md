@@ -147,6 +147,21 @@ Now run it correctly, with `'confirmed'`, and see the real number.
 Help the customer on the helpline. In `02-asking-for-rows/q1.sql`, list the `seat_no` and `passenger_id` of every
 **confirmed** booking on **trip 42**, sorted by `seat_no`.
 
+Step by step:
+
+1. `SELECT seat_no, passenger_id`, then `FROM bookings`.
+2. `WHERE trip_id = 42 AND status = 'confirmed'`: two conditions, both must be true, the text in small letters and
+   single quotes.
+3. `ORDER BY seat_no;` so the customer reads the seats from 1 upwards.
+4. Run it: 35 rows, from seat 1 (passenger 398) to seat 40 (passenger 754).
+
+The usual slips:
+
+- **Only `trip_id = 42`.** That gives 40 rows, cancelled seats included, and Check says `returns 40 row(s); the answer
+  has 35`. A cancelled seat is free again.
+- **`'Confirmed'`** with a capital C gives 0 rows, with no error.
+- **`ORDER BY passenger_id`**: the right rows in the wrong order, and Check says so.
+
 Run it with `psql -f q1.sql` from the chapter's folder, then press **Check**.
 :::
 
@@ -202,7 +217,18 @@ ends at the `;`.)
 The operations team wants one number for their weekly report. In `02-asking-for-rows/q2.sql`, return **how many
 bookings were cancelled**, as one column named `cancelled`.
 
-To name a result column, write `AS` and the name after it: `SELECT COUNT(*) AS cancelled ...`. Press **Check**.
+To name a result column, write `AS` and the name after it: `SELECT COUNT(*) AS cancelled ...`.
+
+Step by step: `SELECT COUNT(*) AS cancelled`, then `FROM bookings`, then `WHERE status = 'cancelled';`. Run it and
+you should see one column headed `cancelled` with the number 1541 (of the 12,005 bookings, 10,464 are confirmed).
+
+The usual slips:
+
+- **No `AS cancelled`.** The number is right but the column is called `count`, and Check asks you to name it.
+- **`status = cancelled`** without quotes: `column "cancelled" does not exist`, and Check reminds you about the
+  quotes.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -234,7 +260,7 @@ What does `WHERE status = 'cancelled' OR status = 'confirmed' AND trip_id = 7` k
 For a `WHERE` like `trip_id = 42`, Postgres has two main ways to find the rows.
 
 **Read everything.** A **sequential scan** reads every row of the table and keeps the matching ones. For Safar's
-12,005 bookings that takes about a millisecond. For a billion rows, it takes minutes.
+12,005 bookings it took a third of a millisecond when we measured it with `EXPLAIN ANALYZE` (0.35 ms). For a billion rows, it takes minutes.
 
 **Look it up.** With an **index** on `trip_id`, Postgres jumps straight to the bookings of trip 42, like using the
 index at the back of a book instead of reading every page. Chapter 12 builds one and measures the difference.
@@ -242,7 +268,8 @@ index at the back of a book instead of reading every page. Chapter 12 builds one
 You never choose between them in your query: you say **what** you want, and Postgres's **planner** picks the
 fastest way, using statistics it keeps about every table. That is Codd's idea from chapter 1, working every time
 you press Enter. `EXPLAIN` in front of any query shows the plan it chose; try `EXPLAIN SELECT * FROM bookings
-WHERE trip_id = 42;` now and look for "Seq Scan".
+WHERE trip_id = 42;` now and look for "Seq Scan" and "Filter: (trip_id = 42)". (Bookings has no index on `trip_id`
+yet, so reading everything is Postgres's only choice here.)
 :::
 
 :::step{type=recap}
