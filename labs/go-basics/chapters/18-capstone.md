@@ -30,9 +30,17 @@ cd /workspace/18-capstone && wc -l deliveries.csv && cut -d, -f2 deliveries.csv 
       1 depot
 ```
 
-12 lines. `cut -d, -f2` takes the second column, the depot, and `uniq -c` counts each one. The two blank depots are one
-blank line and one row with no depot; `depot` is the header. Open the file, and you will also find a weight of `abc`
-and a row with no minutes.
+These are standard Linux tools, not Go, joined by `|` (a **pipe**: the output of one tool becomes the input of the
+next):
+
+- `wc -l deliveries.csv` counts the lines: `12` (`wc` is "word count", `-l` means lines only).
+- `cut -d, -f2` takes field 2 of every line, where fields are separated (`-d`, the delimiter) by commas: the depot.
+- `sort` puts the depots in order so equal ones sit together, `uniq -c` counts each run of equal lines, and the last
+  `sort -rn` puts the biggest count first (`-r` reverse, `-n` by number).
+
+The two blank depots are one blank line and one row with no depot; `depot` is the header. Open the file, and you will
+also find a weight of `abc` (line 6) and a row with no minutes (line 10). One minute of looking, and you already know
+the three kinds of bad row your code must handle.
 :::
 
 :::step{type=concept title="A plan before code" file="18-capstone/report.go" line="4-11"}
@@ -58,6 +66,10 @@ This is the biggest function in the course, and that is exactly when to stop and
 5. At the end, the average (0 when nothing was delivered, chapter 3's guard), rounded to one decimal.
 
 Every step is a chapter you have done. The only new trick is keeping the line numbers.
+
+Why read lines and split them with `strings.Split`, when chapter 15 used Go's CSV reader? This file has no quoted
+values, so splitting at commas is safe here, and reading line by line makes the line numbers easy to keep. For a CSV
+file from somewhere else, where a value might contain a comma in quotes, chapter 15's reader is the safer choice.
 :::
 
 :::step{type=example title="Worked example: rows with their line numbers"}
@@ -74,8 +86,9 @@ for scanner.Scan() {
 }
 ```
 
-Count **every** line, blank ones included, before deciding to skip it, so the number always matches what someone sees
-in an editor.
+`line++` comes first in the loop, before any `continue`. So **every** line is counted, blank ones included, before
+the code decides to skip it, and the number always matches what someone sees in an editor.
+`strings.TrimSpace` (chapter 7) removes stray spaces, so a line holding only spaces counts as blank.
 
 :::trace{title="four lines of a file"}
 | line | text | prints | note |
@@ -108,12 +121,26 @@ so it is never a bad line.
 :::
 :::
 
-:::step{type=task task=depot_report title="Your turn: the depot report"}
+:::step{type=task task=depot_report title="Your turn: the depot report" file="18-capstone/report.go" line="13-18"}
 In `report.go`, finish `DepotReport(path)`. For the five lines in "Guess first", it gives 2 delivered, 10 kg, an
 average of 40.0 minutes, `PerDepot` of `map[Goa:6 Pune:4]` and bad lines `[3 4]`.
 
-Two more rules: a file with only the header gives an **empty** map and slice, never `nil` (chapter 7), and a missing
-file returns the error from `os.Open`.
+Two more rules: a file with only the header gives an **empty** map and slice, never `nil` (chapters 9 and 14), and a
+missing file returns the error from `os.Open`.
+
+Your steps, in words, following the plan:
+
+1. Import `bufio`, `math`, `os`, `strconv` and `strings`. Open the file; on an error, return `Report{}` and the
+   error. `defer` closing it.
+2. Make the report with an empty map and an empty slice already in it:
+   `Report{PerDepot: map[string]int{}, BadLines: []int{}}`. Keep a separate total of minutes, starting at 0.
+3. Read line by line with a scanner, counting lines first, as in the worked example. Skip line 1 and blank lines.
+4. Split the line at commas. Fewer or more than 4 parts, or an empty depot: append the line number to `BadLines` and
+   `continue`.
+5. Read the weight and the minutes with `strconv.Atoi`. If either fails: a bad line, `continue`.
+6. A good row: add 1 to `Delivered`, the weight to `TotalKg` and to the depot's entry, the minutes to your total.
+7. After the loop: if anything was delivered, the average is the minutes total divided by `Delivered`, as
+   `float64`s, rounded to one decimal (chapter 3). Return the report and `nil`.
 
 ```bash run
 cd /workspace/18-capstone && go run run.go
@@ -125,17 +152,29 @@ map[Delhi:9 Mumbai:13 Pune:26] busiest: Pune
 bad lines: [6 7 10]
 ```
 
-(Before `BusiestDepot` works, the second line ends in `busiest:` with nothing after it.) Then press **Check**.
+We checked these numbers by hand: the seven good rows weigh 4 + 12 + 7 + 9 + 2 + 6 + 8 = 48 kg, and took
+35 + 50 + 40 + 60 + 15 + 45 + 40 = 285 minutes, and 285 divided by 7 is 40.71, so 40.7. Before you start, `run.go`
+prints `0 delivered, 0 kg, 0.0 min on average <nil>`, `map[] busiest:` and `bad lines: []`. (Until `BusiestDepot`
+works, the second line ends in `busiest:` with nothing after it.) Then press **Check**.
+
+The usual slips:
+
+- Counting a line only after the blank-line test: every line after the blank one is one short, and the bad lines
+  come out as `[5 6 9]` instead of `[6 7 10]`. Check tries a file with a blank line just before a bad row.
+- Dividing the two ints before converting: `285 / 7` is `40` (chapter 3), so the average shows `40.0`.
+- Starting `BadLines` as `nil` (`var bad []int`): every report with a bad line works, but the header-only file gives
+  `nil`, and Check asks for an empty slice.
 :::
 
-:::step{type=task task=busiest_depot title="Your turn: the busiest depot, fairly"}
+:::step{type=task task=busiest_depot title="Your turn: the busiest depot, fairly" file="18-capstone/report.go" line="20-23"}
 In `report.go`, make `BusiestDepot(r)` return the depot with the most kilograms. On a tie, the name that sorts first
 wins; with no depots at all, `""`.
 
 Remember chapter 10: map order is random, so without a tie rule two depots with the same weight could swap places from
-run to run. The check calls it 20 times per case.
+run to run. It is the same pattern as chapter 10's `Busiest`, walking `r.PerDepot` this time. The check calls it 20
+times per case, including a tie between Pune and Goa at 7 kg each (Goa must win: G comes before P).
 
-Then press **Check**.
+Run `go run run.go` again: the second line now ends in `busiest: Pune`. Then press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -179,10 +218,18 @@ You now know the Go that real programs are made of. The natural next steps:
   automatically).
 - **context.** The `context` package carries deadlines and cancellation through goroutines, so a slow request can be
   stopped cleanly.
-- **Generics.** `func Max[T int | float64](xs []T) T` writes one function for many types, Go 1.18's biggest addition.
+- **Generics.** `func Max[T int | float64](xs []T) T` writes one function for many types: `T` stands for "int or
+  float64", chosen at each call. We ran it: `Max([]int{4, 12, 7})` gave `12` and `Max([]float64{2.5, 1.5})` gave
+  `2.5`. Generics were Go 1.18's biggest addition (2022).
+- **Tests for this report.** Chapter 17's table-driven tests fit it well: a row for each kind of bad line, a
+  header-only file, a missing file.
 
 Docker, Kubernetes and much of the cloud's machinery are written in exactly this language, by people who started where
 you started: with `go run`.
+
+What a report like this is worth: at the end of every month, someone would otherwise open the file in a spreadsheet,
+fix or delete broken rows by hand, and add up the columns, with every chance of a mistake. Your program does it in
+milliseconds, the same way every time, and names the exact lines a person must look at.
 :::
 
 :::step{type=recap title="Course complete"}
