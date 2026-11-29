@@ -848,6 +848,54 @@ PASS["idle_timeout"] = "Forgotten transactions now end on their own, and release
 chapter("02-checkout-frozen", kill_blocker=kill_blocker, idle_timeout=idle_timeout)
 
 
+# ---------- chapter 13: the deadlock at month end ----------
+
+def read_deadlock():
+    got = run_sql_file("13-deadlocks/deadlock.sql")
+    if not got:
+        fail("deadlock.sql printed no rows yet. Read the log and answer below the TODO.")
+    answer = got[-1]
+    try:
+        pair = sorted(int(float(v)) for v in answer[:2])
+    except ValueError:
+        fail("The last row should be two meter ids: meter_a, meter_b.", "two numbers", " | ".join(answer))
+    if pair != [1207, 3388]:
+        fail("Those are not the wallets in the deadlock report. Look for the lines 'Process NNN: SELECT settle(...)'.",
+             "the two meters in settle(...)", " | ".join(answer))
+
+
+def ordered_updates():
+    if one("SELECT to_regprocedure('settle(integer,integer,integer)')") is None:
+        fail("There is no settle(integer, integer, integer) function. Load it with psql -f settle.sql.")
+    before = dict(rows("SELECT meter_id, balance_paise FROM wallets WHERE meter_id IN (1207, 3388)"))
+
+    def worker(args):
+        try:
+            with _as("postgres") as c:
+                c.execute("SET deadlock_timeout = '200ms'")
+                c.execute("SELECT settle(%d, %d, 100)" % args)  # literal values: the server log shows them as they are
+            return None
+        except psycopg.Error as e:
+            return f"{e.diag.sqlstate} {str(e).splitlines()[0]}"
+    try:
+        results = _together(worker, [(1207, 3388), (3388, 1207)])
+    finally:
+        with connect() as c:
+            for m, b in before.items():
+                c.execute("UPDATE wallets SET balance_paise = %s WHERE meter_id = %s", (b, m))
+    errs = [r for r in results if r]
+    if errs:
+        if any(e.startswith("40P01") for e in errs):
+            fail("Two workers settling 1207 and 3388 in opposite directions still deadlock: each locks its first wallet "
+                 "and waits for the other's. Lock both wallets first, ordered by meter_id.", "both settle", errs[0])
+        fail(f"A settlement failed: {errs[0]}")
+
+
+PASS["read_deadlock"] = "You read the deadlock report: two settle() calls on wallets 1207 and 3388, in opposite directions."
+PASS["ordered_updates"] = "Settlements on the same pair now queue instead of deadlocking: every worker locks in the same order."
+chapter("deadlocks", read_deadlock=read_deadlock, ordered_updates=ordered_updates)
+
+
 # ---------- run ----------
 
 def main():

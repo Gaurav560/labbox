@@ -383,3 +383,28 @@ chapters:
         examples:
           - call: "SHOW idle_in_transaction_session_timeout"
             gives: "1min"
+  - id: deadlocks
+    title: The deadlock at month end
+    file: chapters/13-deadlocks.md
+    minutes: 45
+    folder: 13-deadlocks
+    setup: [bash, /lab/setup/chapter.sh, "13"]
+    tasks:
+      - id: read_deadlock
+        title: "deadlock.sql: which two wallets?"
+        hints:
+          - "The server log is a file a superuser can read from SQL with pg_read_file('log/postgresql.log')."
+          - "regexp_split_to_table(..., E'\\n') gives one row per line; look for 'deadlock detected' and the Process lines below it."
+          - "Each Process line shows a settle(...) call; answer with the two meter ids it names, smaller first."
+        examples:
+          - call: "psql -f deadlock.sql"
+            gives: "meter_a | meter_b  (two meter ids)"
+      - id: ordered_updates
+        title: "settle.sql: lock in one order"
+        hints:
+          - "Two workers settling the same pair in opposite directions lock the two rows in opposite orders."
+          - "Lock both rows before changing either, in a fixed order that does not depend on the direction of the money."
+          - "PERFORM 1 FROM wallets WHERE meter_id IN (p_from, p_to) ORDER BY meter_id FOR UPDATE, before the two UPDATEs."
+        examples:
+          - call: "two crossing SELECT settle(...) calls"
+            gives: "both finish; one waits about half a second"

@@ -5589,6 +5589,24 @@ function PgLockQueue() {
   );
 }
 
+function PgDeadlock() {
+  return (
+    <SketchSteps
+      title="A deadlock, and the order that prevents it"
+      intro="Press Play to follow two settlement workers on wallets 1207 and 3388."
+      label="worker 1 locks 1207 and worker 2 locks 3388; each then wants the other's row and waits; after deadlock_timeout Postgres finds the cycle and aborts one; when both lock in meter_id order, the second worker waits for the first instead"
+      steps={[
+        { label: "1. Two first steps", says: "Worker 1 runs settle(1207, 3388): it updates 1207 and holds its row lock. Worker 2 runs settle(3388, 1207): it locks 3388." },
+        { label: "2. Each wants the other's", says: "Worker 1 now needs 3388 and waits for worker 2. Worker 2 needs 1207 and waits for worker 1." },
+        { label: "3. A cycle", says: "Neither can ever go on. Waiting longer will not help: this is a deadlock." },
+        { label: "4. The detector", says: "After deadlock_timeout (1 s), Postgres checks the waits, finds the cycle and aborts one transaction: ERROR 40P01." },
+        { label: "5. The same order", says: "Fixed: each worker first locks both wallets, ordered by meter_id: 1207, then 3388." },
+        { label: "6. A queue, not a cycle", says: "Worker 2 waits for 1207 while holding nothing. Worker 1 finishes, and worker 2 goes on: 501 ms, no error." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5642,6 +5660,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "pg-partitions": PgPartitions,
   "pg-lost-update": PgLostUpdate,
   "pg-lock-queue": PgLockQueue,
+  "pg-deadlock": PgDeadlock,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,
