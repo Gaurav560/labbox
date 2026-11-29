@@ -5391,6 +5391,24 @@ function ExToken() {
   );
 }
 
+function ExEventLoop() {
+  return (
+    <SketchSteps
+      title="One thread, many requests"
+      intro="Press Play to see five logins and a /health check share Node's single JavaScript thread."
+      label="with scryptSync each login holds the only JavaScript thread for about 25 ms, so /health waits for all five; with the asynchronous scrypt the hashing runs in Node's thread pool and the event loop answers /health at once"
+      steps={[
+        { label: "1. Six requests arrive", says: "Five logins and one GET /health, at the same moment. Node runs your JavaScript on one thread." },
+        { label: "2. scryptSync", says: "Login 1 computes its hash on that thread: about 25 ms in which nothing else can run." },
+        { label: "3. The queue waits", says: "Logins 2 to 5 and /health wait their turn: /health answers after about 160 ms." },
+        { label: "4. Asynchronous scrypt", says: "Each login hands its hash to libuv's thread pool and steps aside at once." },
+        { label: "5. The loop is free", says: "/health runs while the hashes are computed elsewhere: about 25 ms." },
+        { label: "6. Callbacks return", says: "As each hash finishes, its login continues on the event loop and answers 200." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5433,6 +5451,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "ex-middleware": ExMiddleware,
   "ex-pg-pool": ExPgPool,
   "ex-token": ExToken,
+  "ex-event-loop": ExEventLoop,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,

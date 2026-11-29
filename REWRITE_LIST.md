@@ -33,7 +33,7 @@ old ones. Left: the seven short labs (12 chapters), which need a syllabus and th
 | 19 | postgres-transactions-and-locks | Postgres: transactions and locks (short) | 2 | not started | |
 | 20 | rate-limiter | System design: a rate limiter (short) | 2 | not started | |
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
-| 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | in progress (18 of 21) | 29 Nov |
+| 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | in progress (19 of 21) | 29 Nov |
 | 23 | postgres-indexing-incident | Postgres: the slow checkout (short) | 1 | not started | |
 
 The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs); the owner picks the next lab.
@@ -43,6 +43,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Express ch 19 written: the event loop measured (/health 161-190 ms behind five sync logins, 25-27 ms async), autocannon load test captured, Cache-Control and a 304
 - 29 Nov: Express ch 18 written: config.js checked with zod (env vars are text; production needs a secret), pino JSON logs, request ids in header, logs and 500 body
 - 29 Nov: Express ch 17 written: node:test and supertest, a test database reset per file, files run one at a time; the check runs the learner's tests on a reference Hivelog and on four planted bugs
 - 29 Nov: Express ch 16 written: helmet, CORS for one origin, a login rate limit; found helmet's CSP breaks the inline dashboard script, CORS does not stop a server answering, trust proxy without a proxy lets X-Forwarded-For dodge the limit
