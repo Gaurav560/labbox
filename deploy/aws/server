@@ -28,7 +28,7 @@ case "${1:-status}" in
     echo "server:  $ID ($(field "$ID" InstanceType))"
     echo "state:   $(field "$ID" State.Name)"
     echo "address: $(ip "$ID")"
-    echo "cost:    t3.medium \$0.0448 an hour while running; the 40 GB disk about \$3.65 a month, always"
+    echo "cost:    about \$43 a month on all the time; about \$7.30 a month stopped (address and disk)"
     ;;
   start)
     aws ec2 start-instances --instance-ids "$ID" >/dev/null
