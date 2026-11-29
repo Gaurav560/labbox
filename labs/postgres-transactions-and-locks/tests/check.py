@@ -563,6 +563,86 @@ PASS["fix_n_plus_1"] = "One query instead of 7,415: the page asks the database o
 chapter("top-queries", top_query=top_query, fix_n_plus_1=fix_n_plus_1)
 
 
+# ---------- chapter 9: partitioning ----------
+
+OCT_NOV = 2_832_000  # readings from 1 October to 28 November, India time
+SEPTEMBER = 1_440_000
+HOUR = """SELECT round(sum(kwh)) FROM readings
+          WHERE read_at >= '2026-11-27 19:00+05:30' AND read_at < '2026-11-27 20:00+05:30'"""
+
+
+def _partitioned():
+    kind = one("SELECT relkind FROM pg_class WHERE oid = to_regclass('public.readings')")
+    if kind is None:
+        fail("There is no table called readings. Did the renames run? (readings_p should become readings.)")
+    if kind != "p":
+        fail("readings is still a plain table, not a partitioned one.", "PARTITION BY RANGE (read_at)", "a plain table")
+
+
+def partition_readings():
+    _partitioned()
+    oct_nov = one("""SELECT count(*) FROM readings
+                     WHERE read_at >= '2026-10-01 00:00+05:30' AND read_at < '2026-12-01 00:00+05:30'""")
+    if oct_nov == 0:
+        fail("The partitioned table is empty: the INSERT ... SELECT failed. \"no partition of relation found for row\" "
+             "with 2026-08-31 18:30:00+00 means the bounds are UTC midnights; write them in India time, with +05:30. "
+             "(Open the chapter again to start from the plain table.)", OCT_NOV, 0)
+    if oct_nov != OCT_NOV:
+        fail("Some October or November readings are missing from the new table.", OCT_NOV, oct_nov)
+    sept = one("SELECT count(*) FROM readings WHERE read_at < '2026-10-01 00:00+05:30'")
+    if sept not in (0, SEPTEMBER):
+        fail("September's readings are only partly there. Months in India time: write the bounds with +05:30.",
+             SEPTEMBER, sept)
+
+    def december(c):
+        try:
+            with c.transaction():
+                c.execute("INSERT INTO readings VALUES (42, '2026-12-15 12:00+05:30', 0.4)")
+            return True
+        except psycopg.Error:
+            return False
+    if not trial(december):
+        fail("A reading from 15 December has nowhere to go: create December's partition before the month starts.",
+             "a December partition", "no partition of relation found for row")
+    with connect() as c:
+        plan = c.execute("EXPLAIN (FORMAT JSON) " + HOUR).fetchone()[0][0]["Plan"]
+    scanned = {n.get("Relation Name") for n in plan_nodes(plan) if n.get("Relation Name")}
+    if len(scanned) != 1:
+        fail("One hour of November should read only November's partition.", "1 partition", f"{len(scanned)}: {', '.join(sorted(scanned))}")
+    if not any(n["Node Type"].startswith("Bitmap") or "Index" in n["Node Type"] for n in plan_nodes(plan)):
+        fail("The hour reads its whole partition: give the partitioned table chapter 7's BRIN index on read_at.",
+             "a BRIN index scan", "Seq Scan")
+
+
+def drop_old():
+    _partitioned()
+    left = one("SELECT count(*) FROM readings WHERE read_at < '2026-10-01 00:00+05:30'")
+    if left:
+        fail("September's readings are still in readings.", "0 rows before 1 October", f"{left} rows")
+
+    def september(c):
+        try:
+            with c.transaction():
+                c.execute("INSERT INTO readings VALUES (42, '2026-09-15 12:00+05:30', 0.4) RETURNING tableoid::regclass::text")
+                return c.execute("SELECT tableoid::regclass::text FROM readings WHERE read_at = '2026-09-15 12:00+05:30'").fetchone()[0]
+        except psycopg.Error:
+            return None
+    still = trial(september)
+    if still:
+        fail(f"{still} is still attached and still takes September readings: a DELETE emptied it (and wrote 121 MB of "
+             "WAL, leaving dead rows behind). Detach and drop the partition instead.", "no September partition", still)
+    total = one("SELECT count(*) FROM readings")
+    if total != OCT_NOV:
+        fail("October and November must stay complete.", OCT_NOV, total)
+    if one("SELECT to_regclass('public.readings_old')") is not None:
+        fail("Everything is in the partitioned table now: drop readings_old to free its 213 MB.", "no readings_old", "readings_old")
+
+
+PASS["partition_readings"] = "readings is partitioned by month: an hour of November reads one partition, and December has a home."
+PASS["drop_old"] = "September left in milliseconds: a dropped partition writes no row-by-row WAL and leaves no dead rows."
+chapter("partitioning", partition_readings=partition_readings, drop_old=drop_old)
+
+
 # ---------- run ----------
 
 def main():
