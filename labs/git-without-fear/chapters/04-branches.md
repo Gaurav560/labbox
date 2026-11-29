@@ -55,6 +55,8 @@ one. The new branch is just a second label on the same commit.)
 
 :::step{type=example title="Worked example: a branch, a commit, a merge"}
 Here is the whole life of a small branch, Lohagad, in a scratch copy (only to read; your task uses another name).
+The two older hashes, `ad08525` and `46beb8c`, are the same in your repository; the new ones were made on the day we
+ran it, so yours would differ.
 After `git switch -c feature/lohagad`, one commit is made on the branch, and the history shows two labels:
 
 ```text
@@ -117,7 +119,20 @@ In `/workspace/04-branches/trails`:
    `Monsoon treks: carry a raincoat and check the forecast`
 3. Add and commit it **on the branch**.
 
-`git log --oneline --graph --all --decorate` should show your branch one commit ahead of main. Press **Check**.
+`git log --oneline --graph --all --decorate` should show your branch one commit ahead of main.
+
+Step by step:
+
+1. `git switch -c feature/monsoon` (Git answers `Switched to a new branch 'feature/monsoon'`).
+2. `echo 'Monsoon treks: carry a raincoat and check the forecast' > monsoon.md`.
+3. `git add monsoon.md`, then `git commit -m 'Add a monsoon page'`.
+4. `git branch` now shows `* feature/monsoon` with the star, and `main` without it.
+
+The usual slip: **`git branch feature/monsoon` instead of `git switch -c`.** `git branch NAME` makes the label but
+leaves you on main, so your commit lands on main. Check notices and says so; press Reset lab and start with
+`git switch -c`.
+
+Press **Check**.
 :::
 
 :::step{type=concept title="When both sides moved: a merge commit"}
@@ -173,7 +188,16 @@ A fast-forward slides the label; when both sides moved, a merge commit with two 
 Bring the monsoon page into `main`: switch to main, and merge `feature/monsoon` into it.
 
 Afterwards, `ls` on main should show `monsoon.md`, and `git log --oneline --graph --all --decorate` should show main
-at the monsoon commit. Was your merge a fast-forward? Press **Check**.
+at the monsoon commit. Was your merge a fast-forward?
+
+Step by step: `git switch main`, then `git merge feature/monsoon`. Git answers `Updating ad08525..` and
+`Fast-forward`: nobody committed to main while you worked, so the label just slid forward.
+
+The usual slip: **`git merge main` while still on the feature branch.** Git answers `Already up to date.`, because
+the branch already has everything main has, and main is unchanged. Check says `main does not have the
+feature/monsoon commits yet`. Switch to main first, then merge the feature into it.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -184,7 +208,7 @@ What does a branch contain?
 - [x] Just the hash of one commit; the files come from that commit and its history
 - [ ] The list of changes since main
 :::explain
-`cat .git/refs/heads/main` prints one hash, here `44ffb0a7a2...`. That is all a branch is, which is why making one
+`cat .git/refs/heads/main` prints one hash (40 characters, here the merge commit's). That is all a branch is, which is why making one
 is instant, even in a huge repository.
 :::
 :::
