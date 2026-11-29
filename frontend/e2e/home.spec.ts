@@ -91,8 +91,8 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   // No onboarding questions for now (owner, 30 November): a new account lands on its labs.
   await expect(page.getByText("Your labs")).toBeVisible();
   await expect(page).toHaveURL(/\/labs$/);
-  // What is coming (owner, 29 November): one slim card under the labs, linking to /coming-soon.
-  await expect(page.getByRole("link", { name: "Coming soon to LabBox" })).toHaveAttribute("href", "/coming-soon");
+  // Coming soon is hidden for now (owner, 30 November): no card under the labs.
+  await expect(page.getByRole("link", { name: "Coming soon to LabBox" })).toHaveCount(0);
 
   // Logged in, / is the learner's dashboard (owner's UX review, step 2).
   await page.goto("/");
@@ -158,21 +158,12 @@ test("pricing: plans without prices, linked from the home menu and the footer", 
   await expect(page.locator(".info-footer").getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "/pricing");
 });
 
-test("coming soon: six cards on the home page and a public page, linked from the menu and the footer", async ({ page }) => {
-  // Owner, 29 November: shown on the website only; each one is built when the owner says so.
+test("coming soon is hidden for now: no section, no links, and its page goes home", async ({ page }) => {
+  // Owner, 30 November: "remove the coming soon from prod" (SHOW_UPCOMING in components/Upcoming.tsx).
   await page.goto("/");
-  const soon = page.locator("#soon");
-  await expect(soon.getByRole("heading", { level: 2 })).toContainText("What we are building next.");
-  await expect(soon.locator(".soon-card h3")).toHaveText([
-    "Interview reels for every lab", "Labs made for you", "Live leaderboard",
-    "AI hackathons", "Live quiz battles", "Open models, your own API key",
-  ]);
-  await expect(soon.locator(".soon-card .soon-chip")).toHaveCount(6);
-  await expect(page.locator(".home-nav").getByRole("link", { name: "Coming soon" })).toHaveAttribute("href", "#soon");
-  await expect(page.locator(".home-footer").getByRole("link", { name: "Coming soon" })).toHaveAttribute("href", "/coming-soon");
-  await soon.getByRole("link", { name: /More about what is coming/ }).click();
-  await expect(page).toHaveURL(/\/coming-soon$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Coming soon");
-  await expect(page.locator(".soon-card")).toHaveCount(6);
-  await expect(page.locator("#soon-leaderboard")).toContainText("opt-in");
+  await expect(page.locator("#soon")).toHaveCount(0);
+  await expect(page.locator(".home-nav").getByRole("link", { name: "Coming soon" })).toHaveCount(0);
+  await expect(page.locator(".home-footer").getByRole("link", { name: "Coming soon" })).toHaveCount(0);
+  await page.goto("/coming-soon");
+  await expect(page).toHaveURL(/\/$/);
 });

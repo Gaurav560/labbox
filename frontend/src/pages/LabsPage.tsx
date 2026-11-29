@@ -11,7 +11,7 @@ import ProfileMenu from "../components/ProfileMenu";
 import Logo from "../components/Logo";
 import { useToast } from "../components/Toasts";
 import ThemeButton from "../components/ThemeButton";
-import { UPCOMING as COMING_FEATURES } from "../components/Upcoming";
+import { SHOW_UPCOMING, UPCOMING as COMING_FEATURES } from "../components/Upcoming";
 
 // The directory (category tiles and lab rows) is shared with the home page: components/UkiyoDirectory.tsx.
 export { CATEGORY_ORDER, TRACK_LABEL } from "../components/UkiyoDirectory";
@@ -78,7 +78,7 @@ export default function LabsPage() {
           {labs && slots?.limit != null && <SlotStrip slots={slots} labs={labs} />}
           {!labs && <p className="muted">Loading...</p>}
           {labs && <Directory labs={labs} link={(lab) => `/courses/${lab.id}`} initial={category || "all"} />}
-          {labs && <SoonStrip />}
+          {labs && SHOW_UPCOMING && <SoonStrip />}
         </section>
       </main>
       <Jarvis />

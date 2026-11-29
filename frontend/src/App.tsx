@@ -11,6 +11,7 @@ import UkiyoArtPage from "./pages/UkiyoArtPage";
 import LibraryPage from "./pages/LibraryPage";
 import LoginPage from "./pages/LoginPage";
 import OnboardingPage from "./pages/OnboardingPage";
+import { SHOW_UPCOMING } from "./components/Upcoming";
 
 // A page's code is loaded when first needed. If that fails (Chrome drops downloads when the network
 // changes, or a deploy replaced the files), try again, then reload the page once (at most every 30 s).
@@ -89,7 +90,7 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/faq" element={<FaqPage />} />
       <Route path="/pricing" element={<PricingPage />} />
-      <Route path="/coming-soon" element={<ComingSoonPage />} />
+      <Route path="/coming-soon" element={SHOW_UPCOMING ? <ComingSoonPage /> : <Navigate to="/" replace />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/labs" element={<RequireAuth><LabsPage /></RequireAuth>} />
