@@ -311,6 +311,16 @@ def openai_decides() -> bool:
     return get_settings().JARVIS_LISTEN != "guarded"
 
 
+def with_title(text: str, title: str) -> str:
+    """The title added at the end of the first sentence: "That's right." -> "That's right, Sir.", "Ready?" -> "Ready,
+    Sir?", "Good evening. How was your day?" -> "Good evening, Sir. How was your day?"."""
+    m = re.search(r"[.!?](?=[\s\"\u201d]|$)", text)
+    if not m:
+        return f"{text.rstrip()}, {title}"
+    head = text[:m.start()].rstrip().rstrip(",")
+    return f"{head}, {title}{text[m.start():]}"
+
+
 def is_backchannel(text: str) -> bool:
     return " ".join(_words(text)) in BACKCHANNEL
 
@@ -428,7 +438,8 @@ class LiveSession:
         user = self._user(db)
         pref = usage.preference(db, user.id)
         ctx = context.build(db, user, lab_id=self.page.get("lab"), chapter_id=self.page.get("chapter"),
-                            step=self.page.get("step"), address=pref.address, chosen_tz=pref.timezone,
+                            step=self.page.get("step"), address=pref.address or get_settings().JARVIS_DEFAULT_ADDRESS or None,
+                            chosen_tz=pref.timezone,
                             memories=memory.for_context(db, user))
         self.title = ctx.address
         return ctx
@@ -1449,6 +1460,12 @@ class LiveSession:
                     points.append(t)
             turn.pointed += [p for p in points if p not in turn.pointed]
         piece = self._tame_title(turn, piece)
+        if (self.title and turn.speak_aloud and not turn.text and not turn.title_used and self.title_gap >= TITLE_GAP
+                and not re.search(rf"\b{re.escape(self.title)}\b", piece)):
+            # At least once every TITLE_GAP + 1 replies (owner, 30 November: "every 4 ... at least 1 time sir"): the
+            # model forgot, so the first sentence of this reply ends with it.
+            piece = with_title(piece, self.title)
+            turn.title_used = True
         turn.text += (" " if turn.text else "") + piece
         await self.event("reply_text", turn=turn.number, text=piece, **({"points": points} if points else {}))
         if voice:

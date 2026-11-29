@@ -171,6 +171,9 @@ class Settings(BaseSettings):
     # transcript is only for captions), speech over him stops him at once, and only an echo of his own words is dropped.
     # "guarded": the earlier layer on top (noise words, too many words for the sound, a voice check before stopping him).
     JARVIS_LISTEN: str = "openai"
+    # How he addresses a learner who has not set "Call me" (owner, 30 November: "every 4 conversations he should say Sir
+    # at least once ... keep it by default hardcoded"); a learner changes it in his settings.
+    JARVIS_DEFAULT_ADDRESS: str = "Sir"
     JARVIS_PRICE_CAPTION_AUDIO_IN: float = 3.0  # USD per million tokens (gpt-4o-mini-transcribe; check the pricing page)
     JARVIS_PRICE_CAPTION_TEXT_OUT: float = 5.0
     JARVIS_STT_MODEL: str = "gpt-transcribe"
