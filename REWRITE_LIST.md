@@ -21,7 +21,7 @@ rewritten without new notes images, at the owner's request: their 35 notes pages
 | 8 | java-basics | Java from zero | 18 | done (18 of 18) | 28 Nov |
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
 | 10 | go-basics | Go from zero | 18 | done (18 of 18) | 29 Nov |
-| 11 | rust-basics | Rust from zero | 28 | in progress (11 of 28) | 29 Nov |
+| 11 | rust-basics | Rust from zero | 28 | in progress (12 of 28) | 29 Nov |
 | 12 | redis-in-practice | Redis in practice | 17 | done (17 of 17) | 29 Nov |
 | 13 | linux-on-call | Linux on call | 15 | done (15 of 15) | 29 Nov |
 | 14 | sql-from-zero | SQL from zero | 14 | not started | |
@@ -42,6 +42,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Rust ch 12 done: the starter's E0603 and the output re-run; the energy checked by hand (723 kWh); the use-without-pub slip tried (unused import, then E0603 from outside).
 - 29 Nov: Rust ch 11 done: output, E0004 and the arm-order guess (unreachable pattern warning; 'generating 2500 kW') re-run; *kw in the guard explained; the check's edge cases quoted; history checked.
 - 29 Nov: Rust ch 10 done: output re-run; E0369 (Option plus a number) tried and quoted; the empty-log slip tried (index out of bounds); steps in words with the block arm explained.
 - 29 Nov: Rust ch 9 FINDING: 'which is why the method checks expected > 0.0 first' was wrong (0 kW is never below 80% of 0; the guard-less method passed the check); corrected with the real reason (negative idle readings). Wind-power cube wording made exact, Betz limit added; output re-run; slips tried (no trim panics).
