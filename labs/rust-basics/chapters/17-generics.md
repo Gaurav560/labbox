@@ -24,7 +24,8 @@ pub fn largest<T: PartialOrd + Copy>(items: &[T]) -> Option<T> {
 ```
 
 `<T: PartialOrd + Copy>` reads "for any type T that can be compared and copied". Inside the function, `T` can do
-exactly what its bounds promise and nothing else. Leave a bound out, and the compiler says which one is missing:
+exactly what its bounds promise and nothing else. Leave a bound out, and the compiler says which one is missing. Here
+is a small version we wrote without any bound (it returns a reference, `&T`, so it needs no `Copy`), run on Rust 1.100:
 
 ```text
 error[E0369]: binary operation `>` cannot be applied to type `&T`
@@ -45,6 +46,11 @@ help: consider restricting type parameter `T` with trait `PartialOrd`
 :::step{type=task task=largest title="Your turn: the largest of anything" file="17-generics/src/lib.rs" line="3-9"}
 Finish `largest`: `let mut best = *items.first()?;`, keep the larger in `for &item in items { if item > best { best =
 item; } }`, and return `Some(best)`.
+
+Read the first line slowly. `items.first()` gives an `Option<&T>`: the first item, borrowed, or `None` for an empty
+list. The `?` (chapter 15, here on an `Option`) returns `None` from the whole function for an empty list. The `*`
+copies the item out of the reference, which is allowed because of the `Copy` bound. The check calls it on `f64`,
+`u16` and `char`, and on an empty list.
 
 Press **Check**.
 :::
@@ -131,7 +137,9 @@ Could you call `largest` on a `&[String]`?
 - [x] No: `String` can be compared, but it is not `Copy`
 - [ ] Only with `clone()`
 :::explain
-The bounds are a contract. A version returning `Option<&T>` would need only `PartialOrd`, and work for `String` too.
+We tried it: `error[E0277]: the trait bound String: Copy is not satisfied`, with a note pointing at the bound in
+`largest`. The bounds are a contract. A version returning `Option<&T>` would need only `PartialOrd`, and work for
+`String` too.
 :::
 :::
 
