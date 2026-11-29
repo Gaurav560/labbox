@@ -2,6 +2,7 @@
 
 ## 29 November: Postgres on call (new full course, Gridpay)
 
+- Chapter 3, never lose a recharge: write-ahead logging, LSNs and segments, one recharge's WAL records, WAL per statement and full-page images, synchronous_commit measured (14 times faster off) and crash-tested (609 acknowledged commits lost off, none on), settings layered by database and role; new diagram pg-wal.
 - Chapter 2, inside a table: pages and line pointers read with pageinspect, hidden columns and row versions, measured counts against pg_class estimates, TOAST, and reclaiming a dropped column's 20 MB with VACUUM FULL (its lock explained); new diagram pg-page.
 - Chapter 1, your first night on call: Gridpay's database (rebuilt for each chapter, the same rows for everyone), psql, one process per connection, pg_stat_activity, cancel against terminate (the export job reconnects when terminated, so the check can tell), table sizes from pg_class; new diagram pg-connection.
 - `setup_scope: lab` in lab.yaml (additive; default unchanged): for a course whose chapters share one system that each chapter's setup rebuilds, coming back to a chapter whose setup is not the one in place runs it again (a mark next to the workspace folder says which is). `labbox test-lab` tests such a lab chapter by chapter (setup, starter fails, the chapter's solution and its apply.sh, solution passes). Two backend tests.

@@ -5463,6 +5463,24 @@ function PgPage() {
   );
 }
 
+function PgWal() {
+  return (
+    <SketchSteps
+      title="Write-ahead: the log first, the table later"
+      intro="Press Play to follow one recharge from INSERT to a crash and back."
+      label="the backend changes the page in shared buffers and writes a WAL record; at commit the WAL is flushed to disk and only then is the client told; the changed page is written to the table file later, at a checkpoint; after a crash Postgres replays the WAL from the last checkpoint"
+      steps={[
+        { label: "1. INSERT", says: "The backend puts the new recharge into its page in shared buffers, in memory, and writes a WAL record describing it." },
+        { label: "2. COMMIT", says: "A commit record joins the WAL. With synchronous_commit on, the backend waits until the WAL reaches the disk (fsync)." },
+        { label: "3. Acknowledged", says: "Only now is the recharge API told \"done\". The table file itself has not changed yet." },
+        { label: "4. Checkpoint", says: "Every few minutes the checkpointer writes the changed pages to the table files. The WAL before that point is no longer needed for recovery." },
+        { label: "5. Crash", says: "Power is cut. Pages in memory are lost; the WAL on disk is not." },
+        { label: "6. Redo", says: "At start-up Postgres replays the WAL from the last checkpoint: every committed recharge is back." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
@@ -5509,6 +5527,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "ex-shutdown": ExShutdown,
   "pg-connection": PgConnection,
   "pg-page": PgPage,
+  "pg-wal": PgWal,
   "rs-rc-refcell": RsRcRefCell,
   "rs-threads": RsThreads,
   "rs-async": RsAsync,
