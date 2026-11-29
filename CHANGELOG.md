@@ -1,5 +1,9 @@
 # Changelog
 
+## 29 November: Express, a real API (new full course, Hivelog)
+
+- Chapter 1 (welcome): the new course starts. Image labbox/express-api:v2 (Express 5.3.0, pg, zod, helmet, pino, supertest, express-rate-limit, cors, compression, autocannon, psql 19, offline npm cache); Postgres 19 service; live checks in the lab image with supertest. Express history checked against the npm registry (1.0.0 on 29 December 2010, 5.0.0 on 10 September 2024, 5.3.0 on 9 October 2026, 194,683,576 downloads last week); found that Express 5 passes a listen error to the callback instead of crashing, so server.js checks it.
+
 ## 29 November: Git without fear rewritten (easy, detailed, checked)
 
 - Chapter 14 (capstone): the diagnosis, the rescue and the release re-run on the chapter's repository; the capstone keeps its no-recipe design, with the usual slips added (going back one commit instead of to origin/main, pushing before cleaning, pushing only the tag), the merge editor and the two ls-remote lines explained.

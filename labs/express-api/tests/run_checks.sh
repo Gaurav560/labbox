@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Hidden checks: start the learner's server inside the check container, then call it.
+# Hidden checks for "Express, a real API" (Hivelog). Runs in the lab image, on the lab network (the db service),
+# with the learner's files mounted read-only. LABBOX_CHAPTER and LABBOX_TASKS limit the run.
 cd /check/workspace
-PORT=3000 node server.js > /tmp/server.log 2>&1 &
 node /check/tests/check.js

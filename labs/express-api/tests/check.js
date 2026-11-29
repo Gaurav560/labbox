@@ -1,76 +1,117 @@
-// Hidden checks for express-api. Prints one @@RESULT line per task; never prints the solution.
-const BASE = "http://127.0.0.1:3000";
+// Hidden checks for "Express, a real API" (Hivelog). One @@RESULT line per task; never prints a solution.
+// Each chapter loads only its own folder, so a mistake in one chapter never breaks another chapter's check.
+const path = require("node:path");
 const fs = require("node:fs");
+const request = require("supertest");
+
+const W = process.env.LABBOX_WORKSPACE || "/check/workspace";
+const CHAPTER = process.env.LABBOX_CHAPTER || "";
+const TASKS = new Set((process.env.LABBOX_TASKS || "").split(",").filter(Boolean));
 
 function report(task, passed, message, expected, actual) {
-  const r = { task, passed, message };
-  if (expected !== undefined) Object.assign(r, { expected: String(expected), actual: String(actual) });
+  const r = { task, passed, message: passed ? message : "Not yet: " + message };
+  const cut = (v) => (String(v).length > 300 ? String(v).slice(0, 300) + " ..." : String(v));
+  if (expected !== undefined) Object.assign(r, { expected: cut(expected), actual: cut(actual) });
   console.log("@@RESULT " + JSON.stringify(r));
 }
 
-async function call(method, path, body) {
-  const res = await fetch(BASE + path, {
-    method,
-    headers: body === undefined ? {} : { "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  let json = null;
-  try { json = await res.json(); } catch { /* not JSON */ }
-  return { status: res.status, json };
-}
-
-async function waitForServer() {
-  for (let i = 0; i < 50; i++) {
-    try { await fetch(BASE + "/"); return true; } catch { await new Promise((r) => setTimeout(r, 100)); }
+class Fail extends Error {
+  constructor(message, expected, actual) {
+    super(message);
+    this.expected = expected;
+    this.actual = actual;
   }
-  return false;
 }
+const fail = (message, expected, actual) => { throw new Fail(message, expected, actual); };
+const show = (v) => (typeof v === "string" ? v : JSON.stringify(v));
 
-(async () => {
-  if (!(await waitForServer())) {
-    const log = fs.existsSync("/tmp/server.log") ? fs.readFileSync("/tmp/server.log", "utf8").slice(-800) : "";
-    console.log("Server did not start:\n" + log);
-    for (const t of ["get_order", "create_order"]) report(t, false, "server.js did not start. See Output.");
-    return;
-  }
-
-  let getWorks = false;
+/** Loads a chapter's app.js fresh (every file of the chapter folder is reloaded). */
+function loadApp(folder, file = "app.js") {
+  const dir = path.join(W, folder);
+  for (const key of Object.keys(require.cache)) if (key.startsWith(dir + path.sep)) delete require.cache[key];
+  const full = path.join(dir, file);
+  if (!fs.existsSync(full)) fail(`${folder}/${file} is missing. Press Reset lab to get the chapter's files back.`);
+  let app;
   try {
-    const one = await call("GET", "/orders/1");
-    const missing = await call("GET", "/orders/999");
-    if (one.status !== 200 || one.json?.area !== "Baner" || one.json?.id !== 1) {
-      report("get_order", false, "GET /orders/1 should answer order 1 as JSON.", "200 with order 1", `${one.status} ${JSON.stringify(one.json)}`);
-    } else if (missing.status !== 404 || typeof missing.json?.error !== "string") {
-      report("get_order", false, "GET /orders/999 should answer 404 with an error message.", '404 {"error": ...}', `${missing.status} ${JSON.stringify(missing.json)}`);
-    } else {
-      getWorks = true;
-      report("get_order", true, "ok");
-    }
+    app = require(full);
   } catch (e) {
-    report("get_order", false, `Calling GET /orders failed: ${e.message}`);
+    const where = (e.stack || "").split("\n").find((l) => l.includes(dir)) || "";
+    fail(`${folder}/${file} does not load: ${e.message.split("\n")[0]}${where ? " (" + where.trim() + ")" : ""}. Run node server.js and read the error.`);
   }
+  if (typeof app !== "function") fail(`${folder}/${file} must end with module.exports = app.`);
+  return app;
+}
 
-  try {
-    const bad = [{}, { items: [], area: "Baner" }, { items: "thali", area: "Baner" }, { items: ["thali"] }, { items: [1], area: "Baner" }];
-    for (const body of bad) {
-      const r = await call("POST", "/orders", body);
-      if (r.status !== 400) {
-        report("create_order", false, `POST /orders with ${JSON.stringify(body)} should answer 400.`, "400", r.status);
-        return;
+/** Sends one request to the app, without opening a port. */
+async function call(app, method, url, body, headers = {}) {
+  let r = request(app)[method.toLowerCase()](url);
+  for (const [k, v] of Object.entries(headers)) r = r.set(k, v);
+  if (body !== undefined) r = r.send(body);
+  return r;
+}
+
+function expectStatus(res, want, what) {
+  if (res.status !== want) {
+    const hint = res.status === 404 && want !== 404 ? " (404 usually means the route is missing, or its path is spelt differently)" : "";
+    fail(`${what} should answer ${want}, but it answered ${res.status}${hint}.`, want, res.status);
+  }
+}
+
+function expectJson(res, what) {
+  if (!/application\/json/.test(res.headers["content-type"] || "")) {
+    fail(`${what} should answer with JSON (use res.json(...)).`, "application/json", res.headers["content-type"] || "no Content-Type");
+  }
+}
+
+const CHECKS = {};
+const PASS = {};
+function chapter(id, folder, tasks) {
+  CHECKS[id] = { folder, tasks };
+}
+
+// ---------- chapter 1: welcome ----------
+const APIARIES = [
+  { id: 1, name: "Manghar Ridge", village: "Manghar" },
+  { id: 2, name: "Bhilar Orchard", village: "Bhilar" },
+  { id: 3, name: "Tapola Lakeside", village: "Tapola" },
+];
+
+PASS.first_run = "GET /health answers JSON: a route is a method, a path and a function, and res.json sends any object.";
+PASS.hello_route = "GET /apiaries sends the whole array as JSON. Any client, a phone or a browser, can read it now.";
+chapter("welcome", "01-welcome", {
+  async first_run(f) {
+    const res = await call(loadApp(f), "GET", "/health");
+    expectStatus(res, 200, "GET /health");
+    expectJson(res, "GET /health");
+    if (res.body.status !== "ok") fail('The JSON needs status: "ok".', '{"status":"ok","hives":7}', res.text);
+    if (res.body.hives !== 7) {
+      fail("hives should be the number of hives: hives.length counts them (7).", '{"status":"ok","hives":7}', res.text);
+    }
+  },
+  async hello_route(f) {
+    const res = await call(loadApp(f), "GET", "/apiaries");
+    expectStatus(res, 200, "GET /apiaries");
+    expectJson(res, "GET /apiaries");
+    if (show(res.body) !== show(APIARIES)) fail("GET /apiaries should send the whole apiaries array, as it is.", show(APIARIES), res.text);
+  },
+});
+
+// ---------- run ----------
+(async () => {
+  const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);
+  for (const id of chapters) {
+    const ch = CHECKS[id];
+    if (!ch) continue;
+    for (const [task, fn] of Object.entries(ch.tasks)) {
+      if (TASKS.size && !TASKS.has(task)) continue;
+      try {
+        await fn(ch.folder);
+        report(task, true, PASS[task] || "ok");
+      } catch (e) {
+        if (e instanceof Fail) report(task, false, e.message, e.expected, e.actual);
+        else report(task, false, `the check stopped with an error: ${String(e.message || e).split("\n")[0]}`);
       }
     }
-    const made = await call("POST", "/orders", { items: ["poha", "cookie"], area: "Kothrud" });
-    if (made.status !== 201 || made.json?.status !== "preparing" || typeof made.json?.id !== "number") {
-      report("create_order", false, "A valid order should answer 201 with the new order.", '201 {"id": ..., "status": "preparing"}', `${made.status} ${JSON.stringify(made.json)}`);
-      return;
-    }
-    const back = getWorks ? await call("GET", `/orders/${made.json.id}`) : null;  // only once GET works
-    if (back && (back.status !== 200 || back.json?.area !== "Kothrud")) {
-      report("create_order", false, "The new order should be there afterwards with GET /orders/:id.", "200", back.status);
-      return;
-    }
-    report("create_order", true, "ok");
-  } catch (e) {
-    report("create_order", false, `Calling POST /orders failed: ${e.message}`);
   }
+  process.exit(0);
 })();

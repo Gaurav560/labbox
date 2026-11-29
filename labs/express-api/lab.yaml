@@ -1,73 +1,94 @@
-# Generated from express-api.yaml. Edit freely; the spec is only the starting point.
 id: express-api
 version: 2
-title: 'Express: an order tracking API'
-subtitle: Build Thali House's order API in Node and watch it answer in the Preview tab.
-description: Build Thali House's order API in Node and watch it answer in the Preview tab.
+title: "Express, a real API"
+subtitle: Build Hivelog, the hive records API of a beekeepers' cooperative, from your first route to a tested, secured, production-ready service.
+description: 'Learn Express 5 from the start, following the official guide at Express 5.3: how HTTP works, npm,
+  routing, the request and the response, middleware, routers, validation, errors, REST design, Postgres from Node,
+  transactions and migrations, static files, authentication, security headers and rate limits, testing, logging,
+  performance and graceful shutdown. One running project, Hivelog, the hive records API of a beekeepers'' cooperative
+  near Mahabaleshwar, grows chapter by chapter.'
 language: javascript
 track: frameworks
-tags:
-- javascript
-- express
+tags: [javascript, express, node, postgres]
 level: beginner
-estimated_minutes: 20
+estimated_minutes: 1000
 story:
-  company: Thali House
-  character:
-    name: Priya
-    role: Founder, Thali House
-  pitch: Offices keep calling to ask where their meals are. Priya wants an API for it.
-cover_scene: 'Thali House dispatch at night: a tiny glowing control tower above a street of delivery bicycles,
-  light trails connecting each meal to floating order status cards.'
+  company: Hivelog
+  character: { name: Hivelog, role: "The hive records API of a beekeepers' cooperative" }
+  pitch: "Forty keepers, three apiaries, hundreds of inspections a season. Hivelog is the API that keeps every hive's story."
+cover_scene: "Wooden bee boxes on a misty hillside near Mahabaleshwar at dawn, a laptop on a crate showing JSON."
 cover: cover.svg
 cover_credit: { by: "Logos: express,nodejs", source: "devicon (MIT)" }
 # What a learner needs to know first (shown on the course page; owner, 24 November).
 before_you_start:
-  summary: JavaScript basics. You build a small web API with Express in Node, so you should be comfortable with functions
-    and objects in JavaScript.
+  summary: JavaScript basics in Node. Every Express route is a JavaScript function that receives objects and sends back
+    objects and arrays, and Part 3 talks to Postgres with plain SQL. Everything about the web itself (HTTP, JSON,
+    status codes, headers) is taught from the start.
   needs:
-  - know: JavaScript functions, objects and arrays
-    why: Every route in Express is a function that receives a request object and sends back an answer.
+  - know: Functions, objects and arrays in JavaScript
+    why: A route is a function; the data it sends is objects and arrays.
     lab: javascript-basics
-    where: chapters 1 to 12
-  - know: What an HTTP request and a status code are
-    why: The lab sends requests to your API and reads the answers. A short explanation is in the lesson.
-    lab: spring-boot-first-api
-    where: chapter 1, How the web works
-image: labbox/express-api:v1
-resources: xs
+    where: chapters 2, 8 and 9 (Functions, Arrays, Objects)
+  - know: Modules with require and module.exports, and JSON
+    why: Hivelog is split into files that require each other, and every answer is JSON.
+    lab: javascript-basics
+    where: chapter 12 (Modules and JSON)
+  - know: Errors, promises and async/await
+    why: Routes that talk to a database are async functions, and errors must be caught and answered.
+    lab: javascript-basics
+    where: chapters 13 and 15 (Errors, Promises and async/await)
+  - know: SELECT, WHERE, JOIN and INSERT in SQL
+    why: From chapter 11 Hivelog keeps its records in Postgres, and you write the queries.
+    lab: sql-from-zero
+    where: chapters 2, 5 and 10 (Asking for rows, Joins, Changing data)
+image: labbox/express-api:v2
+resources: s
 workspace:
   mount_path: /workspace
   shell: /bin/bash
-  network: bridge
+  network: lab
+  env: { PGHOST: db, PGUSER: postgres, PGPASSWORD: labpass, PGDATABASE: hivelog }
+services:
+  - name: db
+    image: postgres:19
+    env: { POSTGRES_PASSWORD: labpass, POSTGRES_DB: hivelog }
+    resources: { cpus: 1, memory: 512m, pids_limit: 256 }
+    command: [postgres, -c, shared_buffers=32MB, -c, work_mem=4MB, -c, max_parallel_workers_per_gather=0]
+    data: /var/lib/postgresql
+    ready: [pg_isready, -h, 127.0.0.1, -U, postgres]
 preview:
-- name: Order API
-  port: 3000
-  path: /orders/1
+  - { name: "Hivelog API", port: 3000, path: "/" }
 check:
-  command:
-  - bash
-  - /check/tests/run_checks.sh
-  timeout_seconds: 30
+  mode: live
+  image: labbox/express-api:v2
+  mount_workspace: ro
+  command: ["bash", "/check/tests/run_checks.sh"]
+  timeout_seconds: 90
   network: none
 chapters:
-- id: 01-orders-api
-  title: Where is my order?
-  file: chapters/01-orders-api.md
-  minutes: 20
-  tasks:
-  - id: get_order
-    title: 'GET /orders/:id: one order, or 404'
-    xp: 20
-    hints:
-    - The orders live in the ORDERS map in server.js, keyed by id.
-    - Express puts the :id part of the path in req.params.id, as a string.
-    - Look the id up in ORDERS; send 404 with an error message when it is missing, otherwise send the order as JSON.
-  - id: create_order
-    title: 'POST /orders: validate, then 201'
-    xp: 20
-    hints:
-    - The JSON body is in req.body because express.json() is already set up.
-    - A valid order has a non-empty items array of strings and an area string.
-    - Answer 400 with an error for anything else; otherwise store a new order with the next id and status preparing,
-      and answer 201.
+  - id: welcome
+    title: Hivelog, and the story of Express
+    file: chapters/01-welcome.md
+    minutes: 45
+    folder: 01-welcome
+    part: Foundations
+    tasks:
+      - id: first_run
+        title: "GET /health: is Hivelog alive?"
+        hints:
+          - "Right now there is no /health route, so Express answers 404 Not Found. Look at how the / route is written."
+          - "A route is app.get(path, function). The function receives req and res, and res.json(...) sends an object as JSON."
+          - "The object has two keys: status, the text ok, and hives, which hives.length counts."
+        examples:
+          - call: "GET /health"
+            gives: '{"status":"ok","hives":7}'
+      - id: hello_route
+        title: "GET /apiaries: every apiary"
+        hints:
+          - "There is no /apiaries route yet. It is a GET route like /health."
+          - "apiaries is already loaded at the top of app.js from data.js."
+          - "res.json(apiaries) sends the whole array; Express turns it into JSON text for you."
+        examples:
+          - call: "GET /apiaries"
+            gives: '[{"id":1,"name":"Manghar Ridge",...}, ...]'
+            note: "three apiaries"
