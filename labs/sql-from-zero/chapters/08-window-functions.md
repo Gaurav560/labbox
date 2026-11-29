@@ -108,7 +108,20 @@ In `08-window-functions/q1.sql`, build the league table: every **operator**, the
 `revenue_paise`, and their `rank` (1 for the most revenue), ordered by rank.
 
 You can put a window function on top of a `GROUP BY`: rank by `SUM(amount_paise)` inside the `OVER`, in the same
-query that groups by operator (the grouping happens first, then the window). Press **Check**.
+query that groups by operator (the grouping happens first, then the window).
+
+Step by step:
+
+1. Start from chapter 6's revenue query: the three joins, `WHERE b.status = 'confirmed'`, `GROUP BY bu.operator`,
+   and `SUM(b.amount_paise) AS revenue_paise` in the `SELECT`.
+2. Add a third column: `RANK() OVER (ORDER BY SUM(b.amount_paise) DESC) AS rank`. The `SUM` inside the `OVER` is the
+   group's total, so the window ranks the five groups.
+3. End with `ORDER BY rank;`. Kaveri Travels is 1 (207,934,600 paise) and Deccan Rides is 5.
+
+The usual slip: **`ORDER BY SUM(b.amount_paise)`** without `DESC` inside the `OVER` gives the smallest revenue rank 1,
+and Check shows the rows in the opposite order.
+
+Press **Check**.
 :::
 
 :::step{type=concept title="Running totals"}
@@ -152,7 +165,27 @@ In `08-window-functions/q2.sql`, return one row for **each day of November** (by
 `day`, that day's confirmed revenue as `revenue_paise`, and the `running_total` of revenue so far that month,
 ordered by day.
 
-`departs_at::date` gives a trip's day. Thirty rows; the last running total is the month's revenue. Press **Check**.
+`departs_at::date` gives a trip's day. Thirty rows; the last running total is the month's revenue.
+
+Step by step:
+
+1. `FROM bookings b JOIN trips t ON t.id = b.trip_id WHERE b.status = 'confirmed'`.
+2. `GROUP BY day`, where `day` is the name you give `t.departs_at::date` in the `SELECT`.
+3. Three columns: `t.departs_at::date AS day`, `SUM(b.amount_paise) AS revenue_paise`, and
+   `SUM(SUM(b.amount_paise)) OVER (ORDER BY t.departs_at::date) AS running_total`.
+4. `ORDER BY day;`. The first rows: 1 November 24,579,700, then 2 November 27,520,000 with a running total of
+   52,099,700; the last running total, on 30 November, is 833,231,200, the whole month from chapter 6.
+
+The usual slip: **`SUM(b.amount_paise) OVER (...)`** with one `SUM`. After grouping, single bookings no longer exist,
+so Postgres refuses:
+
+```text
+ERROR:  column "b.amount_paise" must appear in the GROUP BY clause or be used in an aggregate function
+```
+
+The window needs the day's total, which is `SUM(b.amount_paise)`, so you write `SUM(` around it.
+
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -191,7 +224,8 @@ PRECEDING` (from the start), `6 PRECEDING` (the six rows before), `CURRENT ROW`,
 averages are built.
 
 **Where windows run.** Window functions run after `WHERE`, `GROUP BY` and `HAVING`, just before `ORDER BY`. So you
-cannot filter on a window's result in the same query: wrap it in a CTE (chapter 7) and filter in the main query,
+cannot filter on a window's result in the same query (`HAVING RANK() OVER (...) <= 3` answers
+`ERROR: window functions are not allowed in HAVING`): wrap it in a CTE (chapter 7) and filter in the main query,
 for example `WHERE rank <= 3` for a top three.
 :::
 

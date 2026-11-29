@@ -2,6 +2,7 @@
 
 ## 29 November: SQL from zero rewritten (easy, detailed, checked)
 
+- Chapter 8 (window functions): all queries re-run and matching; steps in words for both tasks with their real numbers; the single-SUM running total and a window in HAVING tried and their errors quoted.
 - Chapter 7 (subqueries and CTEs): all queries re-run and matching; the real error texts quoted; the almost_full slips measured: no confirmed filter gives 324, while WHERE instead of ON and COUNT(*) instead of COUNT(b.id) both give 131 by luck, and the lesson now says so and why; the empty-bus puzzle answered (156 of 480).
 - Chapter 6 (totals): all queries re-run and matching (the trace's bus seats too); the GROUP BY error quoted in full; the busiest route checked for a tie (910 against 820); steps in words and slips for both tasks.
 - Chapter 5 (joins): all queries re-run and matching; the ambiguous-column error quoted in full; the fare total measured before and after the join (40,155,000 against 953,617,000 paise); steps in words and slips for both tasks; the check's = NULL hint now fires even when the answer has no rows.
