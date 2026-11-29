@@ -40,12 +40,18 @@ help: to force the closure to take ownership of `limit_kw` (and any other refere
   |              ++++
 ```
 
-(Shortened with "...".) `move` makes the closure own its own copy of what it uses, so it can live anywhere.
+(Shortened with "...", re-run tonight from a four-line file we wrote for the lesson.) `move` makes the closure own its
+own copy of what it uses, so it can live anywhere.
 `-> impl Fn(&Reading) -> bool` says "this function returns some closure that takes a reading and gives a bool".
 :::
 
 :::step{type=task task=below title="Your turn: a rule that remembers its limit" file="20-closures/src/lib.rs" line="17-22"}
 Finish `below(limit_kw)`: return `move |r: &Reading| r.wind_ms >= 6.0 && r.power_kw < limit_kw`.
+
+The starter's line, `move |_r: &Reading| todo!()`, is already a closure of the right shape, so the file compiles;
+replace it with the real one (the `_` in `_r` only told the compiler the unused parameter was on purpose). The check
+makes two rules, `below(200.0)` and `below(100.0)`, and makes sure each keeps its own limit; it also tries 5 m/s,
+which is below the 6 m/s "strong enough" line.
 
 Press **Check**.
 :::
@@ -107,6 +113,11 @@ cd /workspace/20-closures && cargo run --bin ch20-closures
 ```
 
 Press **Check**.
+
+Your steps, in words: an empty `Vec`; an outer loop over the readings and an inner loop over the rules,
+`for (name, rule) in rules`, which takes each pair apart; `if rule(r)`, push the formatted line; return the vector.
+The order matters: the check wants all of one reading's alerts before the next reading's (readings outside, rules
+inside).
 :::
 
 :::step{type=try title="Four alerts, and one that is wrong"}
