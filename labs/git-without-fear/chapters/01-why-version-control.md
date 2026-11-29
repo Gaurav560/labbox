@@ -153,7 +153,16 @@ will look inside it in chapter 12.)
 
 :::step{type=task task=first_repo title="Your turn: make Trails a repository"}
 In `/workspace/01-why-version-control/trails`, turn the folder into a Git repository. Then run `git status` and read
-what it says now. Press **Check**.
+what it says now.
+
+Step by step: `cd /workspace/01-why-version-control/trails`, then `git init`, then `ls -a` (look for `.git`) and
+`git status`, which now says `On branch main` and `No commits yet`, and lists the two files as untracked.
+
+The usual slip: **`git init` one folder too high**, in `01-why-version-control`. Inside `trails`, `git status` then
+looks right (Git finds the repository in the folder above), but `trails` is not a repository of its own, and Check
+says so and tells you how to remove the extra `.git`.
+
+Press **Check**.
 :::
 
 :::step{type=example title="Worked example: the first commit, step by step"}
@@ -193,7 +202,7 @@ Step two, `git commit`, saves everything staged as one commit. `-m` gives the me
 
 ```text
 $ git commit -m 'Add the README and the first two trails'
-[main (root-commit) 0f2529f] Add the README and the first two trails
+[main (root-commit) d9b8277] Add the README and the first two trails
  2 files changed, 14 insertions(+)
  create mode 100644 README.md
  create mode 100644 trails.md
@@ -202,7 +211,8 @@ $ git commit -m 'Add the README and the first two trails'
 Read that answer:
 
 1. `main` is the branch you are on (chapter 4); `root-commit` means the very first one.
-2. `0f2529f` is the start of the commit's **hash**, its unique name (yours will be different).
+2. `d9b8277` is the start of the commit's **hash**, its unique name. Yours will be different: the hash is computed
+   from everything in the commit, including your name and the exact second you made it.
 3. Two files, 14 lines added.
 
 Why two steps? Because you often change several files but want to save them as separate, meaningful commits.
@@ -230,7 +240,22 @@ Then look at your history:
 git log
 ```
 
-You will see your commit with its full hash, the author (you are set up as `Learner`), the date and the message.
+You will see your commit with its full hash, the author (you are set up as `Learner`), the date and the message:
+
+```text
+commit d9b8277e558d77d8719d80a831961816dde80b53
+Author: Learner <learner@trails.example>
+Date:   Sun Nov 29 08:21:47 2026 +0000
+
+    Add the README and the first two trails
+```
+
+Step by step: `git add README.md trails.md` (or `git add .`, "everything here"), `git status` to see both under
+"Changes to be committed", then `git commit -m '...'` with your message, then `git log`.
+
+The usual slip: **adding only one file.** Check says `The last commit does not have README.md`. Add the other file
+and commit again: a second commit is fine, Check looks at the latest one.
+
 Press **Check**.
 :::
 

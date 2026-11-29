@@ -66,6 +66,10 @@ def repo_ok(task, repo, chapter):
 
 def first_repo():
     if not (WS / "01-why-version-control/trails/.git").is_dir():
+        if (WS / "01-why-version-control/.git").is_dir() or (WS / ".git").is_dir():
+            return report("first_repo", False, "The repository was made one folder too high, so git status inside trails looks "
+                          "right but trails is not a repository of its own. Remove the extra one (rm -rf "
+                          "/workspace/01-why-version-control/.git), then run git init inside trails.")
         return report("first_repo", False, "01-why-version-control/trails is not a git repository yet. Go into the folder and run git init.")
     report("first_repo", True, "trails is a git repository: it can now remember every version.")
 
