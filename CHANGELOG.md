@@ -2,6 +2,7 @@
 
 ## 29 November: Rust from zero rewritten (easy, detailed, checked)
 
+- Chapter 6: 'C's malloc and free (1972)' made exact (C is from 1972; malloc and free were in its library by the late 1970s); the program's output and E0382 re-run (exact); the starter's own error quoted so learners read it in their file first; the mut parameter tried without (E0596, with its help).
 - Chapter 5: the program's output re-run (identical); the 18 generating hours checked against Monday's 24 numbers (4 calm, 2 storm); steps in words for both tasks, with the check's cases; [f64; 24] and += explained at the task; slips tried against the check (<= 3.0 makes 3 m/s too calm; a semicolon after a branch is a mismatched-types error).
 - Chapter 4: the program's output and the semicolon error E0308 re-run on Rust 1.100 (the quoted lines now match the real copy, 2 and 3); the tip-speed formula derived step by step with the check's cases; max_energy_mwh read before the task that calls it; 'tail' explained; history checked (FORTRAN 1957, FORTRAN II 1958).
 - Chapter 3: a gap in the check closed. All three energy cases divided evenly by 60, so converting after a whole-number division, (power_kw * minutes / 60) as f64, passed; the check now also tries 40 kW for 20 minutes (13.33) and says when the fraction was lost. Also: the program's output and the overflow demo re-run (a debug panic, 4 in release), the demo marked as written for the lesson; kW times minutes over 60 explained; why 60.0 and how as binds; steps in words.
