@@ -340,6 +340,45 @@ chapter("routers", "07-routers", {
   },
 });
 
+// ---------- chapter 8: validation ----------
+const paths = (res) => (Array.isArray(res.body?.details) ? res.body.details.map((d) => d.path).sort().join(",") : "no details list");
+
+PASS.validate_hive = "Every field checked by one schema: types, sizes, allowed values and defaults, and a 400 that lists every problem at once.";
+PASS.validate_query = "Query texts checked and turned into the right types before use: a wrong status is a clear 400, not a silent empty list.";
+chapter("validation", "08-validation", {
+  async validate_hive(f) {
+    const app = loadApp(f);
+    const bad = await call(app, "POST", "/hives", { name: " M ", apiaryId: "1", frames: 12 });
+    expectStatus(bad, 400, "POST /hives with a one-letter name, apiaryId as text and 12 frames");
+    if (bad.body?.error !== "invalid hive") fail('A failed check should answer {"error":"invalid hive","details":[...]}.', "invalid hive", bad.text);
+    if (paths(bad) !== "apiaryId,frames,name") {
+      fail("details should list every problem, one entry per field, with its path: name (too short once trimmed), apiaryId (text, not a number), frames (above 10).", "apiaryId,frames,name", paths(bad));
+    }
+    const species = await call(app, "POST", "/hives", { name: "MR-04", apiaryId: 1, species: "Apis dorsata" });
+    expectStatus(species, 400, 'POST /hives with species "Apis dorsata" (a wild bee nobody keeps in a box)');
+    const good = await call(app, "POST", "/hives", { name: "  MR-04  ", apiaryId: 1, queen: "yes" });
+    expectStatus(good, 201, "POST /hives with a good body");
+    if (good.body?.name !== "MR-04") fail("The schema should trim the name: use the parsed data, not req.body.", "MR-04", good.body?.name);
+    if (good.body?.species !== "Apis cerana" || good.body?.frames !== 0) fail("The defaults (species Apis cerana, frames 0) should come from the schema.", "Apis cerana, 0", `${good.body?.species}, ${good.body?.frames}`);
+    if ("queen" in (good.body || {})) fail("An unknown field (queen) should not be stored: build the hive from the parsed data only.", "no queen field", good.text);
+    const noApiary = await call(app, "POST", "/hives", { name: "MR-05", apiaryId: 9 });
+    expectStatus(noApiary, 400, "POST /hives for apiary 9, which does not exist");
+  },
+  async validate_query(f) {
+    const app = loadApp(f);
+    const wrong = await call(app, "GET", "/hives?status=Weak");
+    expectStatus(wrong, 400, "GET /hives?status=Weak (with a capital W)");
+    if (wrong.body?.error !== "invalid query" || paths(wrong) !== "status") fail('It should answer {"error":"invalid query","details":[{"path":"status",...}]}.', "invalid query, path status", wrong.text);
+    const nan = await call(app, "GET", "/hives?apiaryId=abc");
+    expectStatus(nan, 400, "GET /hives?apiaryId=abc");
+    const good = await call(app, "GET", "/hives?apiaryId=3&status=strong");
+    expectStatus(good, 200, "GET /hives?apiaryId=3&status=strong");
+    if (names(good) !== "TL-01") fail("Filtering should still work with the parsed values.", "TL-01", names(good));
+    const all = await call(app, "GET", "/hives");
+    if (names(all) !== "MR-01,MR-02,MR-03,BO-01,BO-02,TL-01,TL-02") fail("GET /hives with no query should still give every hive.", "all seven", names(all));
+  },
+});
+
 // ---------- run ----------
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);
