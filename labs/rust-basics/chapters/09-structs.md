@@ -59,6 +59,12 @@ wind_ms: parts[2].trim().parse().unwrap(), power_kw: parts[3].trim().parse().unw
 `.to_string()` turns a borrowed `&str` part into an owned `String`, because the Reading must own its text (the line may
 be gone long before the reading is). `parse()` knows to make an `f64` because that is the field's type.
 
+`parts` is a `Vec<&str>`: `split(',')` cuts the line at each comma (chapter 8) and `collect()` gathers the pieces into
+a vector, so `parts[0]` is `"T07"` and `parts[2]` is `"12.4"`.
+
+The usual slip, tried against the check: leaving out `.trim()`. The check's second line has spaces around its numbers,
+`" 25.6 "`, and `parse()` cannot read a space: the code panicked with `ParseFloatError { kind: Invalid }`.
+
 Press **Check**.
 :::
 
@@ -102,8 +108,9 @@ full power (2,500 kW) from 12 m/s, and in between it grows with the **cube** of 
 | 7.5 m/s | 2,500 × (4.5 / 9)³ = 312.5 kW |
 | 12 m/s and up | 2,500 kW |
 
-The cube is real physics: the energy in moving air grows with the cube of its speed, so twice the wind carries eight
-times the power. `.powi(3)` raises a number to the power 3.
+The cube is real physics: the power the wind carries through the blades (the energy it brings each second) grows with
+the cube of its speed, so twice the wind carries eight times the power. Real turbines catch only part of that (no
+turbine can catch more than about 59%, a limit worked out by Albert Betz in 1919), but the shape of the curve holds. `.powi(3)` raises a number to the power 3.
 :::
 
 :::step{type=task task=underperforming title="Your turn: is this turbine underperforming?" file="09-structs/src/lib.rs" line="36-41"}
@@ -136,7 +143,12 @@ T31 at 25.6 m/s:      0 kW of      0 expected
 
 T12 and T19 feel the same wind, 7.5 m/s. T19 makes 305 kW, close to its curve. T12 makes **140**, less than half of
 what it should: Windwatch flags it. T07 at 2,100 of 2,500 is fine (84%, above the 80% line). T31 makes nothing, but
-nothing is expected in a storm, which is why the method checks `expected > 0.0` first.
+nothing is expected in a storm, and 0 kW is not less than 80% of 0, so it is not flagged.
+
+Is `expected > 0.0` then needed at all? We tried the method without it, and the check still passed: with nothing
+expected, nothing can be "less than 80%" of it, unless the meter reports a negative number. Idle turbines can do just
+that, because their own electronics draw a little power from the grid. The test says clearly "only judge a turbine
+when it should be making power", and protects against that case.
 :::
 
 :::step{type=predict title="Guess first"}
