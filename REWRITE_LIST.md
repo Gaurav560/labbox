@@ -19,7 +19,7 @@ Status: **10 of 23 labs done** (221 of 339 chapters; FastAPI grew from 1 chapter
 | 7 | python-basics | Python from zero | 19 | done (19 of 19) | 28 Nov |
 | 8 | java-basics | Java from zero | 18 | done (18 of 18) | 28 Nov |
 | 9 | javascript-basics | JavaScript from zero | 18 | done (18 of 18) | 28 Nov |
-| 10 | go-basics | Go from zero | 18 | in progress (3 of 18) | 29 Nov |
+| 10 | go-basics | Go from zero | 18 | in progress (4 of 18) | 29 Nov |
 | 11 | rust-basics | Rust from zero | 28 | not started | |
 | 12 | redis-in-practice | Redis in practice | 17 | not started | |
 | 13 | linux-on-call | Linux on call | 15 | not started | |
@@ -41,6 +41,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 29 Nov: Go ch 4 done: year length corrected (365.2422, not 365.2425; the Gregorian average is 365.2425); comparison and truth tables; shipping(3) traced; short-circuit taught; slips tried (else on a new line, if kg = 3, missing return, bottom-up grades, the 400 rule).
 - 29 Nov: Go ch 3 done: the constant 0.1 + 0.2 explained exactly (rounded once to the nearest float64); if taught before the task that needs it; verbs table; divide by zero tried three ways; slips tried (%d gives ₹0.5, float64(s/t) gives 0).
 - 29 Nov: Go ch 2 done: 'most languages give one answer' corrected (others pack a bundle); run.go and the library package explained; task steps open their TODOs; -7/2 tried; slips tried (missing return, (h+m)*60 gives 1020).
 - 29 Nov: Go ch 1 done: build story made exact (Pike's 45-minute build); every line of the programs read; timings and binary size measured (0.03 s cached, 2.3 MB static); go:build ignore explained with the real error; slips tried. No new notes image (owner: no AI images tonight).
