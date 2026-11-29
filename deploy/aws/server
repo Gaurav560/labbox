@@ -46,7 +46,9 @@ case "${1:-status}" in
     ;;
   allow-me)
     sg="$(aws ec2 describe-security-groups --filters Name=group-name,Values="$SG_NAME" --query 'SecurityGroups[0].GroupId' --output text)"
-    old="$(aws ec2 describe-security-groups --group-ids "$sg" --query 'SecurityGroups[0].IpPermissions' --output json)"
+    # Only the SSH rule is replaced: ports 80 and 443 (the website) stay open (30 November: an earlier version removed
+    # every rule, and the site went dark until they were added back).
+    old="$(aws ec2 describe-security-groups --group-ids "$sg" --query 'SecurityGroups[0].IpPermissions[?FromPort==`22`]' --output json)"
     [ "$old" = "[]" ] || aws ec2 revoke-security-group-ingress --group-id "$sg" --ip-permissions "$old" >/dev/null
     me="$(curl -fsS https://checkip.amazonaws.com)"
     aws ec2 authorize-security-group-ingress --group-id "$sg" --protocol tcp --port 22 --cidr "$me/32" >/dev/null
