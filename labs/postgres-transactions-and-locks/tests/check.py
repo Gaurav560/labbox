@@ -1073,6 +1073,42 @@ PASS["restore_check"] = "Last night's backup was tested, found to have no rechar
 chapter("backups", dump_restore=dump_restore, restore_check=restore_check)
 
 
+# ---------- chapter 17: point-in-time recovery ----------
+
+def archive_on():
+    base = W / "17-pitr" / "base"
+    if not (base / "backup_manifest").is_file() or not (base / "PG_VERSION").is_file():
+        fail("There is no base backup in 17-pitr/base yet (pg_basebackup -D base ...).", "base/backup_manifest", "missing")
+    streaming = rows("""SELECT application_name, state FROM pg_stat_replication WHERE application_name = 'pg_receivewal'""")
+    slots = rows("SELECT slot_name, active FROM pg_replication_slots WHERE slot_type = 'physical'")
+    if not slots:
+        fail("No replication slot yet: create one with pg_receivewal --create-slot, so the server keeps WAL until "
+             "your archive has it.", "a physical slot named pitr", "none")
+    if not streaming:
+        fail("pg_receivewal is not streaming: start it in the background (setsid nohup pg_receivewal -D wal "
+             "--slot=pitr ... &) and check receivewal.log.", "pg_receivewal streaming", "no WAL receiver")
+
+
+def recover_point():
+    log = dict(rows("SELECT action, wallets_total FROM support_log"))
+    if "bulk fix done" not in log:
+        fail("The accident has not happened yet: once your archive and base backup run, run night.sql.")
+    want = log["before bulk fix"]
+    count, total = rows("SELECT count(*), coalesce(sum(balance_paise), 0) FROM wallets")[0]
+    if count == 0:
+        fail("gridpay's wallets are still empty. Recover a copy to just before the DELETE on port 5433, then copy the "
+             "wallets back (pg_dump --data-only --table=wallets ... | psql gridpay).", 50000, 0)
+    if count != 50000 or total != want:
+        fail("gridpay's wallets are back, but not as they were just before the DELETE (the support log recorded the "
+             "total). Recover to a moment after 'before bulk fix' and before 'bulk fix done'.",
+             f"50000 wallets, {want} paise", f"{count} wallets, {total} paise")
+
+
+PASS["archive_on"] = "A base backup and a continuous WAL archive: every change from now on can be replayed."
+PASS["recover_point"] = "Recovered to the second before the DELETE, and every wallet is back, to the paisa."
+chapter("pitr", archive_on=archive_on, recover_point=recover_point)
+
+
 # ---------- run ----------
 
 def main():
