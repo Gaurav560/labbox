@@ -7,6 +7,10 @@ fn labbox_checks() {
     task("build_chain", || {
         let got = chain(&["engineer", "manager", "hotline"]);
         let want = Escalation::CallThen("engineer".into(), Box::new(Escalation::CallThen("manager".into(), Box::new(Escalation::Call("hotline".into())))));
+        if got.is_none() {
+            return Err(fail("chain of three contacts gave None. Is the [first, rest @ ..] arm above the [last] arm? It also \
+                matches one contact (with an empty rest), and chain of an empty rest gives None. Put [last] first."));
+        }
         if got.as_ref() != Some(&want) {
             return Err(differs("Each step owns the rest of the chain in a Box.", Some(&want), got.as_ref()));
         }

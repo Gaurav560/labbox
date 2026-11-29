@@ -29,9 +29,21 @@ another, which holds another, with no end:
 
 ```text
 error[E0072]: recursive type `Escalation` has infinite size
+  --> 24-smart-pointers/src/lib.rs:8:1
+   |
+ 8 | pub enum Escalation {
+   | ^^^^^^^^^^^^^^^^^^^
+ 9 |     Call(String),
+10 |     CallThen(String, Escalation),
+   |                      ---------- recursive without indirection
+   |
+help: insert some indirection (e.g., a `Box`, `Rc`, or `&`) to break the cycle
 ```
 
-`Box<T>` puts a `T` on the heap and holds only a pointer to it, which is always the same size (8 bytes). So:
+The **heap** (chapter 6) is the memory a program asks for while it runs. `Box<T>` puts a `T` there and holds only the
+address, a **pointer**, which always has the same size whatever it points to: 8 bytes on a 64-bit machine like this
+lab's. We measured with `std::mem::size_of`: a `Box<Escalation>` is 8 bytes and a whole `Escalation` is 32 (24 for the
+`String`, 8 for the box), however long the chain. So:
 
 ```rust
 pub enum Escalation {
@@ -52,6 +64,22 @@ Finish `chain(contacts)` with a `match` on the slice:
 - `[first, rest @ ..]` gives `Some(Escalation::CallThen(first.to_string(), Box::new(chain(rest)?)))`.
 
 The last arm builds the rest of the chain the same way, and puts it in a box.
+
+Step by step:
+
+1. In `24-smart-pointers/src/lib.rs`, delete the TODO and the two placeholder lines in `chain`.
+2. Write `match contacts {` with the three arms in this order: `[]`, then `[last]`, then `[first, rest @ ..]`.
+   `rest @ ..` means "everything after the first, as a slice, named `rest`".
+3. In the last arm, `chain(rest)` returns an `Option`. The `?` takes the `Escalation` out of it. It can never meet a
+   `None` there: one contact was handled by the arm above, so `rest` always has at least one.
+
+The usual slips:
+
+- **`[first, rest @ ..]` above `[last]`.** The longer pattern also matches a single contact (with an empty `rest`),
+  so `[last]` is never reached (the compiler warns `unreachable pattern`), `chain(&[])` gives `None`, and the `?`
+  passes that `None` all the way up: three contacts give `None`. Check says so and asks you to swap the arms.
+- **Forgetting the `?`:** `expected 'Escalation', found 'Option<Escalation>'`, and the compiler's help suggests the
+  `?` itself.
 
 Press **Check**.
 :::
@@ -86,10 +114,11 @@ programmer's job. Get it wrong and the memory is freed twice, or never.
 :::
 
 **Reference counting** goes back to George Collins (**1960**): keep a count of the pointers to each object, and free
-it when the count reaches zero. Python, Swift and Objective-C use it for every object. C++ put it in a library type,
+it when the count reaches zero. CPython (the usual Python) counts the references to every object, with an extra
+collector for the cycles counting cannot free; Swift and Objective-C count too, with the compiler adding the counting
+code for you. C++ put it in a library type,
 `shared_ptr` (Boost around **2000**, the C++ standard in **2011**), next to `unique_ptr`, the equivalent of `Box`.
-Early Rust had a garbage-collected pointer built into the language, written `@T`; it was removed before Rust 1.0
-(**2014**), and `Rc` and `RefCell` in the standard library took its place. You pay for counting only where you choose
+Early Rust had a garbage-collected pointer built into the language, written `@T`; it was removed in **2014**, a year before Rust 1.0, and `Rc` and `RefCell` in the standard library took its place. You pay for counting only where you choose
 `Rc`; everything else has one owner and no counter at all.
 
 :::solved
@@ -107,6 +136,13 @@ each visible in the type.
 :::step{type=task task=shared_crew title="Your turn: report a fault to the shared crew" file="24-smart-pointers/src/lib.rs" line="49-57"}
 Finish `report_fault(fault)`: borrow the crew mutably for one line and push the job:
 `self.crew.borrow_mut().jobs.push(format!("{}: {}", self.id, fault));`
+
+Read it from left to right: `self.crew` is the `Rc<RefCell<Crew>>`; `.borrow_mut()` (reached through the `Rc`) asks
+the `RefCell` for a mutable borrow of the `Crew`; `.jobs.push(...)` adds the job; at the `;` the borrow ends and the
+`RefCell` counts it as returned.
+
+The usual slip: **`self.crew.jobs.push(...)`** without `borrow_mut()`. The compiler answers
+`no field 'jobs' on type 'Rc<RefCell<Crew>>'`: the crew is inside two wrappers, and you must ask for it.
 
 ```bash run
 cd /workspace/24-smart-pointers && cargo run -q
@@ -132,19 +168,25 @@ T12 and T19. Each turbine added a job through its own `Rc`, and both jobs are in
 Now the rule broken on purpose. A small program keeps a shared `borrow()` alive while asking for a mutable one:
 
 ```rust
-let jobs = RefCell::new(vec!["T12: blade inspection".to_string()]);
-let reading = jobs.borrow();                                 // a shared borrow, still in use below
-jobs.borrow_mut().push("T19: yaw motor noise".to_string());  // line 6
-println!("{reading:?}");
+use std::cell::RefCell;
+
+fn main() {
+    let jobs = RefCell::new(vec!["T12: blade inspection".to_string()]);
+    let reading = jobs.borrow();                                // a shared borrow, still in use below
+    jobs.borrow_mut().push("T19: yaw motor noise".to_string()); // line 6
+    println!("{reading:?}");
+}
 ```
 
 ```text
-thread 'main' (366) panicked at 24-smart-pointers/src/bin/double_borrow.rs:6:10:
+thread 'main' (110) panicked at 24-smart-pointers/src/bin/double_borrow.rs:6:10:
 RefCell already borrowed
 ```
 
 The same rule as chapter 7, "shared or mutable, not both", checked a moment later: while running, with the exact
-line. Keep borrows short, as your task does: its `borrow_mut()` lasts one statement, so it is over before anyone else asks.
+line. (To try it yourself, save it as `src/bin/double_borrow.rs` and run `cargo run -q --bin double_borrow`. Delete it
+afterwards: with two programs in the crate, a plain `cargo run` stops with `could not determine which binary to run`.)
+Keep borrows short, as your task does: its `borrow_mut()` lasts one statement, so it is over before anyone else asks.
 :::
 
 :::step{type=predict title="Guess first"}
