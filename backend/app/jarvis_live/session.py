@@ -146,14 +146,14 @@ HINGLISH = {"hai", "hain", "nahi", "nahin", "kya", "kyun", "kyon", "kaise", "muj
             "karna", "samjhao", "samajh", "aaya", "thoda", "mein", "acha", "achha", "haan", "bhai", "batao", "kaha", "kar",
             "raha", "rahi", "ho", "gaya", "chahiye", "abhi", "phir", "wala", "kuch", "bahut", "yeh", "woh", "isko", "usko"}
 
-SHORT_REPLY = """This reply: short. One or two sentences, about 15 to 35 words: the point first, complete on its own,
+SHORT_REPLY = """This reply: short, warm, never curt. One or two sentences, about 15 to 35 words: meet what they said, then the point, complete on its own,
 then at most one short question. Nothing more: no second suggestion, no "if you'd like"."""
 LONG_REPLY = """This reply: they asked for an explanation. Give the short version clearly in plain spoken sentences, about
 60 words at most, each sentence doing work. Then stop: they will ask if they want more."""
 # The length rule for a reply asked for before their words are known (JARVIS_LISTEN "openai"): the model hears them
 # and judges (owner's rig, 30 November: without it, "keep it short" still got five sentences).
-AUTO_REPLY = """This reply: talk like a person, not a lecturer. Usually one or two short sentences, under 30 words, the
-point first. If they asked you to explain something, give the short version, about 60 words at most, then stop: they
+AUTO_REPLY = """This reply: talk like a person, not a lecturer, warm and caring, never curt. Usually one or two short
+sentences, under 30 words: first meet how they are or what they said, then the point. If they asked you to explain something, give the short version, about 60 words at most, then stop: they
 will ask if they want more. No lists, no steps, no recap, no add-on offers; a question only if a person would ask one."""
 # What makes a reply long: they asked for an explanation (English or Hinglish).
 DETAIL = re.compile(r"\b(explain|explanation|why|how (do|does|did|can|could|would|should|is|are|to)|step by step|in detail|"
