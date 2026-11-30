@@ -396,6 +396,10 @@ function Live() {
       case "ended":
         closing.current = true;
         break;
+      case "panel": // they asked him to minimise his panel (or open it): the conversation goes on either way
+        setOpen(Boolean(ev.open));
+        if (ev.open) setBubble("");
+        break;
       case "navigate": { // Jarvis opens a lab, chapter or step they asked for
         try {
           openPlaceRef.current({ lab: String(ev.lab ?? ""), chapter: ev.chapter ? String(ev.chapter) : null, step: typeof ev.step === "number" ? ev.step : null,
