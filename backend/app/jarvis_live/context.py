@@ -5,6 +5,7 @@ what the specification asks for: the time and greeting period in IST (or the lea
 address, the last completed chapter, the last activity, and long-term memory items. Only facts from the database go
 in: nothing is guessed, and an empty field is simply left out.
 """
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -52,6 +53,25 @@ class ContextPackage:
 
 def _first_name(name: str) -> str:
     return name.strip().split()[0] if name.strip() else name
+
+
+# First names that are also everyday words: matched, they would turn "I will check" into nonsense.
+COMMON_WORDS = {"will", "may", "mark", "bill", "grace", "hope", "joy", "faith", "rich", "sunny", "rose", "summer", "june",
+                "april", "august", "dawn", "ray", "art", "can", "sky", "jay", "gay", "chance", "earnest", "frank", "guy"}
+
+
+def name_forms(name: str) -> list[str]:
+    """Their full name and first name, longest first (a first name of one or two letters, or one that is also an
+    everyday word, is too risky to match)."""
+    forms = [name.strip(), _first_name(name)] if name.strip() else []
+    return sorted({f for f in forms if len(f) >= 3 and f.lower() not in COMMON_WORDS}, key=len, reverse=True)
+
+
+def _unnamed(text: str, name: str) -> str:
+    """A memory with their name replaced: "Gaurav likes short answers" -> "The learner likes short answers"."""
+    for f in name_forms(name):
+        text = re.sub(rf"\b{re.escape(f)}\b", "the learner", text, flags=re.I)
+    return text[:1].upper() + text[1:]
 
 
 def _last_completed(session: Session, user_id: int) -> str | None:
@@ -119,7 +139,11 @@ def build(session: Session, user: User, *, lab_id: str | None = None, chapter_id
         # "it starts with sir at every turn ... after 5 or 6 turns it becomes awkward": the greeting, then now and then.
         first = (f"They asked to be addressed as \"{address}\": use it in your greeting, and after that only now and then "
                  f"(about one reply in four), the way a person would, usually at the end of a sentence. Never open a reply "
-                 f"with it, and never use it in two replies in a row.")
+                 f"with it, and never use it in two replies in a row. Never call them by their name, in any form, alone or "
+                 f"with \"{address}\": only \"{address}\".")
+        # Owner, 30 November: "it keeps me calling by name ... call me sir only. no Gaurav Sir, no Gaurav". So the name
+        # leaves everything he reads: the old context's name line and memories that mention it.
+        memories = [_unnamed(m, name) for m in memories or []]
     else:
         first = f"Address them as: {who}." if who else "You do not know their name: use no name."
     lines = [first,
@@ -148,5 +172,6 @@ def build(session: Session, user: User, *, lab_id: str | None = None, chapter_id
     older = jarvis.learner_context(session, user, lab_id, chapter_id, step, now=now).splitlines()
     # The IST line above replaces the old time line; the old first line shows the username, which is never a name.
     lines.append(f"Their plan: {'Pro' if jarvis.is_pro(user) else 'Free'}.")
-    lines += [line for line in older if not line.startswith(("Their local time:", "Learner:"))]
+    lines += [line for line in older if not line.startswith(("Their local time:", "Learner:"))
+              and not (address and line.startswith("Learner's name:"))]
     return ContextPackage(name=name, address=who, local_time=local, period=period, text="\n".join(lines))
