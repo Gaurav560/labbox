@@ -6,9 +6,13 @@ import { isBoard, isThemed, labMeta, PosterFill, type HeroFill } from "./heroFil
 /* Topic first, picture kept (owner, 1 December: "these images take more focus than the topic itself", then, of a solid
  * panel and a tinted print: "both take the beauty of the image"): ?tone=cinema keeps the print in full colour and calms
  * only the corner behind the words (a frosted fade), where the topic sits large: kicker, name, promise, logo, button. */
-type Tone = "" | "cinema";
+// Five last variants (owner: "last time show me 5 variants"), the print always whole: cartouche (a vertical title label,
+// as on the prints themselves), label (a museum wall label on the print), mat (the print framed in a cream mat, the
+// words below it), band (the print above, a solid band of words below), glass (a small frosted card on the print).
+type Tone = "" | "cinema" | "cartouche" | "label" | "mat" | "band" | "glass";
+const TONES: Tone[] = ["cinema", "cartouche", "label", "mat", "band", "glass"];
 const TONE: Tone = (() => {
-  try { return new URLSearchParams(window.location.search).get("tone") === "cinema" ? "cinema" : ""; } catch { return ""; }
+  try { const t = new URLSearchParams(window.location.search).get("tone") as Tone; return TONES.includes(t) ? t : ""; } catch { return ""; }
 })();
 
 /*
@@ -38,7 +42,8 @@ function Panel({ c, k, open, onOpen, fill }: { c: HeroCourse; k: number; open: b
         ? <img src={art(c)} alt="" draggable={false} loading={k < 3 ? "eager" : "lazy"} />
         : <PosterFill fill={fill} c={c} open={open} k={k} />}
       <span className="uh-poster-shade" />
-      {open && TONE && <span className="uh-frost" />}
+      {open && TONE === "cinema" && <span className="uh-frost" />}
+      {open && TONE === "cartouche" && <span className="uh-cartouche"><b>{c.short}</b></span>}
       {open && TONE ? (
         <span className="uh-poster-body is-topic">
           <span className="uh-topic">

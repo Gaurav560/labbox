@@ -45,6 +45,10 @@
   tinted print: "both take the beauty of the image"): `?tone=cinema` keeps each print in full colour and calms only the
   lower left behind the words (a frosted, darkened fade), where the topic sits large: size, name, promise, logo, "Start
   the lab". The strip under the screen is hidden there (the poster says it).
+- Five last variants, the print always whole (owner: "last time show me 5 variants"): `?tone=cartouche` (a vertical paper
+  title slip in the top right, like those on the prints, and a small paper note), `label` (a museum wall label on the
+  print), `mat` (the print framed in a cream mat, the words printed below it), `band` (the print above, a solid ink band
+  of words below) and `glass` (a small frosted card floating on the print).
 - "Only for serious upskillers and learners": no box, plain sentence case instead of boxed capitals (owner: "remove this
   box, write casually, plain").
 - "Learn to ride it.": indigo blue in light, red in dark, in both heroes (owner: "red for dark theme, blue for light").

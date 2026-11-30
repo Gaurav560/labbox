@@ -2116,3 +2116,55 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .uh-poster.tone-cinema .uh-topic-line { text-shadow: 0 1px 12px #000c; }
 .uh-screen-frame.has-topic .uh-screen-caption { display: none; }
 .uh-screen-frame.has-topic { padding-bottom: 22px; }
+/* Five last variants, the print always whole (owner, 1 December). Shared: no darkening of the print. */
+.uh-poster.is-open:is(.tone-cartouche, .tone-label, .tone-mat, .tone-band, .tone-glass) img { filter: none !important; }
+.uh-poster.is-open:is(.tone-cartouche, .tone-label, .tone-mat, .tone-band, .tone-glass) .uh-poster-shade { background: none; }
+/* 1. cartouche: a tall paper title label in the top right, like the title slips on the prints; a small paper note below */
+.uh-cartouche { position: absolute; top: 18px; right: 18px; padding: 14px 9px; background: #f4ead6; border: 1px solid #1d18124d;
+  box-shadow: 0 0 0 3px #f4ead6, 0 0 0 4px #1d181240, 0 10px 24px -10px #000a; writing-mode: vertical-rl; max-height: 78%; }
+.uh-cartouche b { font: 700 clamp(18px, 4.2cqw, 26px)/1.15 var(--font-serif); color: #1b1712; letter-spacing: .04em; }
+.uh-poster.tone-cartouche .uh-poster-body.is-topic { left: 16px; bottom: 16px; right: auto; padding: 12px 14px; background: #f4ead6f2; border-radius: 4px;
+  box-shadow: 0 10px 24px -12px #000a; }
+.uh-poster.tone-cartouche .uh-topic strong { display: none; }
+.uh-poster.tone-cartouche .uh-topic { gap: 6px; max-width: 22em; }
+/* 2. label: a museum wall label, paper, on the lower left */
+.uh-poster.tone-label .uh-poster-body.is-topic { left: 18px; bottom: 18px; right: auto; padding: 16px 18px; background: #f7f1e6; border-radius: 3px;
+  box-shadow: 0 14px 30px -14px #000c; max-width: min(62%, 380px); }
+/* 3. mat: the print in a cream mat, the words printed on the mat below it */
+.uh-poster.tone-mat.is-open { background: #efe6d4; }
+.uh-poster.tone-mat.is-open img { inset: 14px 14px 112px 14px; width: calc(100% - 28px); height: calc(100% - 126px); border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #0002, 0 1px 0 #fff8; }
+.uh-poster.tone-mat .uh-poster-body.is-topic { padding: 0 22px 16px; height: 112px; align-items: center; }
+.uh-poster.tone-mat .uh-topic { grid-template-columns: 1fr auto; column-gap: 18px; max-width: none; width: 100%; align-items: center; }
+.uh-poster.tone-mat .uh-topic-kicker { grid-column: 1; } .uh-poster.tone-mat .uh-topic strong { grid-column: 1; font-size: clamp(22px, 5.4cqw, 32px); }
+.uh-poster.tone-mat .uh-topic-line { display: none; } .uh-poster.tone-mat .uh-topic-foot { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+/* 4. band: the print above, a solid ink band of words below */
+.uh-poster.tone-band.is-open { background: #15120e; }
+.uh-poster.tone-band.is-open img { height: 58%; }
+.uh-poster.tone-band .uh-poster-body.is-topic { top: 58%; align-items: center; padding: 16px 24px; border-top: 3px solid var(--deep); }
+.uh-poster.tone-band .uh-topic { gap: 6px; }
+.uh-poster.tone-band .uh-topic strong { font-size: clamp(22px, 5.6cqw, 34px); }
+.uh-poster.tone-band .uh-topic-foot { margin-top: 2px; }
+/* 5. glass: a small frosted card floating on the print */
+.uh-poster.tone-glass .uh-poster-body.is-topic { left: 18px; bottom: 18px; right: auto; padding: 16px 18px; border-radius: 16px; max-width: min(60%, 360px);
+  background: #12100d59; border: 1px solid #ffffff38; backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 18px 40px -20px #000c; }
+/* paper variants (cartouche, label, mat): ink text */
+.uh-poster:is(.tone-cartouche, .tone-label, .tone-mat) .uh-topic strong { color: #1b1712; text-shadow: none; }
+.uh-poster:is(.tone-cartouche, .tone-label, .tone-mat) .uh-topic-line { color: #3d342a; text-shadow: none; }
+.uh-poster:is(.tone-cartouche, .tone-label, .tone-mat) .uh-topic-kicker { color: #b4432c; text-shadow: none; }
+.uh-poster:is(.tone-cartouche, .tone-label, .tone-mat) .uh-topic-cta { background: #1b1712; color: #f7f1e6; }
+.uh-poster.is-open:is(.tone-cartouche, .tone-label, .tone-mat) .uh-topic-foot .uh-topic-logo { filter: brightness(0) !important; opacity: .8 !important; }
+.uh-poster:is(.tone-label, .tone-glass) .uh-topic strong { font-size: clamp(22px, 5.4cqw, 32px); }
+.uh-poster:is(.tone-label, .tone-glass) .uh-topic-line { font-size: 14px; }
+.uh-cartouche { max-height: 52%; overflow: hidden; }
+.uh-poster.tone-cartouche .uh-poster-body.is-topic { right: auto; max-width: min(64%, 360px); }
+.uh-poster.tone-mat.is-open img { inset: 14px 14px 124px 14px; height: calc(100% - 138px); }
+.uh-poster.tone-mat .uh-poster-body.is-topic { height: 124px; padding: 0 22px 14px; }
+.uh-poster.tone-mat .uh-topic-kicker { white-space: nowrap; }
+.uh-poster.tone-mat .uh-topic strong { font-size: clamp(20px, 4.6cqw, 28px); }
+.uh-poster.tone-mat .uh-topic-logo { display: none; }
+.uh-poster.tone-label .uh-poster-body.is-topic { bottom: 16px; left: 16px; }
+.uh-poster.tone-label .uh-topic-kicker, .uh-poster.tone-glass .uh-topic-kicker { white-space: nowrap; }
+.uh-topic-cta { white-space: nowrap; }
+.uh-poster.tone-cartouche .uh-topic-kicker { white-space: nowrap; }
