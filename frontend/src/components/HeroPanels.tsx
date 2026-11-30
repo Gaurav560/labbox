@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { HERO_COURSES, type HeroCourse } from "./heroCourses";
+import { PosterFill, type HeroFill } from "./heroFills";
 
 /*
  * The home page hero's course panels (owner, 30 November, after a Netflix concept by Sandhill Studio: "this design ...
@@ -28,10 +29,12 @@ const POSTER: Record<string, string> = {
   "coding-agents": "Coding agents", "mcp-servers": "MCP servers", "ai-security": "AI security", "agent-from-scratch": "Agents from scratch",
 };
 
-function Panel({ c, k, open, onOpen }: { c: HeroCourse; k: number; open: boolean; onOpen: () => void }) {
+function Panel({ c, k, open, onOpen, fill }: { c: HeroCourse; k: number; open: boolean; onOpen: () => void; fill: HeroFill }) {
   const inner = (
     <>
-      <img src={art(c)} alt="" draggable={false} loading={k < 3 ? "eager" : "lazy"} />
+      {fill === "pictures"
+        ? <img src={art(c)} alt="" draggable={false} loading={k < 3 ? "eager" : "lazy"} />
+        : <PosterFill fill={fill} c={c} open={open} k={k} />}
       <span className="uh-poster-shade" />
       {open ? (
         <span className="uh-poster-body">
@@ -43,13 +46,13 @@ function Panel({ c, k, open, onOpen }: { c: HeroCourse; k: number; open: boolean
       )}
     </>
   );
-  const cls = `uh-poster ${open ? "is-open" : ""} ${c.live ? "" : "is-soon"}`;
+  const cls = `uh-poster ${open ? "is-open" : ""} ${c.live ? "" : "is-soon"} fill-${fill}`;
   if (open && c.live) return <Link to={`/courses/${c.id}`} className={cls} draggable={false} aria-label={`${c.title}: ${c.line}`}>{inner}</Link>;
   if (open) return <div className={cls} aria-label={`${c.title}, coming soon: ${c.line}`}>{inner}</div>;
   return <button type="button" className={cls} onClick={onOpen} aria-label={`Show ${c.title}`}>{inner}</button>;
 }
 
-export default function HeroPanels() {
+export default function HeroPanels({ fill = "pictures" }: { fill?: HeroFill }) {
   const [on, setOn] = useState(0);
   const [paused, setPaused] = useState(false);
   const still = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -68,7 +71,7 @@ export default function HeroPanels() {
         <span className="uh-screen-count">{live} live · {C.length - live} coming soon</span>
       </div>
       <div className="uh-posters">
-        {C.map((c, k) => <Panel key={c.id} c={c} k={k} open={k === on} onOpen={() => setOn(k)} />)}
+        {C.map((c, k) => <Panel key={c.id} c={c} k={k} open={k === on} onOpen={() => setOn(k)} fill={fill} />)}
       </div>
       {/* The open course's label and what it teaches, below the posters (owner, 30 November) */}
       <div key={cur.id} className="uh-screen-caption" aria-live="polite">

@@ -6,6 +6,7 @@ import Logo from "../components/Logo";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
 import HomeAiLabs from "../components/HomeAiLabs";
 import HeroPanels from "../components/HeroPanels";
+import { chosenFill } from "../components/heroFills";
 import HeroStrip from "../components/HeroStrip";
 import { useHeroVariant } from "../heroVariant";
 import { HomeFaq } from "../components/HomeSections";
@@ -86,7 +87,7 @@ export default function HomePage() {
           <section className="uh-hero is-screen" aria-labelledby="hero-title">
             {/* Owner, 30 November: only the two bold lines on the far left, written bottom to top; the rest below the posters. */}
             <h1 id="hero-title" className="uh-hero-vert"><span className="uh-line">The AI wave is here.</span> <em className="uh-line">Learn to ride it.</em></h1>
-            <HeroPanels />
+            <HeroPanels fill={chosenFill()} />
             <div className="uh-hero-rest">
               <div>
                 <p className="uh-for">Only for serious upskillers and learners</p>

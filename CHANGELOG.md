@@ -1,5 +1,13 @@
 # Changelog
 
+## 1 December: the hero's posters without pictures, three animated styles to compare (Ukiyo, not live)
+
+- Owner: "insert something cool instead of images". The poster screen (the 30% hero) can fill its posters with
+  `?fill=terminal` (each poster a terminal; the open one runs its lab's command and shows the result), `?fill=ascii`
+  (moving ASCII art in each lab's colour, the open one spells its short name) or `?fill=flow` (what the lab builds as a
+  live pipeline with pulses moving through it). No image files; still for reduced motion; fits at iPhone width.
+  Pictures stay the default until the owner picks one.
+
 ## 1 December, night: Jarvis short but warm
 
 - Owner: "less empathetic and too straight, yet using two to three lines". Short is never curt now: every reply starts
