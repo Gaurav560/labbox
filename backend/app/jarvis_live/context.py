@@ -67,13 +67,6 @@ def name_forms(name: str) -> list[str]:
     return sorted({f for f in forms if len(f) >= 3 and f.lower() not in COMMON_WORDS}, key=len, reverse=True)
 
 
-def _unnamed(text: str, name: str) -> str:
-    """A memory with their name replaced: "Gaurav likes short answers" -> "The learner likes short answers"."""
-    for f in name_forms(name):
-        text = re.sub(rf"\b{re.escape(f)}\b", "the learner", text, flags=re.I)
-    return text[:1].upper() + text[1:]
-
-
 def _last_completed(session: Session, user_id: int) -> str | None:
     cp = session.exec(select(ChapterProgress).where(ChapterProgress.user_id == user_id, col(ChapterProgress.completed_at).is_not(None))
                       .order_by(col(ChapterProgress.completed_at).desc())).first()
@@ -138,12 +131,12 @@ def build(session: Session, user: User, *, lab_id: str | None = None, chapter_id
     if address:  # what they chose in his settings ("Call me"). Owner, 28 November: "call me sir", then, later that night,
         # "it starts with sir at every turn ... after 5 or 6 turns it becomes awkward": the greeting, then now and then.
         first = (f"They asked to be addressed as \"{address}\": use it in your greeting, and after that only now and then "
-                 f"(every second reply), the way a person would, usually at the end of a sentence. Never open a reply "
+                 f"(the next reply but two, then the next but one, and so on), the way a person would, usually at the end of a sentence. Never open a reply "
                  f"with it, and never use it in two replies in a row. Never call them by their name, in any form, alone or "
-                 f"with \"{address}\": only \"{address}\".")
-        # Owner, 30 November: "it keeps me calling by name ... call me sir only. no Gaurav Sir, no Gaurav". So the name
-        # leaves everything he reads: the old context's name line and memories that mention it.
-        memories = [_unnamed(m, name) for m in memories or []]
+                 f"with \"{address}\": only \"{address}\"."
+                 + (f" Their name is {name}: you know it, and say it only when they ask about it." if name else ""))
+        # Owner, 30 November: "call me sir only. no Gaurav Sir, no Gaurav"; 1 December: "it does not know my name". He
+        # knows the name as a fact; the old context's own name line ("address them as Gaurav") is left out.
     else:
         first = f"Address them as: {who}." if who else "You do not know their name: use no name."
     lines = [first,

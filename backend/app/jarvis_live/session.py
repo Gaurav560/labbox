@@ -79,7 +79,8 @@ OFFER_AFTER = 2  # failed Checks in a row on one task before he offers help, onc
 FIRST_WAIT = 0.7  # seconds a reply's first sentence waits for the next (or for a tool call that makes it narration)
 PAGE_WAIT = 2.5  # seconds the page has to answer "what is on your screen" before he does without it
 MAX_PAGE_MESSAGE = 400_000  # characters: a screen report larger than this is not read
-TITLE_GAP = 1  # replies without "Sir" before he says it again: every second reply (owner, 1 December: "every 2")
+TITLE_GAPS = (2, 1)  # replies without "Sir" between two that have it, in turn: Sir, 2 without, Sir, 1 without, Sir...
+# (owner, 1 December: "2 then 1, 2 then 1"), so replies 1, 4, 6, 9, 11 and so on
 NO_WORDS_MAX = 3.0  # a sound this short with no words in it (a breath into a phone) gets no reply
 BARGE_VOICED = 0.4  # seconds of voice (slices with a human pitch) over him that make a real interruption
 BARGE_LOOKBACK = 0.8  # OpenAI reports a sound a little after it starts: voice this far back counts
@@ -310,11 +311,15 @@ def without_title(text: str, title: str) -> str:
 
 
 def without_name(text: str, names: list[str], title: str) -> str:
-    """Their name, in any form, becomes the title: "Gaurav Sir" -> "Sir", "Thanks, Gaurav." -> "Thanks, Sir." (owner,
-    30 November: "call me sir only. no Gaurav Sir, no Gaurav"). The title's own pacing then decides whether it stays."""
+    """Their name used to address them becomes the title: "Gaurav Sir" -> "Sir", "Thanks, Gaurav." -> "Thanks, Sir.",
+    "Gaurav, look" -> "Sir, look" (owner, 30 November: "call me sir only. no Gaurav Sir, no Gaurav"); the title's own
+    pacing then decides whether it stays. The name as a fact stays ("Your name is Gaurav Sh."): he knows it (owner,
+    1 December: "it does not know my name")."""
     t = re.escape(title)
     for n in names:
-        text = re.sub(rf"(\b{t}\s+)?\b{re.escape(n)}\b(\s+{t}\b)?", title, text, flags=re.I)
+        nm = re.escape(n)
+        text = re.sub(rf"\b{t}\s+{nm}\b|\b{nm}\s+{t}\b", title, text, flags=re.I)  # with the title, anywhere
+        text = re.sub(rf"(^|[,.!?;:]\s*){nm}\b(?=\s*([,.!?;:]|$))", rf"\g<1>{title}", text, flags=re.I)  # alone, addressing
     return text
 
 
@@ -375,7 +380,8 @@ class LiveSession:
     span_seconds: dict = field(default_factory=dict)  # OpenAI item id -> how long the sound lasted (is_invented)
     sound_span: float = 0.0  # OpenAI's length of the last sound (speech_started to speech_stopped)
     title: str | None = None  # what he calls them ("Sir", or their first name), from the context
-    title_gap: int = TITLE_GAP  # replies since he last said it; he may say it once it reaches TITLE_GAP
+    title_gap: int = TITLE_GAPS[0]  # replies since he last said it; he says it once it reaches the gap due
+    titles_said: int = 0  # how many replies have said it (which of TITLE_GAPS is due next)
     names: list = field(default_factory=list)  # their name's forms, never said when a title is set
     audible: bool = False  # the browser is playing his voice (it may play on after his turn has ended here)
     barge: dict | None = None  # a sound over his voice, not yet known to be speech: {"timer": task}
@@ -461,8 +467,12 @@ class LiveSession:
         self.names = [] if not ctx.address or ctx.address in forms else forms  # a title such as "Sir": the name is never said
         return ctx
 
+    def _gap_due(self) -> int:
+        """Replies without the title before the next one has it: 2, then 1, then 2... The greeting (the first) has it."""
+        return 0 if self.titles_said == 0 else TITLE_GAPS[(self.titles_said - 1) % len(TITLE_GAPS)]
+
     def _tame_title(self, turn: Turn, piece: str) -> str:
-        """Their title (or name) at most once in every TITLE_GAP + 1 replies, never opening a reply (owner, 28 November,
+        """Their title on the replies TITLE_GAPS gives, and never opening a reply (owner, 28 November,
         night: "it starts with sir at every turn ... after 5 or 6 turns it becomes awkward"). The model is asked for
         this too, but did not keep to it (6 replies in 7), so the words are checked here, before they are spoken."""
         title = self.title
@@ -470,7 +480,7 @@ class LiveSession:
             piece = without_name(piece, self.names, title)
         if not title or not re.search(rf"\b{re.escape(title)}\b", piece):
             return piece
-        if turn.title_used or self.title_gap < TITLE_GAP:
+        if turn.title_used or self.title_gap < self._gap_due():
             return without_title(piece, title)
         opening = not turn.text and re.match(rf"\s*{re.escape(title)}\b", piece)
         if opening:  # "Sir, ..." to open a reply: not that way
@@ -1476,6 +1486,8 @@ class LiveSession:
             # only when nothing was spoken.
             text = turn.text if (turn.interrupted or turn.text) else pointing.strip_all(turn.full.strip())
             if text and turn.speak_aloud:
+                if turn.title_used:
+                    self.titles_said += 1
                 self.title_gap = 0 if turn.title_used else self.title_gap + 1
             if turn.count_history and text:
                 self.history.append(("jarvis", text))
@@ -1512,9 +1524,9 @@ class LiveSession:
                     points.append(t)
             turn.pointed += [p for p in points if p not in turn.pointed]
         piece = self._tame_title(turn, piece)
-        if (self.title and turn.speak_aloud and not turn.text and not turn.title_used and self.title_gap >= TITLE_GAP
+        if (self.title and turn.speak_aloud and not turn.text and not turn.title_used and self.title_gap >= self._gap_due()
                 and not re.search(rf"\b{re.escape(self.title)}\b", piece)):
-            # At least once every TITLE_GAP + 1 replies (owner, 30 November: "every 4 ... at least 1 time sir"): the
+            # On every reply TITLE_GAPS makes due (owner, 30 November: "at least 1 time sir"; 1 December: "2 then 1"): the
             # model forgot, so the first sentence of this reply ends with it.
             piece = with_title(piece, self.title)
             turn.title_used = True

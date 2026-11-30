@@ -2655,3 +2655,9 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 }
 /* The profile menu above everything, Jarvis's panel included (owner's iPhone, 30 November: Exit could not be tapped). */
 .ts-pop.profile-pop { z-index: 1000; max-width: calc(100vw - 16px); }
+
+/* Jarvis's controls (owner's iPhone, 1 December: "why is the end button overlapping on sound"): the slider could not
+   shrink below its own width and ran under End. */
+.jl-volume { min-width: 0; }
+.jl-volume input { min-width: 0; width: 100%; margin: 0 6px 0 0; }
+.jl-min { font-size: 20px; line-height: 1; }
