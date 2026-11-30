@@ -20,6 +20,10 @@
   flickering neon sign on a brick wall), `bauhaus` (bold circles, half moons, bars and a triangle in its colours,
   breathing and sliding, never tilted), `globe` (a turning sphere of its key words, each upright) and `kinetic` (huge
   lines of its words sliding across, solid and outlined in turn).
+- Five new ones again (owner: "na.. 5 new ones"): `?fill=keynote` (the lab's promise in giant type filled with moving
+  colour, on black; the slim posters show its short name), `syllabus` (the course's real first chapters dealt out as
+  lesson cards), `pixel` (the logo assembling from scattered pixels), `ridge` (stacked moving ridgelines) and
+  `halftone` (the logo as pulsing halftone dots on paper).
 
 ## 1 December, night: Jarvis short but warm
 

@@ -18,13 +18,17 @@ import type { HeroCourse } from "./heroCourses";
  * Five more, entirely different (owner: "5 more entirely different designs"): ticket (a printed admission ticket per
  * lab), neon (its short name as a neon sign on a brick wall), bauhaus (bold shapes in its colours, moving gently, never
  * tilted), globe (a turning sphere of its key words, each word upright), kinetic (huge lines of its words sliding).
+ * And five new ones again (owner: "na.. 5 new ones"): keynote (the name in giant type filled with moving colour, on
+ * black), syllabus (the course's real chapter titles dealt out as a stack of lesson cards), pixel (the logo assembling
+ * from scattered pixels), ridge (stacked moving ridgelines, the "Unknown Pleasures" look) and halftone (the logo as
+ * pulsing halftone dots on paper).
  * Chosen with ?fill=terminal|ascii|flow|neural|glass|hindi|chat|machine on the home page while the owner compares them; "pictures" is today's look.
  * Everything holds still for people who ask their system for reduced motion.
  */
 export type HeroFill = "pictures" | "terminal" | "ascii" | "flow" | "neural" | "glass" | "hindi" | "chat" | "machine" | "logo"
-  | "ticket" | "neon" | "bauhaus" | "globe" | "kinetic";
+  | "ticket" | "neon" | "bauhaus" | "globe" | "kinetic" | "keynote" | "syllabus" | "pixel" | "ridge" | "halftone";
 export const FILLS: HeroFill[] = ["pictures", "terminal", "ascii", "flow", "neural", "glass", "hindi", "chat", "machine", "logo",
-  "ticket", "neon", "bauhaus", "globe", "kinetic"];
+  "ticket", "neon", "bauhaus", "globe", "kinetic", "keynote", "syllabus", "pixel", "ridge", "halftone"];
 
 export function chosenFill(): HeroFill {
   try {
@@ -532,6 +536,196 @@ function Kinetic({ c, open }: { c: HeroCourse; open: boolean }) {
   );
 }
 
+// The first chapters of each built lab (from its lab.yaml); the planned labs show what they will cover.
+const CHAPTERS: Record<string, string[]> = {
+  "forward-deployed-engineer": ["What a forward deployed engineer does", "Discovery: finding the real problem", "Scoping a pilot you can finish",
+    "Reading the customer's messy data", "Talking to a legacy system", "A data contract with the customer"],
+  "rag-vector-databases": ["Why RAG", "Text as numbers", "Nearest neighbours by brute force", "Cutting documents into chunks",
+    "Clusters first, the IVF index", "Graphs, the HNSW index"],
+  langchain: ["Tokens and the context window", "Embeddings, vectors and similarity", "Transformers, attention and the next token",
+    "A model over plain HTTP", "The OpenAI Python SDK", "Your first LangChain app"],
+  langchain4j: ["Neural networks: a neuron in Java", "From NLP to language models", "Tokens and the context window",
+    "Embeddings, vectors and dimensions", "How an LLM answers", "A model over plain HTTP"],
+  "spring-ai": ["Why AI in your app, and your first call", "Prompts that behave", "Options, tokens and cost", "Streaming answers",
+    "Structured output into Java", "Tools: let the model call Java"],
+};
+
+/* The name in giant type filled with slowly moving colour, on black, like a keynote slide. */
+function Keynote({ c, open }: { c: HeroCourse; open: boolean }) {
+  const l = look(c);
+  return (
+    <span className={`hf hf-keynote ${open ? "" : "is-slim"}`} style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+      <span className="hf-kn-word">{open ? c.line.split(/[:,.]/)[0] : l.mark}</span>
+      {open && <span className="hf-kn-sub">{c.live ? SIZE[c.id] ?? "AI lab" : "Coming soon"}</span>}
+    </span>
+  );
+}
+
+/* The course's real chapters dealt out one by one as a neat stack of lesson cards. */
+function Syllabus({ c, open }: { c: HeroCourse; open: boolean }) {
+  const l = look(c);
+  const list = CHAPTERS[c.id] ?? words(c).slice(0, 6).map((w) => w[0].toUpperCase() + w.slice(1));
+  if (!open) {
+    return (
+      <span className="hf hf-syl is-slim" style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+        {list.slice(0, 3).map((_, i) => <i key={i} style={{ animationDelay: `${i * 0.25}s` }} />)}
+      </span>
+    );
+  }
+  return (
+    <span className="hf hf-syl" style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+      <span className="hf-syl-head">{c.live ? "Inside the course" : "What it will cover"}</span>
+      {list.slice(0, 5).map((t, i) => (
+        <span key={t} className="hf-syl-card" style={{ animationDelay: `${0.1 + i * 0.22}s` }}>
+          <b>{c.live ? String(i + 1).padStart(2, "0") : "··"}</b><span>{t}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/* Draws the lab's logo small, offscreen, and returns its opaque cells (for pixel and halftone). */
+function logoCells(src: string, cols: number, rows: number): Promise<number[]> {
+  return new Promise((done) => {
+    const img = new Image();
+    img.onload = () => {
+      const m = document.createElement("canvas");
+      m.width = cols; m.height = rows;
+      const mc = m.getContext("2d");
+      if (!mc) return done([]);
+      const s = Math.min(cols, rows) * 0.8;
+      mc.drawImage(img, (cols - s) / 2, (rows - s) / 2, s, s);
+      const d = mc.getImageData(0, 0, cols, rows).data, out: number[] = [];
+      for (let i = 0; i < cols * rows; i++) out.push(d[i * 4 + 3] / 255);
+      done(out);
+    };
+    img.onerror = () => done([]);
+    img.src = src;
+  });
+}
+
+/* The logo assembling itself from scattered pixels, then holding; the slim posters show it small, already built. */
+function Pixel({ c, open }: { c: HeroCourse; open: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    const ctx = cv?.getContext("2d");
+    if (!cv || !ctx) return;
+    const l = look(c);
+    let raf = 0, gone = false;
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = open ? 30 : 14, cell = Math.floor(Math.min(r.width, r.height * (open ? 0.62 : 1)) / n);
+    const ox = (r.width - n * cell) / 2, oy = open ? r.height * 0.08 : r.height - n * cell - 16;
+    logoCells(`/logos/${MAIN_LOGO[c.id] ?? "python"}.svg`, n, n).then((cells) => {
+      if (gone) return;
+      const px = cells.map((a, i) => ({ a, tx: ox + (i % n) * cell, ty: oy + Math.floor(i / n) * cell,
+        sx: Math.random() * r.width, sy: Math.random() * r.height, d: Math.random() * 0.5 })).filter((p) => p.a > 0.35);
+      const t0 = performance.now();
+      const draw = (t: number) => {
+        const k = still() || !open ? 1 : Math.min(1, (t - t0) / 1100);
+        ctx.clearRect(0, 0, r.width, r.height);
+        for (const p of px) {
+          const e = Math.max(0, Math.min(1, (k - p.d) / (1 - p.d))), q = 1 - Math.pow(1 - e, 3);
+          ctx.fillStyle = (p.tx + p.ty) % 7 < 1 ? "#fffaf0" : l.color;
+          ctx.fillRect(p.sx + (p.tx - p.sx) * q, p.sy + (p.ty - p.sy) * q, cell - 1, cell - 1);
+        }
+        if (k < 1) raf = requestAnimationFrame(draw);
+      };
+      raf = requestAnimationFrame(draw);
+    });
+    return () => { gone = true; cancelAnimationFrame(raf); };
+  }, [c, open]);
+  return <span className="hf hf-pixel" aria-hidden="true"><canvas ref={ref} /></span>;
+}
+
+/* Stacked ridgelines that rise and fall, each line hiding the ones behind it, in the lab's colour. */
+function Ridge({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    const ctx = cv?.getContext("2d");
+    if (!cv || !ctx) return;
+    const l = look(c);
+    let w = 0, h = 0, raf = 0;
+    const size = () => {
+      const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+      w = r.width; h = r.height;
+      cv.width = Math.max(1, Math.round(w * dpr)); cv.height = Math.max(1, Math.round(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    size();
+    const lines = open ? 34 : 22, seed = k * 1.7;
+    const draw = (t: number) => {
+      const s = t / 1000;
+      ctx.fillStyle = "#08090b"; ctx.fillRect(0, 0, w, h);
+      const top = h * 0.08, gap = (h * (open ? 0.58 : 0.9)) / lines;
+      for (let i = 0; i < lines; i++) {
+        const y0 = top + i * gap;
+        ctx.beginPath(); ctx.moveTo(0, y0);
+        for (let x = 0; x <= w; x += 4) {
+          const u = x / w, mid = Math.exp(-Math.pow((u - 0.5) / 0.16, 2));
+          const n = Math.sin(u * 18 + i * 0.9 + seed + s * 0.8) * 0.5 + Math.sin(u * 41 - i * 0.6 + s * 1.3) * 0.3 + Math.sin(u * 7 + i * 1.7 + seed) * 0.6;
+          ctx.lineTo(x, y0 - Math.max(0, n + 0.6) * mid * gap * 4.2);
+        }
+        ctx.lineTo(w, y0); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+        ctx.fillStyle = "#08090b"; ctx.fill();
+        ctx.strokeStyle = i % 6 === 0 ? "#fffaf0" : l.color; ctx.lineWidth = 1.4; ctx.globalAlpha = 0.95;
+        ctx.stroke(); ctx.globalAlpha = 1;
+      }
+    };
+    if (still()) { draw(0); return; }
+    let last = 0;
+    const loop = (t: number) => { if (t - last > 33) { draw(t); last = t; } raf = requestAnimationFrame(loop); };
+    raf = requestAnimationFrame(loop);
+    const ro = new ResizeObserver(size);
+    ro.observe(cv);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+  }, [c, open, k]);
+  return <span className="hf hf-ridge" aria-hidden="true"><canvas ref={ref} /></span>;
+}
+
+/* The logo printed as halftone dots on paper; the dots pulse in a slow wave. */
+function Halftone({ c, open }: { c: HeroCourse; open: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    const ctx = cv?.getContext("2d");
+    if (!cv || !ctx) return;
+    const l = look(c);
+    let raf = 0, gone = false;
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const step = open ? 9 : 7, cols = Math.ceil(r.width / step), rows = Math.ceil(r.height / step);
+    const box = Math.min(cols, Math.floor(rows * (open ? 0.62 : 0.5)));
+    const bx = Math.floor((cols - box) / 2), by = open ? Math.floor(rows * 0.04) : rows - box - 2;
+    logoCells(`/logos/${MAIN_LOGO[c.id] ?? "python"}.svg`, box, box).then((cells) => {
+      if (gone) return;
+      const draw = (t: number) => {
+        const s = t / 1000;
+        ctx.clearRect(0, 0, r.width, r.height);
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            const inLogo = x >= bx && x < bx + box && y >= by && y < by + box ? cells[(y - by) * box + (x - bx)] : 0;
+            const wave = 0.5 + 0.5 * Math.sin(x * 0.35 + y * 0.22 - s * 1.6);
+            const v = inLogo > 0.3 ? 0.55 + 0.45 * wave : 0.06 + 0.12 * wave * (1 - y / rows);
+            ctx.fillStyle = inLogo > 0.3 ? l.color : "#3a2f24";
+            ctx.beginPath(); ctx.arc(x * step + step / 2, y * step + step / 2, (step / 2) * v, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      };
+      if (still()) { draw(0); return; }
+      let last = 0;
+      const loop = (t: number) => { if (t - last > 40) { draw(t); last = t; } raf = requestAnimationFrame(loop); };
+      raf = requestAnimationFrame(loop);
+    });
+    return () => { gone = true; cancelAnimationFrame(raf); };
+  }, [c, open]);
+  return <span className="hf hf-halftone" aria-hidden="true"><canvas ref={ref} /></span>;
+}
+
 export function PosterFill({ fill, c, open, k }: { fill: HeroFill; c: HeroCourse; open: boolean; k: number }) {
   if (fill === "terminal") return <Terminal c={c} open={open} />;
   if (fill === "ascii") return <Ascii c={c} open={open} k={k} />;
@@ -547,5 +741,10 @@ export function PosterFill({ fill, c, open, k }: { fill: HeroFill; c: HeroCourse
   if (fill === "bauhaus") return <Bauhaus c={c} open={open} k={k} />;
   if (fill === "globe") return <Globe c={c} open={open} k={k} />;
   if (fill === "kinetic") return <Kinetic c={c} open={open} />;
+  if (fill === "keynote") return <Keynote c={c} open={open} />;
+  if (fill === "syllabus") return <Syllabus c={c} open={open} />;
+  if (fill === "pixel") return <Pixel c={c} open={open} />;
+  if (fill === "ridge") return <Ridge c={c} open={open} k={k} />;
+  if (fill === "halftone") return <Halftone c={c} open={open} />;
   return null;
 }
