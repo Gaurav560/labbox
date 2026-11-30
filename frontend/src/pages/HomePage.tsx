@@ -68,18 +68,17 @@ export default function HomePage() {
         {/* The hero (owner, 30 November): the words in one row above a dark screen of course posters (HeroPanels),
             after a Netflix concept the owner picked; one poster open, a click opens another, the open one opens the course. */}
         <section className="uh-hero is-screen" aria-labelledby="hero-title">
-          <div className="uh-hero-text">
-            <div className="uh-hero-head">
+          {/* Owner, 30 November: only the two bold lines on the far left, written bottom to top; the rest below the posters. */}
+          <h1 id="hero-title" className="uh-hero-vert"><span className="uh-line">The AI wave is here.</span> <em className="uh-line">Learn to ride it.</em></h1>
+          <HeroPanels />
+          <div className="uh-hero-rest">
+            <div>
               <p className="uh-for">Only for serious upskillers and learners</p>
-              <h1 id="hero-title"><span className="uh-line">The AI wave is here.</span> <em className="uh-line">Learn to ride it.</em></h1>
-            </div>
-            <div className="uh-hero-side">
               <p className="uh-lead">Build real AI apps in your browser. A lab machine with an editor, a terminal and real models is ready in about a minute.</p>
               <p className="uh-promise"><span>No videos to sit through.</span> <em>You learn by building.</em></p>
-              <div className="uh-cta">{cta}</div>
             </div>
+            <div className="uh-cta">{cta}</div>
           </div>
-          <HeroPanels />
         </section>
 
         {/* AI labs first, with the Forward Deployed Engineer course in the spotlight (owner, 27 November) */}
