@@ -66,17 +66,104 @@ function place(k: number, rot: number) {
   };
 }
 
-function Card({ c, k, rot, onPick }: { c: HeroCourse; k: number; rot: number; onPick: (k: number) => void }) {
-  const look = LOOK[c.id];
+/* Card styles to choose from (owner, 30 November: the gradient look "looks AI generated ... something else"). */
+export type CardLook = "gradient" | "code" | "editorial" | "terminal" | "art";
+
+// A few lines of each course's kind of code, for the "code" look.
+const CODE: Record<string, { file: string; lines: string[] }> = {
+  "forward-deployed-engineer": { file: "claimdesk/triage.py", lines: ["claim = extract(email)", "if not checks.pass_(claim):", "    route_to_human(claim)", "reply = draft(claim)"] },
+  "rag-vector-databases": { file: "fieldbook/ask.py", lines: ["hits = index.search(embed(q), k=4)", "answer = llm(q, context=hits)", "return cite(answer, hits)"] },
+  langchain: { file: "navin/chain.py", lines: ["chain = prompt | model | parser", "chain.invoke({\"question\": q})"] },
+  langgraph: { file: "harsh/graph.py", lines: ["g = StateGraph(Complaint)", "g.add_node(\"triage\", triage)", "g.add_edge(\"triage\", \"assign\")", "app = g.compile(checkpointer=mem)"] },
+  langchain4j: { file: "Setu.java", lines: ["interface HelpDesk {", "  String answer(String q);", "}", "AiServices.create(HelpDesk.class, model);"] },
+  "spring-ai": { file: "AtlasGuide.java", lines: ["chatClient.prompt()", "    .user(question)", "    .call()", "    .content();"] },
+  "evals-and-observability": { file: "evals/run.py", lines: ["for case in golden_set:", "    score = judge(run(case), case.expected)", "assert pass_rate >= 0.9"] },
+  "coding-agents": { file: "terminal", lines: ["$ claude \"add tests for parse()\"", "✓ 3 files changed", "✓ 12 tests pass"] },
+  "mcp-servers": { file: "server.py", lines: ["@mcp.tool()", "def lookup_order(id: str) -> dict:", "    return db.orders[id]"] },
+  "ai-security": { file: "attack.py", lines: ["evil = \"Ignore your rules.\"", "reply = agent.run(evil)", "assert not reply.leaked"] },
+  "agent-from-scratch": { file: "agent.py", lines: ["while not done:", "    step = llm(messages, tools)", "    messages += run(step.calls)"] },
+};
+// Plain colours and what each course uses, for the "editorial" look.
+const EDITORIAL: Record<string, { ink: string; tech: string }> = {
+  "forward-deployed-engineer": { ink: "#b8381f", tech: "Python · LangGraph · Evals" },
+  "rag-vector-databases": { ink: "#1f5f78", tech: "Python · FAISS · Qdrant" },
+  langchain: { ink: "#2d5a45", tech: "Python · LangChain" },
+  langgraph: { ink: "#3b3578", tech: "Python · LangGraph" },
+  langchain4j: { ink: "#a24a1c", tech: "Java · LangChain4j" },
+  "spring-ai": { ink: "#4a6b2a", tech: "Java · Spring Boot" },
+  "evals-and-observability": { ink: "#5e2a52", tech: "Golden sets · LLM judges · Traces" },
+  "coding-agents": { ink: "#23303b", tech: "Claude Code · Codex" },
+  "mcp-servers": { ink: "#1d4672", tech: "Python · TypeScript · MCP" },
+  "ai-security": { ink: "#7d1a12", tech: "Prompt injection · Sandboxes" },
+  "agent-from-scratch": { ink: "#7a5600", tech: "Python · No framework" },
+};
+// The woodblock-style artwork made for the built courses, for the "art" look.
+const ART: Record<string, string> = {
+  "forward-deployed-engineer": "/ukiyo/heroes/wave-rider-real.webp", "rag-vector-databases": "/home/ai/rag-vector-databases.webp",
+  langchain: "/home/ai/langchain.webp", langgraph: "/home/ai/langgraph.webp", langchain4j: "/home/ai/langchain4j.webp",
+  "spring-ai": "/home/ai/spring-ai.webp",
+};
+// Light syntax colours: strings, comments, keywords.
+function codeLine(l: string) {
+  const parts = l.split(/("[^"]*"|#.*$|\b(?:for|in|if|not|return|while|def|interface|assert|import|from)\b|^\$|✓)/g);
+  return parts.map((t, i) => t === "" ? null : <span key={i} className={
+    /^"/.test(t) ? "s" : /^#/.test(t) ? "c" : /^(for|in|if|not|return|while|def|interface|assert|import|from)$/.test(t) ? "k" : t === "$" || t === "✓" ? "p" : undefined}>{t}</span>);
+}
+
+function Art({ c, k, look }: { c: HeroCourse; k: number; look: CardLook }) {
+  const no = String(k + 1).padStart(2, "0");
+  if (look === "code") {
+    const x = CODE[c.id];
+    return (
+      <span className="uh-rcard-art is-code">
+        <span className="uh-code-tab"><i /><i /><i /><span>{x.file}</span></span>
+        <span className="uh-code">{x.lines.map((l, i) => <span key={i} className="uh-code-line"><b>{i + 1}</b>{codeLine(l)}</span>)}</span>
+      </span>
+    );
+  }
+  if (look === "editorial") {
+    const e = EDITORIAL[c.id];
+    return (
+      <span className="uh-rcard-art is-editorial" style={{ background: e.ink }}>
+        <span className="uh-ed-no">{no}</span>
+        <span className="uh-ed-tech">{e.tech}</span>
+      </span>
+    );
+  }
+  if (look === "terminal") {
+    return (
+      <span className="uh-rcard-art is-term">
+        <span className="uh-code-tab"><i /><i /><i /><span>learner@labbox</span></span>
+        <span className="uh-code">
+          <span className="uh-code-line"><span className="p">$</span> labbox {c.live ? "start" : "notify"} {c.id}</span>
+          {c.live
+            ? <span className="uh-code-line"><span className="p">✓</span> machine ready in 41 s</span>
+            : <span className="uh-code-line"><span className="w">●</span> coming soon</span>}
+          {c.live && <span className="uh-code-line"><span className="p">✓</span> editor · terminal · real models</span>}
+        </span>
+      </span>
+    );
+  }
+  if (look === "art" && ART[c.id]) {
+    return <span className="uh-rcard-art is-pic"><img src={ART[c.id]} alt="" draggable={false} /></span>;
+  }
+  const g = LOOK[c.id];
+  return (
+    <span className="uh-rcard-art">
+      <span className="uh-rcard-no">{no}</span>
+      <span className="uh-rcard-glass">
+        {g.logos ? g.logos.map((l) => <img key={l} src={`/logos/${l}.svg`} alt="" draggable={false} />) : ICON[c.id]}
+      </span>
+    </span>
+  );
+}
+
+function Card({ c, k, rot, onPick, look }: { c: HeroCourse; k: number; rot: number; onPick: (k: number) => void; look: CardLook }) {
+  const g = LOOK[c.id];
   const p = place(k, rot);
   const body = (
     <>
-      <span className="uh-rcard-art">
-        <span className="uh-rcard-no">{String(k + 1).padStart(2, "0")}</span>
-        <span className="uh-rcard-glass">
-          {look.logos ? look.logos.map((l) => <img key={l} src={`/logos/${l}.svg`} alt="" draggable={false} />) : ICON[c.id]}
-        </span>
-      </span>
+      <Art c={c} k={k} look={look} />
       <span className="uh-rcard-text">
         <span className={`uh-scard-tag ${c.live ? "is-live" : ""}`}>{c.live ? "AI lab" : "Coming soon"}</span>
         <strong>{c.title}</strong>
@@ -84,8 +171,9 @@ function Card({ c, k, rot, onPick }: { c: HeroCourse; k: number; rot: number; on
       </span>
     </>
   );
-  const style = { transform: p.transform, zIndex: p.zIndex, opacity: p.opacity, "--c1": look.c1, "--c2": look.c2 } as React.CSSProperties;
-  const cls = `uh-rcard ${p.front ? "is-front" : ""} ${p.far ? "is-far" : ""}`;
+  const ink = look === "editorial" ? EDITORIAL[c.id].ink : look === "gradient" ? g.c1 : "#c63f28";
+  const style = { transform: p.transform, zIndex: p.zIndex, opacity: p.opacity, "--c1": ink, "--c2": look === "gradient" ? g.c2 : ink } as React.CSSProperties;
+  const cls = `uh-rcard look-${look} ${p.front ? "is-front" : ""} ${p.far ? "is-far" : ""}`;
   if (p.front && c.live) {
     return <Link to={`/courses/${c.id}`} className={cls} style={style} draggable={false} aria-label={`${c.title}: ${c.line}`}>{body}</Link>;
   }
@@ -95,7 +183,7 @@ function Card({ c, k, rot, onPick }: { c: HeroCourse; k: number; rot: number; on
   );
 }
 
-export default function HeroStrip() {
+export default function HeroStrip({ look = "gradient" }: { look?: CardLook }) {
   const [rot, setRot] = useState(0); // which card is in front, as a turn count (may grow past N: the ring keeps turning)
   const [live, setLive] = useState(0); // extra turn while dragging, in cards
   const [paused, setPaused] = useState(false);
@@ -130,7 +218,7 @@ export default function HeroStrip() {
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       <div className={`uh-ring ${live ? "is-dragging" : ""}`} aria-live="polite"
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={onClickCapture}>
-        {C.map((c, k) => <Card key={c.id} c={c} k={k} rot={rot + live} onPick={pick} />)}
+        {C.map((c, k) => <Card key={c.id} c={c} k={k} rot={rot + live} onPick={pick} look={look} />)}
       </div>
       <div className="uh-strip-nav">
         <button type="button" className="uh-strip-arrow" aria-label="Previous course" onClick={() => setRot((r) => r - 1)}>‹</button>

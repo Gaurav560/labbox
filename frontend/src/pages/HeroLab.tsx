@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { HERO_COURSES, type HeroCourse } from "../components/heroCourses";
+import HeroStrip, { type CardLook } from "../components/HeroStrip";
 import "./hero-lab.css";
 
 /*
@@ -241,15 +242,47 @@ const DESIGNS: { no: number; name: string; note: string; El: () => ReactNode; mo
   { no: 8, name: "Spotlight (modern)", note: "A dark grid, one big feature card, the course list beside it.", El: Spotlight, modern: true },
 ];
 
+/* The card styles for the home page carousel (owner, 30 November), each in the real hero. */
+const CARD_LOOKS: { look: CardLook; name: string; note: string }[] = [
+  { look: "code", name: "A. Code", note: "Each card shows a few lines of that course's kind of code." },
+  { look: "editorial", name: "B. Editorial", note: "One plain colour per course, a big number, the technologies in small print." },
+  { look: "terminal", name: "C. Terminal", note: "A terminal starting that course's lab machine." },
+  { look: "art", name: "D. Artwork", note: "The woodblock-style pictures made for the built courses." },
+  { look: "gradient", name: "E. Gradient", note: "Today's version, for comparison." },
+];
+
+function CardStyles() {
+  return (
+    <>
+      {CARD_LOOKS.map(({ look, name, note }) => (
+        <section key={look} id={`cards-${look}`} className="hl-design">
+          <header className="hl-design-head"><span className="hl-no">{name[0]}</span><strong>{name.slice(3)}</strong><span>{note}</span></header>
+          <div className="hl-frame u-home"><div className="uh-hero is-strip" style={{ padding: "48px clamp(20px, 5vw, 80px)" }}>
+            <div className="uh-hero-text">
+              <p className="uh-for">Only for serious upskillers and learners</p>
+              <h1><span className="uh-line">The AI wave is here.</span> <em className="uh-line">Learn to ride it.</em></h1>
+              <p className="uh-lead">Build real AI apps in your browser. A lab machine with an editor, a terminal and real models is ready in about a minute.</p>
+            </div>
+            <HeroStrip look={look} />
+          </div></div>
+        </section>
+      ))}
+    </>
+  );
+}
+
 export default function HeroLab() {
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => { document.title = "Hero designs · LabBox"; }, []);
   return (
     <div className="hl-page" ref={top}>
       <nav className="hl-nav">
-        <strong>Hero designs</strong> <span>local preview, pick one by its number</span>
+        <strong>Card styles</strong> <span>pick one by its letter</span>
+        {CARD_LOOKS.map((d) => <a key={d.look} href={`#cards-${d.look}`}>{d.name[0]}</a>)}
+        <strong style={{ marginLeft: 18 }}>Hero designs</strong>
         {DESIGNS.map((d) => <a key={d.no} href={`#design-${d.no}`}>{d.no}</a>)}
       </nav>
+      <CardStyles />
       {DESIGNS.map(({ no, name, note, El }) => (
         <section key={no} id={`design-${no}`} className="hl-design">
           <header className="hl-design-head"><span className="hl-no">{no}</span><strong>{name}</strong><span>{note}</span></header>
