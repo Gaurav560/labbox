@@ -3,7 +3,7 @@
 - One proactive greeting per login: the login is identified by a key derived from the learner's sign-in token, so a
   refresh, a remount, a retry or a second tab of the same login never greets twice (a unique row per login_key).
 - At most `jarvis_daily_initiations` greetings a day (default 5), counted by the learner's day in IST (or their zone).
-- At most `jarvis_daily_voice_minutes` of voice a day (default 15): the learner's speech plus Jarvis's, measured from
+- At most `jarvis_daily_voice_minutes` of voice a day (default 20; admins `jarvis_admin_voice_minutes`, default 60): the learner's speech plus Jarvis's, measured from
   the audio itself on the server, never from a browser timer.
 """
 import hashlib
@@ -48,8 +48,10 @@ def voice_seconds_today(session: Session, user: User, now: datetime | None = Non
                               .where(JarvisTurn.user_id == user.id, JarvisTurn.created_at >= since)).one())
 
 
-def voice_limit_seconds(session: Session) -> float:
-    return jarvis.setting(session, "jarvis_daily_voice_minutes") * 60
+def voice_limit_seconds(session: Session, user: User | None = None) -> float:
+    """Voice a day: admins get their own allowance (owner, 30 November: admins 60 minutes, everyone else 20)."""
+    key = "jarvis_admin_voice_minutes" if user is not None and user.is_admin else "jarvis_daily_voice_minutes"
+    return jarvis.setting(session, key) * 60
 
 
 @dataclass
@@ -65,7 +67,7 @@ class Today:
 
 
 def today(session: Session, user: User, now: datetime | None = None) -> Today:
-    return Today(voice_seconds_today(session, user, now), voice_limit_seconds(session),
+    return Today(voice_seconds_today(session, user, now), voice_limit_seconds(session, user),
                  initiations_today(session, user, now), int(jarvis.setting(session, "jarvis_daily_initiations")))
 
 

@@ -106,11 +106,11 @@ def test_voice_minutes_are_summed_from_turns_on_the_server():
         s.add(js)
         s.commit()
         s.refresh(js)
-        for i in range(3):
+        for i in range(4):  # 20 minutes, the learners' daily allowance since 30 November
             usage.record_turn(s, JarvisTurn(session_id=js.id, user_id=u.id, turn_id=f"t{i}", role="jarvis",
                                             audio_seconds=300.0, created_at=ist(11, i)))
         t = usage.today(s, u, now=ist(11, 30))
-        assert t.voice_seconds == 900.0 and t.voice_limit_seconds == 900.0 and t.voice_left == 0
+        assert t.voice_seconds == 1200.0 and t.voice_limit_seconds == 1200.0 and t.voice_left == 0
         d = usage.claim_greeting(s, u, usage.login_key("y"), now=ist(11, 31))
         assert not d.greet and d.reason == "no voice left"
         assert usage.pcm_seconds(48_000) == 1.0

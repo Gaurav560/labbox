@@ -1170,7 +1170,7 @@ def test_a_newer_tab_takes_over_and_the_old_one_steps_aside(api, monkeypatch):
 def test_the_daily_voice_limit_ends_gracefully_and_stops_listening(api):
     h, uid = signup(api)
     with Session(engine) as s:
-        s.add(JarvisTurn(session_id=_js(s, uid), user_id=uid, turn_id="old", role="jarvis", text="", audio_seconds=15 * 60))
+        s.add(JarvisTurn(session_id=_js(s, uid), user_id=uid, turn_id="old", role="jarvis", text="", audio_seconds=get_settings().JARVIS_DAILY_VOICE_MINUTES * 60))
         s.commit()
     with api.websocket_connect("/api/jarvis/live/ws") as ws:
         hello(ws, ticket(api, h), greet=True)
@@ -1186,7 +1186,7 @@ def test_the_daily_voice_limit_ends_gracefully_and_stops_listening(api):
 def test_the_limit_reached_mid_conversation_says_goodbye_in_one_sentence(api):
     h, uid = signup(api)
     with Session(engine) as s:
-        s.add(JarvisTurn(session_id=_js(s, uid), user_id=uid, turn_id="old", role="jarvis", text="", audio_seconds=15 * 60 - 0.5))
+        s.add(JarvisTurn(session_id=_js(s, uid), user_id=uid, turn_id="old", role="jarvis", text="", audio_seconds=get_settings().JARVIS_DAILY_VOICE_MINUTES * 60 - 0.5))
         s.commit()
     SCRIPT.transcripts = ["One more thing."]
     SCRIPT.replies = ["That is all for today; let us continue tomorrow."]
@@ -1253,7 +1253,7 @@ def test_preferences_memory_and_history_belong_to_the_learner_alone(api):
     assert api.get("/api/jarvis/live/history", headers=other).json() == []
     assert api.delete("/api/jarvis/live/history", headers=h).json() == {"deleted": 1}
     u = api.get("/api/jarvis/live/usage", headers=h).json()
-    assert u["voice_seconds"] == 2 and u["voice_limit_seconds"] == 15 * 60  # clearing words never refunds minutes
+    assert u["voice_seconds"] == 2 and u["voice_limit_seconds"] == get_settings().JARVIS_DAILY_VOICE_MINUTES * 60  # clearing words never refunds minutes
 
 
 def test_memory_is_kept_after_a_conversation(api):
@@ -1412,3 +1412,22 @@ def test_sir_by_default_and_at_least_once_every_four_replies(api, monkeypatch):
                     "It takes ten minutes.", "Good choice, Sir.", "Happy to help."]
     assert live.with_title("Ready?", "Sir") == "Ready, Sir?"
     assert live.with_title("It costs 3.5 rupees.", "Sir") == "It costs 3.5 rupees, Sir."
+
+
+def test_admins_get_60_voice_minutes_a_day_and_everyone_else_20(api):
+    """Owner, 30 November: "admin should have Jarvis access for 60 mins, rest all for 20 mins"."""
+    from app.jarvis_live import usage
+    h1, learner_id = signup(api)
+    h2, admin_id = signup(api)
+    with Session(engine) as s:
+        admin = s.get(User, admin_id)
+        admin.is_admin = True
+        s.add(admin)
+        s.commit()
+        try:
+            assert usage.today(s, s.get(User, learner_id)).voice_limit_seconds == 20 * 60
+            assert usage.today(s, s.get(User, admin_id)).voice_limit_seconds == 60 * 60
+        finally:
+            admin.is_admin = False  # no test account stays admin
+            s.add(admin)
+            s.commit()
