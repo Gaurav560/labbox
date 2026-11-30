@@ -326,7 +326,7 @@ def without_name(text: str, names: list[str], title: str) -> str:
 
 def without_dashes(text: str) -> str:
     """No em or en dashes in what he says or shows (owner, 1 December: "remove em dashes from text shown from Jarvis"):
-    "back—your chapter" -> "back, your chapter"; a dash between numbers ("3–5") becomes "to"."""
+    "back(em dash)your chapter" -> "back, your chapter"; a dash between numbers ("3(en dash)5") becomes "3 to 5"."""
     text = re.sub(r"(\d)\s*[\u2013\u2014]\s*(\d)", r"\1 to \2", text)
     text = re.sub(r"\s*[\u2014\u2013]\s*([.!?,;:]|$)", r"\1", text)  # a dash that ends a sentence
     text = re.sub(r"\s*[\u2014\u2013]+\s*", ", ", text)
