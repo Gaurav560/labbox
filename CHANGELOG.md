@@ -1,5 +1,14 @@
 # Changelog
 
+## 1 December: Sir 2 then 1, he knows the owner's name, Jarvis can be minimised
+
+- "Sir" with two replies between, then one, in turn: replies 1, 4, 6, 9, 11 (owner: "2 then 1, 2 then 1").
+- He knows their name again (owner: "it does not know my name"): "Their name is ..., say it only when they ask". Only the
+  name used to address them ("Thanks, Gaurav.", "Gaurav Sir") becomes the title; "Your name is Gaurav Sh." is said.
+- A Minimise button (−) beside End-and-close (×): the panel hides, the conversation goes on, his words show beside the
+  orb (owner: "when I minimise the Jarvis UI, it simply doesn't talk"; × ends it, by design).
+- The volume slider no longer runs under End on an iPhone (it could not shrink below its own width).
+
 ## 1 December: Jarvis says Sir every second reply, ignores breaths, and is louder on phones
 
 - "Sir" in every second reply (was one in four), never opening a reply (owner: "keep it every after every 2").

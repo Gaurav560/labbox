@@ -626,6 +626,8 @@ function Live() {
             </span>
             <button type="button" className="jl-icon" aria-label="Jarvis settings" title="Settings" aria-pressed={view !== "main"}
               onClick={() => setView((v) => (v === "main" ? "settings" : "main"))}>⚙</button>
+            <button type="button" className="jl-icon jl-min" aria-label="Minimise: he keeps listening and talking" title="Minimise (he keeps talking)"
+              onClick={() => setOpen(false)}>&#8722;</button>
             <button type="button" className="jl-icon" aria-label="End the conversation and close" title="End and close"
               onClick={() => { userEnded.current = true; disconnect(); setOpen(false); }}>✕</button>
           </header>
