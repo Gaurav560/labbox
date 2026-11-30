@@ -1160,7 +1160,7 @@ html { scroll-behavior: smooth; }
 /* the wave rider (owner, 28 November): keep him and the crest in view, the city fades under the text */
 .uh-hero-print.is-rider img { object-position: 72% 40%; }
 /* "Learn to ride it." in red (owner, 28 November) */
-.uh-hero h1 em { color: var(--vermilion); }
+.uh-hero h1 em { color: var(--indigo); } /* back to indigo (owner, 1 December: "change red text to blue") */
 
 /* Coming soon (owner, 29 November): the shared cards, on paper with hairline rules. */
 .soon-card { border-color: var(--rule); border-top-color: var(--ink); border-radius: 6px; background: var(--panel); }
@@ -1315,7 +1315,7 @@ div.uh-rcard:not(.is-front) { cursor: pointer; }
 .uh-hero.is-screen h1.uh-hero-vert { grid-area: head; align-self: stretch; margin: 0; writing-mode: vertical-rl; transform: rotate(180deg);
   text-align: start; font-size: clamp(25px, 2.05vw, 34px); line-height: 1.1; }
 .uh-hero-vert .uh-line { display: block; white-space: nowrap; }
-.uh-hero-vert em { font-style: normal; color: var(--vermilion); }
+.uh-hero-vert em { font-style: normal; color: var(--indigo); }
 .uh-hero-rest { grid-area: rest; display: flex; align-items: center; justify-content: space-between; gap: 24px 48px; }
 .uh-hero-rest .uh-for { margin: 0 0 12px; }
 .uh-hero-rest .uh-lead { margin: 0 0 8px; font-size: 17px; max-width: 38em; }
