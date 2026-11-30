@@ -239,8 +239,16 @@ export class LiveAudio {
   play(pcm: ArrayBuffer): void {
     if (!this.player) return;
     const i16 = new Int16Array(pcm);
-    const f = new Float32Array(i16.length);
+    let f = new Float32Array(i16.length);
     for (let i = 0; i < i16.length; i++) f[i] = i16[i] / 0x8000;
+    // Fish sends 24 kHz. A browser that kept its own rate (some iPhones use 48 kHz whatever is asked) would play him
+    // fast and high: resample to the rate it runs at (linear, fine for a voice).
+    const rate = this.out.sampleRate;
+    if (rate !== 24000) {
+      const n = Math.round(f.length * rate / 24000), r = new Float32Array(n), step = 24000 / rate;
+      for (let i = 0; i < n; i++) { const x = i * step, k = Math.floor(x), t = x - k; r[i] = (f[k] ?? 0) * (1 - t) + (f[k + 1] ?? f[k] ?? 0) * t; }
+      f = r;
+    }
     this.player.port.postMessage({ type: "push", samples: f }, [f.buffer]);
   }
 
