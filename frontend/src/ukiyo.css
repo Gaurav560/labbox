@@ -2195,7 +2195,13 @@ div.hp-poster.is-open.is-soon { cursor: default; }
    the note never reaches the title slip; on a narrow open poster the title lies flat across the top and the note
    spans the foot; on very large screens both grow a little with the poster. */
 .uh-slip { max-width: min(70%, 420px, calc(100% - 130px)); }
-@container (max-width: 470px) {
+@container (max-width: 300px) {
+  .uh-cart2 { writing-mode: horizontal-tb; top: 12px; left: 12px; right: auto; max-width: calc(100% - 24px); max-height: none; padding: 7px 11px; }
+  .uh-cart2 b { white-space: normal; font-size: clamp(16px, 5cqw, 20px); }
+  .uh-slip { left: 12px; right: 12px; bottom: 12px; max-width: none; padding: 9px 12px; }
+  .uh-slip span { font-size: 13px; }
+}
+@media (max-width: 760px) {
   .uh-cart2 { writing-mode: horizontal-tb; top: 12px; left: 12px; right: auto; max-width: calc(100% - 24px); max-height: none; padding: 7px 11px; }
   .uh-cart2 b { white-space: normal; font-size: clamp(16px, 5cqw, 20px); }
   .uh-slip { left: 12px; right: 12px; bottom: 12px; max-width: none; padding: 9px 12px; }

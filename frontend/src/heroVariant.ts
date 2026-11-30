@@ -7,8 +7,8 @@ import { useState } from "react";
  * ?hero=cards or ?hero=screen forces one (for checking). Browser storage may be blocked: then it is chosen per visit.
  */
 export type HeroVariant = "cards" | "screen";
-export const CARDS_SHARE = 0.7; // the share of visitors who see the cards
-const KEY = "labbox.heroVariant";
+export const CARDS_SHARE = 0; // the share of visitors who see the cards (owner, 1 December: the poster screen for everyone)
+const KEY = "labbox.heroVariant2"; // a new key, so browsers that were given the cards get the poster screen too
 
 export function pickHeroVariant(): HeroVariant {
   try {

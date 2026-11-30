@@ -167,51 +167,44 @@ test("coming soon is hidden for now: no section, no links, and its page goes hom
 });
 
 test("the hero's poster screen: one course open, a click opens another, the open one opens its course", async ({ page }) => {
-  // Owner, 30 November: a Netflix-style screen of course posters, names written vertically, the label and description
-  // below the posters; the Forward Deployed Engineer first, LangGraph left out. One of two heroes: forced here.
-  await page.goto("/?hero=screen");
+  // Owner, 30 November: a Netflix-style screen of course posters, names written vertically; 1 December: public-domain
+  // prints, a title slip at the top right and a see-through note (logo and promise) at the foot, in the owner's order,
+  // Forward Deployed Engineer held a little longer. Now the hero for everyone.
+  await page.goto("/");
+  await expect(page.locator(".uh-hero.is-screen")).toBeVisible();
   await expect(page.locator(".uh-for")).toHaveText("Only for serious upskillers and learners");
   const screen = page.getByRole("region", { name: "LabBox AI labs" });
   await expect(screen.locator(".uh-poster")).toHaveCount(10);
   await expect(screen.getByRole("button", { name: "Show LangGraph" })).toHaveCount(0);
   const open = screen.locator(".uh-poster.is-open");
-  await expect(open.locator("strong")).toHaveText("Forward Deployed Engineer");
-  await expect(screen.locator(".uh-screen-caption")).toContainText("AI lab");
-  await expect(screen.locator(".uh-screen-caption")).toContainText("Ship AI inside a real company");
+  await expect(open.locator(".uh-cart2")).toHaveText("Forward Deployed Engineering");
+  await expect(open.locator(".uh-slip")).toContainText("Ship AI inside a real company");
+  expect(await open.locator("img").first().getAttribute("src")).toBe("/ukiyo/hero-new/forward-deployed-engineer.webp");
   await page.mouse.move(5, 5);
-  await expect(open.locator("strong")).toHaveText("RAG and vector databases", { timeout: 6000 }); // it moves on by itself
+  await expect(open.locator(".uh-cart2")).toHaveText("AI security", { timeout: 6000 }); // it moves on by itself, in the owner's order
   await screen.hover();
   await screen.getByRole("button", { name: "Show Build your own MCP servers" }).click();
-  await expect(open.locator("strong")).toHaveText("Build your own MCP servers");
-  await expect(screen.locator(".uh-screen-caption")).toContainText("Coming soon");
-  expect(await open.evaluate((e) => e.tagName)).toBe("DIV"); // nothing to open yet
+  await expect(open.locator(".uh-cart2")).toHaveText("MCP servers");
+  expect(await open.evaluate((e) => e.tagName)).toBe("DIV"); // coming soon: nothing to open yet
   await screen.getByRole("button", { name: "Show Spring AI" }).click();
   await open.click();
   await expect(page).toHaveURL(/\/courses\/spring-ai$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
 });
 
-test("two heroes, one per visitor: 70% see the editorial cards, and the pick is remembered", async ({ page }) => {
-  // Owner, 30 November: "some users see this type of cards and some users see the current; random, 70 30".
+test("the poster screen is the hero for everyone; the editorial cards stay reachable with ?hero=cards", async ({ page }) => {
+  // Owner, 30 November: two heroes, 70 to 30; 1 December: the poster screen for everyone.
   await page.goto("/?hero=cards");
   const cards = page.getByRole("region", { name: "LabBox AI courses" });
   await expect(cards.locator(".uh-rcard.is-front strong")).toHaveText("Forward Deployed Engineer");
-  await expect(cards.locator(".uh-rcard.is-front .uh-ed-tech")).toHaveText("Python · LangGraph · Evals");
   await expect(page.locator(".uh-hero.is-strip .uh-cta")).toBeVisible();
-  // Without a forced choice, the first visit picks one and later visits keep it.
-  await page.goto("/");
-  const first = await page.evaluate(() => localStorage.getItem("labbox.heroVariant"));
-  expect(["cards", "screen"]).toContain(first);
-  await page.reload();
-  expect(await page.evaluate(() => localStorage.getItem("labbox.heroVariant"))).toBe(first);
-  await expect(page.locator(first === "cards" ? ".uh-hero.is-strip" : ".uh-hero.is-screen")).toBeVisible();
-  // The split itself, over many fresh picks.
+  await page.goto("/"); // no forced choice: every fresh pick is the poster screen
+  await expect(page.locator(".uh-hero.is-screen")).toBeVisible();
   const share = await page.evaluate(async () => {
     const { pickHeroVariant } = await import("/src/heroVariant.ts");
     let cards = 0;
-    for (let i = 0; i < 4000; i++) { localStorage.removeItem("labbox.heroVariant"); if (pickHeroVariant() === "cards") cards++; }
-    return cards / 4000;
+    for (let i = 0; i < 500; i++) { localStorage.removeItem("labbox.heroVariant2"); if (pickHeroVariant() === "cards") cards++; }
+    return cards;
   });
-  expect(share).toBeGreaterThan(0.66);
-  expect(share).toBeLessThan(0.74);
+  expect(share).toBe(0);
 });
