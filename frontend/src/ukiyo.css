@@ -2087,3 +2087,5 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 :root[data-theme="dark"] .hf-neon2.is-slim .hn-tube { text-shadow: 0 0 6px color-mix(in srgb, var(--hf) 45%, transparent); }
 :root[data-theme="dark"] .hf-neon2 .hn-sub, :root[data-theme="dark"] .hf-neon2:not(.is-slim) .hn-sub { color: #a89e90; animation: none; letter-spacing: .24em; }
 :root[data-theme="dark"] .uh-screen-frame.fill-neon .uh-poster, :root[data-theme="dark"] .uh-screen-frame.fill-neon .uh-poster:not(.is-open) { background: #141416; }
+/* "Only for serious upskillers and learners": no box, plain and casual (owner, 1 December) */
+.uh-for { display: block; padding: 0; border: 0; font: 500 16px/1.4 var(--font-text); letter-spacing: 0; text-transform: none; color: var(--vermilion); }

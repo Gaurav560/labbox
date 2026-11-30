@@ -37,6 +37,8 @@
   lab, its gradient within the lab's own colour), `neon` (the tube on a clean acrylic panel, on plaster (no screws, owner: "remove bolts");
   glowing at night, lit in daylight), `ticket` (a luxury ticket: gold-foil hairlines, serif type, a stub; clean strips
   on the slim posters) and `ascii` (sparse and calm, the lab's code written in 0s and 1s; ink on paper in light).
+- "Only for serious upskillers and learners": no box, plain sentence case instead of boxed capitals (owner: "remove this
+  box, write casually, plain").
 - "Learn to ride it.": indigo blue in light, red in dark, in both heroes (owner: "red for dark theme, blue for light").
 - Neon: no screws (owner: "remove bolts"); in dark, restrained (owner: "too colorful ... in light theme looks good"):
   warm white tubes with a faint hint of each lab's colour, no coloured glow behind the posters, smoked acrylic.
