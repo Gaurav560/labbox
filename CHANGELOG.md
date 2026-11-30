@@ -1,5 +1,17 @@
 # Changelog
 
+## 30 November: phones fit; the home hero's new shape (Ukiyo)
+
+- Phones (owner's iPhone 15: the dashboard and Premium Reads shifted left, the certificate cut off): the top bar's text
+  links (Premium Reads, Admin) move into the profile menu under 560 px, so the bar never grows wider than the screen; the
+  certificate's columns and footer may shrink and wrap. Checked at 320, 393 and 412 px: no page wider than the screen.
+  Jarvis stays off on phones by design (under 760 px).
+- Home hero (Ukiyo): the two bold lines written bottom to top on the left, a Netflix-style screen of AI lab posters
+  (names written vertically, one open; a click opens another, the open one opens the course; the label and description
+  below), the rest under it. Two heroes, one per visitor: 70% the editorial course cards, 30% the poster screen,
+  remembered per browser (`frontend/src/heroVariant.ts`, `?hero=cards|screen` to force one). LangGraph left out of the
+  hero. Poster and card styles to compare on the development page `/hero-lab`.
+
 ## 30 November: the home page hero shows the AI courses (Ukiyo)
 
 - The hero is the headline above a film strip of AI course cards (owner, design 6 of eight on the development page

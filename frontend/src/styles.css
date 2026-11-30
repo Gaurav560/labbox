@@ -2613,3 +2613,22 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .footer-actions { align-items: center; }
 .footer-actions .step-btn { flex: none; white-space: nowrap; }
 .lab-page.is-reading .footer-actions .step-btn { min-height: 44px; }
+
+/* Phones (owner, 30 November, an iPhone 15: pages shifted left, the certificate cut off). The top bar's text links move
+   into the profile menu, the bar never grows wider than the screen, and the certificate's columns may shrink. */
+.profile-phone-only { display: none; }
+@media (max-width: 560px) {
+  .topbar { min-width: 0; overflow: hidden; }
+  .topbar > .btn-ghost { display: none; }
+  .profile-phone-only { display: flex; }
+}
+.cert-sheet > * { min-width: 0; }
+@media (max-width: 760px) {
+  .cert-sheet, .hc-sample .cert-sheet { grid-template-columns: minmax(0, 1fr); }
+  .cert-foot { flex-wrap: wrap; }
+  .cert-art figcaption { white-space: normal; }
+}
+@media (max-width: 400px) {
+  .lib-blogs { grid-template-columns: minmax(0, 1fr); }
+  .lib-tile, .lib-tile-wall { min-width: 0; max-width: 100%; }
+}
