@@ -2797,3 +2797,14 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
   .lib-blogs { grid-template-columns: minmax(0, 1fr); }
   .lib-tile, .lib-tile-wall { min-width: 0; max-width: 100%; }
 }
+/* Phones (owner, 30 November: "not able to see Premium Reads without login on iPhone"): the home menu was hidden under
+   640 px; it is now a second row under the header that scrolls sideways when it does not fit. */
+@media (max-width: 640px) {
+  .home-header { flex-wrap: wrap; height: auto; padding-top: 8px; }
+  .home-nav { display: flex; order: 10; flex: 0 0 100%; gap: 18px; margin: 0; padding: 6px 0 10px; overflow-x: auto;
+    white-space: nowrap; scrollbar-width: none; }
+  .home-nav::-webkit-scrollbar { display: none; }
+  .home-nav a { font-size: 14px; }
+}
+/* The smallest phones: the daily drill's heading row wraps instead of pushing "+20 XP" off the screen. */
+@media (max-width: 400px) { .drill-head { flex-wrap: wrap; } }
