@@ -54,6 +54,9 @@
   slip at the foot of the print with the lab's name and its promise, nothing else.
 - Then (owner: "keep the title on right top, just lean; use the logo in the description box"): a slim vertical title
   slip at the top right, and a lean note at the foot with the lab's logo and its promise.
+- Lab order in the hero (owner): Forward Deployed Engineer, AI security, Spring AI, Evals, LangChain, then RAG,
+  LangChain4j, Coding agents, MCP servers, Agents from scratch. New prints for two: Hokusai's Great Wave (Forward
+  Deployed Engineer, "ride the wave") and Hokusai's Mishima Pass (Agents from scratch), both public domain.
 - "Only for serious upskillers and learners": no box, plain sentence case instead of boxed capitals (owner: "remove this
   box, write casually, plain").
 - "Learn to ride it.": indigo blue in light, red in dark, in both heroes (owner: "red for dark theme, blue for light").
