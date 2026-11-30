@@ -25,6 +25,7 @@ const TONE: Tone = (() => {
  * Built courses show the woodblock-style artwork made for them; the five coming soon show their woodblock print.
  */
 const SECONDS = 2.5;
+const FIRST_EXTRA = 1.5; // Forward Deployed Engineer, the first poster, stays this much longer (owner, 1 December)
 const C = HERO_COURSES;
 // The posters' pictures (owner, 1 December: "find new pictures, very cool ones", then "go with set B"): public-domain
 // prints by Hiroshige, Hokusai and Kuniyoshi from the Art Institute of Chicago; credits in public/ukiyo/hero-new/CREDITS.txt.
@@ -85,9 +86,10 @@ export default function HeroPanels({ fill = "pictures" }: { fill?: HeroFill }) {
   const still = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   useEffect(() => {
     if (paused || still) return;
-    const t = window.setInterval(() => setOn((n) => (n + 1) % C.length), SECONDS * 1000);
-    return () => window.clearInterval(t);
-  }, [paused, still]);
+    const wait = (SECONDS + (C[on].id === "forward-deployed-engineer" ? FIRST_EXTRA : 0)) * 1000;
+    const t = window.setTimeout(() => setOn((n) => (n + 1) % C.length), wait);
+    return () => window.clearTimeout(t);
+  }, [on, paused, still]);
   const live = C.filter((c) => c.live).length;
   const cur = C[on];
   return (
