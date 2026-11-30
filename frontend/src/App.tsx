@@ -8,6 +8,7 @@ import CertificatesPage from "./pages/CertificatesPage";
 import LabsPage from "./pages/LabsPage";
 import VerifyPage from "./pages/VerifyPage";
 import UkiyoArtPage from "./pages/UkiyoArtPage";
+import HeroLab from "./pages/HeroLab";
 import LibraryPage from "./pages/LibraryPage";
 import LoginPage from "./pages/LoginPage";
 import OnboardingPage from "./pages/OnboardingPage";
@@ -101,6 +102,8 @@ export default function App() {
       <Route path="/verify" element={<VerifyPage />} />
       <Route path="/verify/:id" element={<VerifyPage />} />
       <Route path="/ukiyo/art" element={<UkiyoArtPage />} />
+      {/* Hero designs side by side, development only (owner, 30 November) */}
+      {import.meta.env.DEV && <Route path="/hero-lab" element={<HeroLab />} />}
       <Route
         path="/courses/:labId"
         element={<AuthReady><Suspense fallback={<div className="center-screen">Loading...</div>}><CoursePage /></Suspense></AuthReady>}
