@@ -24,6 +24,10 @@
   colour, on black; the slim posters show its short name), `syllabus` (the course's real first chapters dealt out as
   lesson cards), `pixel` (the logo assembling from scattered pixels), `ridge` (stacked moving ridgelines) and
   `halftone` (the logo as pulsing halftone dots on paper).
+- Five more (owner: "na, 5 more"): `?fill=flap` (a split-flap departure board whose letters flip and settle on the
+  lab's name, then "Boarding 22 ch"), `papercut` (layered paper hills in shades of its colour, with soft shadows),
+  `magazine` (each lab as an issue of a LabBox magazine; the slim posters are spines), `chrome` (its short name in
+  liquid chrome with a light sweep and a reflection) and `goo` (lava-lamp blobs rising and merging).
 
 ## 1 December, night: Jarvis short but warm
 

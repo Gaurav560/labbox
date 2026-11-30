@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { HeroCourse } from "./heroCourses";
 
 /*
@@ -22,13 +22,18 @@ import type { HeroCourse } from "./heroCourses";
  * black), syllabus (the course's real chapter titles dealt out as a stack of lesson cards), pixel (the logo assembling
  * from scattered pixels), ridge (stacked moving ridgelines, the "Unknown Pleasures" look) and halftone (the logo as
  * pulsing halftone dots on paper).
+ * Five more (owner: "na, 5 more"): flap (a split-flap departure board settling on the lab's name), papercut (layered
+ * paper hills with soft shadows), magazine (each lab as an issue of a LabBox magazine), chrome (the short name in liquid
+ * chrome with a light sweep) and goo (lava-lamp blobs rising and merging).
  * Chosen with ?fill=terminal|ascii|flow|neural|glass|hindi|chat|machine on the home page while the owner compares them; "pictures" is today's look.
  * Everything holds still for people who ask their system for reduced motion.
  */
 export type HeroFill = "pictures" | "terminal" | "ascii" | "flow" | "neural" | "glass" | "hindi" | "chat" | "machine" | "logo"
-  | "ticket" | "neon" | "bauhaus" | "globe" | "kinetic" | "keynote" | "syllabus" | "pixel" | "ridge" | "halftone";
+  | "ticket" | "neon" | "bauhaus" | "globe" | "kinetic" | "keynote" | "syllabus" | "pixel" | "ridge" | "halftone"
+  | "flap" | "papercut" | "magazine" | "chrome" | "goo";
 export const FILLS: HeroFill[] = ["pictures", "terminal", "ascii", "flow", "neural", "glass", "hindi", "chat", "machine", "logo",
-  "ticket", "neon", "bauhaus", "globe", "kinetic", "keynote", "syllabus", "pixel", "ridge", "halftone"];
+  "ticket", "neon", "bauhaus", "globe", "kinetic", "keynote", "syllabus", "pixel", "ridge", "halftone",
+  "flap", "papercut", "magazine", "chrome", "goo"];
 
 export function chosenFill(): HeroFill {
   try {
@@ -726,6 +731,130 @@ function Halftone({ c, open }: { c: HeroCourse; open: boolean }) {
   return <span className="hf hf-halftone" aria-hidden="true"><canvas ref={ref} /></span>;
 }
 
+const FLAP = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ";
+/* A split-flap departure board: every cell flips through letters and settles on the lab's name, then the boarding line. */
+function Flap({ c, open }: { c: HeroCourse; open: boolean }) {
+  const l = look(c);
+  const target = open ? [c.short.toUpperCase().slice(0, 30), c.live ? `BOARDING ${(SIZE[c.id] ?? "").split(" ")[0]} CH` : "COMING SOON"] : [l.mark];
+  const width = open ? 14 : 4;
+  const lines = open ? wrapFlap(target[0], width).concat([target[1].slice(0, width * 2)]).flatMap((t) => (t.length > width ? [t.slice(0, width), t.slice(width)] : [t])) : [l.mark];
+  const [shown, setShown] = useState<string[]>(() => lines.map((t) => " ".repeat(Math.max(t.length, 1))));
+  useEffect(() => {
+    if (still()) { setShown(lines.map((t) => t.padEnd(width))); return; }
+    let n = 0;
+    const id = window.setInterval(() => {
+      n += 1;
+      setShown(lines.map((t, r) => t.padEnd(open ? width : t.length).split("").map((ch, i) =>
+        n > 4 + i + r * 2 ? ch : FLAP[Math.floor(Math.random() * FLAP.length)]).join("")));
+      if (n > 4 + width + lines.length * 2) window.clearInterval(id);
+    }, 55);
+    return () => window.clearInterval(id);
+  }, [c.id, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <span className={`hf hf-flap ${open ? "" : "is-slim"}`} style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+      {open && <span className="hf-flap-head"><b>DEPARTURES</b><span>Platform: your machine</span></span>}
+      <span className="hf-flap-board">
+        {shown.map((row, r) => (
+          <span key={r} className={`hf-flap-row ${open && r === shown.length - 1 ? "is-last" : ""}`}>
+            {row.split("").map((ch, i) => <i key={i}>{ch}</i>)}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+function wrapFlap(text: string, width: number): string[] {
+  const out: string[] = [];
+  let line = "";
+  for (const w of text.split(" ")) {
+    if ((line + " " + w).trim().length > width) { if (line) out.push(line); line = w; } else line = (line + " " + w).trim();
+  }
+  if (line) out.push(line);
+  return out.slice(0, 3);
+}
+
+/* Layered paper hills cut from shades of the lab's colour, each with a soft shadow, drifting gently at its own pace. */
+function Papercut({ c, open }: { c: HeroCourse; open: boolean }) {
+  const l = look(c);
+  const hills = [
+    "M0 170 C60 120 110 150 160 120 C210 92 250 130 300 105 V400 H0Z",
+    "M0 215 C50 180 100 205 150 175 C200 150 240 190 300 165 V400 H0Z",
+    "M0 260 C70 225 120 255 170 230 C220 205 260 240 300 220 V400 H0Z",
+    "M0 305 C50 280 110 300 160 282 C210 265 250 290 300 275 V400 H0Z",
+    "M0 345 C60 325 120 345 170 330 C220 318 260 338 300 330 V400 H0Z",
+  ];
+  return (
+    <span className={`hf hf-paper ${open ? "" : "is-slim"}`} style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+      <svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice">
+        <defs><filter id="hf-shadow" x="-10%" y="-20%" width="120%" height="140%"><feDropShadow dx="0" dy="-4" stdDeviation="5" floodColor="#000" floodOpacity=".28" /></filter></defs>
+        <rect width="300" height="400" className="hp-sky" />
+        <circle cx="210" cy="80" r="34" className="hp-sun" />
+        {hills.map((d, i) => <path key={i} d={d} className={`hp-hill h${i}`} filter="url(#hf-shadow)" />)}
+      </svg>
+    </span>
+  );
+}
+
+/* Each lab as an issue of a LabBox magazine: masthead, cover lines, issue number, a big cover mark. */
+function Magazine({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
+  const l = look(c), m = more(c);
+  if (!open) {
+    return (
+      <span className="hf hf-mag is-slim" style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+        <span className="hf-mag-spine">No. {String(k + 1).padStart(2, "0")} · {c.short}</span>
+      </span>
+    );
+  }
+  return (
+    <span className="hf hf-mag" style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+      <span className="hf-mag-top"><span>The AI issue</span><span>No. {String(k + 1).padStart(2, "0")} · December 2026</span></span>
+      <span className="hf-mag-head">LabBox</span>
+      <span className="hf-mag-mark">{l.mark}</span>
+      <span className="hf-mag-lines">
+        <span>{c.live ? SIZE[c.id] : "Coming soon"}</span>
+        <span>“{m.q}”</span>
+        <span>Your own machine inside</span>
+      </span>
+    </span>
+  );
+}
+
+/* The short name in liquid chrome, a light sweeping across it, and its reflection below. */
+function Chrome({ c, open }: { c: HeroCourse; open: boolean }) {
+  const l = look(c);
+  return (
+    <span className={`hf hf-chrome ${open ? "" : "is-slim"}`} style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+      <span className="hf-chrome-word" data-t={l.mark}>{l.mark}</span>
+    </span>
+  );
+}
+
+/* Lava-lamp blobs in the lab's colour: they rise, meet and merge (an SVG goo filter). */
+function Goo({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
+  const l = look(c), id = `hf-goo-${c.id}-${open ? "o" : "s"}`;
+  const blobs = open ? 9 : 5;
+  return (
+    <span className={`hf hf-goo ${open ? "" : "is-slim"}`} style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+      <svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <filter id={id}><feGaussianBlur in="SourceGraphic" stdDeviation="12" result="b" />
+            <feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" /></filter>
+          <linearGradient id={`${id}-g`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ffe0a8" /><stop offset=".5" stopColor={l.color} /><stop offset="1" stopColor="#6b1d4a" />
+          </linearGradient>
+        </defs>
+        <g filter={`url(#${id})`} fill={`url(#${id}-g)`}>
+          <rect x="0" y="372" width="300" height="40" />
+          {Array.from({ length: blobs }, (_, i) => (
+            <circle key={i} className="hf-gb" cx={30 + ((i * 97 + k * 31) % 240)} cy="380" r={22 + ((i * 13) % 26)}
+              style={{ animationDuration: `${9 + ((i * 7) % 8)}s`, animationDelay: `${-((i * 3.1) % 9)}s` }} />
+          ))}
+        </g>
+      </svg>
+    </span>
+  );
+}
+
 export function PosterFill({ fill, c, open, k }: { fill: HeroFill; c: HeroCourse; open: boolean; k: number }) {
   if (fill === "terminal") return <Terminal c={c} open={open} />;
   if (fill === "ascii") return <Ascii c={c} open={open} k={k} />;
@@ -746,5 +875,10 @@ export function PosterFill({ fill, c, open, k }: { fill: HeroFill; c: HeroCourse
   if (fill === "pixel") return <Pixel c={c} open={open} />;
   if (fill === "ridge") return <Ridge c={c} open={open} k={k} />;
   if (fill === "halftone") return <Halftone c={c} open={open} />;
+  if (fill === "flap") return <Flap c={c} open={open} />;
+  if (fill === "papercut") return <Papercut c={c} open={open} />;
+  if (fill === "magazine") return <Magazine c={c} open={open} k={k} />;
+  if (fill === "chrome") return <Chrome c={c} open={open} />;
+  if (fill === "goo") return <Goo c={c} open={open} k={k} />;
   return null;
 }
