@@ -30,7 +30,7 @@ only fill in the transcript; a caption that repeats his own last words (an echo)
 """
 import asyncio
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 import logging
 import re
 import secrets
@@ -79,8 +79,9 @@ OFFER_AFTER = 2  # failed Checks in a row on one task before he offers help, onc
 FIRST_WAIT = 0.7  # seconds a reply's first sentence waits for the next (or for a tool call that makes it narration)
 PAGE_WAIT = 2.5  # seconds the page has to answer "what is on your screen" before he does without it
 MAX_PAGE_MESSAGE = 400_000  # characters: a screen report larger than this is not read
-TITLE_GAPS = (2, 1)  # replies without "Sir" between two that have it, in turn: Sir, 2 without, Sir, 1 without, Sir...
-# (owner, 1 December: "2 then 1, 2 then 1"), so replies 1, 4, 6, 9, 11 and so on
+TITLE_GAPS = (1,)  # replies without "Sir" between two that have it: one with, one without (owner, 1 December, late:
+# "sir after 1 reply ... 1 with sir 1 without sir"), so replies 1, 3, 5, 7 and so on
+RECENT_TALK = 600.0  # seconds: a new conversation this soon after the last thing he said starts without a greeting
 NO_WORDS_MAX = 3.0  # a sound this short with no words in it (a breath into a phone) gets no reply
 BARGE_VOICED = 0.4  # seconds of voice (slices with a human pitch) over him that make a real interruption
 BARGE_LOOKBACK = 0.8  # OpenAI reports a sound a little after it starts: voice this far back counts
@@ -323,6 +324,15 @@ def without_name(text: str, names: list[str], title: str) -> str:
     return text
 
 
+def without_dashes(text: str) -> str:
+    """No em or en dashes in what he says or shows (owner, 1 December: "remove em dashes from text shown from Jarvis"):
+    "back—your chapter" -> "back, your chapter"; a dash between numbers ("3–5") becomes "to"."""
+    text = re.sub(r"(\d)\s*[\u2013\u2014]\s*(\d)", r"\1 to \2", text)
+    text = re.sub(r"\s*[\u2014\u2013]\s*([.!?,;:]|$)", r"\1", text)  # a dash that ends a sentence
+    text = re.sub(r"\s*[\u2014\u2013]+\s*", ", ", text)
+    return re.sub(r",\s*,", ",", text)
+
+
 def openai_decides() -> bool:
     """JARVIS_LISTEN: OpenAI's turn detection alone decides (owner, 30 November), or the earlier guarded layer."""
     return get_settings().JARVIS_LISTEN != "guarded"
@@ -480,6 +490,8 @@ class LiveSession:
             piece = without_name(piece, self.names, title)
         if not title or not re.search(rf"\b{re.escape(title)}\b", piece):
             return piece
+        if re.search(rf"(\b(as|call you|calling you|called|address you)\s+|[\"\u201c\u2018']){re.escape(title)}\b", piece, re.I):
+            return piece  # talking about the title ("I call you Sir"), not addressing them: taking it out garbles it
         if turn.title_used or self.title_gap < self._gap_due():
             return without_title(piece, title)
         opening = not turn.text and re.match(rf"\s*{re.escape(title)}\b", piece)
@@ -1073,6 +1085,10 @@ class LiveSession:
             if not decision.greet:
                 await self.event("greeting", spoken=False, reason=decision.reason)
                 return False
+        if self._talked_recently():  # this login counts as greeted: they spoke with him minutes ago
+            await self.event("greeting", spoken=False, reason="spoke recently")
+            return False
+        with Session(engine) as db:
             ctx = self._context(db)
             recent = list(db.exec(select(JarvisTurn.text).where(JarvisTurn.user_id == self.user_id,
                                                                 col(JarvisTurn.turn_id).startswith(GREETING_PREFIX))
@@ -1082,6 +1098,17 @@ class LiveSession:
         await self._ask(greeting.instructions(ctx, recent), prefix=GREETING_PREFIX)
         return True
 
+    def _talked_recently(self) -> bool:
+        """He spoke with them in the last RECENT_TALK seconds, in an earlier conversation (a reload, a new tab): no
+        greeting and no opener, he just listens (owner, 1 December: "keep quiet", then a page reload brought "Good
+        evening, Sir" again)."""
+        since = utcnow() - timedelta(seconds=RECENT_TALK)
+        with Session(engine) as db:
+            row = db.exec(select(JarvisTurn.id).where(JarvisTurn.user_id == self.user_id, JarvisTurn.role == "jarvis",
+                                                      JarvisTurn.session_id != (self.session_id or 0),
+                                                      col(JarvisTurn.created_at) > since).limit(1)).first()
+        return row is not None
+
     async def _open(self) -> bool:
         """They opened him (the panel, or the first connection they asked for): he starts the conversation, like a
         person (owner, 28 November). Not a proactive initiation: they asked for him. Not again within OPENER_GAP."""
@@ -1089,6 +1116,8 @@ class LiveSession:
             return False
         if self.last_spoken and time.monotonic() - self.last_spoken < OPENER_GAP:
             return False  # he has just spoken (a greeting, an answer): no starting over
+        if self._talked_recently():
+            return False
         with Session(engine) as db:
             if usage.today(db, self._user(db)).voice_left <= 0:
                 return False
@@ -1523,6 +1552,7 @@ class LiveSession:
                 if len(turn.pointed) < pointing.MAX_POINTS and t not in points and t not in turn.pointed:
                     points.append(t)
             turn.pointed += [p for p in points if p not in turn.pointed]
+        piece = without_dashes(piece)
         piece = self._tame_title(turn, piece)
         if (self.title and turn.speak_aloud and not turn.text and not turn.title_used and self.title_gap >= self._gap_due()
                 and not re.search(rf"\b{re.escape(self.title)}\b", piece)):
