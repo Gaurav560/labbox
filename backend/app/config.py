@@ -186,7 +186,8 @@ class Settings(BaseSettings):
     FISH_PRICE_PER_MILLION_BYTES: float = 0.0  # 15.0 for s2.1-pro
     JARVIS_TIMEZONE: str = "Asia/Kolkata"  # greetings use IST unless the learner chose another zone
     JARVIS_DAILY_INITIATIONS: int = 5  # proactive greetings a day
-    JARVIS_DAILY_VOICE_MINUTES: int = 15  # the learner's speech plus Jarvis's, measured on the server
+    JARVIS_DAILY_VOICE_MINUTES: int = 20  # the learner's speech plus Jarvis's, measured on the server (owner, 30 November: 20)
+    JARVIS_ADMIN_VOICE_MINUTES: int = 60  # the same for admins (owner, 30 November: "admin ... 60 mins, rest all 20")
 
     @field_validator("JWT_SECRET")
     @classmethod

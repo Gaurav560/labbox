@@ -411,6 +411,8 @@ const JARVIS_FIELDS: [string, string, string][] = [
   ["jarvis_pro_minutes", "Pro minutes a day", "Per learner."],
   ["jarvis_trial_minutes", "Free trial minutes", "Once per account."],
   ["jarvis_trials_per_day", "Free trials a day", "Across the whole site."],
+  ["jarvis_daily_voice_minutes", "Voice minutes a day (learners)", "Live Jarvis: their speech plus his, per learner."],
+  ["jarvis_admin_voice_minutes", "Voice minutes a day (admins)", "The same, for admins."],
 ];
 
 /** The Jarvis tab (owner, 28 November): what it costs, today and this month, and the limits that keep it in budget. */

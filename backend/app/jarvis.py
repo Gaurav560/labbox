@@ -50,6 +50,7 @@ SETTING_KEYS = {
     # Jarvis live (specs/jarvis.md, Part 8): changeable in Admin like the rest.
     "jarvis_daily_initiations": "JARVIS_DAILY_INITIATIONS",
     "jarvis_daily_voice_minutes": "JARVIS_DAILY_VOICE_MINUTES",
+    "jarvis_admin_voice_minutes": "JARVIS_ADMIN_VOICE_MINUTES",
 }
 
 # How he sounds. The voice id (JARVIS_VOICE) fixes the timbre; these words shape accent, pace, intonation and emotion.
