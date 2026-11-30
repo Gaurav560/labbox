@@ -308,6 +308,15 @@ def without_title(text: str, title: str) -> str:
     return re.sub(r"\s{2,}", " ", out)
 
 
+def without_name(text: str, names: list[str], title: str) -> str:
+    """Their name, in any form, becomes the title: "Gaurav Sir" -> "Sir", "Thanks, Gaurav." -> "Thanks, Sir." (owner,
+    30 November: "call me sir only. no Gaurav Sir, no Gaurav"). The title's own pacing then decides whether it stays."""
+    t = re.escape(title)
+    for n in names:
+        text = re.sub(rf"(\b{t}\s+)?\b{re.escape(n)}\b(\s+{t}\b)?", title, text, flags=re.I)
+    return text
+
+
 def openai_decides() -> bool:
     """JARVIS_LISTEN: OpenAI's turn detection alone decides (owner, 30 November), or the earlier guarded layer."""
     return get_settings().JARVIS_LISTEN != "guarded"
@@ -365,6 +374,7 @@ class LiveSession:
     sound_span: float = 0.0  # OpenAI's length of the last sound (speech_started to speech_stopped)
     title: str | None = None  # what he calls them ("Sir", or their first name), from the context
     title_gap: int = TITLE_GAP  # replies since he last said it; he may say it once it reaches TITLE_GAP
+    names: list = field(default_factory=list)  # their name's forms, never said when a title is set
     audible: bool = False  # the browser is playing his voice (it may play on after his turn has ended here)
     barge: dict | None = None  # a sound over his voice, not yet known to be speech: {"timer": task}
     voiced: list = field(default_factory=list)  # (monotonic time, seconds of voice) from the browser, the last few seconds
@@ -445,6 +455,8 @@ class LiveSession:
                             chosen_tz=pref.timezone,
                             memories=memory.for_context(db, user))
         self.title = ctx.address
+        forms = context.name_forms(ctx.name)
+        self.names = [] if not ctx.address or ctx.address in forms else forms  # a title such as "Sir": the name is never said
         return ctx
 
     def _tame_title(self, turn: Turn, piece: str) -> str:
@@ -452,6 +464,8 @@ class LiveSession:
         night: "it starts with sir at every turn ... after 5 or 6 turns it becomes awkward"). The model is asked for
         this too, but did not keep to it (6 replies in 7), so the words are checked here, before they are spoken."""
         title = self.title
+        if title and self.names:
+            piece = without_name(piece, self.names, title)
         if not title or not re.search(rf"\b{re.escape(title)}\b", piece):
             return piece
         if turn.title_used or self.title_gap < TITLE_GAP:
