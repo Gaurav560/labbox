@@ -2808,3 +2808,13 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 }
 /* The smallest phones: the daily drill's heading row wraps instead of pushing "+20 XP" off the screen. */
 @media (max-width: 400px) { .drill-head { flex-wrap: wrap; } }
+/* Jarvis on phones (owner, 30 November): a smaller orb clear of the browser's bottom bar, and his panel as a sheet across
+   the screen's width, above the orb; the visual is shorter so the conversation fits. */
+@media (max-width: 760px) {
+  .jl { right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); gap: 10px; }
+  .jl-orb { width: 60px; height: 60px; }
+  .jl-card { position: fixed; left: 8px; right: 8px; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); width: auto;
+    max-height: calc(100dvh - 110px - env(safe-area-inset-bottom, 0px)); padding: 12px 12px 10px; border-radius: 16px; }
+  .jl-visual { height: 150px; }
+  .jl-bubble { max-width: calc(100vw - 96px); }
+}
