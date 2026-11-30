@@ -71,6 +71,9 @@ export default function ProfileMenu({ username }: { username: string }) {
             </>
           )}
           <JarvisSwitch />
+          {/* On phones the top bar's links move here (owner, 30 November: the bar was wider than an iPhone) */}
+          <Link className="profile-link profile-phone-only" to="/library" onClick={() => setOpen(false)}>Premium Reads</Link>
+          {user?.is_admin && <Link className="profile-link profile-phone-only" to="/admin" onClick={() => setOpen(false)}>Admin</Link>}
           <Link className="profile-link" to="/certificates" onClick={() => setOpen(false)}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="9" r="6" /><path d="M8.5 14 7 22l5-3 5 3-1.5-8" />
