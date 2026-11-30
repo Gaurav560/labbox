@@ -41,6 +41,10 @@
   Art Institute of Chicago (Hiroshige's Sudden Shower over Shin-Ohashi, Kanbara Evening Snow, Monkey Bridge, Fireworks at
   Ryogoku, Snow at Akabane Bridge; Hokusai's Kintai Bridge, Choshi, Kirifuri Waterfall; Kuniyoshi's Genpei sea battle),
   1100 px WebP in public/ukiyo/hero-new with CREDITS.txt.
+- Topic first, two samples (owner: "these images take more focus than the topic itself"): `?tone=duo` turns every print
+  into a quiet one-colour ground in its lab's deep colour, with the topic large on top (kicker with size, name, promise,
+  logo, "Start the lab"); `?tone=split` gives the open poster a solid colour panel with that text and keeps the print as
+  a strip on its right, the other posters muted until hovered.
 - "Only for serious upskillers and learners": no box, plain sentence case instead of boxed capitals (owner: "remove this
   box, write casually, plain").
 - "Learn to ride it.": indigo blue in light, red in dark, in both heroes (owner: "red for dark theme, blue for light").

@@ -1,7 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { HERO_COURSES, type HeroCourse } from "./heroCourses";
-import { isBoard, isThemed, PosterFill, type HeroFill } from "./heroFills";
+import { isBoard, isThemed, labMeta, PosterFill, type HeroFill } from "./heroFills";
+
+/* Topic first (owner, 1 December: "these images take more focus than the topic itself, what to do?"): ?tone=duo turns every
+ * print into a quiet one-colour ground in the lab's deep colour, with the topic large on top; ?tone=split gives the open
+ * poster a solid text panel (name, promise, size, logo) and keeps the print as a narrow image beside it. */
+type Tone = "" | "duo" | "split";
+const TONE: Tone = (() => {
+  try { const t = new URLSearchParams(window.location.search).get("tone"); return t === "duo" || t === "split" ? t : ""; } catch { return ""; }
+})();
 
 /*
  * The home page hero's course panels (owner, 30 November, after a Netflix concept by Sandhill Studio: "this design ...
@@ -30,7 +38,19 @@ function Panel({ c, k, open, onOpen, fill }: { c: HeroCourse; k: number; open: b
         ? <img src={art(c)} alt="" draggable={false} loading={k < 3 ? "eager" : "lazy"} />
         : <PosterFill fill={fill} c={c} open={open} k={k} />}
       <span className="uh-poster-shade" />
-      {open ? (
+      {open && TONE ? (
+        <span className="uh-poster-body is-topic">
+          <span className="uh-topic">
+            <span className="uh-topic-kicker">{c.live ? "AI lab" : "Coming soon"}{labMeta(c).size && c.live ? ` · ${labMeta(c).size}` : ""}</span>
+            <strong>{c.title}</strong>
+            <span className="uh-topic-line">{c.line}</span>
+            <span className="uh-topic-foot">
+              <img className="uh-topic-logo" src={`/logos/${labMeta(c).logo}.svg`} alt="" draggable={false} />
+              {c.live && <span className="uh-topic-cta">Start the lab →</span>}
+            </span>
+          </span>
+        </span>
+      ) : open ? (
         <span className="uh-poster-body">
           <strong>{c.title}</strong>
           {c.live && <span className="uh-poster-go" aria-hidden="true">→</span>}
@@ -40,10 +60,11 @@ function Panel({ c, k, open, onOpen, fill }: { c: HeroCourse; k: number; open: b
       )}
     </>
   );
-  const cls = `uh-poster ${open ? "is-open" : ""} ${c.live ? "" : "is-soon"} fill-${fill}`;
-  if (open && c.live) return <Link to={`/courses/${c.id}`} className={cls} draggable={false} aria-label={`${c.title}: ${c.line}`}>{inner}</Link>;
-  if (open) return <div className={cls} aria-label={`${c.title}, coming soon: ${c.line}`}>{inner}</div>;
-  return <button type="button" className={cls} onClick={onOpen} aria-label={`Show ${c.title}`}>{inner}</button>;
+  const tint = { "--deep": labMeta(c).deep } as CSSProperties;
+  const cls = `uh-poster ${open ? "is-open" : ""} ${c.live ? "" : "is-soon"} fill-${fill} ${TONE ? `tone-${TONE}` : ""}`;
+  if (open && c.live) return <Link to={`/courses/${c.id}`} className={cls} style={tint} draggable={false} aria-label={`${c.title}: ${c.line}`}>{inner}</Link>;
+  if (open) return <div className={cls} style={tint} aria-label={`${c.title}, coming soon: ${c.line}`}>{inner}</div>;
+  return <button type="button" className={cls} style={tint} onClick={onOpen} aria-label={`Show ${c.title}`}>{inner}</button>;
 }
 
 export default function HeroPanels({ fill = "pictures" }: { fill?: HeroFill }) {
@@ -58,7 +79,7 @@ export default function HeroPanels({ fill = "pictures" }: { fill?: HeroFill }) {
   const live = C.filter((c) => c.live).length;
   const cur = C[on];
   return (
-    <div className={`uh-screen-frame ${fill === "pictures" ? "" : `fill-${fill}`} ${isBoard(fill) ? "is-board" : ""} ${isThemed(fill) ? "is-themed" : ""}`} role="region" aria-roledescription="carousel" aria-label="LabBox AI labs"
+    <div className={`uh-screen-frame ${TONE ? "has-topic" : ""} ${fill === "pictures" ? "" : `fill-${fill}`} ${isBoard(fill) ? "is-board" : ""} ${isThemed(fill) ? "is-themed" : ""}`} role="region" aria-roledescription="carousel" aria-label="LabBox AI labs"
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
       <div className="uh-screen-bar">
         <span>AI labs</span>

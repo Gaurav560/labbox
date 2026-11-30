@@ -2089,3 +2089,32 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 :root[data-theme="dark"] .uh-screen-frame.fill-neon .uh-poster, :root[data-theme="dark"] .uh-screen-frame.fill-neon .uh-poster:not(.is-open) { background: #141416; }
 /* "Only for serious upskillers and learners": no box, plain and casual (owner, 1 December) */
 .uh-for { display: block; padding: 0; border: 0; font: 500 16px/1.4 var(--font-text); letter-spacing: 0; text-transform: none; color: var(--vermilion); }
+/* Topic first (owner, 1 December: "these images take more focus than the topic itself"). ?tone=duo or ?tone=split. */
+.uh-topic { display: grid; gap: 10px; max-width: 34em; }
+.uh-topic-kicker { font: 700 11px var(--font-code); letter-spacing: .18em; text-transform: uppercase; color: #f3d9b1; }
+.uh-poster-body.is-topic strong { font: 700 clamp(30px, 8.6cqw, 50px)/1.02 var(--font-serif); letter-spacing: -.01em; text-shadow: none; }
+.uh-topic-line { font: 400 clamp(14px, 2.6cqw, 17px)/1.45 var(--font-text); color: #f1ebe0e6; }
+.uh-topic-foot { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.uh-topic-logo { position: static !important; width: 30px !important; height: 30px !important; object-fit: contain; filter: brightness(0) invert(1) !important;
+  opacity: .9; transform: none !important; animation: none !important; }
+.uh-topic-cta { font: 600 14px var(--font-text); padding: 9px 16px; border-radius: 999px; background: #fffaf0; color: #15120e; }
+.uh-poster-body.is-topic { align-items: flex-end; padding: clamp(20px, 4cqw, 34px); }
+/* duo: every print becomes a quiet one-colour ground in the lab's deep colour */
+.uh-poster.tone-duo { background: var(--deep); }
+.uh-poster.tone-duo img { filter: grayscale(1) contrast(.85) brightness(.9) !important; mix-blend-mode: luminosity; opacity: .38; }
+.uh-poster.tone-duo.is-open img { opacity: .32; }
+.uh-poster.tone-duo .uh-poster-shade { background: linear-gradient(180deg, color-mix(in srgb, var(--deep) 10%, transparent) 0%, color-mix(in srgb, var(--deep) 70%, #000) 100%); }
+.uh-poster.tone-duo:not(.is-open) .uh-poster-shade { background: linear-gradient(180deg, #0000 40%, #0000004d); }
+.uh-poster.tone-duo:not(.is-open):hover img { opacity: .6; }
+/* split: the open poster is a solid text panel with the print as a narrow strip on its right */
+.uh-poster.tone-split.is-open { background: var(--deep); }
+.uh-poster.tone-split.is-open img { left: auto; width: 38%; filter: none !important; -webkit-mask-image: linear-gradient(90deg, #0000, #000 22%); mask-image: linear-gradient(90deg, #0000, #000 22%); }
+.uh-poster.tone-split.is-open .uh-poster-shade { background: linear-gradient(90deg, var(--deep) 0%, var(--deep) 52%, #0000 70%); }
+.uh-poster.tone-split.is-open .uh-poster-body.is-topic { right: 34%; align-items: center; }
+.uh-poster.tone-split:not(.is-open) img { filter: saturate(.35) brightness(.7) !important; }
+.uh-poster.tone-split:not(.is-open):hover img { filter: saturate(.8) brightness(.85) !important; }
+@media (max-width: 760px) { .uh-poster.tone-split.is-open img { width: 100%; opacity: .25; -webkit-mask-image: none; mask-image: none; }
+  .uh-poster.tone-split.is-open .uh-poster-body.is-topic { right: 0; } .uh-poster.is-open { height: 360px; } }
+.uh-poster.is-open .uh-topic-foot .uh-topic-logo { filter: brightness(0) invert(1) !important; opacity: .92 !important; mix-blend-mode: normal !important;
+  -webkit-mask-image: none !important; mask-image: none !important; width: 30px !important; left: auto; }
+.uh-screen-frame.has-topic .uh-screen-line { display: none; }

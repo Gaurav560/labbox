@@ -993,3 +993,9 @@ export function PosterFill({ fill, c, open, k }: { fill: HeroFill; c: HeroCourse
   if (fill === "goo") return <Goo c={c} open={open} k={k} />;
   return null;
 }
+
+/* What the hero's open poster says about a lab when the topic leads (owner, 1 December: "these images take more focus
+ * than the topic itself"): its size, its main technology's logo, its one deep colour. */
+export function labMeta(c: HeroCourse): { size: string; logo: string; deep: string } {
+  return { size: SIZE[c.id] ?? "", logo: MAIN_LOGO[c.id] ?? "python", deep: DEEP[c.id] ?? "#3a3530" };
+}
