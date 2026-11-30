@@ -1,5 +1,17 @@
 # Changelog
 
+## 30 November: iPhone fixes after the owner's test (profile menu, a constant sound, Jarvis not answering)
+
+- The profile menu (and Exit) opened behind the page on phones: a phone top bar hid what spilled out of it. It now
+  opens on top of everything, Jarvis included; checked at iPhone 15 size on the home page, a course page and a lab.
+- The quiet keep-awake sound that stops desktop audio from cutting his first word was heard on the iPhone as a
+  constant noise. Touch screens go without it.
+- "The microphone could not be opened": one iPhone tap fires three events, and each asked for the microphone. It is
+  now asked for once.
+- "Jarvis could not think of an answer": a sentence heard as two turns a moment apart made OpenAI refuse the second
+  reply (one was already starting). He now stops that one and asks once more, at most three times, with no error.
+  A new fake-Jarvis test covers it.
+
 ## 30 November: phones fit; the home hero's new shape (Ukiyo)
 
 - Phones (owner's iPhone 15: the dashboard and Premium Reads shifted left, the certificate cut off): the top bar's text

@@ -47,6 +47,7 @@ class Script:
         self.notes: list[str] = []  # quiet notes added to the conversation (things that happened on the page)
         self.preamble = ""  # words the model writes before a tool call in the same reply ("Let me take a quick look.")
         self.instruction_updates: list[str] = []
+        self.busy = 0  # replies refused with "conversation_already_has_active_response" before one is accepted
 
 
 SCRIPT = Script()
@@ -126,6 +127,12 @@ class FakeBrain:
 
     async def respond(self, instructions=None):
         SCRIPT.prompts.append(instructions or "")
+        if SCRIPT.busy:  # like OpenAI when a reply was still starting: an error event, no reply
+            SCRIPT.busy -= 1
+            await self.q.put({"type": "error", "error": {"type": "invalid_request_error",
+                              "code": "conversation_already_has_active_response",
+                              "message": "Conversation already has an active response in progress"}})
+            return
         self.responses += 1
         rid = f"resp_{self.responses}"
         self.active = rid
@@ -1431,3 +1438,21 @@ def test_admins_get_60_voice_minutes_a_day_and_everyone_else_20(api):
             admin.is_admin = False  # no test account stays admin
             s.add(admin)
             s.commit()
+
+
+def test_a_reply_refused_as_already_active_is_asked_for_again_without_an_error(api, openai_mode):
+    """Owner's iPhone test (30 November): a sentence heard as two turns a moment apart made OpenAI refuse the second
+    reply ("already has an active response") and he showed "could not think of an answer". Now he asks again."""
+    h, uid = signup(api)
+    SCRIPT.busy = 1
+    SCRIPT.transcripts = ["What is a JWT?"]
+    SCRIPT.replies = ["A JWT is a signed token."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 10)
+        events = read(ws, lambda e: e["type"] == "turn_end")
+    said = [e["text"] for e in events if isinstance(e, dict) and e["type"] == "reply_text"]
+    assert " ".join(said) == "A JWT is a signed token."
+    assert not any(isinstance(e, dict) and e["type"] == "error" for e in events)
+    assert len(SCRIPT.prompts) == 2  # refused once, asked again once

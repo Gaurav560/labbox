@@ -84,6 +84,8 @@ BARGE_VOICED = 0.4  # seconds of voice (slices with a human pitch) over him that
 BARGE_LOOKBACK = 0.8  # OpenAI reports a sound a little after it starts: voice this far back counts
 BARGE_FALLBACK = 2.5  # without voice reports (an older page), still talking this long after the sound began stops him
 HOLD_WAIT = 3.0  # how long a sound waits for its words (they come in about a third of a second)
+BUSY_RETRIES = 3  # "already has an active response": asked again at most this many times in a row
+BUSY_WAIT = 0.35  # seconds between cancelling the reply that was starting and asking again
 MAX_WORDS_PER_SECOND = 6.0  # more words than this for the sound's length: invented by speech recognition
 UNCLEAR_SECONDS = 2.5  # a sound this long (with OpenAI's pause after it) that had no words: "I didn't catch that"
 # What speech recognition writes for a creak, a breath, a cough or a rustle.
@@ -400,6 +402,7 @@ class LiveSession:
     send_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     voice_ok: bool = True
     limited: bool = False  # the daily voice time is used up: no more listening today
+    busy_retries: int = 0  # replies asked for again after "already has an active response" (reset by each reply)
 
     # ------------------------------------------------ sending
 
@@ -724,7 +727,13 @@ class LiveSession:
                     err = ev.get("error") or {}
                     log.warning("Jarvis live: OpenAI error for learner %s: %s %s: %s", self.user_id, err.get("type"),
                                 err.get("code"), str(err.get("message", ""))[:300])
-                    if "cancel" not in str(err.get("code", "")):
+                    if err.get("code") == "conversation_already_has_active_response":
+                        # A sentence heard as two turns a moment apart (owner's iPhone test, 30 November): the second
+                        # asked for a reply while the first was starting. Stop that one and answer once, for all of it.
+                        if self.busy_retries < BUSY_RETRIES:
+                            self.busy_retries += 1
+                            asyncio.create_task(self._answer_again())
+                    elif "cancel" not in str(err.get("code", "")):
                         await self.event("error", code="thinking_unavailable", message=str(err.get("message", ""))[:200], retry=True)
                 elif kind == "brain.closed" and not self.closed and brain is self.brain:
                     log.warning("Jarvis live: OpenAI closed the connection for learner %s; reconnecting", self.user_id)
@@ -845,6 +854,18 @@ class LiveSession:
                 await self.brain.delete_item(item)
             except BrainError:
                 pass
+
+    async def _answer_again(self) -> None:
+        """OpenAI was still starting a reply: cancel it, give it a moment, then ask once more (the conversation holds
+        everything they said, so one reply covers both parts)."""
+        if self.brain:
+            try:
+                await self.brain.cancel()
+            except BrainError:
+                pass
+        await asyncio.sleep(BUSY_WAIT)
+        instructions, prefix, speak_aloud = self.ask_with
+        await self._ask(instructions, prefix=prefix, speak_aloud=speak_aloud, item=self.pending.get("item", "") if self.pending else "")
 
     async def _on_learner_turn(self, gate: Gate | None = None, text: str | None = None, item: str = "") -> None:
         """They finished speaking: check the day's limit, then ask for his reply. Its length is set for this reply alone
@@ -1053,6 +1074,7 @@ class LiveSession:
             await self.event("error", code="thinking_unavailable", message=str(e)[:200], retry=True)
 
     def _begin_turn(self, response: dict) -> None:
+        self.busy_retries = 0
         how = self.pending or {"prefix": "", "count_history": True, "speak_aloud": True}
         self.pending = None
         self.turn_no += 1

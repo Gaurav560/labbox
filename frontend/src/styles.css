@@ -1411,7 +1411,7 @@ button.status-item:hover { background: var(--hover); color: var(--text); }
 /* Phones: a reading mode (the owner's UX review, step 4). The lesson fills the screen; the header keeps
    only what reading needs, so nothing runs off the right edge. */
 .lab-page.is-phone .left-panel { width: 100% !important; flex: 1; }
-.lab-page.is-phone .topbar { gap: 8px; padding-left: 12px; padding-right: 12px; overflow: hidden; }
+.lab-page.is-phone .topbar { gap: 8px; padding-left: 12px; padding-right: 12px; min-width: 0; } /* not overflow: hidden: it cut off the profile menu */
 .lab-page.is-phone .topbar > .brand,
 .lab-page.is-phone .topbar > .brand + .muted,
 .lab-page.is-phone .topbar .lab-progress,
@@ -2783,7 +2783,7 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
    into the profile menu, the bar never grows wider than the screen, and the certificate's columns may shrink. */
 .profile-phone-only { display: none; }
 @media (max-width: 560px) {
-  .topbar { min-width: 0; overflow: hidden; }
+  .topbar { min-width: 0; }
   .topbar > .btn-ghost { display: none; }
   .profile-phone-only { display: flex; }
 }
@@ -2818,3 +2818,5 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
   .jl-visual { height: 150px; }
   .jl-bubble { max-width: calc(100vw - 96px); }
 }
+/* The profile menu above everything, Jarvis's panel included (owner's iPhone, 30 November: Exit could not be tapped). */
+.ts-pop.profile-pop { z-index: 1000; max-width: calc(100vw - 16px); }
