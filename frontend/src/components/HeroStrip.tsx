@@ -12,13 +12,21 @@ import { HERO_COURSES, type HeroCourse } from "./heroCourses";
  */
 const SECONDS = 2.5; // owner, 30 November: "auto scroll every 2.5 seconds"
 const C = HERO_COURSES;
-const ART: Record<string, string> = {
-  "forward-deployed-engineer": "/ukiyo/heroes/wave-rider-real.webp",
-  "rag-vector-databases": "/home/ai/rag-vector-databases.webp",
-  langchain: "/home/ai/langchain.webp",
-  langgraph: "/home/ai/langgraph.webp",
-  langchain4j: "/home/ai/langchain4j.webp",
-  "spring-ai": "/home/ai/spring-ai.webp",
+// Each course's own look (owner, 30 November: "cool modern looks for the cards ... very beautiful"): two colours for a
+// soft gradient with glow, and the real logos of what it teaches (public/logos, devicon and Simple Icons licences);
+// the courses not built yet show a drawn icon instead of logos.
+const LOOK: Record<string, { c1: string; c2: string; logos?: string[] }> = {
+  "forward-deployed-engineer": { c1: "#e2583f", c2: "#f59e0b", logos: ["python", "langgraph"] },
+  "rag-vector-databases": { c1: "#0ea5e9", c2: "#14b8a6", logos: ["python", "huggingface"] },
+  langchain: { c1: "#0f766e", c2: "#34d399", logos: ["langchain", "python"] },
+  langgraph: { c1: "#4f46e5", c2: "#a855f7", logos: ["langgraph", "python"] },
+  langchain4j: { c1: "#ea580c", c2: "#ef4444", logos: ["langchain4j", "java"] },
+  "spring-ai": { c1: "#16a34a", c2: "#65a30d", logos: ["spring-ai", "java"] },
+  "evals-and-observability": { c1: "#7c3aed", c2: "#db2777" },
+  "coding-agents": { c1: "#0f172a", c2: "#0e7490" },
+  "mcp-servers": { c1: "#1d4ed8", c2: "#06b6d4" },
+  "ai-security": { c1: "#9f1239", c2: "#ea580c" },
+  "agent-from-scratch": { c1: "#b45309", c2: "#eab308" },
 };
 const svg = (d: ReactNode) => (
   <svg viewBox="0 0 48 48" width="56" height="56" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
@@ -59,11 +67,16 @@ function place(k: number, rot: number) {
 }
 
 function Card({ c, k, rot, onPick }: { c: HeroCourse; k: number; rot: number; onPick: (k: number) => void }) {
-  const art = ART[c.id];
+  const look = LOOK[c.id];
   const p = place(k, rot);
   const body = (
     <>
-      <span className={`uh-rcard-art ${art ? "" : "is-icon"}`}>{art ? <img src={art} alt="" loading="lazy" draggable={false} /> : ICON[c.id]}</span>
+      <span className="uh-rcard-art">
+        <span className="uh-rcard-no">{String(k + 1).padStart(2, "0")}</span>
+        <span className="uh-rcard-glass">
+          {look.logos ? look.logos.map((l) => <img key={l} src={`/logos/${l}.svg`} alt="" draggable={false} />) : ICON[c.id]}
+        </span>
+      </span>
       <span className="uh-rcard-text">
         <span className={`uh-scard-tag ${c.live ? "is-live" : ""}`}>{c.live ? "AI lab" : "Coming soon"}</span>
         <strong>{c.title}</strong>
@@ -71,7 +84,7 @@ function Card({ c, k, rot, onPick }: { c: HeroCourse; k: number; rot: number; on
       </span>
     </>
   );
-  const style = { transform: p.transform, zIndex: p.zIndex, opacity: p.opacity };
+  const style = { transform: p.transform, zIndex: p.zIndex, opacity: p.opacity, "--c1": look.c1, "--c2": look.c2 } as React.CSSProperties;
   const cls = `uh-rcard ${p.front ? "is-front" : ""} ${p.far ? "is-far" : ""}`;
   if (p.front && c.live) {
     return <Link to={`/courses/${c.id}`} className={cls} style={style} draggable={false} aria-label={`${c.title}: ${c.line}`}>{body}</Link>;
