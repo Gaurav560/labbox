@@ -28,6 +28,10 @@
   lab's name, then "Boarding 22 ch"), `papercut` (layered paper hills in shades of its colour, with soft shadows),
   `magazine` (each lab as an issue of a LabBox magazine; the slim posters are spines), `chrome` (its short name in
   liquid chrome with a light sweep and a reflection) and `goo` (lava-lamp blobs rising and merging).
+- The split-flap family, premium and following the theme (owner liked `flap`: "variants ... more premium polished, light
+  in light and dark in dark"): `flap` (refined board), `solari` (every letter folds down as it settles), `departures` (a
+  timetable: time, destination and gate flaps, lit status, the lab on show "Boarding") and `flipclock` (big flip
+  cards: the lab's code and its chapters). Ivory cards in light, graphite in dark; the frame and text follow.
 
 ## 1 December, night: Jarvis short but warm
 

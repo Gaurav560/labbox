@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { HeroCourse } from "./heroCourses";
+import { HERO_COURSES, type HeroCourse } from "./heroCourses";
 
 /*
  * What fills the home hero's posters instead of pictures (owner, 1 December: "insert something cool instead of images").
@@ -30,10 +30,12 @@ import type { HeroCourse } from "./heroCourses";
  */
 export type HeroFill = "pictures" | "terminal" | "ascii" | "flow" | "neural" | "glass" | "hindi" | "chat" | "machine" | "logo"
   | "ticket" | "neon" | "bauhaus" | "globe" | "kinetic" | "keynote" | "syllabus" | "pixel" | "ridge" | "halftone"
-  | "flap" | "papercut" | "magazine" | "chrome" | "goo";
+  | "flap" | "papercut" | "magazine" | "chrome" | "goo" | "solari" | "departures" | "flipclock";
 export const FILLS: HeroFill[] = ["pictures", "terminal", "ascii", "flow", "neural", "glass", "hindi", "chat", "machine", "logo",
   "ticket", "neon", "bauhaus", "globe", "kinetic", "keynote", "syllabus", "pixel", "ridge", "halftone",
-  "flap", "papercut", "magazine", "chrome", "goo"];
+  "flap", "papercut", "magazine", "chrome", "goo", "solari", "departures", "flipclock"];
+/* The split-flap family (owner liked "flap": "variants ... more premium polished, light in light and dark in dark"). */
+export const isBoard = (f: HeroFill) => f === "flap" || f === "solari" || f === "departures" || f === "flipclock";
 
 export function chosenFill(): HeroFill {
   try {
@@ -732,36 +734,21 @@ function Halftone({ c, open }: { c: HeroCourse; open: boolean }) {
 }
 
 const FLAP = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ";
-/* A split-flap departure board: every cell flips through letters and settles on the lab's name, then the boarding line. */
-function Flap({ c, open }: { c: HeroCourse; open: boolean }) {
-  const l = look(c);
-  const target = open ? [c.short.toUpperCase().slice(0, 30), c.live ? `BOARDING ${(SIZE[c.id] ?? "").split(" ")[0]} CH` : "COMING SOON"] : [l.mark];
-  const width = open ? 14 : 4;
-  const lines = open ? wrapFlap(target[0], width).concat([target[1].slice(0, width * 2)]).flatMap((t) => (t.length > width ? [t.slice(0, width), t.slice(width)] : [t])) : [l.mark];
-  const [shown, setShown] = useState<string[]>(() => lines.map((t) => " ".repeat(Math.max(t.length, 1))));
+/* Rows of text that start scrambled and settle letter by letter, left to right, row by row. */
+function useSettling(rows: string[], key: string): string[] {
+  const [shown, setShown] = useState<string[]>(() => rows.map((t) => " ".repeat(t.length)));
   useEffect(() => {
-    if (still()) { setShown(lines.map((t) => t.padEnd(width))); return; }
+    if (still()) { setShown(rows); return; }
     let n = 0;
+    const longest = Math.max(...rows.map((r) => r.length));
     const id = window.setInterval(() => {
       n += 1;
-      setShown(lines.map((t, r) => t.padEnd(open ? width : t.length).split("").map((ch, i) =>
-        n > 4 + i + r * 2 ? ch : FLAP[Math.floor(Math.random() * FLAP.length)]).join("")));
-      if (n > 4 + width + lines.length * 2) window.clearInterval(id);
-    }, 55);
+      setShown(rows.map((t, r) => t.split("").map((ch, i) => (n > 3 + i + r * 2 ? ch : ch === " " && n < 3 ? " " : FLAP[Math.floor(Math.random() * FLAP.length)])).join("")));
+      if (n > 4 + longest + rows.length * 2) window.clearInterval(id);
+    }, 60);
     return () => window.clearInterval(id);
-  }, [c.id, open]); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <span className={`hf hf-flap ${open ? "" : "is-slim"}`} style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
-      {open && <span className="hf-flap-head"><b>DEPARTURES</b><span>Platform: your machine</span></span>}
-      <span className="hf-flap-board">
-        {shown.map((row, r) => (
-          <span key={r} className={`hf-flap-row ${open && r === shown.length - 1 ? "is-last" : ""}`}>
-            {row.split("").map((ch, i) => <i key={i}>{ch}</i>)}
-          </span>
-        ))}
-      </span>
-    </span>
-  );
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return shown;
 }
 function wrapFlap(text: string, width: number): string[] {
   const out: string[] = [];
@@ -771,6 +758,99 @@ function wrapFlap(text: string, width: number): string[] {
   }
   if (line) out.push(line);
   return out.slice(0, 3);
+}
+/* One cell of a board; with flip on, a new letter folds down from the top like a real mechanical flap. */
+function Cell({ ch, flip, accent }: { ch: string; flip?: boolean; accent?: boolean }) {
+  return (
+    <i className={`fl-cell ${accent ? "is-acc" : ""}`}>
+      <span key={flip ? ch : undefined} className={flip ? "fl-leaf is-flip" : "fl-leaf"}>{ch}</span>
+    </i>
+  );
+}
+const chaptersOf = (c: HeroCourse) => (SIZE[c.id] ?? "").split(" ")[0];
+
+/* The board: the lab's name over three rows, then its boarding line; "solari" flips every letter as it settles. */
+function Flap({ c, open, flip }: { c: HeroCourse; open: boolean; flip?: boolean }) {
+  const l = look(c), width = 14;
+  const rows = open
+    ? [...wrapFlap(c.short.toUpperCase(), width), c.live ? `BOARDING ${chaptersOf(c)} CH` : "COMING SOON"].map((t) => t.slice(0, width).padEnd(width))
+    : [l.mark];
+  const shown = useSettling(rows, `${c.id}-${open}`);
+  return (
+    <span className={`hf hf-board ${open ? "" : "is-slim"} ${flip ? "is-solari" : ""}`} style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+      {open && <span className="fl-head"><b>Departures</b><span>Platform · your machine</span></span>}
+      <span className="fl-grid">
+        {shown.map((row, r) => (
+          <span key={r} className="fl-row">
+            {row.split("").map((ch, i) => <Cell key={i} ch={ch} flip={flip} accent={open && r === shown.length - 1} />)}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
+const DEST: Record<string, string> = {
+  "forward-deployed-engineer": "FWD DEPLOYED", "rag-vector-databases": "RAG VECTORS", langchain: "LANGCHAIN", langchain4j: "LANGCHAIN4J",
+  "spring-ai": "SPRING AI", "evals-and-observability": "EVALS", "coding-agents": "CODING AGENT", "mcp-servers": "MCP SERVERS",
+  "ai-security": "AI SECURITY", "agent-from-scratch": "AGENT LOOP",
+};
+const GATE = (k: number) => `${k < 5 ? "A" : "B"}${(k % 5) + 1}`;
+/* A real departures timetable: time, destination, gate, status; the lab on show boards now, the next ones follow.
+ * Destination and gate are flaps; time and status are lit text, as on real station boards. */
+function Departures({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
+  const l = look(c);
+  const list = HERO_COURSES.map((x, i) => ({ x, i }));
+  const rows = open ? [0, 1, 2].map((d) => list[(k + d) % list.length]) : [];
+  const fmt = (i: number) => { const m = 9 * 60 + i * 25; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+  const lines = open ? rows.map(({ x, i }) => `${(DEST[x.id] ?? x.short.toUpperCase()).padEnd(12).slice(0, 12)}${GATE(i)}`) : [GATE(k)];
+  const shown = useSettling(lines, `${c.id}-${open}-dep`);
+  if (!open) {
+    return (
+      <span className="hf hf-board is-slim is-dep" style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+        <span className="fl-grid"><span className="fl-row">{shown[0].split("").map((ch, i) => <Cell key={i} ch={ch} flip />)}</span></span>
+        <span className={`fl-lamp ${c.live ? "is-live" : ""}`} />
+      </span>
+    );
+  }
+  return (
+    <span className="hf hf-board is-dep" style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+      <span className="fl-head"><b>Departures</b><span>Platform · your machine</span></span>
+      <span className="fl-table">
+        <span className="fl-th">Time</span><span className="fl-th">Destination</span><span className="fl-th">Gate</span><span className="fl-th">Status</span>
+        {rows.map(({ x, i }, r) => {
+          const row = shown[r] ?? "";
+          const status = x.live ? (r === 0 ? "Boarding" : "On time") : "Soon";
+          return [
+            <span key={`t${r}`} className={`fl-time ${r === 0 ? "is-now" : ""}`}>{fmt(i)}</span>,
+            <span key={`d${r}`} className="fl-row">{row.slice(0, 12).split("").map((ch, q) => <Cell key={q} ch={ch} flip />)}</span>,
+            <span key={`g${r}`} className="fl-row">{row.slice(12).split("").map((ch, q) => <Cell key={q} ch={ch} flip />)}</span>,
+            <span key={`s${r}`} className={`fl-status ${r === 0 && x.live ? "is-now" : ""} ${x.live ? "" : "is-soon"}`}>{status}</span>,
+          ];
+        })}
+      </span>
+    </span>
+  );
+}
+
+/* A premium flip clock: two big cards for the lab's code, two for its chapters. */
+function FlipClock({ c, open }: { c: HeroCourse; open: boolean }) {
+  const l = look(c);
+  const top = l.mark.slice(0, 4), bottom = c.live ? chaptersOf(c).padStart(2, " ") : "··";
+  const shown = useSettling(open ? [top, bottom] : [top], `${c.id}-${open}-clock`);
+  return (
+    <span className={`hf hf-board is-clock ${open ? "" : "is-slim"}`} style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+      <span className="fl-grid">
+        <span className="fl-row">{shown[0].split("").map((ch, i) => <Cell key={i} ch={ch} flip />)}</span>
+        {open && (
+          <span className="fl-row is-sub">
+            {shown[1].split("").map((ch, i) => <Cell key={i} ch={ch} flip accent />)}
+            <span className="fl-unit">{c.live ? "chapters" : "coming soon"}</span>
+          </span>
+        )}
+      </span>
+    </span>
+  );
 }
 
 /* Layered paper hills cut from shades of the lab's colour, each with a soft shadow, drifting gently at its own pace. */
@@ -876,6 +956,9 @@ export function PosterFill({ fill, c, open, k }: { fill: HeroFill; c: HeroCourse
   if (fill === "ridge") return <Ridge c={c} open={open} k={k} />;
   if (fill === "halftone") return <Halftone c={c} open={open} />;
   if (fill === "flap") return <Flap c={c} open={open} />;
+  if (fill === "solari") return <Flap c={c} open={open} flip />;
+  if (fill === "departures") return <Departures c={c} open={open} k={k} />;
+  if (fill === "flipclock") return <FlipClock c={c} open={open} />;
   if (fill === "papercut") return <Papercut c={c} open={open} />;
   if (fill === "magazine") return <Magazine c={c} open={open} k={k} />;
   if (fill === "chrome") return <Chrome c={c} open={open} />;
