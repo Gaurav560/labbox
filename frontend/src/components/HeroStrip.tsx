@@ -47,11 +47,12 @@ function place(k: number, rot: number) {
   if (d < -N / 2) d += N;
   const t = Math.abs(d);
   const x = Math.sign(d) * 50 * (1 - Math.exp(-0.8 * t)); // in cqw: spaced out, closing up round the back
-  const scale = Math.max(0.55, 1 - 0.2 * t);
+  const scale = Math.max(0.5, 1 - 0.25 * t); // the front card stands out: the ones beside it are clearly smaller
   return {
     transform: `translate(-50%, -50%) translate(${x}cqw, ${-t * 1.5}cqw) scale(${scale})`,
     zIndex: Math.round(100 - t * 10),
-    opacity: t <= 2 ? 1 - t * 0.18 : Math.max(0, 1 - (t - 2) * 2) * 0.64, // the front five show; the rest wait behind
+    // all eyes on the front card (owner, 30 November): the ones beside it faint, the next ones fainter, the rest hidden
+    opacity: t <= 1 ? 1 - 0.62 * t : t <= 2 ? 0.38 - 0.2 * (t - 1) : Math.max(0, 0.18 - (t - 2) * 0.4),
     front: t < 0.5,
     far: t >= 0.5,
   };
