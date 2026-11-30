@@ -69,7 +69,8 @@ export default function HomePage() {
           <div className="uh-hero-text">
             {/* Owner, 27 November: "fix this way of writing"; picked "ride the wave" (an invitation, not a threat; it matches
                 the Forward Deployed Engineer picture of an engineer riding a wave). Ink and indigo, no red but the button. */}
-            <h1 id="hero-title"><span className="uh-line">The AI wave is here.</span> <em className="uh-line">Learn to ride it.</em></h1>
+            <p className="uh-eyebrow">The AI wave is here. <em>Learn to ride it.</em></p>
+            <HeroSlides />
             <p className="uh-lead">Build real AI apps in your browser. A lab machine with an editor, a terminal and real models is ready in about a minute.</p>
             <p className="uh-promise"><span>No videos to sit through.</span> <em>You learn by building.</em></p>
             <div className="uh-cta">{cta}</div>
@@ -78,9 +79,11 @@ export default function HomePage() {
               A Great Wave by the Coast (Shichiri Beach in Sagami), about 1835, public domain (Wikimedia Commons).
               Its title column is trimmed off so the headline sits on clean paper. The wave rider stays in
               /ukiyo/heroes/wave-rider-real.webp. */}
-          {/* The AI courses, one print each, changing by themselves (owner, 30 November); the coast print is kept in
-              /ukiyo/heroes/hiroshige-coast.webp. */}
-          <HeroSlides />
+          {/* Half text, half print: Hiroshige, A Great Wave by the Coast (Shichiri Beach in Sagami), about 1835, public
+              domain. The courses rotate in the headline instead (owner, 30 November). */}
+          <div className="uh-hero-print" aria-hidden="true">
+            <img src="/ukiyo/heroes/hiroshige-coast.webp" width={2000} height={1599} alt="" />
+          </div>
         </section>
 
         {/* AI labs first, with the Forward Deployed Engineer course in the spotlight (owner, 27 November) */}
