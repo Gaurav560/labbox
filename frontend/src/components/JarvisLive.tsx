@@ -14,7 +14,6 @@ import {
   ApiError, jarvisApi, jarvisLiveApi, type JarvisLiveMemory, type JarvisLiveStatus, type JarvisLiveTurn, type JarvisLiveUsage, type JarvisStatus,
 } from "../api";
 import { useAuth } from "../auth";
-import { usePhone } from "../usePhone";
 import JarvisVisual from "./JarvisVisual";
 import { autoTargets, NOTE_EVENT, OPEN_EVENT, setPendingOpen, snapshot, type JarvisNote, type OpenTarget, type PointTarget } from "./jarvisScreen";
 import { pointAt } from "./jarvisLaser";
@@ -63,9 +62,10 @@ if (typeof window !== "undefined") window.addEventListener(PAGE_EVENT, (e) => { 
 
 export default function JarvisLive() {
   const { user } = useAuth();
-  const phone = usePhone();
   const { pathname } = useLocation();
-  if (!user || phone || HIDDEN.includes(pathname)) return null;
+  // Phones too (owner, 30 November: "keep it on; I will check myself on iPhone and Mac"): he talks, reads the lesson and
+  // opens places; there is no lab machine on a phone, so nothing of the editor or terminal to look at.
+  if (!user || HIDDEN.includes(pathname)) return null;
   return <Live />;
 }
 
@@ -558,9 +558,10 @@ function Live() {
       a.resume().then((ok) => { if (ok) setNeedTap(false); });
       if (ws.current?.readyState === WebSocket.OPEN && !a.micOpen) ensureMic();
     };
-    document.addEventListener("pointerdown", first, true);
-    document.addEventListener("keydown", first, true); // a key counts as the click browsers ask for
-    return () => { document.removeEventListener("pointerdown", first, true); document.removeEventListener("keydown", first, true); };
+    // pointerdown for desktop browsers; iPhone Safari allows sound only on a tap's end or a click (owner's iPhone test)
+    const kinds = ["pointerdown", "keydown", "touchend", "click"];
+    kinds.forEach((k) => document.addEventListener(k, first, true)); // a key counts as the click browsers ask for
+    return () => kinds.forEach((k) => document.removeEventListener(k, first, true));
   }, [ensureMic]);
 
   // Leaving the app (sign out, closing the tab) ends the conversation.
