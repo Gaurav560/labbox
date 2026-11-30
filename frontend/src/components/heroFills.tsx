@@ -13,11 +13,13 @@ import type { HeroCourse } from "./heroCourses";
  * - hindi: one Hindi word per lab as big type on textured paper (Canva 2026: tactile textures, Hindi typography);
  * - chat: the open poster is an AI chat: a question, the answer streaming in, its sources;
  * - machine: the lab's machine coming up: boot ring, CPU line, memory, checks passing (LabBox's own promise).
+ * And logo (owner: "try entire logo as its image with nice color glass color"): each poster is its lab's main logo, big
+ * and white, on glass in the lab's colour, with colour moving slowly behind it and a sheen across the glass.
  * Chosen with ?fill=terminal|ascii|flow|neural|glass|hindi|chat|machine on the home page while the owner compares them; "pictures" is today's look.
  * Everything holds still for people who ask their system for reduced motion.
  */
-export type HeroFill = "pictures" | "terminal" | "ascii" | "flow" | "neural" | "glass" | "hindi" | "chat" | "machine";
-export const FILLS: HeroFill[] = ["pictures", "terminal", "ascii", "flow", "neural", "glass", "hindi", "chat", "machine"];
+export type HeroFill = "pictures" | "terminal" | "ascii" | "flow" | "neural" | "glass" | "hindi" | "chat" | "machine" | "logo";
+export const FILLS: HeroFill[] = ["pictures", "terminal", "ascii", "flow", "neural", "glass", "hindi", "chat", "machine", "logo"];
 
 export function chosenFill(): HeroFill {
   try {
@@ -356,6 +358,26 @@ function Machine({ c, open }: { c: HeroCourse; open: boolean }) {
   );
 }
 
+// Each lab's main technology, as the poster's picture (files in public/logos; see LICENSE-simple-icons there).
+const MAIN_LOGO: Record<string, string> = {
+  "forward-deployed-engineer": "langgraph", "rag-vector-databases": "qdrant", langchain: "langchain", langchain4j: "langchain4j",
+  "spring-ai": "spring-ai", "evals-and-observability": "pytest", "coding-agents": "claude", "mcp-servers": "mcp",
+  "ai-security": "owasp", "agent-from-scratch": "python",
+};
+
+/* The lab's logo as the whole picture, white on coloured glass. */
+function Logo({ c, open }: { c: HeroCourse; open: boolean }) {
+  const l = look(c);
+  const logo = MAIN_LOGO[c.id] ?? "python";
+  return (
+    <span className={`hf hf-logo ${open ? "" : "is-slim"}`} style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+      <i className="hf-blob a" /><i className="hf-blob b" />
+      <span className="hf-logo-glass" />
+      <img className="hf-logo-img" src={`/logos/${logo}.svg`} alt="" draggable={false} />
+    </span>
+  );
+}
+
 export function PosterFill({ fill, c, open, k }: { fill: HeroFill; c: HeroCourse; open: boolean; k: number }) {
   if (fill === "terminal") return <Terminal c={c} open={open} />;
   if (fill === "ascii") return <Ascii c={c} open={open} k={k} />;
@@ -365,5 +387,6 @@ export function PosterFill({ fill, c, open, k }: { fill: HeroFill; c: HeroCourse
   if (fill === "hindi") return <Hindi c={c} open={open} />;
   if (fill === "chat") return <Chat c={c} open={open} />;
   if (fill === "machine") return <Machine c={c} open={open} />;
+  if (fill === "logo") return <Logo c={c} open={open} />;
   return null;
 }

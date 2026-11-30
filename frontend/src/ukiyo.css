@@ -1612,3 +1612,25 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .hf-machine .hf-tile { padding: 9px 11px; gap: 4px; }
 .hf-boot { grid-template-columns: 50px 1fr; } .hf-boot svg { width: 50px; height: 50px; }
 .hf-cpu svg { height: 26px; }
+/* The lab's logo as the poster's picture, white on coloured glass (owner, 1 December) */
+.hf-logo { background: linear-gradient(160deg, color-mix(in srgb, var(--hf) 78%, #fff) 0%, var(--hf) 45%, color-mix(in srgb, var(--hf) 55%, #05060a) 100%); }
+.hf-logo .hf-blob { filter: blur(30px); opacity: .55; }
+.hf-logo .hf-blob.a { background: color-mix(in srgb, var(--hf) 40%, #fff); }
+.hf-logo .hf-blob.b { background: color-mix(in srgb, var(--hf) 50%, #2a1a6b); }
+.hf-logo-glass { position: absolute; inset: 0; background: linear-gradient(115deg, #ffffff38 0%, #ffffff0a 38%, #ffffff00 39%, #ffffff12 70%, #ffffff00 100%);
+  backdrop-filter: blur(6px) saturate(1.25); -webkit-backdrop-filter: blur(6px) saturate(1.25); box-shadow: inset 0 1px 0 #ffffff59, inset 0 0 0 1px #ffffff24; }
+.hf-logo-glass::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, #0000 30%, #ffffff2e 45%, #0000 60%);
+  transform: translateX(-120%); animation: hf-sheen 5s ease-in-out infinite; }
+@keyframes hf-sheen { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+.uh-poster .hf-logo-img { position: absolute; inset: auto; left: 50%; top: 40%; width: min(46%, 230px); height: auto; aspect-ratio: 1; object-fit: contain;
+  transform: translate(-50%, -50%); filter: brightness(0) invert(1) drop-shadow(0 14px 28px #0006); opacity: .96; transition: transform .6s ease; animation: none; }
+.uh-poster .hf-logo.is-slim .hf-logo-img { top: auto; bottom: 18px; width: 62%; transform: translateX(-50%); opacity: .9; }
+.uh-poster.is-open:hover .hf-logo-img { transform: translate(-50%, -50%) scale(1.04); }
+.uh-poster.fill-logo .uh-poster-shade { background: linear-gradient(180deg, #0000 50%, #00000080 100%); }
+.uh-poster.fill-logo:not(.is-open) .uh-poster-shade { background: none; }
+@media (prefers-reduced-motion: reduce) { .hf-logo-glass::after { animation: none; } }
+.uh-poster.is-open .hf-logo .hf-logo-img, .uh-poster.is-open:hover .hf-logo .hf-logo-img { filter: brightness(0) invert(1) drop-shadow(0 14px 28px #0006); animation: none; }
+@media (max-width: 760px) { /* the posters are rows on phones: the logo small at the row's right end */
+  .uh-poster .hf-logo.is-slim .hf-logo-img { left: auto; right: 16px; top: 50%; bottom: auto; width: 30px; transform: translateY(-50%); }
+  .uh-poster .hf-logo:not(.is-slim) .hf-logo-img { top: 38%; width: min(40%, 150px); }
+}

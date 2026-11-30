@@ -12,6 +12,9 @@
   as big type on textured paper, after Canva's 2026 trends: tactile textures, Hindi typography), `chat` (an AI chat:
   the question, the answer arriving word by word, its sources) and `machine` (the lab machine coming up: boot ring,
   CPU line, memory, checks passing).
+- `?fill=logo` (owner: "try entire logo as its image with nice color glass color"): each poster is its lab's main logo,
+  big and white, on glass in the lab's colour with colour moving behind it and a slow sheen; on phones the rows carry
+  a small logo at their right end. New logos from Simple Icons 16.37.0 (CC0): MCP, Claude, OWASP, Qdrant, pytest.
 
 ## 1 December, night: Jarvis short but warm
 
