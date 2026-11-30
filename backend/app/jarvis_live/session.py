@@ -340,12 +340,19 @@ def openai_decides() -> bool:
 
 def with_title(text: str, title: str) -> str:
     """The title added at the end of the first sentence: "That's right." -> "That's right, Sir.", "Ready?" -> "Ready,
-    Sir?", "Good evening. How was your day?" -> "Good evening, Sir. How was your day?"."""
-    m = re.search(r"[.!?](?=[\s\"\u201d]|$)", text)
-    if not m:
-        return f"{text.rstrip()}, {title}"
-    head = text[:m.start()].rstrip().rstrip(",")
-    return f"{head}, {title}{text[m.start():]}"
+    Sir?", "Good evening. How was your day?" -> "Good evening, Sir. How was your day?". A sentence end inside quotes is
+    part of a title, not the sentence (owner's test, 1 December: step 1, "What happens when you press Enter, Sir?")."""
+    quoted = False
+    for i, ch in enumerate(text):
+        if ch in "\u201c\u201d\"":
+            quoted = ch == "\u201c" or (ch == '"' and not quoted)
+            continue
+        if ch in ".!?" and not quoted and (i + 1 == len(text) or text[i + 1] in " \n"):
+            if ch == "." and i > 0 and text[i - 1].isdigit() and i + 1 < len(text) and text[i + 1].isdigit():
+                continue
+            head = text[:i].rstrip().rstrip(",")
+            return f"{head}, {title}{text[i:]}"
+    return f"{text.rstrip()}, {title}"
 
 
 def is_backchannel(text: str) -> bool:
@@ -1196,6 +1203,8 @@ class LiveSession:
             name = str(c.get("name", ""))
             if name in screen.NAMES:
                 out = await self._look(name)
+            elif name == navigate.PANEL:
+                out = await self._panel(c.get("arguments"))
             elif name in navigate.NAMES:
                 out = await self._go(c.get("arguments"))
             elif name in history.NAMES:
@@ -1270,6 +1279,19 @@ class LiveSession:
             self.moments.append(initiative.Moment("chapter_done", now, text[:240]))
         elif not failing and counts and int(counts.group(1)) > 0:
             self.moments.append(initiative.Moment("check_passed", now, text[:240]))
+
+    async def _panel(self, arguments: str | None) -> str:
+        """Minimises or opens his own panel on their page (owner, 1 December: "Minimize the Jarvis screen" got a talk
+        about browser window controls). The conversation goes on either way."""
+        try:
+            args = json.loads(arguments or "{}") or {}
+        except ValueError:
+            args = {}
+        show = str(args.get("action") if isinstance(args, dict) else "").lower() == "open"
+        await self.event("panel", open=show)
+        log.info("Jarvis live: learner %s: panel %s", self.user_id, "opened" if show else "minimised")
+        return ("Done: your panel is open." if show else
+                "Done: your panel is minimised. You still listen and speak; your words show beside the small orb.")
 
     async def _go(self, arguments: str | None) -> str:
         """Opens a lab, chapter or step on their page (navigate.py works out where, and whether it may)."""
