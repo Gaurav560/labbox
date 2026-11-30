@@ -1,5 +1,14 @@
 # Changelog
 
+## 1 December: Jarvis no longer sounds slow and deep on an iPhone
+
+- Owner's iPhone: his voice was slower and deeper than on the Mac (same 1.1x speed from Fish). The page made his
+  playback at 24 kHz before the microphone opened; an iPhone then moves to another rate for the call and plays such a
+  context slow and deep. On an iPhone or iPad playback now runs at the phone's own rate (his voice resampled to it),
+  and if the open microphone changes that rate, playback is rebuilt at the new one; what was not yet heard (the
+  greeting waiting for a tap) plays from the start. Computers are unchanged. Checked in Chrome with an iPhone's
+  user agent and a forced rebuild to 44.1 kHz; the real check is on an iPhone.
+
 ## 1 December: Sir 2 then 1, he knows the owner's name, Jarvis can be minimised
 
 - "Sir" with two replies between, then one, in turn: replies 1, 4, 6, 9, 11 (owner: "2 then 1, 2 then 1").

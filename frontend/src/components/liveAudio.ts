@@ -60,6 +60,11 @@ const LOUDEST_KEY = "labbox.jarvis.loudest"; // his voice's loudest moment, for 
 export const VOLUME_MAX = 1.7; // +4.6 dB: the most his voice can be raised without distortion
 export const VOLUME_DEFAULT = 1.4;
 
+/** An iPhone or iPad (an iPad reports itself as a Mac with a touch screen). */
+export function isIOS(): boolean {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
 /** A phone or tablet: a touch screen as the main pointer. */
 export function isPhone(): boolean {
   return Boolean(window.matchMedia?.("(pointer: coarse)").matches);
@@ -75,7 +80,8 @@ function toPcm16(f: Float32Array): ArrayBuffer {
 }
 
 export class LiveAudio {
-  private out: AudioContext; // playback, at 24 kHz like Fish Audio's PCM
+  private out: AudioContext; // playback, at 24 kHz like Fish Audio's PCM (on an iPhone, at the phone's own rate)
+  private waiting: Float32Array[] = []; // his voice (24 kHz) not yet played to the end: replayed if playback is rebuilt
   private inCtx: AudioContext | null = null; // microphone, at the device's own rate
   private player: AudioWorkletNode | null = null;
   private volume: GainNode | null = null;
@@ -100,7 +106,9 @@ export class LiveAudio {
   muted = false;
 
   constructor(private on: LiveAudioEvents) {
-    this.out = new AudioContext({ sampleRate: 24000, latencyHint: "interactive" });
+    // An iPhone plays a context made at a rate other than its own a few percent slow and deep once the microphone
+    // opens (owner's iPhone, 1 December: "deeper and slower"), so there he plays at the phone's rate, resampled in play().
+    this.out = new AudioContext(isIOS() ? { latencyHint: "interactive" } : { sampleRate: 24000, latencyHint: "interactive" });
   }
 
   get running(): boolean {
@@ -118,6 +126,7 @@ export class LiveAudio {
       }
       if (e.data?.type !== "playing") return;
       this.playingNow = e.data.playing;
+      if (!e.data.playing) this.waiting = []; // all of it was heard
       if (e.data.playing) this.wake();
       else { this.playingUntil = performance.now() + 300; this.sleepSoon(); }
       this.on.playing(e.data.playing);
@@ -259,6 +268,9 @@ export class LiveAudio {
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
     });
     this.inCtx = new AudioContext({ latencyHint: "interactive" });
+    // An open microphone moves an iPhone to another rate (its call mode). Playback made before that is rebuilt at the
+    // new rate, or he would sound slow and deep.
+    if (isIOS() && this.player && this.inCtx.sampleRate !== this.out.sampleRate) await this.rebuildOutput(this.inCtx.sampleRate);
     await this.inCtx.audioWorklet.addModule(WORKLET);
     const src = this.inCtx.createMediaStreamSource(this.stream);
     this.micNode = new AudioWorkletNode(this.inCtx, "jarvis-mic", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: "explicit" });
@@ -267,6 +279,26 @@ export class LiveAudio {
     sink.gain.value = 0;
     src.connect(this.micNode).connect(sink).connect(this.inCtx.destination);
     if (this.inCtx.state === "suspended") await this.inCtx.resume().catch(() => {});
+  }
+
+  /** Playback again, at the rate the phone runs at now; what was waiting for a tap plays from the start. */
+  private async rebuildOutput(rate: number): Promise<void> {
+    const old = this.out, waiting = this.waiting;
+    this.waiting = [];
+    this.loop?.forEach((pc) => pc.close());
+    this.loop = null;
+    if (this.outEl) { this.outEl.pause(); this.outEl.srcObject = null; this.outEl = null; }
+    this.player = null;
+    window.clearTimeout(this.sleepTimer);
+    old.close().catch(() => {});
+    this.out = new AudioContext({ sampleRate: rate, latencyHint: "interactive" });
+    await this.init();
+    try {
+      if (this.out.state === "suspended") await this.out.resume(); // allowed: the page is capturing the microphone
+      const el = this.outEl as HTMLAudioElement | null; // set again by init()
+      if (el?.paused) await el.play();
+    } catch { /* a tap will do it */ }
+    for (const f of waiting) this.push(f);
   }
 
   get micOpen(): boolean {
@@ -282,16 +314,24 @@ export class LiveAudio {
   play(pcm: ArrayBuffer): void {
     if (!this.player) return;
     const i16 = new Int16Array(pcm);
-    let f = new Float32Array(i16.length);
+    const f = new Float32Array(i16.length);
     for (let i = 0; i < i16.length; i++) f[i] = i16[i] / 0x8000;
-    // Fish sends 24 kHz. A browser that kept its own rate (some iPhones use 48 kHz whatever is asked) would play him
-    // fast and high: resample to the rate it runs at (linear, fine for a voice).
+    // Fish sends 24 kHz; push() resamples it to the rate playback runs at (an iPhone's own rate).
+    this.waiting.push(f.slice()); // until it has played to the end: kept in case playback is rebuilt
+    this.push(f);
+  }
+
+  /** 24 kHz voice into the player, resampled to the rate it runs at (linear, fine for a voice): a browser that kept
+   * its own rate would otherwise play him fast and high, or slow and deep. */
+  private push(voice24k: Float32Array): void {
+    if (!this.player) return;
+    let f = voice24k;
     const rate = this.out.sampleRate;
     if (rate !== 24000) {
       const n = Math.round(f.length * rate / 24000), r = new Float32Array(n), step = 24000 / rate;
       for (let i = 0; i < n; i++) { const x = i * step, k = Math.floor(x), t = x - k; r[i] = (f[k] ?? 0) * (1 - t) + (f[k + 1] ?? f[k] ?? 0) * t; }
       f = r;
-    }
+    } else f = f.slice();
     this.player.port.postMessage({ type: "push", samples: f }, [f.buffer]);
   }
 
@@ -303,6 +343,7 @@ export class LiveAudio {
 
   /** Silences him at once and drops everything queued (an interruption). */
   flush(): void {
+    this.waiting = [];
     this.player?.port.postMessage({ type: "flush" });
     this.duck(false);
   }
