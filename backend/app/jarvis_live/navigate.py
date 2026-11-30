@@ -40,15 +40,20 @@ def _match(items, query: str, title):
     return None
 
 
+DASHBOARD_WORDS = ("dashboard", "home", "my labs", "labs", "the dashboard")
+
+
 def resolve(session: Session, user: User, args: dict, page: dict) -> tuple[dict | None, str]:
     """(where to go, how to say it) or (None, why not)."""
     lab_q = str(args.get("lab") or "").strip() or None
     place = str(args.get("place") or "").strip().lower()
-    if args.get("chapter") or args.get("step"):
+    if args.get("chapter") or args.get("step") or (place == "dashboard" and lab_q and lab_q.lower() not in DASHBOARD_WORDS):
+        # A lab named wins over "dashboard" too (owner's test, 1 December: "open LangChain4j" came with place
+        # "dashboard" and he took them home).
         # A chapter or step named wins over "place" (owner's test, 30 November: on the Rust course page, "open chapter
         # one" came with place "course", the course page stayed, and he said he had opened the chapter).
         place = ""
-    if place == "dashboard" or (lab_q or "").lower() in ("dashboard", "home", "my labs", "labs", "the dashboard"):
+    if place == "dashboard" or (lab_q or "").lower() in DASHBOARD_WORDS:
         return {"path": "/labs"}, "their dashboard (no lab open)"
     if place == "course":
         cfg = history._find_lab(lab_q, user.id, session, page.get("lab"))

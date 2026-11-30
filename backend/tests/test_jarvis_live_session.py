@@ -648,7 +648,7 @@ def test_talking_while_the_browser_still_plays_him_stops_him(api):
     assert any(isinstance(e, dict) and e["type"] == "duck" for e in got)
 
 
-def test_he_says_sir_in_the_greeting_then_after_two_replies_then_after_one_never_opening_one(api):
+def test_he_says_sir_in_the_greeting_then_in_every_second_reply_never_opening_one(api):
     h, uid = signup(api)
     api.put("/api/jarvis/live/preferences", headers=h, json={"address": "Sir"})
     SCRIPT.replies = ["Good evening, Sir. How has your day been?", "That's fair, Sir. Shall we keep it light?",
@@ -664,8 +664,8 @@ def test_he_says_sir_in_the_greeting_then_after_two_replies_then_after_one_never
             got = read(ws, lambda e: e["type"] == "turn_end")
             said.append(" ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"))
     assert said == ["Good evening, Sir. How has your day been?", "That's fair. Shall we keep it light?",
-                    "I would start with arrays.", "It takes ten minutes, Sir, at most.", "Good choice.",
-                    "Happy to help, Sir. Anything else?"]
+                    "I would start with arrays, Sir.", "It takes ten minutes, at most.", "Good choice, Sir.",
+                    "Happy to help. Anything else?"]
     assert live.without_title("Given your plan, Sir, start small.", "Sir") == "Given your plan, start small."
     assert live.without_title("And there it begins. Sir.", "Sir") == "And there it begins."  # "Sir." alone
     assert live.without_title("Shall we? Sir.", "Sir") == "Shall we?"
@@ -1397,12 +1397,16 @@ def test_a_chapter_named_wins_over_the_course_page(api):
                                          {"lab": lab.id})
         assert target == {"lab": lab.id, "chapter": lab.chapters[0].id, "step": None, "mode": "action"}, where
         course, _ = navigate.resolve(s, user, {"lab": lab.title, "place": "course"}, {})
+        # A lab named wins over "dashboard" (owner's test, 1 December: "open LangChain4j" took them home)
+        named, _ = navigate.resolve(s, user, {"lab": lab.title, "place": "dashboard"}, {})
+        assert named and named.get("lab") == lab.id
+        assert navigate.resolve(s, user, {"lab": "home", "place": "dashboard"}, {})[0] == {"path": "/labs"}
         assert course == {"path": f"/courses/{lab.id}"}  # the overview, when that is all they asked for
 
 
-def test_sir_by_default_two_replies_without_then_one_in_turn(api, monkeypatch):
-    """Owner, 30 November: "he should say at least 1 time sir to me. keep it by default hardcoded"; 1 December: "2 then
-    1, 2 then 1": Sir in replies 1, 4, 6, 9, 11..."""
+def test_sir_by_default_in_every_second_reply(api, monkeypatch):
+    """Owner, 30 November: "he should say at least 1 time sir to me. keep it by default hardcoded"; 1 December, late:
+    "1 with sir 1 without sir": Sir in replies 1, 3, 5, 7..."""
     monkeypatch.setattr(get_settings(), "JARVIS_DEFAULT_ADDRESS", "Sir")  # the site's default
     h, uid = signup(api)  # no "Call me" set: Sir by default
     SCRIPT.replies = ["Good evening. How has your day been?", "That's fair.", "I would start with arrays.",
@@ -1418,9 +1422,9 @@ def test_sir_by_default_two_replies_without_then_one_in_turn(api, monkeypatch):
             got = read(ws, lambda e: e["type"] == "turn_end")
             said.append(" ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"))
     with_sir = [i + 1 for i, t in enumerate(said) if "Sir" in t]
-    assert with_sir == [1, 4, 6, 9, 11]
-    assert said[:6] == ["Good evening, Sir. How has your day been?", "That's fair.", "I would start with arrays.",
-                        "It takes ten minutes, Sir.", "Good choice.", "Happy to help, Sir."]
+    assert with_sir == [1, 3, 5, 7, 9, 11]
+    assert said[:6] == ["Good evening, Sir. How has your day been?", "That's fair.", "I would start with arrays, Sir.",
+                        "It takes ten minutes.", "Good choice, Sir.", "Happy to help."]
     assert live.with_title("Ready?", "Sir") == "Ready, Sir?"
     assert live.with_title("It costs 3.5 rupees.", "Sir") == "It costs 3.5 rupees, Sir."
 
@@ -1449,8 +1453,8 @@ def test_with_sir_he_never_calls_them_by_name_but_knows_it(api, monkeypatch):
             speak(ws, 8)
             got = read(ws, lambda e: e["type"] == "turn_end")
             said.append(" ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"))
-    assert said == ["Good evening, Sir. Ready?", "Thanks.", "Look at line four.", "That works, Sir.", "Nice one.",
-                    "Your name is Gaurav Sh, Sir."]  # the name as a fact, asked for; never to address them
+    assert said == ["Good evening, Sir. Ready?", "Thanks.", "Look at line four, Sir.", "That works.", "Nice one, Sir.",
+                    "Your name is Gaurav Sh."]  # the name as a fact, asked for; never to address them
     brain = SCRIPT.brains[-1]
     assert "Their name is Gaurav Sh" in brain.instructions and "only \"Sir\"" in brain.instructions
     assert "address them as Gaurav" not in brain.instructions  # the old context's own name line is left out
@@ -1511,3 +1515,50 @@ def test_a_breath_with_no_words_gets_no_reply_and_speech_after_it_does(api, open
     said = [e["text"] for e in second if isinstance(e, dict) and e["type"] == "reply_text"]
     assert " ".join(said) == "A JWT is a signed token."
     assert SCRIPT.brains[-1].noise == "near_field"  # a phone held close: near-field noise reduction
+
+
+def test_no_dashes_and_talking_about_the_title_keeps_it(api, monkeypatch, openai_mode):
+    """Owner, 1 December: "remove em dashes from text shown from Jarvis"; and "I address you as Sir" lost its Sir to the
+    pacing and came out as "I address you as otherwise"."""
+    monkeypatch.setattr(get_settings(), "JARVIS_DEFAULT_ADDRESS", "Sir")
+    h, uid = signup(api)
+    SCRIPT.replies = ["Good evening. Welcome back\u2014your chapter is waiting.", "I address you as Sir otherwise, out of habit."]
+    SCRIPT.transcripts = ["Hi.", "Why Sir?"]
+    said = []
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        for _ in range(2):
+            speak(ws, 8)
+            got = read(ws, lambda e: e["type"] == "turn_end")
+            said.append(" ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"))
+    assert said == ["Good evening, Sir. Welcome back, your chapter is waiting.", "I address you as Sir otherwise, out of habit."]
+    spoken = " ".join(v for voice in SCRIPT.voices for v in voice.said)
+    assert "\u2014" not in spoken and "\u2013" not in spoken
+    assert live.without_dashes("It costs 3\u20135 rupees.") == "It costs 3 to 5 rupees."
+
+
+def test_a_new_conversation_soon_after_the_last_one_starts_without_a_greeting(api):
+    """Owner, 1 December: he said "keep quiet", the page reloaded, and he greeted again half a minute later."""
+    h, uid = signup(api)
+    SCRIPT.replies = ["Good evening. How has your day been?", "Should not be said."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h), open_=True)
+        read(ws, lambda e: e["type"] == "turn_end")
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:  # a reload: a new conversation
+        hello(ws, ticket(api, h), open_=True)
+        read(ws, is_state("listening"))
+        ws.send_json({"type": "ping"})
+        later = read(ws, lambda e: e["type"] == "pong")
+    assert not any(isinstance(e, dict) and e["type"] == "turn_start" for e in later)
+    assert len(SCRIPT.prompts) == 1  # only the first conversation's opener
+
+
+def test_the_persona_understands_no_in_hinglish_and_puts_feelings_first():
+    from app.jarvis_live import brain, persona
+    p = persona.PERSONA
+    assert '"Na"' in p and "nahi" in p and "mean no" in p
+    assert "Feelings first" in p and "never answer with a lecture about being an" in p
+    assert "\u2014" not in p and "no em dash" in p
+    hint = brain.caption_hint()
+    assert "Hinglish" in hint and "LabBox" in hint and len(hint) <= 1000

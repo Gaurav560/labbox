@@ -30,6 +30,15 @@ REALTIME_URL = "wss://api.openai.com/v1/realtime?model={model}"
 # with Python, Java, and JavaScript").
 
 
+def caption_hint() -> str:
+    """What the caption model should expect (owner's test, 1 December: "keep quiet" came out as "Keyword", "Rust" as
+    "Rest" and "Draft", Hindi words as Turkish): the speaker and the names they say."""
+    from ..labs import all_labs
+    names = ", ".join(["LabBox", "Jarvis", *sorted({lab.title for lab in all_labs()})])
+    return ("An Indian learner talking to Jarvis, an assistant on LabBox, in Indian English or Hinglish (Hindi written "
+            f"in Latin letters, never another script or language). Names they say: {names}.")[:1000]
+
+
 class BrainError(Exception):
     pass
 
@@ -70,6 +79,7 @@ class RealtimeBrain:
             audio_in["transcription"] = {"model": s.JARVIS_CAPTION_MODEL}
             if s.JARVIS_CAPTION_LANGUAGE:
                 audio_in["transcription"]["language"] = s.JARVIS_CAPTION_LANGUAGE
+            audio_in["transcription"]["prompt"] = caption_hint()
         await self._send({"type": "session.update", "session": {
             "type": "realtime", "output_modalities": ["text"], "instructions": instructions, "tools": tools,
             "tool_choice": "auto", "max_output_tokens": s.JARVIS_TEXT_MAX_OUTPUT_TOKENS, "audio": {"input": audio_in}}})
