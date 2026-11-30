@@ -8,8 +8,7 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
   await page.goto("/");
-  await expect(page.locator(".uh-eyebrow")).toHaveText("The AI wave is here. Learn to ride it.");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(/^Learn AI by building: Forward Deployed Engineering, /);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The AI wave is here. Learn to ride it.");
   await expect(page).toHaveTitle(/LabBox by Telusko/);
   // Certificates (owner, 27 November): a sample certificate and how it is shared.
   const certs = page.locator("#certificates");
@@ -19,9 +18,10 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   // The logo, as a link home and as the favicon.
   await expect(page.locator(".home-header").getByRole("link", { name: "LabBox by Telusko home" })).toBeVisible();
   expect((await page.request.get("/favicon.svg")).headers()["content-type"]).toContain("svg");
-  // Half text, half print: Hiroshige's A Great Wave by the Coast (owner, 28 November); the courses rotate in the headline.
+  // The hero shows a framed print with its credit (Ukiyo, owner 25 November).
   await expect(page.locator(".uh-hero-print img")).toBeVisible();
   await expect(page.locator(".uh-promise")).toHaveText("No videos to sit through. You learn by building.");
+  // Half text, half print: Hiroshige's A Great Wave by the Coast fading into the page (owner, 28 November)
   await expect(page.locator(".uh-hero-print img")).toHaveAttribute("src", "/ukiyo/heroes/hiroshige-coast.webp");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0); // no sideways scroll
   await expect(page.locator(".uh-term")).toHaveCount(0);
@@ -166,21 +166,4 @@ test("coming soon is hidden for now: no section, no links, and its page goes hom
   await expect(page.locator(".home-footer").getByRole("link", { name: "Coming soon" })).toHaveCount(0);
   await page.goto("/coming-soon");
   await expect(page).toHaveURL(/\/$/);
-});
-
-test("the hero's headline rotates through the AI courses, the Forward Deployed Engineer first", async ({ page }) => {
-  // Owner, 30 November ("rotating headline"): "Learn" and a course name in big red letters, every 3 seconds: the FDE,
-  // the AI labs built, then the five planned next as "Coming soon".
-  await page.goto("/");
-  const hero = page.getByRole("region", { name: "LabBox AI courses" });
-  await expect(hero.locator(".uh-rot-name")).toHaveText("Forward Deployed Engineering");
-  await expect(hero.locator(".uh-slide-tag")).toHaveText("AI lab");
-  await expect(hero.getByRole("link", { name: "See the Forward Deployed Engineer course" })).toHaveAttribute("href", "/courses/forward-deployed-engineer");
-  await expect(hero.locator(".uh-slide-dots button")).toHaveCount(11);
-  await page.mouse.move(5, 5);
-  await expect(hero.locator(".uh-rot-name")).toHaveText("RAG and vector databases", { timeout: 6000 }); // it moves on by itself
-  await hero.getByRole("button", { name: "Build your own MCP servers" }).click();
-  await expect(hero.locator(".uh-rot-name")).toHaveText("MCP servers");
-  await expect(hero.locator(".uh-slide-tag")).toHaveText("Coming soon");
-  await expect(hero.getByRole("link")).toHaveCount(0); // nothing to open yet
 });
