@@ -37,12 +37,16 @@
   lab, its gradient within the lab's own colour), `neon` (the tube on a clean acrylic panel, on plaster (no screws, owner: "remove bolts");
   glowing at night, lit in daylight), `ticket` (a luxury ticket: gold-foil hairlines, serif type, a stub; clean strips
   on the slim posters) and `ascii` (sparse and calm, the lab's code written in 0s and 1s; ink on paper in light).
-- "Learn to ride it." back to indigo in both heroes (owner: "change red text to blue, the colour used some days ago").
+- "Learn to ride it.": indigo blue in light, red in dark, in both heroes (owner: "red for dark theme, blue for light").
 - Neon: no screws (owner: "remove bolts"); in dark, restrained (owner: "too colorful ... in light theme looks good"):
   warm white tubes with a faint hint of each lab's colour, no coloured glow behind the posters, smoked acrylic.
 - Neon in dark, reworked (owner: "dark theme needs major rework"): a wall at night where only the open poster's sign
   is lit; it switches on with a flicker, glows in its lab's colour and throws a soft pool of light on the wall. The
   other signs are unlit glass tubes in one quiet grey (they brighten a little on hover). No backplate in the dark.
+- Neon in dark, again (owner: "make it something really cool, wow moment"): a brick wall at night, seen only where
+  the neon lights it. Every sign is lit: letters drawn as glowing glass tubes with a white-hot core and layered glow,
+  painting the bricks around them in their colour. The open sign is big and flickers on; the slim posters buzz now and
+  then. Light theme unchanged.
 
 ## 1 December, night: Jarvis short but warm
 

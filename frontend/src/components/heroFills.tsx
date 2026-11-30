@@ -466,12 +466,51 @@ function Ticket({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
  * a lit tube in daylight (light). */
 function Neon({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
   const l = look(c);
+  const theme = useThemeName();
+  if (theme === "dark") return <NeonNight c={c} open={open} k={k} />;
   return (
     <span className={`hf hf-neon2 ${open ? "" : "is-slim"}`} style={{ ...tone(c), "--d": `${(k % 5) * 1.3}s` } as CSSProperties} aria-hidden="true">
       <span className="hn-panel">
         <span className="hn-tube">{l.mark}</span>
         {open && <span className="hn-sub">real machines · open late</span>}
       </span>
+    </span>
+  );
+}
+
+/* Neon at night (owner, 1 December: "make it something really cool, wow moment"): a brick wall in the dark, seen only
+ * where the neon lights it. The letters are glowing glass tubes (each glyph drawn as an outline, with a white-hot core
+ * and layered glow) that paint the bricks around them in their colour. The open sign is big and flickers on; the slim
+ * posters are smaller lit signs on the same wall, like a street of signs at night. */
+function NeonNight({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
+  const l = look(c), id = `hn-${c.id}-${open ? "o" : "s"}`;
+  const w = open ? 600 : 120, h = open ? 300 : 400;
+  return (
+    <span className={`hf hf-night ${open ? "" : "is-slim"}`} style={{ "--hf": l.color, "--d": `${(k % 5) * 1.7}s` } as CSSProperties} aria-hidden="true">
+      <span className="hn-bricks" />
+      <span className="hn-light" />
+      <svg className="hn-sign" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio={open ? "xMidYMin meet" : "xMidYMax meet"}>
+        <defs>
+          <filter id={id} x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur in="SourceGraphic" stdDeviation={open ? 2.2 : 1.6} result="a" />
+            <feGaussianBlur in="SourceGraphic" stdDeviation={open ? 7 : 4.5} result="b" />
+            <feGaussianBlur in="SourceGraphic" stdDeviation={open ? 18 : 10} result="c" />
+            <feMerge><feMergeNode in="c" /><feMergeNode in="b" /><feMergeNode in="a" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+        </defs>
+        {open ? (
+          <g className="hn-on">
+            <text x="300" y="150" textAnchor="middle" className="hn-glass" style={{ stroke: l.color }} filter={`url(#${id})`}>{l.mark}</text>
+            <text x="300" y="150" textAnchor="middle" className="hn-core">{l.mark}</text>
+            <text x="300" y="214" textAnchor="middle" className="hn-small" filter={`url(#${id})`}>REAL MACHINES · OPEN LATE</text>
+          </g>
+        ) : (
+          <g className="hn-on is-slim">
+            <text x="60" y={h - 20} className="hn-glass is-v" style={{ stroke: l.color }} filter={`url(#${id})`} transform={`rotate(-90 60 ${h - 20}) translate(0 15)`}>{l.mark}</text>
+            <text x="60" y={h - 20} className="hn-core is-v" transform={`rotate(-90 60 ${h - 20}) translate(0 15)`}>{l.mark}</text>
+          </g>
+        )}
+      </svg>
     </span>
   );
 }

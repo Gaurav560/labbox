@@ -2038,3 +2038,33 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 :root[data-theme="dark"] .uh-screen-frame.fill-neon .uh-poster:not(.is-open) { background: #0c0c0d; }
 @media (prefers-reduced-motion: reduce) { :root[data-theme="dark"] .hf-neon2 .hn-tube, :root[data-theme="dark"] .hf-neon2::before, :root[data-theme="dark"] .hn-sub { animation: none; } }
 :root[data-theme="dark"] .hf-neon2:not(.is-slim) .hn-sub { color: #bfb4a4; }
+/* Neon at night: brick wall seen only where the neon lights it (heroFills.tsx, NeonNight) */
+.hf-night { background: #050405; overflow: hidden; }
+.hn-bricks { position: absolute; inset: -2px; opacity: .9;
+  background-color: #0c0908;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='48'%3E%3Cg fill='%23382822'%3E%3Crect x='1' y='1' width='70' height='22' rx='1.5'/%3E%3Crect x='-35' y='25' width='70' height='22' rx='1.5'/%3E%3Crect x='37' y='25' width='70' height='22' rx='1.5'/%3E%3C/g%3E%3Cg fill='%23000' opacity='.18'%3E%3Crect x='1' y='12' width='70' height='11'/%3E%3Crect x='-35' y='36' width='70' height='11'/%3E%3Crect x='37' y='36' width='70' height='11'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .45 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-blend-mode: multiply;
+  -webkit-mask-image: radial-gradient(55% 48% at 50% 30%, #000 0%, #0008 45%, #0000 80%); mask-image: radial-gradient(55% 48% at 50% 30%, #000 0%, #0008 45%, #0000 80%); }
+.hf-night.is-slim .hn-bricks { -webkit-mask-image: radial-gradient(90% 32% at 50% 80%, #000 0%, #0006 50%, #0000 85%); mask-image: radial-gradient(90% 32% at 50% 80%, #000 0%, #0006 50%, #0000 85%); }
+.hn-light { position: absolute; inset: 0; mix-blend-mode: screen; pointer-events: none;
+  background: radial-gradient(42% 36% at 50% 30%, color-mix(in srgb, var(--hf) 55%, transparent) 0%, color-mix(in srgb, var(--hf) 18%, transparent) 45%, transparent 75%); }
+.hf-night.is-slim .hn-light { background: radial-gradient(85% 26% at 50% 80%, color-mix(in srgb, var(--hf) 45%, transparent) 0%, color-mix(in srgb, var(--hf) 12%, transparent) 50%, transparent 80%); }
+.hn-sign { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hf-night:not(.is-slim) .hn-sign { top: 4%; height: 62%; }
+.hn-glass { fill: none; stroke-width: 3.2; stroke-linejoin: round; font: 500 128px var(--font-sans, system-ui); letter-spacing: 10px; }
+.hn-core { fill: none; stroke: #fffaf2; stroke-width: 1.1; stroke-linejoin: round; font: 500 128px var(--font-sans, system-ui); letter-spacing: 10px; opacity: .95; }
+.hn-small { fill: none; stroke: #ffe9cf; stroke-width: .9; font: 600 17px var(--font-code); letter-spacing: 7px; opacity: .85; }
+.hn-glass.is-v, .hn-core.is-v { font-size: 46px; letter-spacing: 6px; }
+.hn-glass.is-v { stroke-width: 2.4; } .hn-core.is-v { stroke-width: .9; }
+.hn-on { animation: hn-power 1.8s ease-out both; }
+.hn-on.is-slim { animation: hn-buzz 11s infinite var(--d, 0s); opacity: .82; }
+.hf-night:not(.is-slim) .hn-light, .hf-night:not(.is-slim) .hn-bricks { animation: hn-power 1.8s ease-out both; }
+@keyframes hn-power { 0%, 10% { opacity: 0; } 13% { opacity: .9; } 17% { opacity: .05; } 24% { opacity: .7; } 27% { opacity: .1; } 36%, 100% { opacity: 1; } }
+@keyframes hn-buzz { 0%, 61%, 64%, 66%, 100% { opacity: .82; } 62%, 65% { opacity: .25; } }
+.uh-poster.is-open .hf-night ~ .uh-poster-shade { background: linear-gradient(180deg, #0000 55%, #050405f0 92%); }
+:root[data-theme="dark"] .uh-screen-frame.fill-neon .uh-poster { background: #050405; box-shadow: inset 0 0 0 1px #ffffff0a; }
+@media (max-width: 760px) { .hf-night.is-slim .hn-sign { display: none; } }
+@media (prefers-reduced-motion: reduce) { .hn-on, .hf-night .hn-light, .hf-night .hn-bricks { animation: none; } }
+/* "Learn to ride it.": blue in light, red in dark (owner, 1 December) */
+:root[data-theme="dark"] .uh-hero h1 em, :root[data-theme="dark"] .uh-hero-vert em { color: var(--vermilion); }
