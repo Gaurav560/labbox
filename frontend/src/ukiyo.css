@@ -1190,6 +1190,6 @@ a.uh-slide-title:hover { text-decoration: underline; text-underline-offset: 4px;
   .uh-slide-cap { bottom: 30px; right: 8px; width: auto; left: 8px; padding: 10px 12px; }
   .uh-slide-title { font-size: 20px; margin: 6px 0 4px; }
   .uh-slide-line { font-size: 14px; margin-bottom: 4px; }
-  .uh-slide-cap small { display: none; } /* the credit stays in the image's alt text on phones */
+  .uh-slide-cap small { display: none; } /* phones: the credit is left out to leave room for the picture */
   .uh-slide-dots { bottom: 10px; right: 8px; }
 }
