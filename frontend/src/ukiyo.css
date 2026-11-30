@@ -1308,12 +1308,12 @@ div.uh-rcard:not(.is-front) { cursor: pointer; }
    posters with their names written vertically like book spines ("only title vertically"); the open one shows only its
    title, and its label and description sit below the posters. */
 .uh-hero.is-screen { --hero-w: min(1680px, 100vw - 48px); width: var(--hero-w); margin-left: calc((100% - var(--hero-w)) / 2);
-  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head screen" "head rest";
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head screen" ". rest";
   column-gap: clamp(24px, 2.6vw, 44px); row-gap: 26px; align-items: stretch; padding: clamp(28px, 3vw, 44px) 0 clamp(40px, 4vw, 60px); }
 .uh-hero.is-screen .uh-screen-frame { grid-area: screen; }
 /* the two bold lines, written bottom to top beside the posters (owner, 30 November) */
 .uh-hero.is-screen h1.uh-hero-vert { grid-area: head; align-self: stretch; margin: 0; writing-mode: vertical-rl; transform: rotate(180deg);
-  text-align: start; font-size: clamp(44px, 3.9vw, 66px); line-height: 1.02; }
+  text-align: start; font-size: clamp(34px, 2.9vw, 50px); line-height: 1.04; }
 .uh-hero-vert .uh-line { display: block; white-space: nowrap; }
 .uh-hero-vert em { font-style: normal; color: var(--vermilion); }
 .uh-hero-rest { grid-area: rest; display: flex; align-items: center; justify-content: space-between; gap: 24px 48px; }
@@ -1326,7 +1326,7 @@ div.uh-rcard:not(.is-front) { cursor: pointer; }
 .uh-screen-bar { display: flex; justify-content: space-between; align-items: center; padding: 14px 4px 12px; color: #d9d0bf;
   font: 600 12px/1 var(--font-code); letter-spacing: .18em; text-transform: uppercase; }
 .uh-screen-count { color: #8a8273; letter-spacing: .1em; }
-.uh-posters { display: flex; gap: 8px; height: clamp(400px, 33vw, 520px); }
+.uh-posters { display: flex; gap: 8px; height: clamp(360px, 29vw, 460px); }
 .uh-poster { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; display: block; padding: 0; border: 0; border-radius: 4px;
   background: #1b1814; color: #fff; cursor: pointer; font: inherit; text-align: left; transition: flex-grow .6s cubic-bezier(.33, 0, .2, 1); }
 .uh-poster.is-open { flex-grow: 6; container-type: inline-size; }
