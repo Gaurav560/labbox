@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { HERO_COURSES, type HeroCourse } from "./heroCourses";
 
@@ -40,13 +40,13 @@ function Card({ c, place }: { c: HeroCourse; place: "centre" | "near" }) {
         <span className={`uh-scard-tag ${c.live ? "is-live" : ""}`}>{c.live ? "AI lab" : "Coming soon"}</span>
         <strong>{c.title}</strong>
         {place === "centre" && <span className="uh-scard-line">{c.line}</span>}
-        {place === "centre" && c.live && <span className="uh-scard-go">See the course →</span>}
       </span>
     </>
   );
   const cls = `uh-scard is-${place}`;
   return c.live
-    ? <Link to={`/courses/${c.id}`} className={cls} tabIndex={place === "centre" ? 0 : -1}>{body}</Link>
+    ? <Link to={`/courses/${c.id}`} className={cls} tabIndex={place === "centre" ? 0 : -1} draggable={false}
+        aria-label={`${c.title}: ${c.line}`}>{body}</Link>
     : <div className={cls}>{body}</div>;
 }
 
@@ -60,16 +60,49 @@ export default function HeroStrip() {
     return () => window.clearInterval(t);
   }, [paused, still]);
   const at = (d: number) => C[(i + d + C.length) % C.length];
+  // Dragging (owner, 30 November: "move left and right all the cards via my mouse"): the cards follow the pointer, and
+  // a drag past STEP pixels moves one course along; a click that was really a drag never opens the card.
+  const STEP = 60;
+  const drag = useRef<{ x: number; dx: number; moved: boolean } | null>(null);
+  const [dx, setDx] = useState(0);
+  const go = (d: number) => setI((k) => (k + d + C.length) % C.length);
+  const onDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    drag.current = { x: e.clientX, dx: 0, moved: false };
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    d.dx = e.clientX - d.x;
+    if (!d.moved && Math.abs(d.dx) > 6) {
+      d.moved = true; // a real drag: keep the pointer even if it leaves the cards (a plain click keeps its target)
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    }
+    if (!d.moved) return;
+    setDx(d.dx);
+  };
+  const onUp = () => {
+    const d = drag.current;
+    if (!d) return;
+    if (d.dx <= -STEP) go(1);
+    else if (d.dx >= STEP) go(-1);
+    setDx(0);
+    window.setTimeout(() => { drag.current = null; }, 0);
+  };
+  const onClickCapture = (e: React.MouseEvent) => {
+    if (drag.current?.moved) { e.preventDefault(); e.stopPropagation(); }
+  };
   return (
     <div className="uh-strip" role="region" aria-roledescription="carousel" aria-label="LabBox AI courses"
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <div className="uh-strip-cards" aria-live="polite">
+      <div className={`uh-strip-cards ${dx ? "is-dragging" : ""}`} aria-live="polite" style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={onClickCapture}>
         {[-1, 0, 1].map((d) => <Card key={`${at(d).id}${d}`} c={at(d)} place={d === 0 ? "centre" : "near"} />)}
       </div>
       <div className="uh-strip-nav">
-        <button type="button" className="uh-strip-arrow" aria-label="Previous course" onClick={() => setI((i - 1 + C.length) % C.length)}>‹</button>
+        <button type="button" className="uh-strip-arrow" aria-label="Previous course" onClick={() => go(-1)}>‹</button>
         <span className="uh-strip-count">{i + 1} / {C.length}</span>
-        <button type="button" className="uh-strip-arrow" aria-label="Next course" onClick={() => setI((i + 1) % C.length)}>›</button>
+        <button type="button" className="uh-strip-arrow" aria-label="Next course" onClick={() => go(1)}>›</button>
       </div>
     </div>
   );

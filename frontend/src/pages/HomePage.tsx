@@ -69,6 +69,7 @@ export default function HomePage() {
           <div className="uh-hero-text">
             {/* Owner, 27 November: "fix this way of writing"; picked "ride the wave" (an invitation, not a threat; it matches
                 the Forward Deployed Engineer picture of an engineer riding a wave). Ink and indigo, no red but the button. */}
+            <p className="uh-for">Only for serious upskillers and learners</p>
             <h1 id="hero-title"><span className="uh-line">The AI wave is here.</span> <em className="uh-line">Learn to ride it.</em></h1>
             <p className="uh-lead">Build real AI apps in your browser. A lab machine with an editor, a terminal and real models is ready in about a minute.</p>
             <p className="uh-promise"><span>No videos to sit through.</span> <em>You learn by building.</em></p>

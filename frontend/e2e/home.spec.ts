@@ -186,3 +186,23 @@ test("the hero's film strip shows the AI courses, the Forward Deployed Engineer 
   expect(await centre.evaluate((e) => e.tagName)).toBe("DIV"); // nothing to open yet
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
 });
+
+test("the hero's course cards can be dragged left and right, and a click opens the course", async ({ page }) => {
+  // Owner, 30 November: "move left and right all the cards via my mouse"; "the card itself should be clickable".
+  await page.goto("/");
+  await expect(page.locator(".uh-for")).toHaveText("Only for serious upskillers and learners");
+  const centre = page.locator(".uh-scard.is-centre");
+  const box = (await centre.boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await expect(centre.locator("strong")).toHaveText("Forward Deployed Engineer");
+  await page.mouse.down(); await page.mouse.move(x - 160, y, { steps: 10 }); await page.mouse.up();
+  await expect(centre.locator("strong")).toHaveText("RAG and vector databases");
+  await expect(page).toHaveURL(/\/$/); // a drag never opens the card
+  await page.mouse.down(); await page.mouse.move(x + 160, y, { steps: 10 }); await page.mouse.up();
+  await expect(centre.locator("strong")).toHaveText("Forward Deployed Engineer");
+  await expect(centre.getByText("See the course")).toHaveCount(0);
+  await page.waitForTimeout(500); // the cards slide back into place after a drag
+  await page.mouse.click(x, y);
+  await expect(page).toHaveURL(/\/courses\/forward-deployed-engineer$/);
+});
