@@ -12,7 +12,8 @@ import { isBoard, isThemed, labMeta, PosterFill, type HeroFill } from "./heroFil
 type Tone = "" | "cinema" | "cartouche" | "label" | "mat" | "band" | "glass";
 const TONES: Tone[] = ["cinema", "cartouche", "label", "mat", "band", "glass"];
 const TONE: Tone = (() => {
-  try { const t = new URLSearchParams(window.location.search).get("tone") as Tone; return TONES.includes(t) ? t : ""; } catch { return ""; }
+  // The lean title slip is the default (owner, 1 December: "this one I like"); ?tone= still shows the others.
+  try { const t = new URLSearchParams(window.location.search).get("tone") as Tone; return TONES.includes(t) ? t : "cartouche"; } catch { return "cartouche"; }
 })();
 
 /*
@@ -43,8 +44,10 @@ function Panel({ c, k, open, onOpen, fill }: { c: HeroCourse; k: number; open: b
         : <PosterFill fill={fill} c={c} open={open} k={k} />}
       <span className="uh-poster-shade" />
       {open && TONE === "cinema" && <span className="uh-frost" />}
-      {open && TONE === "cartouche" && <span className="uh-cartouche"><b>{c.short}</b></span>}
-      {open && TONE ? (
+      {open && TONE === "cartouche" ? (
+        // The owner's pick (1 December): a lean paper title slip at the foot of the print, name and promise only.
+        <span className="uh-slip"><b>{c.title}</b><span>{c.line}</span></span>
+      ) : open && TONE ? (
         <span className="uh-poster-body is-topic">
           <span className="uh-topic">
             <span className="uh-topic-kicker">{c.live ? "AI lab" : "Coming soon"}{labMeta(c).size && c.live ? ` · ${labMeta(c).size}` : ""}</span>

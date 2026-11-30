@@ -2168,3 +2168,8 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .uh-poster.tone-label .uh-topic-kicker, .uh-poster.tone-glass .uh-topic-kicker { white-space: nowrap; }
 .uh-topic-cta { white-space: nowrap; }
 .uh-poster.tone-cartouche .uh-topic-kicker { white-space: nowrap; }
+/* Cartouche, the owner's pick: a lean, sharp paper slip at the foot of the print (name and promise only) */
+.uh-slip { position: absolute; left: 14px; bottom: 14px; max-width: min(70%, 420px); display: grid; gap: 3px; padding: 9px 13px 10px;
+  background: #f4ead6; color: #1b1712; border-radius: 0; box-shadow: 0 0 0 2px #f4ead6, 0 0 0 3px #1d181259, 0 8px 18px -10px #0009; }
+.uh-slip b { font: 700 clamp(16px, 3.6cqw, 21px)/1.15 var(--font-serif); letter-spacing: .01em; }
+.uh-slip span { font: 400 12.5px/1.4 var(--font-text); color: #4a4036; }

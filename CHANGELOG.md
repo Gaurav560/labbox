@@ -49,6 +49,9 @@
   title slip in the top right, like those on the prints, and a small paper note), `label` (a museum wall label on the
   print), `mat` (the print framed in a cream mat, the words printed below it), `band` (the print above, a solid ink band
   of words below) and `glass` (a small frosted card floating on the print).
+- The owner's pick, now the default: the cartouche, made lean (owner: "remove chapters and tasks, the logo and the start
+  button; try the lab name below, on top it kills the whole image; a little sharp and lean"): one sharp-cornered paper
+  slip at the foot of the print with the lab's name and its promise, nothing else.
 - "Only for serious upskillers and learners": no box, plain sentence case instead of boxed capitals (owner: "remove this
   box, write casually, plain").
 - "Learn to ride it.": indigo blue in light, red in dark, in both heroes (owner: "red for dark theme, blue for light").
