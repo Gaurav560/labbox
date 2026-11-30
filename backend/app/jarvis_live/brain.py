@@ -42,6 +42,7 @@ class RealtimeBrain:
         self.ws = None
         self._reader: asyncio.Task | None = None
         self._events: asyncio.Queue = asyncio.Queue()
+        self.noise: str | None = None  # noise reduction for this connection ("near_field" on phones); None: the setting
 
     @property
     def alive(self) -> bool:
@@ -62,8 +63,9 @@ class RealtimeBrain:
             "turn_detection": {"type": "semantic_vad", "eagerness": s.JARVIS_EAGERNESS,
                                "create_response": False, "interrupt_response": False},  # the session decides (noise must not stop him)
         }
-        if s.JARVIS_NOISE_REDUCTION:  # "far_field" for laptop microphones and speakers, "near_field" for headsets
-            audio_in["noise_reduction"] = {"type": s.JARVIS_NOISE_REDUCTION}
+        noise = s.JARVIS_NOISE_REDUCTION if self.noise is None else self.noise
+        if noise:  # "far_field" for laptop microphones and speakers, "near_field" for headsets and phones held close
+            audio_in["noise_reduction"] = {"type": noise}
         if s.JARVIS_CAPTION_MODEL:
             audio_in["transcription"] = {"model": s.JARVIS_CAPTION_MODEL}
             if s.JARVIS_CAPTION_LANGUAGE:

@@ -17,7 +17,7 @@ import { useAuth } from "../auth";
 import JarvisVisual from "./JarvisVisual";
 import { autoTargets, NOTE_EVENT, OPEN_EVENT, setPendingOpen, snapshot, type JarvisNote, type OpenTarget, type PointTarget } from "./jarvisScreen";
 import { pointAt } from "./jarvisLaser";
-import { LiveAudio, VOLUME_DEFAULT, VOLUME_MAX } from "./liveAudio";
+import { isPhone, LiveAudio, VOLUME_DEFAULT, VOLUME_MAX } from "./liveAudio";
 
 /* The specification's states (Part 9), plus "idle" when no conversation is open. */
 type LState = "idle" | "initialising" | "connecting" | "greeting" | "listening" | "processing" | "speaking" | "interrupted"
@@ -468,7 +468,7 @@ function Live() {
     // page his greeting sometimes said "nice to see you on the dashboard").
     const inLab = /^\/labs\/([^/]+)$/.exec(window.location.pathname);
     const where = page.current.lab || !inLab ? (page.current.lab ? page.current : lastPage.lab ? lastPage : page.current) : { lab: inLab[1] };
-    w.onopen = () => w.send(JSON.stringify({ type: "hello", ticket: ticket.ticket, tab_id: TAB_ID, greet, open: opening, page: where }));
+    w.onopen = () => w.send(JSON.stringify({ type: "hello", ticket: ticket.ticket, tab_id: TAB_ID, greet, open: opening, page: where, phone: isPhone() }));
     w.onmessage = (m) => {
       if (m.data instanceof ArrayBuffer) {
         const head = new DataView(m.data, 0, 8);

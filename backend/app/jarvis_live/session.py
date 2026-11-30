@@ -79,7 +79,8 @@ OFFER_AFTER = 2  # failed Checks in a row on one task before he offers help, onc
 FIRST_WAIT = 0.7  # seconds a reply's first sentence waits for the next (or for a tool call that makes it narration)
 PAGE_WAIT = 2.5  # seconds the page has to answer "what is on your screen" before he does without it
 MAX_PAGE_MESSAGE = 400_000  # characters: a screen report larger than this is not read
-TITLE_GAP = 3  # replies without "Sir" (or their name) before he may say it again: at most one reply in four
+TITLE_GAP = 1  # replies without "Sir" before he says it again: every second reply (owner, 1 December: "every 2")
+NO_WORDS_MAX = 3.0  # a sound this short with no words in it (a breath into a phone) gets no reply
 BARGE_VOICED = 0.4  # seconds of voice (slices with a human pitch) over him that make a real interruption
 BARGE_LOOKBACK = 0.8  # OpenAI reports a sound a little after it starts: voice this far back counts
 BARGE_FALLBACK = 2.5  # without voice reports (an older page), still talking this long after the sound began stops him
@@ -357,6 +358,7 @@ class LiveSession:
     user_id: int = 0
     login_key: str = ""
     tab_id: str = ""
+    phone: bool = False  # the page said it is a phone (a touch screen)
     owner_token: str = field(default_factory=lambda: secrets.token_hex(8))
     session_id: int | None = None
     page: dict = field(default_factory=dict)
@@ -516,6 +518,7 @@ class LiveSession:
             return
         self.user_id, self.login_key = who
         self.tab_id = str(hello.get("tab_id", ""))[:64]
+        self.phone = bool(hello.get("phone"))  # a phone held close: near-field noise reduction (breaths are not speech)
         self.page = _clean_page(hello.get("page"))
         self.start_place = (str(self.page.get("lab") or ""), str(self.page.get("chapter") or ""))
         with Session(engine) as db:
@@ -558,6 +561,8 @@ class LiveSession:
         if self.brain is not None:
             await self.brain.close()
         self.brain = self.providers.brain()
+        if self.phone:
+            self.brain.noise = "near_field"
         with Session(engine) as db:
             sees = usage.preference(db, self.user_id).screen
         try:
@@ -974,6 +979,17 @@ class LiveSession:
         cost = _caption_cost(ev)
         if text and is_echo(text, self.last_said):
             log.info("Jarvis live: learner %s: his own voice came back from the speakers, dropped: %r", self.user_id, text[:120])
+            await self.event("heard_none", item=item)
+            await self._drop(item)
+            if self.current and self.current.item == item:
+                await self._interrupt()
+                await self.state("listening")
+            self._record("user", "", turn_id=uuid.uuid4().hex[:12], audio_seconds=0.0, cost=cost)
+            return
+        if not text and seconds < NO_WORDS_MAX:
+            # A breath close to a phone, a cough, a tap (owner, 1 December: "i took breathe ... it sensed and listened"):
+            # no words, so no reply; the one already started for it is stopped before it is heard.
+            log.info("Jarvis live: learner %s: %.1f s heard, no words: not answered", self.user_id, seconds)
             await self.event("heard_none", item=item)
             await self._drop(item)
             if self.current and self.current.item == item:

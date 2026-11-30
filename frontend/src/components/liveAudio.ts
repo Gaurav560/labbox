@@ -60,6 +60,11 @@ const LOUDEST_KEY = "labbox.jarvis.loudest"; // his voice's loudest moment, for 
 export const VOLUME_MAX = 1.7; // +4.6 dB: the most his voice can be raised without distortion
 export const VOLUME_DEFAULT = 1.4;
 
+/** A phone or tablet: a touch screen as the main pointer. */
+export function isPhone(): boolean {
+  return Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+}
+
 function toPcm16(f: Float32Array): ArrayBuffer {
   const out = new Int16Array(f.length);
   for (let i = 0; i < f.length; i++) {
@@ -128,10 +133,13 @@ export class LiveAudio {
     const limit = this.out.createGain(); // where the output and the keep-awake hiss meet
     // The ducker lowers him while a sound is checked (it may be the learner, or a chair), like OpenAI's own voice.
     this.ducker = this.out.createGain();
-    this.player.connect(this.ducker).connect(this.volume).connect(limit);
+    this.player.connect(this.ducker).connect(this.volume);
+    const phone = isPhone();
+    if (phone) this.louder(this.volume, limit);
+    else this.volume.connect(limit);
     // The keep-awake hiss stops desktop audio from cutting his first syllable; on phones it was heard as a constant sound
     // (owner's iPhone test, 30 November), so touch screens go without it.
-    if (!window.matchMedia?.("(pointer: coarse)").matches) this.keepAwake(limit);
+    if (!phone) this.keepAwake(limit);
     const dest = this.out.createMediaStreamDestination();
     limit.connect(dest);
     if (!(await this.loopback(dest.stream))) limit.connect(this.out.destination); // no WebRTC: plain playback
@@ -176,6 +184,30 @@ export class LiveAudio {
 
   /* His voice through a WebRTC connection to this same page: Chrome's echo cancellation then treats it like a call's
    * audio and removes it from the microphone (speakers instead of headphones). Opus at a high bitrate keeps the voice. */
+  /** Phones (owner, 1 December: "the voice is a bit low on phone"): with the microphone open, a phone plays web audio
+   * at its call level, quieter than media. The player already brings his loudest moments to -4 dBFS, so turning him up
+   * would only clip; instead a compressor brings his quieter syllables up toward the loud ones, a little makeup gain
+   * follows, and a fast second compressor catches what is left. Measured offline on three of his voice clips: 8 to 10 dB
+   * louder on average, peaks at -2.7 to -3.2 dBFS (a first try at +9.5 dB makeup peaked at +5 dBFS: clipping). */
+  private louder(from: AudioNode, to: AudioNode): void {
+    const ctx = this.out!;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -20;
+    comp.knee.value = 6;
+    comp.ratio.value = 3;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.15;
+    const makeup = ctx.createGain();
+    makeup.gain.value = 10 ** (1.5 / 20);
+    const catcher = ctx.createDynamicsCompressor();
+    catcher.threshold.value = -11;
+    catcher.knee.value = 0;
+    catcher.ratio.value = 20;
+    catcher.attack.value = 0.001;
+    catcher.release.value = 0.05;
+    from.connect(comp).connect(makeup).connect(catcher).connect(to);
+  }
+
   private async loopback(stream: MediaStream): Promise<boolean> {
     if (typeof RTCPeerConnection === "undefined") return false;
     try {
