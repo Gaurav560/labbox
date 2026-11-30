@@ -1313,7 +1313,7 @@ div.uh-rcard:not(.is-front) { cursor: pointer; }
 .uh-hero.is-screen .uh-screen-frame { grid-area: screen; }
 /* the two bold lines, written bottom to top beside the posters (owner, 30 November) */
 .uh-hero.is-screen h1.uh-hero-vert { grid-area: head; align-self: stretch; margin: 0; writing-mode: vertical-rl; transform: rotate(180deg);
-  text-align: start; font-size: clamp(34px, 2.9vw, 50px); line-height: 1.04; }
+  text-align: start; font-size: clamp(30px, 2.5vw, 43px); line-height: 1.04; }
 .uh-hero-vert .uh-line { display: block; white-space: nowrap; }
 .uh-hero-vert em { font-style: normal; color: var(--vermilion); }
 .uh-hero-rest { grid-area: rest; display: flex; align-items: center; justify-content: space-between; gap: 24px 48px; }
