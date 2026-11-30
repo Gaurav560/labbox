@@ -129,7 +129,9 @@ export class LiveAudio {
     // The ducker lowers him while a sound is checked (it may be the learner, or a chair), like OpenAI's own voice.
     this.ducker = this.out.createGain();
     this.player.connect(this.ducker).connect(this.volume).connect(limit);
-    this.keepAwake(limit);
+    // The keep-awake hiss stops desktop audio from cutting his first syllable; on phones it was heard as a constant sound
+    // (owner's iPhone test, 30 November), so touch screens go without it.
+    if (!window.matchMedia?.("(pointer: coarse)").matches) this.keepAwake(limit);
     const dest = this.out.createMediaStreamDestination();
     limit.connect(dest);
     if (!(await this.loopback(dest.stream))) limit.connect(this.out.destination); // no WebRTC: plain playback
@@ -210,7 +212,16 @@ export class LiveAudio {
   }
 
   /** Opens the microphone. Throws the browser's own error (NotAllowedError, NotFoundError, ...). */
+  private starting: Promise<void> | null = null;
+  /** One opening at a time: an iPhone tap fires touchend, pointerdown and click, and each asked for the microphone
+   * (owner's iPhone test, 30 November: "The microphone could not be opened" while it was on). */
   async startMic(): Promise<void> {
+    if (this.stream) return;
+    if (!this.starting) this.starting = this.openMic().finally(() => { this.starting = null; });
+    return this.starting;
+  }
+
+  private async openMic(): Promise<void> {
     if (this.stream) return;
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
