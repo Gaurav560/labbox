@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 
 const BASE = process.argv[2] || "http://localhost:5173";
-if (/gauravships|:8100|:8180/.test(BASE)) throw new Error("never against the live site");
+if (/gauravships|telusko\.com|:8100|:8180/.test(BASE)) throw new Error("never against the live site");
 const ROOT = new URL("../../", import.meta.url).pathname;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-stay-"));
 const mic = path.join(dir, "silence.wav");

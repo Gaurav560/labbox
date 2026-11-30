@@ -18,7 +18,8 @@ smallest ones"). Touch only the resources in the table below, and ask the owner 
 | Firewall | `labbox-vpc-sg`: SSH from the owner's address only; 80 and 443 open to everyone (the site) |
 | Fixed address | Elastic IP `labbox-eip`, 13.204.22.68 (about $3.65 a month, on or off) |
 | Key | `~/.ssh/labbox-aws.pem` on the laptop |
-| Address | `https://labbox-aws.gauravships.systems`: a Cloudflare "DNS only" A record to the fixed address; Caddy does HTTPS (Let's Encrypt, renewed by itself) |
+| Address | `https://labs.telusko.com` (since 30 November): an A record `labs` at GoDaddy (telusko.com's DNS) to the fixed address; Caddy does HTTPS (Let's Encrypt, renewed by itself). The first address, `labbox-aws.gauravships.systems` (a Cloudflare "DNS only" record), redirects to it |
+| Sign-in | Telusko's own apps (30 November): Google client "LabBox" in Telusko's Google Cloud project `telusko-lms` (next to Telusko-LMS; the consent screen, External and In production, is shared, so never change it), and the GitHub OAuth app "LabBox by Telusko" in Telusko's GitHub account. Their keys are only in the server's `.env` |
 | Cost | about $43 a month on all the time (server $35.99, address $3.65, disk $3.65); stopped, about $7.30 (address and disk). Prices checked 29 and 30 November |
 
 **Why no Cloudflare proxy or tunnel (30 November):** on the free plan Cloudflare served Indian visitors from Marseille,

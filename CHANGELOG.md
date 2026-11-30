@@ -1,5 +1,11 @@
 # Changelog
 
+## 30 November: LabBox at labs.telusko.com, signing in with Telusko's apps
+
+- The AWS site moved to `https://labs.telusko.com` (an A record at GoDaddy, Caddy's own certificate); the first
+  address redirects there. Sign-in now uses Telusko's apps, so learners see Telusko: a "LabBox" client in Telusko's
+  Google Cloud project and a "LabBox by Telusko" GitHub OAuth app. The test scripts refuse telusko.com addresses too.
+
 ## 30 November: Jarvis listens the way OpenAI decides; the terminal reconnects
 
 - Owner's test on AWS: Jarvis heard Hindi as made-up English, dropped real speech as noise (turns of 0.0 s), and kept
