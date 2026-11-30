@@ -1,5 +1,12 @@
 # Changelog
 
+## 1 December, night: Jarvis short but warm
+
+- Owner: "less empathetic and too straight, yet using two to three lines". Short is never curt now: every reply starts
+  from them (how they sound, what they said) in a few warm words of his own, then at most one gentle offer or a
+  question about them; when they are only chatting, no lesson or lab each time; their mood is reflected lightly or
+  asked about, never stated for them ("Okay, okay" had become "a steady kind of day"). The length limit stays.
+
 ## 1 December, night: Jarvis knows the lesson on a phone, and his replies are held short
 
 From the owner's conversation on an iPhone 15 (Safari) at 1:54 am:
