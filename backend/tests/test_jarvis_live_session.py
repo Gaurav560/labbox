@@ -535,8 +535,8 @@ def _quick_sound(ws, tenths: int = 2):
 
 def test_a_noise_over_his_voice_only_dips_it_and_he_goes_on(api):
     h, uid = signup(api)
-    SCRIPT.word_delay = 0.02
-    SCRIPT.replies = [" ".join(f"Part {i} of a long answer goes here." for i in range(12))]
+    SCRIPT.word_delay = 0.06
+    SCRIPT.replies = [" ".join(f"Part {i} of a long answer goes here." for i in range(3))]  # within an ordinary reply's length
     SCRIPT.transcripts = ["Loops, please.", ""]  # the chair: no words
     with api.websocket_connect("/api/jarvis/live/ws") as ws:
         hello(ws, ticket(api, h))
@@ -549,7 +549,7 @@ def test_a_noise_over_his_voice_only_dips_it_and_he_goes_on(api):
     assert len(SCRIPT.prompts) == 1  # and nobody asked him to answer it
     with Session(engine) as s:
         row = s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid, JarvisTurn.role == "jarvis")).one()
-        assert not row.interrupted and row.text.endswith("Part 11 of a long answer goes here.")
+        assert not row.interrupted and row.text.endswith("Part 2 of a long answer goes here.")
 
 
 def test_a_long_rustle_without_a_voice_does_not_stop_him(api):
@@ -1614,3 +1614,24 @@ def test_he_minimises_his_own_panel_when_asked_and_keeps_talking(api, openai_mod
         after = read(ws, lambda e: e["type"] == "reply_text")
     assert after[-1]["text"] == "Done."
     assert "minimised" in SCRIPT.tool_outputs[0][1]
+
+
+def test_a_reply_is_held_to_its_length_and_an_explanation_gets_more(api, openai_mode):
+    """Owner, 1 December: "why were you answering so much long, like four lines, five lines, ten lines?"."""
+    h, uid = signup(api)
+    rambling = " ".join(f"This is sentence number {i} of a reply that goes on and on." for i in range(10))
+    SCRIPT.replies = [rambling, rambling]
+    SCRIPT.transcripts = ["What do you think?", "Summarise this lesson."]
+    said = []
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        for _ in range(2):
+            speak(ws, 8)
+            got = read(ws, lambda e: e["type"] == "turn_end")
+            said.append(" ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"))
+    assert said[0].count("sentence number") == 3 and len(said[0]) < 220  # an ordinary reply: about 10 seconds at most
+    assert said[1].count("sentence number") == 7  # a summary they asked for
+    with Session(engine) as s:
+        rows = s.exec(select(JarvisTurn.text).where(JarvisTurn.user_id == uid, JarvisTurn.role == "jarvis").order_by(JarvisTurn.id)).all()
+    assert rows[0] == said[0]  # what is remembered is what was said

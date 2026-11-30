@@ -81,6 +81,9 @@ PAGE_WAIT = 2.5  # seconds the page has to answer "what is on your screen" befor
 MAX_PAGE_MESSAGE = 400_000  # characters: a screen report larger than this is not read
 TITLE_GAPS = (1,)  # replies without "Sir" between two that have it: one with, one without (owner, 1 December, late:
 # "sir after 1 reply ... 1 with sir 1 without sir"), so replies 1, 3, 5, 7 and so on
+REPLY_CAP = (150, 3)  # an ordinary reply: no new sentence once 150 characters or 3 sentences are said (owner,
+# 1 December: "why were you answering so much long, like four lines, five lines, ten lines?")
+DETAIL_CAP = (600, 7)  # when they asked for an explanation or a summary
 RECENT_TALK = 600.0  # seconds: a new conversation this soon after the last thing he said starts without a greeting
 NO_WORDS_MAX = 3.0  # a sound this short with no words in it (a breath into a phone) gets no reply
 BARGE_VOICED = 0.4  # seconds of voice (slices with a human pitch) over him that make a real interruption
@@ -154,7 +157,7 @@ point first. If they asked you to explain something, give the short version, abo
 will ask if they want more. No lists, no steps, no recap, no add-on offers; a question only if a person would ask one."""
 # What makes a reply long: they asked for an explanation (English or Hinglish).
 DETAIL = re.compile(r"\b(explain|explanation|why|how (do|does|did|can|could|would|should|is|are|to)|step by step|in detail|"
-                    r"detail(ed|s)?|elaborate|walk me through|tell me (more|about)|difference between|compare|"
+                    r"detail(ed|s)?|elaborate|walk me through|tell me (more|about)|difference between|compare|summar(y|ise|ize)|"
                     r"samjha(o|na|iye)?|kaise|kyun|kyon|batao)\b", re.I)
 
 
@@ -259,6 +262,8 @@ class Turn:
     item: str = ""  # the learner's OpenAI item this reply answers ("" for greetings and his own lines)
     looked: bool = False  # this reply asked for a tool
     pointed: list = field(default_factory=list)  # what the laser has shown in this reply (no repeats)
+    sentences: int = 0  # sentences said so far in this reply
+    capped: bool = False  # the reply reached its length: the rest is neither said nor shown
 
 
 def _words(text: str) -> list[str]:
@@ -483,6 +488,24 @@ class LiveSession:
         forms = context.name_forms(ctx.name)
         self.names = [] if not ctx.address or ctx.address in forms else forms  # a title such as "Sir": the name is never said
         return ctx
+
+    def _within_length(self, turn: Turn, piece: str) -> str:
+        """The part of this piece that fits the reply's length (REPLY_CAP, or DETAIL_CAP when they asked for an
+        explanation). The model is asked to be brief too, but went on for 12 to 25 seconds; the length is held here."""
+        if turn.capped:
+            return ""
+        asked = next((t for who, t in reversed(self.history) if who == "user"), "")
+        chars, most = DETAIL_CAP if wants_detail(asked) else REPLY_CAP
+        out = []
+        for sentence in re.split(r"(?<=[.!?])\s+", piece.strip()):
+            if not sentence:
+                continue
+            if turn.sentences and (turn.sentences >= most or len(turn.text) + len(" ".join(out)) >= chars):
+                turn.capped = True
+                break
+            out.append(sentence)
+            turn.sentences += 1
+        return " ".join(out)
 
     def _gap_due(self) -> int:
         """Replies without the title before the next one has it: 2, then 1, then 2... The greeting (the first) has it."""
@@ -1574,7 +1597,9 @@ class LiveSession:
                 if len(turn.pointed) < pointing.MAX_POINTS and t not in points and t not in turn.pointed:
                     points.append(t)
             turn.pointed += [p for p in points if p not in turn.pointed]
-        piece = without_dashes(piece)
+        piece = self._within_length(turn, without_dashes(piece))
+        if not piece:
+            return
         piece = self._tame_title(turn, piece)
         if (self.title and turn.speak_aloud and not turn.text and not turn.title_used and self.title_gap >= self._gap_due()
                 and not re.search(rf"\b{re.escape(self.title)}\b", piece)):

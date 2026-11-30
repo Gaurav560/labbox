@@ -1,5 +1,17 @@
 # Changelog
 
+## 1 December, night: Jarvis knows the lesson on a phone, and his replies are held short
+
+From the owner's conversation on an iPhone 15 (Safari) at 1:54 am:
+- On a phone he kept saying they were not in a lab, and the laser had nothing to point at: the lab page said where the
+  learner is only through the older Jarvis panel, which phones do not show. On phones the page now says it itself
+  (checked at iPhone 15 size: the lab, the chapter and the step reach him).
+- Replies are held to their length on the server, not only asked for: an ordinary reply says no new sentence after
+  150 characters or 3 sentences (about 10 seconds); an explanation or a summary they asked for gets 600 and 7. What
+  is cut is neither said nor shown nor remembered. Plain words: no metaphors or flourishes.
+- "Open Python lab" went to step 1 because step 1 was what was saved: the old "open lesson 1" (before the fix) had
+  moved them there and the page saved it. The resume logic itself works.
+
 ## 1 December, night: Jarvis opens where they left off, minimises himself, Sir never inside a title
 
 From the owner's conversation at 1:34 am:
