@@ -47,6 +47,10 @@
   the neon lights it. Every sign is lit: letters drawn as glowing glass tubes with a white-hot core and layered glow,
   painting the bricks around them in their colour. The open sign is big and flickers on; the slim posters buzz now and
   then. Light theme unchanged.
+- Neon in dark, final direction (owner: the night wall was "are we in a bar or what?"; light "looks good"): the light
+  design in dark materials (smoked-glass panels on a calm graphite wall, coloured tubes with a soft glow, no flicker,
+  no bricks). In both themes the line under the sign now says what the lab is ("AI lab · 13 chapters", "Coming soon")
+  instead of "real machines · open late".
 
 ## 1 December, night: Jarvis short but warm
 

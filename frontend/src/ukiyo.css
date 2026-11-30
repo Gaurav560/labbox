@@ -2068,3 +2068,22 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .hn-on, .hf-night .hn-light, .hf-night .hn-bricks { animation: none; } }
 /* "Learn to ride it.": blue in light, red in dark (owner, 1 December) */
 :root[data-theme="dark"] .uh-hero h1 em, :root[data-theme="dark"] .uh-hero-vert em { color: var(--vermilion); }
+/* Neon in dark, final direction (owner, 1 December: the night wall was "are we in a bar or what?"; light "looks good"):
+   the light design in dark materials. Smoked-glass panels on a calm graphite wall, coloured tubes with a soft glow and
+   no flicker, no bricks, no light pools; the slim posters carry the same small panels. */
+:root[data-theme="dark"] .hf-neon2 { padding-top: 9%; background-color: #141416;
+  background-image: radial-gradient(70% 55% at 50% 30%, #1d1d20, #121214 75%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-blend-mode: normal; }
+:root[data-theme="dark"] .hf-neon2.is-slim { background: #141416; padding-top: 0; }
+:root[data-theme="dark"] .hf-neon2:not(.is-slim)::before { content: none; }
+:root[data-theme="dark"] .hn-panel { background: linear-gradient(180deg, #ffffff12, #ffffff06); border: 1px solid #ffffff1f; padding: 22px 34px 18px;
+  box-shadow: 0 24px 44px -24px #000, inset 0 1px 0 #ffffff17; }
+:root[data-theme="dark"] .hf-neon2.is-slim .hn-panel { background: linear-gradient(180deg, #ffffff10, #ffffff05); border: 1px solid #ffffff1a; padding: 14px 8px;
+  box-shadow: 0 14px 24px -14px #000, inset 0 1px 0 #ffffff14; }
+:root[data-theme="dark"] .hf-neon2 .hn-tube, :root[data-theme="dark"] .hf-neon2:not(.is-slim) .hn-tube, :root[data-theme="dark"] .hf-neon2.is-slim .hn-tube {
+  color: color-mix(in srgb, var(--hf) 78%, #fff); -webkit-text-stroke: 0; animation: none;
+  text-shadow: 0 0 1px #ffffff80, 0 0 8px color-mix(in srgb, var(--hf) 55%, transparent), 0 0 22px color-mix(in srgb, var(--hf) 28%, transparent); }
+:root[data-theme="dark"] .hf-neon2.is-slim .hn-tube { text-shadow: 0 0 6px color-mix(in srgb, var(--hf) 45%, transparent); }
+:root[data-theme="dark"] .hf-neon2 .hn-sub, :root[data-theme="dark"] .hf-neon2:not(.is-slim) .hn-sub { color: #a89e90; animation: none; letter-spacing: .24em; }
+:root[data-theme="dark"] .uh-screen-frame.fill-neon .uh-poster, :root[data-theme="dark"] .uh-screen-frame.fill-neon .uh-poster:not(.is-open) { background: #141416; }
