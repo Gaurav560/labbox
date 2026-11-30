@@ -2099,22 +2099,20 @@ div.hp-poster.is-open.is-soon { cursor: default; }
   opacity: .9; transform: none !important; animation: none !important; }
 .uh-topic-cta { font: 600 14px var(--font-text); padding: 9px 16px; border-radius: 999px; background: #fffaf0; color: #15120e; }
 .uh-poster-body.is-topic { align-items: flex-end; padding: clamp(20px, 4cqw, 34px); }
-/* duo: every print becomes a quiet one-colour ground in the lab's deep colour */
-.uh-poster.tone-duo { background: var(--deep); }
-.uh-poster.tone-duo img { filter: grayscale(1) contrast(.85) brightness(.9) !important; mix-blend-mode: luminosity; opacity: .38; }
-.uh-poster.tone-duo.is-open img { opacity: .32; }
-.uh-poster.tone-duo .uh-poster-shade { background: linear-gradient(180deg, color-mix(in srgb, var(--deep) 10%, transparent) 0%, color-mix(in srgb, var(--deep) 70%, #000) 100%); }
-.uh-poster.tone-duo:not(.is-open) .uh-poster-shade { background: linear-gradient(180deg, #0000 40%, #0000004d); }
-.uh-poster.tone-duo:not(.is-open):hover img { opacity: .6; }
-/* split: the open poster is a solid text panel with the print as a narrow strip on its right */
-.uh-poster.tone-split.is-open { background: var(--deep); }
-.uh-poster.tone-split.is-open img { left: auto; width: 38%; filter: none !important; -webkit-mask-image: linear-gradient(90deg, #0000, #000 22%); mask-image: linear-gradient(90deg, #0000, #000 22%); }
-.uh-poster.tone-split.is-open .uh-poster-shade { background: linear-gradient(90deg, var(--deep) 0%, var(--deep) 52%, #0000 70%); }
-.uh-poster.tone-split.is-open .uh-poster-body.is-topic { right: 34%; align-items: center; }
-.uh-poster.tone-split:not(.is-open) img { filter: saturate(.35) brightness(.7) !important; }
-.uh-poster.tone-split:not(.is-open):hover img { filter: saturate(.8) brightness(.85) !important; }
-@media (max-width: 760px) { .uh-poster.tone-split.is-open img { width: 100%; opacity: .25; -webkit-mask-image: none; mask-image: none; }
-  .uh-poster.tone-split.is-open .uh-poster-body.is-topic { right: 0; } .uh-poster.is-open { height: 360px; } }
+/* cinema: the print stays in full colour; only the lower left, behind the words, is calmed by a frosted, darkened fade */
+.uh-poster.tone-cinema.is-open img { filter: none !important; }
+.uh-poster.tone-cinema.is-open .uh-poster-shade {
+  background: linear-gradient(90deg, #000000b3 0%, #00000066 38%, #0000 62%), linear-gradient(0deg, #000000a6 0%, #0000 55%); }
+.uh-frost { position: absolute; inset: 0; pointer-events: none; backdrop-filter: blur(7px) saturate(.9); -webkit-backdrop-filter: blur(7px) saturate(.9);
+  -webkit-mask-image: radial-gradient(85% 75% at 0% 100%, #000 0%, #000c 40%, #0000 72%); mask-image: radial-gradient(85% 75% at 0% 100%, #000 0%, #000c 40%, #0000 72%); }
+.uh-poster.tone-cinema .uh-poster-body.is-topic { padding: clamp(22px, 4.4cqw, 38px); }
+.uh-poster.tone-cinema .uh-poster-body.is-topic strong { text-shadow: 0 2px 24px #0009; }
 .uh-poster.is-open .uh-topic-foot .uh-topic-logo { filter: brightness(0) invert(1) !important; opacity: .92 !important; mix-blend-mode: normal !important;
   -webkit-mask-image: none !important; mask-image: none !important; width: 30px !important; left: auto; }
 .uh-screen-frame.has-topic .uh-screen-line { display: none; }
+.uh-poster.tone-cinema.is-open .uh-poster-shade {
+  background: linear-gradient(90deg, #000000c7 0%, #00000080 40%, #0000 66%), linear-gradient(0deg, #000000b3 0%, #0000 58%); }
+.uh-poster.tone-cinema .uh-topic-kicker { color: #ffe2b8; text-shadow: 0 1px 10px #000; }
+.uh-poster.tone-cinema .uh-topic-line { text-shadow: 0 1px 12px #000c; }
+.uh-screen-frame.has-topic .uh-screen-caption { display: none; }
+.uh-screen-frame.has-topic { padding-bottom: 22px; }

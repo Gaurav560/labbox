@@ -3,12 +3,12 @@ import { Link } from "react-router-dom";
 import { HERO_COURSES, type HeroCourse } from "./heroCourses";
 import { isBoard, isThemed, labMeta, PosterFill, type HeroFill } from "./heroFills";
 
-/* Topic first (owner, 1 December: "these images take more focus than the topic itself, what to do?"): ?tone=duo turns every
- * print into a quiet one-colour ground in the lab's deep colour, with the topic large on top; ?tone=split gives the open
- * poster a solid text panel (name, promise, size, logo) and keeps the print as a narrow image beside it. */
-type Tone = "" | "duo" | "split";
+/* Topic first, picture kept (owner, 1 December: "these images take more focus than the topic itself", then, of a solid
+ * panel and a tinted print: "both take the beauty of the image"): ?tone=cinema keeps the print in full colour and calms
+ * only the corner behind the words (a frosted fade), where the topic sits large: kicker, name, promise, logo, button. */
+type Tone = "" | "cinema";
 const TONE: Tone = (() => {
-  try { const t = new URLSearchParams(window.location.search).get("tone"); return t === "duo" || t === "split" ? t : ""; } catch { return ""; }
+  try { return new URLSearchParams(window.location.search).get("tone") === "cinema" ? "cinema" : ""; } catch { return ""; }
 })();
 
 /*
@@ -38,6 +38,7 @@ function Panel({ c, k, open, onOpen, fill }: { c: HeroCourse; k: number; open: b
         ? <img src={art(c)} alt="" draggable={false} loading={k < 3 ? "eager" : "lazy"} />
         : <PosterFill fill={fill} c={c} open={open} k={k} />}
       <span className="uh-poster-shade" />
+      {open && TONE && <span className="uh-frost" />}
       {open && TONE ? (
         <span className="uh-poster-body is-topic">
           <span className="uh-topic">
