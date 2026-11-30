@@ -1,5 +1,23 @@
 # Changelog
 
+## 1 December, night: Jarvis more human, understands "na", no dashes, Sir every second reply
+
+From the owner's conversations at 12:46 and 1:03 am (read from the live database):
+- Feelings first: sadness gets a short, warm reply and a question about them, never a push back to a lab; affection is
+  taken warmly, never with a lecture about being an AI. Replies shorter: a simple question gets one sentence, anything
+  else two at most, a summary three.
+- He understands how people talk: Indian English, Hinglish, slang. "Na", "nahi", "mat karo" and the like mean no (he
+  had switched a lab to Read mode after "Na..."); when a short answer could go either way, he asks. A misheard word is
+  matched to the closest LabBox name or asked about, never turned into a new topic ("I'm so" became a Terms page).
+- No em or en dashes in anything he shows or says: a comma instead ("3 to 5" between numbers).
+- "Sir" in every second reply (owner: "1 with sir 1 without sir"). Talking about the title ("I address you as Sir")
+  keeps it: the pacing had cut it to "I address you as otherwise".
+- "Open LangChain4j" came with "dashboard" too and took him home: a lab named now wins.
+- No greeting and no opener when he spoke with them in the last 10 minutes (a reload after "keep quiet" brought
+  "Good evening, Sir" again).
+- The caption model is told who is speaking (an Indian learner, English or Hinglish in Latin letters) and the names
+  they say (LabBox, Jarvis, every lab's title): "keep quiet" had come out as "Keyword", "Rust" as "Rest".
+
 ## 1 December: Jarvis no longer sounds slow and deep on an iPhone
 
 - Owner's iPhone: his voice was slower and deeper than on the Mac (same 1.1x speed from Fish). The page made his

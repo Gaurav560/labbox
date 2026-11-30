@@ -131,7 +131,7 @@ def build(session: Session, user: User, *, lab_id: str | None = None, chapter_id
     if address:  # what they chose in his settings ("Call me"). Owner, 28 November: "call me sir", then, later that night,
         # "it starts with sir at every turn ... after 5 or 6 turns it becomes awkward": the greeting, then now and then.
         first = (f"They asked to be addressed as \"{address}\": use it in your greeting, and after that only now and then "
-                 f"(the next reply but two, then the next but one, and so on), the way a person would, usually at the end of a sentence. Never open a reply "
+                 f"(every second reply), the way a person would, usually at the end of a sentence. Never open a reply "
                  f"with it, and never use it in two replies in a row. Never call them by their name, in any form, alone or "
                  f"with \"{address}\": only \"{address}\"."
                  + (f" Their name is {name}: you know it, and say it only when they ask about it." if name else ""))
