@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Link } from "react-router-dom";
 import { HERO_COURSES, type HeroCourse } from "../components/heroCourses";
 import HeroStrip, { type CardLook } from "../components/HeroStrip";
+import HeroPosters, { POSTER_LOOKS } from "../components/HeroPosters";
 import "./hero-lab.css";
 
 /*
@@ -251,6 +252,23 @@ const CARD_LOOKS: { look: CardLook; name: string; note: string }[] = [
   { look: "gradient", name: "E. Gradient", note: "Today's version, for comparison." },
 ];
 
+/* Poster styles for the chosen hero shape (owner, 30 November: "make these cards extremely attractive ... try all"). */
+function PosterStyles() {
+  return (
+    <>
+      {POSTER_LOOKS.map(({ look, name, note }, i) => (
+        <section key={look} id={`posters-${look}`} className="hl-design">
+          <header className="hl-design-head"><span className="hl-no">P{i + 1}</span><strong>{name}</strong><span>{note}</span></header>
+          <div className="hl-frame u-home"><div className="uh-hero is-screen" style={{ width: "auto", marginLeft: 0, padding: "40px clamp(20px, 3vw, 48px)" }}>
+            <h1 className="uh-hero-vert"><span className="uh-line">The AI wave is here.</span> <em className="uh-line">Learn to ride it.</em></h1>
+            <div style={{ gridArea: "screen", minWidth: 0 }}><HeroPosters look={look} /></div>
+          </div></div>
+        </section>
+      ))}
+    </>
+  );
+}
+
 function CardStyles() {
   return (
     <>
@@ -277,11 +295,14 @@ export default function HeroLab() {
   return (
     <div className="hl-page" ref={top}>
       <nav className="hl-nav">
-        <strong>Card styles</strong> <span>pick one by its letter</span>
+        <strong>Poster styles</strong>
+        {POSTER_LOOKS.map((d, i) => <a key={d.look} href={`#posters-${d.look}`} style={{ width: 38 }}>P{i + 1}</a>)}
+        <strong style={{ marginLeft: 18 }}>Card styles</strong>
         {CARD_LOOKS.map((d) => <a key={d.look} href={`#cards-${d.look}`}>{d.name[0]}</a>)}
         <strong style={{ marginLeft: 18 }}>Hero designs</strong>
         {DESIGNS.map((d) => <a key={d.no} href={`#design-${d.no}`}>{d.no}</a>)}
       </nav>
+      <PosterStyles />
       <CardStyles />
       {DESIGNS.map(({ no, name, note, El }) => (
         <section key={no} id={`design-${no}`} className="hl-design">
