@@ -2222,6 +2222,6 @@ div.hp-poster.is-open.is-soon { cursor: default; }
   .uh-screen-bar { font-size: 14px; } .uh-hero-rest { font-size: 1.15em; }
 }
 /* The frame hugs its posters (the tall headline beside it stretched it, leaving an empty band on 2K and 4K) */
-.uh-hero.is-screen .uh-screen-frame { align-self: start; }
+@media (min-width: 1001px) { .uh-hero.is-screen .uh-screen-frame { align-self: start; } }
 @media (min-width: 2300px) { .uh-hero.is-screen h1.uh-hero-vert { font-size: clamp(54px, 2.3vw, 66px); } }
 @container (min-width: 600px) { .uh-slip span { font-size: clamp(15px, 2.4cqw, 19px); } .uh-cart2 b { font-size: clamp(24px, 3.8cqw, 34px); } }

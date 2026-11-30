@@ -58,6 +58,11 @@
   LangChain4j, Coding agents, MCP servers, Agents from scratch. New prints for two: Hiroshige's Satta Peak, a golden Fuji
   over pines and blue sea (Forward Deployed Engineer, the owner's pick of five; the Great Wave and Fujimigahara were tried first) and
   Hokusai's Mishima Pass (Agents from scratch), both public domain.
+- Forward Deployed Engineer stays 4 s before the next poster (the others 2.5 s).
+- Every screen (owner: "mobile, 13 inch, 27 and 32 inch, 2K, 4K"): checked at 12 sizes from iPhone SE to 4K, light and
+  dark: no sideways scroll, the slips never touch. On a narrow open poster (phones, iPad portrait) the title lies flat
+  across the top and the note spans the foot; from 1700 px wide the hero grows (to 1600, then 2000 px) with taller
+  posters, a larger headline and larger slips, and on wide screens the frame hugs its posters.
 - "Only for serious upskillers and learners": no box, plain sentence case instead of boxed capitals (owner: "remove this
   box, write casually, plain").
 - "Learn to ride it.": indigo blue in light, red in dark, in both heroes (owner: "red for dark theme, blue for light").
