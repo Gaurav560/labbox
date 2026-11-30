@@ -1166,3 +1166,42 @@ html { scroll-behavior: smooth; }
 .soon-card { border-color: var(--rule); border-top-color: var(--ink); border-radius: 6px; background: var(--panel); }
 .soon-strip { border-color: var(--rule); border-radius: 6px; }
 .soon-icon { border-radius: 6px; }
+
+/* The home hero as text above a film strip of AI course cards (owner, 30 November, design 6 of /hero-lab, the coast
+   print removed): the centre card large, its neighbours smaller and dimmer; they slide as the strip moves on. */
+.uh-hero.is-strip { display: block; padding: clamp(40px, 5vw, 72px) 0 clamp(36px, 4vw, 56px); }
+.uh-hero.is-strip .uh-hero-text { max-width: 900px; margin-bottom: clamp(28px, 3vw, 44px); }
+.uh-strip { display: flex; align-items: center; gap: 12px; }
+.uh-strip-cards { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.uh-scard { position: relative; flex: none; overflow: hidden; display: block; background: var(--panel); border: 1px solid var(--rule);
+  color: #fff; transition: width .5s ease, height .5s ease, opacity .5s ease, box-shadow .5s ease; }
+.uh-scard img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.uh-scard.is-centre { width: 46%; height: clamp(300px, 29vw, 430px); box-shadow: 0 34px 70px -34px #000a; }
+.uh-scard.is-near { width: calc(18% - 12px); height: clamp(210px, 20vw, 300px); opacity: .85; }
+.uh-scard.is-far { width: calc(9% - 12px); height: clamp(150px, 14vw, 210px); opacity: .5; }
+a.uh-scard.is-centre:hover { box-shadow: 0 40px 80px -30px #000c; }
+.uh-scard-text { position: absolute; inset: auto 0 0 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  padding: 18px 20px; background: linear-gradient(180deg, transparent, #000000e6 55%); }
+.uh-scard-tag { padding: 3px 10px; font: 700 12px/1.4 var(--font-code); letter-spacing: .14em; text-transform: uppercase; color: #fff;
+  background: #1f3a64; white-space: nowrap; }
+.uh-scard-tag.is-live { background: #c63f28; }
+.uh-scard-text strong { font: 700 19px/1.15 var(--font-serif); text-shadow: 0 2px 10px #000; }
+.uh-scard.is-centre .uh-scard-text strong { font-size: clamp(26px, 2.6vw, 40px); }
+.uh-scard.is-near .uh-scard-text { padding: 14px; }
+.uh-scard.is-far .uh-scard-text { display: none; }
+.uh-scard-line { font-size: clamp(15px, 1.2vw, 18px); line-height: 1.45; }
+.uh-strip-arrow { flex: none; width: 46px; height: 46px; border: 1px solid var(--rule); background: var(--panel); color: var(--text);
+  font-size: 28px; line-height: 1; cursor: pointer; }
+.uh-strip-arrow:hover { border-color: var(--vermilion); color: var(--vermilion); }
+@media (max-width: 1100px) {
+  .uh-scard.is-far { display: none; }
+  .uh-scard.is-centre { width: 58%; }
+  .uh-scard.is-near { width: calc(21% - 12px); }
+}
+@media (max-width: 700px) {
+  .uh-scard.is-near { display: none; }
+  .uh-scard.is-centre { width: 100%; height: 320px; }
+  .uh-strip, .uh-strip-cards { gap: 8px; }
+  .uh-strip-arrow { width: 34px; height: 34px; font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .uh-scard { transition: none; } }

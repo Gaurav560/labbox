@@ -18,11 +18,9 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   // The logo, as a link home and as the favicon.
   await expect(page.locator(".home-header").getByRole("link", { name: "LabBox by Telusko home" })).toBeVisible();
   expect((await page.request.get("/favicon.svg")).headers()["content-type"]).toContain("svg");
-  // The hero shows a framed print with its credit (Ukiyo, owner 25 November).
-  await expect(page.locator(".uh-hero-print img")).toBeVisible();
+  // The hero: the headline above a film strip of AI course cards (owner, 30 November; the coast print removed).
+  await expect(page.locator(".uh-hero-print")).toHaveCount(0);
   await expect(page.locator(".uh-promise")).toHaveText("No videos to sit through. You learn by building.");
-  // Half text, half print: Hiroshige's A Great Wave by the Coast fading into the page (owner, 28 November)
-  await expect(page.locator(".uh-hero-print img")).toHaveAttribute("src", "/ukiyo/heroes/hiroshige-coast.webp");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0); // no sideways scroll
   await expect(page.locator(".uh-term")).toHaveCount(0);
   // Start a lab: the lab's real stack packs itself into one container, line by line, then a tick and Start.
@@ -166,4 +164,23 @@ test("coming soon is hidden for now: no section, no links, and its page goes hom
   await expect(page.locator(".home-footer").getByRole("link", { name: "Coming soon" })).toHaveCount(0);
   await page.goto("/coming-soon");
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("the hero's film strip shows the AI courses, the Forward Deployed Engineer first", async ({ page }) => {
+  // Owner, 30 November (design 6 of /hero-lab): the centre card large, its neighbours smaller; it moves on by itself.
+  await page.goto("/");
+  const strip = page.getByRole("region", { name: "LabBox AI courses" });
+  const centre = strip.locator(".uh-scard.is-centre");
+  await expect(centre.locator("strong")).toHaveText("Forward Deployed Engineer");
+  await expect(centre.locator(".uh-scard-tag")).toHaveText("AI lab");
+  await expect(centre).toHaveAttribute("href", "/courses/forward-deployed-engineer");
+  await expect(centre.locator("img")).toHaveAttribute("src", "/ukiyo/labs/forward-deployed-engineer.webp");
+  await page.mouse.move(5, 5);
+  await expect(centre.locator("strong")).toHaveText("RAG and vector databases", { timeout: 6000 }); // it moves on by itself
+  await strip.hover();
+  for (let i = 0; i < 6; i++) await strip.getByRole("button", { name: "Next course" }).click();
+  await expect(centre.locator("strong")).toHaveText("Coding agents on a real machine");
+  await expect(centre.locator(".uh-scard-tag")).toHaveText("Coming soon");
+  expect(await centre.evaluate((e) => e.tagName)).toBe("DIV"); // nothing to open yet
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
 });

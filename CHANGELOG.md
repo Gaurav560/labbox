@@ -2,12 +2,13 @@
 
 ## 30 November: the home page hero shows the AI courses (Ukiyo)
 
-- The hero's picture is now a slideshow of the AI courses, one woodblock print each, changing every 3 seconds: the
-  Forward Deployed Engineer first, then RAG, LangChain, LangGraph, LangChain4j and Spring AI (links to their course
-  pages), then the five planned next, marked "Coming soon": Evals and observability, Coding agents on a real machine,
-  Build your own MCP servers, AI security (hack and defend AI agents), Build your own AI agent from scratch. Five new
-  public-domain prints (four Met CC0, one MFA Boston) in `public/ukiyo/labs/`. Dots to jump, a pause while the pointer
-  is over it, still for reduced motion. Ukiyo design only.
+- The hero is the headline above a film strip of AI course cards (owner, design 6 of eight on the development page
+  `/hero-lab`; the coast print removed): the centre card large, with its woodblock print, label, name and what it
+  teaches, the neighbours smaller. It moves on every 3 seconds, the Forward Deployed Engineer first, then RAG,
+  LangChain, LangGraph, LangChain4j and Spring AI (links to their course pages), then the five planned next, marked
+  "Coming soon": Evals and observability, Coding agents on a real machine, Build your own MCP servers, AI security
+  (hack and defend AI agents), Build your own AI agent from scratch. Five new public-domain prints (four Met CC0, one
+  MFA Boston) in `public/ukiyo/labs/`. Arrows, a pause while the pointer is over it, still for reduced motion.
 
 ## 30 November: LabBox at labs.telusko.com, signing in with Telusko's apps
 

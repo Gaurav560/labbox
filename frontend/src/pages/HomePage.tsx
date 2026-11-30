@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import Logo from "../components/Logo";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
 import HomeAiLabs from "../components/HomeAiLabs";
+import HeroStrip from "../components/HeroStrip";
 import { HomeFaq } from "../components/HomeSections";
 import HomeCertificate from "../components/HomeCertificate";
 import UkiyoMachine from "../components/UkiyoMachine";
@@ -64,7 +65,7 @@ export default function HomePage() {
       <main>
         {/* The hero (owner, 27 November): "The AI wave is here. Learn to ride it." beside the picture that says it, an
             engineer riding a wave of light toward the city (made for LabBox in woodblock style); no terminal over it. */}
-        <section className="uh-hero is-print" aria-labelledby="hero-title">
+        <section className="uh-hero is-strip" aria-labelledby="hero-title">
           <div className="uh-hero-text">
             {/* Owner, 27 November: "fix this way of writing"; picked "ride the wave" (an invitation, not a threat; it matches
                 the Forward Deployed Engineer picture of an engineer riding a wave). Ink and indigo, no red but the button. */}
@@ -73,13 +74,9 @@ export default function HomePage() {
             <p className="uh-promise"><span>No videos to sit through.</span> <em>You learn by building.</em></p>
             <div className="uh-cta">{cta}</div>
           </div>
-          {/* Half text, half print (owner, 28 November: "I still like this image", back from the wave rider): Hiroshige,
-              A Great Wave by the Coast (Shichiri Beach in Sagami), about 1835, public domain (Wikimedia Commons).
-              Its title column is trimmed off so the headline sits on clean paper. The wave rider stays in
-              /ukiyo/heroes/wave-rider-real.webp. */}
-          <div className="uh-hero-print" aria-hidden="true">
-            <img src="/ukiyo/heroes/hiroshige-coast.webp" width={2000} height={1599} alt="" />
-          </div>
+          {/* The AI courses as a film strip of cards, the FDE first (owner, 30 November: design 6 of /hero-lab; the
+              coast print removed: "first remove this image"). It stays in /ukiyo/heroes/hiroshige-coast.webp. */}
+          <HeroStrip />
         </section>
 
         {/* AI labs first, with the Forward Deployed Engineer course in the spotlight (owner, 27 November) */}
