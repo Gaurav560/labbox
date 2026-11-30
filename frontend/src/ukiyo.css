@@ -2007,3 +2007,34 @@ div.hp-poster.is-open.is-soon { cursor: default; }
     0 0 52px color-mix(in srgb, var(--hf) 12%, #ffc87a66); }
 :root[data-theme="dark"] .hf-neon2.is-slim .hn-tube { color: #e9e1d4; text-shadow: 0 0 6px #ffd9a866, 0 0 16px #ffc87a33; }
 :root[data-theme="dark"] .hn-sub { color: #b9ab96; text-shadow: none; }
+/* Neon in dark, reworked (owner, 1 December: "dark theme needs major rework"): a wall at night where only the open
+   poster's sign is lit. It switches on with a flicker, glows in its lab's colour and throws a soft pool of that colour on
+   the wall; every other sign is an unlit glass tube, the same quiet grey. No backplate in the dark. */
+:root[data-theme="dark"] .hf-neon2 { padding-top: 12%;
+  background-color: #0a0a0b;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(120% 90% at 50% 40%, #121213 0%, #070708 80%); }
+:root[data-theme="dark"] .hf-neon2:not(.is-slim)::before { content: ""; position: absolute; left: 10%; right: 10%; top: 2%; height: 62%;
+  background: radial-gradient(50% 50% at 50% 45%, color-mix(in srgb, var(--hf) 30%, transparent), transparent 70%); filter: blur(6px);
+  animation: hn-pool 1.6s ease-out both; }
+@keyframes hn-pool { 0%, 30% { opacity: 0; } 34% { opacity: .6; } 38% { opacity: .1; } 60%, 100% { opacity: 1; } }
+:root[data-theme="dark"] .hn-panel { background: none; border: 0; box-shadow: none; padding: 12px 20px; }
+:root[data-theme="dark"] .hf-neon2:not(.is-slim) .hn-tube { color: #fffaf3; font-weight: 300;
+  text-shadow: 0 0 1px #fff, 0 0 4px #fff, 0 0 10px var(--hf), 0 0 22px var(--hf), 0 0 44px var(--hf), 0 0 90px color-mix(in srgb, var(--hf) 60%, transparent);
+  animation: hn-on 1.6s ease-out both; }
+@keyframes hn-on {
+  0%, 12% { color: #3b3733; text-shadow: none; }
+  14% { color: #fffaf3; text-shadow: 0 0 4px #fff, 0 0 18px var(--hf); }
+  18%, 26% { color: #3b3733; text-shadow: none; }
+  30% { color: #fffaf3; text-shadow: 0 0 4px #fff, 0 0 22px var(--hf); }
+  34% { color: #3b3733; text-shadow: none; }
+  40%, 100% { color: #fffaf3; }
+}
+:root[data-theme="dark"] .hf-neon2:not(.is-slim) .hn-sub { color: color-mix(in srgb, var(--hf) 35%, #c9bfb0); letter-spacing: .3em; animation: hn-sub 1.6s ease-out both; }
+@keyframes hn-sub { 0%, 38% { opacity: 0; } 100% { opacity: 1; } }
+:root[data-theme="dark"] .hf-neon2.is-slim .hn-panel { background: none; border: 0; box-shadow: none; }
+:root[data-theme="dark"] .hf-neon2.is-slim .hn-tube { color: transparent; -webkit-text-stroke: 1px #4a4540; text-shadow: none; font-weight: 300; }
+:root[data-theme="dark"] .uh-poster.fill-neon:not(.is-open):hover .hn-tube { -webkit-text-stroke-color: #8a8178; }
+:root[data-theme="dark"] .uh-screen-frame.fill-neon .uh-poster:not(.is-open) { background: #0c0c0d; }
+@media (prefers-reduced-motion: reduce) { :root[data-theme="dark"] .hf-neon2 .hn-tube, :root[data-theme="dark"] .hf-neon2::before, :root[data-theme="dark"] .hn-sub { animation: none; } }
+:root[data-theme="dark"] .hf-neon2:not(.is-slim) .hn-sub { color: #bfb4a4; }

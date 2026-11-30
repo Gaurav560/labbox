@@ -40,6 +40,9 @@
 - "Learn to ride it." back to indigo in both heroes (owner: "change red text to blue, the colour used some days ago").
 - Neon: no screws (owner: "remove bolts"); in dark, restrained (owner: "too colorful ... in light theme looks good"):
   warm white tubes with a faint hint of each lab's colour, no coloured glow behind the posters, smoked acrylic.
+- Neon in dark, reworked (owner: "dark theme needs major rework"): a wall at night where only the open poster's sign
+  is lit; it switches on with a flicker, glows in its lab's colour and throws a soft pool of light on the wall. The
+  other signs are unlit glass tubes in one quiet grey (they brighten a little on hover). No backplate in the dark.
 
 ## 1 December, night: Jarvis short but warm
 
