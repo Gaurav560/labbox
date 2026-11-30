@@ -7,6 +7,11 @@
   (moving ASCII art in each lab's colour, the open one spells its short name) or `?fill=flow` (what the lab builds as a
   live pipeline with pulses moving through it). No image files; still for reduced motion; fits at iPhone width.
   Pictures stay the default until the owner picks one.
+- Five more (owner: "search more ... pinterest, canva, make 5 more"): `?fill=neural` (a drifting network of points
+  and links), `glass` (colour moving behind frosted glass with the lab's real logos), `hindi` (one Hindi word per lab
+  as big type on textured paper, after Canva's 2026 trends: tactile textures, Hindi typography), `chat` (an AI chat:
+  the question, the answer arriving word by word, its sources) and `machine` (the lab machine coming up: boot ring,
+  CPU line, memory, checks passing).
 
 ## 1 December, night: Jarvis short but warm
 

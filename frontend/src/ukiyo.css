@@ -1535,3 +1535,80 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .hf-type { animation: none; max-width: none; } .hf-out { animation: none; opacity: 1; } .hf-term-ghost, .hf-cursor, .hf-flow .hf-node { animation: none; } .hf-slim-dot { animation: none; opacity: 1; bottom: 40%; }
 }
+/* Five more hero fills (owner, 1 December: "search more ... make 5 more"; heroFills.tsx) */
+.hf-neural { background: radial-gradient(100% 80% at 50% 40%, #121722, #07080b 75%); }
+.hf-neural canvas, .hf-ascii canvas { width: 100%; height: 100%; display: block; }
+/* Glass */
+.hf-glass { background: #0b0c10; }
+.hf-blob { position: absolute; width: 70%; aspect-ratio: 1; border-radius: 50%; filter: blur(38px); opacity: .85; }
+.hf-blob.a { background: var(--hf); left: -15%; top: -10%; animation: hf-blob-a 9s ease-in-out infinite alternate; }
+.hf-blob.b { background: color-mix(in srgb, var(--hf) 40%, #6b5cff); right: -20%; top: 30%; animation: hf-blob-b 11s ease-in-out infinite alternate; }
+.hf-blob.c { background: color-mix(in srgb, var(--hf) 50%, #ffd27a); left: 10%; bottom: -25%; animation: hf-blob-c 13s ease-in-out infinite alternate; }
+@keyframes hf-blob-a { to { transform: translate(30%, 25%) scale(1.15); } }
+@keyframes hf-blob-b { to { transform: translate(-35%, -20%) scale(.9); } }
+@keyframes hf-blob-c { to { transform: translate(25%, -30%) scale(1.2); } }
+.hf-pane { position: absolute; left: 8%; right: 8%; top: 9%; height: 46%; display: flex; align-items: center; justify-content: center; gap: 22px;
+  border-radius: 20px; background: #ffffff14; border: 1px solid #ffffff38; backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: inset 0 1px 0 #ffffff40, 0 20px 50px -20px #000a; }
+.hf-pane img { width: clamp(40px, 9cqi, 72px); height: auto; filter: drop-shadow(0 6px 14px #0008); }
+.hf-pane-mark { font: 800 clamp(28px, 7cqi, 56px)/1 var(--font-code); color: #fffaf0; letter-spacing: .04em; }
+/* Hindi type on paper */
+.hf-hindi { background-color: #f3ead9;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .28 0 0 0 0 .2 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.hf-hindi-word { position: absolute; left: 7%; top: 8%; right: 6%; font: 800 clamp(54px, 17cqi, 150px)/1.05 "Tiro Devanagari Hindi", "Noto Serif Devanagari", "Kohinoor Devanagari", serif;
+  color: var(--hf); filter: saturate(1.1) brightness(.82); }
+.hf-hindi.is-slim .hf-hindi-word { left: 50%; top: 16px; right: auto; writing-mode: vertical-rl; transform: translateX(-50%); font-size: 40px; opacity: .9; }
+.hf-hindi-mean { position: absolute; left: 7.5%; top: calc(8% + clamp(62px, 19cqi, 170px)); font: 600 12px var(--font-code); letter-spacing: .16em; text-transform: uppercase; color: #5a4a3a; }
+.uh-poster.fill-hindi:not(.is-open) .uh-poster-name { color: #2a2118; text-shadow: none; top: auto; bottom: 16px; }
+.uh-poster.fill-hindi .uh-poster-shade { background: linear-gradient(180deg, #0000 50%, #1a120acc 100%); }
+.uh-poster.fill-hindi:not(.is-open) .uh-poster-shade { background: none; }
+/* Chat */
+.hf-chat { background: linear-gradient(160deg, #10141b, #0a0b0e); display: flex; flex-direction: column; gap: 12px; padding: 22px 20px; font: 500 clamp(13px, 1.8cqi, 16px)/1.45 var(--font-sans, system-ui); }
+.hf-msg { max-width: 86%; padding: 10px 14px; border-radius: 16px; }
+.hf-msg.me { align-self: flex-end; background: color-mix(in srgb, var(--hf) 85%, #000); color: #fff; border-bottom-right-radius: 4px; animation: hf-in .25s ease both; }
+.hf-msg.ai { align-self: flex-start; background: #1b212b; color: #e6e9ee; border-bottom-left-radius: 4px; display: grid; gap: 6px; }
+.hf-ai-name { font: 600 11px var(--font-code); letter-spacing: .1em; text-transform: uppercase; color: var(--hf); }
+.hf-word { opacity: 0; animation: hf-in .2s ease forwards; }
+.hf-srcs { display: flex; flex-wrap: wrap; gap: 6px; opacity: 0; animation: hf-in .3s ease forwards; }
+.hf-srcs b { font: 600 11px var(--font-code); padding: 3px 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--hf) 60%, transparent); color: #cfd6df; }
+.hf-chat.is-slim { padding: 60px 10px 10px; gap: 10px; justify-content: flex-end; }
+.hf-bub { display: block; height: 22px; width: 70%; border-radius: 11px; background: #232a35; animation: hf-float 3s ease-in-out infinite; }
+.hf-bub.me { align-self: flex-end; background: color-mix(in srgb, var(--hf) 70%, #000); animation-delay: .5s; }
+@keyframes hf-float { 50% { transform: translateY(-6px); } }
+/* Machine */
+.hf-machine { background: radial-gradient(100% 90% at 0 0, #151b24, #0a0b0e 70%); display: grid; grid-template-columns: 1.3fr 1fr; grid-template-rows: auto auto; gap: 10px;
+  padding: 18px; align-content: start; font: 500 12px var(--font-code); color: #c9d1db; }
+.hf-tile { border: 1px solid #ffffff14; background: #ffffff06; border-radius: 12px; padding: 12px; display: grid; gap: 6px; min-width: 0; }
+.hf-tile small { color: #8a95a3; letter-spacing: .1em; text-transform: uppercase; font-size: 10px; }
+.hf-boot { grid-row: span 2; grid-template-columns: 64px 1fr; align-items: center; gap: 12px; }
+.hf-boot svg { width: 64px; height: 64px; transform: rotate(-90deg); }
+.hf-ring-bg { fill: none; stroke: #ffffff14; stroke-width: 7; }
+.hf-ring { fill: none; stroke: var(--hf); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 201; stroke-dashoffset: 201; animation: hf-ring 1.4s ease-out forwards; }
+@keyframes hf-ring { to { stroke-dashoffset: 0; } }
+.hf-boot b { display: block; color: #fffaf0; font-size: 14px; } .hf-boot span small { text-transform: none; letter-spacing: 0; }
+.hf-cpu svg { width: 100%; height: 34px; }
+.hf-spark { fill: none; stroke: var(--hf); stroke-width: 2.5; stroke-dasharray: 260; stroke-dashoffset: 260; animation: hf-draw 1.6s ease-out .2s forwards; }
+@keyframes hf-draw { to { stroke-dashoffset: 0; } }
+.hf-mem i { display: block; height: 8px; border-radius: 4px; background: #ffffff14; overflow: hidden; }
+.hf-mem em { display: block; height: 100%; width: 0; background: var(--hf); animation: hf-fill 1.5s ease-out .3s forwards; }
+@keyframes hf-fill { to { width: 46%; } }
+.hf-checks { grid-column: 1 / -1; }
+.hf-checks span { color: #7ee0a1; opacity: 0; animation: hf-in .25s ease forwards; }
+.hf-machine.is-slim { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 60px 14px 14px; }
+.hf-meter { display: block; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--hf) 70%, transparent); transform-origin: left; animation: hf-meter 1.8s ease-in-out infinite alternate; }
+@keyframes hf-meter { from { transform: scaleX(.25); opacity: .5; } to { transform: scaleX(1); opacity: 1; } }
+.uh-poster.is-open.fill-chat .uh-poster-shade, .uh-poster.is-open.fill-machine .uh-poster-shade,
+.uh-poster.is-open.fill-glass .uh-poster-shade { background: linear-gradient(180deg, #0000 55%, #000000d9 100%); }
+@media (prefers-reduced-motion: reduce) {
+  .hf-blob, .hf-bub, .hf-meter { animation: none; }
+  .hf-word, .hf-srcs, .hf-checks span, .hf-msg.me { animation: none; opacity: 1; }
+  .hf-ring { animation: none; stroke-dashoffset: 0; } .hf-spark { animation: none; stroke-dashoffset: 0; } .hf-mem em { animation: none; width: 46%; }
+}
+/* The poster's picture rule must not reach the logos on the glass; the machine's tiles stay above the title */
+.uh-poster .hf-pane img { position: static; inset: auto; width: clamp(40px, 9cqi, 72px); height: clamp(40px, 9cqi, 72px); object-fit: contain;
+  transform: none; transition: none; animation: none; }
+.hf-checks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.hf-machine:not(.is-slim) { padding: 14px; gap: 8px; }
+.hf-machine .hf-tile { padding: 9px 11px; gap: 4px; }
+.hf-boot { grid-template-columns: 50px 1fr; } .hf-boot svg { width: 50px; height: 50px; }
+.hf-cpu svg { height: 26px; }
