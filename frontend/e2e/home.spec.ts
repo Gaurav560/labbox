@@ -168,8 +168,8 @@ test("coming soon is hidden for now: no section, no links, and its page goes hom
 
 test("the hero's poster screen: one course open, a click opens another, the open one opens its course", async ({ page }) => {
   // Owner, 30 November: a Netflix-style screen of course posters, names written vertically, the label and description
-  // below the posters; the Forward Deployed Engineer first, LangGraph left out.
-  await page.goto("/");
+  // below the posters; the Forward Deployed Engineer first, LangGraph left out. One of two heroes: forced here.
+  await page.goto("/?hero=screen");
   await expect(page.locator(".uh-for")).toHaveText("Only for serious upskillers and learners");
   const screen = page.getByRole("region", { name: "LabBox AI labs" });
   await expect(screen.locator(".uh-poster")).toHaveCount(10);
@@ -189,4 +189,29 @@ test("the hero's poster screen: one course open, a click opens another, the open
   await open.click();
   await expect(page).toHaveURL(/\/courses\/spring-ai$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+});
+
+test("two heroes, one per visitor: 70% see the editorial cards, and the pick is remembered", async ({ page }) => {
+  // Owner, 30 November: "some users see this type of cards and some users see the current; random, 70 30".
+  await page.goto("/?hero=cards");
+  const cards = page.getByRole("region", { name: "LabBox AI courses" });
+  await expect(cards.locator(".uh-rcard.is-front strong")).toHaveText("Forward Deployed Engineer");
+  await expect(cards.locator(".uh-rcard.is-front .uh-ed-tech")).toHaveText("Python · LangGraph · Evals");
+  await expect(page.locator(".uh-hero.is-strip .uh-cta")).toBeVisible();
+  // Without a forced choice, the first visit picks one and later visits keep it.
+  await page.goto("/");
+  const first = await page.evaluate(() => localStorage.getItem("labbox.heroVariant"));
+  expect(["cards", "screen"]).toContain(first);
+  await page.reload();
+  expect(await page.evaluate(() => localStorage.getItem("labbox.heroVariant"))).toBe(first);
+  await expect(page.locator(first === "cards" ? ".uh-hero.is-strip" : ".uh-hero.is-screen")).toBeVisible();
+  // The split itself, over many fresh picks.
+  const share = await page.evaluate(async () => {
+    const { pickHeroVariant } = await import("/src/heroVariant.ts");
+    let cards = 0;
+    for (let i = 0; i < 4000; i++) { localStorage.removeItem("labbox.heroVariant"); if (pickHeroVariant() === "cards") cards++; }
+    return cards / 4000;
+  });
+  expect(share).toBeGreaterThan(0.66);
+  expect(share).toBeLessThan(0.74);
 });
