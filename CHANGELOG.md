@@ -37,6 +37,10 @@
   lab, its gradient within the lab's own colour), `neon` (the tube on a clean acrylic panel, on plaster (no screws, owner: "remove bolts");
   glowing at night, lit in daylight), `ticket` (a luxury ticket: gold-foil hairlines, serif type, a stub; clean strips
   on the slim posters) and `ascii` (sparse and calm, the lab's code written in 0s and 1s; ink on paper in light).
+- New poster pictures (owner: "find new pictures, very cool ones", then "go with set B"): public-domain Edo prints from the
+  Art Institute of Chicago (Hiroshige's Sudden Shower over Shin-Ohashi, Kanbara Evening Snow, Monkey Bridge, Fireworks at
+  Ryogoku, Snow at Akabane Bridge; Hokusai's Kintai Bridge, Choshi, Kirifuri Waterfall; Kuniyoshi's Genpei sea battle),
+  1100 px WebP in public/ukiyo/hero-new with CREDITS.txt.
 - "Only for serious upskillers and learners": no box, plain sentence case instead of boxed capitals (owner: "remove this
   box, write casually, plain").
 - "Learn to ride it.": indigo blue in light, red in dark, in both heroes (owner: "red for dark theme, blue for light").

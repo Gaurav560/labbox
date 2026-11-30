@@ -13,15 +13,9 @@ import { isBoard, isThemed, PosterFill, type HeroFill } from "./heroFills";
  */
 const SECONDS = 2.5;
 const C = HERO_COURSES;
-const ART: Record<string, string> = {
-  "forward-deployed-engineer": "/ukiyo/heroes/wave-rider-real.webp",
-  "rag-vector-databases": "/home/ai/rag-vector-databases.webp",
-  langchain: "/home/ai/langchain.webp",
-  langgraph: "/home/ai/langgraph.webp",
-  langchain4j: "/home/ai/langchain4j.webp",
-  "spring-ai": "/home/ai/spring-ai.webp",
-};
-const art = (c: HeroCourse) => ART[c.id] ?? `/ukiyo/labs/${c.id}.webp`;
+// The posters' pictures (owner, 1 December: "find new pictures, very cool ones", then "go with set B"): public-domain
+// prints by Hiroshige, Hokusai and Kuniyoshi from the Art Institute of Chicago; credits in public/ukiyo/hero-new/CREDITS.txt.
+const art = (c: HeroCourse) => `/ukiyo/hero-new/${c.id}.webp`;
 // Names on the slim posters, written vertically (owner, 30 November: "only title vertically"; no numbers).
 const POSTER: Record<string, string> = {
   "forward-deployed-engineer": "Forward Deployed Engineer", "rag-vector-databases": "RAG and vector databases", langchain: "LangChain",
