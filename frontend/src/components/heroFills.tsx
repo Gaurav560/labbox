@@ -15,11 +15,16 @@ import type { HeroCourse } from "./heroCourses";
  * - machine: the lab's machine coming up: boot ring, CPU line, memory, checks passing (LabBox's own promise).
  * And logo (owner: "try entire logo as its image with nice color glass color"): each poster is its lab's main logo, big
  * and white, on glass in the lab's colour, with colour moving slowly behind it and a sheen across the glass.
+ * Five more, entirely different (owner: "5 more entirely different designs"): ticket (a printed admission ticket per
+ * lab), neon (its short name as a neon sign on a brick wall), bauhaus (bold shapes in its colours, moving gently, never
+ * tilted), globe (a turning sphere of its key words, each word upright), kinetic (huge lines of its words sliding).
  * Chosen with ?fill=terminal|ascii|flow|neural|glass|hindi|chat|machine on the home page while the owner compares them; "pictures" is today's look.
  * Everything holds still for people who ask their system for reduced motion.
  */
-export type HeroFill = "pictures" | "terminal" | "ascii" | "flow" | "neural" | "glass" | "hindi" | "chat" | "machine" | "logo";
-export const FILLS: HeroFill[] = ["pictures", "terminal", "ascii", "flow", "neural", "glass", "hindi", "chat", "machine", "logo"];
+export type HeroFill = "pictures" | "terminal" | "ascii" | "flow" | "neural" | "glass" | "hindi" | "chat" | "machine" | "logo"
+  | "ticket" | "neon" | "bauhaus" | "globe" | "kinetic";
+export const FILLS: HeroFill[] = ["pictures", "terminal", "ascii", "flow", "neural", "glass", "hindi", "chat", "machine", "logo",
+  "ticket", "neon", "bauhaus", "globe", "kinetic"];
 
 export function chosenFill(): HeroFill {
   try {
@@ -378,6 +383,155 @@ function Logo({ c, open }: { c: HeroCourse; open: boolean }) {
   );
 }
 
+// Each lab's key words (the globe and the kinetic type), and its size where it is built.
+const WORDS: Record<string, string[]> = {
+  "forward-deployed-engineer": ["claims", "emails", "extract", "checks", "reply", "agents", "evals", "LangGraph", "review", "policy", "routing", "customers"],
+  "rag-vector-databases": ["chunks", "embeddings", "vectors", "FAISS", "Qdrant", "retriever", "rerank", "sources", "cosine", "query", "context", "recall"],
+  langchain: ["prompt", "model", "parser", "chain", "tools", "agent", "memory", "LCEL", "retriever", "stream", "structured", "callbacks"],
+  langchain4j: ["AiServices", "memory", "tools", "RAG", "MCP", "Java", "streaming", "embeddings", "guardrails", "JSON", "Maven", "agents"],
+  "spring-ai": ["ChatClient", "advisors", "RAG", "tools", "VectorStore", "prompts", "memory", "MCP", "evaluation", "Spring Boot", "structured", "observability"],
+  "evals-and-observability": ["golden set", "judge", "metrics", "traces", "latency", "cost", "regression", "faithfulness", "drift", "gate", "datasets", "alerts"],
+  "coding-agents": ["Claude Code", "Codex", "specs", "tests", "diff", "review", "git", "terminal", "context", "hooks", "refactor", "ship"],
+  "mcp-servers": ["server", "client", "tools", "resources", "prompts", "stdio", "HTTP", "auth", "schema", "transport", "Inspector", "deploy"],
+  "ai-security": ["injection", "jailbreak", "guardrails", "red team", "leaks", "OWASP", "sandbox", "audit", "secrets", "tools", "policy", "defend"],
+  "agent-from-scratch": ["loop", "think", "act", "observe", "tools", "memory", "context", "planner", "stop", "trace", "retry", "budget"],
+};
+const SIZE: Record<string, string> = {
+  "forward-deployed-engineer": "22 chapters · 44 tasks", "rag-vector-databases": "13 chapters · 26 tasks", langchain: "27 chapters · 54 tasks",
+  langchain4j: "30 chapters · 60 tasks", "spring-ai": "20 chapters · 40 tasks",
+};
+const words = (c: HeroCourse) => WORDS[c.id] ?? [c.short];
+
+/* A printed admission ticket: perforated edges, a barcode, from beginner to the lab, its size. */
+function Ticket({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
+  const l = look(c);
+  const no = `LB-${String(2026_1200 + k * 37).slice(-6)}`;
+  return (
+    <span className={`hf hf-ticket ${open ? "" : "is-slim"}`} style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+      <span className="hf-tk">
+        {open ? (
+          <>
+            <span className="hf-tk-head"><b>LabBox</b><span>Admit one · AI lab</span></span>
+            <span className="hf-tk-route">
+              <span><small>From</small><b>Beginner</b></span>
+              <span className="hf-tk-arrow">→</span>
+              <span><small>To</small><b>{c.short}</b></span>
+            </span>
+            <span className="hf-tk-row">
+              <span><small>Seat</small><b>Your own machine</b></span>
+              <span><small>Class</small><b>{c.live ? SIZE[c.id] ?? "AI lab" : "Coming soon"}</b></span>
+            </span>
+            <span className="hf-tk-foot"><i className="hf-barcode" /><span>{no}</span></span>
+          </>
+        ) : (
+          <>
+            <span className="hf-tk-mark">{l.mark}</span>
+            <i className="hf-barcode is-v" />
+          </>
+        )}
+      </span>
+    </span>
+  );
+}
+
+/* The short name as a neon sign on a brick wall, with a real flicker now and then. */
+function Neon({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
+  const l = look(c);
+  return (
+    <span className={`hf hf-neon ${open ? "" : "is-slim"}`} style={{ "--hf": l.color, "--d": `${(k % 5) * 1.3}s` } as CSSProperties} aria-hidden="true">
+      <span className="hf-neon-sign">{l.mark}</span>
+      {open && <span className="hf-neon-sub">open 24 hours · real machines</span>}
+    </span>
+  );
+}
+
+/* Bold shapes in the lab's colours, Bauhaus style: circles, half moons, bars, a triangle; they breathe and slide, never tilt. */
+function Bauhaus({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
+  const l = look(c);
+  const v = k % 4;
+  return (
+    <span className={`hf hf-bauhaus v${v} ${open ? "" : "is-slim"}`} style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+      <svg viewBox="0 0 300 400" preserveAspectRatio={open ? "xMidYMid slice" : "xMidYMin slice"}>
+        <rect width="300" height="400" className="hb-bg" />
+        <circle cx={v % 2 ? 90 : 200} cy="120" r="78" className="hb-a" />
+        <path d={v % 2 ? "M150 400 A110 110 0 0 1 370 400 Z" : "M-70 400 A110 110 0 0 1 150 400 Z"} className="hb-b" />
+        <rect x={v > 1 ? 30 : 180} y="210" width="90" height="22" className="hb-c" />
+        <rect x={v > 1 ? 30 : 180} y="244" width="60" height="22" className="hb-d" />
+        <path d={v % 2 ? "M200 230 L270 340 L130 340 Z" : "M40 250 L110 360 L-30 360 Z"} className="hb-e" />
+        <circle cx={v % 2 ? 240 : 60} cy="40" r="16" className="hb-f" />
+      </svg>
+    </span>
+  );
+}
+
+/* A turning sphere of the lab's key words; each word stays upright, the near ones larger and brighter. */
+function Globe({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    const ctx = cv?.getContext("2d");
+    if (!cv || !ctx) return;
+    const l = look(c), list = open ? [...words(c), ...words(c)] : words(c).slice(0, 8);
+    const n = list.length;
+    const pts = list.map((w, i) => { // points spread evenly over a sphere
+      const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), th = i * Math.PI * (3 - Math.sqrt(5));
+      return { w, x: Math.cos(th) * r, y, z: Math.sin(th) * r };
+    });
+    let w = 0, h = 0, raf = 0;
+    const size = () => {
+      const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+      w = r.width; h = r.height;
+      cv.width = Math.max(1, Math.round(w * dpr)); cv.height = Math.max(1, Math.round(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    size();
+    const draw = (t: number) => {
+      const a = t / 1000 * (0.35 + (k % 3) * 0.05), tilt = 0.35;
+      const R = Math.min(w, h * (open ? 0.75 : 1.2)) * (open ? 0.38 : 0.36), cx = w / 2, cy = open ? h * 0.36 : h * 0.74;
+      ctx.clearRect(0, 0, w, h);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const placed = pts.map((p) => {
+        const x1 = p.x * Math.cos(a) - p.z * Math.sin(a), z1 = p.x * Math.sin(a) + p.z * Math.cos(a);
+        const y2 = p.y * Math.cos(tilt) - z1 * Math.sin(tilt), z2 = p.y * Math.sin(tilt) + z1 * Math.cos(tilt);
+        return { w: p.w, x: cx + x1 * R, y: cy + y2 * R, z: z2 };
+      }).sort((p, q) => p.z - q.z);
+      for (const p of placed) {
+        const near = (p.z + 1) / 2; // 0 far .. 1 near
+        ctx.globalAlpha = 0.25 + near * 0.75;
+        ctx.fillStyle = near > 0.72 ? "#fffaf0" : l.color;
+        ctx.font = `${near > 0.72 ? 700 : 500} ${Math.round((open ? 12 : 9) + near * (open ? 10 : 5))}px "JetBrains Mono", ui-monospace, monospace`;
+        ctx.fillText(p.w, p.x, p.y);
+      }
+      ctx.globalAlpha = 1;
+    };
+    if (still()) { draw(0); return; }
+    const loop = (t: number) => { draw(t); raf = requestAnimationFrame(loop); };
+    raf = requestAnimationFrame(loop);
+    const ro = new ResizeObserver(size);
+    ro.observe(cv);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+  }, [c, open, k]);
+  return <span className="hf hf-globe" style={{ "--hf": look(c).color } as CSSProperties} aria-hidden="true"><canvas ref={ref} /></span>;
+}
+
+/* Huge lines of the lab's words sliding across, rows in turn solid and outlined, in opposite directions. */
+function Kinetic({ c, open }: { c: HeroCourse; open: boolean }) {
+  const l = look(c), list = words(c);
+  const rows = open ? 5 : 1;
+  return (
+    <span className={`hf hf-kinetic ${open ? "" : "is-slim"}`} style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
+      {Array.from({ length: rows }, (_, r) => {
+        const line = [...list.slice(r * 2), ...list.slice(0, r * 2)].join("  ·  ");
+        return (
+          <span key={r} className={`hf-kt-row ${r % 2 ? "is-out" : ""} ${r % 2 ? "go-right" : ""}`} style={{ animationDuration: `${open ? 26 + r * 4 : 30}s` }}>
+            <span>{line}  ·  </span><span>{line}  ·  </span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 export function PosterFill({ fill, c, open, k }: { fill: HeroFill; c: HeroCourse; open: boolean; k: number }) {
   if (fill === "terminal") return <Terminal c={c} open={open} />;
   if (fill === "ascii") return <Ascii c={c} open={open} k={k} />;
@@ -388,5 +542,10 @@ export function PosterFill({ fill, c, open, k }: { fill: HeroFill; c: HeroCourse
   if (fill === "chat") return <Chat c={c} open={open} />;
   if (fill === "machine") return <Machine c={c} open={open} />;
   if (fill === "logo") return <Logo c={c} open={open} />;
+  if (fill === "ticket") return <Ticket c={c} open={open} k={k} />;
+  if (fill === "neon") return <Neon c={c} open={open} k={k} />;
+  if (fill === "bauhaus") return <Bauhaus c={c} open={open} k={k} />;
+  if (fill === "globe") return <Globe c={c} open={open} k={k} />;
+  if (fill === "kinetic") return <Kinetic c={c} open={open} />;
   return null;
 }

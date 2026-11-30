@@ -15,6 +15,11 @@
 - `?fill=logo` (owner: "try entire logo as its image with nice color glass color"): each poster is its lab's main logo,
   big and white, on glass in the lab's colour with colour moving behind it and a slow sheen; on phones the rows carry
   a small logo at their right end. New logos from Simple Icons 16.37.0 (CC0): MCP, Claude, OWASP, Qdrant, pytest.
+- Five more, entirely different (owner: "5 more entirely different designs"): `?fill=ticket` (a printed admission
+  ticket per lab: from Beginner to the lab, seat "your own machine", its size, a barcode), `neon` (its short name as a
+  flickering neon sign on a brick wall), `bauhaus` (bold circles, half moons, bars and a triangle in its colours,
+  breathing and sliding, never tilted), `globe` (a turning sphere of its key words, each upright) and `kinetic` (huge
+  lines of its words sliding across, solid and outlined in turn).
 
 ## 1 December, night: Jarvis short but warm
 
