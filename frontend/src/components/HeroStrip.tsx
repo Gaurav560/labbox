@@ -10,7 +10,7 @@ import { HERO_COURSES, type HeroCourse } from "./heroCourses";
  * drawn icon until they have artwork. It moves on every few seconds, the FDE first; arrows and a pause while the
  * pointer is over it; still for people who ask for less motion.
  */
-const SECONDS = 3.5;
+const SECONDS = 2.5; // owner, 30 November: "auto scroll every 2.5 seconds"
 const C = HERO_COURSES;
 const ART: Record<string, string> = {
   "forward-deployed-engineer": "/ukiyo/heroes/wave-rider-real.webp",
