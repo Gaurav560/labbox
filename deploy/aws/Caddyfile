@@ -41,8 +41,13 @@
 	}
 }
 
-labbox-aws.gauravships.systems {
+labs.telusko.com {
 	import app {remote_host}
+}
+
+# The first address (29 November): old links and bookmarks go to the new one (owner, 30 November: "labs.telusko.com").
+labbox-aws.gauravships.systems {
+	redir https://labs.telusko.com{uri} permanent
 }
 
 http://:8180 {

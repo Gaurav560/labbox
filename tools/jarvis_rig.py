@@ -27,7 +27,7 @@ import httpx
 import websockets
 
 BASE = os.environ.get("RIG_BASE", "http://localhost:8000")
-if any(x in BASE for x in ("gauravships", ":8100", ":8180")):
+if any(x in BASE for x in ("gauravships", "telusko.com", ":8100", ":8180")):
     raise SystemExit("never against a live site")
 RATE = 24000
 FRAME = 480  # samples in 20 ms

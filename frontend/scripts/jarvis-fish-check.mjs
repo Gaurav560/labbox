@@ -13,7 +13,7 @@ import path from "node:path";
 
 const BASE = process.argv[2] || "http://localhost:5173";
 const SECONDS = Number(process.argv[3] || 45);
-if (/gauravships|:8100|:8180/.test(BASE)) throw new Error("never against the live site");
+if (/gauravships|telusko\.com|:8100|:8180/.test(BASE)) throw new Error("never against the live site");
 const BACKEND = new URL("../../backend/", import.meta.url).pathname;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-fish-"));
 const q1 = path.join(dir, "q1.wav"), q2 = path.join(dir, "q2.wav"), mic = path.join(dir, "mic.wav");
