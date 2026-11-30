@@ -2191,3 +2191,37 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .uh-slip { background: #f4ead68c; backdrop-filter: blur(5px) saturate(1.1); -webkit-backdrop-filter: blur(5px) saturate(1.1);
   box-shadow: 0 0 0 3px #f4ead64d, 0 0 0 4px #1d181240, 0 10px 22px -12px #0008; }
 .uh-slip span { color: #1f1a14; font-weight: 500; }
+/* The slips on every screen (owner, 1 December: "check responsiveness ... mobile, 13 inch, 27, 32 inch, 2K, 4K"):
+   the note never reaches the title slip; on a narrow open poster the title lies flat across the top and the note
+   spans the foot; on very large screens both grow a little with the poster. */
+.uh-slip { max-width: min(70%, 420px, calc(100% - 130px)); }
+@container (max-width: 470px) {
+  .uh-cart2 { writing-mode: horizontal-tb; top: 12px; left: 12px; right: auto; max-width: calc(100% - 24px); max-height: none; padding: 7px 11px; }
+  .uh-cart2 b { white-space: normal; font-size: clamp(16px, 5cqw, 20px); }
+  .uh-slip { left: 12px; right: 12px; bottom: 12px; max-width: none; padding: 9px 12px; }
+  .uh-slip span { font-size: 13px; }
+}
+@container (min-width: 600px) {
+  .uh-cart2 { top: 20px; right: 20px; padding: 16px 10px; }
+  .uh-cart2 b { font-size: clamp(24px, 3.2cqw, 32px); }
+  .uh-slip { left: 20px; bottom: 20px; padding: 14px 18px; gap: 14px; max-width: min(60%, 560px); }
+  .uh-slip span { font-size: clamp(14px, 1.6cqw, 18px); }
+  .uh-poster.is-open .uh-slip img { width: 32px; height: 32px; }
+}
+/* Big screens (owner, 1 December: "27 inch, 32 inch, 2K, 4K"): the hero grows with the screen instead of staying a
+   1320 px column, the posters get taller, and the headline grows with them. */
+@media (min-width: 1700px) {
+  .uh-hero.is-screen { --hero-w: min(1600px, 100vw - 240px); }
+  .uh-posters { height: clamp(350px, 21vw, 440px); }
+  .uh-hero.is-screen h1.uh-hero-vert { font-size: clamp(48px, 3vw, 64px); }
+}
+@media (min-width: 2300px) {
+  .uh-hero.is-screen { --hero-w: min(2000px, 100vw - 320px); }
+  .uh-posters { height: clamp(440px, 21vw, 560px); }
+  .uh-hero.is-screen h1.uh-hero-vert { font-size: clamp(60px, 2.8vw, 80px); }
+  .uh-screen-bar { font-size: 14px; } .uh-hero-rest { font-size: 1.15em; }
+}
+/* The frame hugs its posters (the tall headline beside it stretched it, leaving an empty band on 2K and 4K) */
+.uh-hero.is-screen .uh-screen-frame { align-self: start; }
+@media (min-width: 2300px) { .uh-hero.is-screen h1.uh-hero-vert { font-size: clamp(54px, 2.3vw, 66px); } }
+@container (min-width: 600px) { .uh-slip span { font-size: clamp(15px, 2.4cqw, 19px); } .uh-cart2 b { font-size: clamp(24px, 3.8cqw, 34px); } }
