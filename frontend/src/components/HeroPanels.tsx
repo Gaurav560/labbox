@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { HERO_COURSES, type HeroCourse } from "./heroCourses";
-import { isBoard, PosterFill, type HeroFill } from "./heroFills";
+import { isBoard, isThemed, PosterFill, type HeroFill } from "./heroFills";
 
 /*
  * The home page hero's course panels (owner, 30 November, after a Netflix concept by Sandhill Studio: "this design ...
@@ -64,7 +64,7 @@ export default function HeroPanels({ fill = "pictures" }: { fill?: HeroFill }) {
   const live = C.filter((c) => c.live).length;
   const cur = C[on];
   return (
-    <div className={`uh-screen-frame ${fill === "pictures" ? "" : `fill-${fill}`} ${isBoard(fill) ? "is-board" : ""}`} role="region" aria-roledescription="carousel" aria-label="LabBox AI labs"
+    <div className={`uh-screen-frame ${fill === "pictures" ? "" : `fill-${fill}`} ${isBoard(fill) ? "is-board" : ""} ${isThemed(fill) ? "is-themed" : ""}`} role="region" aria-roledescription="carousel" aria-label="LabBox AI labs"
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
       <div className="uh-screen-bar">
         <span>AI labs</span>

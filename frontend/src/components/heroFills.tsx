@@ -36,6 +36,8 @@ export const FILLS: HeroFill[] = ["pictures", "terminal", "ascii", "flow", "neur
   "flap", "papercut", "magazine", "chrome", "goo", "solari", "departures", "flipclock"];
 /* The split-flap family (owner liked "flap": "variants ... more premium polished, light in light and dark in dark"). */
 export const isBoard = (f: HeroFill) => f === "flap" || f === "solari" || f === "departures" || f === "flipclock";
+/* The owner's shortlist, made premium and following the theme (owner, 1 December): the boards plus these. */
+export const isThemed = (f: HeroFill) => isBoard(f) || f === "keynote" || f === "neon" || f === "ticket" || f === "logo" || f === "ascii";
 
 export function chosenFill(): HeroFill {
   try {
@@ -94,7 +96,27 @@ const MORE: Record<string, More> = {
     q: "Book the cheapest slot.", a: "Booked Thursday 4 pm, the cheapest of three, in four steps.", src: ["search_slots", "book"] },
 };
 const more = (c: HeroCourse): More => MORE[c.id] ?? { logos: [], hindi: "", meaning: "", q: "", a: "", src: [] };
+// One deep, rich colour per lab for the premium styles (the bright LOOK colours read as a rainbow: "colors are off").
+const DEEP: Record<string, string> = {
+  "forward-deployed-engineer": "#9b3b26", "rag-vector-databases": "#1f5b73", langchain: "#23624a", langchain4j: "#8a4f1c",
+  "spring-ai": "#4b6a22", "evals-and-observability": "#5d3468", "coding-agents": "#34475c", "mcp-servers": "#27487a",
+  "ai-security": "#7a2a2a", "agent-from-scratch": "#7a6020",
+};
+const deep = (c: HeroCourse) => DEEP[c.id] ?? "#5a4a3a";
+
+/* The page's theme ("light" or "dark"), kept current when the learner switches it. */
+function useThemeName(): "light" | "dark" {
+  const get = (): "light" | "dark" => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  const [t, setT] = useState(get);
+  useEffect(() => {
+    const mo = new MutationObserver(() => setT(get()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => mo.disconnect();
+  }, []);
+  return t;
+}
 const look = (c: HeroCourse): Look => LOOK[c.id] ?? { color: "#e0603f", mark: c.short.slice(0, 3).toUpperCase(), pipe: [], run: [] };
+const tone = (c: HeroCourse) => ({ "--hf": look(c).color, "--hd": deep(c) }) as CSSProperties;
 const still = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /* A terminal: the open poster runs the lab's command, line by line; a slim one shows a dim prompt and a cursor. */
@@ -124,80 +146,79 @@ function Terminal({ c, open }: { c: HeroCourse; open: boolean }) {
   );
 }
 
-const RAMP = " .:-=+*#%@";
-/* Moving ASCII art on a canvas: a field of characters that flows, its own motion per lab; the open poster shows the
- * lab's short name, picked out in the brightest characters. */
+const RAMP = "  ·.:+";
+/* ASCII, calm and premium (owner: "concept is nice but looks messy in dark theme"): a sparse field of small marks that
+ * drifts slowly in the lab's colour, and the lab's code written in crisp 0s and 1s; ink on paper in light. */
 function Ascii({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const theme = useThemeName();
   useEffect(() => {
     const cv = ref.current;
     if (!cv) return;
     const ctx = cv.getContext("2d");
     if (!ctx) return;
-    const l = look(c);
-    const cell = 11;
+    const l = look(c), dk = deep(c), dark = theme === "dark";
+    const cell = open ? 14 : 13, cw = cell * 0.62;
     let cols = 0, rows = 0, mask: Uint8ClampedArray | null = null, raf = 0, last = 0;
     const size = () => {
       const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
       cv.width = Math.max(1, Math.round(r.width * dpr));
       cv.height = Math.max(1, Math.round(r.height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      cols = Math.ceil(r.width / (cell * 0.62));
-      rows = Math.ceil(r.height / cell);
+      cols = Math.ceil(r.width / cw); rows = Math.ceil(r.height / cell);
       mask = null;
-      if (open && cols > 8) { // the short name, drawn small, read back as a grid of on and off cells
+      if (open && cols > 8) {
         const m = document.createElement("canvas");
         m.width = cols; m.height = rows;
         const mc = m.getContext("2d");
         if (mc) {
-          // A cell is 0.62 as wide as it is tall: the name is drawn 1.6 times wider so it reads with the right shape,
-          // as large as fits in the upper part of the poster.
           mc.fillStyle = "#fff";
-          let px = Math.floor(rows * 0.5);
-          mc.font = `900 ${px}px system-ui, sans-serif`;
+          let px = Math.floor(rows * 0.46);
+          mc.font = `800 ${px}px system-ui, sans-serif`;
           const wide = mc.measureText(l.mark).width * 1.6;
-          if (wide > cols * 0.8) { px = Math.floor(px * (cols * 0.8) / wide); mc.font = `900 ${px}px system-ui, sans-serif`; }
+          if (wide > cols * 0.78) { px = Math.floor(px * (cols * 0.78) / wide); mc.font = `800 ${px}px system-ui, sans-serif`; }
           mc.textAlign = "center"; mc.textBaseline = "middle";
           mc.setTransform(1.6, 0, 0, 1, 0, 0);
-          mc.fillText(l.mark, cols / 2 / 1.6, rows * 0.34);
+          mc.fillText(l.mark, cols / 2 / 1.6, rows * 0.33);
           mask = mc.getImageData(0, 0, cols, rows).data;
         }
       }
     };
     size();
-    const a = 0.18 + (k % 4) * 0.05, b = 0.11 + (k % 3) * 0.06, sp = 0.9 + (k % 5) * 0.18;
+    const sp = 0.35 + (k % 4) * 0.05;
     const draw = (t: number) => {
-      const s = t / 1000 * sp;
-      const w = cv.width, h = cv.height;
-      ctx.clearRect(0, 0, w, h);
-      ctx.font = `600 ${cell}px "JetBrains Mono", ui-monospace, monospace`;
+      const s = (t / 1000) * sp;
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.font = `500 ${cell - 2}px "JetBrains Mono", ui-monospace, monospace`;
       ctx.textBaseline = "top";
       for (let y = 0; y < rows; y++) {
         for (let x = 0; x < cols; x++) {
-          let v = Math.sin(x * a + s) + Math.sin(y * b - s * 1.3) + Math.sin((x + y) * 0.07 + s * 0.6) + Math.sin(Math.hypot(x - cols / 2, y - rows) * 0.16 - s);
-          v = (v + 4) / 8; // 0..1
           const on = mask && mask[(y * cols + x) * 4 + 3] > 120;
-          if (on) v = 0.92 + 0.08 * Math.sin(s * 3 + x);
-          const ch = RAMP[Math.min(RAMP.length - 1, Math.floor(v * RAMP.length))];
+          if (on) {
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = dark ? "#f6f0e4" : dk;
+            ctx.fillText(Math.sin(x * 12.9 + y * 78.2 + Math.floor(s * 2)) > 0 ? "1" : "0", x * cw, y * cell);
+            continue;
+          }
+          const v = (Math.sin(x * 0.16 + s) + Math.sin(y * 0.12 - s * 0.8) + 2) / 4; // 0..1, slow and smooth
+          if (v < 0.5) continue; // sparse: half the field is empty
+          const ch = RAMP[Math.min(RAMP.length - 1, Math.floor(((v - 0.5) / 0.5) * RAMP.length))];
           if (ch === " ") continue;
-          ctx.globalAlpha = on ? 1 : 0.18 + v * 0.55;
-          ctx.fillStyle = on ? "#fffaf0" : l.color;
-          ctx.fillText(ch, x * cell * 0.62, y * cell);
+          ctx.globalAlpha = dark ? 0.12 + (v - 0.5) * 0.7 : 0.1 + (v - 0.5) * 0.6;
+          ctx.fillStyle = dark ? l.color : dk;
+          ctx.fillText(ch, x * cw, y * cell);
         }
       }
       ctx.globalAlpha = 1;
     };
     if (still()) { draw(0); return; }
-    const loop = (t: number) => {
-      if (t - last > 50) { draw(t); last = t; } // about 20 frames a second: smooth enough, light on the laptop
-      raf = requestAnimationFrame(loop);
-    };
+    const loop = (t: number) => { if (t - last > 70) { draw(t); last = t; } raf = requestAnimationFrame(loop); };
     raf = requestAnimationFrame(loop);
     const ro = new ResizeObserver(size);
     ro.observe(cv);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
-  }, [c, open, k]);
-  return <span className="hf hf-ascii" aria-hidden="true"><canvas ref={ref} /></span>;
+  }, [c, open, k, theme]);
+  return <span className="hf hf-ascii" style={tone(c)} aria-hidden="true"><canvas ref={ref} /></span>;
 }
 
 /* What the lab builds as a pipeline with pulses moving through it; a slim poster shows the line, pulses going up. */
@@ -381,15 +402,14 @@ const MAIN_LOGO: Record<string, string> = {
   "ai-security": "owasp", "agent-from-scratch": "python",
 };
 
-/* The lab's logo as the whole picture, white on coloured glass. */
+/* The lab's logo as the whole picture on glass of one deep colour (owner: "clean, but colors are off"): dark glass with
+ * an ivory logo in dark; soft tinted glass with the logo in the deep colour in light. */
 function Logo({ c, open }: { c: HeroCourse; open: boolean }) {
-  const l = look(c);
-  const logo = MAIN_LOGO[c.id] ?? "python";
+  const src = `url(/logos/${MAIN_LOGO[c.id] ?? "python"}.svg)`;
   return (
-    <span className={`hf hf-logo ${open ? "" : "is-slim"}`} style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
-      <i className="hf-blob a" /><i className="hf-blob b" />
-      <span className="hf-logo-glass" />
-      <img className="hf-logo-img" src={`/logos/${logo}.svg`} alt="" draggable={false} />
+    <span className={`hf hf-logo2 ${open ? "" : "is-slim"}`} style={tone(c)} aria-hidden="true">
+      <span className="lg-sheen" />
+      <span className="lg-mark" style={{ WebkitMaskImage: src, maskImage: src }} />
     </span>
   );
 }
@@ -413,45 +433,46 @@ const SIZE: Record<string, string> = {
 };
 const words = (c: HeroCourse) => WORDS[c.id] ?? [c.short];
 
-/* A printed admission ticket: perforated edges, a barcode, from beginner to the lab, its size. */
+/* Ticket, premium: a luxury admission ticket with gold-foil hairlines, serif type and a stub; black card in dark, ivory
+ * card in light. The slim posters are clean ticket strips. */
 function Ticket({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
   const l = look(c);
-  const no = `LB-${String(2026_1200 + k * 37).slice(-6)}`;
+  const no = `No. ${String(1201 + k * 37).padStart(5, "0")}`;
+  if (!open) {
+    return (
+      <span className="hf hf-tk2 is-slim" style={tone(c)} aria-hidden="true">
+        <span className="tk-strip"><span className="tk-code">{l.mark}</span><i className="tk-rule" /><span className="tk-small">Admit one</span></span>
+      </span>
+    );
+  }
   return (
-    <span className={`hf hf-ticket ${open ? "" : "is-slim"}`} style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
-      <span className="hf-tk">
-        {open ? (
-          <>
-            <span className="hf-tk-head"><b>LabBox</b><span>Admit one · AI lab</span></span>
-            <span className="hf-tk-route">
-              <span><small>From</small><b>Beginner</b></span>
-              <span className="hf-tk-arrow">→</span>
-              <span><small>To</small><b>{c.short}</b></span>
-            </span>
-            <span className="hf-tk-row">
-              <span><small>Seat</small><b>Your own machine</b></span>
-              <span><small>Class</small><b>{c.live ? SIZE[c.id] ?? "AI lab" : "Coming soon"}</b></span>
-            </span>
-            <span className="hf-tk-foot"><i className="hf-barcode" /><span>{no}</span></span>
-          </>
-        ) : (
-          <>
-            <span className="hf-tk-mark">{l.mark}</span>
-            <i className="hf-barcode is-v" />
-          </>
-        )}
+    <span className="hf hf-tk2" style={tone(c)} aria-hidden="true">
+      <span className="tk-card">
+        <span className="tk-main">
+          <span className="tk-top"><span className="tk-brand">LabBox</span><span className="tk-kind">Admission · AI lab</span></span>
+          <span className="tk-route"><span><small>From</small><b>Beginner</b></span><i className="tk-arrow" /><span><small>To</small><b>{c.short}</b></span></span>
+          <span className="tk-grid">
+            <span><small>Seat</small><b>Your own machine</b></span>
+            <span><small>{c.live ? "Length" : "Opens"}</small><b>{c.live ? SIZE[c.id] : "Coming soon"}</b></span>
+          </span>
+        </span>
+        <span className="tk-stub"><span className="tk-code">{l.mark}</span><i className="tk-bars" /><span className="tk-no">{no}</span></span>
       </span>
     </span>
   );
 }
 
-/* The short name as a neon sign on a brick wall, with a real flicker now and then. */
+/* Neon, premium: a real sign, the tube on an acrylic panel held by four screws, on plaster. Glowing at night (dark);
+ * a lit tube in daylight (light). */
 function Neon({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
   const l = look(c);
   return (
-    <span className={`hf hf-neon ${open ? "" : "is-slim"}`} style={{ "--hf": l.color, "--d": `${(k % 5) * 1.3}s` } as CSSProperties} aria-hidden="true">
-      <span className="hf-neon-sign">{l.mark}</span>
-      {open && <span className="hf-neon-sub">open 24 hours · real machines</span>}
+    <span className={`hf hf-neon2 ${open ? "" : "is-slim"}`} style={{ ...tone(c), "--d": `${(k % 5) * 1.3}s` } as CSSProperties} aria-hidden="true">
+      <span className="hn-panel">
+        <i className="hn-screw a" /><i className="hn-screw b" /><i className="hn-screw c" /><i className="hn-screw d" />
+        <span className="hn-tube">{l.mark}</span>
+        {open && <span className="hn-sub">real machines · open late</span>}
+      </span>
     </span>
   );
 }
@@ -557,16 +578,24 @@ const CHAPTERS: Record<string, string[]> = {
     "Structured output into Java", "Tools: let the model call Java"],
 };
 
-/* The name in giant type filled with slowly moving colour, on black, like a keynote slide. */
+/* Keynote, premium: the lab's promise in giant type, its gradient kept within the lab's own colour family; black in
+ * dark, ivory in light. */
 function Keynote({ c, open }: { c: HeroCourse; open: boolean }) {
   const l = look(c);
   return (
-    <span className={`hf hf-keynote ${open ? "" : "is-slim"}`} style={{ "--hf": l.color } as CSSProperties} aria-hidden="true">
-      <span className="hf-kn-word">{open ? c.line.split(/[:,.]/)[0] : l.mark}</span>
+    <span className={`hf hf-keynote ${open ? "" : "is-slim"}`} style={tone(c)} aria-hidden="true">
+      <span className="hf-kn-word">{open ? HEADLINE[c.id] ?? c.short : l.mark}</span>
       {open && <span className="hf-kn-sub">{c.live ? SIZE[c.id] ?? "AI lab" : "Coming soon"}</span>}
     </span>
   );
 }
+// A short keynote headline per lab (the full promise is the caption under the screen).
+const HEADLINE: Record<string, string> = {
+  "forward-deployed-engineer": "Ship AI inside a real company", "rag-vector-databases": "Answers with sources",
+  langchain: "From one call to agents", langchain4j: "AI agents in Java", "spring-ai": "AI inside Spring Boot",
+  "evals-and-observability": "Prove it works", "coding-agents": "Ship with coding agents", "mcp-servers": "Give agents real tools",
+  "ai-security": "Attack, then defend", "agent-from-scratch": "Write the agent loop",
+};
 
 /* The course's real chapters dealt out one by one as a neat stack of lesson cards. */
 function Syllabus({ c, open }: { c: HeroCourse; open: boolean }) {
