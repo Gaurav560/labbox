@@ -174,13 +174,15 @@ test("the hero's film strip shows the AI courses, the Forward Deployed Engineer 
   await expect(centre.locator("strong")).toHaveText("Forward Deployed Engineer");
   await expect(centre.locator(".uh-scard-tag")).toHaveText("AI lab");
   await expect(centre).toHaveAttribute("href", "/courses/forward-deployed-engineer");
-  await expect(centre.locator("img")).toHaveAttribute("src", "/ukiyo/labs/forward-deployed-engineer.webp");
+  await expect(centre.locator("img")).toHaveAttribute("src", "/ukiyo/heroes/wave-rider-real.webp"); // the artwork made for it
   await page.mouse.move(5, 5);
   await expect(centre.locator("strong")).toHaveText("RAG and vector databases", { timeout: 6000 }); // it moves on by itself
   await strip.hover();
   for (let i = 0; i < 6; i++) await strip.getByRole("button", { name: "Next course" }).click();
   await expect(centre.locator("strong")).toHaveText("Coding agents on a real machine");
   await expect(centre.locator(".uh-scard-tag")).toHaveText("Coming soon");
+  await expect(centre.locator(".uh-scard-art.is-icon svg")).toBeVisible(); // no artwork yet: a drawn icon
+  await expect(strip.locator(".uh-strip-count")).toHaveText("8 / 11");
   expect(await centre.evaluate((e) => e.tagName)).toBe("DIV"); // nothing to open yet
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
 });
