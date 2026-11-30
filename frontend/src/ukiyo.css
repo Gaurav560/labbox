@@ -1929,8 +1929,6 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .hn-panel { position: relative; display: grid; justify-items: center; gap: 10px; padding: 22px 34px 18px; border-radius: 14px;
   background: linear-gradient(180deg, #ffffff0d, #ffffff05); border: 1px solid #ffffff1f; box-shadow: 0 30px 60px -30px #000, inset 0 1px 0 #ffffff1a; }
 :root[data-theme="light"] .hn-panel { background: linear-gradient(180deg, #ffffff8c, #ffffff40); border-color: #ffffffcc; box-shadow: 0 24px 44px -24px #6b5d4466, inset 0 1px 0 #fff; }
-.hn-screw { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #d9d4cc, #6f6a63); }
-.hn-screw.a { left: 9px; top: 9px; } .hn-screw.b { right: 9px; top: 9px; } .hn-screw.c { left: 9px; bottom: 9px; } .hn-screw.d { right: 9px; bottom: 9px; }
 .hn-tube { font: 300 clamp(56px, 15cqi, 120px)/1 var(--font-sans, system-ui); letter-spacing: .08em; color: #fff8f1;
   text-shadow: 0 0 2px #fff, 0 0 8px var(--hf), 0 0 18px var(--hf), 0 0 38px var(--hf), 0 0 70px color-mix(in srgb, var(--hf) 70%, transparent);
   animation: hf-flicker 9s infinite var(--d, 0s); }
@@ -1940,9 +1938,6 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 :root[data-theme="light"] .hn-sub { color: var(--hd); text-shadow: none; }
 .hf-neon2.is-slim { place-items: end center; padding: 0 0 14px; }
 .hf-neon2.is-slim .hn-panel { padding: 14px 8px; border-radius: 10px; }
-.hf-neon2.is-slim .hn-screw { width: 5px; height: 5px; }
-.hf-neon2.is-slim .hn-screw.a, .hf-neon2.is-slim .hn-screw.b { top: 5px; } .hf-neon2.is-slim .hn-screw.c, .hf-neon2.is-slim .hn-screw.d { bottom: 5px; }
-.hf-neon2.is-slim .hn-screw.a, .hf-neon2.is-slim .hn-screw.c { left: 5px; } .hf-neon2.is-slim .hn-screw.b, .hf-neon2.is-slim .hn-screw.d { right: 5px; }
 .hf-neon2.is-slim .hn-tube { writing-mode: vertical-rl; font-size: 24px; letter-spacing: .14em; }
 /* Ticket, luxury */
 .hf-tk2 { display: grid; place-items: start center; padding: 22px 18px 0; --foil: linear-gradient(90deg, #a8803a, #f1d58a 45%, #b8913f 70%, #e9cd84);
@@ -2001,3 +1996,14 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .tk-route > span:first-child b { white-space: nowrap; }
 :root[data-theme="light"] .hn-tube { color: color-mix(in srgb, var(--hf) 72%, var(--hd));
   text-shadow: 0 0 1px #fff, 0 0 6px color-mix(in srgb, var(--hf) 70%, transparent), 0 0 18px color-mix(in srgb, var(--hf) 45%, transparent), 0 10px 18px #6b5d4440; }
+/* Neon in dark, restrained (owner, 1 December: "in dark it feels awkward, too colorful ... in light theme looks good"):
+   warm white tubes with only a faint hint of each lab's colour, no coloured glow behind the posters, smoked acrylic. */
+:root[data-theme="dark"] .hf-neon2 { background: radial-gradient(70% 50% at 50% 28%, #1b1917, #0d0c0b 75%); }
+:root[data-theme="dark"] .hf-neon2.is-slim { background: #0f0e0d; }
+:root[data-theme="dark"] .hn-panel { background: linear-gradient(180deg, #ffffff0a, #ffffff03); border-color: #ffffff14;
+  box-shadow: 0 30px 60px -30px #000, inset 0 1px 0 #ffffff12; }
+:root[data-theme="dark"] .hn-tube { color: #fff6ea;
+  text-shadow: 0 0 2px #fff3e0, 0 0 10px color-mix(in srgb, var(--hf) 22%, #ffd9a8), 0 0 26px color-mix(in srgb, var(--hf) 18%, #ffcf91cc),
+    0 0 52px color-mix(in srgb, var(--hf) 12%, #ffc87a66); }
+:root[data-theme="dark"] .hf-neon2.is-slim .hn-tube { color: #e9e1d4; text-shadow: 0 0 6px #ffd9a866, 0 0 16px #ffc87a33; }
+:root[data-theme="dark"] .hn-sub { color: #b9ab96; text-shadow: none; }

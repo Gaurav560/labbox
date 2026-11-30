@@ -462,14 +462,13 @@ function Ticket({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
   );
 }
 
-/* Neon, premium: a real sign, the tube on an acrylic panel held by four screws, on plaster. Glowing at night (dark);
+/* Neon, premium: a real sign, the tube on a clean acrylic panel (no screws: owner, "remove bolts"), on plaster. Glowing at night (dark);
  * a lit tube in daylight (light). */
 function Neon({ c, open, k }: { c: HeroCourse; open: boolean; k: number }) {
   const l = look(c);
   return (
     <span className={`hf hf-neon2 ${open ? "" : "is-slim"}`} style={{ ...tone(c), "--d": `${(k % 5) * 1.3}s` } as CSSProperties} aria-hidden="true">
       <span className="hn-panel">
-        <i className="hn-screw a" /><i className="hn-screw b" /><i className="hn-screw c" /><i className="hn-screw d" />
         <span className="hn-tube">{l.mark}</span>
         {open && <span className="hn-sub">real machines · open late</span>}
       </span>

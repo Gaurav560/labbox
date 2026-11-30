@@ -34,9 +34,11 @@
   cards: the lab's code and its chapters). Ivory cards in light, graphite in dark; the frame and text follow.
 - The owner's shortlist made premium and following the theme too: `logo` (one deep colour per lab instead of a rainbow:
   dark glass with an ivory logo, or soft tinted glass with the logo in that colour), `keynote` (a short headline per
-  lab, its gradient within the lab's own colour), `neon` (the tube on an acrylic panel with four screws, on plaster;
+  lab, its gradient within the lab's own colour), `neon` (the tube on a clean acrylic panel, on plaster (no screws, owner: "remove bolts");
   glowing at night, lit in daylight), `ticket` (a luxury ticket: gold-foil hairlines, serif type, a stub; clean strips
   on the slim posters) and `ascii` (sparse and calm, the lab's code written in 0s and 1s; ink on paper in light).
+- Neon: no screws (owner: "remove bolts"); in dark, restrained (owner: "too colorful ... in light theme looks good"):
+  warm white tubes with a faint hint of each lab's colour, no coloured glow behind the posters, smoked acrylic.
 
 ## 1 December, night: Jarvis short but warm
 
