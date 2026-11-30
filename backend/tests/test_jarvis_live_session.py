@@ -313,8 +313,8 @@ def is_state(name):
     return lambda e: e.get("type") == "state" and e.get("name") == name
 
 
-def hello(ws, t, greet=False, page=None, open_=False):
-    ws.send_json({"type": "hello", "ticket": t, "tab_id": "tab-1", "greet": greet, "open": open_, "page": page or {}})
+def hello(ws, t, greet=False, page=None, open_=False, phone=False):
+    ws.send_json({"type": "hello", "ticket": t, "tab_id": "tab-1", "greet": greet, "open": open_, "page": page or {}, "phone": phone})
 
 
 SILENCE = b"\x00\x00" * 2400  # 0.1 s of silence
@@ -648,7 +648,7 @@ def test_talking_while_the_browser_still_plays_him_stops_him(api):
     assert any(isinstance(e, dict) and e["type"] == "duck" for e in got)
 
 
-def test_he_says_sir_in_the_greeting_and_then_at_most_one_reply_in_four(api):
+def test_he_says_sir_in_the_greeting_and_then_in_every_second_reply_never_opening_one(api):
     h, uid = signup(api)
     api.put("/api/jarvis/live/preferences", headers=h, json={"address": "Sir"})
     SCRIPT.replies = ["Good evening, Sir. How has your day been?", "That's fair, Sir. Shall we keep it light?",
@@ -664,7 +664,7 @@ def test_he_says_sir_in_the_greeting_and_then_at_most_one_reply_in_four(api):
             got = read(ws, lambda e: e["type"] == "turn_end")
             said.append(" ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"))
     assert said == ["Good evening, Sir. How has your day been?", "That's fair. Shall we keep it light?",
-                    "I would start with arrays.", "It takes ten minutes, at most.", "Good choice, Sir.",
+                    "I would start with arrays, Sir.", "It takes ten minutes, at most.", "Good choice, Sir.",
                     "Happy to help. Anything else?"]
     assert live.without_title("Given your plan, Sir, start small.", "Sir") == "Given your plan, start small."
     assert live.without_title("And there it begins. Sir.", "Sir") == "And there it begins."  # "Sir." alone
@@ -1400,8 +1400,9 @@ def test_a_chapter_named_wins_over_the_course_page(api):
         assert course == {"path": f"/courses/{lab.id}"}  # the overview, when that is all they asked for
 
 
-def test_sir_by_default_and_at_least_once_every_four_replies(api, monkeypatch):
-    """Owner, 30 November: "every 4 ... he should say at least 1 time sir to me. keep it by default hardcoded"."""
+def test_sir_by_default_in_every_second_reply(api, monkeypatch):
+    """Owner, 30 November: "he should say at least 1 time sir to me. keep it by default hardcoded"; 1 December: "keep
+    it every after every 2"."""
     monkeypatch.setattr(get_settings(), "JARVIS_DEFAULT_ADDRESS", "Sir")  # the site's default
     h, uid = signup(api)  # no "Call me" set: Sir by default
     SCRIPT.replies = ["Good evening. How has your day been?", "That's fair.", "I would start with arrays.",
@@ -1415,7 +1416,7 @@ def test_sir_by_default_and_at_least_once_every_four_replies(api, monkeypatch):
             speak(ws, 8)
             got = read(ws, lambda e: e["type"] == "turn_end")
             said.append(" ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"))
-    assert said == ["Good evening, Sir. How has your day been?", "That's fair.", "I would start with arrays.",
+    assert said == ["Good evening, Sir. How has your day been?", "That's fair.", "I would start with arrays, Sir.",
                     "It takes ten minutes.", "Good choice, Sir.", "Happy to help."]
     assert live.with_title("Ready?", "Sir") == "Ready, Sir?"
     assert live.with_title("It costs 3.5 rupees.", "Sir") == "It costs 3.5 rupees, Sir."
@@ -1444,7 +1445,7 @@ def test_with_sir_he_never_says_their_name_in_any_form(api, monkeypatch):
             speak(ws, 8)
             got = read(ws, lambda e: e["type"] == "turn_end")
             said.append(" ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"))
-    assert said == ["Good evening, Sir. Ready?", "Thanks.", "Look at line four.", "That works.", "Nice one, Sir."]
+    assert said == ["Good evening, Sir. Ready?", "Thanks.", "Look at line four, Sir.", "That works.", "Nice one, Sir."]
     spoken = " ".join(v for voice in SCRIPT.voices for v in voice.said)
     assert "gaurav" not in spoken.lower()
     brain = SCRIPT.brains[-1]
@@ -1488,3 +1489,22 @@ def test_a_reply_refused_as_already_active_is_asked_for_again_without_an_error(a
     assert " ".join(said) == "A JWT is a signed token."
     assert not any(isinstance(e, dict) and e["type"] == "error" for e in events)
     assert len(SCRIPT.prompts) == 2  # refused once, asked again once
+
+
+def test_a_breath_with_no_words_gets_no_reply_and_speech_after_it_does(api, openai_mode):
+    """Owner, 1 December: "i took breathe a little close to my mouth phone, it sensed and listened"."""
+    h, uid = signup(api)
+    SCRIPT.word_delay = 0.03
+    SCRIPT.transcripts = ["", "What is a JWT?"]
+    SCRIPT.replies = [" ".join(["Sorry, I did not catch that, could you say it again please?"] * 3), "A JWT is a signed token."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h), phone=True)
+        read(ws, is_state("listening"))
+        speak(ws, 3)
+        first = read(ws, lambda e: e["type"] == "heard_none")
+        speak(ws, 10)
+        second = read(ws, lambda e: e["type"] == "turn_end")
+    assert not any(isinstance(e, dict) and e["type"] == "reply_text" and "catch" in e["text"] for e in first + second)
+    said = [e["text"] for e in second if isinstance(e, dict) and e["type"] == "reply_text"]
+    assert " ".join(said) == "A JWT is a signed token."
+    assert SCRIPT.brains[-1].noise == "near_field"  # a phone held close: near-field noise reduction

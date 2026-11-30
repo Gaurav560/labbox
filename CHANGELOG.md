@@ -1,5 +1,14 @@
 # Changelog
 
+## 1 December: Jarvis says Sir every second reply, ignores breaths, and is louder on phones
+
+- "Sir" in every second reply (was one in four), never opening a reply (owner: "keep it every after every 2").
+- A sound with no words in it, shorter than 3 seconds (a breath into a phone, a cough), gets no reply; the one already
+  started for it is stopped before it is heard (owner: "i took breathe ... it sensed and listened"). Phones also ask
+  OpenAI for near-field noise reduction (a microphone held close) instead of far-field.
+- Louder on phones (owner: "the voice is a bit low on phone"): a compressor and a fast peak catcher after the player.
+  Measured offline on three of his voice clips: 8 to 10 dB louder on average, peaks at -2.7 to -3.2 dBFS.
+
 ## 30 November: Jarvis calls the owner "Sir" only, never by name
 
 - Owner: "it keeps me calling by name ... call me sir only. no Gaurav Sir, no Gaurav". With a title set ("Sir", the
