@@ -166,44 +166,27 @@ test("coming soon is hidden for now: no section, no links, and its page goes hom
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("the hero's film strip shows the AI courses, the Forward Deployed Engineer first", async ({ page }) => {
-  // Owner, 30 November (design 6 of /hero-lab): the centre card large, its neighbours smaller; it moves on by itself.
-  await page.goto("/");
-  const strip = page.getByRole("region", { name: "LabBox AI courses" });
-  const centre = strip.locator(".uh-rcard.is-front");
-  await expect(centre.locator("strong")).toHaveText("Forward Deployed Engineer");
-  await expect(centre.locator(".uh-scard-tag")).toHaveText("AI lab");
-  await expect(centre).toHaveAttribute("href", "/courses/forward-deployed-engineer");
-  await expect(centre.locator(".uh-rcard-glass img")).toHaveCount(2); // its logos in the glass tile (Python, LangGraph)
-  await page.mouse.move(5, 5);
-  await expect(centre.locator("strong")).toHaveText("RAG and vector databases", { timeout: 6000 }); // it moves on by itself
-  await strip.hover();
-  for (let i = 0; i < 6; i++) await strip.getByRole("button", { name: "Next course" }).click();
-  await expect(centre.locator("strong")).toHaveText("Coding agents on a real machine");
-  await expect(centre.locator(".uh-scard-tag")).toHaveText("Coming soon");
-  await expect(centre.locator(".uh-rcard-glass svg")).toBeVisible(); // not built yet: a drawn icon instead of logos
-  await expect(strip.locator(".uh-strip-count")).toHaveText("8 / 11");
-  expect(await centre.evaluate((e) => e.tagName)).toBe("DIV"); // nothing to open yet
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
-});
-
-test("the hero's course cards can be dragged left and right, and a click opens the course", async ({ page }) => {
-  // Owner, 30 November: "move left and right all the cards via my mouse"; "the card itself should be clickable".
+test("the hero's poster screen: one course open, a click opens another, the open one opens its course", async ({ page }) => {
+  // Owner, 30 November: a Netflix-style screen of course posters, names written vertically, the label and description
+  // below the posters; the Forward Deployed Engineer first, LangGraph left out.
   await page.goto("/");
   await expect(page.locator(".uh-for")).toHaveText("Only for serious upskillers and learners");
-  const centre = page.locator(".uh-rcard.is-front");
-  const box = (await centre.boundingBox())!;
-  const x = box.x + box.width / 2, y = box.y + box.height / 2;
-  await page.mouse.move(x, y);
-  await expect(centre.locator("strong")).toHaveText("Forward Deployed Engineer");
-  await page.mouse.down(); await page.mouse.move(x - 100, y, { steps: 10 }); await page.mouse.up(); // about one card (a longer drag spins further)
-  await expect(centre.locator("strong")).toHaveText("RAG and vector databases");
-  await expect(page).toHaveURL(/\/$/); // a drag never opens the card
-  await page.mouse.move(x, y);
-  await page.mouse.down(); await page.mouse.move(x + 100, y, { steps: 10 }); await page.mouse.up();
-  await expect(centre.locator("strong")).toHaveText("Forward Deployed Engineer");
-  await expect(centre.getByText("See the course")).toHaveCount(0);
-  await page.waitForTimeout(500); // the cards slide back into place after a drag
-  await page.mouse.click(x, y);
-  await expect(page).toHaveURL(/\/courses\/forward-deployed-engineer$/);
+  const screen = page.getByRole("region", { name: "LabBox AI courses" });
+  await expect(screen.locator(".uh-poster")).toHaveCount(10);
+  await expect(screen.getByRole("button", { name: "Show LangGraph" })).toHaveCount(0);
+  const open = screen.locator(".uh-poster.is-open");
+  await expect(open.locator("strong")).toHaveText("Forward Deployed Engineer");
+  await expect(screen.locator(".uh-screen-caption")).toContainText("AI lab");
+  await expect(screen.locator(".uh-screen-caption")).toContainText("Ship AI inside a real company");
+  await page.mouse.move(5, 5);
+  await expect(open.locator("strong")).toHaveText("RAG and vector databases", { timeout: 6000 }); // it moves on by itself
+  await screen.hover();
+  await screen.getByRole("button", { name: "Show Build your own MCP servers" }).click();
+  await expect(open.locator("strong")).toHaveText("Build your own MCP servers");
+  await expect(screen.locator(".uh-screen-caption")).toContainText("Coming soon");
+  expect(await open.evaluate((e) => e.tagName)).toBe("DIV"); // nothing to open yet
+  await screen.getByRole("button", { name: "Show Spring AI" }).click();
+  await open.click();
+  await expect(page).toHaveURL(/\/courses\/spring-ai$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
 });

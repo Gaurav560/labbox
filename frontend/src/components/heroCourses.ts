@@ -1,11 +1,11 @@
 /* The AI courses the hero designs show (owner, 30 November): the Forward Deployed Engineer first, then the AI labs
  * already built, then the five planned next ("Coming soon"). Each has its own woodblock print in public/ukiyo/labs/. */
 export type HeroCourse = { id: string; title: string; short: string; live: boolean; line: string };
+// LangGraph is left out of the hero (owner, 30 November: "remove LangGraph"); its course is unchanged.
 export const HERO_COURSES: HeroCourse[] = [
   { id: "forward-deployed-engineer", title: "Forward Deployed Engineer", short: "Forward Deployed Engineering", live: true, line: "Ship AI inside a real company: claims, emails, agents and evals, end to end." },
   { id: "rag-vector-databases", title: "RAG and vector databases", short: "RAG and vector databases", live: true, line: "Search your own documents and answer with sources you can check." },
   { id: "langchain", title: "LangChain", short: "LangChain", live: true, line: "Build LLM apps in Python, from the first model call to agents." },
-  { id: "langgraph", title: "LangGraph", short: "LangGraph", live: true, line: "Agents with state, memory and a human in the loop." },
   { id: "langchain4j", title: "LangChain4j", short: "LangChain4j", live: true, line: "AI apps and agents in Java, the way companies run them." },
   { id: "spring-ai", title: "Spring AI", short: "Spring AI", live: true, line: "Add AI to Spring Boot: chat, RAG and tools." },
   { id: "evals-and-observability", title: "Evals and observability", short: "Evals and observability", live: false, line: "Prove your AI app works, and catch it the moment it breaks." },

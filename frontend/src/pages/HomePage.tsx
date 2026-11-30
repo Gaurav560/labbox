@@ -5,7 +5,7 @@ import { useAuth } from "../auth";
 import Logo from "../components/Logo";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
 import HomeAiLabs from "../components/HomeAiLabs";
-import HeroStrip from "../components/HeroStrip";
+import HeroPanels from "../components/HeroPanels";
 import { HomeFaq } from "../components/HomeSections";
 import HomeCertificate from "../components/HomeCertificate";
 import UkiyoMachine from "../components/UkiyoMachine";
@@ -65,19 +65,21 @@ export default function HomePage() {
       <main>
         {/* The hero (owner, 27 November): "The AI wave is here. Learn to ride it." beside the picture that says it, an
             engineer riding a wave of light toward the city (made for LabBox in woodblock style); no terminal over it. */}
-        <section className="uh-hero is-strip" aria-labelledby="hero-title">
+        {/* The hero (owner, 30 November): the words in one row above a dark screen of course posters (HeroPanels),
+            after a Netflix concept the owner picked; one poster open, a click opens another, the open one opens the course. */}
+        <section className="uh-hero is-screen" aria-labelledby="hero-title">
           <div className="uh-hero-text">
-            {/* Owner, 27 November: "fix this way of writing"; picked "ride the wave" (an invitation, not a threat; it matches
-                the Forward Deployed Engineer picture of an engineer riding a wave). Ink and indigo, no red but the button. */}
-            <p className="uh-for">Only for serious upskillers and learners</p>
-            <h1 id="hero-title"><span className="uh-line">The AI wave is here.</span> <em className="uh-line">Learn to ride it.</em></h1>
-            <p className="uh-lead">Build real AI apps in your browser. A lab machine with an editor, a terminal and real models is ready in about a minute.</p>
-            <p className="uh-promise"><span>No videos to sit through.</span> <em>You learn by building.</em></p>
-            <div className="uh-cta">{cta}</div>
+            <div className="uh-hero-head">
+              <p className="uh-for">Only for serious upskillers and learners</p>
+              <h1 id="hero-title"><span className="uh-line">The AI wave is here.</span> <em className="uh-line">Learn to ride it.</em></h1>
+            </div>
+            <div className="uh-hero-side">
+              <p className="uh-lead">Build real AI apps in your browser. A lab machine with an editor, a terminal and real models is ready in about a minute.</p>
+              <p className="uh-promise"><span>No videos to sit through.</span> <em>You learn by building.</em></p>
+              <div className="uh-cta">{cta}</div>
+            </div>
           </div>
-          {/* The AI courses as a film strip of cards, the FDE first (owner, 30 November: design 6 of /hero-lab; the
-              coast print removed: "first remove this image"). It stays in /ukiyo/heroes/hiroshige-coast.webp. */}
-          <HeroStrip />
+          <HeroPanels />
         </section>
 
         {/* AI labs first, with the Forward Deployed Engineer course in the spotlight (owner, 27 November) */}
