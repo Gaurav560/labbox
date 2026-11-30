@@ -1,5 +1,18 @@
 # Changelog
 
+## 1 December, night: Jarvis opens where they left off, minimises himself, Sir never inside a title
+
+From the owner's conversation at 1:34 am:
+- "Open Python lab" and "open lesson 1" took them to step 1 while they were at scene 7 or 8. Opening a lab now goes to
+  the chapter and step they were last in there; opening a chapter goes to the step on their screen (if it is that
+  chapter) or the one saved for it. A step they name ("first", "3") is still opened. "Lesson one" is a chapter.
+- "Minimize the Jarvis screen" got a talk about browser windows: he now has a tool to minimise his panel or open it
+  again, and the conversation goes on.
+- "Sir" went inside a quoted lesson title ("What happens when you press Enter, Sir?"): a sentence end inside quotes
+  no longer counts, so it goes after the quote.
+- He answers what was said first (a "how are you" gets an answer), and says each thing once: at most one
+  acknowledgement in a reply.
+
 ## 1 December, night: Jarvis more human, understands "na", no dashes, Sir every second reply
 
 From the owner's conversations at 12:46 and 1:03 am (read from the live database):

@@ -1562,3 +1562,55 @@ def test_the_persona_understands_no_in_hinglish_and_puts_feelings_first():
     assert "\u2014" not in p and "no em dash" in p
     hint = brain.caption_hint()
     assert "Hinglish" in hint and "LabBox" in hint and len(hint) <= 1000
+
+
+def test_opening_a_lab_or_a_chapter_goes_to_where_they_left_off(api):
+    """Owner's test, 1 December: "open Python lab", then "open lesson 1", took them to step 1 of chapter 1 while they
+    had been at scene 7 or 8 of it."""
+    from app.jarvis_live import navigate
+    from app.labs import get_lab
+    from app.models import ChapterProgress
+    lab = get_lab("python-basics")
+    first = lab.chapters[0]
+    h, uid = signup(api)
+    with Session(engine) as s:
+        s.add(ChapterProgress(user_id=uid, lab_id=lab.id, chapter_id=first.id, current_step=6))
+        s.commit()
+        user = s.get(User, uid)
+        whole, where = navigate.resolve(s, user, {"lab": lab.title}, {})
+        assert (whole["chapter"], whole["step"]) == (first.id, 6) and "step 7" in where
+        chapter, _ = navigate.resolve(s, user, {"lab": lab.title, "chapter": "1"}, {})
+        assert (chapter["chapter"], chapter["step"]) == (first.id, 6)
+        on_screen, _ = navigate.resolve(s, user, {"chapter": "1"}, {"lab": lab.id, "chapter": first.id, "step": 8})
+        assert on_screen["step"] == 8  # the step on their screen is newer than the saved one
+        asked, _ = navigate.resolve(s, user, {"lab": lab.title, "chapter": "1", "step": "first"}, {})
+        assert asked["step"] == 0  # a step they name is still opened
+        fresh, _ = navigate.resolve(s, user, {"lab": lab.title, "chapter": "2"}, {})
+        assert fresh["step"] is None  # a chapter never opened: its start
+    step_help = next(t for t in navigate.TOOLS if t["name"] == "open_in_labbox")["parameters"]["properties"]["step"]["description"]
+    assert "open lesson one" in step_help
+
+
+def test_sir_never_goes_inside_quotes():
+    """Owner's test, 1 December: step 1, "What happens when you press Enter, Sir?"."""
+    said = live.with_title("You are at step 1, “What happens when you press Enter?” in Read mode.", "Sir")
+    assert said == "You are at step 1, “What happens when you press Enter?” in Read mode, Sir."
+    assert live.with_title("Ready?", "Sir") == "Ready, Sir?"
+    assert live.with_title("Good evening. How was your day?", "Sir") == "Good evening, Sir. How was your day?"
+
+
+def test_he_minimises_his_own_panel_when_asked_and_keeps_talking(api, openai_mode):
+    """Owner's test, 1 December: "Minimize the Jarvis screen" got a talk about browser window controls."""
+    h, uid = signup(api)
+    SCRIPT.tool_calls = [("jarvis_panel", {"action": "minimise"})]
+    SCRIPT.replies = ["Done."]
+    SCRIPT.transcripts = ["Minimise the Jarvis screen."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 8)
+        got = read(ws, lambda e: e["type"] == "panel")
+        assert got[-1]["open"] is False
+        after = read(ws, lambda e: e["type"] == "reply_text")
+    assert after[-1]["text"] == "Done."
+    assert "minimised" in SCRIPT.tool_outputs[0][1]
