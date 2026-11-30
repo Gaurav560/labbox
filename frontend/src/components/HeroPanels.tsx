@@ -45,8 +45,11 @@ function Panel({ c, k, open, onOpen, fill }: { c: HeroCourse; k: number; open: b
       <span className="uh-poster-shade" />
       {open && TONE === "cinema" && <span className="uh-frost" />}
       {open && TONE === "cartouche" ? (
-        // The owner's pick (1 December): a lean paper title slip at the foot of the print, name and promise only.
-        <span className="uh-slip"><b>{c.title}</b><span>{c.line}</span></span>
+        // The owner's pick (1 December): a lean vertical title slip at the top right, and a lean note with the logo and promise.
+        <>
+          <span className="uh-cart2"><b>{c.short}</b></span>
+          <span className="uh-slip"><img src={`/logos/${labMeta(c).logo}.svg`} alt="" draggable={false} /><span>{c.line}</span></span>
+        </>
       ) : open && TONE ? (
         <span className="uh-poster-body is-topic">
           <span className="uh-topic">
