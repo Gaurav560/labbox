@@ -86,6 +86,13 @@ function LabWorkspace() {
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [stepsFor, setStepsFor] = useState(""); // the chapter whose steps are loaded
   const [step, setStep] = useState(0);
+  // Where the learner is, for the live Jarvis (JarvisLive.tsx). Off phones the older Jarvis panel says it; phones do not
+  // show that panel, so the page says it itself (owner's iPhone, 1 December: on a lesson, Jarvis kept saying they were
+  // not in a lab, and the laser had nothing to point at).
+  useEffect(() => {
+    if (!phone) return;
+    window.dispatchEvent(new CustomEvent("labbox:jarvis-page", { detail: labId ? { lab: labId, chapter: chapterId, step } : {} }));
+  }, [phone, labId, chapterId, step]);
   const [visited, setVisited] = useState(0);
   const [hints, setHints] = useState<Record<string, string[]>>({});
   const [hintBusy, setHintBusy] = useState(false);
