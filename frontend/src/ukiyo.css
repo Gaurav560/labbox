@@ -1166,3 +1166,24 @@ html { scroll-behavior: smooth; }
 .soon-card { border-color: var(--rule); border-top-color: var(--ink); border-radius: 6px; background: var(--panel); }
 .soon-strip { border-color: var(--rule); border-radius: 6px; }
 .soon-icon { border-radius: 6px; }
+
+/* The hero's slideshow of AI courses (owner, 30 November): the prints fade into each other; a caption and dots sit
+   on the picture's lower right, away from the headline. */
+.uh-slides img { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; }
+.uh-slides img.is-on { opacity: 1; }
+.uh-slide-cap { position: absolute; right: clamp(16px, 3vw, 40px); bottom: 40px; z-index: 2; max-width: 24em; padding: 10px 14px;
+  text-align: right; background: color-mix(in srgb, var(--panel) 90%, transparent); border: 1px solid var(--rule); }
+.uh-slide-tag { display: block; font: 600 11px/1.4 var(--font-code); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.uh-slide-tag.is-live { color: var(--vermilion); }
+.uh-slide-title { display: block; margin: 2px 0; font: 600 19px/1.25 var(--font-serif); color: var(--text); }
+a.uh-slide-title:hover { text-decoration: underline; }
+.uh-slide-cap small { display: block; font: italic 12px/1.4 var(--font-serif); color: var(--muted); }
+.uh-slide-dots { position: absolute; right: clamp(16px, 3vw, 40px); bottom: 14px; z-index: 2; display: flex; gap: 7px; }
+.uh-slide-dots button { width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 1px solid var(--text); background: transparent;
+  cursor: pointer; opacity: .7; }
+.uh-slide-dots button[aria-current="true"] { background: var(--text); opacity: 1; }
+@media (max-width: 900px) {
+  .uh-slide-cap { bottom: 30px; right: 8px; max-width: 80%; padding: 6px 10px; }
+  .uh-slide-title { font-size: 16px; }
+  .uh-slide-dots { bottom: 10px; right: 8px; }
+}

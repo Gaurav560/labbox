@@ -239,6 +239,14 @@ export const LAB_PRINTS: Record<string, LabPrintInfo> = {
   "sql-from-zero": { artist: HK, title: "Lake Suwa in Shinano Province", year: "about 1831" },
   "postgres-transactions-and-locks": { artist: HK, title: "Under the Mannen Bridge at Fukagawa", year: "about 1831" },
   "git-without-fear": { artist: HK, title: "Kintai Bridge in Suō Province", year: "about 1834" },
+  // The five AI courses planned next (owner, 30 November), shown in the home page's hero: travellers measuring a tree
+  // for evals, riders at full speed for coding agents, the zig-zag bridges for MCP, the guarded crossing at Arai for
+  // security (Museum of Fine Arts, Boston; public domain), a lumberyard for building an agent from scratch.
+  "evals-and-observability": { artist: HK, title: "Mishima Pass in Kai Province", year: "about 1831" },
+  "coding-agents": { artist: HK, title: "Sekiya Village on the Sumida River", year: "about 1831" },
+  "mcp-servers": { artist: HK, title: "Ancient View of Yatsuhashi in Mikawa Province", year: "about 1834" },
+  "ai-security": { artist: HG, title: "Arai: Ferry Boats Leaving the Checkpoint", year: "about 1833" },
+  "agent-from-scratch": { artist: HK, title: "Tatekawa in Honjō", year: "about 1831" },
 };
 
 /** "Katsushika Hokusai, Ejiri in Suruga Province, about 1831" (for captions and alt text). */

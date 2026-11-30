@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import Logo from "../components/Logo";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
 import HomeAiLabs from "../components/HomeAiLabs";
+import HeroSlides from "../components/HeroSlides";
 import { HomeFaq } from "../components/HomeSections";
 import HomeCertificate from "../components/HomeCertificate";
 import UkiyoMachine from "../components/UkiyoMachine";
@@ -77,9 +78,9 @@ export default function HomePage() {
               A Great Wave by the Coast (Shichiri Beach in Sagami), about 1835, public domain (Wikimedia Commons).
               Its title column is trimmed off so the headline sits on clean paper. The wave rider stays in
               /ukiyo/heroes/wave-rider-real.webp. */}
-          <div className="uh-hero-print" aria-hidden="true">
-            <img src="/ukiyo/heroes/hiroshige-coast.webp" width={2000} height={1599} alt="" />
-          </div>
+          {/* The AI courses, one print each, changing by themselves (owner, 30 November); the coast print is kept in
+              /ukiyo/heroes/hiroshige-coast.webp. */}
+          <HeroSlides />
         </section>
 
         {/* AI labs first, with the Forward Deployed Engineer course in the spotlight (owner, 27 November) */}
