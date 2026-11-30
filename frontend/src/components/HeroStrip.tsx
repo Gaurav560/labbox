@@ -31,78 +31,97 @@ const ICON: Record<string, ReactNode> = {
   "agent-from-scratch": svg(<><circle cx="24" cy="24" r="6" /><path d="M24 6v6M24 36v6M6 24h6M36 24h6M11 11l4 4M33 33l4 4M37 11l-4 4M15 33l-4 4" /></>),
 };
 
-function Card({ c, place }: { c: HeroCourse; place: "centre" | "near" }) {
+/*
+ * A ring of cards (owner, 30 November: "I need a circular type of card scrolling"): every course sits on a circle seen
+ * from slightly above, the front one large and bright, the ones behind smaller and fainter. The cards stay upright (the
+ * owner's rule: nothing tilted); they travel round the circle. The ring turns one step every few seconds; drag it to
+ * spin it; a click on a card at the side brings it to the front, a click on the front card opens its course.
+ */
+const N = C.length;
+const STEP_PX = 90; // a drag this long turns the ring by one card
+
+function place(k: number, rot: number) {
+  // d: how far this card is from the front, the short way round the ring (fractional while dragging)
+  let d = (k - rot) % N;
+  if (d > N / 2) d -= N;
+  if (d < -N / 2) d += N;
+  const t = Math.abs(d);
+  const x = Math.sign(d) * 50 * (1 - Math.exp(-0.8 * t)); // in cqw: spaced out, closing up round the back
+  const scale = Math.max(0.55, 1 - 0.2 * t);
+  return {
+    transform: `translate(-50%, -50%) translate(${x}cqw, ${-t * 1.5}cqw) scale(${scale})`,
+    zIndex: Math.round(100 - t * 10),
+    opacity: t <= 2 ? 1 - t * 0.18 : Math.max(0, 1 - (t - 2) * 2) * 0.64, // the front five show; the rest wait behind
+    front: t < 0.5,
+    far: t >= 0.5,
+  };
+}
+
+function Card({ c, k, rot, onPick }: { c: HeroCourse; k: number; rot: number; onPick: (k: number) => void }) {
   const art = ART[c.id];
+  const p = place(k, rot);
   const body = (
     <>
-      <span className={`uh-scard-art ${art ? "" : "is-icon"}`}>{art ? <img src={art} alt="" loading="lazy" /> : ICON[c.id]}</span>
-      <span className="uh-scard-text">
+      <span className={`uh-rcard-art ${art ? "" : "is-icon"}`}>{art ? <img src={art} alt="" loading="lazy" draggable={false} /> : ICON[c.id]}</span>
+      <span className="uh-rcard-text">
         <span className={`uh-scard-tag ${c.live ? "is-live" : ""}`}>{c.live ? "AI lab" : "Coming soon"}</span>
         <strong>{c.title}</strong>
-        {place === "centre" && <span className="uh-scard-line">{c.line}</span>}
+        <span className="uh-rcard-line">{c.line}</span>
       </span>
     </>
   );
-  const cls = `uh-scard is-${place}`;
-  return c.live
-    ? <Link to={`/courses/${c.id}`} className={cls} tabIndex={place === "centre" ? 0 : -1} draggable={false}
-        aria-label={`${c.title}: ${c.line}`}>{body}</Link>
-    : <div className={cls}>{body}</div>;
+  const style = { transform: p.transform, zIndex: p.zIndex, opacity: p.opacity };
+  const cls = `uh-rcard ${p.front ? "is-front" : ""} ${p.far ? "is-far" : ""}`;
+  if (p.front && c.live) {
+    return <Link to={`/courses/${c.id}`} className={cls} style={style} draggable={false} aria-label={`${c.title}: ${c.line}`}>{body}</Link>;
+  }
+  return (
+    <div className={cls} style={style} role={p.front ? undefined : "button"} tabIndex={-1} aria-hidden={p.front ? undefined : true}
+      onClick={() => !p.front && onPick(k)}>{body}</div>
+  );
 }
 
 export default function HeroStrip() {
-  const [i, setI] = useState(0);
+  const [rot, setRot] = useState(0); // which card is in front, as a turn count (may grow past N: the ring keeps turning)
+  const [live, setLive] = useState(0); // extra turn while dragging, in cards
   const [paused, setPaused] = useState(false);
+  const drag = useRef<{ x: number; moved: boolean } | null>(null);
   const still = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   useEffect(() => {
     if (paused || still) return;
-    const t = window.setInterval(() => setI((k) => (k + 1) % C.length), SECONDS * 1000);
+    const t = window.setInterval(() => setRot((r) => r + 1), SECONDS * 1000);
     return () => window.clearInterval(t);
   }, [paused, still]);
-  const at = (d: number) => C[(i + d + C.length) % C.length];
-  // Dragging (owner, 30 November: "move left and right all the cards via my mouse"): the cards follow the pointer, and
-  // a drag past STEP pixels moves one course along; a click that was really a drag never opens the card.
-  const STEP = 60;
-  const drag = useRef<{ x: number; dx: number; moved: boolean } | null>(null);
-  const [dx, setDx] = useState(0);
-  const go = (d: number) => setI((k) => (k + d + C.length) % C.length);
-  const onDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
-    drag.current = { x: e.clientX, dx: 0, moved: false };
-  };
+  const front = ((Math.round(rot) % N) + N) % N;
+  // a card at the side comes to the front the short way round
+  const pick = (k: number) => setRot((r) => { let d = (k - r) % N; if (d > N / 2) d -= N; if (d < -N / 2) d += N; return r + d; });
+  const onDown = (e: React.PointerEvent) => { if (e.button === 0) drag.current = { x: e.clientX, moved: false }; };
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
-    d.dx = e.clientX - d.x;
-    if (!d.moved && Math.abs(d.dx) > 6) {
-      d.moved = true; // a real drag: keep the pointer even if it leaves the cards (a plain click keeps its target)
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    }
-    if (!d.moved) return;
-    setDx(d.dx);
+    const dx = e.clientX - d.x;
+    if (!d.moved && Math.abs(dx) > 6) { d.moved = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }
+    if (d.moved) setLive(-dx / STEP_PX);
   };
   const onUp = () => {
     const d = drag.current;
     if (!d) return;
-    if (d.dx <= -STEP) go(1);
-    else if (d.dx >= STEP) go(-1);
-    setDx(0);
+    if (d.moved) setRot((r) => Math.round(r + live));
+    setLive(0);
     window.setTimeout(() => { drag.current = null; }, 0);
   };
-  const onClickCapture = (e: React.MouseEvent) => {
-    if (drag.current?.moved) { e.preventDefault(); e.stopPropagation(); }
-  };
+  const onClickCapture = (e: React.MouseEvent) => { if (drag.current?.moved) { e.preventDefault(); e.stopPropagation(); } };
   return (
-    <div className="uh-strip" role="region" aria-roledescription="carousel" aria-label="LabBox AI courses"
+    <div className="uh-ring-wrap" role="region" aria-roledescription="carousel" aria-label="LabBox AI courses"
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <div className={`uh-strip-cards ${dx ? "is-dragging" : ""}`} aria-live="polite" style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
+      <div className={`uh-ring ${live ? "is-dragging" : ""}`} aria-live="polite"
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClickCapture={onClickCapture}>
-        {[-1, 0, 1].map((d) => <Card key={`${at(d).id}${d}`} c={at(d)} place={d === 0 ? "centre" : "near"} />)}
+        {C.map((c, k) => <Card key={c.id} c={c} k={k} rot={rot + live} onPick={pick} />)}
       </div>
       <div className="uh-strip-nav">
-        <button type="button" className="uh-strip-arrow" aria-label="Previous course" onClick={() => go(-1)}>‹</button>
-        <span className="uh-strip-count">{i + 1} / {C.length}</span>
-        <button type="button" className="uh-strip-arrow" aria-label="Next course" onClick={() => go(1)}>›</button>
+        <button type="button" className="uh-strip-arrow" aria-label="Previous course" onClick={() => setRot((r) => r - 1)}>‹</button>
+        <span className="uh-strip-count">{front + 1} / {N}</span>
+        <button type="button" className="uh-strip-arrow" aria-label="Next course" onClick={() => setRot((r) => r + 1)}>›</button>
       </div>
     </div>
   );

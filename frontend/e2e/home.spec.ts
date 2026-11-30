@@ -170,7 +170,7 @@ test("the hero's film strip shows the AI courses, the Forward Deployed Engineer 
   // Owner, 30 November (design 6 of /hero-lab): the centre card large, its neighbours smaller; it moves on by itself.
   await page.goto("/");
   const strip = page.getByRole("region", { name: "LabBox AI courses" });
-  const centre = strip.locator(".uh-scard.is-centre");
+  const centre = strip.locator(".uh-rcard.is-front");
   await expect(centre.locator("strong")).toHaveText("Forward Deployed Engineer");
   await expect(centre.locator(".uh-scard-tag")).toHaveText("AI lab");
   await expect(centre).toHaveAttribute("href", "/courses/forward-deployed-engineer");
@@ -181,7 +181,7 @@ test("the hero's film strip shows the AI courses, the Forward Deployed Engineer 
   for (let i = 0; i < 6; i++) await strip.getByRole("button", { name: "Next course" }).click();
   await expect(centre.locator("strong")).toHaveText("Coding agents on a real machine");
   await expect(centre.locator(".uh-scard-tag")).toHaveText("Coming soon");
-  await expect(centre.locator(".uh-scard-art.is-icon svg")).toBeVisible(); // no artwork yet: a drawn icon
+  await expect(centre.locator(".uh-rcard-art.is-icon svg")).toBeVisible(); // no artwork yet: a drawn icon
   await expect(strip.locator(".uh-strip-count")).toHaveText("8 / 11");
   expect(await centre.evaluate((e) => e.tagName)).toBe("DIV"); // nothing to open yet
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
@@ -191,15 +191,16 @@ test("the hero's course cards can be dragged left and right, and a click opens t
   // Owner, 30 November: "move left and right all the cards via my mouse"; "the card itself should be clickable".
   await page.goto("/");
   await expect(page.locator(".uh-for")).toHaveText("Only for serious upskillers and learners");
-  const centre = page.locator(".uh-scard.is-centre");
+  const centre = page.locator(".uh-rcard.is-front");
   const box = (await centre.boundingBox())!;
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await expect(centre.locator("strong")).toHaveText("Forward Deployed Engineer");
-  await page.mouse.down(); await page.mouse.move(x - 160, y, { steps: 10 }); await page.mouse.up();
+  await page.mouse.down(); await page.mouse.move(x - 100, y, { steps: 10 }); await page.mouse.up(); // about one card (a longer drag spins further)
   await expect(centre.locator("strong")).toHaveText("RAG and vector databases");
   await expect(page).toHaveURL(/\/$/); // a drag never opens the card
-  await page.mouse.down(); await page.mouse.move(x + 160, y, { steps: 10 }); await page.mouse.up();
+  await page.mouse.move(x, y);
+  await page.mouse.down(); await page.mouse.move(x + 100, y, { steps: 10 }); await page.mouse.up();
   await expect(centre.locator("strong")).toHaveText("Forward Deployed Engineer");
   await expect(centre.getByText("See the course")).toHaveCount(0);
   await page.waitForTimeout(500); // the cards slide back into place after a drag
