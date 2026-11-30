@@ -171,7 +171,7 @@ test("the hero's poster screen: one course open, a click opens another, the open
   // below the posters; the Forward Deployed Engineer first, LangGraph left out.
   await page.goto("/");
   await expect(page.locator(".uh-for")).toHaveText("Only for serious upskillers and learners");
-  const screen = page.getByRole("region", { name: "LabBox AI courses" });
+  const screen = page.getByRole("region", { name: "LabBox AI labs" });
   await expect(screen.locator(".uh-poster")).toHaveCount(10);
   await expect(screen.getByRole("button", { name: "Show LangGraph" })).toHaveCount(0);
   const open = screen.locator(".uh-poster.is-open");

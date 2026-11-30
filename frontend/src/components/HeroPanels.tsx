@@ -61,10 +61,10 @@ export default function HeroPanels() {
   const live = C.filter((c) => c.live).length;
   const cur = C[on];
   return (
-    <div className="uh-screen-frame" role="region" aria-roledescription="carousel" aria-label="LabBox AI courses"
+    <div className="uh-screen-frame" role="region" aria-roledescription="carousel" aria-label="LabBox AI labs"
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
       <div className="uh-screen-bar">
-        <span>AI courses</span>
+        <span>AI labs</span>
         <span className="uh-screen-count">{live} live · {C.length - live} coming soon</span>
       </div>
       <div className="uh-posters">
