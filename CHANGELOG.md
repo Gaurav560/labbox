@@ -1,5 +1,13 @@
 # Changelog
 
+## 30 November: Jarvis calls the owner "Sir" only, never by name
+
+- Owner: "it keeps me calling by name ... call me sir only. no Gaurav Sir, no Gaurav". With a title set ("Sir", the
+  default), his notes no longer carry the name (the old "Learner's name" line is dropped, memories say "the learner"),
+  he is told never to use it, and a last check before anything is spoken or shown turns any form of the name into
+  the title, whose one-in-four pacing then applies. Names that are everyday words ("Will", "May") are left alone.
+  Same on phones and computers (it is the backend). A new test covers it.
+
 ## 30 November: iPhone fixes after the owner's test (profile menu, a constant sound, Jarvis not answering)
 
 - The profile menu (and Exit) opened behind the page on phones: a phone top bar hid what spilled out of it. It now

@@ -1421,6 +1421,38 @@ def test_sir_by_default_and_at_least_once_every_four_replies(api, monkeypatch):
     assert live.with_title("It costs 3.5 rupees.", "Sir") == "It costs 3.5 rupees, Sir."
 
 
+def test_with_sir_he_never_says_their_name_in_any_form(api, monkeypatch):
+    """Owner, 30 November: "it keeps me calling by name. tell him to call me sir only. no Gaurav Sir, no Gaurav"."""
+    from app import engagement
+    from app.jarvis_live import context as jcontext
+    monkeypatch.setattr(get_settings(), "JARVIS_DEFAULT_ADDRESS", "Sir")
+    h, uid = signup(api)
+    with Session(engine) as s:
+        prof = engagement.get_profile(s, uid)
+        prof.display_name = "Gaurav Sh"
+        s.add(prof)
+        s.add(JarvisMemory(user_id=uid, kind="preference", text="Gaurav likes short answers."))
+        s.commit()
+    SCRIPT.replies = ["Good evening, Gaurav Sir. Ready?", "Thanks, Gaurav.", "Gaurav, look at line four.",
+                      "That works, Gaurav Sh.", "Nice one, gaurav sir."]
+    SCRIPT.transcripts = ["Hi.", "Done.", "Where?", "Like this?", "Okay."]
+    said = []
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        for _ in range(5):
+            speak(ws, 8)
+            got = read(ws, lambda e: e["type"] == "turn_end")
+            said.append(" ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"))
+    assert said == ["Good evening, Sir. Ready?", "Thanks.", "Look at line four.", "That works.", "Nice one, Sir."]
+    spoken = " ".join(v for voice in SCRIPT.voices for v in voice.said)
+    assert "gaurav" not in spoken.lower()
+    brain = SCRIPT.brains[-1]
+    assert "Gaurav" not in brain.instructions  # neither the old name line nor the memory carries it
+    assert "only \"Sir\"" in brain.instructions
+    assert jcontext.name_forms("Will Smith") == ["Will Smith"]  # a first name that is an everyday word is left alone
+
+
 def test_admins_get_60_voice_minutes_a_day_and_everyone_else_20(api):
     """Owner, 30 November: "admin should have Jarvis access for 60 mins, rest all for 20 mins"."""
     from app.jarvis_live import usage
