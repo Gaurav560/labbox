@@ -648,7 +648,7 @@ def test_talking_while_the_browser_still_plays_him_stops_him(api):
     assert any(isinstance(e, dict) and e["type"] == "duck" for e in got)
 
 
-def test_he_says_sir_in_the_greeting_and_then_in_every_second_reply_never_opening_one(api):
+def test_he_says_sir_in_the_greeting_then_after_two_replies_then_after_one_never_opening_one(api):
     h, uid = signup(api)
     api.put("/api/jarvis/live/preferences", headers=h, json={"address": "Sir"})
     SCRIPT.replies = ["Good evening, Sir. How has your day been?", "That's fair, Sir. Shall we keep it light?",
@@ -664,8 +664,8 @@ def test_he_says_sir_in_the_greeting_and_then_in_every_second_reply_never_openin
             got = read(ws, lambda e: e["type"] == "turn_end")
             said.append(" ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"))
     assert said == ["Good evening, Sir. How has your day been?", "That's fair. Shall we keep it light?",
-                    "I would start with arrays, Sir.", "It takes ten minutes, at most.", "Good choice, Sir.",
-                    "Happy to help. Anything else?"]
+                    "I would start with arrays.", "It takes ten minutes, Sir, at most.", "Good choice.",
+                    "Happy to help, Sir. Anything else?"]
     assert live.without_title("Given your plan, Sir, start small.", "Sir") == "Given your plan, start small."
     assert live.without_title("And there it begins. Sir.", "Sir") == "And there it begins."  # "Sir." alone
     assert live.without_title("Shall we? Sir.", "Sir") == "Shall we?"
@@ -1400,30 +1400,34 @@ def test_a_chapter_named_wins_over_the_course_page(api):
         assert course == {"path": f"/courses/{lab.id}"}  # the overview, when that is all they asked for
 
 
-def test_sir_by_default_in_every_second_reply(api, monkeypatch):
-    """Owner, 30 November: "he should say at least 1 time sir to me. keep it by default hardcoded"; 1 December: "keep
-    it every after every 2"."""
+def test_sir_by_default_two_replies_without_then_one_in_turn(api, monkeypatch):
+    """Owner, 30 November: "he should say at least 1 time sir to me. keep it by default hardcoded"; 1 December: "2 then
+    1, 2 then 1": Sir in replies 1, 4, 6, 9, 11..."""
     monkeypatch.setattr(get_settings(), "JARVIS_DEFAULT_ADDRESS", "Sir")  # the site's default
     h, uid = signup(api)  # no "Call me" set: Sir by default
     SCRIPT.replies = ["Good evening. How has your day been?", "That's fair.", "I would start with arrays.",
-                      "It takes ten minutes.", "Good choice.", "Happy to help."]
-    SCRIPT.transcripts = ["Hi.", "Tired.", "What next?", "How long?", "Okay.", "Thanks."]
+                      "It takes ten minutes.", "Good choice.", "Happy to help.", "Go on.", "Right.", "Done.", "Yes.", "Good."]
+    SCRIPT.transcripts = ["Hi.", "Tired.", "What next?", "How long?", "Okay.", "Thanks.", "What about loops?",
+                          "Show me the task.", "Run my code.", "Is it right now?", "See you tomorrow."]
     said = []
     with api.websocket_connect("/api/jarvis/live/ws") as ws:
         hello(ws, ticket(api, h))
         read(ws, is_state("listening"))
-        for _ in range(6):
+        for _ in range(11):
             speak(ws, 8)
             got = read(ws, lambda e: e["type"] == "turn_end")
             said.append(" ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"))
-    assert said == ["Good evening, Sir. How has your day been?", "That's fair.", "I would start with arrays, Sir.",
-                    "It takes ten minutes.", "Good choice, Sir.", "Happy to help."]
+    with_sir = [i + 1 for i, t in enumerate(said) if "Sir" in t]
+    assert with_sir == [1, 4, 6, 9, 11]
+    assert said[:6] == ["Good evening, Sir. How has your day been?", "That's fair.", "I would start with arrays.",
+                        "It takes ten minutes, Sir.", "Good choice.", "Happy to help, Sir."]
     assert live.with_title("Ready?", "Sir") == "Ready, Sir?"
     assert live.with_title("It costs 3.5 rupees.", "Sir") == "It costs 3.5 rupees, Sir."
 
 
-def test_with_sir_he_never_says_their_name_in_any_form(api, monkeypatch):
-    """Owner, 30 November: "it keeps me calling by name. tell him to call me sir only. no Gaurav Sir, no Gaurav"."""
+def test_with_sir_he_never_calls_them_by_name_but_knows_it(api, monkeypatch):
+    """Owner, 30 November: "it keeps me calling by name. tell him to call me sir only. no Gaurav Sir, no Gaurav";
+    1 December: "it does not know my name"."""
     from app import engagement
     from app.jarvis_live import context as jcontext
     monkeypatch.setattr(get_settings(), "JARVIS_DEFAULT_ADDRESS", "Sir")
@@ -1435,22 +1439,21 @@ def test_with_sir_he_never_says_their_name_in_any_form(api, monkeypatch):
         s.add(JarvisMemory(user_id=uid, kind="preference", text="Gaurav likes short answers."))
         s.commit()
     SCRIPT.replies = ["Good evening, Gaurav Sir. Ready?", "Thanks, Gaurav.", "Gaurav, look at line four.",
-                      "That works, Gaurav Sh.", "Nice one, gaurav sir."]
-    SCRIPT.transcripts = ["Hi.", "Done.", "Where?", "Like this?", "Okay."]
+                      "That works, Gaurav Sh.", "Nice one, gaurav sir.", "Your name is Gaurav Sh."]
+    SCRIPT.transcripts = ["Hi.", "Done.", "Where?", "Like this?", "Okay.", "What is my name?"]
     said = []
     with api.websocket_connect("/api/jarvis/live/ws") as ws:
         hello(ws, ticket(api, h))
         read(ws, is_state("listening"))
-        for _ in range(5):
+        for _ in range(6):
             speak(ws, 8)
             got = read(ws, lambda e: e["type"] == "turn_end")
             said.append(" ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"))
-    assert said == ["Good evening, Sir. Ready?", "Thanks.", "Look at line four, Sir.", "That works.", "Nice one, Sir."]
-    spoken = " ".join(v for voice in SCRIPT.voices for v in voice.said)
-    assert "gaurav" not in spoken.lower()
+    assert said == ["Good evening, Sir. Ready?", "Thanks.", "Look at line four.", "That works, Sir.", "Nice one.",
+                    "Your name is Gaurav Sh, Sir."]  # the name as a fact, asked for; never to address them
     brain = SCRIPT.brains[-1]
-    assert "Gaurav" not in brain.instructions  # neither the old name line nor the memory carries it
-    assert "only \"Sir\"" in brain.instructions
+    assert "Their name is Gaurav Sh" in brain.instructions and "only \"Sir\"" in brain.instructions
+    assert "address them as Gaurav" not in brain.instructions  # the old context's own name line is left out
     assert jcontext.name_forms("Will Smith") == ["Will Smith"]  # a first name that is an everyday word is left alone
 
 
