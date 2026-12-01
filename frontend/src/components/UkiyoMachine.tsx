@@ -162,7 +162,7 @@ function Casting({ at }: { at: Pt }) {
 function Container({ phase, loaded, pieces, bump }: { phase: "wait" | "load" | "close" | "start" | "run"; loaded: number; pieces: Piece[]; bump: number }) {
   const open = phase === "wait" || phase === "load";
   const strips = 26;
-  const plate = phase === "run" ? "● RUNNING" : phase === "start" ? "◐ STARTING" : phase === "close" ? "◼ SEALING" : phase === "load" ? `▲ LOADING ${loaded}/${pieces.length}` : "▶ TAP TO START";
+  const plate = phase === "run" ? "● RUNNING" : phase === "start" ? "◐ STARTING" : phase === "close" ? "◼ SEALING" : phase === "load" ? "▲ LOADING" : "▶ TAP TO START"; // no "1/7" counter (owner, 1 December)
   const doorLeaf = (a: Pt, b: Pt, c: Pt, d: Pt, ribs: number) => (
     <>
       <polygon className="ua-c-leaf" points={pts(a, b, c, d)} />
@@ -341,7 +341,7 @@ export default function UkiyoMachine({ signedIn }: { signedIn: boolean }) {
   }, [step, phase]);
 
   const clock = phase === "wait" ? null : (
-    <><b>{phase === "run" ? 58 : secs} s</b> · {phase === "load" ? `${loadedNow}/${n} loaded` : phase === "close" ? "sealing" : phase === "start" ? "starting" : "running"}</>
+    <><b>{phase === "run" ? 58 : secs} s</b> · {phase === "load" ? "loading" : phase === "close" ? "sealing" : phase === "start" ? "starting" : "running"}</>
   );
   return (
     <div className="ua" ref={rootRef}>
