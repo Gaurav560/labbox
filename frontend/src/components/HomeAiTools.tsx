@@ -52,7 +52,7 @@ function CompletionDemo() {
 function KeyCard() {
   return (
     <div className="ht-key" role="img" aria-label="Your LabBox API key, with a daily and a weekly allowance">
-      <div className="ht-key-top"><b>Your API key</b><span>open-source models</span></div>
+      <div className="ht-key-top"><b>Token Factory</b><span>your API key · open-source models</span></div>
       <code className="ht-key-value">lbx_live_••••••••••••••••7f3a</code>
       <div className="ht-meter"><span>Today</span><i><em style={{ width: "38%" }} /></i><small>daily limit</small></div>
       <div className="ht-meter"><span>This week</span><i><em style={{ width: "22%" }} /></i><small>weekly limit</small></div>
@@ -68,7 +68,7 @@ export default function HomeAiTools() {
     <section id="ai-tools" className="uh-section uh-aitools" aria-labelledby="aitools-title">
       <header className="uh-head">
         <p className="u-kicker">Built-in AI</p>
-        <h2 id="aitools-title">AI in your editor. <em>Your own API key.</em></h2>
+        <h2 id="aitools-title">AI in your editor. <em>Your own token factory.</em></h2>
       </header>
       <div className="ht-grid">
         <article className="ht-card">
@@ -77,7 +77,7 @@ export default function HomeAiTools() {
           <CompletionDemo />
         </article>
         <article className="ht-card">
-          <h3>Your own API key, with a daily and weekly allowance</h3>
+          <h3>Token Factory: your own API key, with a daily and weekly allowance</h3>
           <p>LabBox runs open-source models on its own servers, a token factory. Every learner gets a personal API key for them, with a daily and a weekly limit, to use in the labs and in your own projects.</p>
           <KeyCard />
         </article>

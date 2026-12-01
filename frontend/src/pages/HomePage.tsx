@@ -101,6 +101,11 @@ export default function HomePage() {
           </section>
         )}
 
+        {/* The lab machine, right after the hero (owner, 1 December) */}
+        <section id="machine" className="uh-section uh-machine" aria-labelledby="machine-title">
+          <UkiyoMachine signedIn={!!user} />
+        </section>
+
         {/* AI labs first, with the Forward Deployed Engineer course in the spotlight (owner, 27 November) */}
         <div className="uh-ai">
           <HomeAiLabs
@@ -120,10 +125,6 @@ export default function HomePage() {
 
         {/* AI code completion and personal API keys (owner, 1 December) */}
         <HomeAiTools />
-
-        <section id="machine" className="uh-section uh-machine" aria-labelledby="machine-title">
-          <UkiyoMachine signedIn={!!user} />
-        </section>
 
         {live.length > 0 && (
           <section id="labs" className="uh-section uh-labs" aria-labelledby="labs-title">
