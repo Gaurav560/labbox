@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { START_EVENT } from "./JarvisLive";
 import JarvisVisual from "./JarvisVisual";
 
 /*
@@ -40,8 +40,11 @@ export default function HomeJarvis({ signedIn }: { signedIn: boolean }) {
         <p className="uh-section-lead">Jarvis sits beside every lab. Ask him anything out loud, the way you would ask a senior engineer next to you.</p>
         <ul className="hj-list">{LINES.map((l) => <li key={l}>{l}</li>)}</ul>
         <div className="hj-cta">
-          <Link className="h-btn h-btn-primary" to={signedIn ? "/labs" : "/login?signup=1"}>{signedIn ? "Talk to Jarvis in a lab →" : "Get started →"}</Link>
-          <span className="hj-note">With Pro: up to 20 minutes of voice a day.</span>
+          {/* Visitors talk to him right here for two minutes, no sign-up (owner, 1 December) */}
+          <button type="button" className="h-btn h-btn-primary hj-talk" onClick={() => window.dispatchEvent(new CustomEvent(START_EVENT))}>
+            <span className="hj-mic" aria-hidden="true" />Talk to Jarvis now
+          </button>
+          <span className="hj-note">{signedIn ? "Up to 20 minutes of voice a day with Pro." : "2 minutes, no sign-up. Allow the microphone when asked."}</span>
         </div>
       </div>
       <div className="hj-panel" aria-label="A sample conversation with Jarvis" role="img">

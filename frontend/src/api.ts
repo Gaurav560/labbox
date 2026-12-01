@@ -394,6 +394,9 @@ export interface JarvisLiveTurn { role: string; text: string; interrupted: boole
 export const jarvisLiveApi = {
   status: () => request<JarvisLiveStatus>("GET", "/api/jarvis/live/status"),
   ticket: () => request<{ ticket: string; path: string; expires_in: number }>("POST", "/api/jarvis/live/ticket"),
+  // A visitor with no account, on the home page (owner, 1 December): two minutes a day.
+  guest: () => request<{ available: boolean; reason: string; voice_limit_seconds: number }>("GET", "/api/jarvis/live/guest"),
+  guestTicket: () => request<{ ticket: string; path: string; expires_in: number }>("POST", "/api/jarvis/live/guest-ticket"),
   usage: () => request<JarvisLiveUsage>("GET", "/api/jarvis/live/usage"),
   setPreferences: (p: Partial<JarvisLivePrefs> & { clear_address?: boolean }) => request<JarvisLivePrefs>("PUT", "/api/jarvis/live/preferences", p),
   memory: () => request<JarvisLiveMemory[]>("GET", "/api/jarvis/live/memory"),

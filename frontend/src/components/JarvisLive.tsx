@@ -65,11 +65,16 @@ export default function JarvisLive() {
   const { pathname } = useLocation();
   // Phones too (owner, 30 November: "keep it on; I will check myself on iPhone and Mac"): he talks, reads the lesson and
   // opens places; there is no lab machine on a phone, so nothing of the editor or terminal to look at.
-  if (!user || HIDDEN.includes(pathname)) return null;
+  // A visitor with no account gets him on the home page only, for two minutes (owner, 1 December).
+  if (!user) return pathname === "/" ? <Live guest /> : null;
+  if (HIDDEN.includes(pathname)) return null;
   return <Live />;
 }
 
-function Live() {
+/** The home page's "Talk to Jarvis" button opens the panel and starts the talk. */
+export const START_EVENT = "labbox:jarvis-start";
+
+function Live({ guest = false }: { guest?: boolean }) {
   const { pathname: here } = useLocation();
   const [base, setBase] = useState<JarvisStatus | null>(null);
   const [st, setSt] = useState<JarvisLiveStatus | null>(null);
@@ -167,6 +172,17 @@ function Live() {
   const flashHint = (text: string) => { setHint(text); window.setTimeout(() => setHint(""), 3500); };
 
   const load = useCallback(() => {
+    if (guest) { // a visitor: no account settings; he waits to be asked, sees nothing, remembers nothing
+      jarvisLiveApi.guest().then((g) => {
+        setBase({ enabled: true, plan: "free", kind: "trial", reason: g.reason, seconds_left: g.voice_limit_seconds, trial_used: false, mode: "tap",
+          note_seen: true, memories: 0, voice_fx: "", engine: "fish" });
+        const u = { voice_seconds: 0, voice_limit_seconds: g.voice_limit_seconds, initiations: 0, initiation_limit: 0, resets_at: "" };
+        setSt({ availability: { available: g.available, reason: g.reason, voice: true }, usage: u,
+          preferences: { address: null, timezone: null, proactive: false, memory: false, screen: false, chattiness: "quiet" } });
+        setUsage(u);
+      }).catch(() => setSt(null));
+      return;
+    }
     jarvisApi.status().then(setBase).catch(() => setBase(null));
     jarvisLiveApi.status().then((s) => { setSt(s); setUsage(s.usage); }).catch(() => setSt(null));
   }, []);
@@ -447,7 +463,7 @@ function Live() {
     setPhase("connecting");
     let ticket: { ticket: string; path: string };
     try {
-      ticket = await jarvisLiveApi.ticket();
+      ticket = await (guest ? jarvisLiveApi.guestTicket() : jarvisLiveApi.ticket());
     } catch (err) {
       // The server is away (a restart, a network blip: no answer or a 5xx): he leads, so he tries again a little later
       // (owner's test, 29 November: after a restart he came back only four minutes later). A real refusal stops.
@@ -572,6 +588,11 @@ function Live() {
   useEffect(() => () => { disconnect(true); audio.current?.close(); audio.current = null; }, [disconnect]);
 
   /* They open him: he starts the conversation (a new one, or, if connected, the server's opener after a quiet while). */
+  useEffect(() => {
+    const go = () => { startRef.current(); };
+    window.addEventListener(START_EVENT, go);
+    return () => window.removeEventListener(START_EVENT, go);
+  }, []);
   const start = async () => {
     userEnded.current = false;
     setOpen(true);
@@ -579,7 +600,9 @@ function Live() {
     await ensureMic();
     if (!ws.current) connect(false, true);
     else send({ type: "open" });
-  };
+  };  const startRef = useRef(start);
+  startRef.current = start;
+
 
   const turnVolume = (v: number) => {
     setVolume(v);
@@ -628,8 +651,8 @@ function Live() {
             <span className={`jl-mic ${micOn ? "is-on" : ""}`} title={micOn ? "Your microphone is on" : "Your microphone is off"}>
               {micOn ? "Mic on" : "Mic off"}
             </span>
-            <button type="button" className="jl-icon" aria-label="Jarvis settings" title="Settings" aria-pressed={view !== "main"}
-              onClick={() => setView((v) => (v === "main" ? "settings" : "main"))}>⚙</button>
+            {!guest && <button type="button" className="jl-icon" aria-label="Jarvis settings" title="Settings" aria-pressed={view !== "main"}
+              onClick={() => setView((v) => (v === "main" ? "settings" : "main"))}>⚙</button>}
             <button type="button" className="jl-icon jl-min" aria-label="Minimise: he keeps listening and talking" title="Minimise (he keeps talking)"
               onClick={() => setOpen(false)}>&#8722;</button>
             <button type="button" className="jl-icon" aria-label="End the conversation and close" title="End and close"
