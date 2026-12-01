@@ -90,14 +90,12 @@ export default function HeroPanels({ fill = "pictures" }: { fill?: HeroFill }) {
     const t = window.setTimeout(() => setOn((n) => (n + 1) % C.length), wait);
     return () => window.clearTimeout(t);
   }, [on, paused, still]);
-  const live = C.filter((c) => c.live).length;
   const cur = C[on];
   return (
     <div className={`uh-screen-frame ${TONE ? "has-topic" : ""} ${fill === "pictures" ? "" : `fill-${fill}`} ${isBoard(fill) ? "is-board" : ""} ${isThemed(fill) ? "is-themed" : ""}`} role="region" aria-roledescription="carousel" aria-label="LabBox AI labs"
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
       <div className="uh-screen-bar">
         <span>AI labs</span>
-        <span className="uh-screen-count">{live} live · {C.length - live} coming soon</span>
       </div>
       <div className="uh-posters">
         {C.map((c, k) => <Panel key={c.id} c={c} k={k} open={k === on} onOpen={() => setOn(k)} fill={fill} />)}
