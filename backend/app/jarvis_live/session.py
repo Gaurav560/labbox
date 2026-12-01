@@ -30,7 +30,7 @@ only fill in the transcript; a caption that repeats his own last words (an echo)
 """
 import asyncio
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import logging
 import re
 import secrets
@@ -175,6 +175,19 @@ the labs. Never claim they have progress, labs or history."""
 OPENER_TASK = """They have just opened you to talk. You speak first, like a person who is glad to see them: greet them
 (as stated above) and ask how they are or how their day is going, in your own words, varied every time. One or two short
 sentences, ending with that one question. Not about lessons yet: that comes after they answer."""
+# The first meeting (owner, 1 December: "design an intro for Jarvis for new learners: how to greet, what time of day it
+# is, a question based on that ... like a cool Jarvis would talk"). For a visitor and for a learner he has never spoken
+# with. No sample sentences here: the model copies them (the "Certainly, Sir" lesson of 28 November).
+INTRO_TASK = """This is the first time you meet this person. You speak first, three short sentences at most:
+1. Greet them for their time of day (the greeting period above), and say in a few words who you are: Jarvis, their
+   personal AI agent on LabBox. Plain and confident, a little dry, never gushing.
+2. Then the question a thoughtful person would ask at that hour. Morning: what the day has in store for them, or what
+   they are setting out to do. Afternoon: how the day is treating them so far. Evening: how their day went. Late night:
+   note lightly that it is late and ask what keeps them up, or whether this is the quiet hour they like to work in.
+   Never assume they are tired or have just woken up.
+3. Only if it fits in one breath: one concrete thing you do (talk out loud, follow the lesson with them, point at a line
+   on their screen, open the lab for them). Never a list of features.
+End with that one question and stop. Never "How can I help you"."""
 OPENER_GAP = 90.0  # seconds: opening the panel again soon after does not make him start over
 
 LIMIT_TASK = """Their daily voice time with you is used up. In one short, gracious sentence, tell them so and that you
@@ -544,8 +557,10 @@ class LiveSession:
             ctx = self._context(db)
             sees = usage.preference(db, self.user_id).screen
         point = f"\n\n{pointing.INSTRUCTIONS}" if sees else ""  # the laser needs their page: only with "see my screen"
-        if self.guest:
-            return f"{PERSONA}\n\n{GUEST_NOTE}\n\n{task}"
+        if self.guest:  # a visitor: no profile, but their time of day (IST, the site's zone) so he can greet and answer it
+            local = utcnow().replace(tzinfo=timezone.utc).astimezone(context.learner_zone(None))
+            clock = f"Their time now: {local:%A %d %B %Y, %H:%M} (greeting period: {context.greeting_period(local)})."
+            return f"{PERSONA}\n\n{GUEST_NOTE}\n{clock}\n\n{task}"
         return f"{PERSONA}\n\nWhat you know about this learner right now:\n{ctx.text}\n\n{task}{point}"
 
     def _record(self, role: str, text: str, *, turn_id: str, audio_seconds: float = 0.0, cost: float = 0.0,
@@ -1163,8 +1178,17 @@ class LiveSession:
         with Session(engine) as db:
             if usage.today(db, self._user(db)).voice_left <= 0:
                 return False
-        await self._ask(self._instructions(OPENER_TASK))
+        await self._ask(self._instructions(INTRO_TASK if self._first_meeting() else OPENER_TASK))
         return True
+
+    def _first_meeting(self) -> bool:
+        """A visitor, or a learner he has never said a word to before this conversation."""
+        if self.guest:
+            return True
+        with Session(engine) as db:
+            said = db.exec(select(JarvisTurn.id).where(JarvisTurn.user_id == self.user_id, JarvisTurn.role == "jarvis",
+                                                      JarvisTurn.session_id != (self.session_id or 0)).limit(1)).first()
+        return said is None
 
     # ------------------------------------------------ speaking (Fish Audio)
 
