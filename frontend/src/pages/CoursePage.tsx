@@ -46,8 +46,8 @@ export default function CoursePage() {
   const lines = useMemo(() => {
     if (!lab) return [];
     const at = next?.kind === "continue" && next.lab_id === lab.id ? lab.chapters.findIndex((c) => c.id === next.chapter_id) : -1;
-    return labLines(lab, at >= 0 ? at : undefined);
-  }, [lab, next]);
+    return labLines(lab, at >= 0 ? at : undefined, visitor);
+  }, [lab, next, visitor]);
 
   const here_ = `/courses/${labId}`;
   if (visitor && closed) return <Navigate to={`/login?next=${encodeURIComponent(here_)}`} replace />;
