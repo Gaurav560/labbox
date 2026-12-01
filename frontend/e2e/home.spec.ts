@@ -38,7 +38,7 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   await expect(machine.getByRole("tab")).toHaveText(["LangChain", "Spring AI", "RAG", "Spring Boot", "Python", "Postgres", "Linux", "FastAPI", "Redis"]);
   await expect(machine.locator(".ua-log li").nth(2)).toContainText("LangChain 1.5");
   await expect(machine.locator(".ua-stamp")).toHaveAttribute("aria-label", "Ready");
-  await expect(machine.locator(".ua-ready").getByRole("link", { name: "Start →" })).toHaveAttribute("href", "/login?next=%2Fcourses%2Flangchain");
+  await expect(machine.locator(".ua-ready")).toHaveCount(0); // the Start row is off (owner, 1 December)
   await machine.getByRole("tab", { name: "Redis" }).click();
   await expect(machine.locator(".ua-c-plate")).toContainText("TAP TO START"); // a lab change waits for Run or a tap
   await expect(machine.getByText("Try it: tap Run")).toBeVisible();

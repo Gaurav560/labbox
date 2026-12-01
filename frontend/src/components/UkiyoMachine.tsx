@@ -4,7 +4,6 @@
  * one container, piece by piece with a line in the log each, then a green tick and Start, which opens that course.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { Link } from "react-router-dom";
 
 /* Every piece shows a logo (owner, 27 November): the tools' own (Simple Icons, CC0, for Hugging Face and GNU Bash), a
    torii gate for the model gateway, the LabBox mark for its tutor. */
@@ -268,7 +267,7 @@ function Container({ phase, loaded, pieces, bump }: { phase: "wait" | "load" | "
 /** How long each piece takes to come in (the CSS flight and slide follow the same pace). */
 const PIECE_MS = 1600;
 
-export default function UkiyoMachine({ signedIn }: { signedIn: boolean }) {
+export default function UkiyoMachine(_: { signedIn: boolean }) {
   const [lab, setLab] = useState(LABS[0]); // LangChain: AI first
   // It plays when the visitor asks (owner, 25 November: "better if the user clicks and sees the animation"):
   // run 0 is the waiting box with the Spin up button; each click starts a new run.
@@ -347,7 +346,7 @@ export default function UkiyoMachine({ signedIn }: { signedIn: boolean }) {
     <div className="ua" ref={rootRef}>
       <div className="ua-text">
         <h2 id="machine-title">One click. <em>Your lab is ready.</em></h2>{/* short, one or two lines (owner, 27 November) */}
-        <p>Nothing to install. You go straight to the challenge.</p>{/* owner, 27 November: "keep it just" this */}
+        <p>Nothing to install. You go straight to the lab.</p>{/* owner, 27 November: "keep it just" this; 1 December: "the lab, not challenges" */}
         <Picker lab={lab} onPick={(l) => { setLab(l); setRun(0); }} />
         {/* the call to action sits with the words, so the box shows only the machine (owner, 25 November) */}
         {/* the command that starts the machine (owner picked the terminal design); it types itself, and a green Run key
@@ -419,10 +418,7 @@ export default function UkiyoMachine({ signedIn }: { signedIn: boolean }) {
         <span className="ua-stamp" role="img" aria-label="Ready">
           <svg viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="29" /><path d="M19 33.5l9 9 17-19" /></svg>
         </span>
-        <div className="ua-ready">
-          <span><b>Ready</b> · first challenge: {lab.challenge}</span>
-          <Link className="h-btn h-btn-primary" to={signedIn ? `/courses/${lab.id}` : `/login?next=${encodeURIComponent(`/courses/${lab.id}`)}`}>Start →</Link>
-        </div>
+        {/* The "Ready · first challenge · Start" row is off (owner, 1 December: "remove this from here") */}
       </div>
     </div>
   );

@@ -2364,3 +2364,9 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 }
 .ai2-grid > * { min-width: 0; } /* the editor's long code lines must not widen the column (iPhone SE) */
 @media (max-width: 900px) { .ai2-grid { grid-template-columns: minmax(0, 1fr); } }
+/* Token Factory card printed with Hiroshige's View toward Kasumigaseki in Edo (owner, 1 December: "use this image in
+   Token Factory"), under a dark wash so the key stays readable */
+.ai2-card { background:
+    linear-gradient(180deg, #0d0b09b8 0%, #0d0b0966 38%, #0d0b09d9 78%, #0d0b09f2 100%),
+    url("/home/fde-spotlight.webp") center 40% / cover no-repeat, #1c1916; }
+.ai2-card .ai2-mark, .ai2-key { text-shadow: 0 2px 10px #000c; }
