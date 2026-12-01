@@ -14,7 +14,7 @@ import {
   ApiError, jarvisApi, jarvisLiveApi, type JarvisLiveMemory, type JarvisLiveStatus, type JarvisLiveTurn, type JarvisLiveUsage, type JarvisStatus,
 } from "../api";
 import { useAuth } from "../auth";
-import { START_EVENT } from "./jarvisEvents";
+import { END_EVENT, MUTE_EVENT, publishMirror, START_EVENT } from "./jarvisEvents";
 import JarvisVisual from "./JarvisVisual";
 import { autoTargets, NOTE_EVENT, OPEN_EVENT, setPendingOpen, snapshot, type JarvisNote, type OpenTarget, type PointTarget } from "./jarvisScreen";
 import { pointAt } from "./jarvisLaser";
@@ -354,7 +354,7 @@ function Live({ guest = false }: { guest?: boolean }) {
           }
         }
         setLines((ls) => ls.map((l) => (l.who === "jarvis" && l.turn === n ? { ...l, text: l.text ? `${l.text} ${piece}` : piece } : l)));
-        if (!openRef.current) { // the panel is closed: what he says shows beside the orb
+        if (!openRef.current && !inline.current) { // the panel is closed: what he says shows beside the orb (not when the home page's panel shows him)
           window.clearTimeout(bubbleTimer.current);
           setBubble((b) => (b && before ? `${b} ${piece}` : piece));
         }
@@ -596,14 +596,19 @@ function Live({ guest = false }: { guest?: boolean }) {
   useEffect(() => () => { disconnect(true); audio.current?.close(); audio.current = null; }, [disconnect]);
 
   /* They open him: he starts the conversation (a new one, or, if connected, the server's opener after a quiet while). */
+  const inline = useRef(false); // the talk runs in the home page's own Jarvis panel; the corner card stays closed
   useEffect(() => {
-    const go = () => { startRef.current(); };
+    const go = (e: Event) => { inline.current = !!(e as CustomEvent<{ inline?: boolean }>).detail?.inline; startRef.current(); };
+    const end = () => { userEnded.current = true; disconnectRef.current(); };
+    const mute = () => toggleMuteRef.current();
     window.addEventListener(START_EVENT, go);
-    return () => window.removeEventListener(START_EVENT, go);
+    window.addEventListener(END_EVENT, end);
+    window.addEventListener(MUTE_EVENT, mute);
+    return () => { window.removeEventListener(START_EVENT, go); window.removeEventListener(END_EVENT, end); window.removeEventListener(MUTE_EVENT, mute); };
   }, []);
   const start = async () => {
     userEnded.current = false;
-    setOpen(true);
+    if (!inline.current) setOpen(true);
     setView("main");
     await ensureMic();
     if (!ws.current) connect(false, true);
@@ -625,9 +630,30 @@ function Live({ guest = false }: { guest?: boolean }) {
   };
 
   const interrupt = () => { cutOff(); send({ type: "interrupt" }); };
+  const toggleMuteRef = useRef(toggleMute);
+  toggleMuteRef.current = toggleMute;
+  const disconnectRef = useRef(disconnect);
+  disconnectRef.current = disconnect;
 
   const setPrefs = (p: Parameters<typeof jarvisLiveApi.setPreferences>[0]) =>
     jarvisLiveApi.setPreferences(p).then((prefs) => setSt((s) => (s ? { ...s, preferences: prefs } : s))).catch(() => {});
+
+  // The home page's Jarvis panel shows this talk when it was started there (inline): state, lines, orb, time.
+  useEffect(() => {
+    if (!inline.current) return;
+    const lastJ = [...lines].reverse().find((l) => l.who === "jarvis");
+    const speaking = playing || (phase === "live" && server === "speaking" && !!lastJ?.text);
+    const s2 = problem === "limit" ? "limit" : problem === "permission" ? "permission" : problem === "error" ? "error"
+      : phase === "connecting" ? "connecting" : phase === "lost" ? "disconnected" : phase !== "live" ? "idle"
+      : muted ? "muted" : speaking ? "speaking" : server === "processing" ? "processing" : "listening";
+    const lim = usage ? Math.min(usage.voice_seconds, usage.voice_limit_seconds) : 0;
+    publishMirror({
+      active: phase !== "idle" || guestDone || problem === "limit" || problem === "permission",
+      state: s2, label: LABEL[s2 as LState] ?? "", lines: lines.filter((l) => l.text).map(({ id, who, text }) => ({ id, who, text })).slice(-4),
+      audio: audioObj, used: usage ? `${mmss(lim)} of ${mmss(usage.voice_limit_seconds)}` : "", muted, guestDone,
+      note: problem === "permission" ? "Allow the microphone for this site, then try again." : note,
+    });
+  }, [lines, playing, phase, server, problem, muted, usage, audioObj, guestDone, note]);
 
   if (!enabled || !st) return null;
   const live = phase === "live";
