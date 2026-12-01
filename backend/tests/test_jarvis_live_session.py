@@ -1635,3 +1635,41 @@ def test_a_reply_is_held_to_its_length_and_an_explanation_gets_more(api, openai_
     with Session(engine) as s:
         rows = s.exec(select(JarvisTurn.text).where(JarvisTurn.user_id == uid, JarvisTurn.role == "jarvis").order_by(JarvisTurn.id)).all()
     assert rows[0] == said[0]  # what is remembered is what was said
+
+
+def test_a_visitor_with_no_account_talks_for_two_minutes_with_no_tools_or_memory(api, monkeypatch):
+    """Owner, 1 December: "enable Jarvis on the homepage, 2 min talk any user can do, without login"."""
+    monkeypatch.setattr(get_settings(), "OPENAI_API_KEY", "sk-test")
+    st = api.get("/api/jarvis/live/guest").json()
+    assert st["available"] is True and st["voice_limit_seconds"] == 120
+    t = api.post("/api/jarvis/live/guest-ticket")
+    assert t.status_code == 200
+    SCRIPT.transcripts = ["What is LabBox?"]
+    SCRIPT.replies = ["Hands-on AI labs, each on a real machine in your browser."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, t.json()["ticket"])
+        ready = read(ws, lambda e: e["type"] == "ready")
+        assert ready[-1]["usage"]["voice_limit_seconds"] == 120
+        read(ws, is_state("listening"))
+        speak(ws, 8)
+        read(ws, lambda e: e["type"] == "turn_end")
+    brain = SCRIPT.brains[-1]
+    assert brain.tools == [] and "visitor on LabBox's home page" in brain.instructions
+    with Session(engine) as s:
+        guest = s.exec(select(User).where(User.username.startswith("guest-"))).all()
+        assert len(guest) == 1 and not guest[0].is_admin
+        assert s.exec(select(JarvisMemory).where(JarvisMemory.user_id == guest[0].id)).all() == []
+    # the same address again: the same visitor, not a new one
+    assert api.post("/api/jarvis/live/guest-ticket").status_code == 200
+    with Session(engine) as s:
+        assert len(s.exec(select(User).where(User.username.startswith("guest-"))).all()) == 1
+
+
+def test_visitors_are_capped_per_day_site_wide(api, monkeypatch):
+    monkeypatch.setattr(get_settings(), "OPENAI_API_KEY", "sk-test")
+    monkeypatch.setattr(get_settings(), "JARVIS_GUESTS_PER_DAY", 0)
+    from app.routers import jarvis_live_routes
+    monkeypatch.setattr(jarvis_live_routes, "client_ip", lambda request: f"203.0.113.{random.randint(1, 250)}")  # a new address
+    r = api.post("/api/jarvis/live/guest-ticket")
+    assert r.status_code == 403 and "many visitors" in r.json()["detail"]
+    assert api.get("/api/jarvis/live/guest").json()["available"] is False
