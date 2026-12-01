@@ -78,7 +78,7 @@ export const FAQS: { q: string; a: ReactNode }[] = [
   },
   {
     q: "Is it free?",
-    a: <p>Yes, while we are in early access every lab is free. If that changes, we will say so clearly before you are asked to pay for anything.</p>,
+    a: <p>No. {SITE.product} is a paid product. Prices are on the way; nothing is charged without telling you first.</p>,
   },
   {
     q: "What do I need to know before I start?",
@@ -127,8 +127,9 @@ export function FaqPage() {
 }
 
 /*
- * Pricing (owner, 27 November: "plans, no prices yet"; UI only). Free is what every account has today; Pro and Teams
- * are planned, so they carry no price and no buy button. Every line on Free must stay true of the app as it is.
+ * Pricing (owner, 27 November: "plans, no prices yet"; UI only; 1 December: "remove free, I am not giving it for free").
+ * Then (owner: "there ain't a starter, it's Pro and Teams, that's it"): two plans, Pro for every learner and Teams for
+ * colleges and companies. No prices yet and no buy button.
  */
 type Plan = { id: string; name: string; price: string; note: string; lines: string[]; cta: ReactNode; soon?: boolean; off?: boolean };
 
@@ -136,27 +137,17 @@ export function PricingPage() {
   const { user } = useAuth();
   const plans: Plan[] = [
     {
-      id: "free", name: "Free", price: "₹0", note: "Every account, today",
+      id: "pro", name: "Pro", price: "Price soon", note: "For every learner",
       lines: [
         "Every lab's lessons, tasks and instant checks",
         "A Linux lab machine in your browser, with an editor and a terminal",
         "Real models through the LabBox gateway, with a daily allowance",
-        "Up to 3 labs open at a time; finish one to free a slot",
+        "An AI code assistant beside your code: it explains, reviews and helps when you are stuck",
+        "Jarvis, your personal AI agent, 24/7: he knows your labs, your code and where you are stuck; talk with him out loud, up to 20 minutes a day",
         "A certificate with its own link for every lab you finish",
-        "Meet Jarvis: one free 3-minute voice conversation",
-      ],
-      cta: user ? <Link className="btn btn-primary" to="/labs">Your labs →</Link> : <Link className="btn btn-primary" to="/login?signup=1">Start free →</Link>,
-    },
-    {
-      id: "pro", name: "Pro", price: "Coming soon", note: "For learners who want more", soon: true,
-      lines: [
-        "Everything in Free",
-        "Jarvis, your personal voice guide: he knows your labs, your code and where you are stuck, and you talk with him out loud, every day",
-        "Every lab open at once, no 3-lab limit",
-        "A larger daily allowance for the tutor and the model gateway",
         "Every Premium Read",
       ],
-      cta: <a className="btn" href={`mailto:${SITE.contactEmail}?subject=${encodeURIComponent("LabBox Pro waitlist")}`}>Join the waitlist →</a>,
+      cta: user ? <Link className="btn btn-primary" to="/labs">Your labs →</Link> : <Link className="btn btn-primary" to="/login?signup=1">Get started →</Link>,
     },
     {
       id: "teams", name: "Teams", price: "Coming soon", note: "For colleges and companies", soon: true, off: true, // greyed out (owner, 27 November)
@@ -170,7 +161,7 @@ export function PricingPage() {
     },
   ];
   return (
-    <InfoLayout wide title="Pricing" intro={<p>{SITE.product} is free while Pro and Teams are being built. Prices are not set yet; nothing here asks for payment.</p>}>
+    <InfoLayout wide title="Pricing" intro={<p>{SITE.product} is a paid product. Prices are being finalised and will be on this page before anything is charged.</p>}>
       <div className="pricing">
         {plans.map((p) => (
           <section key={p.id} className={`plan ${p.soon ? "is-soon" : "is-now"} ${p.off ? "is-off" : ""}`} aria-labelledby={`plan-${p.id}`}>
@@ -211,10 +202,10 @@ export function ComingSoonPage() {
 }
 
 const PRICING_FAQS: { q: string; a: ReactNode }[] = [
-  { q: "Is LabBox free right now?", a: <p>Yes. Every account is on Free, with every lab, a lab machine in the browser, real models within a daily allowance, and certificates.</p> },
+  { q: "Is LabBox free?", a: <p>No. {SITE.product} is a paid product: real machines and real models cost money to run. Prices will be on this page before anything is charged, and nothing is charged without telling you first.</p> },
   { q: "What happens to my progress when Pro launches?", a: <p>Nothing changes. Your labs, tasks, streak and certificates stay with your account on any plan.</p> },
   { q: "How much will Pro cost?", a: <p>The price is not set yet. When it is, it will be on this page before anything is charged.</p> },
-  { q: "Can my college or company use LabBox?", a: <p>Yes, on Free today. For a class or a team with progress reports and one bill, write to {mail}.</p> },
+  { q: "Can my college or company use LabBox?", a: <p>Yes. For a class or a team with progress reports and one bill, write to {mail}.</p> },
 ];
 
 export function PrivacyPage() {

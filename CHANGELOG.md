@@ -1,5 +1,18 @@
 # Changelog
 
+## 1 December: nothing free; Pro and Teams; the hero ready for everyone
+
+- Nothing is called free any more (owner: "remove free, I am not giving it for free, too costly"): "Start free" is
+  "Get started" (home, library) or "Start the course" (course pages); the FAQ answers "No, LabBox is a paid product";
+  open lab slots say "open"; Jarvis's trial says "trial".
+- Pricing is Pro and Teams only (owner: "it's Pro and Teams, that's it"). Pro, "price soon", for every learner: lessons,
+  tasks and checks, a lab machine, real models, an AI code assistant, Jarvis as a personal AI agent 24/7 (up to 20
+  minutes of voice a day), certificates, Premium Reads. Teams stays coming soon.
+- The poster screen is the hero for everyone (was 70/30 with the editorial cards; ?hero=cards still shows those). The
+  title slip says "Forward Deployed Engineer", stays vertical on laptops and desktops, flat on phones.
+- Course pages show the same print as their hero poster, with its credit.
+- "Explore more AI labs" is off the home page (owner: "remove this part").
+
 ## 1 December: the hero's posters without pictures, three animated styles to compare (Ukiyo, not live)
 
 - Owner: "insert something cool instead of images". The poster screen (the 30% hero) can fill its posters with

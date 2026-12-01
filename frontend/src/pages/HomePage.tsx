@@ -40,7 +40,7 @@ export default function HomePage() {
   const cta = user ? (
     <Link className="h-btn h-btn-primary" to="/labs">Continue learning →</Link>
   ) : (
-    <Link className="h-btn h-btn-primary" to="/login?signup=1">Start free →</Link>
+    <Link className="h-btn h-btn-primary" to="/login?signup=1">Get started →</Link>
   );
   const allLabs = user ? "/labs" : "/login?signup=1";
 

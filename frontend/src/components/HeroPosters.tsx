@@ -8,7 +8,7 @@ import { SITE } from "../site";
  * extremely attractive ... willing to buy ... try all, show more samples, entirely new stuff, without images too").
  * Same shape as HeroPanels (tall posters, one open); every style carries the same selling points:
  * - real numbers (chapters, tasks, from each lab.yaml) and what you build;
- * - the technologies as small logos; a clear action ("Start free", or "Notify me" for labs not built yet);
+ * - the technologies as small logos; a clear action ("Get started", or "Notify me" for labs not built yet);
  * - a red seal for new or Java labs; one sourced "why now" line where the research has one;
  * - a progress line for the next turn, a slow zoom on pictures, posters that lift and brighten on hover;
  * - a straight "Coming soon" ribbon on labs not built yet.
@@ -142,7 +142,7 @@ function Poster({ c, open, look, onOpen }: { c: HeroCourse; open: boolean; look:
           <Logos ids={d.logos} />
         </span>
         {c.live
-          ? <span className="hp-cta">Start free →</span>
+          ? <span className="hp-cta">Get started →</span>
           : <a className="hp-cta is-notify" href={notify} onClick={(e) => e.stopPropagation()}>Notify me →</a>}
       </span>
     </div>

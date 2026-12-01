@@ -92,7 +92,7 @@ export default function CoursePage() {
               <>
                 <div className="course-actions">
                   <Link className="course-go" to={`/login?signup=1&next=${encodeURIComponent(here_)}`}>
-                    <span aria-hidden="true" className="course-play">▶</span>Start free →
+                    <span aria-hidden="true" className="course-play">▶</span>Start the course →
                   </Link>
                 </div>
                 <p className="course-where">Sign up with Google or GitHub, and a lab machine opens in your browser in about a minute.</p>
@@ -154,7 +154,7 @@ export default function CoursePage() {
         <section className="course-syllabus" aria-label="Chapters">
           <h2>Skill map</h2>
           <p className="muted">{visitor
-            ? "What this course covers, chapter by chapter. Sign up free to open its lessons."
+            ? "What this course covers, chapter by chapter. Sign up to open its lessons."
             : lab.access === "locked"
             ? "What this course covers, chapter by chapter. Unlock the lab to open its lessons."
             : "Every chapter on its line; each subtopic opens its lesson."}</p>
@@ -191,7 +191,7 @@ function UnlockBox({ lab, slots, onChange }: { lab: LabDetail; slots: Slots | nu
       {slots?.limit != null && (
         <p>
           You can work in {plural(slots.limit, "lab")} at a time, so each one gets your full attention.
-          {full ? ` All ${slots.limit} are in use.` : ` ${slots.free} of ${slots.limit} ${slots.free === 1 ? "slot is" : "slots are"} free.`}
+          {full ? ` All ${slots.limit} are in use.` : ` ${slots.free} of ${slots.limit} ${slots.free === 1 ? "slot is" : "slots are"} open.`}
         </p>
       )}
       <div className="course-actions">

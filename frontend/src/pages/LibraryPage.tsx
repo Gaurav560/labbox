@@ -314,7 +314,7 @@ export default function LibraryPage() {
           <p>In LabBox you build these ideas yourself, on a real machine in your browser, with a check that tells you when it works.</p>
           {signedIn
             ? <Link className="lib-btn lib-btn-primary" to="/labs">Continue learning →</Link>
-            : <Link className="lib-btn lib-btn-primary" to="/login?signup=1">Start free →</Link>}
+            : <Link className="lib-btn lib-btn-primary" to="/login?signup=1">Get started →</Link>}
         </section>
       </main>
       <footer className="lib-footer">

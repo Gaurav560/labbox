@@ -250,7 +250,23 @@ export const LAB_PRINTS: Record<string, LabPrintInfo> = {
 };
 
 /** "Katsushika Hokusai, Ejiri in Suruga Province, about 1831" (for captions and alt text). */
+// The home hero's prints (public/ukiyo/hero-new, owner 1 December): a course page shows the same print as its poster
+// (owner: "use the same image inside the lab description page as in the hero section").
+const HERO_PRINTS: Record<string, string> = {
+  "forward-deployed-engineer": "Utagawa Hiroshige, Satta Peak in Suruga Province, 1852",
+  "ai-security": "Utagawa Kuniyoshi, The Defeat of the Taira at Akama Bay, about 1845",
+  "spring-ai": "Utagawa Hiroshige, The Plum Garden at Kameido, about 1832 to 1838",
+  "evals-and-observability": "Utagawa Hiroshige, Fireworks at Ryogoku, 1858",
+  langchain: "Utagawa Hiroshige, Kai Province: Monkey Bridge, 1853",
+  "rag-vector-databases": "Utagawa Hiroshige, Kanbara: Evening Snow, about 1833",
+  langchain4j: "Katsushika Hokusai, Kintai Bridge in Suo Province, about 1833",
+  "coding-agents": "Utagawa Hiroshige, Snow at Akabane Bridge in Shiba, about 1843 to 1847",
+  "mcp-servers": "Katsushika Hokusai, Fishing Boats at Choshi in Shimosa, about 1833",
+  "agent-from-scratch": "Katsushika Hokusai, Mishima Pass in Kai Province, about 1830 to 1833",
+};
+
 export function printCredit(lab: string): string | null {
+  if (HERO_PRINTS[lab]) return HERO_PRINTS[lab];
   const p = LAB_PRINTS[lab];
   if (!p) return null;
   return `${p.artist === "Hokusai" ? "Katsushika Hokusai" : "Utagawa Hiroshige"}, ${p.title}, ${p.year}`;
@@ -260,7 +276,8 @@ export function printCredit(lab: string): string | null {
 export function LabPrint({ lab, track }: { lab: string; track: string }) {
   const credit = printCredit(lab);
   if (!credit) return <TrackArt track={track} />;
-  return <img className="u-print u-labprint" src={`/ukiyo/labs/${lab}.webp`} alt={`Woodblock print: ${credit}`} loading="lazy" />;
+  const src = HERO_PRINTS[lab] ? `/ukiyo/hero-new/${lab}.webp` : `/ukiyo/labs/${lab}.webp`;
+  return <img className="u-print u-labprint" src={src} alt={`Woodblock print: ${credit}`} loading="lazy" />;
 }
 
 /** Each category's ink as a plain colour (for code that mixes colours, like the metro map). */

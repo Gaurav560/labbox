@@ -32,7 +32,7 @@ function Pitch({ dark = false }: { dark?: boolean }) {
       <p className="hl-eyebrow">LabBox by Telusko</p>
       <h1>The AI wave is here. <em>Learn to ride it.</em></h1>
       <p className="hl-lead">Build real AI apps in your browser. A lab machine with an editor, a terminal and real models is ready in about a minute.</p>
-      <Link className="hl-cta" to="/login?signup=1">Start free →</Link>
+      <Link className="hl-cta" to="/login?signup=1">Get started →</Link>
     </div>
   );
 }
@@ -186,7 +186,7 @@ function Aurora() {
         <span className="hl-pill">New · Forward Deployed Engineer</span>
         <h1>Learn AI by <span className="hl-grad">building it.</span></h1>
         <p className="hl-lead">Real machines in your browser. Real models. Every step checked.</p>
-        <Link className="hl-cta is-glow" to="/login?signup=1">Start free →</Link>
+        <Link className="hl-cta is-glow" to="/login?signup=1">Get started →</Link>
         <div className="hl-glass-grid" onMouseEnter={() => pause(true)} onMouseLeave={() => pause(false)}>
           {C.map((c, k) => (
             <button key={c.id} type="button" className={`hl-glass ${k === i ? "is-on" : ""} ${c.live ? "" : "is-soon"}`} onClick={() => setI(k)}>
@@ -212,7 +212,7 @@ function Spotlight() {
           <span className="hl-pill">LabBox by Telusko</span>
           <h1>Become the engineer <span className="hl-grad">AI companies hire.</span></h1>
           <p className="hl-lead">Hands-on AI labs on a real machine: agents, RAG, evals and the job of a Forward Deployed Engineer.</p>
-          <Link className="hl-cta is-glow" to="/login?signup=1">Start free →</Link>
+          <Link className="hl-cta is-glow" to="/login?signup=1">Get started →</Link>
         </div>
         <div className="hl-spot-right" onMouseEnter={() => pause(true)} onMouseLeave={() => pause(false)}>
           <div key={c.id} className="hl-feature">

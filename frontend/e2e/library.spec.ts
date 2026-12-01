@@ -22,12 +22,12 @@ test("learners read the library; an admin adds and removes an item", async ({ pa
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
-  // A visitor, with no account: the page, a Start here pick, links to the labs that practise each idea, Start free.
+  // A visitor, with no account: the page, a Start here pick, links to the labs that practise each idea, Get started.
   await page.goto("/library?tab=book");  // the books' Start here pick (tech blogs open first since 27 November)
   await expect(page.getByRole("heading", { level: 1, name: "Premium reads." })).toBeVisible();
   await expect(page.getByRole("article", { name: "Featured: AI Engineering" })).toBeVisible();
   await expect(page.locator(".lib-featured")).not.toContainText("Start here"); // no kicker on the card (owner, 25 November)
-  await expect(page.getByRole("link", { name: "Start free" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Get started" }).first()).toBeVisible();
   await expect(page.locator(".lib-updated")).toHaveText(/^Last updated \d{1,2} [A-Z][a-z]{2} \d{4}$/);
   await expect(page.locator(".lib-tile-updated").first()).toContainText(/^.*Last updated \d{1,2} [A-Z][a-z]{2}/);
   await expect(page.getByRole("link", { name: /^Practise it hands-on/ }).first()).toHaveAttribute("href", "/login?signup=1");

@@ -120,7 +120,7 @@ function SlotStrip({ slots, labs }: { slots: Slots; labs: LabSummary[] }) {
             </Link>
           </li>
         ))}
-        {Array.from({ length: free }, (_, i) => <li key={`free-${i}`}><span className="is-free">Free slot</span></li>)}
+        {Array.from({ length: free }, (_, i) => <li key={`free-${i}`}><span className="is-free">Open slot</span></li>)}
       </ul>
       <p>Pick a locked lab below to unlock it. A lab frees its slot when you finish 80% of its tasks; on Mondays you can also swap one out.</p>
     </section>

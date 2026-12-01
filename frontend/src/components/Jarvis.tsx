@@ -490,7 +490,7 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
       timers.current.push(window.setInterval(() => beat(), BEAT_MS));
       beat(); // at once: the server joins the call now, so it hears every event from the start
       timers.current.push(window.setInterval(() => setLeft((l) => {
-        if (l <= 1) { goodbye(s.kind === "trial" ? "That was your free trial with Jarvis." : "That is all the time we have for today.", "limit"); return 0; }
+        if (l <= 1) { goodbye(s.kind === "trial" ? "That was your trial with Jarvis." : "That is all the time we have for today.", "limit"); return 0; }
         return l - 1;
       }), 1000));
     } catch (err) {
@@ -552,7 +552,7 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
         <section className="jv-panel" aria-label="Jarvis" aria-live="polite">
           <header className="jv-head">
             <strong>Jarvis</strong>
-            <span className="jv-plan">{status.plan === "pro" ? "Pro" : status.kind === "trial" ? "Free trial" : "Pro feature"}</span>
+            <span className="jv-plan">{status.plan === "pro" ? "Pro" : status.kind === "trial" ? "Trial" : "Pro feature"}</span>
             {!live && phase !== "connecting" && phase !== "ending" && (
               <button type="button" className="jv-gear" aria-label="Jarvis settings" title="Settings" aria-pressed={view === "settings"}
                 onClick={() => setView((v) => (v === "settings" ? "main" : "settings"))}>⚙</button>
@@ -635,7 +635,7 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
                 {welcome.continue_url && <Link className="btn btn-small btn-primary" to={welcome.continue_url}>{welcome.continue_label} →</Link>}
                 {status.kind !== "locked" && (
                   <button type="button" className={`btn btn-small ${welcome.continue_url ? "" : "btn-primary"}`} onClick={() => talk("welcome")}>
-                    {status.kind === "trial" ? "Talk to Jarvis (free trial)" : "Talk to Jarvis"}
+                    {status.kind === "trial" ? "Talk to Jarvis (trial)" : "Talk to Jarvis"}
                   </button>
                 )}
                 {!welcome.continue_url && status.kind === "locked" && <Link className="btn btn-small btn-primary" to="/labs#labs">See the labs</Link>}
@@ -648,7 +648,7 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
               <div className="jv-row jv-offer">
                 {status.kind !== "locked" ? (
                   <button type="button" className="btn btn-small btn-primary" onClick={() => talk(offer.reason)}>
-                    {status.kind === "trial" ? "Talk it through (free trial)" : "Talk it through"}
+                    {status.kind === "trial" ? "Talk it through (trial)" : "Talk it through"}
                   </button>
                 ) : (
                   <button type="button" className="btn btn-small btn-primary" onClick={() => { window.dispatchEvent(new CustomEvent("labbox:open-tutor")); setOffer(null); setOpen(false); }}>
@@ -713,7 +713,7 @@ export default function Jarvis({ labId, chapterId, step }: { labId?: string; cha
               {note && <p className="jv-note" role="status">{note}</p>}
               <p className="jv-caption">
                 {status.kind === "trial"
-                  ? `Meet Jarvis, your personal guide. Your free trial is ${Math.round(status.seconds_left / 60)} minutes, once.`
+                  ? `Meet Jarvis, your personal guide. Your trial is ${Math.round(status.seconds_left / 60)} minutes, once.`
                   : "Jarvis knows your labs, your code and where you are. Ask him anything, out loud."}
               </p>
               <button type="button" className="btn btn-small btn-primary" onClick={() => talk()}>{failure ? "Try again" : "Start talking"}</button>

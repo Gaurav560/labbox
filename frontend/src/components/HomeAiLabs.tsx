@@ -111,6 +111,8 @@ export const MICRO_CHAPTERS = 15;
 export const isMicro = (lab: CatalogLab) => lab.chapter_count <= MICRO_CHAPTERS;
 
 /** The AI section: the Forward Deployed Engineer spotlight with its demo, then the other AI labs. */
+const SHOW_MORE = false;
+
 export default function HomeAiLabs({ labs, signedIn, spotArt, thumb, title, lead }: {
   labs: CatalogLab[];
   signedIn: boolean;
@@ -151,8 +153,9 @@ export default function HomeAiLabs({ labs, signedIn, spotArt, thumb, title, lead
             {spotArt && <div className="ai-spot-art">{spotArt}</div>}
           </article>
         )}
-        {others.length > 0 && <h3 className="ai-more-title">Explore more AI labs</h3>}
-        {others.length > 0 && (
+        {/* "Explore more AI labs" is off (owner, 1 December: "remove this part from home page"); SHOW_MORE brings it back. */}
+        {SHOW_MORE && others.length > 0 && <h3 className="ai-more-title">Explore more AI labs</h3>}
+        {SHOW_MORE && others.length > 0 && (
           <ul className="ai-rows" aria-label="More AI labs">
             {others.map((o, i) => (
               <li key={o.id} style={{ "--i": i } as CSSProperties}>

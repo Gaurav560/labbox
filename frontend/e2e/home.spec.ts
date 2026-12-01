@@ -59,9 +59,7 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   const ai = page.locator("#ai");
   await expect(ai.locator(".ai-spot h3")).toHaveText("Forward Deployed Engineer");
   await expect(ai.locator(".ai-spot-go")).toHaveAttribute("href", "/courses/forward-deployed-engineer"); // not straight to sign-up
-  await expect(ai.locator(".ai-rows li")).toHaveCount(5);
-  await expect(ai.locator(".ai-rows img")).toHaveCount(5); // small logos, like the dashboard's list
-  await expect(ai.locator(".ai-rows a").first()).toHaveAttribute("href", /^\/courses\//);
+  await expect(ai.locator(".ai-rows")).toHaveCount(0); // "Explore more AI labs" is off (owner, 1 December)
   await expect(ai.locator(".ai-spot-art img")).toBeVisible(); // its big picture (the email demo is off for now)
   await expect(ai.locator(".ai-demo")).toHaveCount(0);
   await expect(ai.locator(".ai-spot-tag")).toHaveText(/^New ?The hottest job in AI\.$/);
@@ -81,8 +79,8 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   await expect(page.locator(".h-faq-item[open]")).toContainText("lab requests");
   await expect(page.locator(".home-footer").getByRole("link", { name: "FAQs" })).toHaveCount(0);
 
-  // Start free goes to sign up: Google and GitHub only (owner, 27 November); a new account then starts onboarding.
-  await page.locator(".uh-hero").getByRole("link", { name: "Start free →" }).click();
+  // Get started goes to sign up (it said "Start free" until 1 December: the owner, "I am not giving it for free"): Google and GitHub only (owner, 27 November); a new account then starts onboarding.
+  await page.locator(".uh-hero").getByRole("link", { name: "Get started →" }).click();
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   await expect(page.getByLabel("Username")).toHaveCount(0);
   await signIn(page, `home${Date.now() % 1_000_000_000}`, { first: true });
@@ -107,7 +105,7 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.locator(".home-header").getByRole("link", { name: "Log in" })).toBeVisible();
-  await expect(page.locator(".home-header").getByRole("link", { name: "Start free" })).toHaveCount(0);
+  await expect(page.locator(".home-header").getByRole("link", { name: "Get started" })).toHaveCount(0);
   expect(errors.filter((e) => !e.includes("401"))).toEqual([]);
 });
 
@@ -116,7 +114,7 @@ test("FAQ, privacy policy and terms are public and linked from the home page", a
   await page.locator("#faq").getByRole("link", { name: "All questions →" }).click(); // from the FAQ section above the footer
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("FAQs");
   await page.getByText("Is it free?").click();
-  await expect(page.getByText("every lab is free")).toBeVisible();
+  await expect(page.getByText("is a paid product")).toBeVisible();
   await page.locator(".info-footer").getByRole("link", { name: "Privacy policy" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy policy");
   await expect(page).toHaveTitle("Privacy policy · LabBox by Telusko");
@@ -135,7 +133,7 @@ test("the AI courses' intro pages open for visitors; other courses ask them to l
   await page.goto("/courses/langchain");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("LangChain");
   await expect(page.getByRole("heading", { name: "Skill map" })).toBeVisible();
-  await expect(page.locator(".course-syllabus")).toContainText("Sign up free to open its lessons");
+  await expect(page.locator(".course-syllabus")).toContainText("Sign up to open its lessons");
   await expect(page.locator(".course-go")).toHaveAttribute("href", "/login?signup=1&next=%2Fcourses%2Flangchain");
   await expect(page.locator(".course-syllabus a[href^='/labs/']")).toHaveCount(0); // no way into the lessons
   await expect(page.locator(".course-progress")).toHaveCount(0);
@@ -144,14 +142,16 @@ test("the AI courses' intro pages open for visitors; other courses ask them to l
 });
 
 test("pricing: plans without prices, linked from the home menu and the footer", async ({ page }) => {
-  // Owner, 27 November: a pricing page, UI only, "plans, no prices yet".
+  // Owner, 27 November: a pricing page, UI only, "plans, no prices yet"; 1 December: Pro and Teams only, nothing free.
   await page.goto("/");
   await page.locator(".home-nav").getByRole("link", { name: "Pricing" }).click();
   await expect(page).toHaveURL(/\/pricing$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pricing");
-  await expect(page.locator(".plan")).toHaveCount(3);
-  await expect(page.locator(".plan.is-now")).toContainText("₹0");
-  await expect(page.locator(".plan.is-soon .plan-price")).toHaveText(["Coming soon", "Coming soon"]);
+  await expect(page.locator(".plan")).toHaveCount(2);
+  await expect(page.locator(".plan.is-now h2")).toHaveText("Pro");
+  await expect(page.locator(".plan.is-now .plan-price")).toHaveText("Price soon");
+  await expect(page.locator(".plan.is-soon .plan-price")).toHaveText(["Coming soon"]);
+  await expect(page.locator(".pricing")).not.toContainText("Free");
   await expect(page.locator(".plan.is-now a")).toHaveAttribute("href", "/login?signup=1");
   await expect(page.locator(".info-footer").getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "/pricing");
 });
@@ -177,7 +177,7 @@ test("the hero's poster screen: one course open, a click opens another, the open
   await expect(screen.locator(".uh-poster")).toHaveCount(10);
   await expect(screen.getByRole("button", { name: "Show LangGraph" })).toHaveCount(0);
   const open = screen.locator(".uh-poster.is-open");
-  await expect(open.locator(".uh-cart2")).toHaveText("Forward Deployed Engineering");
+  await expect(open.locator(".uh-cart2")).toHaveText("Forward Deployed Engineer");
   await expect(open.locator(".uh-slip")).toContainText("Ship AI inside a real company");
   expect(await open.locator("img").first().getAttribute("src")).toBe("/ukiyo/hero-new/forward-deployed-engineer.webp");
   await page.mouse.move(5, 5);
