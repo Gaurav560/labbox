@@ -277,7 +277,7 @@ function CardStyles() {
           <header className="hl-design-head"><span className="hl-no">{name[0]}</span><strong>{name.slice(3)}</strong><span>{note}</span></header>
           <div className="hl-frame u-home"><div className="uh-hero is-strip" style={{ padding: "48px clamp(20px, 5vw, 80px)" }}>
             <div className="uh-hero-text">
-              <p className="uh-for">Only for serious upskillers and learners</p>
+              <p className="uh-for">Only for serious upskillers</p>
               <h1><span className="uh-line">The AI wave is here.</span> <em className="uh-line">Learn to ride it.</em></h1>
               <p className="uh-lead">Build real AI apps in your browser. A lab machine with an editor, a terminal and real models is ready in about a minute.</p>
             </div>

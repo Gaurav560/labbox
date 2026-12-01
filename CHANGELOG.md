@@ -14,6 +14,12 @@
 - "Explore more AI labs" is off the home page (owner: "remove this part").
 - Jarvis on the home page (owner: "add Jarvis to the homepage"): "Your personal AI agent. 24/7.", what he does, and his
   panel playing a sample conversation with his orb (display only, no sound, nothing sent anywhere).
+- AI code completion is on in the lab editor (owner: "turn it on"): OpenAI gpt-4o-mini through the gateway, asked for the
+  text at the cursor, with the completion bucket's own limits (30 a minute, 200,000 tokens a day per learner) and the
+  same guard against writing a task's answer.
+- Home page "Built-in AI": code completion shown line by line (grey ghost text, Tab), and personal API keys for
+  open-source models on LabBox's token factory with a daily and weekly allowance (owner's words). Both are on the Pro
+  card too. The hero line is "No tutorial hell. You learn by building." and "Only for serious upskillers".
 - The library browser test now always removes its test blog, even when it fails early (two were left in the local
   database by failed runs; none on the live site).
 

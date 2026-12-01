@@ -2087,7 +2087,7 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 :root[data-theme="dark"] .hf-neon2.is-slim .hn-tube { text-shadow: 0 0 6px color-mix(in srgb, var(--hf) 45%, transparent); }
 :root[data-theme="dark"] .hf-neon2 .hn-sub, :root[data-theme="dark"] .hf-neon2:not(.is-slim) .hn-sub { color: #a89e90; animation: none; letter-spacing: .24em; }
 :root[data-theme="dark"] .uh-screen-frame.fill-neon .uh-poster, :root[data-theme="dark"] .uh-screen-frame.fill-neon .uh-poster:not(.is-open) { background: #141416; }
-/* "Only for serious upskillers and learners": no box, plain and casual (owner, 1 December) */
+/* "Only for serious upskillers": no box, plain and casual (owner, 1 December) */
 .uh-for { display: block; padding: 0; border: 0; font: 500 16px/1.4 var(--font-text); letter-spacing: 0; text-transform: none; color: var(--vermilion); }
 /* Topic first (owner, 1 December: "these images take more focus than the topic itself"). ?tone=duo or ?tone=split. */
 .uh-topic { display: grid; gap: 10px; max-width: 34em; }
@@ -2253,3 +2253,28 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .hj-line.is-jarvis span { color: #ff9a4d; opacity: 1; }
 @media (max-width: 900px) { .uh-jarvis { grid-template-columns: 1fr; } .hj-panel { min-height: 0; } }
 @media (prefers-reduced-motion: reduce) { .hj-line { animation: none; } }
+/* Built-in AI on the home page (HomeAiTools.tsx) */
+.ht-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 36px); margin-top: 26px; }
+.ht-card { display: grid; gap: 12px; align-content: start; }
+.ht-card h3 { font: 700 clamp(20px, 1.8vw, 24px)/1.2 var(--font-serif); margin: 0; }
+.ht-card p { margin: 0 0 6px; color: var(--muted); font-size: 16px; line-height: 1.55; max-width: 34em; }
+.ht-editor, .ht-key { background: #0f0e0d; color: #e6e0d4; border: 1px solid #2a2620; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 48px -28px #0009; min-height: 300px; }
+.ht-tabs { display: flex; gap: 2px; background: #171513; border-bottom: 1px solid #2a2620; font: 500 12px var(--font-code); }
+.ht-tabs span { padding: 9px 14px; color: #8f877a; } .ht-tabs .is-on { color: #ece6da; background: #0f0e0d; box-shadow: inset 0 2px 0 #e2583f; }
+.ht-code { margin: 0; padding: 14px 0; font: 500 14px/1.75 "JetBrains Mono", var(--font-code); white-space: pre; overflow: hidden; }
+.ht-line { display: block; padding: 0 14px; }
+.ht-line b { display: inline-block; width: 26px; color: #5c564d; font-weight: 400; }
+.ht-ghost { font-style: normal; color: #7d766c; animation: hf-in .25s ease both; }
+.ht-line kbd { margin-left: 10px; padding: 1px 7px; border: 1px solid #4a443c; border-radius: 4px; font: 600 10px var(--font-code); color: #b9ae9c; vertical-align: 2px; }
+.ht-caret { display: inline-block; width: 8px; height: 16px; background: #e2583f; vertical-align: -3px; animation: hf-blink 1s steps(1) infinite; }
+.ht-key { padding: 18px 20px; display: grid; gap: 14px; align-content: start; }
+.ht-key-top { display: flex; justify-content: space-between; align-items: baseline; font: 600 11px var(--font-code); letter-spacing: .16em; text-transform: uppercase; color: #8f877a; }
+.ht-key-top b { color: #ff9a4d; }
+.ht-key-value { display: block; padding: 11px 13px; border-radius: 8px; background: #1c1a17; border: 1px solid #2e2a25; font: 500 15px "JetBrains Mono", var(--font-code); color: #f1ebdf; }
+.ht-meter { display: grid; grid-template-columns: 90px 1fr auto; align-items: center; gap: 12px; font-size: 13px; }
+.ht-meter i { display: block; height: 7px; border-radius: 4px; background: #2a2622; overflow: hidden; }
+.ht-meter em { display: block; height: 100%; background: #e2583f; border-radius: 4px; }
+.ht-meter small { color: #8f877a; font: 500 11px var(--font-code); }
+.ht-curl { margin: 4px 0 0; padding: 12px 13px; border-radius: 8px; background: #161412; font: 500 12px/1.6 "JetBrains Mono", var(--font-code); color: #b9c7a8; white-space: pre; overflow-x: auto; }
+@media (max-width: 900px) { .ht-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .ht-ghost, .ht-caret { animation: none; } }

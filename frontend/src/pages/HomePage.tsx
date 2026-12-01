@@ -7,6 +7,7 @@ import { Copyright, SiteLinks } from "../components/SiteFooter";
 import HomeAiLabs from "../components/HomeAiLabs";
 import HeroPanels from "../components/HeroPanels";
 import HomeJarvis from "../components/HomeJarvis";
+import HomeAiTools from "../components/HomeAiTools";
 import { chosenFill } from "../components/heroFills";
 import HeroStrip from "../components/HeroStrip";
 import { useHeroVariant } from "../heroVariant";
@@ -76,7 +77,7 @@ export default function HomePage() {
         {hero === "cards" ? (
           <section className="uh-hero is-strip" aria-labelledby="hero-title">
             <div className="uh-hero-text">
-              <p className="uh-for">Only for serious upskillers and learners</p>
+              <p className="uh-for">Only for serious upskillers</p>
               <h1 id="hero-title"><span className="uh-line">The AI wave is here.</span> <em className="uh-line">Learn to ride it.</em></h1>
               <p className="uh-lead">Build real AI apps in your browser. A lab machine with an editor, a terminal and real models is ready in about a minute.</p>
               <p className="uh-promise"><span>No tutorial hell.</span> <em>You learn by building.</em></p>
@@ -91,7 +92,7 @@ export default function HomePage() {
             <HeroPanels fill={chosenFill()} />
             <div className="uh-hero-rest">
               <div>
-                <p className="uh-for">Only for serious upskillers and learners</p>
+                <p className="uh-for">Only for serious upskillers</p>
                 <p className="uh-lead">Build real AI apps in your browser. A lab machine with an editor, a terminal and real models is ready in about a minute.</p>
                 <p className="uh-promise"><span>No tutorial hell.</span> <em>You learn by building.</em></p>
               </div>
@@ -116,6 +117,9 @@ export default function HomePage() {
 
         {/* Jarvis, the personal AI agent (owner, 1 December: "add Jarvis to the homepage") */}
         <HomeJarvis signedIn={!!user} />
+
+        {/* AI code completion and personal API keys (owner, 1 December) */}
+        <HomeAiTools />
 
         <section id="machine" className="uh-section uh-machine" aria-labelledby="machine-title">
           <UkiyoMachine signedIn={!!user} />
