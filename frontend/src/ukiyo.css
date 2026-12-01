@@ -2231,3 +2231,25 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 @media (min-width: 1001px) { .uh-hero.is-screen .uh-screen-frame { align-self: start; } }
 @media (min-width: 2300px) { .uh-hero.is-screen h1.uh-hero-vert { font-size: clamp(54px, 2.3vw, 66px); } }
 @container (min-width: 600px) { .uh-slip span { font-size: clamp(15px, 2.4cqw, 19px); } .uh-cart2 b { font-size: clamp(24px, 3.8cqw, 34px); } }
+/* Jarvis on the home page (HomeJarvis.tsx) */
+.uh-jarvis { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
+.uh-jarvis h2 { font: 700 clamp(30px, 3.4vw, 46px)/1.08 var(--font-serif); margin: 12px 0 14px; }
+.hj-list { list-style: none; margin: 18px 0 24px; padding: 0; display: grid; gap: 10px; }
+.hj-list li { position: relative; padding-left: 26px; font-size: 16px; line-height: 1.5; }
+.hj-list li::before { content: ""; position: absolute; left: 4px; top: .55em; width: 9px; height: 9px; border-radius: 50%; background: #ff7a2e; box-shadow: 0 0 10px #ff7a2e99; }
+.hj-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
+.hj-note { font-size: 14px; color: var(--muted); }
+.hj-panel { background: #0f0e0d; color: #ece6da; border: 1px solid #2a2620; border-radius: 18px; padding: 16px 18px 18px; box-shadow: 0 30px 60px -30px #0009;
+  display: grid; gap: 10px; min-height: 460px; align-content: start; }
+.hj-top { display: flex; justify-content: space-between; font: 600 11px var(--font-code); letter-spacing: .2em; color: #b9ae9c; }
+.hj-top b { color: #ff9a4d; letter-spacing: .28em; }
+.hj-orb { height: 210px; }
+.hj-orb canvas { width: 100%; height: 100%; display: block; }
+.hj-log { display: grid; gap: 10px; align-content: start; min-height: 170px; }
+.hj-line { margin: 0; padding: 10px 13px; border-radius: 12px; font-size: 14.5px; line-height: 1.45; animation: hf-in .35s ease both; max-width: 92%; }
+.hj-line span { display: block; font: 600 10px var(--font-code); letter-spacing: .18em; text-transform: uppercase; margin-bottom: 3px; opacity: .75; }
+.hj-line.is-you { justify-self: end; background: #2a2622; }
+.hj-line.is-jarvis { justify-self: start; background: #ff7a2e1f; border: 1px solid #ff7a2e40; }
+.hj-line.is-jarvis span { color: #ff9a4d; opacity: 1; }
+@media (max-width: 900px) { .uh-jarvis { grid-template-columns: 1fr; } .hj-panel { min-height: 0; } }
+@media (prefers-reduced-motion: reduce) { .hj-line { animation: none; } }

@@ -100,6 +100,14 @@ test("learners read the library; an admin adds and removes an item", async ({ pa
     await page.getByRole("row", { name: new RegExp(title) }).getByRole("button", { name: "Remove" }).click();
     await expect(page.getByRole("link", { name: title })).toHaveCount(0);
   } finally {
+    // Whatever failed above, the test's blog never stays in the library (owner, 1 December: "what are these test
+    // blogs on the blog page?": two were left behind by runs that failed before the Remove step).
+    const token = await page.evaluate(() => localStorage.getItem("labbox.token"));
+    const auth = { Authorization: `Bearer ${token}` };
+    const list = await page.request.get("/api/library").then((r) => r.json()).catch(() => []);
+    for (const it of (Array.isArray(list) ? list : list.items ?? []) as { id: number; title: string }[]) {
+      if (it.title === title) await page.request.delete(`/api/admin/library/${it.id}`, { headers: auth });
+    }
     execFileSync(`${ROOT}scripts/labbox`, ["admin", "revoke", boss], { cwd: ROOT });
   }
   expect(errors).toEqual([]);

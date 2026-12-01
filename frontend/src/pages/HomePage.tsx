@@ -6,6 +6,7 @@ import Logo from "../components/Logo";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
 import HomeAiLabs from "../components/HomeAiLabs";
 import HeroPanels from "../components/HeroPanels";
+import HomeJarvis from "../components/HomeJarvis";
 import { chosenFill } from "../components/heroFills";
 import HeroStrip from "../components/HeroStrip";
 import { useHeroVariant } from "../heroVariant";
@@ -112,6 +113,9 @@ export default function HomePage() {
             lead="Each AI lab is a real build on a lab machine in your browser: model calls, RAG search, agents and evals, through the LabBox gateway."
           />
         </div>
+
+        {/* Jarvis, the personal AI agent (owner, 1 December: "add Jarvis to the homepage") */}
+        <HomeJarvis signedIn={!!user} />
 
         <section id="machine" className="uh-section uh-machine" aria-labelledby="machine-title">
           <UkiyoMachine signedIn={!!user} />

@@ -12,6 +12,10 @@
   title slip says "Forward Deployed Engineer", stays vertical on laptops and desktops, flat on phones.
 - Course pages show the same print as their hero poster, with its credit.
 - "Explore more AI labs" is off the home page (owner: "remove this part").
+- Jarvis on the home page (owner: "add Jarvis to the homepage"): "Your personal AI agent. 24/7.", what he does, and his
+  panel playing a sample conversation with his orb (display only, no sound, nothing sent anywhere).
+- The library browser test now always removes its test blog, even when it fails early (two were left in the local
+  database by failed runs; none on the live site).
 
 ## 1 December: the hero's posters without pictures, three animated styles to compare (Ukiyo, not live)
 
