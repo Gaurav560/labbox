@@ -2471,3 +2471,7 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .hj-tap { display: inline-flex; align-items: center; gap: 8px; }
 .hj-tap .hj-mic { width: 7px; height: 7px; background: #ff9a4d; }
 .hj-panel.is-sample .hj-log { opacity: .78; }
+/* The used-up card fits the smallest phones: its text and button wrap inside the panel (iPhone SE, 320 px) */
+.hj-end, .hj-end > * { min-width: 0; max-width: 100%; }
+.hj-end .h-btn { white-space: normal; text-align: center; }
+.hj-top span { min-width: 0; overflow-wrap: anywhere; }
