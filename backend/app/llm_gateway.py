@@ -313,7 +313,7 @@ async def chat(ident: Identity, body: dict[str, Any], endpoint: str = "chat") ->
     """A non-streaming chat completion with budget checks and logging. Raises GatewayError."""
     alias = body.get("model")
     target = resolve(alias)
-    check_budget(ident.user_id)
+    check_budget(ident.user_id, COMPLETION if endpoint == COMPLETION else "")  # editor completions: their own bucket
     cap_max_tokens(body)
     started = time.monotonic()
     try:

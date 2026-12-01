@@ -1,6 +1,8 @@
 """AI code completion for the editor: ghost text the learner accepts with Tab.
 
-Uses the `lab-code` alias (a fill-in-the-middle code model) through the LLM gateway, with its own
+Uses the `lab-code` alias through the LLM gateway: a fill-in-the-middle code model (Ollama, the fake provider) gets the
+code before and after the cursor; a chat model (OpenAI gpt-4o-mini, owner 1 December: "turn it on") is asked for the
+text at a <CURSOR> mark. Either way it has its own
 per-user limits so typing never uses up the tutor's budget. A suggestion that would write a line of
 the task's reference solution is dropped, the same guard the tutor uses.
 """
@@ -15,6 +17,10 @@ PREFIX_CHARS = 2_000  # code before the cursor sent to the model
 SUFFIX_CHARS = 600  # code after the cursor
 MAX_LINES = 6
 ALIAS = "lab-code"
+CHAT_PROMPT = ("You are a code completion engine inside an editor. The user's file is given with a <CURSOR> mark. Reply "
+               "with ONLY the text to insert at <CURSOR>: usually the rest of the current line, at most a few lines, "
+               "matching the file's indentation. No explanations, no markdown, no repeating code that is already there. "
+               "If nothing sensible fits, reply with nothing.")
 
 
 class CompleteBody(BaseModel):
@@ -46,12 +52,22 @@ async def complete(user_id: int, lab: LabConfig, body: CompleteBody) -> Complete
         return CompleteOut(text="")
     # An empty suffix makes Ollama drop fill-in-the-middle and answer like a chat model, so send at least a newline.
     prefix, suffix = body.prefix[-PREFIX_CHARS:], body.suffix[:SUFFIX_CHARS] or "\n"
-    req = {"model": ALIAS, "prompt": prefix, "suffix": suffix, "max_tokens": 64, "temperature": 0.1}
+    ident = llm_gateway.Identity(user_id, lab.id)
+    chat = get_settings().llm_models[ALIAS][0] == "openai"
     try:
-        out = await llm_gateway.completions(llm_gateway.Identity(user_id, lab.id), req, endpoint=llm_gateway.COMPLETION)
+        if chat:
+            req = {"model": ALIAS, "max_tokens": 80, "temperature": 0.1, "messages": [
+                {"role": "system", "content": CHAT_PROMPT},
+                {"role": "user", "content": f"File: {body.path}\n{prefix}<CURSOR>{suffix}"}]}
+            out = await llm_gateway.chat(ident, req, endpoint=llm_gateway.COMPLETION)
+            raw = ((out.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+        else:
+            req = {"model": ALIAS, "prompt": prefix, "suffix": suffix, "max_tokens": 64, "temperature": 0.1}
+            out = await llm_gateway.completions(ident, req, endpoint=llm_gateway.COMPLETION)
+            raw = (out.get("choices") or [{}])[0].get("text") or ""
     except llm_gateway.GatewayError as e:
         raise HTTPException(e.status if e.status in (429, 503) else 502, e.message)
-    text = _trim(((out.get("choices") or [{}])[0].get("text") or ""), suffix)
+    text = _trim(raw.replace("<CURSOR>", ""), suffix)
     current_line = prefix.rsplit("\n", 1)[-1]
     if not text.strip() or tutor.leaks(current_line + text, lab):
         return CompleteOut(text="")

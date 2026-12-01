@@ -85,10 +85,10 @@ class Settings(BaseSettings):
     # OpenAI for every alias (owner, 23 November: "use open ai" for the tutor; Ollama no longer runs on this
     # laptop). ai-chat and ai-embed are the Spring AI course's; lab-chat-smart is the tutor and the design grader.
     # Every call still goes through the gateway's budget and log. lab-code (editor ghost text) needs a
-    # fill-in-the-middle model, which gpt-4o-mini is not, so it is left out: completion stays off until the owner
-    # picks a model (an Ollama coder model, or another provider).
+    # fill-in-the-middle model, which gpt-4o-mini is not; since 1 December (owner: "turn it on") code_complete asks it
+    # in chat form for the text at the cursor instead, within the completion bucket's own limits.
     LLM_MODELS: str = (
-        "lab-chat=openai/gpt-4o-mini,lab-chat-smart=openai/gpt-4o-mini,lab-embed=openai/text-embedding-3-small,"
+        "lab-chat=openai/gpt-4o-mini,lab-chat-smart=openai/gpt-4o-mini,lab-embed=openai/text-embedding-3-small,lab-code=openai/gpt-4o-mini,"
         "ai-chat=openai/gpt-4o-mini,ai-embed=openai/text-embedding-3-small"
     )
     OLLAMA_URL: str = "http://127.0.0.1:11434"
