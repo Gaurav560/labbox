@@ -79,7 +79,7 @@ export default function HomePage() {
               <p className="uh-for">Only for serious upskillers and learners</p>
               <h1 id="hero-title"><span className="uh-line">The AI wave is here.</span> <em className="uh-line">Learn to ride it.</em></h1>
               <p className="uh-lead">Build real AI apps in your browser. A lab machine with an editor, a terminal and real models is ready in about a minute.</p>
-              <p className="uh-promise"><span>No videos to sit through.</span> <em>You learn by building.</em></p>
+              <p className="uh-promise"><span>No tutorial hell.</span> <em>You learn by building.</em></p>
               <div className="uh-cta">{cta}</div>
             </div>
             <HeroStrip look="editorial" />
@@ -93,7 +93,7 @@ export default function HomePage() {
               <div>
                 <p className="uh-for">Only for serious upskillers and learners</p>
                 <p className="uh-lead">Build real AI apps in your browser. A lab machine with an editor, a terminal and real models is ready in about a minute.</p>
-                <p className="uh-promise"><span>No videos to sit through.</span> <em>You learn by building.</em></p>
+                <p className="uh-promise"><span>No tutorial hell.</span> <em>You learn by building.</em></p>
               </div>
               <div className="uh-cta">{cta}</div>
             </div>
