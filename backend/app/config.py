@@ -187,6 +187,8 @@ class Settings(BaseSettings):
     JARVIS_TIMEZONE: str = "Asia/Kolkata"  # greetings use IST unless the learner chose another zone
     JARVIS_DAILY_INITIATIONS: int = 5  # proactive greetings a day
     JARVIS_DAILY_VOICE_MINUTES: int = 20  # the learner's speech plus Jarvis's, measured on the server (owner, 30 November: 20)
+    JARVIS_GUEST_VOICE_MINUTES: int = 2  # a visitor with no account, on the home page (owner, 1 December: "2 min talk ... without login")
+    JARVIS_GUESTS_PER_DAY: int = 100  # visitor conversations the whole site allows a day (owner, 1 December: 100)
     JARVIS_ADMIN_VOICE_MINUTES: int = 60  # the same for admins (owner, 30 November: "admin ... 60 mins, rest all 20")
 
     @field_validator("JWT_SECRET")

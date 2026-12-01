@@ -165,6 +165,13 @@ def wants_detail(text: str) -> bool:
     return bool(DETAIL.search(text or ""))
 
 
+GUEST_NOTE = """Who you are talking to: a visitor on LabBox's home page, with no account yet, trying you for two minutes. You
+know nothing about them and cannot see their screen or open anything for them. Be warm and brief: answer what they ask,
+tell them what LabBox is when it helps (hands-on AI labs, each on a real machine in the browser: the Forward Deployed
+Engineer course, AI security, Spring AI, evals, LangChain, RAG and more; you, Jarvis, beside every lab; an AI code
+assistant; API keys from LabBox's own Token Factory), and when it fits, that signing up with Google or GitHub opens
+the labs. Never claim they have progress, labs or history."""
+
 OPENER_TASK = """They have just opened you to talk. You speak first, like a person who is glad to see them: greet them
 (as stated above) and ask how they are or how their day is going, in your own words, varied every time. One or two short
 sentences, ending with that one question. Not about lessons yet: that comes after they answer."""
@@ -385,6 +392,7 @@ class LiveSession:
     user_id: int = 0
     login_key: str = ""
     tab_id: str = ""
+    guest: bool = False  # a home page visitor with no account: two minutes, no screen, no memory, no lab tools
     phone: bool = False  # the page said it is a phone (a touch screen)
     owner_token: str = field(default_factory=lambda: secrets.token_hex(8))
     session_id: int | None = None
@@ -536,6 +544,8 @@ class LiveSession:
             ctx = self._context(db)
             sees = usage.preference(db, self.user_id).screen
         point = f"\n\n{pointing.INSTRUCTIONS}" if sees else ""  # the laser needs their page: only with "see my screen"
+        if self.guest:
+            return f"{PERSONA}\n\n{GUEST_NOTE}\n\n{task}"
         return f"{PERSONA}\n\nWhat you know about this learner right now:\n{ctx.text}\n\n{task}{point}"
 
     def _record(self, role: str, text: str, *, turn_id: str, audio_seconds: float = 0.0, cost: float = 0.0,
@@ -569,6 +579,8 @@ class LiveSession:
             await self.ws.close(code=4401)  # unauthenticated, expired or reused ticket
             return
         self.user_id, self.login_key = who
+        with Session(engine) as db:
+            self.guest = usage.is_guest(db.get(User, self.user_id))
         self.tab_id = str(hello.get("tab_id", ""))[:64]
         self.phone = bool(hello.get("phone"))  # a phone held close: near-field noise reduction (breaths are not speech)
         self.page = _clean_page(hello.get("page"))
@@ -618,8 +630,8 @@ class LiveSession:
         with Session(engine) as db:
             sees = usage.preference(db, self.user_id).screen
         try:
-            await self.brain.open(self._instructions(), jarvis.TOOLS + history.TOOLS + navigate.TOOLS + (screen.TOOLS if sees else []),
-                                  self.history)
+            tools = [] if self.guest else jarvis.TOOLS + history.TOOLS + navigate.TOOLS + (screen.TOOLS if sees else [])
+            await self.brain.open(self._instructions(), tools, self.history)
         except BrainError as e:
             self.brain = None
             await self.event("error", code="thinking_unavailable", message=str(e)[:200], retry=True)
@@ -1643,7 +1655,7 @@ class LiveSession:
                 db.add(js)
                 db.commit()
         turns = [(r, t) for r, t in self.history]
-        if len(turns) >= 2:
+        if len(turns) >= 2 and not self.guest:  # a visitor's talk leaves no memory
             asyncio.create_task(_remember(self.user_id, self.session_id, turns, self.providers))
 
 

@@ -48,9 +48,18 @@ def voice_seconds_today(session: Session, user: User, now: datetime | None = Non
                               .where(JarvisTurn.user_id == user.id, JarvisTurn.created_at >= since)).one())
 
 
+GUEST_PREFIX = "guest-"  # a home page visitor with no account (owner, 1 December): one per address a day
+
+
+def is_guest(user: User | None) -> bool:
+    return user is not None and user.username.startswith(GUEST_PREFIX)
+
+
 def voice_limit_seconds(session: Session, user: User | None = None) -> float:
-    """Voice a day: admins get their own allowance (owner, 30 November: admins 60 minutes, everyone else 20)."""
-    key = "jarvis_admin_voice_minutes" if user is not None and user.is_admin else "jarvis_daily_voice_minutes"
+    """Voice a day: admins get their own allowance (owner, 30 November: admins 60 minutes, everyone else 20); a visitor
+    with no account 2 minutes (owner, 1 December)."""
+    key = ("jarvis_guest_voice_minutes" if is_guest(user) else
+           "jarvis_admin_voice_minutes" if user is not None and user.is_admin else "jarvis_daily_voice_minutes")
     return jarvis.setting(session, key) * 60
 
 

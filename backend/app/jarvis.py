@@ -51,6 +51,8 @@ SETTING_KEYS = {
     "jarvis_daily_initiations": "JARVIS_DAILY_INITIATIONS",
     "jarvis_daily_voice_minutes": "JARVIS_DAILY_VOICE_MINUTES",
     "jarvis_admin_voice_minutes": "JARVIS_ADMIN_VOICE_MINUTES",
+    "jarvis_guest_voice_minutes": "JARVIS_GUEST_VOICE_MINUTES",
+    "jarvis_guests_per_day": "JARVIS_GUESTS_PER_DAY",
 }
 
 # How he sounds. The voice id (JARVIS_VOICE) fixes the timbre; these words shape accent, pace, intonation and emotion.

@@ -2,15 +2,18 @@
 
 Every route here acts on the signed-in learner only; another learner's rows answer exactly like missing ones.
 """
+import hashlib
+import hmac
 from typing import Literal
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket
+from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, func, select
 
 from .. import jarvis, shared
+from ..limits import client_ip
 from ..auth import _bearer, get_current_user
 from ..config import get_settings
 from ..db import get_session
@@ -63,6 +66,70 @@ def ticket(creds: HTTPAuthorizationCredentials | None = Depends(_bearer), user: 
     if not a.available:
         raise HTTPException(403, a.reason)
     return TicketOut(ticket=make_ticket(user, usage.login_key(creds.credentials)), expires_in=TICKET_SECONDS)
+
+
+# ---------------------------------------------------------------- visitors (owner, 1 December)
+
+
+class GuestStatus(BaseModel):
+    available: bool
+    reason: str = ""
+    voice_limit_seconds: float
+
+
+def _guest_name(ip: str) -> str:
+    """One guest identity per address a day; the address itself is never stored (a keyed hash of it and the date)."""
+    day = utcnow().strftime("%Y-%m-%d")
+    digest = hmac.new(get_settings().JWT_SECRET.encode(), f"{ip}|{day}".encode(), hashlib.sha256).hexdigest()[:20]
+    return f"{usage.GUEST_PREFIX}{digest}"
+
+
+def _guest_check(session: Session, ip: str) -> tuple[GuestStatus, User | None]:
+    limit = usage.voice_limit_seconds(session, User(username=usage.GUEST_PREFIX, password_hash="!"))
+    if not get_settings().OPENAI_API_KEY:
+        return GuestStatus(available=False, reason="Jarvis is not set up on this server.", voice_limit_seconds=limit), None
+    if jarvis.spent_usd(session, jarvis._day_start(utcnow())) >= jarvis.setting(session, "jarvis_daily_usd"):
+        return GuestStatus(available=False, reason="Jarvis has talked a lot today. Try again tomorrow.", voice_limit_seconds=limit), None
+    guest = session.exec(select(User).where(User.username == _guest_name(ip))).first()
+    if guest is None:
+        started = session.exec(select(func.count()).select_from(User).where(col(User.username).startswith(usage.GUEST_PREFIX),
+                                                                              col(User.created_at) >= jarvis._day_start(utcnow()))).one()
+        if started >= jarvis.setting(session, "jarvis_guests_per_day"):
+            return GuestStatus(available=False, reason="Jarvis has met many visitors today. Sign up to talk with him in the labs.",
+                               voice_limit_seconds=limit), None
+    elif usage.today(session, guest).voice_left <= 0:
+        return GuestStatus(available=False, reason="That was your two minutes with Jarvis today. Sign up to keep talking.",
+                           voice_limit_seconds=limit), guest
+    return GuestStatus(available=True, voice_limit_seconds=limit), guest
+
+
+@router.get("/guest", response_model=GuestStatus)
+def guest_status(request: Request, session: Session = Depends(get_session)) -> GuestStatus:
+    """Whether a visitor with no account may talk with Jarvis now (the home page's two minutes)."""
+    return _guest_check(session, client_ip(request))[0]
+
+
+@router.post("/guest-ticket", response_model=TicketOut)
+def guest_ticket(request: Request, session: Session = Depends(get_session)) -> TicketOut:
+    """A single-use pass for a visitor: two minutes a day per address, at most JARVIS_GUESTS_PER_DAY visitors a day."""
+    ip = client_ip(request)
+    key = f"jarvis-guest-rate:{ip}"
+    if shared.recent(key, 60) >= TICKETS_PER_MINUTE:
+        raise HTTPException(429, "Too many tries; wait a minute")
+    shared.hit(key, 60)
+    st, guest = _guest_check(session, ip)
+    if not st.available:
+        raise HTTPException(403, st.reason)
+    if guest is None:
+        guest = User(username=_guest_name(ip), password_hash="!", jarvis_mode="tap")
+        session.add(guest)
+        session.commit()
+        session.refresh(guest)
+        pref = usage.preference(session, guest.id)
+        pref.memory, pref.screen, pref.proactive = False, False, False
+        session.add(pref)
+        session.commit()
+    return TicketOut(ticket=make_ticket(guest, f"guest-{guest.id}"), expires_in=TICKET_SECONDS)
 
 
 @router.websocket("/ws")
