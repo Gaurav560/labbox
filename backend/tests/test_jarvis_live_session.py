@@ -403,7 +403,7 @@ def test_when_they_open_him_he_speaks_first_and_not_again_at_once(api):
         hello(ws, ticket(api, h), open_=True)
         got = read(ws, lambda e: e["type"] == "turn_end")
         assert " ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text") == "Good evening. How has your day been?"
-        assert "ask how they are" in SCRIPT.prompts[-1]
+        assert "first time you meet this person" in SCRIPT.prompts[-1]  # a new learner: the intro (1 December)
         ws.send_json({"type": "open"})  # the panel opened again a moment later: no second opener
         ws.send_json({"type": "ping"})
         later = read(ws, lambda e: e["type"] == "pong")
@@ -1673,3 +1673,35 @@ def test_visitors_are_capped_per_day_site_wide(api, monkeypatch):
     r = api.post("/api/jarvis/live/guest-ticket")
     assert r.status_code == 403 and "many visitors" in r.json()["detail"]
     assert api.get("/api/jarvis/live/guest").json()["available"] is False
+
+
+def test_a_first_meeting_gets_the_intro_and_later_ones_the_usual_opener(api, monkeypatch):
+    """Owner, 1 December: an intro for new learners: who he is, a greeting for the time of day, a question to match."""
+    h, uid = signup(api)
+    SCRIPT.replies = ["Good evening, I'm Jarvis. How did your day go?"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h), open_=True)
+        read(ws, lambda e: e["type"] == "turn_end")
+    assert "first time you meet this person" in SCRIPT.prompts[-1]
+    with Session(engine) as s:  # a day later, as far as "spoke recently" goes
+        for t in s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid)).all():
+            t.created_at = t.created_at.replace(year=t.created_at.year - 1)
+            s.add(t)
+        s.commit()
+    SCRIPT.replies = ["Welcome back. How are you?"]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h), open_=True)
+        read(ws, lambda e: e["type"] == "turn_end")
+    assert "first time you meet" not in SCRIPT.prompts[-1] and "ask how they are" in SCRIPT.prompts[-1]
+
+
+def test_a_visitor_knows_the_time_of_day(api, monkeypatch):
+    monkeypatch.setattr(get_settings(), "OPENAI_API_KEY", "sk-test")
+    from app.routers import jarvis_live_routes
+    monkeypatch.setattr(jarvis_live_routes, "client_ip", lambda request: f"198.51.100.{random.randint(1, 250)}")
+    t = api.post("/api/jarvis/live/guest-ticket").json()["ticket"]
+    SCRIPT.replies = ["Good evening. I'm Jarvis."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, t, open_=True)
+        read(ws, lambda e: e["type"] == "turn_end")
+    assert "Their time now:" in SCRIPT.brains[-1].instructions and "first time you meet" in SCRIPT.prompts[-1]
