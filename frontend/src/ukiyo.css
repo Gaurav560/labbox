@@ -2278,3 +2278,12 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .ht-curl { margin: 4px 0 0; padding: 12px 13px; border-radius: 8px; background: #161412; font: 500 12px/1.6 "JetBrains Mono", var(--font-code); color: #b9c7a8; white-space: pre; overflow-x: auto; }
 @media (max-width: 900px) { .ht-grid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .ht-ghost, .ht-caret { animation: none; } }
+/* The machine section, steady (owner, 1 December: "left and right side look a bit disoriented"): both halves start at
+   the same top line, the text a fixed distance from the box, and the box keeps its full height while it loads, so
+   nothing jumps as lines are added. */
+@media (min-width: 901px) {
+  .uh-machine .ua { align-items: start; gap: clamp(40px, 4vw, 64px); }
+  .uh-machine .ua-text { padding-top: clamp(40px, 5vw, 72px); }
+  .uh-machine .ua-box { min-height: 760px; }
+}
+@media (min-width: 901px) { .uh-machine .ua-text { padding-top: 0; align-self: center; } }

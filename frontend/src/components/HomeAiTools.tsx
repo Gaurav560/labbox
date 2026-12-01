@@ -68,7 +68,7 @@ export default function HomeAiTools() {
     <section id="ai-tools" className="uh-section uh-aitools" aria-labelledby="aitools-title">
       <header className="uh-head">
         <p className="u-kicker">Built-in AI</p>
-        <h2 id="aitools-title">AI in your editor. <em>Your own token factory.</em></h2>
+        <h2 id="aitools-title">AI in your editor. <em>API keys we provide from our own Token Factory.</em></h2>
       </header>
       <div className="ht-grid">
         <article className="ht-card">

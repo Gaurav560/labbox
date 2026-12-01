@@ -131,30 +131,28 @@ export default function HomePage() {
             <header className="uh-head">
               <p className="u-kicker">Labs</p>
               <h2 id="labs-title">Pick a lab. <em>Start in a minute.</em></h2>
-              <p className="uh-section-lead">{live.length} labs in {groups.length} categories, from your first line of Python to a system under load. Every one runs in a real machine.</p>
+              <p className="uh-section-lead">From your first line of Python to a system under load. Every lab runs in a real machine.</p>
             </header>
             {/* A folding screen: one tall panel per category; the one under the pointer opens wider and lists its labs
                 (owner, 25 November, picked from eight layouts) */}
             <div className="uh-screen">
               {groups.map((g) => {
                 const label = TRACK_LABEL[g.id] ?? g.id;
-                const n = `${g.labs.length} lab${g.labs.length === 1 ? "" : "s"}`;
                 return (
-                  <Link key={g.id} to={allLabs} className="uh-panel" aria-label={`${label}: ${n}`}
+                  <Link key={g.id} to={allLabs} className="uh-panel" aria-label={label}
                     style={{ "--ink": TRACK_INK[g.id] ?? "var(--text)" } as CSSProperties}>
                     <span className="uh-panel-art" aria-hidden="true"><TrackArt track={g.id} /></span>
                     <span className="uh-panel-shade" aria-hidden="true" />
                     <span className="uh-panel-name" aria-hidden="true">{label}</span>
                     <span className="uh-panel-open" aria-hidden="true">
                       <strong>{label}</strong>
-                      <span className="uh-panel-count">{n}</span>
-                      <ul>{g.labs.slice(0, 5).map((l) => <li key={l.id}>{l.title}</li>)}</ul>
+                      <ul>{g.labs.map((l) => <li key={l.id}>{l.title}</li>)}</ul>
                     </span>
                   </Link>
                 );
               })}
             </div>
-            <p className="uh-all"><Link to={allLabs}>See all {live.length} labs →</Link></p>
+            <p className="uh-all"><Link to={allLabs}>See labs →</Link></p>
           </section>
         )}
 

@@ -53,7 +53,7 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   await expect(languages).toContainText(/\d+ labs/);
   await expect(languages).toHaveAttribute("href", "/login?signup=1");
   await expect(page.locator("#labs .u-row")).toHaveCount(0);
-  await expect(page.locator("#labs .uh-all a")).toHaveText(/^See all \d+ labs →$/);
+  await expect(page.locator("#labs .uh-all a")).toHaveText("See labs →");
   // The AI labs come first, right under the hero, with the Forward Deployed Engineer course in the spotlight
   // (owner, 27 November).
   const ai = page.locator("#ai");
