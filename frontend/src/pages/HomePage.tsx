@@ -78,7 +78,7 @@ export default function HomePage() {
           <section id="hero" className="uh-hero is-strip" aria-labelledby="hero-title">
             <div className="uh-hero-text">
               <p className="uh-for">Only for serious upskillers</p>
-              <h1 id="hero-title"><span className="uh-line">The AI wave is here.</span> <em className="uh-line"><span className="uh-mark">Learn to ride or drown.</span></em></h1>
+              <h1 id="hero-title"><span className="uh-line">The AI wave is here</span> <em className="uh-line"><span className="uh-mark">Learn to ride or drown</span></em></h1>
               <p className="uh-lead">Build real AI apps in your browser. A lab machine with an editor, a terminal and real models is ready in about a minute.</p>
               <p className="uh-promise"><span>No tutorial hell.</span> <em>You learn by building.</em></p>
               <div className="uh-cta">{cta}</div>
@@ -88,7 +88,7 @@ export default function HomePage() {
         ) : (
           <section id="hero" className="uh-hero is-screen" aria-labelledby="hero-title">
             {/* Owner, 30 November: only the two bold lines on the far left, written bottom to top; the rest below the posters. */}
-            <h1 id="hero-title" className="uh-hero-vert"><span className="uh-line">The AI wave is here.</span> <em className="uh-line"><span className="uh-mark">Learn to ride or drown.</span></em></h1>
+            <h1 id="hero-title" className="uh-hero-vert"><span className="uh-line">The AI wave is here</span> <em className="uh-line"><span className="uh-mark">Learn to ride or drown</span></em></h1>
             <HeroPanels fill={chosenFill()} />
             <div className="uh-hero-rest">
               <div>
