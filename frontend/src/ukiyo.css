@@ -2460,3 +2460,8 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .hj-end strong { font: 700 20px var(--font-serif); color: #f6f0e4; }
 .hj-end p { margin: 0; font-size: 14px; color: #c9bfb0; line-height: 1.5; }
 .hj-talk:disabled { opacity: .55; cursor: default; }
+/* The skill map's hover effect for visitors too (owner, 1 December: "without login it does not activate the background
+   colour"): a locked card comes to full strength under the pointer, and its subtopics light up like links do */
+.metro-locked .metro-hit:hover .metro-card, .metro-soon .metro-hit:hover .metro-card { opacity: 1; }
+.metro-hit:hover span.metro-topic:hover { color: var(--text); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.metro-card { transition: transform .12s ease-out, box-shadow .2s ease, border-color .2s ease, opacity .2s ease; }
