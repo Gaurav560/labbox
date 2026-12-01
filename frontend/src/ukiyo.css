@@ -2401,3 +2401,6 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .contact-done p { margin: 0; color: var(--muted); }
 .contact-more { margin-top: 22px; color: var(--muted); }
 .adm-msg { max-width: 520px; white-space: pre-wrap; }
+/* Room under every page's footer for Jarvis's orb in the corner (owner, 1 December: "Jarvis and text are over one
+   another"); the last line always ends above it. */
+.home-footer, .info-footer, .lib-footer { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)) !important; }
