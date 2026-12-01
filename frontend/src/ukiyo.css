@@ -2475,3 +2475,11 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .hj-end, .hj-end > * { min-width: 0; max-width: 100%; }
 .hj-end .h-btn { white-space: normal; text-align: center; }
 .hj-top span { min-width: 0; overflow-wrap: anywhere; }
+/* Labs not built yet say so on their poster (owner, 1 December: "the labs which are not created, write coming soon") */
+.uh-soon { display: inline-block; font: 700 9.5px/1 var(--font-code); font-style: normal; letter-spacing: .16em; text-transform: uppercase;
+  color: #fff; background: #c63f28; padding: 5px 4px; border-radius: 2px; margin-top: 10px; }
+.uh-cart2 .uh-soon { writing-mode: vertical-rl; margin: 8px auto 0; display: block; }
+.uh-poster-name .uh-soon { margin: 0 0 0 10px; }
+@container (max-width: 300px) { .uh-cart2 .uh-soon { writing-mode: horizontal-tb; margin: 6px 0 0; display: inline-block; } }
+@media (max-width: 760px) { .uh-cart2 .uh-soon { writing-mode: horizontal-tb; margin: 6px 0 0; display: inline-block; } .uh-poster-name .uh-soon { margin: 0 0 0 8px; } }
+@media (max-width: 760px) { .uh-cart2 .uh-soon { margin-left: 10px; vertical-align: 3px; } }
