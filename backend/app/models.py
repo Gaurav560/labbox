@@ -375,3 +375,19 @@ class JarvisSession(SQLModel, table=True):
     # What Jarvis keeps from this conversation for the next ones (step 3, Pro): two or three sentences he writes
     # himself at the end. None when the conversation ended before he could.
     summary: str | None = None
+
+
+class ContactMessage(SQLModel, table=True):
+    """Feedback or a support request (owner, 1 December: "build feedback and support"). Anyone may send one; a signed-in
+    learner's account is attached. Read and closed by admins in Admin, Messages."""
+    __tablename__ = "contact_message"
+
+    id: int | None = Field(default=None, primary_key=True)
+    kind: str = Field(index=True)  # "feedback" or "support"
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    email: str = ""  # where to reply (a visitor gives it; a learner's account address otherwise)
+    topic: str = ""  # support: what it is about (account, lab, billing, other); feedback: a rating "1".."5" or ""
+    message: str
+    page: str = ""  # where they were when they wrote
+    status: str = Field(default="open", index=True)  # open or closed
+    created_at: datetime = Field(default_factory=utcnow, index=True)
