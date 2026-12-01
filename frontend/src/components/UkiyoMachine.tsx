@@ -82,7 +82,7 @@ function Picker({ lab, onPick }: { lab: Lab; onPick: (l: Lab) => void }) {
       </div>
       <div className="um-knob-label" aria-live="polite">
         <strong>{lab.label}</strong>
-        <span>{i + 1} of {LABS.length} labs · turn the knob</span>
+        <span>turn the knob</span>
       </div>
     </div>
   );
