@@ -2483,3 +2483,5 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 @container (max-width: 300px) { .uh-cart2 .uh-soon { writing-mode: horizontal-tb; margin: 6px 0 0; display: inline-block; } }
 @media (max-width: 760px) { .uh-cart2 .uh-soon { writing-mode: horizontal-tb; margin: 6px 0 0; display: inline-block; } .uh-poster-name .uh-soon { margin: 0 0 0 8px; } }
 @media (max-width: 760px) { .uh-cart2 .uh-soon { margin-left: 10px; vertical-align: 3px; } }
+/* "Coming soon" lives in the description note, small (owner, 1 December: "remove it from the vertical names") */
+.uh-slip-soon { display: block; font: 700 9.5px var(--font-code); letter-spacing: .18em; text-transform: uppercase; color: #b4432c; margin-bottom: 3px; }

@@ -48,8 +48,9 @@ function Panel({ c, k, open, onOpen, fill }: { c: HeroCourse; k: number; open: b
       {open && TONE === "cartouche" ? (
         // The owner's pick (1 December): a lean vertical title slip at the top right, and a lean note with the logo and promise.
         <>
-          <span className="uh-cart2"><b>{c.short}</b>{!c.live && <i className="uh-soon">Coming soon</i>}</span>
-          <span className="uh-slip"><img src={`/logos/${labMeta(c).logo}.svg`} alt="" draggable={false} /><span>{c.line}</span></span>
+          <span className="uh-cart2"><b>{c.short}</b></span>
+          <span className="uh-slip"><img src={`/logos/${labMeta(c).logo}.svg`} alt="" draggable={false} />
+            <span>{!c.live && <small className="uh-slip-soon">Coming soon</small>}{c.line}</span></span>
         </>
       ) : open && TONE ? (
         <span className="uh-poster-body is-topic">
@@ -69,7 +70,7 @@ function Panel({ c, k, open, onOpen, fill }: { c: HeroCourse; k: number; open: b
           {c.live && <span className="uh-poster-go" aria-hidden="true">→</span>}
         </span>
       ) : (
-        <span className="uh-poster-name">{POSTER[c.id] ?? c.short}{!c.live && <i className="uh-soon">Coming soon</i>}</span>
+        <span className="uh-poster-name">{POSTER[c.id] ?? c.short}</span>
       )}
     </>
   );

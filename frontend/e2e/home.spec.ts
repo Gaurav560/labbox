@@ -181,10 +181,11 @@ test("the hero's poster screen: one course open, a click opens another, the open
   await expect(open.locator(".uh-slip")).toContainText("Ship AI inside a real company");
   expect(await open.locator("img").first().getAttribute("src")).toBe("/ukiyo/hero-new/forward-deployed-engineer.webp");
   await page.mouse.move(5, 5);
-  await expect(open.locator(".uh-cart2")).toHaveText("AI securityComing soon", { timeout: 6000 }); // it moves on by itself, in the owner's order; not built yet
+  await expect(open.locator(".uh-cart2")).toHaveText("AI security", { timeout: 6000 }); // it moves on by itself, in the owner's order
   await screen.hover();
   await screen.getByRole("button", { name: "Show Build your own MCP servers" }).click();
-  await expect(open.locator(".uh-cart2")).toHaveText("MCP serversComing soon");
+  await expect(open.locator(".uh-cart2")).toHaveText("MCP servers");
+  await expect(open.locator(".uh-slip-soon")).toHaveText("Coming soon"); // not built yet: said in the note
   expect(await open.evaluate((e) => e.tagName)).toBe("DIV"); // coming soon: nothing to open yet
   await screen.getByRole("button", { name: "Show Spring AI" }).click();
   await open.click();
