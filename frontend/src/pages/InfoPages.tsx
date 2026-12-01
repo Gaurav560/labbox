@@ -141,10 +141,10 @@ export function PricingPage() {
       lines: [
         "Every lab's lessons, tasks and instant checks",
         "A Linux lab machine in your browser, with an editor and a terminal",
+        "Jarvis, your own personal voice agent, 24/7: he knows your labs, your code and where you are stuck; talk with him out loud, up to 20 minutes a day",
         "Real models through the LabBox gateway, with a daily allowance",
         "AI code completion in the editor, line by line, and an AI code assistant that explains, reviews and helps when you are stuck",
         "Token Factory: your own API key for open-source models, with a daily and weekly allowance",
-        "Jarvis, your personal AI agent, 24/7: he knows your labs, your code and where you are stuck; talk with him out loud, up to 20 minutes a day",
         "A certificate with its own link for every lab you finish",
         "Every Premium Read",
       ],
