@@ -303,11 +303,13 @@ export function TermsPage() {
 }
 
 /*
- * Feedback and support (owner, 1 December: "build feedback and support"). One form, two pages. A signed-in learner's
- * account is attached; a visitor gives an email to reply to. Messages reach admins in Admin, Messages.
+ * Feedback and support (owner, 1 December: "build feedback and support", then "minimal yet beautiful, classy"). One quiet
+ * form on two pages, switched at the top. A signed-in learner's account is attached; a visitor gives an email to reply
+ * to. Messages reach admins in Admin, Messages.
  */
-const SUPPORT_TOPICS: [string, string][] = [["lab", "A lab or its machine"], ["account", "My account or sign-in"], ["jarvis", "Jarvis"],
+const SUPPORT_TOPICS: [string, string][] = [["lab", "A lab"], ["account", "Account and sign-in"], ["jarvis", "Jarvis"],
   ["billing", "Plans and payment"], ["other", "Something else"]];
+const RATINGS = ["Poor", "Fair", "Good", "Great", "Love it"];
 
 function ContactForm({ kind }: { kind: "feedback" | "support" }) {
   const { user } = useAuth();
@@ -331,67 +333,82 @@ function ContactForm({ kind }: { kind: "feedback" | "support" }) {
   };
   if (state === "sent") {
     return (
-      <div className="contact-done" role="status">
+      <div className="ct-done" role="status">
+        <span className="ct-done-mark" aria-hidden="true">✓</span>
         <strong>{kind === "support" ? "Thanks, we have your request." : "Thank you for the feedback."}</strong>
-        <p>{kind === "support" ? `We will reply ${user ? "to the email on your account" : "by email"}, usually within a working day.` : "We read every message; it shapes what we build next."}</p>
-        <Link className="btn" to={user ? "/labs" : "/"}>{user ? "Back to your labs" : "Back to LabBox"}</Link>
+        <p>{kind === "support" ? `We will reply ${user ? "to the email on your account" : "by email"}, usually within a working day.` : "Every message is read by the team, and it shapes what we build next."}</p>
+        <Link className="ct-link" to={user ? "/labs" : "/"}>{user ? "Back to your labs →" : "Back to LabBox →"}</Link>
       </div>
     );
   }
   return (
-    <form className="contact-form" onSubmit={submit} aria-label={kind === "support" ? "Ask for help" : "Send feedback"}>
+    <form className="ct-form" onSubmit={submit} aria-label={kind === "support" ? "Ask for help" : "Send feedback"}>
       {kind === "support" ? (
-        <label className="contact-field">
-          <span>What is it about?</span>
-          <select value={topic} onChange={(e) => setTopic(e.target.value)}>
-            {SUPPORT_TOPICS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        </label>
-      ) : (
-        <fieldset className="contact-field contact-rating">
-          <legend>How is LabBox for you?</legend>
-          <div role="radiogroup" aria-label="Rating">
-            {["1", "2", "3", "4", "5"].map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={topic === n} className={topic === n ? "on" : ""} onClick={() => setTopic(topic === n ? "" : n)}
-                aria-label={`${n} of 5`}>{["😞", "🙁", "😐", "🙂", "😍"][Number(n) - 1]}</button>
+        <div className="ct-field">
+          <span className="ct-label" id="ct-topic">What is it about?</span>
+          <div className="ct-chips" role="radiogroup" aria-labelledby="ct-topic">
+            {SUPPORT_TOPICS.map(([v, l]) => (
+              <button key={v} type="button" role="radio" aria-checked={topic === v} className={topic === v ? "on" : ""} onClick={() => setTopic(v)}>{l}</button>
             ))}
           </div>
-        </fieldset>
-      )}
-      <label className="contact-field">
-        <span>{kind === "support" ? "What happened? What did you expect?" : "What should we keep, change or add?"}</span>
-        <textarea required minLength={3} maxLength={4000} rows={7} value={message} onChange={(e) => setMessage(e.target.value)}
-          placeholder={kind === "support" ? "The lab, the chapter and what you saw help us most." : "Anything at all: a lab, Jarvis, the editor, the price."} />
-      </label>
-      {user ? (
-        <p className="contact-who">Sent as <b>{user.display_name || user.username}</b>; we reply to the email on your account.</p>
+        </div>
       ) : (
-        <label className="contact-field">
-          <span>Your email, so we can reply</span>
+        <div className="ct-field">
+          <span className="ct-label" id="ct-rate">How is LabBox for you?</span>
+          <div className="ct-scale" role="radiogroup" aria-labelledby="ct-rate">
+            {RATINGS.map((l, i) => {
+              const n = String(i + 1);
+              return (
+                <button key={n} type="button" role="radio" aria-checked={topic === n} aria-label={`${n} of 5`} className={topic === n ? "on" : ""}
+                  onClick={() => setTopic(topic === n ? "" : n)}><b>{n}</b><small>{l}</small></button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <label className="ct-field">
+        <span className="ct-label">{kind === "support" ? "What happened? What did you expect?" : "What should we keep, change or add?"}</span>
+        <textarea required minLength={3} maxLength={4000} rows={6} value={message} onChange={(e) => setMessage(e.target.value)}
+          placeholder={kind === "support" ? "The lab, the chapter and what you saw help us most." : "A lab, Jarvis, the editor, the price: anything at all."} />
+      </label>
+      {!user && (
+        <label className="ct-field">
+          <span className="ct-label">Your email, so we can reply</span>
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
         </label>
       )}
-      {error && <p className="contact-error" role="alert">{error}</p>}
-      <button className="btn btn-primary" type="submit" disabled={state === "sending" || message.trim().length < 3}>
-        {state === "sending" ? "Sending..." : kind === "support" ? "Send to support →" : "Send feedback →"}
-      </button>
+      {error && <p className="ct-error" role="alert">{error}</p>}
+      <div className="ct-send">
+        <span className="ct-who">{user ? <>Sent as <b>{user.display_name || user.username}</b></> : "We reply within a working day."}</span>
+        <button className="ct-btn" type="submit" disabled={state === "sending" || message.trim().length < 3}>
+          {state === "sending" ? "Sending..." : kind === "support" ? "Send to support →" : "Send feedback →"}
+        </button>
+      </div>
     </form>
   );
 }
 
-export function SupportPage() {
+function ContactPage({ kind }: { kind: "feedback" | "support" }) {
+  const support = kind === "support";
   return (
-    <InfoLayout title="Support" intro={<p>Stuck on a lab, a sign-in or anything else? Tell us here and we will help. For anything urgent, write to {mail}.</p>}>
-      <ContactForm kind="support" />
-      <p className="contact-more">Many answers are already in the <Link to="/faq">FAQs</Link>.</p>
+    <InfoLayout title={support ? "Support" : "Feedback"}>
+      <div className="ct">
+        <nav className="ct-switch" aria-label="Support or feedback">
+          <Link to="/support" className={support ? "on" : ""} aria-current={support ? "page" : undefined}>Support</Link>
+          <Link to="/feedback" className={support ? "" : "on"} aria-current={support ? undefined : "page"}>Feedback</Link>
+        </nav>
+        <p className="ct-lead">{support ? "Stuck on a lab, a sign-in or anything else? Tell us and we will help." : "What works, what does not, and what you would like next."}</p>
+        <ContactForm key={kind} kind={kind} />
+        <p className="ct-foot">{support ? <>Answers to common questions are in the <Link to="/faq">FAQs</Link>. </> : null}Prefer email? {mail}</p>
+      </div>
     </InfoLayout>
   );
 }
 
+export function SupportPage() {
+  return <ContactPage kind="support" />;
+}
+
 export function FeedbackPage() {
-  return (
-    <InfoLayout title="Feedback" intro={<p>Tell us what works, what does not, and what you would like next. Every message is read by the team.</p>}>
-      <ContactForm kind="feedback" />
-    </InfoLayout>
-  );
+  return <ContactPage kind="feedback" />;
 }

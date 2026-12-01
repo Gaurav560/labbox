@@ -12,7 +12,7 @@ test("a visitor asks for support, a learner sends feedback, an admin reads and c
   await page.locator("footer").getByRole("link", { name: "Support" }).first().click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Support");
   const form = page.getByRole("form", { name: "Ask for help" });
-  await form.getByLabel("What is it about?").selectOption("lab");
+  await form.getByRole("radio", { name: "A lab" }).click();
   await form.getByLabel(/What happened/).fill(`${note}: my lab will not start`);
   await form.getByLabel(/Your email/).fill("visitor@example.org");
   await form.getByRole("button", { name: "Send to support →" }).click();

@@ -9,7 +9,7 @@
  * learner's first click anywhere (or on "Tap to hear Jarvis"); the microphone opens then too.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ApiError, jarvisApi, jarvisLiveApi, type JarvisLiveMemory, type JarvisLiveStatus, type JarvisLiveTurn, type JarvisLiveUsage, type JarvisStatus,
 } from "../api";
@@ -452,6 +452,15 @@ function Live({ guest = false }: { guest?: boolean }) {
     if (!silent) setPhase("idle");
   }, []);
 
+  // A visitor's two minutes are up (owner, 1 December: "how after 2 mins?"): once his goodbye has played, the microphone
+  // and the connection close, and the panel shows how to keep talking (sign up).
+  const [guestDone, setGuestDone] = useState(false);
+  useEffect(() => {
+    if (!guest || problem !== "limit" || playing) return;
+    const t = window.setTimeout(() => { disconnect(true); setGuestDone(true); }, 1200);
+    return () => window.clearTimeout(t);
+  }, [guest, problem, playing, disconnect]);
+
   const connect = useCallback(async (greet: boolean, opening = false) => {
     if (ws.current && ws.current.readyState <= WebSocket.OPEN) return;
     closing.current = false;
@@ -638,7 +647,8 @@ function Live({ guest = false }: { guest?: boolean }) {
     : "listening";
   const micOn = live && micOpen && !muted;
   const avail = st.availability;
-  const used = usage ? `${mmss(usage.voice_seconds)} of ${mmss(usage.voice_limit_seconds)} today` : "";
+  // never past the limit on screen ("2:18 of 2:00": his goodbye sentence runs a few seconds over)
+  const used = usage ? `${mmss(Math.min(usage.voice_seconds, usage.voice_limit_seconds))} of ${mmss(usage.voice_limit_seconds)} today` : "";
 
   return (
     <div className={`jl ${open ? "is-open" : ""}`} data-state={state} data-phase={phase}>
@@ -769,6 +779,14 @@ function Live({ guest = false }: { guest?: boolean }) {
               {needTap && <button type="button" className="btn btn-small btn-primary jl-tap" onClick={() => ensureMic()}>Tap to hear Jarvis</button>}
               {live && !voiceReady && <p className="jl-hint">His voice is not set up yet, so his words appear here.</p>}
               {note && phase !== "lost" && <p className="jl-hint jl-warn" role="status">{note}</p>}
+              {guest && (guestDone || (st !== null && !st.availability.available && /two minutes/i.test(st.availability.reason))) ? (
+                <div className="jl-guest-end">
+                  <strong>That was your two minutes with Jarvis.</strong>
+                  <p>Sign up to keep talking. He sits beside every lab: he knows your code, follows the lesson with you and points at the line that matters.</p>
+                  <Link className="btn btn-primary" to="/login?signup=1">Sign up with Google or GitHub →</Link>
+                  <small>Come back tomorrow for another two minutes without an account.</small>
+                </div>
+              ) : (
               <footer className="jl-bar">
                 {live ? (
                   <>
@@ -789,6 +807,7 @@ function Live({ guest = false }: { guest?: boolean }) {
                 ) : null}
                 {used && <span className="jl-used" title="Voice time used today">{used}</span>}
               </footer>
+              )}
             </>
           )}
         </section>
