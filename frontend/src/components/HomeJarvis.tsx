@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { START_EVENT } from "./JarvisLive";
+import { START_EVENT } from "./jarvisEvents";
 import JarvisVisual from "./JarvisVisual";
 
 /*
@@ -36,7 +36,7 @@ export default function HomeJarvis({ signedIn }: { signedIn: boolean }) {
     <section id="jarvis" className="uh-section uh-jarvis" aria-labelledby="jarvis-title">
       <div className="hj-text">
         <p className="u-kicker">Jarvis</p>
-        <h2 id="jarvis-title">Your personal AI agent. <em>24/7.</em></h2>
+        <h2 id="jarvis-title">Your personal AI voice agent. <em>24/7.</em></h2>
         <p className="uh-section-lead">Jarvis sits beside every lab. Ask him anything out loud, the way you would ask a senior engineer next to you.</p>
         <ul className="hj-list">{LINES.map((l) => <li key={l}>{l}</li>)}</ul>
         <div className="hj-cta">

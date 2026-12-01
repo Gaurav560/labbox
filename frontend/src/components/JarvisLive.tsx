@@ -14,6 +14,7 @@ import {
   ApiError, jarvisApi, jarvisLiveApi, type JarvisLiveMemory, type JarvisLiveStatus, type JarvisLiveTurn, type JarvisLiveUsage, type JarvisStatus,
 } from "../api";
 import { useAuth } from "../auth";
+import { START_EVENT } from "./jarvisEvents";
 import JarvisVisual from "./JarvisVisual";
 import { autoTargets, NOTE_EVENT, OPEN_EVENT, setPendingOpen, snapshot, type JarvisNote, type OpenTarget, type PointTarget } from "./jarvisScreen";
 import { pointAt } from "./jarvisLaser";
@@ -71,8 +72,6 @@ export default function JarvisLive() {
   return <Live />;
 }
 
-/** The home page's "Talk to Jarvis" button opens the panel and starts the talk. */
-export const START_EVENT = "labbox:jarvis-start";
 
 function Live({ guest = false }: { guest?: boolean }) {
   const { pathname: here } = useLocation();
