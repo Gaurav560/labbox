@@ -596,6 +596,7 @@ function Live({ guest = false }: { guest?: boolean }) {
   useEffect(() => () => { disconnect(true); audio.current?.close(); audio.current = null; }, [disconnect]);
 
   /* They open him: he starts the conversation (a new one, or, if connected, the server's opener after a quiet while). */
+  const spentRef = useRef(false);
   const inline = useRef(false); // the talk runs in the home page's own Jarvis panel; the corner card stays closed
   useEffect(() => {
     const go = (e: Event) => { inline.current = !!(e as CustomEvent<{ inline?: boolean }>).detail?.inline; startRef.current(); };
@@ -607,6 +608,7 @@ function Live({ guest = false }: { guest?: boolean }) {
     return () => { window.removeEventListener(START_EVENT, go); window.removeEventListener(END_EVENT, end); window.removeEventListener(MUTE_EVENT, mute); };
   }, []);
   const start = async () => {
+    if (spentRef.current) return; // a visitor with no time left: the panels already say so
     userEnded.current = false;
     if (!inline.current) setOpen(true);
     setView("main");
@@ -639,8 +641,11 @@ function Live({ guest = false }: { guest?: boolean }) {
     jarvisLiveApi.setPreferences(p).then((prefs) => setSt((s) => (s ? { ...s, preferences: prefs } : s))).catch(() => {});
 
   // The home page's Jarvis panel shows this talk when it was started there (inline): state, lines, orb, time.
+  // A visitor whose two minutes are used: the home page's panel says so at once, before any tap (owner, 1 December).
+  const spent = guest && !!st && !st.availability.available && /two minutes/i.test(st.availability.reason);
+  spentRef.current = spent;
   useEffect(() => {
-    if (!inline.current) return;
+    if (!inline.current && !spent) return;
     const lastJ = [...lines].reverse().find((l) => l.who === "jarvis");
     const speaking = playing || (phase === "live" && server === "speaking" && !!lastJ?.text);
     const s2 = problem === "limit" ? "limit" : problem === "permission" ? "permission" : problem === "error" ? "error"
@@ -648,12 +653,12 @@ function Live({ guest = false }: { guest?: boolean }) {
       : muted ? "muted" : speaking ? "speaking" : server === "processing" ? "processing" : "listening";
     const lim = usage ? Math.min(usage.voice_seconds, usage.voice_limit_seconds) : 0;
     publishMirror({
-      active: phase !== "idle" || guestDone || problem === "limit" || problem === "permission",
+      active: spent || phase !== "idle" || guestDone || problem === "limit" || problem === "permission",
       state: s2, label: LABEL[s2 as LState] ?? "", lines: lines.filter((l) => l.text).map(({ id, who, text }) => ({ id, who, text })).slice(-4),
-      audio: audioObj, used: usage ? `${mmss(lim)} of ${mmss(usage.voice_limit_seconds)}` : "", muted, guestDone,
+      audio: audioObj, used: usage ? `${mmss(lim)} of ${mmss(usage.voice_limit_seconds)}` : "", muted, guestDone: guestDone || spent,
       note: problem === "permission" ? "Allow the microphone for this site, then try again." : note,
     });
-  }, [lines, playing, phase, server, problem, muted, usage, audioObj, guestDone, note]);
+  }, [lines, playing, phase, server, problem, muted, usage, audioObj, guestDone, note, spent]);
 
   if (!enabled || !st) return null;
   const live = phase === "live";

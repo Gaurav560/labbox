@@ -47,20 +47,20 @@ export default function HomeJarvis({ signedIn }: { signedIn: boolean }) {
         <ul className="hj-list">{LINES.map((l) => <li key={l}>{l}</li>)}</ul>
         <div className="hj-cta">
           {/* Visitors talk to him right here for two minutes, no sign-up (owner, 1 December) */}
-          <button type="button" className="h-btn h-btn-primary hj-talk" onClick={talk} disabled={!!live && !live.guestDone && live.state !== "idle"}>
-            <span className="hj-mic" aria-hidden="true" />Talk to Jarvis now
+          <button type="button" className="h-btn h-btn-primary hj-talk" onClick={talk} disabled={!!live && (live.guestDone || live.state !== "idle")}>
+            <span className="hj-mic" aria-hidden="true" />{live?.guestDone ? "Two minutes used today" : "Talk to Jarvis now"}
           </button>
           <span className="hj-note">{signedIn ? "Up to 20 minutes of voice a day with Pro." : "2 minutes, no sign-up. Allow the microphone when asked."}</span>
         </div>
       </div>
       {live ? (
         <div className={`hj-panel is-live is-${live.state}`} aria-label="Talking with Jarvis" aria-live="polite">
-          <div className="hj-top"><b>JARVIS</b><span>{live.label}</span></div>
+          <div className="hj-top"><b>JARVIS</b><span className={live.guestDone ? "" : "hj-live-tag"}>{live.guestDone ? "Time used" : <><i />Live · {live.label}</>}</span></div>
           <div className="hj-orb"><JarvisVisual audio={live.audio} state={live.state} /></div>
           {live.guestDone ? (
             <div className="hj-end">
-              <strong>That was your two minutes with Jarvis.</strong>
-              <p>Sign up to keep talking: he sits beside every lab, knows your code and points at the line that matters.</p>
+              <strong>Your two minutes with Jarvis are used for today.</strong>
+              <p>Sign up to keep talking: he sits beside every lab, knows your code and points at the line that matters. Without an account, come back tomorrow for two more minutes.</p>
               <Link className="h-btn h-btn-primary" to="/login?signup=1">Sign up with Google or GitHub →</Link>
             </div>
           ) : (
@@ -79,14 +79,14 @@ export default function HomeJarvis({ signedIn }: { signedIn: boolean }) {
         </div>
       ) : (
         <button type="button" className="hj-panel is-sample" onClick={talk} aria-label="Talk to Jarvis now (a sample conversation plays until you start)">
-          <div className="hj-top"><b>JARVIS</b><span>{state === "speaking" ? "Speaking" : state === "listening" ? "Listening" : "Ready"}</span></div>
+          <div className="hj-top"><b>JARVIS</b><span className="hj-sample-tag">Sample conversation</span></div>
           <div className="hj-orb"><JarvisVisual audio={null} state={state} /></div>
           <div className="hj-log" aria-hidden="true">
             {SAMPLE.slice(0, Math.min(shown, SAMPLE.length)).map((m, i) => (
               <p key={i} className={`hj-line is-${m.who}`}><span>{m.who === "you" ? "You" : "Jarvis"}</span>{m.text}</p>
             ))}
           </div>
-          <span className="hj-tap">Tap to talk</span>
+          <span className="hj-tap"><i className="hj-mic" aria-hidden="true" />Tap to talk to the real Jarvis</span>
         </button>
       )}
     </section>
