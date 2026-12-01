@@ -406,3 +406,12 @@ export const jarvisLiveApi = {
   history: (limit = 60) => request<JarvisLiveTurn[]>("GET", `/api/jarvis/live/history?limit=${limit}`),
   clearHistory: () => request<{ deleted: number }>("DELETE", "/api/jarvis/live/history"),
 };
+
+// Feedback and support (owner, 1 December)
+export interface ContactIn { kind: "feedback" | "support"; message: string; email?: string; topic?: string; page?: string }
+export interface ContactMessage { id: number; kind: string; email: string; topic: string; message: string; page: string; status: "open" | "closed"; username: string | null; created_at: string }
+export const contactApi = {
+  send: (m: ContactIn) => request<{ ok: boolean; id: number }>("POST", "/api/contact", m),
+  list: (status: "open" | "closed" | "all" = "open") => request<ContactMessage[]>("GET", `/api/admin/messages?status=${status}`),
+  setStatus: (id: number, status: "open" | "closed") => request<{ ok: boolean }>("PUT", `/api/admin/messages/${id}`, { status }),
+};

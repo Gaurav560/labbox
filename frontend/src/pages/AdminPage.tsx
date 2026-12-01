@@ -8,7 +8,7 @@ import { useAuth } from "../auth";
 import Logo from "../components/Logo";
 import ThemeButton from "../components/ThemeButton";
 import { LIBRARY_TABS } from "./LibraryPage";
-import { jarvisApi, type JarvisAdmin } from "../api";
+import { contactApi, jarvisApi, type ContactMessage, type JarvisAdmin } from "../api";
 
 // The admin area (Phase J): what to improve, and what is running. Only for accounts with is_admin;
 // the backend refuses everyone else, this page only hides itself.
@@ -23,6 +23,7 @@ const TABS = [
   ["jarvis", "Jarvis"],
   ["errors", "Errors"],
   ["library", "Premium Reads"],
+  ["messages", "Messages"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -569,6 +570,39 @@ function SpendTab() {
   );
 }
 
+/* Feedback and support messages (owner, 1 December): read them, reply by email, close them. */
+function MessagesTab() {
+  const [status, setStatus] = useState<"open" | "closed" | "all">("open");
+  const [rows, error, reload] = useLoad<ContactMessage[]>(() => contactApi.list(status), [status]);
+  const close = (m: ContactMessage) => contactApi.setStatus(m.id, m.status === "open" ? "closed" : "open").then(reload).catch(() => {});
+  return (
+    <Panel title="Messages" note="Feedback and support requests from learners and visitors. Reply by email, then close the message."
+      actions={<>
+        <select className="adm-select" aria-label="Which messages" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+          <option value="open">Open</option><option value="closed">Closed</option><option value="all">All</option>
+        </select>
+        <button className="btn btn-small" onClick={reload}>Refresh</button>
+      </>}>
+      {!rows ? <Loading error={error} /> : rows.length === 0 ? <p className="muted">No {status === "all" ? "" : status} messages.</p> : (
+        <table className="adm-table">
+          <thead><tr><th>When</th><th>Kind</th><th>From</th><th>Message</th><th /></tr></thead>
+          <tbody>
+            {rows.map((m) => (
+              <tr key={m.id}>
+                <td>{when(m.created_at)}</td>
+                <td>{m.kind === "support" ? "Support" : "Feedback"}{m.topic && <div className="muted small-text">{m.kind === "feedback" ? `${m.topic} of 5` : m.topic}</div>}</td>
+                <td>{m.username ?? <span className="muted">visitor</span>}{m.email && <div className="small-text"><a href={`mailto:${m.email}?subject=${encodeURIComponent(`Re: your LabBox ${m.kind}`)}`}>{m.email}</a></div>}</td>
+                <td className="adm-msg">{m.message}{m.page && <div className="muted small-text">from {m.page}</div>}</td>
+                <td><button className="btn btn-small" onClick={() => close(m)}>{m.status === "open" ? "Close" : "Reopen"}</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Panel>
+  );
+}
+
 function ErrorsTab() {
   const [rows, error, reload] = useLoad<AdminError[]>(() => admin.errors(), []);
   return (
@@ -783,6 +817,7 @@ export default function AdminPage() {
         {tab === "jarvis" && <JarvisTab />}
         {tab === "errors" && <ErrorsTab />}
         {tab === "library" && <LibraryTab />}
+        {tab === "messages" && <MessagesTab />}
       </main>
     </div>
   );

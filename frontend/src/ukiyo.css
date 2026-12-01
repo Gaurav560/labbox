@@ -2381,3 +2381,23 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .hj-mic { width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 0 #ffffffaa; animation: hj-pulse 1.8s ease-out infinite; }
 @keyframes hj-pulse { 0% { box-shadow: 0 0 0 0 #ffffffaa; } 80%, 100% { box-shadow: 0 0 0 10px #ffffff00; } }
 @media (prefers-reduced-motion: reduce) { .hj-mic { animation: none; } }
+/* Feedback and support (owner, 1 December) */
+.contact-form { display: grid; gap: 18px; max-width: 640px; margin-top: 8px; }
+.contact-field { display: grid; gap: 7px; margin: 0; padding: 0; border: 0; }
+.contact-field > span, .contact-field legend { font-weight: 600; font-size: 15px; }
+.contact-field select, .contact-field input, .contact-field textarea { font: inherit; font-size: 15px; padding: 11px 13px; border-radius: 8px;
+  border: 1px solid var(--rule); background: var(--card); color: var(--text); }
+.contact-field textarea { resize: vertical; min-height: 150px; line-height: 1.5; }
+.contact-field :is(select, input, textarea):focus { outline: 2px solid var(--indigo); outline-offset: 1px; }
+.contact-rating [role="radiogroup"] { display: flex; gap: 8px; }
+.contact-rating button { font-size: 24px; width: 50px; height: 50px; border-radius: 12px; border: 1px solid var(--rule); background: var(--card); cursor: pointer;
+  filter: grayscale(.8); opacity: .75; transition: transform .15s, filter .15s, opacity .15s; }
+.contact-rating button:hover, .contact-rating button.on { filter: none; opacity: 1; transform: translateY(-2px); }
+.contact-rating button.on { border-color: var(--vermilion); box-shadow: 0 0 0 2px color-mix(in srgb, var(--vermilion) 30%, transparent); }
+.contact-who { margin: 0; color: var(--muted); font-size: 14px; }
+.contact-error { margin: 0; color: var(--vermilion); }
+.contact-done { display: grid; gap: 10px; justify-items: start; padding: 22px 24px; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); max-width: 640px; }
+.contact-done strong { font: 700 20px var(--font-serif); }
+.contact-done p { margin: 0; color: var(--muted); }
+.contact-more { margin-top: 22px; color: var(--muted); }
+.adm-msg { max-width: 520px; white-space: pre-wrap; }

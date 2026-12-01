@@ -50,7 +50,7 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   await expect(machine).not.toContainText("VS Code");
   // The catalog comes from the server: a folding screen, one panel per category, not every lab (owner, 25 November).
   const languages = page.locator("#labs .uh-panel", { hasText: "Languages" });
-  await expect(languages).toContainText(/\d+ labs/);
+  await expect(languages).toContainText("Python from zero"); // every lab listed, no count (owner, 1 December)
   await expect(languages).toHaveAttribute("href", "/login?signup=1");
   await expect(page.locator("#labs .u-row")).toHaveCount(0);
   await expect(page.locator("#labs .uh-all a")).toHaveText("See labs →");
@@ -70,7 +70,7 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   // "AI labs" in the menu jumps to the AI section (owner, 27 November).
   await expect(page.locator(".home-nav").getByRole("link", { name: "AI labs" })).toHaveAttribute("href", "#hero");
   await expect(page.locator("#inside")).toHaveCount(0); // the Inside a lab section is gone (owner, 25 November)
-  await expect(page.locator("#labs .uh-panel", { hasText: "DevOps" })).toContainText(/\d+ labs?/);
+  await expect(page.locator("#labs .uh-panel", { hasText: "DevOps" })).not.toContainText(/\d+ labs?/);
   // The closing panel has no "first win" line.
   await expect(page.locator(".uh-final")).not.toContainText("first win");
 

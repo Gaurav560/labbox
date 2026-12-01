@@ -1,5 +1,13 @@
 # Changelog
 
+## 1 December: Feedback and Support
+
+- Owner: "build feedback and support". `/support` (what it is about, what happened) and `/feedback` (a 1 to 5 rating and
+  a message), linked from every page's footer and the profile menu (which also passes the page they were on). A
+  signed-in learner's account is attached; a visitor gives an email. 10 messages an hour per address. There is no email
+  sending on the server, so messages are stored (table `contact_message`, migration 0023, additive) and read in Admin,
+  Messages: who sent it, a reply link to their email, the page, Close and Reopen.
+
 ## 1 December: nothing free; Pro and Teams; the hero ready for everyone
 
 - Nothing is called free any more (owner: "remove free, I am not giving it for free, too costly"): "Start free" is
