@@ -85,12 +85,19 @@ def _authorize(request_cookie: str | None, lab_id: str, port: int, any_port: boo
     return user, lab, _target(user, lab, port, any_port)
 
 
+def _their_cookies(raw: str) -> str:
+    """The learner app's own cookies, never ours, each trimmed and joined with "; ". Untrimmed, a list that began with
+    our cookie came out as " _ga=..." (a leading space), which the HTTP client refuses: every VS Code page then failed
+    with 500 on labs.telusko.com, where Telusko's analytics cookies ride along (owner, 1 December)."""
+    return "; ".join(c.strip() for c in raw.split(";") if c.strip() and not c.strip().startswith(COOKIE + "="))
+
+
 def _forward_headers(headers, prefix: str) -> dict[str, str]:
     out = {k: v for k, v in headers.items() if k.lower() not in _HOP and k.lower() != "cookie"}
     # Keep the learner app's own cookies, never ours.
-    cookies = [c for c in headers.get("cookie", "").split(";") if c.strip() and not c.strip().startswith(COOKIE + "=")]
+    cookies = _their_cookies(headers.get("cookie", ""))
     if cookies:
-        out["cookie"] = ";".join(cookies)
+        out["cookie"] = cookies
     out["x-forwarded-prefix"] = prefix
     return out
 
@@ -161,11 +168,11 @@ async def proxy_ws(ws: WebSocket, lab_id: str, port: int, path: str, full_path: 
         return
     url = (f"ws://{target}{quote(ws.url.path)}" if full_path else f"ws://{target}/{quote(path)}") + (f"?{ws.url.query}" if ws.url.query else "")
     # The app's own cookies (VS Code keeps its connection token in one), never ours.
-    cookies = [c for c in ws.headers.get("cookie", "").split(";") if c.strip() and not c.strip().startswith(COOKIE + "=")]
+    cookies = _their_cookies(ws.headers.get("cookie", ""))
     try:
         upstream = await websockets.connect(
             url, open_timeout=5, max_size=None if full_path else 2**22,
-            additional_headers={"cookie": ";".join(cookies)} if cookies else None,
+            additional_headers={"cookie": cookies} if cookies else None,
         )
     except (OSError, websockets.WebSocketException, asyncio.TimeoutError):
         await ws.close(code=1011, reason=f"Nothing is answering on port {port}")
