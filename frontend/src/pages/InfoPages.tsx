@@ -164,7 +164,7 @@ export function PricingPage() {
     {
       id: "pro", name: "Pro", price: "Price soon", note: "For every learner",
       lines: [
-        "Access to all labs: every lesson, task and instant check",
+        "Every lab access",
         "A Linux lab machine in your browser, with an editor and a terminal",
         "Jarvis, your own personal voice agent, 24/7: he knows your labs, your code and where you are stuck; talk with him out loud, up to 20 minutes a day",
         "Real models through the LabBox gateway, with a daily allowance",
