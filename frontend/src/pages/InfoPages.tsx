@@ -165,7 +165,7 @@ export function PricingPage() {
       id: "pro", name: "Pro", price: "Price soon", note: "For every learner",
       lines: [
         "Every lab access",
-        "A Linux lab machine in your browser, with an editor and a terminal",
+        "Your own containerised Linux machine for every lab, ready in under a minute: VS Code, a terminal and every tool already set up",
         "Jarvis, your own personal voice agent, 24/7: he knows your labs, your code and where you are stuck; talk with him out loud, up to 20 minutes a day",
         "Real models through the LabBox gateway, with a daily allowance",
         "AI code completion in the editor, line by line, and an AI code assistant that explains, reviews and helps when you are stuck",
