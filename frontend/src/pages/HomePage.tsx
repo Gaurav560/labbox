@@ -51,7 +51,7 @@ export default function HomePage() {
       <header className="home-header">
         <Logo to="/" />
         <nav aria-label="Main" className="home-nav">
-          <a href="#ai">AI labs</a>{/* jumps to the AI section (owner, 27 November) */}
+          <a href="#hero">AI labs</a>{/* jumps to the hero's AI labs (owner, 1 December; was the AI section, 27 November) */}
           <Link to="/library">Premium Reads</Link>
           <Link to="/pricing">Pricing</Link>
           {SHOW_UPCOMING && <a href="#soon">Coming soon</a>}
@@ -75,7 +75,7 @@ export default function HomePage() {
             after a Netflix concept the owner picked; one poster open, a click opens another, the open one opens the course. */}
         {/* Two heroes, one per visitor, 70 to 30 (owner, 30 November; heroVariant.ts) */}
         {hero === "cards" ? (
-          <section className="uh-hero is-strip" aria-labelledby="hero-title">
+          <section id="hero" className="uh-hero is-strip" aria-labelledby="hero-title">
             <div className="uh-hero-text">
               <p className="uh-for">Only for serious upskillers</p>
               <h1 id="hero-title"><span className="uh-line">The AI wave is here.</span> <em className="uh-line">Learn to ride it.</em></h1>
@@ -86,7 +86,7 @@ export default function HomePage() {
             <HeroStrip look="editorial" />
           </section>
         ) : (
-          <section className="uh-hero is-screen" aria-labelledby="hero-title">
+          <section id="hero" className="uh-hero is-screen" aria-labelledby="hero-title">
             {/* Owner, 30 November: only the two bold lines on the far left, written bottom to top; the rest below the posters. */}
             <h1 id="hero-title" className="uh-hero-vert"><span className="uh-line">The AI wave is here.</span> <em className="uh-line">Learn to ride it.</em></h1>
             <HeroPanels fill={chosenFill()} />
@@ -146,7 +146,8 @@ export default function HomePage() {
                     <span className="uh-panel-name" aria-hidden="true">{label}</span>
                     <span className="uh-panel-open" aria-hidden="true">
                       <strong>{label}</strong>
-                      <ul>{g.labs.map((l) => <li key={l.id}>{l.title}</li>)}</ul>
+                      <ul>{[...g.labs].sort((a, b) => Number(b.id === "forward-deployed-engineer") - Number(a.id === "forward-deployed-engineer"))
+                        .map((l) => <li key={l.id}>{l.title}</li>)}</ul>{/* Forward Deployed Engineer first (owner, 1 December) */}
                     </span>
                   </Link>
                 );

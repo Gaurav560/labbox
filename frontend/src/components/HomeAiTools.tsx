@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 
 /*
- * Two AI features on the home page (owner, 1 December):
- * - "AI code completion, line by line": an editor where grey ghost text suggests the next line, accepted with Tab, one
- *   line after another (the lab editor's real completion, OpenAI gpt-4o-mini through the LabBox gateway);
- * - "we will be giving API keys with a daily allowance": open-source models served from LabBox's own token factory,
- *   one key per learner with a daily and a weekly limit.
+ * Two AI features on the home page (owner, 1 December), on a dark band (owner: "make this look cool"):
+ * - "AI code completion, line by line": an editor where the next line appears as glowing ghost text, taken with Tab,
+ *   one line after another (the lab editor's real completion, OpenAI gpt-4o-mini through the LabBox gateway);
+ * - "API keys we provide from our own Token Factory": open-source models on LabBox's own servers, one key per learner
+ *   with a daily and a weekly limit, shown as a metal key card with two gauges.
  * Display only: nothing is sent anywhere, and the key shown is a placeholder.
  */
 const CODE: { typed: string; ghost: string }[] = [
@@ -16,71 +16,90 @@ const CODE: { typed: string; ghost: string }[] = [
   { typed: "            ", ghost: "total += item.amount" },
   { typed: "    ", ghost: "return total" },
 ];
+const still = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-function CompletionDemo() {
-  const still = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+function Editor() {
   // step: line k shows its ghost at step 2k-1 and is accepted at step 2k
-  const [step, setStep] = useState(still ? CODE.length * 2 : 0);
+  const [step, setStep] = useState(() => (still() ? CODE.length * 2 : 0));
   useEffect(() => {
-    if (still) return;
-    const end = CODE.length * 2 + 2;
-    const t = window.setTimeout(() => setStep((s) => (s >= end ? 0 : s + 1)), step % 2 ? 1100 : 650);
+    if (still()) return;
+    const end = CODE.length * 2 + 3;
+    const t = window.setTimeout(() => setStep((s) => (s >= end ? 0 : s + 1)), step % 2 ? 1200 : 600);
     return () => window.clearTimeout(t);
-  }, [step, still]);
+  }, [step]);
   const rows = CODE.map((l, i) => {
-    if (i === 0) return { ...l, state: "done" as const };
-    const ghostAt = 2 * i - 1, acceptAt = 2 * i;
-    return { ...l, state: step >= acceptAt ? "done" as const : step >= ghostAt ? "ghost" as const : "hidden" as const };
-  }).filter((r) => r.state !== "hidden");
-  const ghosting = rows.some((r) => r.state === "ghost");
+    if (i === 0) return { ...l, st: "done" };
+    return { ...l, st: step >= 2 * i ? "done" : step >= 2 * i - 1 ? "ghost" : "hidden" };
+  }).filter((r) => r.st !== "hidden");
+  const ghosting = rows.some((r) => r.st === "ghost");
+  const finished = step >= CODE.length * 2;
   return (
-    <div className="ht-editor" role="img" aria-label="An editor where AI suggests each next line as grey text, accepted with Tab">
-      <div className="ht-tabs"><span className="is-on">claims.py</span><span>tests.py</span></div>
-      <pre className="ht-code">
+    <div className="ai2-editor" role="img" aria-label="An editor: the next line appears as grey text and is taken with Tab">
+      <div className="ai2-bar"><i /><i /><i /><span>claims.py</span></div>
+      <pre className="ai2-code">
         {rows.map((r, i) => (
-          <span key={i} className="ht-line">
-            <b>{i + 1}</b>{r.typed}{r.state === "done" ? r.ghost : <i className="ht-ghost">{r.ghost}</i>}
-            {r.state === "ghost" && <kbd>Tab</kbd>}
+          <span key={i} className={`ai2-line ${r.st === "ghost" ? "is-ghosting" : ""}`}>
+            <b>{i + 1}</b>{r.typed}{r.st === "done" ? r.ghost : <i className="ai2-ghost">{r.ghost}</i>}
+            {r.st === "ghost" && <span className="ai2-tab"><kbd>Tab</kbd></span>}
           </span>
         ))}
-        {!ghosting && step < CODE.length * 2 && <span className="ht-line"><b>{rows.length + 1}</b><span className="ht-caret" /></span>}
+        {!ghosting && !finished && <span className="ai2-line"><b>{rows.length + 1}</b>{"    "}<span className="ai2-caret" /></span>}
       </pre>
+      <div className="ai2-status"><span className="ai2-dot" />AI completion<span className="ai2-sep">·</span>never writes a task's answer</div>
+    </div>
+  );
+}
+
+function Gauge({ label, value, unit }: { label: string; value: number; unit: string }) {
+  const r = 30, c = 2 * Math.PI * r;
+  return (
+    <div className="ai2-gauge">
+      <svg viewBox="0 0 76 76" aria-hidden="true">
+        <circle cx="38" cy="38" r={r} className="ai2-g-bg" />
+        <circle cx="38" cy="38" r={r} className="ai2-g-fg" strokeDasharray={c} strokeDashoffset={c * (1 - value)} />
+      </svg>
+      <div><b>{label}</b><small>{unit}</small></div>
     </div>
   );
 }
 
 function KeyCard() {
   return (
-    <div className="ht-key" role="img" aria-label="Your LabBox API key, with a daily and a weekly allowance">
-      <div className="ht-key-top"><b>Token Factory</b><span>your API key · open-source models</span></div>
-      <code className="ht-key-value">lbx_live_••••••••••••••••7f3a</code>
-      <div className="ht-meter"><span>Today</span><i><em style={{ width: "38%" }} /></i><small>daily limit</small></div>
-      <div className="ht-meter"><span>This week</span><i><em style={{ width: "22%" }} /></i><small>weekly limit</small></div>
-      <pre className="ht-curl">{`curl https://labs.telusko.com/v1/chat/completions \\
-  -H "Authorization: Bearer $LABBOX_KEY" \\
-  -d '{"model": "llama", "messages": [...]}'`}</pre>
+    <div className="ai2-keywrap" role="img" aria-label="A LabBox Token Factory API key card with a daily and a weekly allowance">
+      <div className="ai2-card">
+        <div className="ai2-card-top"><span className="ai2-mark">LabBox</span><span className="ai2-card-kind">Token Factory</span></div>
+        <div className="ai2-chip" />
+        <code className="ai2-key">lbx_live_ •••• •••• •••• 7f3a</code>
+        <div className="ai2-card-foot"><span>Your API key</span><span>Open-source models</span></div>
+      </div>
+      <div className="ai2-gauges">
+        <Gauge label="Daily" value={0.38} unit="resets daily" />
+        <Gauge label="Weekly" value={0.22} unit="resets weekly" />
+      </div>
     </div>
   );
 }
 
 export default function HomeAiTools() {
   return (
-    <section id="ai-tools" className="uh-section uh-aitools" aria-labelledby="aitools-title">
-      <header className="uh-head">
-        <p className="u-kicker">Built-in AI</p>
-        <h2 id="aitools-title">AI in your editor. <em>API keys we provide from our own Token Factory.</em></h2>
-      </header>
-      <div className="ht-grid">
-        <article className="ht-card">
-          <h3>AI code completion, line by line</h3>
-          <p>As you type, the next line appears in grey. Press Tab to take it, or keep typing your own. It never writes a task's answer for you.</p>
-          <CompletionDemo />
-        </article>
-        <article className="ht-card">
-          <h3>Token Factory: your own API key, with a daily and weekly allowance</h3>
-          <p>LabBox runs open-source models on its own servers, a token factory. Every learner gets a personal API key for them, with a daily and a weekly limit, to use in the labs and in your own projects.</p>
-          <KeyCard />
-        </article>
+    <section id="ai-tools" className="uh-section ai2" aria-labelledby="aitools-title">
+      <div className="ai2-inner">
+        <header className="ai2-head">
+          <p className="ai2-kicker">Built-in AI</p>
+          <h2 id="aitools-title">AI in your editor. <em>API keys we provide from our own Token Factory.</em></h2>
+        </header>
+        <div className="ai2-grid">
+          <article className="ai2-col">
+            <Editor />
+            <h3>AI code completion, line by line</h3>
+            <p>As you type, the next line appears in grey. Press Tab to take it, or keep typing your own.</p>
+          </article>
+          <article className="ai2-col">
+            <KeyCard />
+            <h3>Your own API key, from our Token Factory</h3>
+            <p>We run open-source models on our own servers. Every learner gets a personal key with a daily and a weekly allowance, for the labs and for your own projects.</p>
+          </article>
+        </div>
       </div>
     </section>
   );

@@ -20,6 +20,11 @@
 - Home page "Built-in AI": code completion shown line by line (grey ghost text, Tab), and personal API keys for
   open-source models on LabBox's token factory with a daily and weekly allowance (owner's words). Both are on the Pro
   card too. The hero line is "No tutorial hell. You learn by building." and "Only for serious upskillers".
+- Home, more of the owner's edits: the lab machine right after the hero (its two halves aligned and steady, no "1/7
+  loaded" counter); no "5 live · 5 coming soon"; Built-in AI on a dark band (an editor with glowing line-by-line
+  completion, a Token Factory key card with daily and weekly gauges) under "AI in your editor. API keys we provide from
+  our own Token Factory."; the Labs section without counts, every lab listed (Forward Deployed Engineer first), "See
+  labs"; the menu's AI labs jumps to the hero.
 - The library browser test now always removes its test blog, even when it fails early (two were left in the local
   database by failed runs; none on the live site).
 
