@@ -8,7 +8,7 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The AI wave is here. Learn to ride it.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The AI wave is here. Learn to ride or drown.");
   await expect(page).toHaveTitle(/LabBox by Telusko/);
   // Certificates (owner, 27 November): a sample certificate and how it is shared.
   const certs = page.locator("#certificates");

@@ -2438,3 +2438,9 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .jl-guest-end strong { font: 700 18px var(--font-serif); color: #f6f0e4; }
 .jl-guest-end p { margin: 0; font-size: 14px; line-height: 1.5; color: #c9bfb0; }
 .jl-guest-end small { font-size: 12px; color: #8f877a; }
+/* "Learn to ride or drown." carries the page's own text-selection colour as a highlight (owner, 1 December: "the exact
+   same background colour"), in both heroes and themes */
+.uh-hero h1 .uh-mark { background: color-mix(in srgb, var(--vermilion) 28%, transparent);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 0 .08em; }
+@media (max-width: 1000px) { .uh-hero h1 .uh-mark { line-height: 1.32; } .uh-hero h1 em.uh-line { line-height: 1.32; } }
+:root[data-theme="dark"] .uh-hero h1 .uh-mark { background: none; padding: 0; } /* dark: the red text is enough (owner) */
