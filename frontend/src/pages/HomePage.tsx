@@ -16,7 +16,6 @@ import HomeCertificate from "../components/HomeCertificate";
 import UkiyoMachine from "../components/UkiyoMachine";
 import { byCategory, TRACK_LABEL } from "../components/UkiyoDirectory";
 import { TRACK_INK, TrackArt } from "../components/UkiyoArt";
-import { SITE } from "../site";
 import { useTheme } from "../theme";
 import { SHOW_UPCOMING, UpcomingCards } from "../components/Upcoming";
 
@@ -200,7 +199,7 @@ export default function HomePage() {
             <div className="h-faq-intro">
               <p className="u-kicker">FAQs</p>
               <h2 id="faq-title">Questions, <em>answered.</em></h2>
-              <p className="h-faq-lead">Everything about how a lab works, what it costs and what happens to your code. Still curious? Write to <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>.</p>
+              <p className="h-faq-lead">Everything about how a lab works, Jarvis, the AI help and what happens to your code. Still curious? Ask on the <Link to="/support">Support</Link> page.</p>
               <p className="h-faq-more"><Link to="/faq">All questions →</Link></p>
             </div>
             <HomeFaq />

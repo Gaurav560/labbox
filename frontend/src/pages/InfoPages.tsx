@@ -71,7 +71,31 @@ export const CERT_FAQS: { q: string; a: ReactNode }[] = [
 export const FAQS: { q: string; a: ReactNode }[] = [
   {
     q: `What is ${SITE.product}?`,
-    a: <p>Hands-on labs for programming, frameworks, databases and DevOps. Each lab gives you a real Linux machine in your browser with an editor and a terminal, and walks you through small steps: read a little, guess what happens, try it, and check your work.</p>,
+    a: <p>Hands-on AI labs, plus system design, programming languages, frameworks, databases and DevOps. Each lab gives you a real Linux machine in your browser with an editor and a terminal, and walks you through small steps: read a little, guess what happens, try it, and check your work. No videos to sit through: you learn by building.</p>,
+  },
+  {
+    q: "Which AI labs are there?",
+    a: <p>Forward Deployed Engineer, Spring AI, LangChain, LangChain4j, LangGraph, and RAG and vector databases are open now. AI security, evals and observability, coding agents, MCP servers, and AI agents from scratch are coming next.</p>,
+  },
+  {
+    q: "Who is Jarvis?",
+    a: <p>Your personal AI voice agent. He sits beside every lab: you talk to him out loud, and he knows your lab, your code and where you are stuck. He can point at the exact line or button on your screen and open a chapter for you. With Pro you get up to 20 minutes of voice with him a day.</p>,
+  },
+  {
+    q: "Can I try Jarvis without an account?",
+    a: <p>Yes. On the home page, press <strong>Talk to Jarvis now</strong> for two minutes a day, no sign-up. Allow the microphone when your browser asks.</p>,
+  },
+  {
+    q: "Is there AI help while I code?",
+    a: <p>Yes. As you type, AI code completion suggests the next line in grey; press Tab to take it. The AI code assistant explains, reviews and gives hints when you are stuck. Neither writes a task's answer for you.</p>,
+  },
+  {
+    q: "What is the Token Factory?",
+    a: <p>We run open-source models on our own servers. With Pro you get a personal API key for them, with a daily and a weekly allowance, to use in the labs and in your own projects.</p>,
+  },
+  {
+    q: "How do I sign up?",
+    a: <p>With your Google or GitHub account, in one click. There is no separate password to remember.</p>,
   },
   {
     q: "Do I need to install anything?",
@@ -104,17 +128,17 @@ export const FAQS: { q: string; a: ReactNode }[] = [
   },
   {
     q: "Can I use it on my phone?",
-    a: <p>You can read lessons and answer questions on a phone. For writing code and using the terminal, a laptop or desktop works much better.</p>,
+    a: <p>You can read lessons, answer questions and talk to Jarvis on a phone. For writing code and using the terminal, a laptop or desktop works much better.</p>,
   },
   {
     q: "I found a bug or something is broken.",
-    a: <p>Sorry about that. Write to {mail} with the lab name and what you saw, and we will look into it.</p>,
+    a: <p>Sorry about that. Tell us on the <Link to="/support">Support</Link> page with the lab name and what you saw, and we will look into it. Ideas and opinions are welcome on the <Link to="/feedback">Feedback</Link> page.</p>,
   },
 ];
 
 export function FaqPage() {
   return (
-    <InfoLayout title="FAQs" intro={<p>Quick answers about how {SITE.product} labs work. Something missing? Write to {mail}.</p>}>
+    <InfoLayout title="FAQs" intro={<p>Quick answers about how {SITE.product} labs work. Something missing? Ask on the <Link to="/support">Support</Link> page.</p>}>
       <div className="faq-list">
         {FAQS.map((f) => (
           <details key={f.q} className="faq">
