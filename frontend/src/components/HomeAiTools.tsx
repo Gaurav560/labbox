@@ -45,7 +45,7 @@ function Editor() {
         ))}
         {!ghosting && !finished && <span className="ai2-line"><b>{rows.length + 1}</b>{"    "}<span className="ai2-caret" /></span>}
       </pre>
-      <div className="ai2-status"><span className="ai2-dot" />AI completion<span className="ai2-sep">·</span>never writes a task's answer</div>
+      <div className="ai2-status"><span className="ai2-dot" />AI completion<span className="ai2-sep">·</span><span className="ai2-st-more">never writes a task's answer</span></div>
     </div>
   );
 }

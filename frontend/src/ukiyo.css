@@ -2345,3 +2345,22 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 @media (max-width: 480px) { .ai2-gauges { grid-template-columns: 1fr; } .ai2-code { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .ai2-card::after, .ai2-caret, .ai2-ghost { animation: none; } }
 #hero { scroll-margin-top: 80px; } /* the AI labs link lands with the screen below the sticky top bar */
+/* The AI spotlight's picture spilled 100 px past a phone's edge (its grid column grew to the image's own width) */
+.uh-ai .ai-spot > * { min-width: 0; }
+@media (max-width: 900px) { .uh-ai .ai-spot { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .ai2-sep, .ai2-st-more { display: none; }
+  .ai2-key { font-size: 13.5px; letter-spacing: .02em; white-space: nowrap; }
+  .ai2-card { padding: 18px 18px; }
+  .ai2-card-foot { font-size: 9.5px; letter-spacing: .12em; }
+}
+@media (max-width: 380px) {
+  .ai2-inner { padding: 0 16px; }
+  .ai2-card { padding: 16px 14px; }
+  .ai2-mark { font-size: 19px; }
+  .ai2-card-kind { font-size: 9.5px; letter-spacing: .16em; }
+  .ai2-key { font-size: 12px; letter-spacing: 0; }
+  .ai2-card-foot { font-size: 8.5px; letter-spacing: .08em; }
+}
+.ai2-grid > * { min-width: 0; } /* the editor's long code lines must not widen the column (iPhone SE) */
+@media (max-width: 900px) { .ai2-grid { grid-template-columns: minmax(0, 1fr); } }
