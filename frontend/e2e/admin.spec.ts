@@ -68,7 +68,13 @@ async function adminTour(page: Page, learner: { username: string; token: string;
   expect(status.status).toBe("stopped");
   expect(status.stopped_reason).toContain("by an admin");
 
+  // Time on LabBox (owner, 2 December): one active minute shows as today's time; visitors' Jarvis identities are not listed.
+  await page.request.post("/api/me/active", auth);
   await page.getByRole("navigation", { name: "Admin sections" }).getByRole("button", { name: "Learners" }).click();
   await page.getByLabel("Search username").fill(learner.username);
   await expect(page.locator(".adm-table tbody tr")).toHaveCount(1);
+  await expect(page.getByRole("columnheader", { name: "Today" })).toBeVisible();
+  await expect(page.locator(".adm-table tbody tr").first().locator("td").nth(6)).toHaveText("1 m");
+  await page.getByLabel("Search username").fill("guest-");
+  await expect(page.getByText("No one matches.")).toBeVisible();
 }

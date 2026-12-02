@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
-from .. import drills, engagement, slots
+from .. import activity, drills, engagement, slots
 from ..auth import get_current_user
 from ..content import get_content
 from ..db import get_session
@@ -139,6 +139,21 @@ def my_next(lab: str | None = None, user: User = Depends(get_current_user), sess
 
 
 # ---------- stats and profile ----------
+
+
+class ActiveOut(BaseModel):
+    counted: bool
+
+
+@router.post("/me/active", response_model=ActiveOut)
+def me_active(user: User = Depends(get_current_user), session: Session = Depends(get_session)) -> ActiveOut:
+    """One active minute on LabBox (the page sends it once a minute while its tab is in front and in use). A home page
+    visitor's Jarvis identity is not a learner and is not counted."""
+    from ..jarvis_live.usage import is_guest
+
+    if is_guest(user):
+        return ActiveOut(counted=False)
+    return ActiveOut(counted=activity.ping(session, _uid(user)))
 
 
 @router.get("/me/stats", response_model=engagement.Stats)

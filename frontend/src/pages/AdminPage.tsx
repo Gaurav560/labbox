@@ -362,7 +362,7 @@ function LearnersTab() {
     >
       {!rows ? <Loading error={error} /> : rows.length === 0 ? <p className="muted">No one matches.</p> : (
         <table className="adm-table">
-          <thead><tr><th>Learner</th><th>Joined</th><th>Labs</th><th>XP</th><th>Checks</th><th>Last active</th><th>Lab limit</th><th>Plan</th></tr></thead>
+          <thead><tr><th>Learner</th><th>Joined</th><th>Labs</th><th>XP</th><th>Checks</th><th>Last active</th><th title="Minutes with LabBox open and in use (Indian time), counted since 2 December">Today</th><th>7 days</th><th>All time</th><th>Lab limit</th><th>Plan</th></tr></thead>
           <tbody>
             {rows.map((u) => (
               <tr key={u.id}>
@@ -372,6 +372,9 @@ function LearnersTab() {
                 <td className="adm-num">{u.xp}</td>
                 <td className="adm-num">{u.checks}</td>
                 <td>{when(u.last_active)}</td>
+                <td className="adm-num">{spent(u.active_today)}</td>
+                <td className="adm-num">{spent(u.active_week)}</td>
+                <td className="adm-num">{spent(u.active_total)}</td>
                 <td>{access && <LearnerLimit user={u} siteLimit={access.limit} />}</td>
                 <td><LearnerPlan user={u} /></td>
               </tr>
@@ -382,6 +385,13 @@ function LearnersTab() {
     </Panel>
     </>
   );
+}
+
+/** Time on LabBox (owner, 2 December): "0 m", "45 m" or "1 h 25 m". */
+function spent(seconds?: number): string {
+  const m = Math.round((seconds ?? 0) / 60);
+  if (!m) return "0 m";
+  return m < 60 ? `${m} m` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} m` : ""}`;
 }
 
 /** One learner's plan on the Learners tab (owner, 28 November): Pro talks with Jarvis. Saves at once. */
@@ -398,7 +408,7 @@ function LearnerPlan({ user }: { user: AdminLearner }) {
   return (
     <>
       <select className="adm-select" aria-label={`Plan for ${user.username}`} value={plan} onChange={(e) => change(e.target.value as "free" | "pro")}>
-        <option value="free">Free</option>
+        <option value="free">No plan</option>{/* nothing is called free (owner, 1 December) */}
         <option value="pro">Pro</option>
       </select>
       {err && <div className="adm-error small-text" role="alert">{err}</div>}
