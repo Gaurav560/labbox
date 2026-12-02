@@ -391,6 +391,7 @@ def ensure_workspace(session: Session, user: User, lab: LabConfig) -> Workspace:
         from . import limits
 
         assert user.id is not None
+        limits.check_server_memory()  # first: refused here, nothing of theirs is stopped or changed
         limits.check_disk(user.id, fresh=True)
         limits.check_service_data(lab, ws)
         limits.make_room(session, user.id, lab)

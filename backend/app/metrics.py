@@ -28,6 +28,7 @@ HELP = {
     "labbox_checks_total": ("counter", "Checks by result: passed (every task), failed, error."),
     "labbox_check_duration_seconds": ("histogram", "Time a check takes, end to end."),
     "labbox_machines_stopped_total": ("counter", "Lab machines stopped by the platform, by reason."),
+    "labbox_machines_busy_total": ("counter", "Machine starts refused because the server was short of free memory."),
     "labbox_logins_total": ("counter", "Login attempts by result: ok, wrong, limited."),
     "labbox_signups_total": ("counter", "New accounts."),
     "labbox_rate_limited_total": ("counter", "Requests refused by a rate limit, by limit."),

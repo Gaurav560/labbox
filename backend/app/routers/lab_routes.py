@@ -39,7 +39,6 @@ class LabInfo(BaseModel):
     estimated_minutes: int | None = None
     cover_url: str | None = None  # set when the lab ships its own cover; otherwise the UI draws one
     cover_credit: dict | None = None  # {by, url, source} for a stock photo
-    ide: bool = True  # false: this lab has no VS Code, only the Lite editor
 
 
 class LabSummary(LabInfo):
@@ -101,6 +100,7 @@ class LabDetail(LabInfo):
     preview: list[PreviewPort] = []
     services: list[str] = []
     check_mode: str = "fresh"
+    ide: bool = True  # false: this lab has no VS Code, only the Lite editor (the lab page only; not in the catalog)
     id: str
     title: str
     description: str
@@ -144,7 +144,6 @@ def _info(lab: LabConfig) -> dict:
         estimated_minutes=lab.estimated_minutes,
         cover_url=_cover_url(lab),
         cover_credit=lab.cover_credit.model_dump() if lab.cover_credit else None,
-        ide=lab.ide,
     )
 
 
@@ -195,6 +194,7 @@ def lab_detail(lab_id: str, user: User = Depends(get_current_user), session: Ses
         preview=lab.preview,
         services=[s.name for s in lab.services],
         check_mode=lab.check.mode,
+        ide=lab.ide,
         id=lab.id,
         title=lab.title,
         description=lab.description,

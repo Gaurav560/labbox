@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     DISK_QUOTA_MB: int = 500  # a learner's own files, all labs together
     SERVICE_DATA_MAX_MB: int = 1024  # one lab's databases (seeded data included)
     MAX_RUNNING_LABS: int = 2  # per learner; starting a third stops the least recently used one
+    # Server busy (owner, 2 December): no new lab machine starts while the server has less free memory than this
+    # (MemAvailable in /proc/meminfo); machines already running carry on. 0 turns it off.
+    MIN_FREE_MEMORY_MB: int = 768
     SESSION_HOURS: float = 4  # a machine running this long is stopped (files kept; start it again)
     CPU_STUCK_MINUTES: float = 10  # a machine using all its CPU this long is stopped (an endless loop)
     SIGNUPS_PER_IP_HOUR: int = 60  # generous: a whole classroom can share one address

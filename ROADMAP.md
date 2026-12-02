@@ -492,7 +492,7 @@ room and with people talking nearby.
 ### 2k. Memory and capacity (owner, 2 December: "yes build all four")
 
 - [x] No VS Code in the language labs (`ide: false` on the eight Languages labs; Lite editor only).
-- [ ] "Server busy" check before a machine starts.
+- [x] "Server busy" check before a machine starts (`MIN_FREE_MEMORY_MB`, default 768).
 - [ ] Jarvis asks "Sir or Ma'am?" once.
 - [ ] Memory savings per lab: databases only in the chapters that need them, soft memory limits, a shorter idle stop,
       lighter Java (measured first).
