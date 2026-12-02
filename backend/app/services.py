@@ -164,19 +164,12 @@ def _create_service(lab: LabConfig, ws: Workspace, svc: Service) -> Container:
         nano_cpus=int(svc.resources.cpus * 1e9),
         mem_limit=svc.resources.memory,
         memswap_limit=svc.resources.memory,
-        mem_reservation=_soft(svc.resources.memory),  # half: reclaimed first when the server runs short
         pids_limit=svc.resources.pids_limit,
         volumes=volumes,
         runtime=get_settings().CONTAINER_RUNTIME or None,
     )
     log.info("Created service %s from %s", c.name, svc.image)
     return c
-
-
-def _soft(size: str) -> str:
-    from .containers import soft_limit  # containers imports this module
-
-    return soft_limit(size)
 
 
 def _wait_ready(lab: LabConfig, ws: Workspace, wanted: list[Service] | None = None) -> None:

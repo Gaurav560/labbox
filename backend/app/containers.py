@@ -84,12 +84,6 @@ def megabytes(size: str) -> int:
     return int(float(v[:-1]) * 1024) if v.endswith("g") else int(float(v.rstrip("m")))
 
 
-def soft_limit(size: str) -> str:
-    """Half the ceiling, as a soft limit (owner, 2 December: memory savings): when the server runs short, Linux takes
-    memory back first from machines above it (idle labs holding caches), before anyone reaches a hard limit."""
-    return f"{max(16, megabytes(size) // 2)}m"
-
-
 def security_options(lab: LabConfig) -> dict:
     """Limits shared by workspace and check containers."""
     return dict(
@@ -97,7 +91,6 @@ def security_options(lab: LabConfig) -> dict:
         nano_cpus=int(lab.resources.cpus * 1e9),
         mem_limit=lab.resources.memory,
         memswap_limit=lab.resources.memory,  # no swap
-        mem_reservation=soft_limit(lab.resources.memory),
         cap_drop=["ALL"],
         security_opt=["no-new-privileges:true"],
         runtime=get_settings().CONTAINER_RUNTIME or None,

@@ -4,7 +4,9 @@ import tempfile
 from pathlib import Path
 
 # Tests never use the developer's .env values: isolated secret, database and folders.
-_TMP = Path(tempfile.mkdtemp(prefix="labbox-tests-"))
+# On disk, not /tmp: /tmp is often a RAM disk (tmpfs), and a lab database's files there count against its container's
+# memory (Postgres on call chapter 9 writes 1.44 million rows and was killed at 1 GB; 2 December).
+_TMP = Path(tempfile.mkdtemp(prefix="labbox-tests-", dir="/var/tmp" if Path("/var/tmp").is_dir() else None))
 os.environ["JWT_SECRET"] = "test-secret-that-is-long-enough-123"
 os.environ["DATABASE_URL"] = f"sqlite:///{_TMP}/test.db"
 # The same tests on Postgres: LABBOX_TEST_DATABASE_URL=postgresql+psycopg://.../labbox_test pytest
