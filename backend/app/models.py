@@ -293,6 +293,8 @@ class JarvisPreference(SQLModel, table=True):
     memory: bool = True  # Jarvis may remember facts between conversations
     screen: bool = True  # Jarvis may look at their LabBox screen and terminal (owner, 29 November)
     chattiness: str = "leading"  # quiet (only when spoken to), normal (at moments), leading (also from time to time)
+    # When the one-time "Sir or Ma'am?" card was answered or dismissed (owner, 2 December: "only once"); None: not yet
+    address_asked_at: datetime | None = None
     updated_at: datetime = Field(default_factory=utcnow)
 
 

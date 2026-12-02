@@ -1,5 +1,19 @@
 # Changelog
 
+## 2 December: Jarvis asks "Sir or Ma'am?" once
+
+- Owner: "Jarvis asking the first time an account logs in: sir or ma'am? only once". Beside his orb, a small card in his
+  own dark look asks "Jarvis here. Before we begin: how should I address you?" with Sir, Ma'am, My first name (typed,
+  filled in from their name) and Not now (keeps "Sir"). Any answer is final and saved at once
+  (`jarvis_preference.address_asked_at`, migration 0025, additive); "Call me" in his settings changes it later and
+  also counts as an answer. Until it is answered he does not greet, so his first greeting already uses the answer.
+  Accounts that never set "Call me" see it once too; visitors on the home page never do.
+- "Ma'am" follows the same rules as "Sir" (in the greeting, then every second reply, never opening one), whatever
+  spelling the model uses (a curly apostrophe, "maam", lower case). The greeting's example lines use the learner's own
+  title, so he cannot copy "Sir" from them.
+- Tests: backend tests (asked once for each answer, other settings do not count, Ma'am paced like Sir, the greeting's
+  examples) and two browser tests (Ma'am, Not now, a typed first name; never shown again after a reload).
+
 ## 2 December: a "server busy" check before a lab machine starts
 
 - Owner: "a server busy check". Before a new lab machine starts, the backend reads the server's free memory

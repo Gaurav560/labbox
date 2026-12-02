@@ -30,4 +30,7 @@ The manner, from four examples. Never copy them; they show the tone, not the wor
 def instructions(ctx: ContextPackage, recent: list[str] | None = None) -> str:
     """recent: the last few greetings Jarvis gave this learner, so he does not repeat himself."""
     avoid = ("\n\nYour last greetings to them (say something different):\n" + "\n".join(f"- {g}" for g in recent)) if recent else ""
-    return f"{PERSONA}\n\nWhat you know about this learner right now:\n{ctx.text}\n\n{GREETING_TASK}{avoid}"
+    # The examples say "Sir"; a learner addressed another way ("Ma'am", a first name) gets them with that, or he copies
+    # "Sir" from them (owner, 2 December: "sir or ma'am?").
+    task = GREETING_TASK.replace(", Sir.", f", {ctx.address}.") if ctx.address and ctx.address != "Sir" else GREETING_TASK
+    return f"{PERSONA}\n\nWhat you know about this learner right now:\n{ctx.text}\n\n{task}{avoid}"

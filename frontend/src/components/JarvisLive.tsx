@@ -74,6 +74,7 @@ export default function JarvisLive() {
 
 
 function Live({ guest = false }: { guest?: boolean }) {
+  const { user: me } = useAuth(); // their first name, for the one-time "how should I address you?"
   const { pathname: here } = useLocation();
   const [base, setBase] = useState<JarvisStatus | null>(null);
   const [st, setSt] = useState<JarvisLiveStatus | null>(null);
@@ -177,7 +178,7 @@ function Live({ guest = false }: { guest?: boolean }) {
           note_seen: true, memories: 0, voice_fx: "", engine: "fish" });
         const u = { voice_seconds: 0, voice_limit_seconds: g.voice_limit_seconds, initiations: 0, initiation_limit: 0, resets_at: "" };
         setSt({ availability: { available: g.available, reason: g.reason, voice: true }, usage: u,
-          preferences: { address: null, timezone: null, proactive: false, memory: false, screen: false, chattiness: "quiet" } });
+          preferences: { address: null, timezone: null, proactive: false, memory: false, screen: false, chattiness: "quiet", address_asked: true } });
         setUsage(u);
       }).catch(() => setSt(null));
       return;
@@ -535,16 +536,21 @@ function Live({ guest = false }: { guest?: boolean }) {
 
   // The login greeting: connect at once when greetings are on; sound and the microphone wait for the first click.
   const enabled = !!base && base.enabled && base.engine === "fish" && base.mode !== "off";
+  // "Sir or Ma'am?" once, before his first greeting (owner, 2 December: "Jarvis asking the first time an account logs in:
+  // sir or ma'am? only once"). Until it is answered (or dismissed) he does not greet, so the greeting uses the answer.
+  const askAddress = !!st && !st.preferences.address && !st.preferences.address_asked;
+  const askingRef = useRef(askAddress);
+  askingRef.current = askAddress;
   connectRef.current = connect;
   // He leads (owner, 29 November: "I want Jarvis to lead the conversation ... not like now where I have to start it"):
   // unless they chose Quiet, he connects by himself on every page load, the login greeting only if greetings are on.
   leadsRef.current = (st?.preferences.chattiness ?? "leading") !== "quiet";
   useEffect(() => {
-    if (!enabled || !st?.availability.available || autoTried.current) return;
+    if (!enabled || !st?.availability.available || autoTried.current || askAddress) return;
     if (!st.preferences.proactive && st.preferences.chattiness === "quiet") return;
     autoTried.current = true;
     connect(st.preferences.proactive);
-  }, [enabled, st, connect]);
+  }, [enabled, st, connect, askAddress]);
 
   // What the server needs to choose good moments: is the page in front of them, and are they doing something (typing,
   // clicking; never what). At most one activity report per kind every 5 s. VS Code's keys come as "labbox:activity".
@@ -557,7 +563,7 @@ function Live({ guest = false }: { guest?: boolean }) {
       lastSent[kind] = now;
       send({ type: "activity", kind });
       // after an idle end, a click or a key brings him back (he leads)
-      if (!ws.current && !userEnded.current && leadsRef.current && phase === "idle" && enabled && st?.availability.available) connect(false, false);
+      if (!ws.current && !askingRef.current && !userEnded.current && leadsRef.current && phase === "idle" && enabled && st?.availability.available) connect(false, false);
     };
     const key = () => act("typing");
     const click = () => act("click");
@@ -848,6 +854,7 @@ function Live({ guest = false }: { guest?: boolean }) {
           Click anywhere to hear Jarvis
         </button>
       )}
+      {!open && askAddress && <AskAddress name={firstName(me?.display_name)} onAnswer={setPrefs} />}
       {!open && bubble && (
         <button type="button" className="jl-bubble" aria-live="polite" onClick={() => { setOpen(true); setBubble(""); }}>{bubble}</button>
       )}
@@ -860,6 +867,36 @@ function Live({ guest = false }: { guest?: boolean }) {
         <JarvisVisual audio={audioObj} state={state} mini />
         {micOpen && !muted && <span className="jl-orb-mic" title="Your microphone is on" aria-hidden="true" />}
       </button>
+    </div>
+  );
+}
+
+
+const firstName = (n?: string | null) => (n ?? "").trim().split(/\s+/)[0] ?? "";
+
+/** The one-time question beside his orb: Sir, Ma'am, their first name, or Not now (which keeps "Sir"). Any answer is
+ * final; "Call me" in his settings changes it later. */
+function AskAddress({ name, onAnswer }: { name: string; onAnswer: (p: { address?: string; address_asked?: boolean }) => void }) {
+  const [typing, setTyping] = useState(false);
+  const [value, setValue] = useState(name);
+  return (
+    <div className="jl-ask" role="dialog" aria-label="How should Jarvis address you?">
+      <p><b>Jarvis here.</b> Before we begin: how should I address you?</p>
+      {typing ? (
+        <form className="jl-ask-row" onSubmit={(e) => { e.preventDefault(); const v = value.trim(); if (v) onAnswer({ address: v }); }}>
+          <input aria-label="Your first name" maxLength={40} value={value} autoFocus placeholder="Your first name" onChange={(e) => setValue(e.target.value)} />
+          <button type="submit" className="jl-ask-btn is-main" disabled={!value.trim()}>Save</button>
+          <button type="button" className="jl-ask-btn" onClick={() => setTyping(false)}>Back</button>
+        </form>
+      ) : (
+        <div className="jl-ask-row">
+          <button type="button" className="jl-ask-btn is-main" onClick={() => onAnswer({ address: "Sir" })}>Sir</button>
+          <button type="button" className="jl-ask-btn is-main" onClick={() => onAnswer({ address: "Ma'am" })}>Ma'am</button>
+          <button type="button" className="jl-ask-btn" onClick={() => setTyping(true)}>My first name</button>
+          <button type="button" className="jl-ask-btn is-quiet" onClick={() => onAnswer({ address_asked: true })}>Not now</button>
+        </div>
+      )}
+      <small>Asked once. You can change it later in his settings (Call me).</small>
     </div>
   );
 }

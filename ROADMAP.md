@@ -493,7 +493,7 @@ room and with people talking nearby.
 
 - [x] No VS Code in the language labs (`ide: false` on the eight Languages labs; Lite editor only).
 - [x] "Server busy" check before a machine starts (`MIN_FREE_MEMORY_MB`, default 768).
-- [ ] Jarvis asks "Sir or Ma'am?" once.
+- [x] Jarvis asks "Sir or Ma'am?" once (a card beside his orb; migration 0025).
 - [ ] Memory savings per lab: databases only in the chapters that need them, soft memory limits, a shorter idle stop,
       lighter Java (measured first).
 
