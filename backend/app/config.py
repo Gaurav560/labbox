@@ -66,7 +66,9 @@ class Settings(BaseSettings):
     GITHUB_CLIENT_SECRET: str = ""
     # Per-user lab networks get a /28 each from this range (4,096 networks); empty: Docker's own pool.
     LAB_SUBNET_POOL: str = "10.88.0.0/16"
-    IDLE_STOP_MINUTES: float = 15
+    # A machine with no visit, terminal ping, file save or check for this long is stopped (files kept). An open lab page
+    # pings every 25 s, so this counts from when the page was closed. 15 until 2 December, then 10 (memory savings).
+    IDLE_STOP_MINUTES: float = 10
     REAPER_INTERVAL_SECONDS: float = 60
     MAX_FILE_BYTES: int = 1_000_000
     CORS_ORIGINS: str = "http://localhost:5173"

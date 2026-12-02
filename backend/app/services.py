@@ -164,6 +164,7 @@ def _create_service(lab: LabConfig, ws: Workspace, svc: Service) -> Container:
         nano_cpus=int(svc.resources.cpus * 1e9),
         mem_limit=svc.resources.memory,
         memswap_limit=svc.resources.memory,
+        mem_reservation=_soft(svc.resources.memory),  # half: reclaimed first when the server runs short
         pids_limit=svc.resources.pids_limit,
         volumes=volumes,
         runtime=get_settings().CONTAINER_RUNTIME or None,
@@ -172,9 +173,15 @@ def _create_service(lab: LabConfig, ws: Workspace, svc: Service) -> Container:
     return c
 
 
-def _wait_ready(lab: LabConfig, ws: Workspace) -> None:
+def _soft(size: str) -> str:
+    from .containers import soft_limit  # containers imports this module
+
+    return soft_limit(size)
+
+
+def _wait_ready(lab: LabConfig, ws: Workspace, wanted: list[Service] | None = None) -> None:
     deadline = time.monotonic() + READY_TIMEOUT_SECONDS
-    for svc in lab.services:
+    for svc in lab.services if wanted is None else wanted:
         if not svc.ready:
             continue
         while True:
@@ -230,18 +237,28 @@ def _ensure_relay(lab: LabConfig, ws: Workspace) -> None:
     log.info("Created LLM relay %s", c.name)
 
 
-def ensure_services(lab: LabConfig, ws: Workspace) -> None:
-    """Network up, every service created and running, and ready (call before the workspace starts)."""
+def ensure_services(lab: LabConfig, ws: Workspace, upto: int | None = None) -> None:
+    """Network up, every service created and running, and ready (call before the workspace starts). With upto (the
+    furthest chapter the learner reached), a service with from_chapter waits until they reach that chapter."""
     ensure_network(lab, ws)
     _ensure_relay(lab, ws)
-    for svc in lab.services:
+    wanted = lab.services_upto(upto)
+    for svc in wanted:
         c = _get(service_container_name(ws, svc))
         if c is None:
             _create_service(lab, ws, svc)
         elif c.status != "running":
             c.start()
             log.info("Started service %s", c.name)
-    _wait_ready(lab, ws)
+    _wait_ready(lab, ws, wanted)
+
+
+def all_running(lab: LabConfig, ws: Workspace, upto: int | None = None) -> bool:
+    for svc in lab.services_upto(upto):
+        c = _get(service_container_name(ws, svc))
+        if c is None or c.status != "running":
+            return False
+    return True
 
 
 def stop_services(lab: LabConfig, ws: Workspace) -> None:
@@ -268,10 +285,14 @@ def remove_services(lab: LabConfig, ws: Workspace, wipe_data: bool) -> None:
             shutil.rmtree(data_dir(ws, svc), ignore_errors=True)
 
 
-def service_states(lab: LabConfig, ws: Workspace) -> list[dict]:
+def service_states(lab: LabConfig, ws: Workspace, upto: int | None = None) -> list[dict]:
+    """Each service's state; one that waits for a later chapter (from_chapter) is left out until it exists."""
     out = []
+    wanted = {s.name for s in lab.services_upto(upto)}
     for svc in lab.services:
         c = _get(service_container_name(ws, svc))
+        if c is None and svc.name not in wanted:
+            continue
         state: ServiceState = "missing" if c is None else "running" if c.status == "running" else "stopped"
         out.append({"name": svc.name, "status": state})
     return out

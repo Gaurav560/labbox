@@ -78,6 +78,18 @@ def mine(objs: list) -> list:
     return [o for o in objs if ((o.attrs.get("Config") or {}).get("Labels") or o.attrs.get("Labels") or {}).get("labbox.instance", "") == name]
 
 
+def megabytes(size: str) -> int:
+    """'512m' -> 512, '2g' -> 2048 (Docker sizes as lab.yaml writes them)."""
+    v = size.strip().lower()
+    return int(float(v[:-1]) * 1024) if v.endswith("g") else int(float(v.rstrip("m")))
+
+
+def soft_limit(size: str) -> str:
+    """Half the ceiling, as a soft limit (owner, 2 December: memory savings): when the server runs short, Linux takes
+    memory back first from machines above it (idle labs holding caches), before anyone reaches a hard limit."""
+    return f"{max(16, megabytes(size) // 2)}m"
+
+
 def security_options(lab: LabConfig) -> dict:
     """Limits shared by workspace and check containers."""
     return dict(
@@ -85,6 +97,7 @@ def security_options(lab: LabConfig) -> dict:
         nano_cpus=int(lab.resources.cpus * 1e9),
         mem_limit=lab.resources.memory,
         memswap_limit=lab.resources.memory,  # no swap
+        mem_reservation=soft_limit(lab.resources.memory),
         cap_drop=["ALL"],
         security_opt=["no-new-privileges:true"],
         runtime=get_settings().CONTAINER_RUNTIME or None,
@@ -335,8 +348,7 @@ def _ide_memory(lab: LabConfig) -> dict:
     """VS Code runs inside the machine, so the machine gets room for it on top of the lab's own limit."""
     if not ide.for_lab(lab):
         return {}
-    m = lab.resources.memory.lower()
-    mb = int(m[:-1]) * (1024 if m.endswith("g") else 1) + get_settings().IDE_EXTRA_MEMORY_MB
+    mb = megabytes(lab.resources.memory) + get_settings().IDE_EXTRA_MEMORY_MB
     return {"mem_limit": f"{mb}m", "memswap_limit": f"{mb}m"}
 
 
@@ -383,9 +395,19 @@ def _create(lab: LabConfig, ws: Workspace) -> Container:
     return c
 
 
-def ensure_workspace(session: Session, user: User, lab: LabConfig) -> Workspace:
-    """Make sure the user's container for this lab exists and is running."""
+def services_upto(session: Session, user: User, lab: LabConfig, chapter_id: str | None = None) -> int | None:
+    """How far the learner got, for labs whose services start at a later chapter (from_chapter); None: start them all."""
+    if not lab.gated_services:
+        return None
+    assert user.id is not None
+    return max(reached(session, user.id, lab), lab.chapter_index(chapter_id) if chapter_id else 0)
+
+
+def ensure_workspace(session: Session, user: User, lab: LabConfig, chapter_id: str | None = None) -> Workspace:
+    """Make sure the user's container for this lab exists and is running. chapter_id: the chapter being set up or
+    checked, so a service that starts at that chapter (from_chapter) is up for it."""
     ws = get_workspace(session, user, lab)
+    upto = services_upto(session, user, lab, chapter_id)
     if container_status(ws.container_name) != "running":
         # Safety limits (Phase H5) before anything starts: disk, the lab's databases, running labs.
         from . import limits
@@ -402,11 +424,11 @@ def ensure_workspace(session: Session, user: User, lab: LabConfig) -> Workspace:
         try:
             # Services first, so the database already answers when the learner's code starts.
             if lab.uses_lab_network:
-                services.ensure_services(lab, ws)
+                services.ensure_services(lab, ws, upto)
             if c is not None and not ide.for_lab(lab) and _has_ide(c):
                 # The lab dropped VS Code (`ide: false`): a machine built with it keeps its mount, its extra memory
                 # and (labs without a network) the private network, so it is rebuilt once without them.
-                _recreate(c, lab, ws, "without VS Code")
+                _recreate(c, lab, ws, "without VS Code", upto)
             elif c is None:
                 _create(lab, ws)
             elif c.status != "running":
@@ -421,6 +443,18 @@ def ensure_workspace(session: Session, user: User, lab: LabConfig) -> Workspace:
             log.exception("Could not start %s", ws.container_name)
             raise HTTPException(500, f"Could not start your machine: {e.explanation or e}")
     return ws
+
+
+def chapter_services(session: Session, user: User, lab: LabConfig, chapter_id: str) -> None:
+    """The learner opened a chapter while the machine runs: a service that starts at this chapter starts now."""
+    if not lab.gated_services:
+        return
+    ws = get_workspace(session, user, lab)
+    upto = services_upto(session, user, lab, chapter_id)
+    if container_status(ws.container_name) != "running" or services.all_running(lab, ws, upto):
+        return  # it starts with the machine, or is already up
+    with shared.lock(ws.container_name):
+        services.ensure_services(lab, ws, upto)
 
 
 def stop_workspace(name: str) -> None:
@@ -446,7 +480,7 @@ def _has_ide(c: Container) -> bool:
     return any(m.get("Destination") == ide.MOUNT for m in c.attrs.get("Mounts", []))
 
 
-def _recreate(c: Container, lab: LabConfig, ws: Workspace, why: str) -> None:
+def _recreate(c: Container, lab: LabConfig, ws: Workspace, why: str, upto: int | None = None) -> None:
     """Replace a machine built for another setup (called under the machine's lock). /workspace lives on the host
     and the learner's home folder is copied across, so nothing of theirs is lost."""
     home = None
@@ -460,7 +494,7 @@ def _recreate(c: Container, lab: LabConfig, ws: Workspace, why: str) -> None:
     c.remove(force=True)
     log.info("Recreating %s %s", ws.container_name, why)
     if lab.uses_lab_network:
-        services.ensure_services(lab, ws)
+        services.ensure_services(lab, ws, upto)
     new = _create(lab, ws)
     if home:
         new.put_archive("/home", home)

@@ -128,6 +128,9 @@ class Service(_Strict):
     command: list[str] | None = None
     data: str | None = None  # path inside the service kept across restarts (e.g. /var/lib/postgresql/data)
     ready: list[str] | None = None  # command that exits 0 once the service accepts connections
+    # A chapter id: the service starts only once the learner reaches that chapter (owner, 2 December: "memory saving per
+    # lab"; Express's Postgres is first used in chapter 11). None: from the start, as before.
+    from_chapter: str | None = None
 
     @field_validator("name")
     @classmethod
@@ -291,10 +294,24 @@ class LabConfig(_Strict):
             raise ValueError("workspace.network_egress only applies to workspace.network: lab")
         if self.preview and self.workspace.network == "none" and not self.uses_lab_network:
             raise ValueError("preview needs a network (workspace.network: bridge or lab)")
+        ids = {c.id for c in self.chapters}
+        for svc in self.services:
+            if svc.from_chapter and svc.from_chapter not in ids:
+                raise ValueError(f"service {svc.name}: from_chapter {svc.from_chapter!r} is not a chapter of this lab")
         for c in self.chapters:
             if c.setup and c.setup_target != "workspace" and c.setup_target not in names:
                 raise ValueError(f"chapter {c.id}: setup_target {c.setup_target!r} is not a service")
         return self
+
+    def services_upto(self, upto: int | None) -> list["Service"]:
+        """The services a learner who reached chapter `upto` (0-based) needs; None: all of them."""
+        if upto is None:
+            return list(self.services)
+        return [s for s in self.services if not s.from_chapter or self.chapter_index(s.from_chapter) <= upto]
+
+    @property
+    def gated_services(self) -> bool:
+        return any(s.from_chapter for s in self.services)
 
     @property
     def uses_lab_network(self) -> bool:

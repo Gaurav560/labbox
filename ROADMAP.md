@@ -494,8 +494,10 @@ room and with people talking nearby.
 - [x] No VS Code in the language labs (`ide: false` on the eight Languages labs; Lite editor only).
 - [x] "Server busy" check before a machine starts (`MIN_FREE_MEMORY_MB`, default 768).
 - [x] Jarvis asks "Sir or Ma'am?" once (a card beside his orb; migration 0025).
-- [ ] Memory savings per lab: databases only in the chapters that need them, soft memory limits, a shorter idle stop,
-      lighter Java (measured first).
+- [x] Memory savings per lab: Express's database from chapter 11 (`from_chapter`), soft memory limits at half the
+      ceiling, idle stop after 10 minutes, `MAVEN_OPTS` in the four Java labs (Maven 244 to 122 MB).
+- [ ] Later, if wanted: lighter settings for the learner's own Java app (186 to 109 MB measured; prints a notice on
+      every `java` run), one shared Postgres for all learners, stopping VS Code when unused in the other labs.
 
 ### 3. More labs in the other tracks (after the AI track)
 

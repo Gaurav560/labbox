@@ -278,7 +278,7 @@ def run_check(session: Session, user: User, lab: LabConfig, chapter_id: str) -> 
     lab.chapter(chapter_id)  # 404 if unknown
     if lab.check.mode == "live":
         containers.get_workspace(session, user, lab, chapter_id)  # this chapter's starter folder is in (plan A)
-        ws = containers.ensure_workspace(session, user, lab)  # the system must be running to be checked
+        ws = containers.ensure_workspace(session, user, lab, chapter_id)  # the system must be running to be checked
         res = check_live(lab, chapter_id, ws)
     else:
         ws = containers.get_workspace(session, user, lab, chapter_id)

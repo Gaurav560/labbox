@@ -28,6 +28,9 @@ resources: m
 workspace:
   mount_path: /workspace
   shell: /bin/bash
+  # Maven's own Java process at about half its memory (244 to 122 MB measured on a Spring Boot app, builds about 20%
+  # faster); the learner's app is untouched. Owner, 2 December: memory savings per lab.
+  env: { MAVEN_OPTS: "-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k" }
   network: bridge
 preview:
   - { name: "Shop API", port: 8080, path: "/hello" }
