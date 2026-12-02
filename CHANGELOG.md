@@ -1,5 +1,15 @@
 # Changelog
 
+## 2 December: Jarvis ignores words nobody said
+
+- Owner: "I haven't said these words to him". Two one-second sounds just after his greeting (his own voice from the
+  speakers, or a noise) came back from speech recognition as "Hello, Jarvis! How are you doing today?" and "Hello
+  ChatGPT, I'm ChatGPT, an AI language model developed by OpenAI...". In the current listening mode (OpenAI decides)
+  a caption with more words than could be said in the audio received (over 6 a second), or a line speech recognition
+  is known to make up (ChatGPT, "AI language model", "thanks for watching", subtitle credits), is now dropped: not
+  shown, not kept in the history, and his reply to it stopped. The caption hint no longer says "talking to Jarvis"
+  (it invited the greeting); it names the language and the lab titles only.
+
 ## 2 December: time on LabBox for each learner; visitors out of the learner lists
 
 - Owner: "how many minutes one person has logged in or stayed active". Admin, Learners has three new columns, Today,

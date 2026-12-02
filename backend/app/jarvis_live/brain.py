@@ -35,8 +35,10 @@ def caption_hint() -> str:
     "Rest" and "Draft", Hindi words as Turkish): the speaker and the names they say."""
     from ..labs import all_labs
     names = ", ".join(["LabBox", "Jarvis", *sorted({lab.title for lab in all_labs()})])
-    return ("An Indian learner talking to Jarvis, an assistant on LabBox, in Indian English or Hinglish (Hindi written "
-            f"in Latin letters, never another script or language). Names they say: {names}.")[:1000]
+    # No "talking to Jarvis" framing (2 December): with it, a one-second noise came back as "Hello, Jarvis! How are you
+    # doing today?". The language and the names only.
+    return ("Indian English or Hinglish (Hindi written in Latin letters, never another script or language). "
+            f"Names that may come up: {names}.")[:1000]
 
 
 class BrainError(Exception):
