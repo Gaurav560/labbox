@@ -7,6 +7,7 @@ description: 'Learn JavaScript from the very first line: values and types, decis
   everyday examples and real tests.'
 language: javascript
 track: languages
+ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
 tags: [javascript, beginner]
 level: beginner
 estimated_minutes: 795

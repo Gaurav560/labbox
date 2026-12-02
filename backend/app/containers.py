@@ -333,7 +333,7 @@ def _network_args(lab: LabConfig, ws: Workspace) -> dict:
 
 def _ide_memory(lab: LabConfig) -> dict:
     """VS Code runs inside the machine, so the machine gets room for it on top of the lab's own limit."""
-    if not ide.available():
+    if not ide.for_lab(lab):
         return {}
     m = lab.resources.memory.lower()
     mb = int(m[:-1]) * (1024 if m.endswith("g") else 1) + get_settings().IDE_EXTRA_MEMORY_MB
@@ -367,7 +367,7 @@ def _create(lab: LabConfig, ws: Workspace) -> Container:
         labels=labels("workspace", ws.user_id, lab.id),
         hostname=lab.id,
         working_dir=mount,
-        volumes={ws.volume_path: {"bind": mount, "mode": "rw"}, **ide.mounts()},
+        volumes={ws.volume_path: {"bind": mount, "mode": "rw"}, **ide.mounts(lab)},
         pids_limit=lab.resources.pids_limit,  # stops fork bombs
         **_network_args(lab, ws),
         tty=True,
@@ -402,7 +402,11 @@ def ensure_workspace(session: Session, user: User, lab: LabConfig) -> Workspace:
             # Services first, so the database already answers when the learner's code starts.
             if lab.uses_lab_network:
                 services.ensure_services(lab, ws)
-            if c is None:
+            if c is not None and not ide.for_lab(lab) and _has_ide(c):
+                # The lab dropped VS Code (`ide: false`): a machine built with it keeps its mount, its extra memory
+                # and (labs without a network) the private network, so it is rebuilt once without them.
+                _recreate(c, lab, ws, "without VS Code")
+            elif c is None:
                 _create(lab, ws)
             elif c.status != "running":
                 c.start()
@@ -437,37 +441,45 @@ def stop_group(session: Session, user: User, lab: LabConfig) -> str:
     return ws.container_name
 
 
+def _has_ide(c: Container) -> bool:
+    return any(m.get("Destination") == ide.MOUNT for m in c.attrs.get("Mounts", []))
+
+
+def _recreate(c: Container, lab: LabConfig, ws: Workspace, why: str) -> None:
+    """Replace a machine built for another setup (called under the machine's lock). /workspace lives on the host
+    and the learner's home folder is copied across, so nothing of theirs is lost."""
+    home = None
+    try:
+        if c.status != "running":
+            c.start()
+        home, _ = c.get_archive("/home/learner")
+        home = b"".join(home)
+    except (APIError, docker.errors.NotFound):
+        log.warning("Could not copy the home folder of %s; it starts fresh", ws.container_name)
+    c.remove(force=True)
+    log.info("Recreating %s %s", ws.container_name, why)
+    if lab.uses_lab_network:
+        services.ensure_services(lab, ws)
+    new = _create(lab, ws)
+    if home:
+        new.put_archive("/home", home)
+
+
 def upgrade_for_ide(session: Session, user: User, lab: LabConfig) -> None:
     """Machines created before VS Code was set up lack its mount (and, for labs without a network, the
-    private network VS Code is reached through). Recreate such a machine: /workspace lives on the host
-    and the learner's home folder is copied across, so nothing of theirs is lost."""
-    if not ide.available():
+    private network VS Code is reached through). Recreate such a machine."""
+    if not ide.for_lab(lab):
         return
     ws = get_workspace(session, user, lab)
     with shared.lock(ws.container_name):
         c = _get(ws.container_name)
         if c is None:
             return
-        has_mount = any(m.get("Destination") == ide.MOUNT for m in c.attrs.get("Mounts", []))
         nets = c.attrs.get("NetworkSettings", {}).get("Networks", {})
         has_net = not lab.uses_lab_network or services.network_name(ws) in nets
-        if has_mount and has_net:
+        if _has_ide(c) and has_net:
             return
-        home = None
-        try:
-            if c.status != "running":
-                c.start()
-            home, _ = c.get_archive("/home/learner")
-            home = b"".join(home)
-        except (APIError, docker.errors.NotFound):
-            log.warning("Could not copy the home folder of %s; it starts fresh", ws.container_name)
-        c.remove(force=True)
-        log.info("Recreating %s for VS Code", ws.container_name)
-        if lab.uses_lab_network:
-            services.ensure_services(lab, ws)
-        new = _create(lab, ws)
-        if home:
-            new.put_archive("/home", home)
+        _recreate(c, lab, ws, "for VS Code")
 
 
 def reset_workspace(session: Session, user: User, lab: LabConfig) -> Workspace:

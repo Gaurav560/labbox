@@ -1,5 +1,16 @@
 # Changelog
 
+## 2 December: no VS Code in the language labs
+
+- Owner: "remove VS Code from the programming language labs". A new lab.yaml setting, `ide: false`, is set on the
+  eight labs of the Languages track (Python, Java, JavaScript, Go and Rust from zero, Python collections, Java
+  collections, JavaScript inside out). They open in the Lite editor, without the IDE | Lite switch, even for a learner
+  who picked the IDE before. Their machines get no VS Code files and no extra 512 MB ceiling, and `/ide` answers "not
+  in this lab". A machine built with VS Code before is rebuilt once without it, keeping the learner's home folder.
+  About 140 MB saved per active learner in these labs. Every other lab keeps VS Code.
+- Tests: the VS Code tests moved to the FastAPI lab; a new backend test (no mount, 512 MB, an old machine rebuilt,
+  home folder kept) and a browser test (Python opens in Lite with no switch).
+
 ## 2 December: Jarvis ignores words nobody said
 
 - Owner: "I haven't said these words to him". Two one-second sounds just after his greeting (his own voice from the

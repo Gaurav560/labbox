@@ -255,6 +255,9 @@ class LabConfig(_Strict):
     # system that each setup rebuilds for its own incident (Postgres on call, 29 November), so opening a chapter whose
     # setup is not the one in place runs it again.
     setup_scope: Literal["chapter", "lab"] = "chapter"
+    # false: no VS Code in this lab, only the Lite editor (owner, 2 December: "remove vs code from the programming
+    # language labs"). The machine gets no VS Code mount and no extra memory for it (about 140 MB saved per learner).
+    ide: bool = True
 
     # Set by the loader, not read from YAML.
     root: Path = Field(default=Path("."), exclude=True)
@@ -297,7 +300,7 @@ class LabConfig(_Strict):
     def uses_lab_network(self) -> bool:
         """A private per-user network: for services, network: lab, live checks, the LLM relay, and
         VS Code in labs without a network (the network stays internal: still no internet)."""
-        return bool(self.services) or self.workspace.network == "lab" or self.llm.enabled or (self.workspace.network == "none" and _ide_wanted())
+        return bool(self.services) or self.workspace.network == "lab" or self.llm.enabled or (self.workspace.network == "none" and self.ide and _ide_wanted())
 
     @model_validator(mode="after")
     def fill_v1_fields(self) -> "LabConfig":

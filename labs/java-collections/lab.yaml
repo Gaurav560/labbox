@@ -6,6 +6,7 @@ subtitle: Lists, Maps and Sets on a day of real UPI payments.
 description: Lists, Maps and Sets on a day of real UPI payments.
 language: java
 track: languages
+ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
 tags:
 - java
 level: beginner

@@ -68,6 +68,11 @@ def available() -> bool:
     return s.IDE_ENABLED and (s.IDE_DIR / "current" / "bin" / "openvscode-server").exists()
 
 
+def for_lab(lab: LabConfig) -> bool:
+    """VS Code runs in this lab: set up on the server and not switched off in the lab (`ide: false`)."""
+    return lab.ide and available()
+
+
 def token(user_id: int, lab_id: str) -> str:
     key = get_settings().JWT_SECRET.encode()
     return hmac.new(key, f"ide:{user_id}:{lab_id}".encode(), hashlib.sha256).hexdigest()[:40]
@@ -84,8 +89,8 @@ def workspace_file(lab_id: str) -> str:
     return f"/home/learner/.labbox/{lab_id}.code-workspace"
 
 
-def mounts() -> dict:
-    return {str(get_settings().IDE_DIR): {"bind": MOUNT, "mode": "ro"}} if available() else {}
+def mounts(lab: LabConfig) -> dict:
+    return {str(get_settings().IDE_DIR): {"bind": MOUNT, "mode": "ro"}} if for_lab(lab) else {}
 
 
 # Font sizes follow the learner's text size (the lab's Aa menu): they are only start-page defaults
@@ -158,7 +163,7 @@ def show_chapter(lab: LabConfig, ws: Workspace, at: int) -> None:
         _chapter_mark(ws).write_text(str(at))
     except OSError:
         return
-    if not available():
+    if not for_lab(lab):
         return
     try:
         c = containers.client().containers.get(ws.container_name)
@@ -183,7 +188,7 @@ def setup_stamp() -> str:
 def start(lab: LabConfig, ws: Workspace) -> None:
     """Start VS Code in the running machine if it is not running yet (cheap when it is). Called when
     the lab page opens VS Code, so learners on the classic editor never pay for it."""
-    if not available():
+    if not for_lab(lab):
         return
     c = containers.client().containers.get(ws.container_name)
     r = c.exec_run(_command(ws), user=containers.LEARNER_USER, environment={"HOME": "/home/learner"})

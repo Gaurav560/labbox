@@ -142,7 +142,9 @@ function LabWorkspace() {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
-  const useIde = editorKind === "vscode" && !ideError && !narrow;
+  // Labs without VS Code (`ide: false`, the language labs; owner, 2 December) always use the Lite editor.
+  const labHasIde = !!lab && lab.ide !== false;
+  const useIde = labHasIde && editorKind === "vscode" && !ideError && !narrow;
   const onIdeUnavailable = useCallback((why: string) => setIdeError(why), []);
   const switchEditor = (kind: "vscode" | "classic") => {
     if (kind === "classic") {
@@ -1100,10 +1102,10 @@ function LabWorkspace() {
                 Output
               </button>
               <span className="spacer" />
-              <div className="editor-switch" role="group" aria-label="Editor">
+              {labHasIde && <div className="editor-switch" role="group" aria-label="Editor">
                 <button aria-pressed={useIde} disabled={narrow} onClick={() => switchEditor("vscode")} title={narrow ? "The IDE needs a bigger screen" : ideError ?? "A full IDE (OpenVSCode Server) running in your machine"}>IDE</button>
                 <button aria-pressed={!useIde} onClick={() => switchEditor("classic")} title="The light built-in editor, with AI completion">Lite</button>
-              </div>
+              </div>}
             </div>
             {terms.map((n) => (
               <div key={n} className="bottom-body" hidden={bottomTab !== "terminal" || activeTerm !== n}>

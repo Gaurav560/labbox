@@ -6,6 +6,7 @@ subtitle: Lists, dicts, sets and sorting, on a real meal delivery day.
 description: Lists, dicts, sets and sorting, on a real meal delivery day.
 language: python
 track: languages
+ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
 tags:
 - python
 level: beginner
