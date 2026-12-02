@@ -60,6 +60,7 @@ export interface LabInfo {
   estimated_minutes: number | null;
   cover_url: string | null; // the lab's own cover; otherwise LabCover draws one
   cover_credit: { by: string; url: string; source: string } | null;
+  ide?: boolean; // false: no VS Code in this lab, only the Lite editor
 }
 /** open: no limit; unlocked: holds a slot; finished: 80% of tasks passed (open for good); locked: course page only. */
 export type LabAccess = "open" | "unlocked" | "finished" | "locked";

@@ -58,22 +58,37 @@ test("labs open in real VS Code, and the switch goes back to the classic editor"
   const { token } = await r.json();
   await page.goto("/");
   await page.evaluate((t) => localStorage.setItem("labbox.token", t), token);
-  await page.goto("/labs/python-basics");
+  await page.goto("/labs/fastapi-first-api");
   const vscode = page.frameLocator("iframe.ide-frame");
   await expect(vscode.locator(".monaco-workbench")).toBeVisible({ timeout: 90_000 });
-  await expect(vscode.locator(".explorer-folders-view")).toContainText("01-first-program", { timeout: 30_000 });
+  await expect(vscode.locator(".explorer-folders-view")).toContainText("01-first-api", { timeout: 30_000 });
   await expect(vscode.locator(".monaco-dialog-box")).toHaveCount(0); // no workspace trust prompt
   // Focus hides LabBox's own file tree, so VS Code (its own sidebar, Ctrl+B) has no Focus button; Lite has.
   const focusBtn = page.locator(".topbar").getByRole("button", { name: /^(Focus|Exit focus)$/ });
   await expect(focusBtn).toHaveCount(0);
   await page.getByRole("button", { name: "Lite" }).click();
-  await expect(page.locator(".tree-row", { hasText: "01-first-program" })).toBeVisible();
+  await expect(page.locator(".tree-row", { hasText: "01-first-api" })).toBeVisible();
   await expect(focusBtn).toHaveText("Focus");
   await focusBtn.click();
   await expect(page.locator(".tree-row")).toHaveCount(0);
   await focusBtn.click();
-  await expect(page.locator(".tree-row", { hasText: "01-first-program" })).toBeVisible();
+  await expect(page.locator(".tree-row", { hasText: "01-first-api" })).toBeVisible();
   await page.getByRole("button", { name: "IDE", exact: true }).click();
   await expect(page.frameLocator("iframe.ide-frame").locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
   await expect(focusBtn).toHaveCount(0);
+});
+
+test("language labs have no VS Code: the Lite editor, no IDE switch", async ({ page }) => {
+  // Owner, 2 December: no VS Code in the language labs (ide: false), even for a learner who picked the IDE before.
+  await page.addInitScript(() => localStorage.setItem("labbox.editor", JSON.stringify("vscode")));
+  const r = await page.request.post("/api/auth/signup", { data: { username: `novs${Date.now() % 1_000_000_000}`, password: "secret123" } });
+  const { token } = await r.json();
+  await page.goto("/");
+  await page.evaluate((t) => localStorage.setItem("labbox.token", t), token);
+  await page.goto("/labs/python-basics");
+  await expect(page.locator(".tab.active")).toContainText("hello.py", { timeout: 60_000 });
+  await expect(page.locator(".monaco-editor").first()).toBeVisible();
+  await expect(page.locator("iframe.ide-frame")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "IDE", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Lite", exact: true })).toHaveCount(0);
 });

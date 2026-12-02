@@ -39,6 +39,7 @@ class LabInfo(BaseModel):
     estimated_minutes: int | None = None
     cover_url: str | None = None  # set when the lab ships its own cover; otherwise the UI draws one
     cover_credit: dict | None = None  # {by, url, source} for a stock photo
+    ide: bool = True  # false: this lab has no VS Code, only the Lite editor
 
 
 class LabSummary(LabInfo):
@@ -143,6 +144,7 @@ def _info(lab: LabConfig) -> dict:
         estimated_minutes=lab.estimated_minutes,
         cover_url=_cover_url(lab),
         cover_credit=lab.cover_credit.model_dump() if lab.cover_credit else None,
+        ide=lab.ide,
     )
 
 
@@ -287,7 +289,7 @@ async def chapter_focus_route(
     if not hit:
         return FocusOut()
     path, line = hit
-    if body and body.ide and ide.available():
+    if body and body.ide and ide.for_lab(lab):
         await asyncio.to_thread(_tell_ide, ws.container_name, path, line, end)
     return FocusOut(path=path, line=line, end_line=end)
 

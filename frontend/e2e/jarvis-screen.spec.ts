@@ -65,7 +65,7 @@ test("Jarvis sees the lab, the unsaved code and cursor, and the terminal, but ne
 
 test("Jarvis sees what VS Code shows: the open file and the lines on screen", async ({ page }) => {
   await signIn(page, "jscv");
-  await page.goto("/labs/python-basics");
+  await page.goto("/labs/fastapi-first-api");
   const vscode = page.frameLocator("iframe.ide-frame");
   await expect(vscode.locator(".monaco-workbench")).toBeVisible({ timeout: 90_000 });
   await expect(vscode.locator(".tab.active")).toBeVisible({ timeout: 60_000 });
@@ -178,11 +178,16 @@ test("Jarvis's laser lands on the line, the lesson words and the buttons he talk
 
 test("the laser finds a line in VS Code too", async ({ page }) => {
   await signIn(page, "jlaservs");
-  await page.goto("/labs/python-basics");
+  await page.goto("/labs/fastapi-first-api");
   const vscode = page.frameLocator("iframe.ide-frame");
   await expect(vscode.locator(".view-lines .view-line").first()).toBeVisible({ timeout: 90_000 });
   await page.waitForTimeout(1500);
-  const ok = await page.evaluate(() => (window as unknown as { labboxPoint: (t: unknown) => boolean }).labboxPoint({ kind: "line", from: 2, to: 2 }));
+  // The lesson scrolls VS Code to the chapter's task, so point at a line that is on screen (the second one shown).
+  await expect.poll(async () => ((await look(page, "screen")).ide as { lines_on_screen?: string[] } | undefined)?.lines_on_screen?.length ?? 0,
+    { timeout: 20_000 }).toBeGreaterThan(2);
+  const shownLines = ((await look(page, "screen")).ide as { lines_on_screen: string[] }).lines_on_screen;
+  const n = Number(shownLines.find((l, i) => i > 0 && /^\d+: \S/.test(l))!.split(":")[0]);
+  const ok = await page.evaluate((line) => (window as unknown as { labboxPoint: (t: unknown) => boolean }).labboxPoint({ kind: "line", from: line, to: line }), n);
   expect(ok).toBe(true);
   const [, y, w, h] = (await page.locator("canvas.jarvis-laser").getAttribute("data-rect"))!.split(",").map(Number);
   const frame = (await page.locator("iframe.ide-frame").boundingBox())!;

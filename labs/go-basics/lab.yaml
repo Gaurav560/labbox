@@ -8,6 +8,7 @@ description: 'Learn Go from the very first line: types, loops, slices, maps, str
   error handling, a command-line program and goroutines. Plain explanations, everyday examples and real tests.'
 language: go
 track: languages
+ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
 tags:
 - go
 - beginner

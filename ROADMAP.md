@@ -489,6 +489,14 @@ room and with people talking nearby.
       `learner_activity`, migration 0024). Counting started 2 December. Visitors' Jarvis identities are no longer
       listed or counted as learners; the plan picker says "No plan" instead of "Free".
 
+### 2k. Memory and capacity (owner, 2 December: "yes build all four")
+
+- [x] No VS Code in the language labs (`ide: false` on the eight Languages labs; Lite editor only).
+- [ ] "Server busy" check before a machine starts.
+- [ ] Jarvis asks "Sir or Ma'am?" once.
+- [ ] Memory savings per lab: databases only in the chapters that need them, soft memory limits, a shorter idle stop,
+      lighter Java (measured first).
+
 ### 3. More labs in the other tracks (after the AI track)
 
 **Left over from the batch 2 proposal:** FastAPI CRUD with Postgres, SQL traps.

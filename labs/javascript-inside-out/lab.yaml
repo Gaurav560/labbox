@@ -6,6 +6,7 @@ subtitle: The equality traps, closures and promises behind every Node app.
 description: The equality traps, closures and promises behind every Node app.
 language: javascript
 track: languages
+ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
 tags:
 - javascript
 - node

@@ -8,6 +8,7 @@ description: 'Learn Rust from the first line: Cargo, types and functions, owners
   command-line tool, threads, async and a web service, by building Windwatch, the turbine monitor of a wind farm.'
 language: rust
 track: languages
+ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
 tags:
 - rust
 - beginner

@@ -5,6 +5,7 @@ subtitle: From your very first line of Python to files and command-line programs
 description: 'Learn Python from the very first line, with Pocket, a small money tracker you build chapter by chapter: functions, numbers and text, decisions, loops and finding bugs; strings, lists, dictionaries, sets, sorting and comprehensions; errors, files, classes, modules and pip, testing with pytest and a real command-line program. Every lesson starts with a question, shows real output, and ends with a task that is checked for you.'
 language: python
 track: languages
+ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
 tags: [python, beginner]
 level: beginner
 estimated_minutes: 815

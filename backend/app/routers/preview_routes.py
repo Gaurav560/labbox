@@ -59,7 +59,7 @@ class IdeInfo(BaseModel):
 async def open_ide(lab_id: str, response: Response, user: User = Depends(get_current_user), session: Session = Depends(get_session)) -> IdeInfo:
     """Make sure the machine and its VS Code are running, set the proxy cookie for /ide, return the URL."""
     lab = get_lab(lab_id)
-    if not ide.available():
+    if not ide.for_lab(lab):
         return IdeInfo(available=False)
     assert user.id is not None
     await asyncio.to_thread(containers.upgrade_for_ide, session, user, lab)
@@ -84,6 +84,8 @@ def ide_font(name: str):
 async def ide_http(request: Request, lab_id: str, path: str = ""):
     if not ide.available():
         raise HTTPException(404, "VS Code is not set up on this server")
+    if not ide.for_lab(get_lab(lab_id)):
+        raise HTTPException(404, "This lab has no VS Code; it uses the Lite editor")
     return await preview.proxy_http(request, lab_id, ide.PORT, path, full_path=True)
 
 
