@@ -1705,3 +1705,31 @@ def test_a_visitor_knows_the_time_of_day(api, monkeypatch):
         hello(ws, t, open_=True)
         read(ws, lambda e: e["type"] == "turn_end")
     assert "Their time now:" in SCRIPT.brains[-1].instructions and "first time you meet" in SCRIPT.prompts[-1]
+
+
+def test_words_nobody_said_are_not_shown_kept_or_answered(api, openai_mode):
+    """Owner, 2 December: "I haven't said these words to him": a second of sound came back as "Hello ChatGPT, I'm ChatGPT,
+    an AI language model developed by OpenAI..." and as "Hello, Jarvis! How are you doing today?"."""
+    h, uid = signup(api)
+    SCRIPT.word_delay = 0.03
+    SCRIPT.transcripts = ["Hello ChatGPT, I'm ChatGPT, an AI language model developed by OpenAI. How can I assist you today?",
+                          "Hello, Jarvis! How are you doing today?", "What is a JWT?"]
+    SCRIPT.replies = [" ".join(["That should never be said out loud, it answers nothing."] * 3),
+                      " ".join(["Nor this one, it answers a noise."] * 3), "A JWT is a signed token."]
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        speak(ws, 10)  # one second
+        first = read(ws, lambda e: e["type"] == "heard_none")
+        speak(ws, 5)  # half a second, about 1 s received with the silence after it (as in the owner's case, 1.1 s)
+        second = read(ws, lambda e: e["type"] == "heard_none")
+        speak(ws, 15)
+        third = read(ws, lambda e: e["type"] == "turn_end")
+    events = [e for e in first + second + third if isinstance(e, dict)]
+    assert not any(e["type"] == "transcript" and ("ChatGPT" in e["text"] or "How are you" in e["text"]) for e in events)
+    assert [e["text"] for e in third if isinstance(e, dict) and e["type"] == "transcript"] == ["What is a JWT?"]
+    assert live.is_invented("I'm ChatGPT, an AI language model.", 10.0)  # a known made-up line, whatever its length
+    assert not live.is_invented("Can you explain what a language model is?", 3.0)
+    with Session(engine) as s:
+        said = [t.text for t in s.exec(select(JarvisTurn).where(JarvisTurn.user_id == uid, JarvisTurn.role == "user")).all()]
+    assert not any("ChatGPT" in t or "How are you" in t for t in said)

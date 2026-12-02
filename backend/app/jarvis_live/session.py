@@ -95,6 +95,10 @@ BUSY_WAIT = 0.35  # seconds between cancelling the reply that was starting and a
 MAX_WORDS_PER_SECOND = 6.0  # more words than this for the sound's length: invented by speech recognition
 UNCLEAR_SECONDS = 2.5  # a sound this long (with OpenAI's pause after it) that had no words: "I didn't catch that"
 # What speech recognition writes for a creak, a breath, a cough or a rustle.
+# What speech recognition writes for a sound it could not make out: lines from its training data, never a learner's
+# (owner, 2 December: "Hello ChatGPT, I'm ChatGPT, an AI language model developed by OpenAI" from one second of sound).
+INVENTED_LINES = ("chatgpt", "ai language model", "developed by openai", "thanks for watching", "thank you for watching",
+                  "like and subscribe", "subscribe to", "subtitles by", "transcribed by", "amara org")
 NOISE_WORDS = {"you", "uh", "um", "ah", "oh", "huh", "hm", "so", "the", "i", "a", "mm"}
 # A listener's "I am following" while he talks: not a request to stop.
 BACKCHANNEL = {"ok", "okay", "yeah", "yes", "yep", "right", "mhm", "mm hmm", "uh huh", "hmm", "sure", "cool", "nice",
@@ -316,10 +320,14 @@ def _caption_cost(ev: dict) -> float:
 
 def is_invented(text: str, seconds: float) -> bool:
     """True when the words could not have been said in the sound they came from: speech recognition made them up from
-    a noise (seen: 16 words from 0.6 s, 10 a second). People say 3 or 4 words a second at most; the seconds here are
-    the longer of OpenAI's span for the sound and the audio received while it lasted."""
-    words = len(_words(text))
-    return words > 3 and words / max(seconds, 0.3) > MAX_WORDS_PER_SECOND
+    a noise (seen: 16 words from 0.6 s, 10 a second; 17 from 1.0 s, 2 December). People say 3 or 4 words a second at
+    most; the seconds here are the longer of OpenAI's span for the sound and the audio received while it lasted. Lines
+    speech recognition is known to make up (INVENTED_LINES) are invented whatever their length."""
+    words = _words(text)
+    joined = " ".join(words)
+    if any(line in joined for line in INVENTED_LINES):
+        return True
+    return len(words) > 3 and len(words) / max(seconds, 0.3) > MAX_WORDS_PER_SECOND
 
 
 def without_title(text: str, title: str) -> str:
@@ -1054,8 +1062,23 @@ class LiveSession:
         transcript and the history; only his own voice coming back from the speakers (an echo) is taken out, and the
         reply to it stopped. Everything is logged, so a problem shows in the server log (owner, 30 November)."""
         seconds = self.heard_seconds.pop(item, 0.0)
+        # The audio received during the sound (its trailing silence included), not OpenAI's padded span: the made-up
+        # "Hello, Jarvis! How are you doing today?" was 7 words in 1.1 s received, but within a span long enough to pass.
+        span = seconds or self.span_seconds.get(item, 0.0)
         self.span_seconds.pop(item, None)
         cost = _caption_cost(ev)
+        if text and is_invented(text, span):
+            # Words nobody said (owner, 2 December: "I haven't said these words to him"): a second of sound that came
+            # back as a whole sentence, or a line speech recognition makes up. Not shown, not kept, and the reply to it
+            # is stopped, like a sound with no words.
+            log.info("Jarvis live: learner %s: %r from %.1f s is made up by speech recognition: not answered", self.user_id, text[:120], span)
+            await self.event("heard_none", item=item)
+            await self._drop(item)
+            if self.current and self.current.item == item:
+                await self._interrupt()
+                await self.state("listening")
+            self._record("user", "", turn_id=uuid.uuid4().hex[:12], audio_seconds=0.0, cost=cost)
+            return
         if text and is_echo(text, self.last_said):
             log.info("Jarvis live: learner %s: his own voice came back from the speakers, dropped: %r", self.user_id, text[:120])
             await self.event("heard_none", item=item)
