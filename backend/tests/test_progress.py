@@ -116,9 +116,9 @@ def test_task_card_examples_are_served(client: TestClient):
 
 def test_next_starts_new_learners_and_continues_the_rest(client: TestClient):
     h = auth(client)
-    # A new learner with no goal: the coding basics, chapter 1, step 1.
+    # A new learner with no goal: the flagship AI course (Forward Deployed Engineer), chapter 1, step 1.
     first = client.get("/api/me/next", headers=h).json()
-    assert (first["kind"], first["lab_id"], first["chapter_number"], first["step"]) == ("start", "python-basics", 1, 1)
+    assert (first["kind"], first["lab_id"], first["chapter_number"], first["step"]) == ("start", "forward-deployed-engineer", 1, 1)
     assert first["reason"]
 
     # After moving through a chapter: continue exactly there (steps are 1-based for people).

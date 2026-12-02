@@ -1,5 +1,11 @@
 # Changelog
 
+## 2 December: new learners start at the Forward Deployed Engineer
+
+- Owner: the dashboard should lead with FDE. With no goal from onboarding (it is off), `/api/me/next` starts a new
+  learner at the Forward Deployed Engineer course instead of Python from zero. The Ukiyo dashboard also orders its AI
+  labs that way (design/ukiyo).
+
 ## 1 December, night: Jarvis short but warm
 
 - Owner: "less empathetic and too straight, yet using two to three lines". Short is never curt now: every reply starts

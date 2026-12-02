@@ -16,7 +16,7 @@ test("a confident start: start here, continue where you left off, coming-up task
     await page.goto("/");
     await expect(page).toHaveURL(/\/labs$/);
     const card = page.getByRole("region", { name: "Start here" });
-    await expect(card).toContainText("Python from zero");
+    await expect(card).toContainText("Forward Deployed Engineer"); // the flagship AI course first (owner, 2 December)
     // The marketing page is still there for anyone who asks for it.
     await page.goto("/?home");
     await expect(page.getByRole("link", { name: /Continue learning/ }).first()).toBeVisible();
