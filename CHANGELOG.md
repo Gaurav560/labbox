@@ -2,13 +2,13 @@
 
 ## 2 December: memory savings per lab
 
-- Owner: "memory saving per lab". Four changes, each measured or tested:
+- Owner: "memory saving per lab". Three changes, each measured or tested (a fourth, soft memory limits, was tried and
+  taken out the same night: on cgroup v2 Docker's memory reservation becomes memory.low, which protects that memory
+  from being taken back, the opposite of a saving on a server full of labs):
   - A lab's database can wait for the chapter that first uses it (`from_chapter:` on a service). Express's Postgres
     now starts at chapter 11 (chapters 1 to 10 never touch it): about 80 to 130 MB saved per learner until then. It
     starts when the learner opens chapter 11 (or sets it up, or checks it), and with the machine from then on; the
     status bar lists it only once it exists. `labbox test-lab` still starts every service.
-  - Every lab machine, check container and service has a soft memory limit at half its ceiling
-    (`mem_reservation`): when the server runs short, Linux takes memory back first from machines above it.
   - Idle machines stop after 10 minutes instead of 15 (`IDLE_STOP_MINUTES`). An open lab page pings every 25 s, so
     this counts from when the page closes; files are kept and the machine restarts in seconds.
   - Java from zero, Spring Boot, Spring AI and LangChain4j set `MAVEN_OPTS` (serial GC, quick compiler, smaller
@@ -17,7 +17,10 @@
     is left alone (the same settings take it from 186 to 109 MB, but every `java` command would print a notice).
 - Checked: all labs valid, Express's test-lab green chapter by chapter, Maven offline builds and tests in each Java
   image with the new settings, new tests (`tests/test_memory_savings.py`: the database waits for chapter 11, starts
-  when it opens, comes back with the machine; soft limits on machine and database).
+  when it opens, comes back with the machine).
+- Tests keep their lab folders in /var/tmp (on disk) instead of /tmp: /tmp is a RAM disk on this laptop, so a lab
+  database's files there counted against its container's memory, and Postgres on call's chapter 9 (1.44 million rows)
+  was killed at its 1 GB limit in the full run. The same lab passes with its data on disk, as on the server.
 
 ## 2 December: Jarvis asks "Sir or Ma'am?" once
 

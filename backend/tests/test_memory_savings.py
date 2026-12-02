@@ -1,6 +1,5 @@
 """Memory savings per lab (owner, 2 December): a lab's database starts only at the chapter that first uses it
-(from_chapter), every machine and service has a soft memory limit at half its ceiling, and idle machines stop after
-10 minutes instead of 15."""
+(from_chapter), and idle machines stop after 10 minutes instead of 15."""
 import json
 import random
 import subprocess
@@ -19,10 +18,11 @@ def get_lab(lab_id: str) -> LabConfig:
 EXPRESS = "express-api"
 
 
-def test_sizes_and_soft_limits():
+def test_sizes_and_no_soft_limit():
     assert containers.megabytes("512m") == 512 and containers.megabytes("2g") == 2048 and containers.megabytes("1.5g") == 1536
-    assert containers.soft_limit("1g") == "512m" and containers.soft_limit("64m") == "32m" and containers.soft_limit("20m") == "16m"
-    assert containers.security_options(get_lab("python-basics"))["mem_reservation"] == "256m"
+    # No soft limit: on cgroup v2 Docker's memory reservation is memory.low, which protects memory from being taken
+    # back; on a server full of labs that is the opposite of a saving (tried and removed on 2 December).
+    assert "mem_reservation" not in containers.security_options(get_lab("python-basics"))
     assert Settings.model_fields["IDLE_STOP_MINUTES"].default == 10
 
 
@@ -95,10 +95,10 @@ def test_express_starts_its_database_at_chapter_11(client):
     assert client.post(f"/api/labs/{EXPRESS}/workspace/start", headers=h).status_code == 200
     box = inspect(machine)
     assert box["State"]["Running"]
-    assert box["HostConfig"]["MemoryReservation"] == 512 * 1024 * 1024  # half of its 1 GB ceiling
+    assert box["HostConfig"]["MemoryReservation"] == 0
     assert inspect(db) is None  # chapter 1: no Postgres yet
     assert client.get(f"/api/labs/{EXPRESS}/workspace/status", headers=h).json()["services"] == []
-    # Chapter 10 still needs none; opening chapter 11 starts it, ready, with a soft limit at half its ceiling.
+    # Chapter 10 still needs none; opening chapter 11 starts it, ready, 
     assert client.post(f"/api/labs/{EXPRESS}/chapters/rest-design/focus", headers=h, json={}).status_code == 200
     assert inspect(db) is None
     # What the lab page does when a chapter opens: record it (GET progress), then focus its file.
@@ -106,7 +106,7 @@ def test_express_starts_its_database_at_chapter_11(client):
     assert client.post(f"/api/labs/{EXPRESS}/chapters/postgres/focus", headers=h, json={}).status_code == 200
     pg = inspect(db)
     assert pg is not None and pg["State"]["Running"]
-    assert pg["HostConfig"]["MemoryReservation"] == 256 * 1024 * 1024
+    assert pg["HostConfig"]["MemoryReservation"] == 0
     assert sh("docker", "exec", db, "pg_isready", "-h", "127.0.0.1", "-U", "postgres").returncode == 0
     assert client.get(f"/api/labs/{EXPRESS}/workspace/status", headers=h).json()["services"] == [{"name": "db", "status": "running"}]
     # Stopping and starting the machine brings it back with the machine (they reached chapter 11).
