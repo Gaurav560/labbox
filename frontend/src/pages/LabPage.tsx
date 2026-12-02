@@ -186,17 +186,21 @@ function LabWorkspace() {
 
   // A safety limit (session length, stuck CPU, disk, too many running labs) says why it stopped.
   const [stopReason, setStopReason] = useState<string | null>(null);
+  // The server is short of memory and starts no new machines for now (503, owner 2 December): say so, with Try again.
+  const [busyNote, setBusyNote] = useState<string | null>(null);
 
   const startMachine = useCallback(async () => {
     setStatus("starting");
     setStopReason(null);
+    setBusyNote(null);
     try {
       await api.startWorkspace(labId);
       setStatus("running");
       setTerminalKey((k) => k + 1);
     } catch (e) {
       setStatus("error");
-      toast(`Could not start your machine: ${errMsg(e)}`);
+      if (e instanceof ApiError && e.status === 503) setBusyNote(e.message);
+      else toast(`Could not start your machine: ${errMsg(e)}`);
     }
   }, [labId, toast]);
 
@@ -911,7 +915,13 @@ function LabWorkspace() {
           {showOutline && steps && steps.length > 1 && (outlineOpen
             ? <StepOutline steps={steps} current={step} visited={visited} onGo={goStep} onClose={() => setOutlineOpen(false)} />
             : <button className="panel-toggle step-outline-open" onClick={() => setOutlineOpen(true)} aria-label="Show the list of scenes" title="Show the list of scenes"><PanelIcon /></button>)}
-          {stopReason && status !== "running" && status !== "starting" && (
+          {busyNote && status === "error" && (
+            <div className="limit-banner busy-banner" role="alert">
+              <p>{busyNote}</p>
+              <button className="btn btn-small" onClick={startMachine}>Try again</button>
+            </div>
+          )}
+          {!busyNote && stopReason && status !== "running" && status !== "starting" && (
             <div className="limit-banner" role="alert">
               <p>{stopReason}</p>
               <button className="btn btn-small" onClick={startMachine}>Start machine</button>

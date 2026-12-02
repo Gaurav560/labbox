@@ -1,5 +1,16 @@
 # Changelog
 
+## 2 December: a "server busy" check before a lab machine starts
+
+- Owner: "a server busy check". Before a new lab machine starts, the backend reads the server's free memory
+  (MemAvailable in /proc/meminfo). Under `MIN_FREE_MEMORY_MB` (default 768; 0 turns it off) the machine does not
+  start: the lab page shows "All lab machines are busy right now. Try again in a minute; your files are safe." with a
+  Try again button, instead of an error. Nothing of the learner's is stopped or changed, machines already running carry
+  on, and Read mode is untouched. `/metrics` counts the refusals (`labbox_machines_busy_total`).
+- The lab page's VS Code setting (`ide`) is now sent with the lab only, not in the public course list.
+- Tests: backend tests (meminfo read, 503 with Retry-After, running machines unaffected, Try again works once memory is
+  back) and a browser test of the banner (the 503 faked; this laptop's memory must not decide a test).
+
 ## 2 December: no VS Code in the language labs
 
 - Owner: "remove VS Code from the programming language labs". A new lab.yaml setting, `ide: false`, is set on the

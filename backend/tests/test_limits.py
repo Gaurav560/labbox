@@ -115,7 +115,54 @@ def test_checks_per_address(api, setting):
     assert r.status_code == 429
 
 
+def test_free_memory_is_read_from_meminfo(tmp_path, monkeypatch, setting):
+    info = tmp_path / "meminfo"
+    info.write_text("MemTotal:       16000000 kB\nMemFree:          200000 kB\nMemAvailable:     524288 kB\n")
+    monkeypatch.setattr(limits, "MEMINFO", info)
+    assert limits.free_memory_mb() == 512
+    setting(MIN_FREE_MEMORY_MB=768)
+    with pytest.raises(HTTPException) as e:
+        limits.check_server_memory()
+    assert e.value.status_code == 503 and "busy" in e.value.detail and e.value.headers["Retry-After"] == "60"
+    setting(MIN_FREE_MEMORY_MB=256)
+    limits.check_server_memory()  # enough free: nothing happens
+    setting(MIN_FREE_MEMORY_MB=0)
+    info.write_text("MemAvailable:     1024 kB\n")
+    limits.check_server_memory()  # 0 turns it off
+    monkeypatch.setattr(limits, "MEMINFO", tmp_path / "missing")
+    assert limits.free_memory_mb() is None
+    setting(MIN_FREE_MEMORY_MB=768)
+    limits.check_server_memory()  # unknown (not Linux): never blocks
+
+
 # ---------- with Docker: real machines ----------
+
+
+@pytest.mark.docker
+def test_a_busy_server_starts_no_new_machine_but_keeps_running_ones(api, setting, monkeypatch):
+    """Owner, 2 December: a "server busy" check before a machine starts."""
+    from app import metrics
+
+    h = {"Authorization": f"Bearer {_signup(api, 'busy').json()['token']}"}
+    free = {"mb": 4096.0}
+    monkeypatch.setattr(limits, "free_memory_mb", lambda: free["mb"])
+    setting(MIN_FREE_MEMORY_MB=768)
+    try:
+        assert api.post("/api/labs/python-basics/workspace/start", headers=h).status_code == 200
+        free["mb"] = 300.0
+        assert api.post("/api/labs/python-basics/workspace/start", headers=h).status_code == 200  # already running
+        busy = lambda: sum(metrics._all("labbox_machines_busy_total").values())  # noqa: E731
+        before = busy()
+        r = api.post("/api/labs/go-basics/workspace/start", headers=h)
+        assert r.status_code == 503 and r.json()["detail"] == limits.BUSY_MESSAGE and r.headers["Retry-After"] == "60"
+        assert api.get("/api/labs/go-basics/workspace/status", headers=h).json()["status"] != "running"
+        assert api.get("/api/labs/python-basics/workspace/status", headers=h).json()["status"] == "running"
+        assert busy() == before + 1
+        free["mb"] = 2048.0  # memory back: Try again works
+        assert api.post("/api/labs/go-basics/workspace/start", headers=h).status_code == 200
+    finally:
+        for lab in ("python-basics", "go-basics"):
+            api.post(f"/api/labs/{lab}/workspace/stop", headers=h)
 
 
 @pytest.mark.docker

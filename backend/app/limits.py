@@ -7,6 +7,7 @@ everyone. Every limit is a setting (app/config.py); 0 turns it off.
 - Session: a machine running SESSION_HOURS is stopped.
 - CPU: a machine using all of its CPU for CPU_STUCK_MINUTES (an endless loop) is stopped.
 - Rate limits per IP address on sign up, failed logins and checks.
+- Server memory: no new machine starts while the server's free memory is under MIN_FREE_MEMORY_MB.
 
 A machine stopped by a limit keeps its files, and the lab page says why it stopped (stop_reason).
 """
@@ -120,6 +121,38 @@ def check_service_data(lab: LabConfig, ws: Workspace) -> None:
     cap = get_settings().SERVICE_DATA_MAX_MB
     if cap and lab.services and (used := service_data_mb(ws)) > cap:
         raise HTTPException(507, f"This lab's database grew to {used:.0f} MB (the limit is {cap} MB). Reset the lab to start fresh.")
+
+
+# ---------- the server's own memory ----------
+
+MEMINFO = Path("/proc/meminfo")
+BUSY_MESSAGE = "All lab machines are busy right now. Try again in a minute; your files are safe."
+
+
+def free_memory_mb() -> float | None:
+    """What Linux says it can still give out without swapping (MemAvailable), in MB; None when unknown."""
+    try:
+        for line in MEMINFO.read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) / 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def check_server_memory() -> None:
+    """503 before a new machine starts on a server short of memory (owner, 2 December: "a server busy check"), so
+    the learners already working slow down nobody and the kernel never has to kill a process to make room."""
+    need = get_settings().MIN_FREE_MEMORY_MB
+    if not need:
+        return
+    free = free_memory_mb()
+    if free is not None and free < need:
+        from . import metrics
+
+        metrics.count("labbox_machines_busy_total")
+        log.warning("Server busy: %.0f MB free, a new machine needs %d MB free; not starting one", free, need)
+        raise HTTPException(503, BUSY_MESSAGE, headers={"Retry-After": "60"})
 
 
 # ---------- running labs per learner ----------
