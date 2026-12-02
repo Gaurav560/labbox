@@ -271,6 +271,7 @@ async def chapter_focus_route(
     ch = lab.chapter(chapter_id)
     ws = containers.get_workspace(session, user, lab, chapter_id)  # opening a chapter brings its folder in (plan A)
     await asyncio.to_thread(ide.show_chapter, lab, ws, lab.chapter_index(chapter_id))  # VS Code hides later chapters
+    await asyncio.to_thread(containers.chapter_services, session, user, lab, chapter_id)  # a database from this chapter on
     folder = Path(ws.volume_path)
     end: int | None = None
     if body and body.step is not None:
@@ -406,7 +407,8 @@ async def workspace_status(
     svc: list[ServiceStatus] | None = None
     if lab.services:
         ws = containers.get_workspace(session, user, lab)
-        svc = [ServiceStatus(**s) for s in await asyncio.to_thread(services.service_states, lab, ws)]
+        upto = containers.services_upto(session, user, lab)
+        svc = [ServiceStatus(**s) for s in await asyncio.to_thread(services.service_states, lab, ws, upto)]
     reason = await asyncio.to_thread(limits.stop_reason, name) if status != "running" else None
     return WorkspaceStatus(status=status, container=name, services=svc, stopped_reason=reason)
 

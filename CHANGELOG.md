@@ -1,5 +1,24 @@
 # Changelog
 
+## 2 December: memory savings per lab
+
+- Owner: "memory saving per lab". Four changes, each measured or tested:
+  - A lab's database can wait for the chapter that first uses it (`from_chapter:` on a service). Express's Postgres
+    now starts at chapter 11 (chapters 1 to 10 never touch it): about 80 to 130 MB saved per learner until then. It
+    starts when the learner opens chapter 11 (or sets it up, or checks it), and with the machine from then on; the
+    status bar lists it only once it exists. `labbox test-lab` still starts every service.
+  - Every lab machine, check container and service has a soft memory limit at half its ceiling
+    (`mem_reservation`): when the server runs short, Linux takes memory back first from machines above it.
+  - Idle machines stop after 10 minutes instead of 15 (`IDLE_STOP_MINUTES`). An open lab page pings every 25 s, so
+    this counts from when the page closes; files are kept and the machine restarts in seconds.
+  - Java from zero, Spring Boot, Spring AI and LangChain4j set `MAVEN_OPTS` (serial GC, quick compiler, smaller
+    thread stacks) in the learner's machine. Measured on a Spring Boot app: Maven's own process 244 to 122 MB (the
+    machine 407 to 292 MB while the app runs), builds about 20% faster (package 2.0 to 1.5 s). The app's own process
+    is left alone (the same settings take it from 186 to 109 MB, but every `java` command would print a notice).
+- Checked: all labs valid, Express's test-lab green chapter by chapter, Maven offline builds and tests in each Java
+  image with the new settings, new tests (`tests/test_memory_savings.py`: the database waits for chapter 11, starts
+  when it opens, comes back with the machine; soft limits on machine and database).
+
 ## 2 December: Jarvis asks "Sir or Ma'am?" once
 
 - Owner: "Jarvis asking the first time an account logs in: sir or ma'am? only once". Beside his orb, a small card in his

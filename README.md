@@ -257,7 +257,7 @@ account (Admin, Learners shows it).
 | `CHECKS_DIR` | Host folder for temporary check copies (default `/srv/labbox/checks`). |
 | `DATABASE_URL` | Postgres (`postgresql+psycopg://...`, see "Postgres" below) or a SQLite file (default `backend/data/labbox.db`). |
 | `CONTAINER_RUNTIME` | Empty for runc; `runsc` for gVisor. |
-| `IDLE_STOP_MINUTES` / `REAPER_INTERVAL_SECONDS` | Idle reaper timing. |
+| `IDLE_STOP_MINUTES` / `REAPER_INTERVAL_SECONDS` | Idle reaper timing (10 minutes after the lab page closes; files kept). |
 | `MAX_FILE_BYTES` | Max file size for the editor API. |
 | `CORS_ORIGINS` | Comma-separated origins. |
 | `ALLOW_SIGNUP` | `true` or `false`. |

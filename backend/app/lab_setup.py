@@ -56,7 +56,7 @@ def chapter_in_place(ws: Workspace) -> str | None:
 def run_setup(session: Session, user: User, lab: LabConfig, chapter_id: str) -> SetupResult:
     assert user.id is not None
     chapter = lab.chapter(chapter_id)
-    ws = containers.ensure_workspace(session, user, lab)  # machine and services up and ready
+    ws = containers.ensure_workspace(session, user, lab, chapter_id)  # machine and this chapter's services up and ready
     cp = progress.chapter_progress(session, user.id, lab.id, chapter_id)
     ran = False
     with shared.lock(f"{ws.container_name}:setup"):

@@ -21,7 +21,7 @@ def client(tmp_path, monkeypatch):
     init_db()
     ran: list[str] = []
     ws = Workspace(user_id=0, lab_id=LAB, container_name="fake", volume_path=str(tmp_path / "ws"))
-    monkeypatch.setattr(containers, "ensure_workspace", lambda session, user, lab: ws)
+    monkeypatch.setattr(containers, "ensure_workspace", lambda session, user, lab, chapter_id=None: ws)
     monkeypatch.setattr(lab_setup, "exec_setup", lambda lab, w, chapter: ran.append(chapter.id))
     c = TestClient(app)
     c.ran = ran
