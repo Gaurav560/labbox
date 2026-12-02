@@ -12,7 +12,7 @@ from collections import defaultdict
 from datetime import timedelta
 
 from sqlalchemy import func
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from . import containers, shared
 from .config import get_settings
@@ -139,7 +139,8 @@ def _gauges() -> dict[str, list[str]]:
         pass
     now = utcnow()
     with Session(engine) as s:
-        out["labbox_learners_total"] = [f"labbox_learners_total {s.exec(select(func.count()).select_from(User)).one()}"]
+        accounts = s.exec(select(func.count()).select_from(User).where(~col(User.username).startswith("guest-"))).one()  # not visitors' Jarvis
+        out["labbox_learners_total"] = [f"labbox_learners_total {accounts}"]
         lines = []
         for window, delta in (("15m", timedelta(minutes=15)), ("24h", timedelta(hours=24))):
             n = s.exec(select(func.count(func.distinct(Workspace.user_id))).where(Workspace.last_active_at >= now - delta)).one()

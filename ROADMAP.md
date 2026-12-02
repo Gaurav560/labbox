@@ -219,7 +219,11 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
 - [ ] Rebuild all images once the Ubuntu mirror works again (`scripts/build_lab_images.sh`), so every
       lab image gets the `lab requests` helper from the new base image.
 
-### 1a. Live on the laptop through Cloudflare Tunnel (owner, 27 November)
+### 1a. Live on the laptop through Cloudflare Tunnel (owner, 27 November; retired 2 December)
+
+**Retired (owner, 2 December: "close this permanently").** The live site is on AWS at labs.telusko.com. The laptop's
+six user units (`labbox-prod`, `-worker`, `-caddy`, `-tunnel`, `-deploy.timer`, `-deploy.service`) are stopped and
+disabled; `/srv/labbox/prod` and the database `labbox_prod` are still on disk (ask before deleting them).
 
 A server costs too much before launch (AWS about $150 to $300 a month for 16 to 32 GB), so the live site runs on
 this laptop beside development (`deploy/laptop/README.md`), at `https://labbox.gauravships.systems`, invite only.
@@ -476,6 +480,14 @@ room and with people talking nearby.
 
 - New accounts skip `/welcome`; the page and the backend's placement stay for the redesign. Turn the redirect back on
   in `LoginPage.tsx` and `LabsPage.tsx` (both designs) when the new version is ready.
+- [x] With no goal, a new learner starts at the Forward Deployed Engineer course (owner, 2 December); the dashboard's
+      AI labs follow the home page's order, with the AI labs being written as Coming soon rows.
+
+### 2j. Done: time on LabBox per learner (owner, 2 December)
+
+- [x] Admin, Learners shows Today, 7 days and All time (minutes with a LabBox tab in front and in use; table
+      `learner_activity`, migration 0024). Counting started 2 December. Visitors' Jarvis identities are no longer
+      listed or counted as learners; the plan picker says "No plan" instead of "Free".
 
 ### 3. More labs in the other tracks (after the AI track)
 

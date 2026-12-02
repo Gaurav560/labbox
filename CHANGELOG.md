@@ -1,5 +1,16 @@
 # Changelog
 
+## 2 December: time on LabBox for each learner; visitors out of the learner lists
+
+- Owner: "how many minutes one person has logged in or stayed active". Admin, Learners has three new columns, Today,
+  7 days and All time ("1 h 25 m"). The page sends `POST /api/me/active` once a minute while its tab is in front and
+  the learner moved, typed, scrolled or touched it in the last two minutes; each signal adds one minute to that
+  learner's day (Indian time) in the new table `learner_activity` (migration 0024, additive). Several tabs or workers
+  count one minute at most (a conditional update). A background tab, an idle learner and a visitor add nothing.
+  Counting starts with this release; there is no earlier record to rebuild from.
+- A home page visitor's two-minute Jarvis identity (`guest-...`) is no longer listed as a learner, counted in the
+  funnel's sign-ups or in `labbox_learners_total`. The plan picker's "Free" is now "No plan" (nothing is called free).
+
 ## 2 December: new learners start at the Forward Deployed Engineer
 
 - Owner: the dashboard should lead with FDE. With no goal from onboarding (it is off), `/api/me/next` starts a new

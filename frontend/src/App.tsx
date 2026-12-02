@@ -11,6 +11,7 @@ import LibraryPage from "./pages/LibraryPage";
 import LoginPage from "./pages/LoginPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import { SHOW_UPCOMING } from "./components/Upcoming";
+import ActiveTime from "./components/ActiveTime";
 
 // A page's code is loaded when first needed. If that fails (Chrome drops downloads when the network
 // changes, or a deploy replaced the files), try again, then reload the page once (at most every 30 s).
@@ -82,6 +83,7 @@ export default function App() {
     <>
     <ScrollToTop />
     <Suspense fallback={null}><JarvisLive /></Suspense>
+    <ActiveTime />
     <Routes>
       <Route path="/" element={<HomeOrDashboard />} />
       <Route path="/login" element={<LoginPage />} />

@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy import func
 from sqlmodel import Session, col, select
 
+from . import activity
 from .labs import LabConfig, all_labs
 from .models import AnalyticsEvent, ChapterProgress, CheckRun, LlmRequest, TaskProgress, User, UserProfile, Workspace, utcnow
 
@@ -37,9 +38,17 @@ class FunnelStep(BaseModel):
     of_first: float | None
 
 
+# A home page visitor's Jarvis identity ("guest-...", owner 1 December) is not an account: admin lists and counts skip it.
+GUEST_PREFIX = "guest-"
+
+
+def not_guest():
+    return ~col(User.username).startswith(GUEST_PREFIX)
+
+
 def funnel(session: Session, window: str = "30d") -> list[FunnelStep]:
     start = since(window)
-    q = select(User.id)
+    q = select(User.id).where(not_guest())
     if start:
         q = q.where(User.created_at >= start)
     users = set(session.exec(q).all())
@@ -215,12 +224,17 @@ class LearnerRow(BaseModel):
     lab_limit: int | None = None  # None: the site's setting; 0: every lab
     email: str | None = None  # a verified address from Google or GitHub sign-in (owner, 27 November)
     plan: str = "free"  # "free" or "pro" (owner, 28 November)
+    # Time on LabBox in seconds (owner, 2 December), counted since that day: today (Indian time), last 7 days, all
+    active_today: int = 0
+    active_week: int = 0
+    active_total: int = 0
 
 
 def learners(session: Session, query: str = "", limit: int = 50) -> list[LearnerRow]:
-    q = select(User).order_by(col(User.created_at).desc()).limit(limit)
+    q = select(User).where(not_guest()).order_by(col(User.created_at).desc()).limit(limit)
     if query:
-        q = select(User).where(col(User.username).ilike(f"%{query}%") | col(User.email).ilike(f"%{query}%")).order_by(User.username).limit(limit)
+        q = (select(User).where(not_guest(), col(User.username).ilike(f"%{query}%") | col(User.email).ilike(f"%{query}%"))
+             .order_by(User.username).limit(limit))
     users = session.exec(q).all()
     ids = [u.id for u in users]
     if not ids:
@@ -229,7 +243,8 @@ def learners(session: Session, query: str = "", limit: int = 50) -> list[Learner
     active = dict(session.exec(select(Workspace.user_id, func.max(Workspace.last_active_at)).where(col(Workspace.user_id).in_(ids)).group_by(Workspace.user_id)).all())
     checks = dict(session.exec(select(CheckRun.user_id, func.count()).where(col(CheckRun.user_id).in_(ids)).group_by(CheckRun.user_id)).all())
     xp = dict(session.exec(select(UserProfile.user_id, UserProfile.xp_total).where(col(UserProfile.user_id).in_(ids))).all())
-    return [LearnerRow(id=u.id, username=u.username, joined=u.created_at, is_admin=u.is_admin, labs=labs.get(u.id, 0),
+    time = activity.totals(session, ids)
+    return [LearnerRow(**dict(zip(("active_today", "active_week", "active_total"), time.get(u.id, (0, 0, 0)))),id=u.id, username=u.username, joined=u.created_at, is_admin=u.is_admin, labs=labs.get(u.id, 0),
                        xp=xp.get(u.id, 0), checks=checks.get(u.id, 0), last_active=active.get(u.id),
                        lab_limit=u.lab_limit, email=u.email, plan=u.plan) for u in users]
 

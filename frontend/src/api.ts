@@ -268,6 +268,8 @@ export const api = {
   catalog: () => request<CatalogLab[]>("GET", "/api/catalog"), // public, no login
   publicCourse: (labId: string) => request<LabDetail>("GET", `/api/courses/${q(labId)}`), // AI courses only, no login
   stats: () => request<Stats>("GET", "/api/me/stats"),
+  /** One active minute on LabBox (components/ActiveTime.tsx). */
+  active: () => request<{ counted: boolean }>("POST", "/api/me/active"),
   saveProfile: (p: Partial<Pick<Profile, "display_name" | "timezone" | "goal">>) => request<Profile>("PUT", "/api/me/profile", p),
   drillToday: () => request<DrillState>("GET", "/api/drill/today"),
   answerDrill: (choice: number) => request<DrillState>("POST", "/api/drill/today/answer", { choice }),
@@ -299,7 +301,7 @@ export interface AdminStep { index: number; title: string; type: string; stopped
 export interface AdminChapter { id: string; title: string; started: number; completed: number; steps: AdminStep[] }
 export interface AdminTask { id: string; title: string; chapter_id: string; attempted: number; passed: number; pass_rate: number | null; failed_checks_per_learner: number; hints_per_learner: number; hint_count: number; confusion: number }
 export interface AdminLabReport { id: string; title: string; learners: number; chapters: AdminChapter[]; tasks: AdminTask[] }
-export interface AdminLearner { id: number; username: string; joined: string; is_admin: boolean; labs: number; xp: number; checks: number; last_active: string | null; lab_limit?: number | null; plan?: "free" | "pro" }
+export interface AdminLearner { id: number; username: string; joined: string; is_admin: boolean; labs: number; xp: number; checks: number; last_active: string | null; lab_limit?: number | null; plan?: "free" | "pro"; active_today?: number; active_week?: number; active_total?: number }
 export interface SpendRow { name: string; requests: number; tokens: number; cost_usd: number }
 export interface AdminSpend { days: { day: string; requests: number; tokens: number; cost_usd: number }[]; by_model: SpendRow[]; top_learners: SpendRow[] }
 export interface AdminMachine { container: string; user_id: number; username: string; lab_id: string; lab_title: string; started_at: string | null; files_mb: number }

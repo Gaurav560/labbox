@@ -391,3 +391,17 @@ class ContactMessage(SQLModel, table=True):
     page: str = ""  # where they were when they wrote
     status: str = Field(default="open", index=True)  # open or closed
     created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class LearnerActivity(SQLModel, table=True):
+    """Time a learner spends on LabBox, one row per learner per day (owner, 2 December: "how many minutes one person
+    has stayed active"). The page sends one signal a minute while its tab is in front and they moved, typed or scrolled
+    in the last two minutes; each counted signal adds a minute. Days are Indian time."""
+    __tablename__ = "learner_activity"
+    __table_args__ = (UniqueConstraint("user_id", "day"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    day: date = Field(index=True)
+    seconds: int = 0
+    last_at: datetime = Field(default_factory=utcnow)  # the last counted signal (extra signals within a minute are ignored)
