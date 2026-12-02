@@ -176,6 +176,7 @@ class PreferencesOut(BaseModel):
     memory: bool
     screen: bool
     chattiness: str
+    address_asked: bool = False  # the one-time "Sir or Ma'am?" was answered or dismissed (or "Call me" was set)
 
 
 class PreferencesIn(BaseModel):
@@ -187,11 +188,12 @@ class PreferencesIn(BaseModel):
     chattiness: Literal["quiet", "normal", "leading"] | None = None
     clear_address: bool = False
     clear_timezone: bool = False
+    address_asked: bool = False  # "Not now" on the one-time question: never ask again, keep the default
 
 
 def _prefs_out(p: JarvisPreference) -> PreferencesOut:
     return PreferencesOut(address=p.address, timezone=p.timezone, proactive=p.proactive, memory=p.memory, screen=p.screen,
-                          chattiness=p.chattiness)
+                          chattiness=p.chattiness, address_asked=p.address_asked_at is not None)
 
 
 @router.get("/status", response_model=StatusOut)
@@ -215,6 +217,8 @@ def put_preferences(body: PreferencesIn, user: User = Depends(get_current_user),
         p.address = address or None
     if body.clear_address:
         p.address = None
+    if (body.address is not None or body.clear_address or body.address_asked) and p.address_asked_at is None:
+        p.address_asked_at = utcnow()  # any answer about how to address them: the one-time question is never asked again
     if body.timezone is not None:
         if learner_zone(None, body.timezone).key != body.timezone:
             raise HTTPException(422, "Unknown time zone")

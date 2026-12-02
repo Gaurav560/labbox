@@ -671,6 +671,52 @@ def test_he_says_sir_in_the_greeting_then_in_every_second_reply_never_opening_on
     assert live.without_title("Shall we? Sir.", "Sir") == "Shall we?"
 
 
+def test_maam_follows_the_same_rules_as_sir(api):
+    """Owner, 2 December: Jarvis asks "Sir or Ma'am?" once. Ma'am, in any of the model's spellings, is paced like Sir."""
+    h, uid = signup(api)
+    api.put("/api/jarvis/live/preferences", headers=h, json={"address": "Ma'am"})
+    SCRIPT.replies = ["Good evening, Ma\u2019am. How has your day been?", "That's fair, ma'am. Shall we keep it light?",
+                      "Maam, I would start with arrays.", "It takes ten minutes, Ma'am, at most."]
+    SCRIPT.transcripts = ["Hi.", "Tired.", "What next?", "How long?"]
+    said = []
+    with api.websocket_connect("/api/jarvis/live/ws") as ws:
+        hello(ws, ticket(api, h))
+        read(ws, is_state("listening"))
+        for _ in range(4):
+            speak(ws, 8)
+            got = read(ws, lambda e: e["type"] == "turn_end")
+            said.append(" ".join(e["text"] for e in got if isinstance(e, dict) and e["type"] == "reply_text"))
+    assert said == ["Good evening, Ma'am. How has your day been?", "That's fair. Shall we keep it light?",
+                    "I would start with arrays, Ma'am.", "It takes ten minutes, at most."]
+    assert live.without_title("Shall we? Ma'am.", "Ma'am") == "Shall we?"
+    assert live.with_title("Ready?", "Ma'am") == "Ready, Ma'am?"
+    assert live.same_title("Thanks, sir.", "Sir") == "Thanks, sir."  # only Ma'am's spellings are touched
+
+
+def test_how_to_address_them_is_asked_once(api):
+    """The one-time "Sir or Ma'am?" card: not asked yet for a new account; any answer, "Not now", or setting "Call me"
+    in his settings, and it is never asked again. The greeting's examples follow the choice (he copies them)."""
+    from app.jarvis_live import greeting
+    from app.jarvis_live.context import ContextPackage
+
+    for answer, address in (({"address": "Ma'am"}, "Ma'am"), ({"address": "Sir"}, "Sir"), ({"address": "Meera"}, "Meera"),
+                            ({"address_asked": True}, None), ({"clear_address": True}, None)):
+        h, _ = signup(api)
+        first = api.get("/api/jarvis/live/status", headers=h).json()["preferences"]
+        assert first["address"] is None and first["address_asked"] is False
+        r = api.put("/api/jarvis/live/preferences", headers=h, json=answer).json()
+        assert r["address"] == address and r["address_asked"] is True
+        assert api.get("/api/jarvis/live/preferences", headers=h).json()["address_asked"] is True
+    # Changing other settings later does not count as an answer
+    h, _ = signup(api)
+    assert api.put("/api/jarvis/live/preferences", headers=h, json={"chattiness": "quiet"}).json()["address_asked"] is False
+
+    ctx = ContextPackage(name="", address="Ma'am", local_time=None, period="evening", text="")
+    said = greeting.instructions(ctx)
+    assert ", Sir." not in said and "Good evening, Ma'am." in said
+    assert ", Sir." in greeting.instructions(ContextPackage(name="", address="Sir", local_time=None, period="evening", text=""))
+
+
 def test_a_request_for_an_explanation_gets_a_long_reply_and_small_talk_a_short_one(api):
     h, uid = signup(api)
     SCRIPT.replies = ["The short one, never heard.", "A JWT is a signed token. The server checks the signature. It needs no lookup.",

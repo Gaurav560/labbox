@@ -344,6 +344,14 @@ def without_title(text: str, title: str) -> str:
     return re.sub(r"\s{2,}", " ", out)
 
 
+def same_title(text: str, title: str) -> str:
+    """The model's spellings of "Ma'am" (a curly apostrophe, "maam", lower case) written as the title is, so the title
+    rules (every second reply, never opening one) see it (owner, 2 December: "sir or ma'am?")."""
+    if title == "Ma'am":
+        return re.sub(r"\bma[\u2019']?am\b", "Ma'am", text, flags=re.I)
+    return text
+
+
 def without_name(text: str, names: list[str], title: str) -> str:
     """Their name used to address them becomes the title: "Gaurav Sir" -> "Sir", "Thanks, Gaurav." -> "Thanks, Sir.",
     "Gaurav, look" -> "Sir, look" (owner, 30 November: "call me sir only. no Gaurav Sir, no Gaurav"); the title's own
@@ -545,6 +553,8 @@ class LiveSession:
         night: "it starts with sir at every turn ... after 5 or 6 turns it becomes awkward"). The model is asked for
         this too, but did not keep to it (6 replies in 7), so the words are checked here, before they are spoken."""
         title = self.title
+        if title:
+            piece = same_title(piece, title)
         if title and self.names:
             piece = without_name(piece, self.names, title)
         if not title or not re.search(rf"\b{re.escape(title)}\b", piece):

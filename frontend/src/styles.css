@@ -2826,3 +2826,21 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .jl-volume { min-width: 0; }
 .jl-volume input { min-width: 0; width: 100%; margin: 0 6px 0 0; }
 .jl-min { font-size: 20px; line-height: 1; }
+
+/* Jarvis asks "Sir or Ma'am?" once, beside his orb (owner, 2 December). Same dark look as his console; nothing tilted. */
+.jl-ask { max-width: min(372px, calc(100vw - 44px)); padding: 12px 14px; border-radius: 14px 14px 4px 14px; background: var(--jl-bg);
+  color: var(--jl-ink); border: 1px solid var(--jl-line); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35); font-size: 14px; line-height: 1.45; }
+.jl-ask p { margin: 0 0 10px; }
+.jl-ask b { color: var(--jl-amber); letter-spacing: 0.02em; }
+.jl-ask small { display: block; margin-top: 9px; color: var(--jl-dim); font-size: 12px; }
+.jl-ask-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.jl-ask-row input { flex: 1 1 120px; min-width: 0; font: inherit; font-size: 14px; padding: 6px 10px; border-radius: 8px;
+  border: 1px solid var(--jl-line); background: #0b0c0f; color: var(--jl-ink); }
+.jl-ask-btn { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--jl-line);
+  background: transparent; color: var(--jl-ink); cursor: pointer; }
+.jl-ask-btn.is-main { border-color: color-mix(in srgb, var(--jl-amber) 60%, var(--jl-line)); color: var(--jl-amber); }
+.jl-ask-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--jl-amber) 14%, transparent); }
+.jl-ask-btn.is-quiet { color: var(--jl-dim); }
+.jl-ask-btn:disabled { opacity: 0.5; cursor: default; }
+.jl-ask-btn:focus-visible, .jl-ask-row input:focus-visible { outline: 2px solid var(--jl-amber); outline-offset: 2px; }
+
