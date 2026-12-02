@@ -1,5 +1,13 @@
 # Changelog
 
+## 2 December: the dashboard leads with the Forward Deployed Engineer
+
+- Owner: "FDE is not showing in the dashboard, I have to come through the hero section". A new learner's "Start here"
+  card is now the Forward Deployed Engineer course (it was Python from zero: onboarding is off, so no goal is set);
+  a goal picked in onboarding still wins. The dashboard's AI labs follow the home page's order (FDE, Spring AI,
+  LangChain, RAG, LangChain4j, then LangGraph), and the five AI labs still being written show under them as quiet
+  "Coming soon" rows that are not links. The home page's labs list uses the same order.
+
 ## 1 December: Feedback and Support
 
 - Owner: "build feedback and support". `/support` (what it is about, what happened) and `/feedback` (a 1 to 5 rating and

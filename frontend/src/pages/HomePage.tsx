@@ -143,8 +143,7 @@ export default function HomePage() {
                     <span className="uh-panel-name" aria-hidden="true">{label}</span>
                     <span className="uh-panel-open" aria-hidden="true">
                       <strong>{label}</strong>
-                      <ul>{[...g.labs].sort((a, b) => Number(b.id === "forward-deployed-engineer") - Number(a.id === "forward-deployed-engineer"))
-                        .map((l) => <li key={l.id}>{l.title}</li>)}</ul>{/* Forward Deployed Engineer first (owner, 1 December) */}
+                      <ul>{g.labs.map((l) => <li key={l.id}>{l.title}</li>)}</ul>{/* AI labs in the hero's order, FDE first (byCategory) */}
                     </span>
                   </Link>
                 );

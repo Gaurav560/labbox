@@ -707,6 +707,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--v
 .u-dash .slot-strip li a, .u-dash .slot-strip li > span { border-radius: 0; border-color: var(--rule); background: transparent; }
 .u-row.is-locked .u-row-logo, .u-row.is-locked .u-row-title { opacity: .62; }
 .u-row-lock { display: inline-flex; align-items: center; gap: 5px; font: 500 12px var(--font-code); color: var(--muted); }
+/* AI labs still being written (owner, 2 December): quiet rows under the AI labs, not links */
+.u-row.is-soon .u-row-link, .u-row.is-soon .u-row-link:hover { cursor: default; background: none; padding-left: 8px; }
+.u-row.is-soon .u-row-progress { display: flex; } /* the label stays on phones, where the progress column is hidden */
+@media (max-width: 640px) { .u-row.is-soon .u-row-link { grid-template-columns: 36px minmax(0, 1fr) auto; } .u-row.is-soon .u-row-go { display: none; } }
+.u-row.is-soon .u-row-logo, .u-row.is-soon .u-row-title { opacity: .62; }
+.u-row-soon { font: 500 11px var(--font-code); letter-spacing: .08em; text-transform: uppercase; color: var(--ink, var(--muted)); }
 .course-lock { border-radius: 0; }
 
 /* ---------- certificates on Ukiyo (owner, 27 November): a paper certificate framed by the lab's woodblock print,

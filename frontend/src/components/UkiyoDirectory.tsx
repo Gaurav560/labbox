@@ -4,6 +4,7 @@ import type { LabAccess, LabInfo, Progress } from "../api";
 import LockIcon from "./LockIcon";
 import { labBrand } from "../brand";
 import { BrushLevel, InkProgress, Seal, TRACK_INK, TRACK_MOTIF, TrackArt } from "./UkiyoArt";
+import { HERO_COURSES } from "./heroCourses";
 
 /*
  * The lab directory of the Ukiyo design: category tiles (a print, the name, how many labs) that narrow a list of lab
@@ -28,6 +29,15 @@ export const TRACK_LABEL: Record<string, string> = {
 export const CATEGORY_ORDER = ["ai", "languages", "frameworks", "system-design", "databases", "devops", "cloud", "aws", "interview"];
 const UPCOMING = new Set(["cloud", "aws"]);
 const LEVEL_ORDER: Record<string, number> = { beginner: 0, intermediate: 1, advanced: 2 };
+// AI labs follow the home page's order (owner, 2 December: the Forward Deployed Engineer first on the dashboard too);
+// an AI lab not in that list comes after them.
+const AI_RANK = new Map(HERO_COURSES.map((c, i) => [c.id, i]));
+const aiRank = (l: { id: string; track: string }) => (l.track === "ai" ? AI_RANK.get(l.id) ?? 99 : 0);
+// The AI labs still being written, shown under the AI labs as "Coming soon" (not links).
+const AI_SOON = HERO_COURSES.filter((c) => !c.live);
+const SOON_LOGO: Record<string, string> = {
+  "ai-security": "owasp", "evals-and-observability": "pytest", "coding-agents": "claude", "mcp-servers": "mcp", "agent-from-scratch": "python",
+};
 
 /** What a row needs: the public catalog has all of it; the dashboard's labs add progress. */
 export type DirectoryLab = LabInfo & { id: string; title: string; chapter_count: number; description?: string; progress?: Progress; access?: LabAccess };
@@ -40,8 +50,8 @@ export function byCategory<L extends DirectoryLab>(labs: L[]): Group<L>[] {
       id,
       labs: labs
         .filter((l) => l.track === id)
-        // Full courses first, then the short labs; beginners before advanced; then A to Z.
-        .sort((a, b) => b.chapter_count - a.chapter_count
+        // AI labs in the home page's order; then full courses first, then the short labs; beginners before advanced; then A to Z.
+        .sort((a, b) => aiRank(a) - aiRank(b) || b.chapter_count - a.chapter_count
           || (LEVEL_ORDER[a.level ?? ""] ?? 9) - (LEVEL_ORDER[b.level ?? ""] ?? 9) || a.title.localeCompare(b.title)),
     }))
     .filter((g) => g.labs.length > 0 || UPCOMING.has(g.id));
@@ -127,6 +137,23 @@ export function Directory<L extends DirectoryLab>({ labs, link, initial = "all" 
           {g.labs.length ? (
             <ol className="u-rows">
               {g.labs.map((lab) => <LabRow key={lab.id} lab={lab} to={link(lab)} />)}
+              {g.id === "ai" && AI_SOON.filter((c) => !labs.some((l) => l.id === c.id)).map((c) => (
+                <li key={c.id} className="u-row is-soon">
+                  <div className="u-row-link" aria-label={`${c.title}: coming soon`}>
+                    <span className="u-row-logo" aria-hidden="true">
+                      {SOON_LOGO[c.id] ? <img src={`/logos/${SOON_LOGO[c.id]}.svg`} alt="" /> : <span className="u-row-mono">{c.title.slice(0, 1)}</span>}
+                    </span>
+                    <span className="u-row-main">
+                      <strong className="u-row-title">{c.title}</strong>
+                      <span className="u-row-line">{c.line}</span>
+                    </span>
+                    <span className="u-row-level" />
+                    <span className="u-row-size" />
+                    <span className="u-row-progress"><small className="u-row-soon">Coming soon</small></span>
+                    <span className="u-row-go" aria-hidden="true" />
+                  </div>
+                </li>
+              ))}
             </ol>
           ) : (
             <p className="u-soon">{TRACK_LABEL[g.id] ?? g.id} labs are being written. They will appear here.</p>

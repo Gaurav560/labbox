@@ -71,6 +71,9 @@ def _id_number(chapter_id: str, fallback: int) -> int:
     return int(head) if head.isdigit() else fallback
 
 
+FIRST_LAB = "forward-deployed-engineer"  # where a new learner with no goal starts
+
+
 @router.get("/me/next", response_model=NextOut)
 def my_next(lab: str | None = None, user: User = Depends(get_current_user), session: Session = Depends(get_session)) -> NextOut:
     """Where to pick up. With ?lab=<id>: where to pick up in that lab (its course page), or its first chapter."""
@@ -112,14 +115,15 @@ def my_next(lab: str | None = None, user: User = Depends(get_current_user), sess
                        chapter_number=0 if ch.id.startswith("00-") else 1,
                        chapters=_id_number(first.chapters[-1].id, len(first.chapters) - 1) if ch.id.startswith("00-") else len(first.chapters),
                        step=1, steps=len(first.chapter_steps(ch.id)), **_screen_or_none(first, ch.id, 0))
-    # A new learner: the first lab of the goal they picked in onboarding, else the coding basics.
+    # A new learner: the first lab of the goal they picked in onboarding, else the flagship AI course (owner, 2 December:
+    # LabBox is AI labs first, and the Forward Deployed Engineer course leads everywhere), else the coding basics.
     goal_id = engagement.get_profile(session, _uid(user)).goal
     try:
         goals = _onboarding().goals
     except HTTPException:
         goals = []  # onboarding content missing: fall back to the coding basics
     goal = next((g for g in goals if g.id == goal_id), None)
-    first = next((labs[s] for s in (goal.start if goal else []) if s in labs), None) or labs.get("python-basics") or next(iter(labs.values()))
+    first = next((labs[s] for s in (goal.start if goal else []) if s in labs), None) or labs.get(FIRST_LAB) or labs.get("python-basics") or next(iter(labs.values()))
     unlocked = [x for x in labs.values() if access.get(x.id) == "unlocked"]
     if access.get(first.id) == "locked" and unlocked:
         first, goal = unlocked[0], None  # the learner's own pick comes first
@@ -130,7 +134,8 @@ def my_next(lab: str | None = None, user: User = Depends(get_current_user), sess
                    step=1, steps=len(first.chapter_steps(ch.id)), **_screen_or_none(first, ch.id, 0),
                    reason=f"Picked for your goal: {goal.title}" if goal else
                    ("One of the labs you unlocked" if access.get(first.id) == "unlocked"
-                    else "The best first lab: it builds the coding basics every track uses"))
+                    else "Our flagship AI course: build a real AI product the way forward deployed engineers do"
+                    if first.id == FIRST_LAB else "The best first lab: it builds the coding basics every track uses"))
 
 
 # ---------- stats and profile ----------
