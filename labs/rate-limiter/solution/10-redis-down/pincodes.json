@@ -1,0 +1,12 @@
+[
+  {"pin": "110001", "city": "New Delhi", "state": "Delhi"},
+  {"pin": "226001", "city": "Lucknow", "state": "Uttar Pradesh"},
+  {"pin": "302001", "city": "Jaipur", "state": "Rajasthan"},
+  {"pin": "380001", "city": "Ahmedabad", "state": "Gujarat"},
+  {"pin": "400001", "city": "Mumbai", "state": "Maharashtra"},
+  {"pin": "411001", "city": "Pune", "state": "Maharashtra"},
+  {"pin": "500001", "city": "Hyderabad", "state": "Telangana"},
+  {"pin": "560001", "city": "Bengaluru", "state": "Karnataka"},
+  {"pin": "600001", "city": "Chennai", "state": "Tamil Nadu"},
+  {"pin": "700001", "city": "Kolkata", "state": "West Bengal"}
+]

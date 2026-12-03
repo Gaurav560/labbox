@@ -1,5 +1,40 @@
 # Changelog
 
+## 3 December: the rate limiter course, grown from 2 chapters to 10
+
+- Owner: "finish one lab for now", and picked "Rate limiter, grown"; "full standard, no handwritten OpenAI generated
+  images for now". Lab `rate-limiter`, a system design course with a light story: **Pinpoint**, a small company in Pune
+  that sells a PIN code lookup API (ten real head post office PIN codes). Python, FastAPI, Redis 7.4, nginx as the load
+  balancer, k6 load tests in the workspace too (image `labbox/rate-limiter:v2`; v1 stays for the live site). 10 chapters
+  in 3 parts, 20 tasks, about 8 hours. Chapter ids `01-shared-limit` and `02-global-limit` and their task ids are kept
+  (chapters 5 and 7), and so are the design review questions (chapter 7, rubric updated).
+  - Part 1, one server: why limits exist (a flood measured: a polite partner's median from 20 ms to 1.23 s and back to
+    20 ms with the limit), 429 and Retry-After (RFC 6585, 2012), fixed windows of any size and the edge burst (12 of 12
+    through in 0.37 s), a Retry-After to the window's end, the memory of never-forgotten counts (182 bytes each),
+    the sliding log and the sliding window counter (Cloudflare 2017; 32 KB a key against 281 bytes, measured), the
+    token bucket with lazy refill and requests that cost more.
+  - Part 2, many servers: two copies behind nginx double every in-memory limit (20 of 30 through); `INCR` + `EXPIRE` in
+    one transaction (a Redis round trip measured at 25 microseconds against 0.12 for a dict); a race shown with 40
+    concurrent requests (34 and 32 through instead of 10) and closed with a Lua token bucket on Redis's own clock;
+    a bucket for everyone beside each key's, in one all-or-nothing script, and plans (free and pro).
+  - Part 3, in production: a daily quota that renews at midnight in India (`INCRBY`, `EXPIREAT`), `X-RateLimit-*`
+    headers on every answer (GitHub's, and the IETF draft's history), clients that wait with backoff and jitter
+    (Brooker 2015); sign-in codes by SMS limited per phone and per visitor's address (a Redis sorted set as a sliding
+    log, `X-Forwarded-For` from the load balancer; SMS pumping and the 2023 Twitter claim); a paused Redis
+    (`CLIENT PAUSE`): timeouts, lookups fail open, sign-in codes fail closed with 503.
+- Every output in the lessons was captured in the lab's image with Redis and nginx running as in a learner's lab;
+  history facts were checked against their sources. 8 credited photos from Wikimedia Commons, 3 playing diagrams
+  (`rl-two-servers`, `rl-race`, `rl-backoff`), traces and tables; no notes pages (owner).
+- Checks (`tests/check.py`) are live: requests and k6 against the learner's app (Part 1 at `workspace:8001`, then
+  through `lb:8080`) and the lab's Redis. Every task was run against its starter, its solution and its usual slips;
+  the slips found weak checks that are now sharper (a Retry-After rounded down, a bucket without its cap, a counter
+  weighted by the wrong share) and two wrong lesson lines (a missing `float()` gives 500s, not refusals).
+- Redis and the load balancer start at chapter 5 (`from_chapter`), so Part 1 machines run without them.
+- `labbox test-lab` now also tests a lab chapter by chapter when its chapters each have a `solution/<folder>/apply.sh`,
+  and starts each chapter's starter app with its own `run.sh` before checking it (a learner's first step), so a
+  starter fails because its code is unfinished, not because nothing runs.
+- Track data: the system design track has two more nodes (limits on one server, limits in production).
+
 ## 2 December: memory savings per lab
 
 - Owner: "memory saving per lab". Three changes, each measured or tested (a fourth, soft memory limits, was tried and

@@ -5697,7 +5697,65 @@ function PgAccess() {
   );
 }
 
+function RlTwoServers() {
+  return (
+    <SketchSteps
+      title="One partner, two servers"
+      intro="Press Play to follow a burst of 30 lookups from one key."
+      label="Pinpoint"
+      steps={[
+        { label: "Burst", says: "One partner sends 30 lookups in one second, all with the key blast." },
+        { label: "Load balancer", says: "nginx sends each request to port 8001 or 8002 at random: about 15 each." },
+        { label: "Two dicts", says: "Each copy counts in its own memory. Each sees about 15 and allows 10." },
+        { label: "Twice the limit", says: "20 lookups get through: the limit of 10 is multiplied by the number of servers." },
+        { label: "One count", says: "Now both copies send INCR rl:blast:<second> to Redis, which counts them one after another." },
+        { label: "Shared", says: "Redis answers 1, 2, 3 ... 30 across both servers. The first 10 are allowed, the other 20 refused." },
+      ]}
+    />
+  );
+}
+
+function RlRace() {
+  return (
+    <SketchSteps
+      title="Two requests, one token"
+      intro="Press Play: first the read-then-write race, then the same requests in one atomic script."
+      label="Race"
+      steps={[
+        { label: "One token left", says: "The bucket in Redis holds 1 token. Requests A and B arrive at the same moment." },
+        { label: "A reads", says: "A sends HGETALL and gets back: 1 token. While A waits for the answer, B runs." },
+        { label: "B reads", says: "B sends HGETALL and also gets: 1 token. A has not written anything yet." },
+        { label: "Both allow", says: "A decides 1 >= 1, allowed. B decides the same, on the same old value." },
+        { label: "Both write 0", says: "A writes 0, then B writes 0. Two lookups went through on one token." },
+        { label: "One script", says: "With the Lua script, Redis runs A's read, decision and write as one step, then B's." },
+        { label: "Correct", says: "A takes the token and writes 0; B then reads 0 and is refused with 429." },
+      ]}
+    />
+  );
+}
+
+function RlBackoff() {
+  return (
+    <SketchSteps
+      title="Three clients, refused together"
+      intro="Press Play to compare retrying at the same moment with retrying with jitter."
+      label="Retries"
+      steps={[
+        { label: "Refused together", says: "Three clients are refused at the same moment. Each answer says Retry-After: 1." },
+        { label: "No jitter", says: "All three wait exactly 1 second and come back at the same moment." },
+        { label: "Refused again", says: "There is room for one of them at that moment: one gets through, the other two are refused again." },
+        { label: "And again", says: "The two left wait the same time again and collide again. Every round wastes requests." },
+        { label: "With jitter", says: "Each client waits 1 second plus a random part, up to half a second." },
+        { label: "Spread out", says: "They come back at different moments, a little apart, and each finds a token waiting." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
+  "rl-two-servers": RlTwoServers,
+  "rl-race": RlRace,
+  "rl-backoff": RlBackoff,
   "fastapi-login-token": FastapiLoginToken,
   "fastapi-auth-check": FastapiAuthCheck,
   "fastapi-event-loop": FastapiEventLoop,

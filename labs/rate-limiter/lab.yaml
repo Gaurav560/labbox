@@ -1,34 +1,43 @@
 id: rate-limiter
 version: 2
 title: "System design: a rate limiter"
-subtitle: Two servers behind a load balancer, one shared limit in Redis, proven with a real load test.
-description: Two servers behind a load balancer, one shared limit in Redis, proven with a real load test.
+subtitle: Build Pinpoint's rate limiter from a dict to two servers sharing Redis, proven with real load tests.
+description: Build Pinpoint's rate limiter from a dict to two servers sharing Redis, proven with real load tests.
 language: python
 track: system-design
 tags: [system-design, redis, python]
 level: intermediate
-estimated_minutes: 40
+estimated_minutes: 500
 story:
-  company: Book Point
-  character: { name: Kabir, role: "Backend lead, Book Point" }
-  pitch: "Book Point opened its quotes API to partners. One partner's script is now melting both servers."
+  company: Pinpoint
+  character: { name: Pinpoint, role: "A PIN code lookup API for delivery apps, banks and shops" }
+  pitch: "Pinpoint sells PIN code lookups to partners. One partner's script just slowed it down for everyone."
 cover_scene: "Two small servers behind a gate, with a counter that lets a steady stream of requests through."
 cover: cover.svg
 cover_credit: { by: "Logos: nginx,redis", source: "devicon (MIT)" }
 # What a learner needs to know first (shown on the course page; owner, 24 November).
 before_you_start:
-  summary: Some programming and a little Redis. This is a system design lab with two servers and a shared limit, so you
-    should know what an API is and have used Redis commands.
+  summary: For developers who have built a small web API and want to protect one properly. The course is in Python
+    with FastAPI and Redis; you write the limiter's code, run real load tests and read their numbers. Every system
+    design idea (shared state, races, atomic steps, failure modes) is explained from the start.
   needs:
-  - know: Reading and changing a small Python web service
-    why: The limiter is code inside the service; you change it and run a load test.
+  - know: Reading and changing a small Python web service, with routes, headers and status codes
+    why: The limiter lives inside Pinpoint's FastAPI app; every task changes it and runs it again.
     lab: fastapi-first-api
-    where: the whole lab
-  - know: Redis basics, especially counters and keys that expire (INCR, EXPIRE)
-    why: The shared limit lives in Redis.
+    where: chapters 1 to 8
+  - know: What async and await do in a FastAPI route
+    why: From chapter 5 the limiter waits for Redis with await, and chapter 6's race happens between two awaits.
+    lab: fastapi-first-api
+    where: chapter 18
+  - know: Redis basics, especially counters, keys that expire, and calling Redis from Python
+    why: From chapter 5 the limits live in Redis (INCR, EXPIRE, hashes, sorted sets).
     lab: redis-in-practice
-    where: chapters 1 to 3, and 10 for atomic operations
-image: labbox/rate-limiter:v1
+    where: chapters 2, 3, 4 and 6
+  - know: Why atomic operations matter in Redis
+    why: Chapter 6 builds on it with a Lua script.
+    lab: redis-in-practice
+    where: chapter 10
+image: labbox/rate-limiter:v2
 resources: s
 workspace:
   mount_path: /workspace
@@ -36,8 +45,10 @@ workspace:
   network: lab
   env: { REDIS_HOST: redis }
 services:
+  # Part 2 onward: chapters 1 to 4 run one server and keep their limits in memory.
   - name: redis
     image: redis:7.4
+    from_chapter: 01-shared-limit
     resources: { cpus: 0.5, memory: 128m, pids_limit: 64 }
     command: [redis-server, --save, "", --appendonly, "no", --maxmemory, 64mb]
     ready: [redis-cli, ping]
@@ -45,6 +56,7 @@ services:
   # (ports 8001 and 8002). It looks the workspace up on every request, so it can start first.
   - name: lb
     image: nginxinc/nginx-unprivileged:1.27.4-alpine
+    from_chapter: 01-shared-limit
     resources: { cpus: 0.5, memory: 64m, pids_limit: 64 }
     command:
       - sh
@@ -60,30 +72,301 @@ services:
 check:
   mode: live
   command: ["bash", "/check/tests/run_checks.sh"]
-  timeout_seconds: 90
+  timeout_seconds: 120
   network: none
 chapters:
+  - id: why-limits
+    title: Pinpoint, and why APIs need limits
+    part: One server
+    folder: 01-why-limits
+    file: chapters/01-why-limits.md
+    minutes: 45
+    tasks:
+      - id: count_per_key
+        title: "limiter.py: at most 5 requests a second per API key"
+        xp: 50
+        hints:
+          - "allow() returns True every time, so a flood goes straight to the database. It needs to remember how many requests each key made this second."
+          - "_counts is a dict keyed by (api key, second). Add 1 to this key's entry for the current second, then compare the count with LIMIT."
+          - "The second is int(time.time()). Use .get(window, 0) for a window that has no count yet, and allow while the count is at most LIMIT."
+        examples:
+          - call: "8 lookups from key alice in one second"
+            gives: "200 200 200 200 200, then 3 refused"
+          - call: "3 lookups from key bob in the same second"
+            gives: "200 200 200"
+            note: "every key has its own count"
+      - id: answer_429
+        title: "app.py: refuse with 429 and Retry-After"
+        xp: 50
+        hints:
+          - "Refused requests get 403 Forbidden, which says the partner may never do this. Rate limits have their own status code."
+          - "Change the HTTPException to status 429 (Too Many Requests) and give it a headers argument."
+          - "headers takes a dict of strings; Retry-After says how many whole seconds to wait, and the limit is per second."
+        examples:
+          - call: "the 6th lookup in one second"
+            gives: "429, Retry-After: 1"
+            note: "and a detail that says why"
+  - id: fixed-window
+    title: Fixed windows, and the burst at the edge
+    folder: 02-fixed-window
+    file: chapters/02-fixed-window.md
+    minutes: 45
+    tasks:
+      - id: window_any_size
+        title: "limiter.py: count in 4-second windows"
+        xp: 50
+        hints:
+          - "window_number() returns int(now), which changes every second, so WINDOW = 4 is ignored and every second gets a fresh count of 6."
+          - "Windows of WINDOW seconds are numbered by how many whole WINDOWs have passed since 1970."
+          - "Floor division (//) of now by WINDOW gives that number; turn it into an int."
+        examples:
+          - call: "window_number(1764748801.5)"
+            gives: "441187200"
+            note: "seconds 1764748800 to 1764748803.99 share one window"
+          - call: "8 lookups within 2 seconds of one window"
+            gives: "6 through, 2 refused"
+      - id: retry_after_exact
+        title: "limiter.py: Retry-After until the window ends"
+        xp: 60
+        hints:
+          - "retry_after() always says 1, so a client refused at the start of a 4-second window is refused again and again."
+          - "The current window ends at (window number + 1) x WINDOW, as a Unix time. Subtract now."
+          - "Round the difference up with math.ceil, so a client that waits that long is never early."
+        examples:
+          - call: "refused 0.5 s into a window"
+            gives: "Retry-After: 4"
+          - call: "refused 2.4 s into a window"
+            gives: "Retry-After: 2"
+  - id: sliding-window
+    title: Sliding windows
+    folder: 03-sliding-window
+    file: chapters/03-sliding-window.md
+    minutes: 50
+    tasks:
+      - id: sliding_log
+        title: "limiter.py: a sliding log for /pin"
+        xp: 60
+        hints:
+          - "allow() still uses the fixed window, so 6 requests just before an edge and 6 just after all go through."
+          - "Keep a deque of times per key in _logs. Remove times from the left while they are WINDOW or more seconds old."
+          - "Refuse when the deque already holds LIMIT times; otherwise append now and allow."
+        examples:
+          - call: "6 lookups at 3.0 s, then 6 at 4.3 s"
+            gives: "6 through, then 0 through"
+          - call: "1 lookup at 7.4 s"
+            gives: "200"
+            note: "the first 6 are now 4 seconds old"
+      - id: sliding_counter
+        title: "limiter.py: a sliding window counter for /search"
+        xp: 70
+        hints:
+          - "allow_search() also uses the fixed window, so a new window forgets the searches made a moment ago."
+          - "Read two counts from _search: this window's and the previous one's. How much of the previous window still lies inside the last WINDOW seconds?"
+          - "That share is (WINDOW - seconds since this window started) / WINDOW. Weight the previous count by it, add this window's count, and refuse at LIMIT or more."
+        examples:
+          - call: "6 searches at 3.0 s, then 5 at 4.8 s"
+            gives: "6 through, then 2 through"
+            note: "estimate 6 x 0.8 = 4.8 before the new searches"
+  - id: token-bucket
+    title: Token buckets
+    folder: 04-token-bucket
+    file: chapters/04-token-bucket.md
+    minutes: 50
+    tasks:
+      - id: token_bucket
+        title: "limiter.py: a token bucket per API key"
+        xp: 60
+        hints:
+          - "take() still uses chapter 3's sliding log: 6 at most, then a 4-second wait, whatever CAPACITY and RATE say."
+          - "Read the key's (tokens, time) from _buckets, starting full. Add RATE tokens for every second since that time, but never more than CAPACITY."
+          - "If at least one token is there, store one fewer with the current time and return 0.0. If not, return how long until one more arrives."
+        examples:
+          - call: "12 lookups at once from a new key"
+            gives: "10 through, 2 refused"
+          - call: "4 more lookups 1.1 s later"
+            gives: "2 through"
+            note: "2 tokens a second"
+      - id: request_cost
+        title: "limiter.py: a bulk lookup costs one token per PIN code"
+        xp: 60
+        hints:
+          - "A bulk lookup of 8 PIN codes takes one token, so a key can do 80 lookups with 10 tokens."
+          - "take() already receives cost. Compare the tokens with cost, not with 1."
+          - "Subtract cost when there is enough; otherwise the wait is the missing tokens divided by RATE."
+        examples:
+          - call: "POST /pin/bulk with 8 PIN codes, new key"
+            gives: "200, 2 tokens left"
+          - call: "then POST /pin/bulk with 3 PIN codes"
+            gives: "429, Retry-After: 1"
   - id: 01-shared-limit
     title: Two servers, one limit
-    file: chapters/01-shared-limit.md
-    minutes: 20
+    part: Many servers
+    folder: 05-shared-limit
+    file: chapters/05-shared-limit.md
+    minutes: 50
     tasks:
       - id: per_key_limit
-        title: "app.py: 10 requests a second per API key, across both servers"
+        title: "limiter.py: 10 requests a second per API key, across both servers"
         xp: 60
         hints:
           - "Each copy of the app keeps its own dict, so each one allows 10. Where can both copies see the same count?"
-          - "Keep the count in Redis: one key per API key and per second, increased on every request, gone after a couple of seconds."
-          - "r.incr on a key made of the API key and int(time.time()) returns the new count; give it an expire of 2 and allow while the count is at most the limit."
+          - "Keep the count in Redis: one key per API key and second, rl:<api key>:<second>, increased on every request."
+          - "await r.incr(name) returns the new count, shared by both servers; allow while it is at most LIMIT."
+        examples:
+          - call: "alice sends 30 a second through the load balancer"
+            gives: "about 10 a second through"
+          - call: "bob sends 4 a second"
+            gives: "all 4 through"
+      - id: keys_expire
+        title: "limiter.py: counters that disappear by themselves"
+        xp: 50
+        hints:
+          - "Every second leaves an rl: counter behind in Redis, for ever, for every partner."
+          - "EXPIRE gives a key a lifetime in seconds. A counter for one second is useless two seconds later."
+          - "Send INCR and EXPIRE together in one pipeline (transaction=True), so every counter gets its lifetime in the same round trip."
+        examples:
+          - call: "TTL rl:alice:1764748801"
+            gives: "1 or 2"
+            note: "never -1, which means no expiry"
+  - id: atomic-limits
+    title: Races, and one atomic step
+    folder: 06-atomic-limits
+    file: chapters/06-atomic-limits.md
+    minutes: 55
+    tasks:
+      - id: atomic_bucket
+        title: "limiter.py: the token bucket as one Lua script"
+        xp: 70
+        hints:
+          - "take() reads the bucket, works out the tokens in Python, then writes. Between the read and the write, other requests read the same tokens."
+          - "The bucket script at the top of limiter.py does the whole read, decide and write inside Redis, where nothing runs in between."
+          - "register_script gave you bucket; await it with keys=[the bucket's key] and args=[CAPACITY, RATE, cost], then turn its answer into a float."
+        examples:
+          - call: "40 lookups from one new key at the same moment"
+            gives: "10 through"
+            note: "the racy version let all 40 through"
+      - id: atomic_cost
+        title: "limiter.py: bulk lookups pay inside the script"
+        xp: 50
+        hints:
+          - "A bulk lookup of 10 still takes one token, so a lookup right after it goes through."
+          - "The script reads its cost from ARGV[3]; whatever you pass there is taken."
+          - "Pass the cost argument of take() as the third arg, not 1."
+        examples:
+          - call: "10 bulk lookups of 5 at the same moment, new key"
+            gives: "2 through"
+            note: "10 tokens pay for 10 lookups"
   - id: 02-global-limit
     title: A limit for everyone
-    file: chapters/02-global-limit.md
-    minutes: 20
+    folder: 07-global-limit
+    file: chapters/07-global-limit.md
+    minutes: 50
     tasks:
       - id: global_limit
-        title: "app.py: at most 50 requests a second in total"
+        title: "limiter.py: at most 50 requests a second in total"
         xp: 60
         hints:
-          - "Every key now stays under its own limit, but together they still flood the database. Count all requests too."
-          - "A second counter in Redis, the same way, but one for everybody: allow only while both counters are within their limits."
-          - "Send both increments in one round trip with a pipeline, and check the per-key count and the total."
+          - "Every key now stays under its own limit, but together they still flood the database. Count everyone too."
+          - "The two-bucket script takes from the key's bucket and from bucket:all, everyone's, and only if both hold enough."
+          - "Call buckets with both keys and five args: the key's capacity and rate, EVERYONE's capacity and rate, and the cost."
+        examples:
+          - call: "10 keys, each 8 a second (80 in all)"
+            gives: "about 50 to 67 a second through"
+            note: "a full bucket of 50, then 50 a second"
+      - id: plan_limits
+        title: "limiter.py: pro keys get the pro plan"
+        xp: 50
+        hints:
+          - "Every key gets the free plan's numbers, even keys whose plan in Redis says pro."
+          - "plan_of(key) reads plan:<api key> from Redis and returns free when it is not set."
+          - "Look the plan up first, then pass PLANS[that plan]'s capacity and rate to the script."
+        examples:
+          - call: "a pro key sends 60 a second for 3 s"
+            gives: "about 40 a second through"
+            note: "30 at once, then 30 a second"
+          - call: "a free key sends 20 a second"
+            gives: "about 13 a second through"
+  - id: quotas-and-headers
+    title: Quotas, and telling clients
+    part: In production
+    folder: 08-quotas-and-headers
+    file: chapters/08-quotas-and-headers.md
+    minutes: 55
+    tasks:
+      - id: ratelimit_headers
+        title: "app.py: X-RateLimit headers on every answer"
+        xp: 50
+        hints:
+          - "Answers say nothing about the quota, so a partner only finds out about the limit when it is refused."
+          - "guard() knows the daily number, what is left and the reset time. Successful answers get headers through response.headers; refusals through too_many's headers argument."
+          - "rate_headers is a small dict of three strings: X-RateLimit-Limit, X-RateLimit-Remaining and X-RateLimit-Reset. For a refusal per second, read what is left with quota_left()."
+        examples:
+          - call: "3 lookups from a new free key"
+            gives: "X-RateLimit-Remaining: 999, 998, 997"
+          - call: "any answer"
+            gives: "X-RateLimit-Reset: next midnight in India, as a Unix time"
+      - id: daily_quota
+        title: "limiter.py: a daily quota that renews at midnight in India"
+        xp: 60
+        hints:
+          - "use_quota() never counts anything, so a trial key with 20 lookups a day can make thousands."
+          - "INCRBY quota_key(key) by cost returns today's total. Give the key an expiry at the end of the day with EXPIREAT next_midnight()."
+          - "Send both in one pipeline; return the plan's daily number minus the total, or -1 when that is below zero."
+        examples:
+          - call: "24 lookups from a trial key (20 a day)"
+            gives: "20 through, then 429"
+          - call: "the 429's Retry-After"
+            gives: "the seconds until midnight in India"
+  - id: one-time-codes
+    title: Limits that save money
+    folder: 09-one-time-codes
+    file: chapters/09-one-time-codes.md
+    minutes: 50
+    tasks:
+      - id: otp_per_phone
+        title: "at most 3 sign-in codes per phone in 10 minutes"
+        xp: 60
+        hints:
+          - "POST /otp texts a code every time it is asked, and every SMS costs Pinpoint 25 paise."
+          - "Write allow_in_window(name, limit, window) in limiter.py with Redis (a sorted set as a sliding log, or INCR with EXPIRE), then call it in send_code before sending."
+          - "Use the name otp:phone:<number>, a limit of CODES_PER_PHONE and a window of 600 seconds; refuse with too_many when it says no."
+        examples:
+          - call: "5 code requests for +919812345678"
+            gives: "3 codes sent, then 429, 429"
+      - id: otp_per_ip
+        title: "at most 10 codes per visitor's address in 10 minutes"
+        xp: 60
+        hints:
+          - "One visitor can ask for codes for thousands of different numbers, and the per-phone limit never fires."
+          - "Count by network address too: otp:ip:<address>, CODES_PER_PLACE in 600 seconds. But request.client.host is the load balancer's address, the same for everyone."
+          - "The load balancer writes the visitor's address into the X-Forwarded-For header; read it in client_address()."
+        examples:
+          - call: "13 code requests for 13 numbers, from one address"
+            gives: "10 sent, then 429"
+            note: "counted under otp:ip:<the visitor's address>"
+  - id: redis-down
+    title: When Redis stops answering
+    folder: 10-redis-down
+    file: chapters/10-redis-down.md
+    minutes: 50
+    tasks:
+      - id: fail_open
+        title: "lookups keep working while Redis is down"
+        xp: 70
+        hints:
+          - "With Redis paused, every lookup waits for Redis for as long as the pause lasts, then answers late."
+          - "Give the Redis client in limiter.py a socket_timeout and a socket_connect_timeout of a fraction of a second."
+          - "Then, in guard(), wrap the limits in try and catch redis.RedisError: log a warning and let the request through."
+        examples:
+          - call: "GET /pin/411001 while Redis is paused"
+            gives: "200 in about 0.2 s"
+      - id: fail_closed
+        title: "no sign-in codes while the limits cannot be checked"
+        xp: 60
+        hints:
+          - "With Redis down, POST /otp either waits or, once timeouts work, crashes with 500."
+          - "In send_code, put the two allow_in_window calls in try and catch redis.RedisError."
+          - "In the except, raise an HTTPException with status 503 and a Retry-After header, before anything is sent."
+        examples:
+          - call: "POST /otp while Redis is paused"
+            gives: "503, Retry-After: 60, no SMS sent"
