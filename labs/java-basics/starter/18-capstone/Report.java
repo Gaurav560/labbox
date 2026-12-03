@@ -3,7 +3,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-// Chapter 18: the monthly report.
+// Chapter 19: the monthly report.
 public class Report {
     // TODO (task monthly_report): total, count, average, per category and the bad line numbers.
     public static MonthlyReport monthly(Path path) throws IOException {

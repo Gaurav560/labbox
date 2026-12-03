@@ -22,6 +22,7 @@ finding-bugs|06-finding-bugs|fines|CheckFines|fix_total_fines fix_can_borrow
 generics-records-enums|12-generics-records-enums|modern|CheckModern|loan_record genre_enum
 10-exceptions|13-exceptions|errors|CheckErrors|parse_age safe_sum
 11-lambdas-and-streams|14-lambdas-and-streams|streams|CheckStreams|passing sort_by_length
+sorted-maps|14b-sorted-maps|ranking|CheckRanking|loans_per_title most_borrowed
 12-files-and-cli|15-files-and-cli|files|CheckFiles|read_totals summary_cli
 packages-and-maven|16-packages-and-maven|maven|SelfCheckMaven|package_catalog runnable_jar
 testing|17-testing|testing|SelfCheckTesting|test_late_fee fix_renewal

@@ -1,4 +1,4 @@
-// Chapter 16: the list of books. It still lives in no package at all.
+// Chapter 17: the list of books. It still lives in no package at all.
 // TODO (task package_catalog): give it the package shelf.catalog and move it to src/main/java/shelf/catalog/.
 import java.util.ArrayList;
 import java.util.List;

@@ -1,4 +1,4 @@
-// Chapter 15: the words typed after the program's name arrive in args.
+// Chapter 16: the words typed after the program's name arrive in args.
 public class Args {
     public static void main(String[] args) {
         System.out.println(args.length + " words");

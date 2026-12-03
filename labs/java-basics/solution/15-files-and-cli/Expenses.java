@@ -5,7 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// Chapter 15: files.
+// Chapter 16: files.
 public class Expenses {
     public static Map<String, Double> readTotals(Path path) throws IOException {
         List<String> lines = Files.readAllLines(path);

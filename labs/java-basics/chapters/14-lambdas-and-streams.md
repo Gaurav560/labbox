@@ -272,5 +272,5 @@ You can now:
 One page of notes for this chapter.
 :::
 
-Next, chapter 15: files and a command-line program, so Shelf can read real data from disk.
+Next, chapter 15: sorted maps and rankings, so Shelf can count a week of loans and find the most borrowed books.
 :::

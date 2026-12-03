@@ -2,7 +2,7 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
-// Chapter 18: a library book, equal by ISBN, with a matching hashCode.
+// Chapter 19: a library book, equal by ISBN, with a matching hashCode.
 public class Book {
     private final String isbn;
     private final String title;

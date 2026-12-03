@@ -1,4 +1,4 @@
-// Chapter 16: Shelf's front door. It lives in the package shelf.
+// Chapter 17: Shelf's front door. It lives in the package shelf.
 package shelf;
 
 import shelf.catalog.Catalog;

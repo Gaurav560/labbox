@@ -298,7 +298,7 @@ error: compilation failed
 
 Java is **case-sensitive**: `System` and `system` are two different names, and only `System` exists. (The message
 talks about a "package" because Java guesses that a lowercase name followed by a dot might be a package, a group of
-classes; you will meet packages in chapter 16. The real cause is the small `s`.) Again, nothing
+classes; you will meet packages in chapter 17. The real cause is the small `s`.) Again, nothing
 ran: this is still a **compile error**, found before the program starts.
 
 But some mistakes can only show up **while** the program runs. Open `Crash.java` and run it:
@@ -431,7 +431,7 @@ line ending in `Created user preferences directory`: that is a harmless note, no
 chapter 6.
 
 **`java File.java` versus `javac` + `java`.** Since Java 11, `java File.java` compiles in memory and runs in one go,
-leaving no `.class` file: perfect for learning. Real projects compile everything with a build tool (chapter 16).
+leaving no `.class` file: perfect for learning. Real projects compile everything with a build tool (chapter 17).
 :::
 
 :::step{type=recap title="What you can do now"}

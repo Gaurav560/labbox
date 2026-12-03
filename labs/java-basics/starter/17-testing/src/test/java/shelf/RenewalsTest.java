@@ -1,4 +1,4 @@
-// Chapter 17: tests for Renewals. Run them with: mvn -o -q test
+// Chapter 18: tests for Renewals. Run them with: mvn -o -q test
 package shelf;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
-/** Chapter 16: builds the learner's Maven project offline in a copy, then runs the jar. */
+/** Chapter 17: builds the learner's Maven project offline in a copy, then runs the jar. */
 public class SelfCheckMaven {
     static String[] run(Path dir, int seconds, String... cmd) throws Exception {
         Process p = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true).start();

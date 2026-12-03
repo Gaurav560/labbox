@@ -1,4 +1,4 @@
-// Chapter 17: tests for the late fee. One example is here; the rest are yours to write.
+// Chapter 18: tests for the late fee. One example is here; the rest are yours to write.
 package shelf;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

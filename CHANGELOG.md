@@ -1,5 +1,18 @@
 # Changelog
 
+## 3 December: three short labs folded into the from-zero courses (2 of 4: Java)
+
+- Java from zero, new chapter 15, **Sorted maps and rankings** (`sorted-maps`, folder `14b-sorted-maps`): why a
+  `HashMap` prints in no useful order, `TreeMap` and `TreeSet` (a red-black tree), when to pick which, `merge(key, 1,
+  Integer::sum)` and the `NullPointerException` of `get(key) + 1`, ranking a map by sorting its entries
+  (`comparingByValue().reversed()`, a tie rule, `limit`, `getKey`) and the type witness
+  `Map.Entry.<String, Integer>comparingByValue()` with the real compile error without it; `firstKey`, `headMap`,
+  `groupingBy(..., counting())` and stable sorting in Go deeper. Tasks `loans_per_title` and `most_borrowed` on a week
+  of Shelf's loans. Slips tried and named (HashMap order, get plus one, reversed() at the end, no reversed(), no
+  limit, no type witness). Photos: a Library of Congress card catalog drawer (public domain), Joshua Bloch at JavaOne
+  2005 (Billy Bob Bain, CC BY 2.0), tally marks (Gunnar Creutz, public domain). Diagram `merge-steps`. No notes page.
+  The course is 19 chapters, 38 tasks; later chapter numbers moved up by one, as in Python.
+
 ## 3 December: three short labs folded into the from-zero courses (1 of 4: Python)
 
 - Owner: "fold all three then. full standard". Each short lab's missing topic becomes one new chapter in its from-zero

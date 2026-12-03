@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-// Chapter 15: a command-line program. java -cp out Summary expenses.csv --top 3
+// Chapter 16: a command-line program. java -cp out Summary expenses.csv --top 3
 public class Summary {
     public static void main(String[] args) throws IOException {
         if (args.length == 0) {

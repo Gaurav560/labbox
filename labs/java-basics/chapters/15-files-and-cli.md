@@ -282,5 +282,5 @@ You can now:
 One page of notes for this chapter.
 :::
 
-Next, chapter 16: packages, jar files and Maven, so Shelf can grow from a folder of files into a real project.
+Next, chapter 17: packages, jar files and Maven, so Shelf can grow from a folder of files into a real project.
 :::
