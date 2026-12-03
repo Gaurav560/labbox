@@ -35,6 +35,7 @@ round-trips|19-round-trips|input_required two_replicas
 live-lists|20-live-lists|tool_list_changed status_subscription
 long-jobs|21-long-jobs|job_handle job_cancel
 lock-the-door|22-lock-the-door|origin_check api_key
+oauth|23-oauth|resource_metadata audience_check
 "
 
 fail_all() { # tasks message
@@ -111,7 +112,9 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   pkg=$(sed -n 's/^package \([a-zA-Z0-9_.]*\);.*/\1/p' "$main" | head -1)
   dest="$work/src/test/java/$(echo "$pkg" | tr . /)/check"
   mkdir -p "$dest"
-  for f in "$T/common"/*.java "$T/$chapter"/*.java; do
+  extra=""
+  grep -q "oauth2-resource-server" "$work/pom.xml" && extra="$T/common-security"/*.java  # chapters 23 on: a fake sign-in service
+  for f in "$T/common"/*.java $extra "$T/$chapter"/*.java; do
     sed "s/^package com\.opsdesk\.check;/package $pkg.check;/" "$f" > "$dest/$(basename "$f")"
   done
   log=/tmp/check/$chapter.log

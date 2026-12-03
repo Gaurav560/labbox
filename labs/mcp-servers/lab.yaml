@@ -674,3 +674,29 @@ chapters:
     examples:
     - call: server/discover with no key
       gives: 401 with WWW-Authenticate Bearer realm="opsdesk"
+- id: oauth
+  title: Signing in with OAuth
+  file: chapters/23-oauth.md
+  minutes: 55
+  folder: 23-oauth
+  tasks:
+  - id: resource_metadata
+    title: a resource server
+    xp: 20
+    hints:
+    - Everyone shares one API key, so Opsdesk cannot tell callers apart or point them to a sign-in service.
+    - Delete ApiKeyFilter and let Spring Security require a JWT with oauth2ResourceServer.
+    - Add protectedResourceMetadata naming the issuer setting, the scopes and the name, with TLS-bound tokens set to false.
+    examples:
+    - call: POST /mcp with no token
+      gives: 401, WWW-Authenticate Bearer resource_metadata=".../.well-known/oauth-protected-resource"
+  - id: audience_check
+    title: tokens for Opsdesk only
+    xp: 20
+    hints:
+    - A genuine token made for the metrics dashboard would also work at Opsdesk.
+    - Spring Boot validates the issuer and signature from the issuer-uri and jwk-set-uri settings.
+    - The audiences setting must name Opsdesk's resource, http://localhost:8080/mcp.
+    examples:
+    - call: server/discover with a token for http://localhost:3000
+      gives: 401, The aud claim is not valid
