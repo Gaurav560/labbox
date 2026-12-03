@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "opsdesk": {
+      "command": "java",
+      "args": [
+        "-jar", "/workspace/14-stdio/target/opsdesk-1.0.0.jar",
+        "--spring.profiles.active=stdio",
+        "--opsdesk.runbook-dir=/workspace/14-stdio/runbooks"
+      ]
+    }
+  }
+}
