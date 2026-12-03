@@ -1,0 +1,79 @@
+package com.opsdesk;
+
+import java.io.IOException;
+import java.util.Set;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+
+/**
+ * Who may call Opsdesk, and what each caller may do. Reading needs incidents:read; the tools that change incidents or
+ * production need incidents:write; the change-stop switch needs opsdesk:admin. On the 2026 protocol every tools/call
+ * names its tool in the Mcp-Name header (and Opsdesk refuses a header that disagrees with the body), so the rule can be
+ * checked here, before MCP runs.
+ */
+@Configuration
+public class SecurityConfig {
+
+    static final Set<String> WRITE_TOOLS = Set.of("acknowledge_incident", "draft_rollback", "rollback_deploy", "cancel_job");
+
+    private final String issuer;
+
+    public SecurityConfig(@Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer) {
+        this.issuer = issuer;
+    }
+
+    @Bean
+    SecurityFilterChain chain(HttpSecurity http) throws Exception {
+        return http
+                .csrf(c -> c.disable())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(a -> a
+                        .requestMatchers("/approvals/**").permitAll()
+                        .requestMatchers("/admin/**").hasAuthority("SCOPE_opsdesk:admin")
+                        .requestMatchers(r -> isWriteTool(r)).hasAuthority("SCOPE_incidents:write")
+                        .anyRequest().hasAuthority("SCOPE_incidents:read"))
+                .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults())
+                        .accessDeniedHandler(this::insufficientScope)
+                        .protectedResourceMetadata(m -> m.protectedResourceMetadataCustomizer(b -> b
+                                .authorizationServer(issuer)
+                                .scope("incidents:read").scope("incidents:write").scope("opsdesk:admin")
+                                .resourceName("Opsdesk, Kaveri Cloud's incident desk")
+                                .tlsClientCertificateBoundAccessTokens(false))))
+                .build();
+    }
+
+    /** A tools/call for a write tool. Most requests (tools/list, server/discover) carry no Mcp-Name at all. */
+    static boolean isWriteTool(HttpServletRequest r) {
+        String name = r.getHeader("Mcp-Name");
+        return name != null && WRITE_TOOLS.contains(name);
+    }
+
+    /** The scope a request needs. */
+    static String needed(HttpServletRequest r) {
+        if (r.getRequestURI().startsWith("/admin")) {
+            return "opsdesk:admin";
+        }
+        return isWriteTool(r) ? "incidents:write" : "incidents:read";
+    }
+
+    /** 403 that says which scope is missing, so the client can ask the sign-in service for it (step-up). */
+    void insufficientScope(HttpServletRequest request, HttpServletResponse response, AccessDeniedException e) throws IOException {
+        String scope = needed(request);
+        String base = request.getScheme() + "://" + request.getServerName() + ":" + request.getServerPort();
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setHeader("WWW-Authenticate", "Bearer error=\"insufficient_scope\", scope=\"" + scope + "\", resource_metadata=\""
+                + base + "/.well-known/oauth-protected-resource\"");
+        response.setContentType("application/json");
+        response.getWriter().write("{\"error\":\"This needs the scope " + scope + ". Ask the sign-in service for a token with it.\"}");
+    }
+}
