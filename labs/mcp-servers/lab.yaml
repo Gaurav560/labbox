@@ -805,3 +805,29 @@ chapters:
     examples:
     - call: search_incidents with _meta.traceparent 00-4bf92f...-00f067aa0ba902b7-01
       gives: the tool span in trace 4bf92f..., parent 00f067aa0ba902b7
+- id: ship-it
+  title: Shipping Opsdesk
+  file: chapters/28-ship-it.md
+  minutes: 45
+  folder: 28-ship-it
+  tasks:
+  - id: server_json
+    title: server.json
+    xp: 20
+    hints:
+    - server.json names nothing a registry can verify or start, and the image carries no proof of ownership.
+    - Use the registry schema, a reverse-DNS name for kaveri.cloud, an OCI package over stdio, and a streamable-http remote.
+    - The Dockerfile label must repeat the server's name, and every version (pom, server, server.json, image tag) must agree.
+    examples:
+    - call: server.json
+      gives: cloud.kaveri/opsdesk 1.1.0, an OCI image tagged 1.1.0, and a remote URL
+  - id: deprecated_alias
+    title: rename, and keep the old name
+    xp: 20
+    hints:
+    - get_incident is named verb first, unlike every other read tool, and renaming it would break its users.
+    - Give the tool the new name and add a small method with the old name that calls it.
+    - Start the old tool's description with Deprecated, name the new tool and the release that removes it; release 1.1.0.
+    examples:
+    - call: tools/list
+      gives: incident_details, and get_incident marked deprecated until 2.0.0
