@@ -5,6 +5,8 @@
 # not start, fails only that chapter's tasks. LABBOX_CHAPTER (set by LabBox) limits the run to one chapter.
 set -u
 W=/check/workspace
+# From chapter 19, Opsdesk reads its request-state key from the environment (a lab-only value, as in the lab machine).
+export OPSDESK_STATE_SECRET=check-only-request-state-key-5d2e8a90b1c34f77
 T=/check/tests
 
 # chapter id | project folder | tasks
@@ -27,6 +29,7 @@ client|15-client|client_filter assistant_answer
 testing|16-testing|own_tests bug_caught
 stateless|17-stateless|modern_on discovery_cache
 handles|18-handles|draft_handle handle_checks
+round-trips|19-round-trips|input_required two_replicas
 "
 
 fail_all() { # tasks message

@@ -6,9 +6,11 @@
 #   bash modern.sh tools/call '{"name":"search_incidents","arguments":{"service":"CHECKOUT"}}' search_incidents
 #   bash modern.sh resources/read '{"uri":"opsdesk://runbooks/checkout"}' opsdesk://runbooks/checkout
 # The third argument is the Mcp-Name header: the tool, prompt or resource URI the request is about.
+# MCP_CAPABILITIES sets the client capabilities this request declares, for example '{"elicitation":{"form":{}}}'.
 M=$1; P=${2:-'{}'}; N=${3:-}
 URL=${MCP_URL:-http://localhost:8080/mcp}
-META='{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"modern.sh","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}'
+CAPS=${MCP_CAPABILITIES:-'{}'}
+META=$(jq -cn --argjson caps "$CAPS" '{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"modern.sh","version":"1"},"io.modelcontextprotocol/clientCapabilities":$caps}')
 BODY=$(jq -cn --arg m "$M" --argjson p "$P" --argjson meta "$META" '{jsonrpc:"2.0",id:1,method:$m,params:($p + {_meta:(($p._meta // {}) + $meta)})}')
 H=(-H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -H "MCP-Protocol-Version: 2026-07-28" -H "Mcp-Method: $M")
 [ -n "$N" ] && H+=(-H "Mcp-Name: $N")

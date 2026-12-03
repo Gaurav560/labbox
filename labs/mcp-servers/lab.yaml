@@ -42,7 +42,7 @@ resources: m
 workspace:
   mount_path: /workspace
   shell: /bin/bash
-  env: { MAVEN_OPTS: "-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k" }
+  env: { MAVEN_OPTS: "-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k", OPSDESK_STATE_SECRET: "lab-only-request-state-key-9f3a71c4e2b84d06" }
   network: lab
 llm:
   enabled: true
@@ -563,3 +563,31 @@ chapters:
     examples:
     - call: draft_status rb-1
       gives: No draft rb-1. Drafts last 10 minutes; make a new one with draft_rollback.
+- id: round-trips
+  title: Round trips instead of waiting
+  file: chapters/19-round-trips.md
+  minutes: 55
+  folder: 19-round-trips
+  tasks:
+  - id: input_required
+    title: ask, then finish on retry
+    xp: 20
+    hints:
+    - There is no rollback_deploy on the 2026 protocol yet, so drafts cannot be carried out.
+    - The first call returns an InputRequiredResult with a confirm form and the handle as requestState.
+    - On retry, take the handle from ctx.requestState(), compare it with the argument, check the draft again, then read the confirm answer.
+    examples:
+    - call: rollback_deploy rb_..., first call
+      gives: resultType input_required, a confirm form and a sealed requestState
+    - call: the retry with confirm ticked
+      gives: checkout rolled back from v413 to v412
+  - id: two_replicas
+    title: the shared key
+    xp: 20
+    hints:
+    - Each copy seals request state with its own random key, so another copy cannot open it.
+    - Spring AI reads the key from spring.ai.mcp.server.modern.request-state-secret.
+    - Take its value from the OPSDESK_STATE_SECRET environment variable, never written in the file.
+    examples:
+    - call: ask on 8080, retry on 8081
+      gives: search rolled back from v151 to v150
