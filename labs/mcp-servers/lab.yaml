@@ -223,3 +223,33 @@ chapters:
       gives: v413 to v412, then v412 to v411
     - call: rollback_deploy NOTIFICATIONS
       gives: an error, v20 is its only version
+- id: resources
+  title: Resources and links
+  file: chapters/07-resources.md
+  minutes: 50
+  folder: 07-resources
+  tasks:
+  - id: runbooks
+    title: the policy and the runbooks
+    xp: 20
+    hints:
+    - Opsdesk offers no resources yet, so a client cannot list or read the policy or a runbook.
+    - Put @McpResource on two methods of OpsdeskResources; a uri with {service} in it becomes a template.
+    - Use the uris opsdesk://oncall-policy and opsdesk://runbooks/{service}, mimeType text/markdown, and for a missing runbook throw with runbooks.services() in the message.
+    examples:
+    - call: resources/read opsdesk://runbooks/checkout
+      gives: checkout's runbook, as text/markdown
+    - call: resources/read opsdesk://runbooks/search
+      gives: an error listing the services that have a runbook
+  - id: resource_links
+    title: link the runbook
+    xp: 20
+    hints:
+    - get_incident answers with text only, so nothing points to the runbook.
+    - Build the result's content yourself, the text first, then a ResourceLink when the service has a runbook.
+    - McpSchema.ResourceLink.builder() with uri opsdesk://runbooks/ plus the service, a name, a description and mimeType text/markdown.
+    examples:
+    - call: get_incident INC-2041
+      gives: the details, and a link to opsdesk://runbooks/checkout
+    - call: get_incident INC-2044
+      gives: the details, and no link (search has no runbook)
