@@ -31,7 +31,7 @@ A 2026 MCP request is an Edmondson ticket: protocol version, client details and 
 so any copy of the server can read it.
 :::
 
-:::step{type=concept title="What changes on the wire" file="17-stateless/modern.sh" line="1-15"}
+:::step{type=concept title="What changes on the wire" file="17-stateless/modern.sh" line="1-17"}
 The differences you will see (the 2026-07-28 specification, "Base protocol" and "Transports"):
 
 | Today (2025-11-25) | 2026-07-28 |
