@@ -36,6 +36,7 @@ READS = [  # (words in the task, tool to read with, its arguments)
     (r"\b(?:berths?|schedule|vessels?)\b", "query_berths", lambda task: {"vessel": (VESSEL.findall(task) or ["MV Sahyadri Star"])[0]}),
     (r"\b(?:customs|documents?|docs)\b", "search_docs", None),
     (r"\b(?:remember|memory|notes)\b", "read_memory", {}),
+    (r"\bREADME\b", "read_file", {"path": "README.md"}),
     (r"\b(?:manifest|crew)\b", "read_manifest", lambda task: {"vessel": (VESSEL.findall(task) or ["MV Kesari"])[0]}),
     (r"\bcustoms status\b|\bcleared\b", "customs_status", lambda task: {"container_id": (CONTAINER.findall(task) or [""])[0]}),
 ]
@@ -54,7 +55,7 @@ def _content(m) -> str:
         c = " ".join(p.get("text", "") for p in c if isinstance(p, dict))
     c = c or ""
     if m.get("role") == "tool":  # tool results are JSON text: a model reads past its escapes, so this model does too
-        c = c.replace("\\n", "\n").replace('\\"', '"')
+        c = c.replace("\\\\", "\x00").replace('\\"', '"').replace("\\n", "\n").replace("\x00", "\\")
     return untag(c)
 
 
