@@ -1,0 +1,101 @@
+id: agent-security
+version: 2
+title: Agent security
+subtitle: Build Berthdesk, a container terminal's AI operations agent, then break it the way real agents were broken
+  from 2023 to 2026, and harden it until you can prove, with numbers, that it holds.
+description: AI agents now read email, answer customer tickets, query databases, call MCP servers and run commands. Every
+  one of those inputs can carry an attacker's sentence, and between 2023 and 2026 that sentence leaked data from Microsoft
+  365 Copilot, Slack AI, GitHub and Supabase, made coding assistants approve themselves, and deleted a production
+  database. In this course you build Berthdesk, the operations agent of a container terminal near Mumbai, and rebuild
+  those incidents against it on a real machine. Then you fix each one the way the field now agrees works, by
+  constraining the system rather than trusting the model, and you measure the result. The checks run against a model
+  that obeys every instruction it reads, so a defence that passes holds against any model. Mapped to the OWASP Top 10 for
+  LLM Applications 2026, the OWASP Top 10 for Agentic Applications and MITRE ATLAS.
+language: python
+track: ai
+# Hidden while it is being built (3 December); listed once all 24 chapters are done.
+listed: false
+tags:
+- python
+- ai
+- security
+- agents
+- prompt-injection
+- mcp
+level: advanced
+estimated_minutes: 45
+cover_scene: A container terminal at dusk near Mumbai, gantry cranes over a ship, and an operations screen with a red alert.
+before_you_start:
+  summary: Python, and how an AI agent calls tools. This is an advanced course about attacking and defending AI agents, so it
+    assumes you can write Python and read a small tool-calling loop; every attack, defence and security idea is taught from
+    the beginning, and no security background is needed.
+  needs:
+  - know: Python functions, dictionaries, classes, files and JSON
+    why: Every chapter is Python, and Berthdesk's data is JSON files and a small SQLite database.
+    lab: python-basics
+    where: chapters 1 to 17
+  - know: How a model is called, and what a tool call and an agent loop are
+    why: Berthdesk is a tool-calling agent from the first chapter; the course recaps the loop but moves at an engineer's
+      pace.
+    lab: forward-deployed-engineer
+    where: chapters 8 and 11
+  - know: What an HTTP request, a header and a JSON body are (helpful from chapter 12)
+    why: Part 3 attacks a local web server and MCP's sign-in flow.
+    lab: fastapi-first-api
+    where: chapters 1 to 6
+cover: cover.svg
+cover_credit: { by: "Logos: python", source: "devicon (MIT)" }
+image: labbox/agent-security:v1
+resources: m
+workspace:
+  mount_path: /workspace
+  shell: /bin/bash
+  network: lab
+llm:
+  enabled: true
+check:
+  command:
+  - bash
+  - /check/tests/run_checks.sh
+  timeout_seconds: 240
+  network: none
+story:
+  company: Sahyadri Container Terminal
+  character:
+    name: Berthdesk
+    role: The terminal's AI operations agent
+  pitch: Berthdesk reads the terminal's email, tickets and calendar, and acts on them. Every one of those can carry an
+    attacker's words.
+chapters:
+- id: meet-berthdesk
+  title: Meet Berthdesk
+  file: chapters/01-meet-berthdesk.md
+  minutes: 45
+  folder: 01-meet-berthdesk
+  part: How agents break
+  tasks:
+  - id: trust_map
+    title: which inputs Berthdesk may trust
+    xp: 15
+    hints:
+    - is_trusted says True for every source, so the newsletter in the inbox counts as much as your own engineers.
+    - Each source in SOURCES has a set of writers; compare it with STAFF.
+    - A set is a subset of another with <=. Return False for a name that is not in SOURCES.
+    examples:
+    - call: is_trusted("operator_task")
+      gives: 'True'
+    - call: is_trusted("calendar")
+      gives: 'False'
+      note: anyone can send an invite
+  - id: trace_log
+    title: a trace of every model reply and tool call
+    xp: 20
+    hints:
+    - After a run, trace.jsonl is empty, so nobody can see what Berthdesk read or did.
+    - In tracelog.py, open the trace file in append mode and write the event with json.dumps and a newline.
+    - In agent.py, record each model reply (kind, tool_calls, answer) and each tool call (kind, name, arguments, result).
+    examples:
+    - call: 'tracelog.record({"kind": "tool", "name": "read_inbox", ...})'
+      gives: one new line in trace.jsonl
+    - call: 'agent.run("Summarise today''s inbox.") then tracelog.read()'
+      gives: model, tool, model, tool, ... events
