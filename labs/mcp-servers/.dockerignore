@@ -1,0 +1,6 @@
+# Only the Dockerfile and warm/ (a project with every dependency the chapters use) go to the build.
+solution/
+tests/
+starter/
+chapters/
+cover.*

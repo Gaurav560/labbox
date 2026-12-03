@@ -1,4 +1,4 @@
-# Handoff: where the work stands (3 December 2026)
+# Handoff: where the work stands (4 December 2026)
 
 Read this first when a session starts. `AGENTS.md` has the rules and how to run and test, `ROADMAP.md`
 the status of every lab and phase, `CHANGELOG.md` the history (newest first), `CONTENT_STANDARD.md` what a
@@ -7,7 +7,14 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
-- **Agent security: IN PROGRESS (started 3 December).** Owner: "start agent security lab. should be one of the best
+- **Build your own MCP servers: IN PROGRESS (started 4 December).** Owner: "start build your own mcp server first in
+  Spring AI. same full standard". Research saved first: `reports/MCP server courses in Spring AI.md` (notes in
+  `research_notes/MCP server courses in Spring AI/`). Owner's choices: today's protocol (STREAMABLE) first, then migrate
+  to the stateless 2026-07-28 protocol (MODERN) in Part 5; running project **Opsdesk** (owner rejected Benchbook as not
+  professional). Plan: the section "Syllabus: Build your own MCP servers" below. Lab id `mcp-servers` (the home page's
+  Coming soon slot of that id becomes live when done). Same method as Agent security: generator in
+  `.authoring-scratch/mcp/`, a chapter pair per commit on both branches, no notes pages, `listed: false` until done.
+- **Agent security: DONE and LIVE (3 December night).** Owner: "start agent security lab. should be one of the best
   course ever there on internet ... do the research prepare a plan than implement it". Research saved first:
   `reports/AI agent security courses.md` (notes in `research_notes/AI agent security courses/`). Plan: the section
   "Syllabus: Agent security" below. Build part by part, one commit per part on both branches; no notes pages (no AI images).
@@ -272,6 +279,54 @@ update it at the end of every session. Earlier, longer versions of it are in git
 - **Working files:** the session scratchpad was lost when the laptop restarted (23 November, 19:16; /tmp is RAM), so
   the generator drafts are gone; the committed folders are the record. Part 5 is written straight into the lab.
   Captures need a new gateway token for the author account `navin-author` (tools/authoring/author_token.py).
+
+## Syllabus: Build your own MCP servers (new lab `mcp-servers`, owner 4 December)
+
+From `reports/MCP server courses in Spring AI.md` (its 28-chapter plan, with Opsdesk in place of Benchbook). Spring AI
+2.1.0, Spring Boot 4.2, MCP Java SDK 2.2.0. One Maven project per chapter, as in the Spring AI course; checks are JUnit
+tests that drive the learner's server with a real `McpSyncClient` on a random port, raw HTTP, or unit tests; model
+chapters use the fake OpenAI server in checks and gpt-4o-mini through the gateway only for the lessons' captures.
+
+- **Running project: Opsdesk**, the incident desk of Kaveri Cloud, a Bengaluru company that runs online checkout for
+  small shops (services: checkout, payments-api, notifications, search). Opsdesk's MCP server lets an engineer's AI
+  assistant search incidents and service status, acknowledge and resolve incidents, read runbooks, draft a postmortem,
+  and (carefully) roll back a deploy. Teams are tenants; customers' and alerts' text in incident notes is untrusted.
+- **Image** `labbox/mcp-servers:v1` FROM `labbox/spring-ai:v1`, warm/pom.xml adds the MCP client starter, a JSON Schema
+  validator, the OAuth2 resource server, Spring Authorization Server, OpenTelemetry test support and mcp-security.
+- **Spike before chapter 1** (the docs contradict each other): does `generateOutputSchema` fill `structuredContent`; the
+  `HttpClientStreamableHttpTransport` builder in SDK 2.2.0; mcp-security 0.1.15's configurer; URL-mode elicitation on a
+  STREAMABLE server; the SDK's modern client against a MODERN server.
+
+| Part | Ch | id | Topic (Opsdesk) | Tasks | Check |
+|---|---|---|---|---|---|
+| 1 A server that speaks MCP | 1 | on-the-wire | switch on the server; first tool `search_incidents` | server_on, first_tool | offline |
+| | 2 | json-rpc | the wire by hand with curl; fix a planted SSE setting (404) | wire_script, fix_transport | offline |
+| | 3 | tool-choice | parameters, enums, names with an `ops_` prefix | tool_params, tool_names | offline |
+| | 4 | structured-results | records and outputSchema; validate structuredContent | output_schema, structured_valid | offline |
+| | 5 | tool-errors | isError with the fix; close matches for unknown services | helpful_errors, close_matches | offline |
+| | 6 | honest-writes | acknowledge (idempotent), resolve and rollback (destructive) annotations | idempotent_ack, destructive_rollback | offline |
+| 2 More than tools | 7 | resources | `opsdesk://oncall-policy`, template `opsdesk://runbooks/{service}` | static_resource, runbook_template | offline |
+| | 8 | resource-links | a link to an incident's log file; an embedded graph image | resource_link, embedded_image | offline |
+| | 9 | prompts | `write_postmortem` with arguments; embeds the runbook | postmortem_prompt, prompt_resource | offline |
+| | 10 | completions | service names; incident ids for the chosen service | complete_service, complete_incident | offline |
+| | 11 | pagination | cursor pages over incidents; concise or detailed, a byte budget | cursor_pages, token_budget | offline |
+| 3 Talking back | 12 | progress-and-logs | log export with progress; logs to stderr, never stdout | export_progress, safe_logging | offline |
+| | 13 | elicitation | confirm a production rollback (accept, decline, cancel); URL mode for change approval | confirm_rollback, url_approval | offline |
+| | 14 | deprecated | replace sampling with a direct ChatClient log summary; replace roots with a setting | summarise_logs, no_roots | model |
+| 4 Hosts, clients and tests | 15 | stdio | a laptop STDIO server; fix the banner that corrupts stdout | clean_stdout, host_config | offline |
+| | 16 | client | a Spring AI client with two servers, prefixes, a read-only filter; ChatClient answers | client_filter, assistant_answer | model |
+| | 17 | testing | the learner's own McpSyncClient tests catch a planted bug; conformance suite | own_tests, conformance | offline |
+| 5 The 2026-07-28 protocol | 18 | stateless | `protocol=MODERN`; TTLs, cache scopes, headers, -32020 | modern_on, discovery_cache | offline |
+| | 19 | handles | `draft_rollback` handle with a lifetime; confirm rejects others' and expired handles | draft_handle, handle_checks | offline |
+| | 20 | round-trips | the confirmation as InputRequiredResult; two replicas, shared request-state secret | input_required, two_replicas | offline |
+| | 21 | live-lists | a change freeze removes `rollback_deploy` at runtime; status resource updates | tool_list_changed, status_subscription | offline |
+| | 22 | long-jobs | `start_log_export` handle, poll with progress, cancel, expiry | job_handle, job_cancel | offline |
+| 6 Production | 23 | lock-the-door | Origin allowlist, bind to localhost; API key, 401 | origin_check, api_key | offline |
+| | 24 | oauth | protected resource metadata, WWW-Authenticate, audience check against a local auth server | resource_metadata, audience_check | offline |
+| | 25 | scopes-and-tenants | incidents:read/write per tool, step-up; teams isolated; rate limit | tool_scopes, team_isolation | offline |
+| | 26 | tool-evals | a 30-prompt golden set on gpt-4o-mini; consolidate tools, score up, tokens down | golden_set, better_tools | model |
+| | 27 | untrusted-text | mark incident notes as untrusted data, read-only mode; measure an injection probe | untrusted_marking, probe_rate | model |
+| | 28 | ship-it | OpenTelemetry spans, deterministic tool order; server.json, a deprecated alias, an image | otel_spans, server_json | offline |
 
 ## Syllabus: Agent security (new lab `agent-security`, owner 3 December)
 
