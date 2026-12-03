@@ -1,0 +1,81 @@
+id: mcp-servers
+version: 2
+title: Build your own MCP servers
+subtitle: Build Opsdesk, a software company's incident desk, as an MCP server any AI assistant can use, with Spring AI 2.1,
+  from the first tool to OAuth, the stateless 2026 protocol and production.
+description: The Model Context Protocol (MCP) is how AI assistants reach real systems. In this course you build Opsdesk,
+  the incident desk of Kaveri Cloud, a Bengaluru company that runs online checkout for small shops, as an MCP server in
+  Java with Spring Boot 4 and Spring AI 2.1. You start with one tool and the raw protocol on the wire, then design tools a
+  model chooses well, return structured results and helpful errors, offer resources, prompts and completions, ask the
+  engineer before a risky rollback, test your server with a real MCP client, and connect it to an assistant. Then you
+  migrate it to the stateless 2026-07-28 protocol, and make it ready for production with OAuth, scopes, rate limits, tool
+  evaluations and tracing. Every check drives your server with a real MCP client, offline.
+language: java
+track: ai
+# Hidden while it is being built (4 December); listed once all 28 chapters are done.
+listed: false
+tags: [java, spring-boot, ai, mcp]
+level: intermediate
+estimated_minutes: 45
+cover_scene: An operations room at night, a wall of service health screens with one turning red, and an engineer's laptop showing an AI assistant connected to it.
+before_you_start:
+  summary: Spring Boot and a little Spring AI. This course builds an MCP server and explains the protocol from the
+    beginning, but it assumes you can build a small Spring Boot REST API and have seen how a model calls a tool.
+  needs:
+  - know: Java, meaning classes, records, lists and maps
+    why: Every chapter is Java code.
+    lab: java-basics
+    where: chapters 1 to 16
+  - know: A Spring Boot application, dependency injection and application properties
+    why: Opsdesk is a Spring Boot application; the MCP server is switched on and configured the Spring way.
+    lab: spring-boot-first-api
+    where: chapters 0 to 11
+  - know: How a language model calls a tool
+    why: MCP exists so that models can call tools on other people's servers. The Spring AI course shows the idea first.
+    lab: spring-ai
+    where: chapters 7 and 10
+cover: cover.svg
+cover_credit: { by: "Logos: Spring AI and Java", source: "Spring AI reference documentation; devicon (MIT)" }
+image: labbox/mcp-servers:v1
+resources: m
+workspace:
+  mount_path: /workspace
+  shell: /bin/bash
+  env: { MAVEN_OPTS: "-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k" }
+  network: lab
+llm:
+  enabled: true
+check:
+  command: ["bash", "/check/tests/run_checks.sh"]
+  timeout_seconds: 240
+  network: none
+chapters:
+- id: on-the-wire
+  title: Opsdesk goes on the wire
+  file: chapters/01-on-the-wire.md
+  minutes: 45
+  folder: 01-on-the-wire
+  part: A server that speaks MCP
+  tasks:
+  - id: server_on
+    title: switch on the server
+    xp: 15
+    hints:
+    - The starter sets no transport, so Spring AI serves the old SSE transport and POST /mcp answers 404.
+    - Four properties in application.properties, all starting spring.ai.mcp.server, choose the transport and introduce the server.
+    - Set protocol to STREAMABLE, name to opsdesk, version to 1.0.0, and instructions that mention incidents.
+    examples:
+    - call: initialize, from a real MCP client
+      gives: opsdesk 1.0.0, protocol 2025-11-25
+  - id: first_tool
+    title: the first tool
+    xp: 20
+    hints:
+    - The server has no tools yet, so tools/list comes back empty.
+    - Put @McpTool on a method of IncidentTools that takes the service name and reads store.open(service).
+    - Name it search_incidents, describe what it returns, write one line per incident, and a sentence when there are none.
+    examples:
+    - call: search_incidents service=checkout
+      gives: INC-2041 and INC-2043, worst first
+    - call: search_incidents service=notifications
+      gives: a sentence saying there are no open incidents

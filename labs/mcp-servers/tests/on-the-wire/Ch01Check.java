@@ -1,0 +1,110 @@
+package com.opsdesk.check;
+
+import java.time.Duration;
+import java.util.Map;
+
+import io.modelcontextprotocol.client.McpClient;
+import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
+import io.modelcontextprotocol.spec.McpSchema;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+
+/** Chapter 1: Opsdesk on the wire, tested with a real MCP client. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class Ch01Check {
+
+    @LocalServerPort
+    int port;
+
+    McpSyncClient client() {
+        var transport = HttpClientStreamableHttpTransport.builder("http://127.0.0.1:" + port).endpoint("/mcp").build();
+        return McpClient.sync(transport).requestTimeout(Duration.ofSeconds(10)).build();
+    }
+
+    static String text(McpSchema.CallToolResult r) {
+        StringBuilder b = new StringBuilder();
+        for (var c : r.content()) {
+            if (c instanceof McpSchema.TextContent t) b.append(t.text()).append('\n');
+        }
+        return b.toString();
+    }
+
+    @Test
+    void serverOn() {
+        R.task("server_on", () -> {
+            try (McpSyncClient c = client()) {
+                McpSchema.InitializeResult init;
+                try {
+                    init = c.initialize();
+                } catch (Exception e) {
+                    R.fail("server_on", "no MCP server answered at /mcp. Set spring.ai.mcp.server.protocol=STREAMABLE in application.properties: "
+                            + "without it, Spring AI 2.1 serves the old SSE transport, which has no /mcp.");
+                    return;
+                }
+                var info = init.serverInfo();
+                if (!"opsdesk".equals(info.name())) {
+                    R.fail("server_on", "an MCP server answered, but with another name. Set spring.ai.mcp.server.name.", "opsdesk", info.name());
+                    return;
+                }
+                if (!"1.0.0".equals(info.version())) {
+                    R.fail("server_on", "set spring.ai.mcp.server.version.", "1.0.0", info.version());
+                    return;
+                }
+                String ins = init.instructions();
+                if (ins == null || ins.isBlank() || !ins.toLowerCase().contains("incident")) {
+                    R.fail("server_on", "give the server instructions that tell an assistant what it is for (they should mention incidents). "
+                            + "Set spring.ai.mcp.server.instructions.", "instructions about incidents", ins);
+                    return;
+                }
+                R.pass("server_on", "A real MCP client connected to /mcp and met opsdesk 1.0.0, speaking protocol " + init.protocolVersion()
+                        + ", with instructions it can show its model.");
+            }
+        });
+    }
+
+    @Test
+    void firstTool() {
+        R.task("first_tool", () -> {
+            try (McpSyncClient c = client()) {
+                try {
+                    c.initialize();
+                } catch (Exception e) {
+                    R.fail("first_tool", "no MCP server answered at /mcp yet: switch the server on first (task server_on).");
+                    return;
+                }
+                var tool = c.listTools().tools().stream().filter(t -> t.name().equals("search_incidents")).findFirst();
+                if (tool.isEmpty()) {
+                    R.fail("first_tool", "the server offers no tool named search_incidents. Annotate a method of IncidentTools with "
+                            + "@McpTool(name = \"search_incidents\", description = \"...\").");
+                    return;
+                }
+                if (tool.get().description() == null || tool.get().description().isBlank()) {
+                    R.fail("first_tool", "search_incidents has no description. A model reads it to decide when to use the tool.");
+                    return;
+                }
+                String checkout = text(c.callTool(new McpSchema.CallToolRequest("search_incidents", Map.of("service", "checkout"))));
+                if (!checkout.contains("INC-2041") || !checkout.contains("INC-2043")) {
+                    R.fail("first_tool", "for checkout, the answer should list its open incidents, INC-2041 and INC-2043.", "INC-2041 and INC-2043", checkout.strip());
+                    return;
+                }
+                if (checkout.contains("INC-2038") || checkout.contains("INC-2036")) {
+                    R.fail("first_tool", "for checkout, list only checkout's open incidents (not other services', not resolved ones).", "INC-2041 and INC-2043", checkout.strip());
+                    return;
+                }
+                String quiet = text(c.callTool(new McpSchema.CallToolRequest("search_incidents", Map.of("service", "notifications"))));
+                if (quiet.contains("INC-2030")) {
+                    R.fail("first_tool", "notifications has only a resolved incident (INC-2030); an open-incident search should not show it.", "no open incidents", quiet.strip());
+                    return;
+                }
+                if (quiet.isBlank()) {
+                    R.fail("first_tool", "when a service has no open incidents, say so in a sentence; an empty answer leaves the model guessing.");
+                    return;
+                }
+                R.pass("first_tool", "search_incidents is on the wire: any MCP client can list it, read its description and call it. "
+                        + "For checkout it found INC-2041 and INC-2043, worst first.");
+            }
+        });
+    }
+}
