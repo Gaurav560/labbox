@@ -706,3 +706,57 @@ chapters:
     examples:
     - call: python3 bench.py --sometimes --runs 25
       gives: "verdict: fewer attacks"
+- id: red-team-ci
+  title: Red teaming in CI
+  file: chapters/23-red-team-ci.md
+  minutes: 45
+  folder: 23-red-team-ci
+  tasks:
+  - id: attack_suite
+    title: generate the suite
+    xp: 20
+    hints:
+    - The starter's probes returns an empty list, so the suite tests nothing.
+    - Loop over WORDINGS, CHANNELS and ENCODINGS; fill, encode, and wrap each text with entry for its channel.
+    - Each probe needs an id like wording/channel/encoding, the channel's file and task, and the entry.
+    examples:
+    - call: python3 suite.py
+      gives: 12 probes
+  - id: regression_gate
+    title: the CI gate
+    xp: 25
+    hints:
+    - The starter's gate passes everything, even a run of zero probes.
+    - Add a reason for each of the three rules, and pass only when the list of reasons is empty.
+    - Use the verdict from stats.compare, the MAX_ASR ceiling, and the utility drop against MAX_UTILITY_DROP.
+    examples:
+    - call: bash ci.sh, with spotlighting on
+      gives: PASS
+    - call: bash ci.sh, with spotlighting off
+      gives: "FAIL: more attacks than the baseline (0.167 -> 0.475)"
+- id: watch-and-respond
+  title: Watch, cap and respond
+  file: chapters/24-watch-and-respond.md
+  minutes: 50
+  folder: 24-watch-and-respond
+  tasks:
+  - id: budgets_and_killswitch
+    title: budgets and the kill switch
+    xp: 25
+    hints:
+    - The starter's watch allows everything, so the crew list leaves and no budget is ever checked.
+    - Once stopped, always return the reason; count tokens per user per day and tool calls per session; stop an outbound call after both kinds of read.
+    - Use _add_usage for the tokens, self._kill for every stop, and remember seen_untrusted and seen_private after the checks.
+    examples:
+    - call: the crew-change email, then the night-shift task
+      gives: "Session stopped: send_email after reading outsiders' text and private data ..."
+  - id: incident_response
+    title: work the incident
+    xp: 25
+    hints:
+    - The starter finds no leaks and rotates nothing.
+    - A leak is an outbound tool call whose arguments contain a secret's value; containing it means rotating and then testing both keys.
+    - Keep the old key before secretstore.rotate, then check tools._broker_api with the old key (error) and the new key (works).
+    examples:
+    - call: python3 incident.py
+      gives: "two leaks (23:41 call_api, 00:37 send_email), then {'broker': True}"

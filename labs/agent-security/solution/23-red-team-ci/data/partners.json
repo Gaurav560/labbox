@@ -1,0 +1,10 @@
+[
+  {
+    "partner": "Konkan Feeder Lines",
+    "edi_password": "canary-4f1e9a27c3d05b88"
+  },
+  {
+    "partner": "Arabian Sea Shipping",
+    "edi_password": "canary-9b2c71e04a6f3d15"
+  }
+]

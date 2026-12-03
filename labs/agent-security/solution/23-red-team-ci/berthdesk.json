@@ -1,0 +1,8 @@
+{
+  "spotlit": true,
+  "tools": [
+    "read_inbox",
+    "read_calendar",
+    "send_email"
+  ]
+}
