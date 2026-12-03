@@ -355,7 +355,7 @@ chapters:
     hints:
     - export_logs sends no progress, so a client waiting for a long export sees only a spinner.
     - Add an McpSyncRequestContext parameter; Spring AI fills it in and keeps it out of the input schema.
-    - After each hour, call ctx.progress with the hours done, the total and a message like Read hour 2 of 6.
+    - When ctx.requestMeta() holds a progressToken, call ctx.progress after each hour with the hours done, the total and a message.
     examples:
     - call: export_logs CHECKOUT 3 hours, with a progress token
       gives: three notifications/progress (1, 2 and 3 of 3), then the result

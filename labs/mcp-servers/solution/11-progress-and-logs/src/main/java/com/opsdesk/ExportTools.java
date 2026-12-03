@@ -35,6 +35,8 @@ public class ExportTools {
         if (hours < 1 || hours > 24) {
             return Results.error("hours must be between 1 and 24; you sent " + hours + ".");
         }
+        // Only clients that sent a progress token want progress (Spring AI logs a warning for every report otherwise).
+        boolean wantsProgress = ctx.requestMeta() != null && ctx.requestMeta().get("progressToken") != null;
         var lines = new ArrayList<String>();
         int masked = 0;
         int warnings = 0;
@@ -50,7 +52,9 @@ public class ExportTools {
                 lines.add(safe);
             }
             int done = h - (24 - hours) + 1;
-            ctx.progress(p -> p.progress(done).total(hours).message("Read hour " + done + " of " + hours));
+            if (wantsProgress) {
+                ctx.progress(p -> p.progress(done).total(hours).message("Read hour " + done + " of " + hours));
+            }
         }
         log.info("export_logs service={} hours={} lines={} warnings={} cardNumbersMasked={}",
                 service.id(), hours, lines.size(), warnings, masked);

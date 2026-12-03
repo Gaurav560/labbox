@@ -128,6 +128,12 @@ class Ch11Check {
                         + "the result goes into a model's context and the assistant's history.", "card **** 4444", result.lines().filter(l -> CARD.matcher(l).find()).findFirst().orElse(""));
                 return;
             }
+            long noisy = appender.list.stream().filter(e -> e.getFormattedMessage().contains("Progress notification not supported")).count();
+            if (noisy > 0) {
+                R.fail("safe_logging", "an export without a progress token logged \"Progress notification not supported by the client!\" " + noisy
+                        + " times. Report progress only when ctx.requestMeta() holds a progressToken.", "no warnings", noisy + " warnings");
+                return;
+            }
             var mine = appender.list.stream().filter(e -> e.getLoggerName().startsWith("com.opsdesk")).toList();
             var leaked = mine.stream().filter(e -> CARD.matcher(e.getFormattedMessage()).find()).findFirst();
             if (leaked.isPresent()) {

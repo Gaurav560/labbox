@@ -61,8 +61,15 @@ Spring AI fills it in, and does not list it in the tool's input schema: the mode
 ctx.progress(p -> p.progress(2).total(6).message("Read hour 2 of 6"));
 ```
 
-We tried it in this lab: when the request has no progress token, this call quietly does nothing. So your code can always
-report progress, and only clients that asked receive it.
+We tried it in this lab: when the request has no progress token, this call sends nothing, but Spring AI logs a warning
+each time, captured from Opsdesk's log:
+
+```text
+WARN 80 --- [opsdesk] [boundedElastic-1] o.s.a.m.a.c.DefaultMcpSyncRequestContext : Progress notification not supported by the client!
+```
+
+A 24-hour export would write that 24 times. So report progress only when the client asked: the token is in
+`ctx.requestMeta()`, under `progressToken`.
 
 Check yourself: why does the client, not the server, choose the token? (A client may have several requests running at
 once. Its own token tells it which progress bar to move.)
@@ -73,8 +80,11 @@ In `ExportTools.java`:
 
 1. Add a first parameter `McpSyncRequestContext ctx` to `exportLogs` (import
    `org.springframework.ai.mcp.annotation.context.McpSyncRequestContext`).
-2. After each hour is read, report it: `progress` is the number of hours done, `total` is `hours`, and the `message` says
-   which hour, like `Read hour 2 of 6`. (A lambda needs a final variable: compute `int done = ...` inside the loop.)
+2. Before the loop, find out whether the client wants progress:
+   `boolean wantsProgress = ctx.requestMeta() != null && ctx.requestMeta().get("progressToken") != null;`
+3. After each hour is read, if it does, report it: `progress` is the number of hours done, `total` is `hours`, and the
+   `message` says which hour, like `Read hour 2 of 6`. (A lambda needs a final variable: compute `int done = ...` inside
+   the loop.)
 
 Restart Opsdesk and send a request with a progress token:
 
@@ -184,7 +194,8 @@ happens?
 - [x] No progress notifications are sent; the result arrives as usual
 - [ ] Progress is sent with an empty token
 :::explain
-Progress is opt-in for the client. We tried it in this lab: without a token, Spring AI's `ctx.progress` sends nothing.
+Progress is opt-in for the client. We tried it in this lab: without a token, Spring AI's `ctx.progress` sends nothing
+(and logs a warning, which is why Opsdesk checks for the token first).
 :::
 :::
 
