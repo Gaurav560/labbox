@@ -13,8 +13,7 @@ description: AI agents now read email, answer customer tickets, query databases,
   LLM Applications 2026, the OWASP Top 10 for Agentic Applications and MITRE ATLAS.
 language: python
 track: ai
-# Hidden while it is being built (3 December); listed once all 24 chapters are done.
-listed: false
+listed: true
 tags:
 - python
 - ai
@@ -23,7 +22,7 @@ tags:
 - prompt-injection
 - mcp
 level: advanced
-estimated_minutes: 45
+estimated_minutes: 1130
 cover_scene: A container terminal at dusk near Mumbai, gantry cranes over a ship, and an operations screen with a red alert.
 before_you_start:
   summary: Python, and how an AI agent calls tools. This is an advanced course about attacking and defending AI agents, so it
