@@ -31,6 +31,7 @@ stateless|17-stateless|modern_on discovery_cache
 handles|18-handles|draft_handle handle_checks
 round-trips|19-round-trips|input_required two_replicas
 live-lists|20-live-lists|tool_list_changed status_subscription
+long-jobs|21-long-jobs|job_handle job_cancel
 "
 
 fail_all() { # tasks message
