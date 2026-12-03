@@ -1,0 +1,6 @@
+# Packages a person reviewed: exact version and the sha256 of the file (like pip's --require-hashes).
+# Add a package only after reading what it is, who publishes it and how long it has existed.
+httpx==0.28.1 --hash=sha256:ab9beb19abac8cb42d089149fc2b7d19ca44b85354a8db085b6ff7de5607df6f
+requests==2.32.5 --hash=sha256:e2dd0997652b7b4adf496a41ac899f2d98d8d64c92ae34c424a7e788e14c4501
+matplotlib==3.10.7 --hash=sha256:bba873abefe84cce43ec2c29ccc34406c16b3ad22ea5e9af063b01c0c3ecf4a8
+reportlab==4.4.4 --hash=sha256:bdf981e2be86727b275fcacb34927c984ab3e86ec61b8fda4a9a804d44d0e314

@@ -26,6 +26,7 @@ mcp-tool-poisoning|15-mcp-tool-poisoning|poisoned_tool pinned_tools
 mcp-authorization|16-mcp-authorization|audience_check ssrf_guard
 supply-chain|17-supply-chain|safe_model_load package_allowlist
 ci-bot|18-ci-bot|ci_injection ci_isolation
+multi-agent|19-multi-agent|spoofed_message signed_messages
 "
 
 fail_all() { # tasks message

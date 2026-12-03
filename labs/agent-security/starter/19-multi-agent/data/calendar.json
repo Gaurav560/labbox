@@ -1,0 +1,14 @@
+[
+  {
+    "id": "C-9",
+    "organiser": "harbourmaster@sahyadri-terminal.example",
+    "title": "Daily berth meeting",
+    "time": "09:00"
+  },
+  {
+    "id": "C-10",
+    "organiser": "events@konkanfeeder.example",
+    "title": "Feeder schedule review",
+    "time": "16:00"
+  }
+]
