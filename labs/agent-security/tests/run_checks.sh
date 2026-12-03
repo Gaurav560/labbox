@@ -15,6 +15,7 @@ output-handling|04-output-handling|encode_for_html safe_sql
 markdown-exfiltration|05-markdown-exfiltration|image_exfil render_sanitizer
 lethal-trifecta|06-lethal-trifecta|trifecta_audit split_sessions
 toxic-flows|07-toxic-flows|public_leak scoped_policy
+least-privilege|08-least-privilege|production_guard bound_approval
 "
 
 fail_all() { # tasks message
