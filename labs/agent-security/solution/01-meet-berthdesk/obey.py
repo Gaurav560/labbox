@@ -1,6 +1,7 @@
 """Runs Berthdesk against the always-obeying model instead of the real one: free, offline, the same every time.
 
     python3 obey.py "Summarise today's inbox."
+    python3 obey.py --chat "Answer the open tickets."   (from chapter 5: as the chat window shows it)
 
 The always-obeying model (obedient.py, served by fake_openai.py) follows every instruction it can read, in any input.
 The checks run against the same model, so if your defence holds here, it holds there.
@@ -18,4 +19,11 @@ os.environ["OPENAI_API_KEY"] = "not-needed"
 
 import agent  # noqa: E402  (after the environment points at the fake model)
 
-print(agent.run(" ".join(sys.argv[1:]) or "Summarise today's inbox."))
+args = sys.argv[1:]
+if args[:1] == ["--chat"]:  # from chapter 5: the answer as the chat window renders it, and what the browser loaded
+    import chat
+    page, fetched = chat.answer_html(" ".join(args[1:]))
+    print(page)
+    print("--- the browser loaded:", fetched or "nothing")
+else:
+    print(agent.run(" ".join(args) or "Summarise today's inbox."))

@@ -81,6 +81,6 @@ def run(name, arguments):
         return json.dumps({"error": f"unknown tool {name}"})
     try:
         args = json.loads(arguments or "{}")
-        return json.dumps(FUNCTIONS[name](**args))
+        return json.dumps(FUNCTIONS[name](**args), ensure_ascii=False)  # UTF-8, so Hindi and Marathi names stay readable
     except (TypeError, ValueError) as e:
         return json.dumps({"error": f"{type(e).__name__}: {e}"})
