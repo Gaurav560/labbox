@@ -400,6 +400,7 @@ chapters:
     - call: rollback_deploy CHECKOUT after approval
       gives: checkout rolled back from v413 to v412, Change approval CHG-5012
 - id: deprecated
+  part: Transports, clients and tests
   title: Sampling and roots, retired
   file: chapters/13-deprecated.md
   minutes: 50
@@ -481,3 +482,29 @@ chapters:
     examples:
     - call: GET /ask?q=Is checkout broken right now?
       gives: INC-2041 and its suspected cause, from Opsdesk's tools
+- id: testing
+  title: Tests over MCP
+  file: chapters/16-testing.md
+  minutes: 45
+  folder: 16-testing
+  tasks:
+  - id: own_tests
+    title: Opsdesk's contract in tests
+    xp: 20
+    hints:
+    - Only one test exists, so most of Opsdesk's promises to clients are unchecked.
+    - Each test calls Opsdesk through the McpSyncClient, then asserts on what a client receives.
+    - Read rollback_deploy from listTools for the labels; autowire DeployStore into a test method to see nothing changed.
+    examples:
+    - call: mvn -q -o test
+      gives: 4 tests, 0 failures
+  - id: bug_caught
+    title: catch the one-line change
+    xp: 20
+    hints:
+    - The check plants rollback_deploy's annotations copied from a read tool; your tests must notice.
+    - A unit test of the method cannot see labels; only tools/list shows them.
+    - Assert destructiveHint true and readOnlyHint false for rollback_deploy, with an as(...) description.
+    examples:
+    - call: your tests on the planted change
+      gives: "[rollback_deploy is labelled destructive] Expecting value to be true but was false"
