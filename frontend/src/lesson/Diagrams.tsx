@@ -5790,7 +5790,7 @@ function RlBackoff() {
 function DefaultdictSteps() {
   return (
     <SketchSteps
-      title="groups[cat].append(name), the first time and the second"
+      title="Two expenses into a defaultdict"
       intro="Press Play to follow two expenses into a defaultdict(list)."
       label="defaultdict"
       steps={[
@@ -5809,7 +5809,7 @@ function DefaultdictSteps() {
 function MergeSteps() {
   return (
     <SketchSteps
-      title="counts.merge(title, 1, Integer::sum), loan by loan"
+      title="merge, loan by loan"
       intro="Press Play to follow three loans into an empty TreeMap."
       label="merge"
       steps={[
