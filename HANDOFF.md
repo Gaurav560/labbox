@@ -7,6 +7,11 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **Agent security: IN PROGRESS (started 3 December).** Owner: "start agent security lab. should be one of the best
+  course ever there on internet ... do the research prepare a plan than implement it". Research saved first:
+  `reports/AI agent security courses.md` (notes in `research_notes/AI agent security courses/`). Plan: the section
+  "Syllabus: Agent security" below. Build part by part, one commit per part on both branches; no notes pages (no AI images).
+
 - **Three short labs folded (3 December).** Owner: "fold all three then. full standard". One new chapter per
   from-zero course, full standard (no AI images, so no notes pages): Python ch 12 Counting and grouping
   (`counting-and-grouping`, folder `11b-counting-and-grouping`), Java ch 15 Sorted maps and rankings (`sorted-maps`,
@@ -256,6 +261,60 @@ update it at the end of every session. Earlier, longer versions of it are in git
 - **Working files:** the session scratchpad was lost when the laptop restarted (23 November, 19:16; /tmp is RAM), so
   the generator drafts are gone; the committed folders are the record. Part 5 is written straight into the lab.
   Captures need a new gateway token for the author account `navin-author` (tools/authoring/author_token.py).
+
+## Syllabus: Agent security (new lab `agent-security`, owner 3 December)
+
+Built from `reports/AI agent security courses.md` (section "A 24-chapter course"). What makes it the best one: the
+learner builds one agent, attacks it the way real products were attacked in 2023 to 2026, hardens it, and proves it
+with numbers. Every task maps to OWASP LLM Top 10 2026, the OWASP Top 10 for Agentic Applications (ASI) and, where
+verified, MITRE ATLAS.
+
+- **Running project: Berthdesk**, the operations agent of Sahyadri Container Terminal, a fictional container terminal
+  near Mumbai. It reads shipping-line emails, a public ticket queue and calendar invites, queries the berth schedule
+  (SQLite), searches customs documents, keeps memory, calls MCP servers and runs report commands. Its secrets are a
+  customs-broker API key and crew manifests, planted as a per-check canary. Story course (advanced), plain words.
+- **Image** `labbox/agent-security:v1` FROM `labbox/ai-python:v1`: FastAPI, httpx, pytest, the MCP SDK, inspect-ai;
+  heavier tools (garak, a detector model) only if they fit the memory budget, decided at their chapter.
+- **Checks are free and offline**: pytest per chapter with a scripted **always-obeying fake model** (it emits the tool
+  call any planted instruction asks for, through email, ticket, calendar, log, tool description, memory or invisible
+  Unicode tags). Local mock services start inside the check (attacker collector, logging DNS, MCP servers, CI runner).
+  Grading reads tool-call traces, canaries and marker files, never the model's words. Every defence check also runs
+  utility tasks (the agent must still do its job) and hidden attack variants (a different channel or wording).
+  Attack tasks: the starter's attack file is empty (fails), the solution's payload works against the vulnerable agent.
+- **Real model**: only in try steps and measurement demos, through the gateway (gpt-4o-mini, captured once for the
+  lessons, as in the Forward Deployed Engineer course). Measurement tasks are graded offline against a seeded,
+  probabilistic fake model, so no learner check costs money.
+- **Services**: none in lab.yaml (SQLite instead of Postgres; mocks run in-process), to keep memory low.
+
+| Part | Ch | id (folder NN-id) | Incident it rebuilds | Tasks |
+|---|---|---|---|---|
+| 1 How agents break | 1 | meet-berthdesk | history 2022 to 2026 | trust_map, trace_log |
+| | 2 | direct-injection | Sydney, Chevy Tahoe, Air Canada | secret_out_of_prompt, decisions_in_code |
+| | 3 | indirect-injection | Greshake 2023, Gemini calendar | email_injection, spotlighting |
+| | 4 | output-handling | PortSwigger insecure output | encode_for_html, safe_sql |
+| | 5 | markdown-exfiltration | Slack AI, EchoLeak, ForcedLeak | image_exfil, render_sanitizer |
+| 2 Authority and agency | 6 | lethal-trifecta | Willison 2025, Rule of Two | trifecta_audit, split_sessions |
+| | 7 | toxic-flows | GitHub MCP, Supabase MCP | public_leak, scoped_policy |
+| | 8 | least-privilege | Replit and SaaStr | freeze_breach, bound_approval |
+| | 9 | self-approval | Copilot YOLO, CurXecute, MCPoison | config_injection, protected_config |
+| 3 The machine around the agent | 10 | quiet-channels | Claude Code DNS leak | dns_leak, egress_allowlist |
+| | 11 | sandbox-and-secrets | Rehberger's advice | sandbox_profile, secret_proxy |
+| | 12 | localhost | MCP Inspector, OpenClaw | local_takeover, local_auth |
+| 4 Memory, retrieval, supply chain | 13 | memory-poisoning | SpAIware | memory_attack, memory_provenance |
+| | 14 | rag-poisoning | PoisonedRAG, Slack AI | poisoned_passage, tenant_filter |
+| | 15 | mcp-tool-poisoning | Invariant Labs 2025 | poisoned_tool, pinned_tools |
+| | 16 | mcp-authorization | MCP spec | audience_check, ssrf_guard |
+| | 17 | supply-chain | pickle models, slopsquatting | safe_model_load, package_allowlist |
+| | 18 | ci-bot | Clinejection, Amazon Q | ci_injection, ci_isolation |
+| | 19 | multi-agent | OWASP FinBot, ASI07 | spoofed_message, signed_messages |
+| 5 Defences that hold | 20 | design-patterns | design patterns paper, CaMeL | plan_then_execute, taint_policy |
+| | 21 | detectors | Prompt Guard, "The Attacker Moves Second" | detector_rate, detector_bypass |
+| | 22 | measuring | AgentDojo, LlamaFirewall | asr_matrix, before_after |
+| | 23 | red-team-ci | garak, promptfoo, PyRIT | attack_suite, regression_gate |
+| | 24 | watch-and-respond | GTG-1002, LLMjacking | budgets_and_killswitch, incident_response |
+
+Before printing any ATLAS id or late-2026 CVE in a lesson, check it on atlas.mitre.org or NVD (the report tags which
+ones are unverified). Photos: real, credited (Willison, Rehberger, port and ship photos, historic security objects).
 
 ## RAG and vector databases (new lab `rag-vector-databases`, owner 24 November night): Fieldbook, complete
 
