@@ -6,7 +6,7 @@ real code and data, still pictures with real numbers, new notes pages. The rules
 After each lab: stop, tell the owner, do the owner's small tasks, then the next lab. What was wrong and fixed in each
 chapter is in `CHANGELOG.md`.
 
-Status: **all 23 labs done** (382 chapters: the three short labs folded into the from-zero courses on 3 Dec, one new chapter each; the rate limiter grew from 2 chapters to 10 on 3 Dec; FastAPI grew from 1 chapter to 21, Express from 1 to 21 and
+Status: **all 24 labs done** (406 chapters: the new Agent security course, 24 chapters, on 3 Dec; the three short labs folded into the from-zero courses on 3 Dec, one new chapter each; the rate limiter grew from 2 chapters to 10 on 3 Dec; FastAPI grew from 1 chapter to 21, Express from 1 to 21 and
 Postgres on call from 2 to 20 on 29 Nov, the last two without notes pages: the owner asked for none yet; the slow
 checkout lab is folded into Postgres on call). Go, Redis, Linux, Rust, SQL and Git (29 Nov) were rewritten without new
 notes images, at the owner's request: their 106 notes pages are still the old ones. Nothing is left on this list.
@@ -36,6 +36,7 @@ notes images, at the owner's request: their 106 notes pages are still the old on
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
 | 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | done (21 of 21) | 29 Nov |
 | 23 | postgres-indexing-incident | Postgres: the slow checkout (short) | 1 | folded into Postgres on call, chapter 5 (ids kept); card hidden (listed: false) | 29 Nov |
+| 24 | agent-security | Agent security (new course: Berthdesk; researched first, `reports/AI agent security courses.md`) | 24 | done (24 of 24), no notes pages | 3 Dec |
 
 The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs); the owner picks the next lab.
 
@@ -44,6 +45,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 3 Dec: Agent security course complete, 24 chapters, 48 tasks (owner: "one of the best courses on the internet"; research first). Chapters 17 to 24 today: supply chain, CI bot, many agents, design patterns, detectors, measuring, red teaming in CI, watch and respond; each validate + test-lab green; listed and in tracks/ai.yaml. FINDINGS: real gpt-4o-mini invented 7 package names, none on PyPI; one zero-width space beat the detector 10 of 10 while a fully spaced note was read but not obeyed; spotlighting made no difference in the bench (consistent with ch3 by the intervals).
 - 3 Dec: three short labs folded (owner: "fold all three then. full standard"). Python ch 12 Counting and grouping, Java ch 15 Sorted maps and rankings, JS ch 12 Comparing arrays, and closures; each validate + test-lab green; short labs unlisted, tracks and home tour moved to the new chapters, 3 home screenshots dropped
 - 3 Dec: FINDINGS while folding: most_common ties and reverse=True on a tuple key looked the same on MONTH (check now probes a second list to tell them apart); toString-joined tracks were named as a length slip (advice order fixed); no folder renamed, so every later "chapter N" (lessons, starter comments, other labs' before_you_start) moved up by one
 

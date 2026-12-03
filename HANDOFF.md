@@ -11,7 +11,7 @@ update it at the end of every session. Earlier, longer versions of it are in git
   course ever there on internet ... do the research prepare a plan than implement it". Research saved first:
   `reports/AI agent security courses.md` (notes in `research_notes/AI agent security courses/`). Plan: the section
   "Syllabus: Agent security" below. Build part by part, one commit per part on both branches; no notes pages (no AI images).
-  Progress: chapters 1 to 19 done and committed 3 Dec (Parts 1 to 4 complete); next: Part 5, ch20 design patterns. How it is built: a generator in
+  Progress: COMPLETE 3 Dec night: all 24 chapters committed, listed, in tracks/ai.yaml. Left for the owner: review, push and deploy. How it is built: a generator in
   `.authoring-scratch/agentsec/` (gen.py, base.py, chNN.py; each chapter starts from the previous solution), checks run
   against `tests/common/obedient.py` (the always-obeying model; `obey.py` ships it in every folder), `slip.sh` tries
   slips. Real-model numbers come from paced trial scripts in the capture machine (`tools/authoring/capture.sh`, author

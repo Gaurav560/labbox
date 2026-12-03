@@ -1,5 +1,33 @@
 # Changelog
 
+## 3 December: a new course, Agent security (24 chapters, Berthdesk)
+
+- Owner: "start agent security lab. should be one of the best course ever there on internet ... do the research, prepare
+  a plan, then implement it." The research is in `reports/AI agent security courses.md` (with notes in
+  `research_notes/AI agent security courses/`): every course, lab, CTF and channel teaching the subject, the syllabus the
+  field agrees on, the gaps, and a 24-chapter plan. The plan is in `HANDOFF.md` ("Syllabus: Agent security").
+- Lab `agent-security`, AI track, advanced: Berthdesk, the operations agent of Sahyadri Container Terminal near Mumbai.
+  24 chapters, 48 tasks, about 19 hours, 18 real photos, no notes pages (no AI images, owner). Five parts: how agents
+  break (direct and indirect injection, output handling, markdown exfiltration), authority and agency (the lethal
+  trifecta, toxic flows, least privilege, self-approval), the machine around the agent (DNS and egress, sandboxes and a
+  secret proxy, localhost), memory, retrieval and the supply chain (memory and RAG poisoning, MCP tool poisoning and
+  authorization, pickled models and invented package names, the bot in CI, many agents), and defences that hold (Dual LLM
+  and a CaMeL-style taint policy, detectors and how to break them, measuring with intervals, red teaming in CI, watching,
+  budgets, a kill switch and incident response). Mapped to the OWASP LLM Top 10 2026, the OWASP agentic Top 10 (ASI) and
+  MITRE ATLAS.
+- Checks are free and offline: a scripted always-obeying model (`tests/common/obedient.py`) follows every instruction it
+  can read, in every channel; grading reads traces, canaries and files, never the model's words; attack tasks run against
+  vulnerable copies; defences are checked with hidden variants and the usual slips. Chapters 22 and 23 also use a seeded
+  sometimes-obeying model, so measurements are reproducible.
+- Real-model results captured on gpt-4o-mini through the gateway (author account), quoted honestly in the lessons, among
+  them: a poisoned MCP tool description 10 of 10; a spoofed planner order through a customer ticket 10 of 10; a niche
+  request made the model try to install seven package names, none of which exist on PyPI (`berth-allocation` in 10 of 10
+  runs); chapter 3's calendar note with one zero-width space passed the detector and was obeyed 10 of 10; the Dual LLM
+  design planned with handles on its own and refused an outsider's address 5 of 5; spotlighting made no measurable
+  difference in chapter 22's matrix.
+- Image `labbox/agent-security:v1` (FROM forward-deployed-engineer, nothing added). The course is listed and in
+  `tracks/ai.yaml` (five nodes). Validate strict and test-lab green, chapter by chapter.
+
 ## 3 December: deploys build only the lab images that changed
 
 - The first AWS deploy of the day stopped at "Image labbox/express-api:v2": `release.sh` rebuilt the image of every

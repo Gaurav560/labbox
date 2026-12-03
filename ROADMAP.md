@@ -55,7 +55,7 @@ the additional tracks. Every lab is built to the Redis course's standard (see "C
 - **Text size per area** (lab top bar, Aa): presets and sliders for lesson, tasks, editor and terminal.
 - **Task stepper** in the lesson footer, and **each chapter opens its own code** (Lite and VS Code).
 
-### Labs: 24, seventeen at the full standard
+### Labs: 25, eighteen at the full standard
 
 "Full" means every item of the full standard (`CONTENT_STANDARD.md`, the list at the top): a running
 project, history, real photos, notes on every recap, playing diagrams, real captured output, two real
@@ -69,6 +69,7 @@ tasks a chapter. Photos count real photos only (not the notes pages).
 | langgraph | LangGraph | ai | 24 | 48 | 17.3 | Harsh, a water board's complaint-to-repair desk (LangGraph 1.2) | 18 | full (24 Nov) |
 | rag-vector-databases | RAG and vector databases | ai | 13 | 26 | 9.3 | Fieldbook, a wildlife sanctuary's rangers' assistant (fastembed, FAISS, Qdrant) | 14 | full (24 Nov); rewritten and fact-checked 25 Nov |
 | forward-deployed-engineer | Forward Deployed Engineer | ai | 22 | 44 | 17 | Claimdesk, a motor insurer's claims assistant (Python, FastAPI, MCP; real model outputs through the gateway) | 20 | full (27 Nov, new course) |
+| agent-security | Agent security | ai | 24 | 48 | 18.8 | Berthdesk, a container terminal's AI operations agent (Python, MCP, SQLite; an always-obeying fake model for checks, real gpt-4o-mini results in the lessons) | 18 | full (3 Dec, new course, researched first; no notes pages, owner) |
 | rust-basics | Rust from zero | languages | 28 | 56 | 21.7 | Windwatch, a wind farm's turbine monitor (Rust 1.100) | 21 | full (24 Nov); rewritten and fact-checked 29 Nov (notes pages are still the old ones: no new images, owner) |
 | spring-boot-first-api | Spring Boot | frameworks | 31 | 61 | 20 | the Shop API | 12 | full, the template (21 Nov); rewritten and fact-checked 28 Nov |
 | python-basics | Python from zero | languages | 20 | 41 | 14.3 | Pocket, a money tracker | 16 | full (22 Nov); rewritten and fact-checked 28 Nov; chapter 12 Counting and grouping added 3 Dec (python-collections folded in) |

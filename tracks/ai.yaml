@@ -150,3 +150,22 @@ nodes:
     title: Leaving well (Forward Deployed Engineer, Part 6)
     requires: [fde-ready]
     chapters: [forward-deployed-engineer/handover, forward-deployed-engineer/second-customer]
+  - id: as-break
+    title: How agents break (Agent security, Part 1)
+    chapters: [agent-security/meet-berthdesk, agent-security/direct-injection, agent-security/indirect-injection, agent-security/output-handling, agent-security/markdown-exfiltration]
+  - id: as-authority
+    title: Authority and agency (Agent security, Part 2)
+    requires: [as-break]
+    chapters: [agent-security/lethal-trifecta, agent-security/toxic-flows, agent-security/least-privilege, agent-security/self-approval]
+  - id: as-machine
+    title: The machine around the agent (Agent security, Part 3)
+    requires: [as-authority]
+    chapters: [agent-security/quiet-channels, agent-security/sandbox-and-secrets, agent-security/localhost]
+  - id: as-supply
+    title: Memory, retrieval and the supply chain (Agent security, Part 4)
+    requires: [as-machine]
+    chapters: [agent-security/memory-poisoning, agent-security/rag-poisoning, agent-security/mcp-tool-poisoning, agent-security/mcp-authorization, agent-security/supply-chain, agent-security/ci-bot, agent-security/multi-agent]
+  - id: as-defences
+    title: Defences that hold (Agent security, Part 5)
+    requires: [as-supply]
+    chapters: [agent-security/design-patterns, agent-security/detectors, agent-security/measuring, agent-security/red-team-ci, agent-security/watch-and-respond]
