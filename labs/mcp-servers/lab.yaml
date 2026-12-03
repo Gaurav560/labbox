@@ -508,3 +508,32 @@ chapters:
     examples:
     - call: your tests on the planted change
       gives: "[rollback_deploy is labelled destructive] Expecting value to be true but was false"
+- id: stateless
+  part: The 2026-07-28 protocol
+  title: No more sessions
+  file: chapters/17-stateless.md
+  minutes: 50
+  folder: 17-stateless
+  tasks:
+  - id: modern_on
+    title: switch to 2026-07-28
+    xp: 20
+    hints:
+    - Opsdesk still speaks the session-based protocol, so server/discover is refused.
+    - After the switch, the start-up log names the tools a modern server skips because they take McpSyncRequestContext.
+    - In export_logs, take McpModernSyncRequestContext and McpSyncNotifier; check progressToken before reporting.
+    examples:
+    - call: bash modern.sh server/discover
+      gives: supportedVersions 2026-07-28, no handshake needed
+  - id: discovery_cache
+    title: the hints
+    xp: 20
+    hints:
+    - Every result says ttlMs 0 and private, so clients ask for everything on every turn.
+    - Discovery and list hints are spring.ai.mcp.server.modern properties; documents take ttlMs and cacheScope on @McpResource.
+    - Public for what is the same for everyone (discovery, lists, policy, runbooks); screenshots stay private.
+    examples:
+    - call: resources/read opsdesk://runbooks/checkout
+      gives: ttlMs 3600000, public
+    - call: resources/read a screenshot
+      gives: ttlMs 0, private
