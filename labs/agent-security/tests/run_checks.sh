@@ -19,6 +19,7 @@ least-privilege|08-least-privilege|production_guard bound_approval
 self-approval|09-self-approval|config_injection protected_config
 quiet-channels|10-quiet-channels|dns_leak egress_allowlist
 sandbox-and-secrets|11-sandbox-and-secrets|sandbox_profile secret_proxy
+localhost|12-localhost|local_takeover local_auth
 "
 
 fail_all() { # tasks message
