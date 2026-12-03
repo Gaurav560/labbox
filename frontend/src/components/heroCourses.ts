@@ -12,6 +12,6 @@ export const HERO_COURSES: HeroCourse[] = [
   { id: "rag-vector-databases", title: "RAG and vector databases", short: "RAG and vector databases", live: true, line: "Search your own documents and answer with sources you can check." },
   { id: "langchain4j", title: "LangChain4j", short: "LangChain4j", live: true, line: "AI apps and agents in Java, the way companies run them." },
   { id: "coding-agents", title: "Coding agents on a real machine", short: "Coding agents", live: false, line: "Work with Claude Code and Codex like a professional engineer." },
-  { id: "mcp-servers", title: "Build your own MCP servers", short: "MCP servers", live: false, line: "Give AI agents real tools: build and secure MCP servers." },
+  { id: "mcp-servers", title: "Build your own MCP servers", short: "MCP servers", live: true, line: "Build an MCP server in Spring AI that any AI assistant can use, then secure it and ship it." },
   { id: "agent-from-scratch", title: "Build your own AI agent from scratch", short: "AI agents from scratch", live: false, line: "Write the agent loop yourself: tools, context and memory." },
 ];
