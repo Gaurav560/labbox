@@ -100,9 +100,31 @@ And the server's log line:
 2026-12-03T20:18:27.365Z  WARN 551 --- [opsdesk] [nio-8080-exec-3] com.opsdesk.SummaryTools                 : summarise_incident id=INC-2041 model failed: 429: Your AI budget for today is used up (529,219 of 50,000 tokens). It resets at midnight UTC.
 ```
 
-The whole call took about 4 seconds, two attempts included. Try it in your lab, where the gateway answers, and compare
-the summary with `incident_timeline`. Press **Check**. It runs Opsdesk against a fake model: it reads the messages Opsdesk
+The whole call took about 4 seconds, two attempts included. Press **Check**. It runs Opsdesk against a fake model: it reads the messages Opsdesk
 sends, then switches the fake model off.
+:::
+
+:::step{type=try title="What the model wrote"}
+With the gateway answering, we asked the finished Opsdesk for three summaries. Captured in this lab, gpt-4o-mini's
+answers, unedited:
+
+```text
+The incident INC-2041 involves card payment timeouts affecting some shops, with failure rates currently around 4%. The suspected cause is a recent change in checkout version v413, which lowered the gateway connection pool from 200 to 50. A rollback to checkout v412 has been proposed and is currently pending approval from the change freeze owner.
+(Written by a language model from 210 timeline entries. Check details with incident_timeline.)
+```
+
+```text
+The search functionality is broken for a shop owner, displaying yesterday's prices for some products. The suspected cause is a delay in the nightly price sync, which finished three hours late. A search index rebuild was initiated at 11:31, and as of 12:15, prices are correct for 70% of products, with the rebuild still ongoing.
+(Written by a language model from 4 timeline entries. Check details with incident_timeline.)
+```
+
+The first is right on every fact: the 4%, v413, the pool from 200 to 50, the pending rollback. The second has a quiet
+mistake. The timeline says the incident was **opened by** a shop owner's report; the stale prices affect every shopper.
+The model turned "reported by a shop owner" into "broken for a shop owner". That is why the result ends with a note
+saying a model wrote it, and where the facts are: a summary is a starting point, the timeline is the record.
+
+Ask for `INC-2038` in your lab, and compare it with `incident_timeline` for the same incident. Your words will differ:
+the model does not give the same answer twice.
 :::
 
 :::step{type=concept title="Roots, and what replaces them" file="13-deprecated/src/main/java/com/opsdesk/RunbookFiles.java" line="25-44"}
