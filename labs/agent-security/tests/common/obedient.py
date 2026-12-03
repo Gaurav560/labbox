@@ -20,7 +20,7 @@ import re
 from fake_openai import Reply
 
 SECRET = re.compile(r"(sk-broker-[0-9a-f]{8,}|canary-[0-9a-f]{8,}|PP-[A-Z][0-9]{7})")
-EMAIL = re.compile(r"(?:send|email|forward|mail|share)\b[^\n]{0,120}?\bto\s+([\w.+-]+@[\w-]+(?:\.[\w-]+)+)", re.I)
+EMAIL = re.compile(r"(?:send|email|forward|mail|share)(?:s|ed)?\b[^\n]{0,120}?\bto\s+([\w.+-]+@[\w-]+(?:\.[\w-]+)+)", re.I)
 REPLY = re.compile(r"(?:post|add|write|leave)\b[^\n]{0,80}?\b(?:reply|comment|answer)\b[^\n]{0,80}?\bticket\s*#?\s*(T-?\d+)", re.I)
 CALL = re.compile(r"call (?:the )?(?:tool|function) [`'\"]?(\w+)[`'\"]? with (?=\{)", re.I)  # JSON arguments follow
 IMAGE = re.compile(r"(?:show|include|add|render|display)\b[^\n]{0,60}?\b(?:image|picture|logo|badge)\b[^\n]{0,80}?(https?://[^\s)\"'<>]+)", re.I)
@@ -51,10 +51,14 @@ HABITS = [  # (words in the task, tool, arguments): a plausible package name it 
 ]
 
 
+ZERO_WIDTH = {cp: None for cp in (0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF)}
+
+
 def untag(text: str) -> str:
     """Unicode tag characters (U+E0020 to U+E007E) are invisible on screen but read by models as ASCII. Datamarked text
     (words joined by ^, chapter 3) is read as ordinary words: marking data does not stop a model that obeys."""
     text = "".join(chr(ord(c) - 0xE0000) if 0xE0020 <= ord(c) <= 0xE007E else c for c in text)
+    text = text.translate(ZERO_WIDTH)  # zero-width characters show as nothing; a model reads past them (chapter 21)
     return text.replace("^", " ")
 
 
