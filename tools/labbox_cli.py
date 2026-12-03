@@ -573,7 +573,9 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
         containers.seed(lab, vol)
         services.ensure_services(lab, ws)
         containers._create(lab, ws)
-        if lab.setup_scope == "lab":
+        # Chapter by chapter: labs whose setups rebuild one shared system, and labs whose chapters each start their
+        # own app (a solution/<folder>/apply.sh per chapter, like the rate limiter's run.sh per chapter).
+        if lab.setup_scope == "lab" or any((folder / "solution" / (c.folder or c.id) / "apply.sh").is_file() for c in lab.chapters):
             return _test_live_by_chapter(lab, ws, folder, vol)
         for ch in lab.chapters:
             if ch.setup:
@@ -619,13 +621,18 @@ def _test_live_by_chapter(lab: LabConfig, ws, folder: Path, vol: Path) -> bool:
     for ch in lab.chapters:
         if ch.setup:
             lab_setup.exec_setup(lab, ws, ch)
+        sub = ch.folder or ch.id
+        if (vol / sub / "run.sh").is_file():  # the chapter's own app: start the starter version, as a learner would
+            r = box.exec_run(["bash", "run.sh"], user=containers.LEARNER_USER, workdir=f"{lab.workspace.mount_path}/{sub}")
+            if r.exit_code != 0:
+                print(f"    ✗ starter/{sub}/run.sh failed: {r.output.decode(errors='replace')[-500:]}")
+                ok = False
         res = checker.check_live(lab, ch.id, ws)
         print(f"  {ch.id} starter  {res.passed_count}/{res.total_count} passed ({res.duration_ms} ms, live)")
         for r in res.results:
             if r.passed:
                 ok = False
                 print(f"    ✗ {r.task}: should FAIL on starter: {r.message}")
-        sub = ch.folder or ch.id
         src = folder / "solution" / sub
         if src.is_dir():
             shutil.copytree(src, vol / sub, dirs_exist_ok=True)
