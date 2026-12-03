@@ -169,3 +169,26 @@ nodes:
     title: Defences that hold (Agent security, Part 5)
     requires: [as-supply]
     chapters: [agent-security/design-patterns, agent-security/detectors, agent-security/measuring, agent-security/red-team-ci, agent-security/watch-and-respond]
+  - id: mcp-wire
+    title: A server that speaks MCP (Build your own MCP servers, Part 1)
+    chapters: [mcp-servers/on-the-wire, mcp-servers/json-rpc, mcp-servers/tool-choice, mcp-servers/structured-results, mcp-servers/tool-errors, mcp-servers/honest-writes]
+  - id: mcp-offer
+    title: Everything a server can offer (Build your own MCP servers, Part 2)
+    requires: [mcp-wire]
+    chapters: [mcp-servers/resources, mcp-servers/prompts, mcp-servers/binary-content, mcp-servers/pagination, mcp-servers/progress-and-logs, mcp-servers/elicitation]
+  - id: mcp-clients
+    title: Transports, clients and tests (Build your own MCP servers, Part 3)
+    requires: [mcp-offer]
+    chapters: [mcp-servers/deprecated, mcp-servers/stdio, mcp-servers/client, mcp-servers/testing]
+  - id: mcp-2026
+    title: The 2026-07-28 protocol (Build your own MCP servers, Part 4)
+    requires: [mcp-clients]
+    chapters: [mcp-servers/stateless, mcp-servers/handles, mcp-servers/round-trips, mcp-servers/live-lists, mcp-servers/long-jobs]
+  - id: mcp-security
+    title: Security (Build your own MCP servers, Part 5)
+    requires: [mcp-2026]
+    chapters: [mcp-servers/lock-the-door, mcp-servers/oauth, mcp-servers/scopes-and-tenants]
+  - id: mcp-production
+    title: Production (Build your own MCP servers, Part 6)
+    requires: [mcp-security]
+    chapters: [mcp-servers/tool-evals, mcp-servers/untrusted-text, mcp-servers/observability, mcp-servers/ship-it]

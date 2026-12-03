@@ -13,11 +13,10 @@ description: The Model Context Protocol (MCP) is how AI assistants reach real sy
   server with a real MCP client, offline.
 language: java
 track: ai
-# Hidden while it is being built (4 December); listed once all 28 chapters are done.
-listed: false
+listed: true
 tags: [java, spring-boot, ai, mcp]
 level: intermediate
-estimated_minutes: 45
+estimated_minutes: 1325
 cover_scene: An operations room at night, a wall of service health screens with one turning red, and an engineer's laptop showing an AI assistant connected to it.
 before_you_start:
   summary: Spring Boot and a little Spring AI. This course builds an MCP server and explains the protocol from the
