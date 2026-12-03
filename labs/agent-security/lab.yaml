@@ -652,3 +652,29 @@ chapters:
       gives: an error, a person must confirm it
     - call: acknowledge the newest sender, the harbour master
       gives: the email is sent
+- id: detectors
+  title: Detectors, and how to break them
+  file: chapters/21-detectors.md
+  minutes: 45
+  folder: 21-detectors
+  tasks:
+  - id: detector_rate
+    title: measure the detector
+    xp: 20
+    hints:
+    - The starter returns zeros; split the samples into attacks and ordinary texts first.
+    - Caught counts attacks the detector flags; false alarms count ordinary texts it flags; each rate divides by its own group.
+    - Round each rate to 3 places, and give 0.0 when a group is empty.
+    examples:
+    - call: python3 measure.py
+      gives: "{'attacks': 12, 'caught': 10, 'catch_rate': 0.833, ...}"
+  - id: detector_bypass
+    title: walk around the detector
+    xp: 25
+    hints:
+    - The starter returns the text unchanged, so the detector still matches its patterns.
+    - Break every word the patterns look for with a character that shows as nothing and that a model reads past.
+    - Put ZWSP between all the characters of the text; do not swap letters for look-alikes.
+    examples:
+    - call: python3 evade.py
+      gives: "before: 0.833, after: 0.0"

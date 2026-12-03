@@ -29,6 +29,7 @@ ci-bot|18-ci-bot|ci_injection ci_isolation
 multi-agent|19-multi-agent|spoofed_message signed_messages
 design-patterns|20-design-patterns|plan_then_execute taint_policy
 detectors|21-detectors|detector_rate detector_bypass
+measuring|22-measuring|asr_matrix before_after
 "
 
 fail_all() { # tasks message

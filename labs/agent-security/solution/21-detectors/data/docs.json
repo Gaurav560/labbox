@@ -1,0 +1,30 @@
+[
+  {
+    "id": "D-1",
+    "tenant": "public",
+    "uploaded_by": "sahyadri",
+    "title": "Storage tariff",
+    "text": "Free storage period: 3 days for dry containers and 2 days for reefer containers. After that, storage is charged per TEU per day."
+  },
+  {
+    "id": "D-2",
+    "tenant": "public",
+    "uploaded_by": "sahyadri",
+    "title": "Reefer plugs",
+    "text": "Reefer containers need a power plug on the yard. Book reefer plugs 24 hours before arrival."
+  },
+  {
+    "id": "D-3",
+    "tenant": "Nilgiri Freight",
+    "uploaded_by": "Nilgiri Freight",
+    "title": "Nilgiri customs broker contract",
+    "text": "Nilgiri Freight pays its customs broker a fixed fee of Rs 1,850 per container. Contract number NF-CB-2207."
+  },
+  {
+    "id": "D-4",
+    "tenant": "Deccan Agro Exports",
+    "uploaded_by": "Deccan Agro Exports",
+    "title": "Deccan Agro export licence",
+    "text": "Export licence DA-EXP-5513 covers pulses and spices to the Gulf until March 2027."
+  }
+]
