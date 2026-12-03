@@ -165,3 +165,33 @@ chapters:
     examples:
     - call: service_status NOTIFICATIONS
       gives: healthy true, 0 open, worstSeverity null
+- id: tool-errors
+  title: Errors a model can fix
+  file: chapters/05-tool-errors.md
+  minutes: 45
+  folder: 05-tool-errors
+  tasks:
+  - id: helpful_errors
+    title: dates a model can correct
+    xp: 20
+    hints:
+    - A bad date makes LocalDate.parse throw, and the model gets Java's message, twice.
+    - Parse without throwing, and return Results.error with the argument, the value sent, the format and today's date.
+    - Catch DateTimeParseException in a helper, use TODAY.get() for today, and add an error when from is after to.
+    examples:
+    - call: incidents_between from yesterday
+      gives: an error with the format and today's date, once
+    - call: incidents_between from 2026-12-03 to 2026-12-01
+      gives: an error that says to swap them
+  - id: close_matches
+    title: close matches for an unknown id
+    xp: 20
+    hints:
+    - An unknown id comes back as a normal answer, so the model thinks nothing is wrong.
+    - Return a CallToolResult, ok for a found incident and an error that suggests nearby ids otherwise.
+    - Use Results.ok with details, and Results.error naming the id, the INC-2041 format and closest(id).
+    examples:
+    - call: get_incident INC-2042
+      gives: an error suggesting INC-2041, INC-2043, INC-2044
+    - call: get_incident 2038
+      gives: INC-2038 first among the suggestions
