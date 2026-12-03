@@ -3,13 +3,21 @@
 track: system-design
 title: System design
 nodes:
+  - id: limits-one-server
+    title: Rate limits on one server
+    chapters: [rate-limiter/why-limits, rate-limiter/fixed-window, rate-limiter/sliding-window, rate-limiter/token-bucket]
   - id: shared-state
     title: Shared state across servers
-    chapters: [rate-limiter/01-shared-limit]
+    requires: [limits-one-server]
+    chapters: [rate-limiter/01-shared-limit, rate-limiter/atomic-limits]
   - id: layered-limits
     title: Layered limits and trade-offs
     requires: [shared-state]
     chapters: [rate-limiter/02-global-limit]
+  - id: limits-in-production
+    title: Limits in production
+    requires: [layered-limits]
+    chapters: [rate-limiter/quotas-and-headers, rate-limiter/one-time-codes, rate-limiter/redis-down]
   - id: url-shortener
     title: Scale a URL shortener
     requires: [shared-state]

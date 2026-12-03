@@ -86,11 +86,11 @@ tasks a chapter. Photos count real photos only (not the notes pages).
 | express-api | Express, a real API | frameworks | 21 | 42 | 17.8 | Hivelog, the hive records API of a beekeepers' cooperative (Express 5.3, Node 22, Postgres 19, image v2) | 18 | full (29 Nov, grown from the one-chapter lab; no notes pages yet, owner) |
 | postgres-indexing-incident | Postgres: the slow checkout | databases | 1 | 1 | 0.3 | | 0 | folded into Postgres on call, chapter 5 (ids kept); unlisted (29 Nov) |
 | postgres-transactions-and-locks | Postgres on call | databases | 20 | 40 | 17.9 | Gridpay, a power company's prepaid electricity platform (Postgres 19, PgBouncer, a replica and PITR in the workspace; image v2 built on postgres:19) | 5 | full (29 Nov, grown from the two-chapter lab; no notes pages yet, owner) |
-| rate-limiter | System design: a rate limiter | system-design | 2 | 2 | 0.7 | | 0 | short, to rewrite (not on the home grid) |
+| rate-limiter | System design: a rate limiter | system-design | 10 | 20 | 8.3 | Pinpoint, a PIN code lookup API for partners (Python, FastAPI, Redis 7.4, nginx, k6; image v2) | 8 | full (3 Dec, grown from the two-chapter lab; no notes pages, owner; not on the home grid) |
 
 **Left in the content, by lab:**
-- The seven short labs: each needs a syllabus (`COURSE_PRODUCTION.md` step 1), the owner's OK, then the full
-  rebuild.
+- The three short labs left (Python collections, Java collections, JavaScript inside out): the 29 November proposal
+  folds them into their from-zero courses; each needs the owner's OK, then the work.
 - Drink examples: none left (owner, 23 November: rewritten in every lab, the app, drills, templates and specs).
   One internal task id stays, `q_paid_coffee` in sql-from-zero (learner progress is stored under it; it shows only
   in a code comment). Renaming it needs a data migration: ask first. The owner's own spec files were not touched.

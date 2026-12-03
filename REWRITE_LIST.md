@@ -6,11 +6,11 @@ real code and data, still pictures with real numbers, new notes pages. The rules
 After each lab: stop, tell the owner, do the owner's small tasks, then the next lab. What was wrong and fixed in each
 chapter is in `CHANGELOG.md`.
 
-Status: **19 of 23 labs done** (369 of 377 chapters; FastAPI grew from 1 chapter to 21, Express from 1 to 21 and
+Status: **20 of 23 labs done** (379 of 385 chapters; the rate limiter grew from 2 chapters to 10 on 3 Dec; FastAPI grew from 1 chapter to 21, Express from 1 to 21 and
 Postgres on call from 2 to 20 on 29 Nov, the last two without notes pages: the owner asked for none yet; the slow
 checkout lab is folded into Postgres on call). Go, Redis, Linux, Rust, SQL and Git (29 Nov) were rewritten without new
-notes images, at the owner's request: their 106 notes pages are still the old ones. Left: four short labs (8
-chapters), which need a syllabus and the owner's decision first.
+notes images, at the owner's request: their 106 notes pages are still the old ones. Left: three short labs (6
+chapters), which need the owner's decision first (the 29 November proposal folds them into the from-zero courses).
 
 | # | Lab | Title | Chapters | Status | Done on |
 |---|---|---|---|---|---|
@@ -33,7 +33,7 @@ chapters), which need a syllabus and the owner's decision first.
 | 17 | java-collections | Java collections (short) | 2 | not started | |
 | 18 | javascript-inside-out | JavaScript inside out (short) | 2 | not started | |
 | 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | done (20 of 20) | 29 Nov |
-| 20 | rate-limiter | System design: a rate limiter (short) | 2 | not started | |
+| 20 | rate-limiter | System design: a rate limiter (grown from 2 chapters to 10: Pinpoint) | 10 | done (10 of 10) | 3 Dec |
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
 | 22 | express-api | Express, a real API (grown from 1 chapter to 21) | 21 | done (21 of 21) | 29 Nov |
 | 23 | postgres-indexing-incident | Postgres: the slow checkout (short) | 1 | folded into Postgres on call, chapter 5 (ids kept); card hidden (listed: false) | 29 Nov |
@@ -45,6 +45,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 3 Dec: Rate limiter grown from 2 chapters to 10 (owner: "finish one lab for now", picked the rate limiter; full standard, no AI images): Pinpoint, a PIN code lookup API; Part 1 one server (counting per key, fixed windows and the edge burst, sliding log and counter, token bucket and request cost), Part 2 Redis (INCR + EXPIRE across two servers, the race shown with 40 concurrent requests (34 and 32 of 40 through) and fixed with a Lua bucket, a global bucket and plans in one script), Part 3 production (a daily quota at midnight in India, X-RateLimit headers, backoff with jitter, sign-in codes limited per phone and per address via X-Forwarded-For, fail open and fail closed under CLIENT PAUSE); every output captured in the lab image; 20 tasks, each run against its starter, solution and usual slips; found: the k6 race script gave each sender its own key (top-level code runs per VU, moved into setup()), a missing float() makes 500s not refusals (lesson and check now say so), rounding Retry-After down and a bucket without its cap passed at first (checks sharpened)
 - 29 Nov: Postgres on call ch 20 written (capstone): a forgotten support transaction holding meter 4242's row with two recharges queued (row-lock chain captured) plus a dropped History index (35 ms mean over 200 calls); fix (terminate + CREATE INDEX CONCURRENTLY), prevention (idle timeout on the database, lock_timeout on recharge_api) and a four-section incident report, all checked; slips tried: index missing, report template left with TODOs
 - 29 Nov: Postgres on call ch 19 written: roles and \du, pg_hba_file_rules and SCRAM, privileges, pg_read_all_data for the auditor (explicit grants miss future tables: tried), RLS for circle offices (Satara 7,414, Kolhapur 7,599) with the plan's hidden filter; found: with RLS on, recharge_api and even the pg_read_all_data auditor see 0 consumers until they get policies, now the chapter's main slip
 - 29 Nov: Postgres on call ch 18 written: a streaming replica built in the workspace with pg_basebackup -R and a slot, read-only, lag sampled during a 500k-row update (10 MB behind, then 0), a long report cancelled after 33 s by a conflict with recovery and surviving with hot_standby_feedback (slot xmin 477580, primary's VACUUM keeps 50,000 dead); found: the replica warned of a collation mismatch on every connection (Ubuntu glibc 2.39 vs the server's 2.41), so the lab image is now built on postgres:19 (Debian, glibc 2.41, PgBouncer 1.26.1 from PGDG); chapter 17's lesson reworded accordingly; the catch-up check now waits for a committed write's flush LSN

@@ -7,6 +7,18 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **Rate limiter: done (3 December).** Grown from 2 chapters to 10 (owner: "finish one lab for now", picked "Rate
+  limiter, grown"; full standard, no AI images). Pinpoint, a PIN code lookup API; 20 tasks; image
+  `labbox/rate-limiter:v2` (k6 added). Syllabus below, under "Syllabus: the rate limiter course". How it works:
+  - Each chapter folder is its own app with `run.sh` (one server on 8001 in chapters 1 to 4, two behind `lb:8080`
+    from chapter 5). Checks are live (`tests/check.py`, one function per task, `LABBOX_CHAPTER` picks the chapter).
+  - Redis and nginx start at chapter 5 (`from_chapter: 01-shared-limit`).
+  - test-lab runs chapter by chapter (each `solution/<folder>/apply.sh` starts that chapter's solution); the CLI now
+    starts each starter's `run.sh` first.
+  - Not done: notes pages (owner); the photo of Mark Nottingham was not used (Commons rate limit), Roy Fielding's is.
+  - The live site still has v1 and the two old chapters until the next deploy; a release rebuilds the images of
+    changed labs by itself (`deploy/laptop/release.sh`), so it builds `labbox/rate-limiter:v2` (it pulls `grafana/k6`).
+
 - **Postgres on call: done (29 November, night).** Lab `postgres-transactions-and-locks`, 20 chapters, 40 tasks,
   Gridpay (a power company's prepaid electricity platform), Postgres 19. Chapter ids `01-slow-checkout`,
   `01-all-or-nothing`, `02-checkout-frozen` and their task ids are kept (chapters 5, 10, 12); the slow-checkout lab is
@@ -471,3 +483,30 @@ moves in, and its old card is retired (owner to confirm). Services: a primary, a
 | 18 | replication | A replica for the reports | streaming replication, lag measured, read-only queries, failover explained | replica_query, lag_check | High Availability |
 | 19 | security | Who may see what | roles, least privilege, row-level security per circle office, pg_hba | readonly_role, row_security | Roles, Row Security Policies |
 | 20 | capstone | Capstone: the 2 a.m. incident | a combined incident: diagnose, fix, prevent, write the report | capstone_fix, capstone_prevent | all |
+
+## Syllabus: the rate limiter course (3 December, approved by the owner's pick)
+
+Lab `rate-limiter`, grown from 2 chapters to 10. A system design course, so a light story: you join **Pinpoint**, a
+small company in Pune that sells a PIN code lookup API to delivery apps, banks and shops (data: ten real head post
+office PIN codes with their city and state). Python 3.12, FastAPI, Redis 7.4 (`redis.asyncio`), nginx as the load
+balancer, k6 for load tests (in the workspace too, so learners measure for themselves). Every chapter is checked live,
+from outside, against the learner's running app: Part 1 at `workspace:8001` (one server), Parts 2 and 3 through the
+load balancer `lb:8080` (two servers), plus Redis for keys and for pausing it (chapter 10). The Redis and nginx
+services start at chapter 5 (`from_chapter`). Image `labbox/rate-limiter:v2` (adds k6; v1 stays for the live site).
+No notes pages (owner). Before you start: FastAPI chapters 1 to 8 and 18, Redis in practice chapters 2, 3, 6 and 10.
+
+| # | id | Title | The idea | Tasks |
+|---|---|---|---|---|
+| Part 1: One server |||||
+| 1 | why-limits | Pinpoint, and why APIs need limits | a flood measured (a polite client's p95 with and without it), what a limit is (who, how many, per how long), 429; the history (Turner's leaky bucket 1986, RFC 6585 in 2012) | count_per_key, answer_429 |
+| 2 | fixed-window | Fixed windows, and the burst at the edge | window = floor(now / size), any window size, the edge burst captured, Retry-After to the window's end, forgetting old windows | window_any_size, retry_after_exact |
+| 3 | sliding-window | Sliding windows | the sliding log (exact, one timestamp per request), the sliding window counter (Cloudflare 2017: 0.003% wrong on 400 million requests), a second endpoint with its own limit | sliding_log, sliding_counter |
+| 4 | token-bucket | Token buckets | capacity and refill rate, lazy refill (no timer), bursts allowed, average kept; requests that cost more (a bulk lookup); leaky bucket and GCRA | token_bucket, request_cost |
+| Part 2: Many servers |||||
+| 5 | 01-shared-limit (kept) | Two servers, one limit | state per process, a shared store, INCR + EXPIRE (Redis's own rate limiter pattern), the network hop measured | per_key_limit (kept), keys_expire |
+| 6 | atomic-limits | Races, and one atomic step | read-then-write races captured across two servers, Lua scripts run atomically, a token bucket in Redis (Stripe 2017) | atomic_bucket, atomic_cost |
+| 7 | 02-global-limit (kept) | A limit for everyone | a global bucket beside the per-key one in one script, plans (free and pro) | global_limit (kept), plan_limits |
+| Part 3: In production |||||
+| 8 | quotas-and-headers | Quotas, and telling clients | a daily quota that resets at midnight in India time, X-RateLimit-* headers (GitHub's), Retry-After, clients that back off with jitter (Brooker 2015) | daily_quota, ratelimit_headers |
+| 9 | one-time-codes | Limits that save money | one-time codes by SMS, SMS pumping (the 2023 Twitter claim), limits per phone and per address, X-Forwarded-For from the load balancer | otp_per_phone, otp_per_ip |
+| 10 | redis-down | When Redis stops answering | a paused Redis, timeouts, fail open for lookups and fail closed for SMS, what to watch in production | fail_open, fail_closed |

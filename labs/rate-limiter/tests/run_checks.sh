@@ -1,3 +1,5 @@
 #!/usr/bin/env bash
-# Live check: k6 load tests through the learner's load balancer. Never runs learner code.
+# Live checks for the rate limiter course: requests and k6 load tests against the learner's running app
+# (workspace:8001 in Part 1, the load balancer lb:8080 after), plus the lab's Redis. Never runs learner code.
+# LABBOX_CHAPTER limits the run to one chapter.
 python /check/tests/check.py

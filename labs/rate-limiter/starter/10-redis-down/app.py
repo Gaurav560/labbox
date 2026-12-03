@@ -1,0 +1,114 @@
+"""Pinpoint: a PIN code lookup API for partners (delivery apps, banks, shops).
+Two copies run behind the load balancer: start them with bash run.sh, then call
+http://lb:8080/pin/411001 with an X-API-Key header."""
+import asyncio
+import json
+import math
+import os
+from pathlib import Path
+
+from fastapi import FastAPI, Header, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+import logging
+import secrets
+import time
+
+import redis.asyncio as redis
+
+import sms
+import limiter
+
+app = FastAPI(title="Pinpoint")
+log = logging.getLogger("pinpoint")
+HERE = Path(__file__).parent
+PINCODES = {p["pin"]: p for p in json.loads((HERE / "pincodes.json").read_text())}
+SERVER = os.environ.get("PORT")  # which copy answered: 8001 or 8002
+
+# Pinpoint's database answers 5 lookups at a time per server, in about 20 ms each.
+DATABASE = asyncio.Semaphore(5)
+
+
+async def look_up(pin: str) -> dict | None:
+    async with DATABASE:
+        await asyncio.sleep(0.02)
+        return PINCODES.get(pin)
+
+
+@app.get("/health")
+async def health():
+    return {"ok": True, "port": SERVER}
+
+
+def too_many(detail: str, wait: float, headers: dict | None = None) -> HTTPException:
+    """A 429 answer that says how long to wait, in whole seconds."""
+    headers = {**(headers or {}), "Retry-After": str(max(1, math.ceil(wait)))}
+    return HTTPException(status_code=429, detail=detail, headers=headers)
+
+
+class Bulk(BaseModel):
+    pins: list[str] = Field(min_length=1, max_length=10)
+
+
+async def guard(key: str, cost: int, response: Response) -> None:
+    """The limits for one request: tokens this second, then today's quota."""
+    # TODO (task fail_open): when Redis cannot answer, a lookup should still be served (fail
+    # open): catch redis.RedisError around the limits, log a warning, and let the request through.
+    plan = await limiter.plan_of(key)
+    daily = limiter.PLANS[plan]["daily"]
+    reset = limiter.next_midnight()
+    wait = await limiter.take(key, plan, cost)
+    if wait:
+        left = await limiter.quota_left(key, plan)
+        raise too_many("Too many requests a second.", wait, rate_headers(daily, left, reset))
+    left = await limiter.use_quota(key, plan, cost)
+    if left < 0:
+        raise too_many(f"Daily quota used: {daily} lookups a day on the {plan} plan.", reset - time.time(), rate_headers(daily, 0, reset))
+    response.headers.update(rate_headers(daily, left, reset))
+
+
+def rate_headers(daily: int, left: int, reset: int) -> dict:
+    return {"X-RateLimit-Limit": str(daily), "X-RateLimit-Remaining": str(left), "X-RateLimit-Reset": str(reset)}
+
+
+@app.get("/pin/{pin}")
+async def pin_lookup(pin: str, response: Response, x_api_key: str = Header()):
+    await guard(x_api_key, 1, response)
+    place = await look_up(pin)
+    if place is None:
+        raise HTTPException(status_code=404, detail=f"No PIN code {pin} in Pinpoint")
+    return {**place, "served_by": SERVER}
+
+
+@app.post("/pin/bulk")
+async def bulk_lookup(body: Bulk, response: Response, x_api_key: str = Header()):
+    """Up to 10 PIN codes in one request: {"pins": ["411001", "560001"]}"""
+    await guard(x_api_key, len(body.pins), response)
+    places = await asyncio.gather(*(look_up(p) for p in body.pins))
+    return {"results": [p for p in places if p], "served_by": SERVER}
+
+
+class CodeRequest(BaseModel):
+    phone: str = Field(pattern=r"^\+91[6-9][0-9]{9}$")  # an Indian mobile number: +91 and 10 digits
+
+
+CODES_PER_PHONE = 3   # sign-in codes one phone may get in 10 minutes
+CODES_PER_PLACE = 10  # sign-in codes one network address may ask for in 10 minutes
+
+
+def client_address(request: Request) -> str:
+    """The visitor's network address. The load balancer writes it into X-Forwarded-For."""
+    return request.headers.get("x-forwarded-for", request.client.host).split(",")[-1].strip()
+
+
+@app.post("/otp")
+async def send_code(body: CodeRequest, request: Request):
+    """Texts a 6-digit sign-in code for Pinpoint's partner dashboard. Every SMS costs money."""
+    # TODO (task fail_closed): if Redis cannot answer, the limits cannot be checked, and every
+    # unchecked SMS costs money. Fail closed: answer 503 and send nothing.
+    if not await limiter.allow_in_window(f"otp:phone:{body.phone}", CODES_PER_PHONE, 600):
+        raise too_many("Too many codes for this number. Wait a few minutes.", 600)
+    if not await limiter.allow_in_window(f"otp:ip:{client_address(request)}", CODES_PER_PLACE, 600):
+        raise too_many("Too many codes asked from your network. Wait a few minutes.", 600)
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    await sms.send(body.phone, f"Your Pinpoint sign-in code is {code}")
+    return {"sent": True}

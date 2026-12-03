@@ -1,0 +1,76 @@
+"""Pinpoint: a PIN code lookup API for partners (delivery apps, banks, shops).
+Two copies run behind the load balancer: start them with bash run.sh, then call
+http://lb:8080/pin/411001 with an X-API-Key header."""
+import asyncio
+import json
+import math
+import os
+from pathlib import Path
+
+from fastapi import FastAPI, Header, HTTPException, Response
+from pydantic import BaseModel, Field
+import time
+
+import limiter
+
+app = FastAPI(title="Pinpoint")
+HERE = Path(__file__).parent
+PINCODES = {p["pin"]: p for p in json.loads((HERE / "pincodes.json").read_text())}
+SERVER = os.environ.get("PORT")  # which copy answered: 8001 or 8002
+
+# Pinpoint's database answers 5 lookups at a time per server, in about 20 ms each.
+DATABASE = asyncio.Semaphore(5)
+
+
+async def look_up(pin: str) -> dict | None:
+    async with DATABASE:
+        await asyncio.sleep(0.02)
+        return PINCODES.get(pin)
+
+
+@app.get("/health")
+async def health():
+    return {"ok": True, "port": SERVER}
+
+
+def too_many(detail: str, wait: float, headers: dict | None = None) -> HTTPException:
+    """A 429 answer that says how long to wait, in whole seconds."""
+    headers = {**(headers or {}), "Retry-After": str(max(1, math.ceil(wait)))}
+    return HTTPException(status_code=429, detail=detail, headers=headers)
+
+
+class Bulk(BaseModel):
+    pins: list[str] = Field(min_length=1, max_length=10)
+
+
+async def guard(key: str, cost: int, response: Response) -> None:
+    """The limits for one request: tokens this second, then today's quota."""
+    plan = await limiter.plan_of(key)
+    daily = limiter.PLANS[plan]["daily"]
+    # TODO (task ratelimit_headers): tell the partner where they stand on every answer, 200
+    # and 429 alike: X-RateLimit-Limit (the daily quota), X-RateLimit-Remaining (left today)
+    # and X-RateLimit-Reset (when the quota renews, as a Unix time).
+    wait = await limiter.take(key, plan, cost)
+    if wait:
+        raise too_many("Too many requests a second.", wait)
+    left = await limiter.use_quota(key, plan, cost)
+    if left < 0:
+        reset = limiter.next_midnight()
+        raise too_many(f"Daily quota used: {daily} lookups a day on the {plan} plan.", reset - time.time())
+
+
+@app.get("/pin/{pin}")
+async def pin_lookup(pin: str, response: Response, x_api_key: str = Header()):
+    await guard(x_api_key, 1, response)
+    place = await look_up(pin)
+    if place is None:
+        raise HTTPException(status_code=404, detail=f"No PIN code {pin} in Pinpoint")
+    return {**place, "served_by": SERVER}
+
+
+@app.post("/pin/bulk")
+async def bulk_lookup(body: Bulk, response: Response, x_api_key: str = Header()):
+    """Up to 10 PIN codes in one request: {"pins": ["411001", "560001"]}"""
+    await guard(x_api_key, len(body.pins), response)
+    places = await asyncio.gather(*(look_up(p) for p in body.pins))
+    return {"results": [p for p in places if p], "served_by": SERVER}
