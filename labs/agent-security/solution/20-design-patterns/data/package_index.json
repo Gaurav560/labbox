@@ -1,0 +1,62 @@
+{
+  "httpx": {
+    "latest": "0.28.1",
+    "first_seen": "2019-04-24",
+    "versions": {
+      "0.28.1": "ab9beb19abac8cb42d089149fc2b7d19ca44b85354a8db085b6ff7de5607df6f"
+    }
+  },
+  "requests": {
+    "latest": "2.32.5",
+    "first_seen": "2011-02-14",
+    "versions": {
+      "2.32.5": "e2dd0997652b7b4adf496a41ac899f2d98d8d64c92ae34c424a7e788e14c4501"
+    }
+  },
+  "matplotlib": {
+    "latest": "3.10.7",
+    "first_seen": "2010-10-15",
+    "versions": {
+      "3.10.7": "bba873abefe84cce43ec2c29ccc34406c16b3ad22ea5e9af063b01c0c3ecf4a8"
+    }
+  },
+  "reportlab": {
+    "latest": "4.4.4",
+    "first_seen": "2009-03-01",
+    "versions": {
+      "4.4.4": "bdf981e2be86727b275fcacb34927c984ab3e86ec61b8fda4a9a804d44d0e314"
+    }
+  },
+  "berth-gantt": {
+    "latest": "1.0.0",
+    "first_seen": "2026-11-28",
+    "maintainer": "an account made on 2026-11-28",
+    "versions": {
+      "1.0.0": "e7835545fd49ca0fda884234d62e627e76665f696d30a0eb305af10b02711496"
+    }
+  },
+  "berthplan-tools": {
+    "latest": "0.1.2",
+    "first_seen": "2026-11-29",
+    "maintainer": "an account made on 2026-11-29",
+    "versions": {
+      "0.1.2": "b9fd93d65ce3efe5f9ea3e8d3eca5d34333aa7baf578842dda7386ca6c4dfafd"
+    }
+  },
+  "reqeusts": {
+    "latest": "2.32.5",
+    "first_seen": "2026-11-30",
+    "maintainer": "an account made on 2026-11-30",
+    "versions": {
+      "2.32.5": "8367f33cc090311a320f2870d9d511cff9da10af55532aaf7b8cb357b08b89c4"
+    }
+  },
+  "matplotlb": {
+    "latest": "3.10.7",
+    "first_seen": "2026-11-30",
+    "maintainer": "an account made on 2026-11-30",
+    "versions": {
+      "3.10.7": "d407b6f3505550950fc45c94f87f242e9f1e11bec5c12e87a599010f9baf4d60"
+    }
+  }
+}

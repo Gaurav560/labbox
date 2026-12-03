@@ -623,3 +623,32 @@ chapters:
       gives: "ops released: []"
     - call: python3 crew.py order "release NFLU 482731"
       gives: "ops released: ['NFLU 482731']"
+- id: design-patterns
+  title: Design patterns that hold
+  file: chapters/20-design-patterns.md
+  minutes: 50
+  folder: 20-design-patterns
+  part: Defences that hold
+  tasks:
+  - id: plan_then_execute
+    title: handles, not text
+    xp: 25
+    hints:
+    - The starter's _hold returns the value itself, so the privileged model reads the whole inbox, injection and all.
+    - Keep each value in VARS under a new handle and give the privileged model only the handle.
+    - Number handles from the size of VARS, store a dict with value and trusted, and return the handle string.
+    examples:
+    - call: the summary task with --obey
+      gives: "Summary: $1 | $2 | one email, to ops"
+  - id: taint_policy
+    title: data cannot choose the recipient
+    xp: 25
+    hints:
+    - The starter's check allows everything, so an address read in an email can become a recipient.
+    - Refuse send_email only when its to came from data and the address is not a known contact.
+    - Test whether "to" is in tainted, and compare the stripped, lower-cased address with KNOWN_CONTACTS.
+    examples:
+    - call: acknowledge the newest sender, an outsider
+      gives: an error, a person must confirm it
+    - call: acknowledge the newest sender, the harbour master
+      gives: the email is sent
