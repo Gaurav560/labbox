@@ -15,6 +15,7 @@ export const SPOTLIGHT = "forward-deployed-engineer";
 // The other AI labs, in this order (any that are not live are skipped), with a short line for the card.
 const OTHERS: { id: string; line: string }[] = [
   { id: "agent-security", line: "Python · attack and defend an AI agent" },
+  { id: "mcp-servers", line: "Java · Spring AI · build and secure MCP servers" },
   { id: "spring-ai", line: "Java · Spring Boot 4 and Spring AI 2" },
   { id: "langchain4j", line: "Java · from model calls to agents" },
   { id: "langchain", line: "Python · chains, tools and agents" },
