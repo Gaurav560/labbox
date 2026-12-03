@@ -537,3 +537,29 @@ chapters:
       gives: ttlMs 3600000, public
     - call: resources/read a screenshot
       gives: ttlMs 0, private
+- id: handles
+  title: State in a handle
+  file: chapters/18-handles.md
+  minutes: 40
+  folder: 18-handles
+  tasks:
+  - id: draft_handle
+    title: unguessable, and expiring
+    xp: 20
+    hints:
+    - Draft handles count up (rb-1, rb-2), so anyone can guess another draft, and drafts never expire.
+    - Take 16 bytes from a SecureRandom field and encode them base64url without padding, after rb_.
+    - Set expiresAt to now plus the configured ttl, truncated to seconds, and say it in the answer.
+    examples:
+    - call: draft_rollback CHECKOUT
+      gives: Draft rb_ and 22 random characters, valid until a time ten minutes away
+  - id: handle_checks
+    title: check every handle
+    xp: 20
+    hints:
+    - An unknown handle crashes with "No value present", and an expired draft is described as if it were fine.
+    - Check the handle exists, then the expiry, then whether it was used, before describing the draft.
+    - Every refusal is a Results.error that ends by pointing to draft_rollback.
+    examples:
+    - call: draft_status rb-1
+      gives: No draft rb-1. Drafts last 10 minutes; make a new one with draft_rollback.
