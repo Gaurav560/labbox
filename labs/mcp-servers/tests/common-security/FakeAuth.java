@@ -67,6 +67,21 @@ public final class FakeAuth {
         return sign(key, issuer(), audience, scopes, subject, seconds);
     }
 
+    /** A token for Opsdesk's resource with extra claims (like "team"). */
+    public String token(String audience, List<String> scopes, String subject, java.util.Map<String, Object> claims) {
+        try {
+            var now = System.currentTimeMillis();
+            var b = new JWTClaimsSet.Builder().issuer(issuer()).subject(subject).audience(audience).jwtID(UUID.randomUUID().toString())
+                    .issueTime(new Date(now - 60_000)).expirationTime(new Date(now + 300_000)).claim("scope", String.join(" ", scopes));
+            claims.forEach(b::claim);
+            var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), b.build());
+            jwt.sign(new RSASSASigner(key));
+            return jwt.serialize();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** A token signed with a key the sign-in service never published. */
     public String forged(String audience, List<String> scopes, String subject) {
         return sign(stranger, issuer(), audience, scopes, subject, 300);
