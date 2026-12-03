@@ -79,3 +79,33 @@ chapters:
       gives: INC-2041 and INC-2043, worst first
     - call: search_incidents service=notifications
       gives: a sentence saying there are no open incidents
+- id: json-rpc
+  title: The wire, by hand
+  file: chapters/02-json-rpc.md
+  minutes: 50
+  folder: 02-json-rpc
+  tasks:
+  - id: wire_script
+    title: an MCP client in curl
+    xp: 20
+    hints:
+    - The starter's new_session and show do nothing, so wire.sh never starts a session or prints an answer.
+    - new_session sends initialize, reads the session header from curl -D -, and confirms with the initialized notification; show reads the JSON with jq.
+    - Strip the carriage returns from the headers, print the session id at the end, and print error code and message when the answer has an error field.
+    examples:
+    - call: bash wire.sh search_incidents '{"service":"checkout"}'
+      gives: INC-2041 and INC-2043, exit 0
+    - call: bash wire.sh reboot_everything
+      gives: "error -32602: Unknown tool: invalid_tool_name, exit 1"
+  - id: session_reuse
+    title: keep the session, and renew it
+    xp: 20
+    hints:
+    - Every run starts a new session, and --end leaves the session alive on the server.
+    - Keep the id in .session, renew it when post's last line is 404, and send DELETE for --end.
+    - Read .session first, save every new id there, retry the request once after a 404, and remove .session after the DELETE.
+    examples:
+    - call: two runs in a row
+      gives: the same session id in .session
+    - call: a stale id in .session
+      gives: a new session, and the answer
