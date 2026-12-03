@@ -1,5 +1,18 @@
 # Changelog
 
+## 3 December: three short labs folded into the from-zero courses (3 of 4: JavaScript)
+
+- JavaScript from zero, new chapter 12, **Comparing arrays, and closures** (`closures`, folder `11b-closures`): why
+  two arrays with the same songs are not `===` (addresses, building on chapter 8), comparing track by track (lengths
+  first, then `every` with the index), functions that return functions, closures (Scheme 1975, Sussman and Steele;
+  Steele edited the first ECMAScript standard in 1997), where the variable lives (inside the arrow, in the maker, at
+  the top of the file: captured as a table), `n++` giving the old value; deep equality, the `var` loop trap and
+  closures in real code in Go deeper. Tasks `same_tracks` and `id_maker` on Mixtape. Slips tried and named (no length
+  test, sorting first, `toString` and a track called "Rain,Rain", a count inside the arrow, a shared count, `n++`, an
+  id instead of a function). Photo: Guy Steele (George Ruban, CC BY-SA 4.0); the chapter 8 picture `envelope-address`
+  again; diagram `closure-steps`. No notes page. The course is 19 chapters, 38 tasks. `Promise.all` was already chapter
+  16's `fetch_all`, so it was not repeated.
+
 ## 3 December: three short labs folded into the from-zero courses (2 of 4: Java)
 
 - Java from zero, new chapter 15, **Sorted maps and rankings** (`sorted-maps`, folder `14b-sorted-maps`): why a

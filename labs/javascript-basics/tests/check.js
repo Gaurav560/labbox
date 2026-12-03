@@ -45,6 +45,8 @@ const PASS = {
   common_items: "A Set answers \"is it in there?\" instantly, and removed the duplicates for free.",
   passing: "filter with an arrow function: the whole loop in one readable line.",
   sort_by_length: "A compare function with a tie-break, on a copy: sort changes the array it is called on.",
+  same_tracks: "Track by track, after checking the lengths: you compared what the arrays hold, not where they live. === alone only asks \"is it the same array?\"",
+  id_maker: "Each maker remembers its own count between calls, and no other code can touch it. That is a closure, and JavaScript uses them everywhere.",
   parse_age: "Clear errors for bad input: the right type of error, and a message that names the value.",
   safe_sum: "Robust: good values added, bad ones reported, nothing crashes.",
   bank_account: "The private #balance can only change through your two methods, so it can never go wrong.",
@@ -191,6 +193,62 @@ const CHAPTERS = {
       if (!same(w, words)) { fail("sort_by_length", "sortByLength changed the array it was given. sort works in place, so sort a copy: [...words].", show(words), show(w)); ok = false; }
     }
     if (ok) pass("sort_by_length");
+  }],
+  "closures": ["11b-closures/tracks.js", (m) => {
+    const A = ["Neon Lanes", "Slow Sunday"];
+    const same2 = (x, y) => x.length === y.length && x.every((t, i) => t === y[i]);
+    let ok = cases("same_tracks", m, "sameTracks", [
+      [[A, [...A]], true],
+      [[A, ["Slow Sunday", "Neon Lanes"]], false],
+      [[["Neon Lanes"], A], false],
+      [[A, ["Neon Lanes"]], false],
+      [[["Rain,Rain"], ["Rain", "Rain"]], false],
+      [[[], []], true],
+    ], ([x, y], got, want) => {
+      if (got === false && want === true) return "=== on two arrays asks whether they are the same array, not whether they hold the same tracks. Compare them track by track.";
+      if (got === true && x.join() === y.join()) return "Joined with commas they look alike, but one track called \"Rain,Rain\" is not two tracks. Compare the tracks themselves, not text made from them.";
+      if (got === true && x.length !== y.length) return "The lengths differ, so they cannot be the same playlist. every() only walks through the first array: check the lengths first.";
+      if (got === true && same2([...x].sort(), [...y].sort())) return "The same tracks in a different order are a different playlist. Compare position by position; do not sort.";
+      if (typeof got !== "boolean") return "Give back true or false.";
+      return "";
+    });
+    if (ok) {
+      const x = ["Neon Lanes"];
+      if (m.sameTracks(x, x) !== true) { fail("same_tracks", "sameTracks(x, x), the very same array twice, should be true."); ok = false; }
+    }
+    if (ok) pass("same_tracks");
+
+    if (typeof m.makeIdMaker !== "function") { fail("id_maker", "makeIdMaker is not exported. Keep it in module.exports at the bottom of the file."); return; }
+    let next;
+    try { next = m.makeIdMaker("track"); } catch (e) { fail("id_maker", `makeIdMaker("track") threw ${e.name}: ${e.message}`); return; }
+    if (typeof next !== "function") {
+      fail("id_maker", `makeIdMaker("track") gave back ${show(next)}, not a function. Give back a function (an arrow function works) that makes the next id each time it is called.`);
+      return;
+    }
+    try {
+      const got = [next(), next(), next()];
+      const want = ["track-1", "track-2", "track-3"];
+      if (!same(got, want)) {
+        let tip = "";
+        if (same(got, ["track-0", "track-1", "track-2"])) tip = " The first id is track-0: n++ gives back the old value, then adds 1. Add 1 first, then build the id.";
+        else if (same(got, ["track-1", "track-1", "track-1"])) tip = " The count starts again at every call: its variable is made inside the inner function. Make it in makeIdMaker, so the inner function keeps it between calls.";
+        else if (same(got, [1, 2, 3])) tip = " Those are numbers: build the text prefix-number, like track-1.";
+        else if (same(got, ["track", "track", "track"])) tip = " The count is missing: keep a number in makeIdMaker and add 1 on each call.";
+        fail("id_maker", `three calls gave ${show(got)}, but they should give ${show(want)}.${tip}`, show(want), show(got));
+        return;
+      }
+      const t = m.makeIdMaker("track"), mix = m.makeIdMaker("mix");
+      const two = [t(), t(), mix(), t()];
+      const want2 = ["track-1", "track-2", "mix-1", "track-3"];
+      if (!same(two, want2)) {
+        const tip = /^mix-[2-9]/.test(String(two[2])) ? " The two makers share one count, so the variable lives outside makeIdMaker. Declare it inside makeIdMaker: each call to makeIdMaker then gets a count of its own." : "";
+        fail("id_maker", `with two makers, t(), t(), mix(), t() gave ${show(two)}, but it should be ${show(want2)}.${tip}`, show(want2), show(two));
+        return;
+      }
+      pass("id_maker");
+    } catch (e) {
+      fail("id_maker", `calling the function from makeIdMaker threw ${e.name}: ${e.message}`);
+    }
   }],
   "modules-and-json": ["12-modules-and-json/playlist.js", (m) => {
     const songs = [{ title: "Monsoon Drive", seconds: 245 }, { title: "Neon Lanes", seconds: 198 }];
@@ -351,7 +409,7 @@ const CHAPTERS = {
     fs.writeFileSync(blank, "date,category,amount\n\n2026-03-02,food,10\n2026-03-02,food,x\n");
     const empty = "empty.csv";
     fs.writeFileSync(empty, "date,category,amount\n");
-    // An empty amount is bad too, though Number("") is 0 (chapter 13's trap; the real file's line 16). Added 28 November.
+    // An empty amount is bad too, though Number("") is 0 (chapter 14's trap; the real file's line 16). Added 28 November.
     const gap = "gap.csv";
     fs.writeFileSync(gap, "date,category,amount\n2026-03-02,food,10\n2026-03-03,food,\n");
     if (cases("monthly_report", m, "monthlyReport", [
@@ -360,7 +418,7 @@ const CHAPTERS = {
       [[empty], { total: 0, count: 0, average: 0, perCategory: {}, badLines: [] }],
       [[gap], { total: 10, count: 1, average: 10, perCategory: { food: 10 }, badLines: [3] }],
     ], (a, got) => a[0] === blank && got && same(got.badLines, [3]) ? "Line numbers count the blank line too: use the line's place in the file (index + 1)." : a[0] === empty ? "No rows: the average is 0, not NaN." :
-      a[0] === gap ? "A row with an empty amount is a bad line too, even though Number(\"\") gives 0 (chapter 13)." : "")) pass("monthly_report");
+      a[0] === gap ? "A row with an empty amount is a bad line too, even though Number(\"\") gives 0 (chapter 14)." : "")) pass("monthly_report");
   }],
 };
 
@@ -369,7 +427,7 @@ const TASKS = {
   "01-first-program": ["greet", "total_minutes"], "02-values-and-types": ["percent", "format_rupees"],
   "03-decisions": ["grade", "leap_year"], "04-loops": ["sum_to", "count_vowels"], "05-strings": ["count_words", "clean_name"],
   "06-arrays": ["top_n", "unique"], "07-objects": ["cart_total", "with_discount"], "08-objects-and-sets": ["word_counts", "common_items"],
-  "09-array-methods": ["passing", "sort_by_length"], "10-errors": ["parse_age", "safe_sum"], "11-classes": ["bank_account", "total_area"],
+  "09-array-methods": ["passing", "sort_by_length"], "closures": ["same_tracks", "id_maker"], "10-errors": ["parse_age", "safe_sum"], "11-classes": ["bank_account", "total_area"],
   "12-async": ["fetch_all", "retry"], "files-and-cli": ["read_playlist", "playlist_cli"], "testing": ["fix_skip", "test_duration"], "13-capstone": ["read_totals", "monthly_report"],
 };
 

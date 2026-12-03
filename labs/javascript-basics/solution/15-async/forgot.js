@@ -1,4 +1,4 @@
-// Chapter 15: forgetting await.
+// Chapter 16: forgetting await.
 const download = (title) => new Promise((resolve) => setTimeout(() => resolve(title), 100));
 
 async function main() {

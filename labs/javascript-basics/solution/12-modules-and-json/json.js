@@ -1,4 +1,4 @@
-// Chapter 12: an object becomes text, and text becomes an object again.
+// Chapter 13: an object becomes text, and text becomes an object again.
 const playlist = { name: "Rainy day", songs: [{ title: "Monsoon Drive", seconds: 245 }], shuffle: false };
 
 const text = JSON.stringify(playlist);

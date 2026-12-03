@@ -1,4 +1,4 @@
-// Chapter 15: promises and async/await.
+// Chapter 16: promises and async/await.
 
 async function fetchAll(items, fetchPrice) {
   return Promise.all(items.map((item) => fetchPrice(item)));

@@ -1,4 +1,4 @@
-// Chapter 16: read a whole text file, line by line.
+// Chapter 17: read a whole text file, line by line.
 const fs = require("node:fs");
 
 const text = fs.readFileSync("playlist.csv", "utf8");

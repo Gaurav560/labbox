@@ -5823,7 +5823,27 @@ function MergeSteps() {
   );
 }
 
+function ClosureSteps() {
+  return (
+    <SketchSteps
+      title="makeCounter, and the count it leaves behind"
+      intro="Press Play to follow const plays = makeCounter() and two calls to plays()."
+      label="Closure"
+      steps={[
+        { label: "Call makeCounter", says: "makeCounter() starts. let count = 0 makes a variable that belongs to this one call." },
+        { label: "Make the arrow", says: "The arrow function is created inside that call, so it can see count. Nothing in it runs yet." },
+        { label: "Return it", says: "makeCounter gives back the arrow function and ends. Normally its variables would now be gone." },
+        { label: "Kept alive", says: "But the arrow function still refers to count, so JavaScript keeps count alive. The pair of a function and the variables it can see is a closure." },
+        { label: "plays()", says: "The first call runs count = count + 1 on that kept count: 0 becomes 1, and it returns 1." },
+        { label: "plays() again", says: "The second call finds the same count, now 1, and makes it 2. The count lives between calls." },
+        { label: "A second counter", says: "const skips = makeCounter() is a new call of makeCounter, so it gets a new count of its own, starting at 0." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
+  "closure-steps": ClosureSteps,
   "merge-steps": MergeSteps,
   "defaultdict-steps": DefaultdictSteps,
   "rl-two-servers": RlTwoServers,

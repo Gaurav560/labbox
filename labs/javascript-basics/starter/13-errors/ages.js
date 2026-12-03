@@ -1,4 +1,4 @@
-// Chapter 13: errors.
+// Chapter 14: errors.
 
 function parseAge(text) {
   // TODO (task parse_age): a whole number from 0 to 150, spaces at the ends allowed;

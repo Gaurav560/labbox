@@ -1,4 +1,4 @@
-// Chapter 13: one broken saved playlist does not stop the others.
+// Chapter 14: one broken saved playlist does not stop the others.
 const saved = ['{"name":"Rainy day"}', "{name: oops}", '{"name":"Road trip"}'];
 
 for (const text of saved) {

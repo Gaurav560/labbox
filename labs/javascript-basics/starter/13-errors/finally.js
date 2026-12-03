@@ -1,4 +1,4 @@
-// Chapter 13: finally runs whatever happens.
+// Chapter 14: finally runs whatever happens.
 function play(title) {
   console.log("speaker on for", title);
   try {

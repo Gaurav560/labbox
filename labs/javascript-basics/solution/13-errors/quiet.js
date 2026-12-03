@@ -1,4 +1,4 @@
-// Chapter 13: JavaScript's quiet failures. Nothing here throws.
+// Chapter 14: JavaScript's quiet failures. Nothing here throws.
 const song = { title: "Neon Lanes" };
 console.log(song.seconds * 2);
 console.log(Number("twelve"));

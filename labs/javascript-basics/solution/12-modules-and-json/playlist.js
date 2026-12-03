@@ -1,4 +1,4 @@
-// Chapter 12: Mixtape saves a playlist as JSON text, and loads it back.
+// Chapter 13: Mixtape saves a playlist as JSON text, and loads it back.
 
 function savePlaylist(name, songs) {
   return JSON.stringify({ name, count: songs.length, songs });

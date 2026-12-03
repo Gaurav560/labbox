@@ -42,9 +42,9 @@ cd /workspace/16-files-and-cli && node readme-demo.js
 [ 'title,seconds', 'Monsoon Drive,245', 'Neon Lanes,198' ]
 ```
 
-- `node:fs` is Node's built-in **file system** module (chapter 12 told you about the `node:` modules).
+- `node:fs` is Node's built-in **file system** module (chapter 13 told you about the `node:` modules).
 - `readFileSync(path, "utf8")` reads the whole file as text. "Sync" means it waits for the file before going on;
-  `fs.promises.readFile` is the `await` version from chapter 15.
+  `fs.promises.readFile` is the `await` version from chapter 16.
 - `split("\n")` cuts it into lines (`\n` is the invisible "new line" character at the end of each line). A bare file
   name means "in the folder I am running in".
 
@@ -187,7 +187,7 @@ exit 0
 ```
 
 `readPlaylist` throws an error whose `error.code` is `"ENOENT"` when the file is missing: catch that one, and let any
-other error go on (`throw error;`), as chapter 13 advised. Then try the other two cases:
+other error go on (`throw error;`), as chapter 14 advised. Then try the other two cases:
 
 ```bash run
 cd /workspace/16-files-and-cli && node cli.js missing.csv; echo "exit $?"; node cli.js; echo "exit $?"
@@ -246,7 +246,7 @@ ENOENT is the operating system's code for "no such file or directory".
 
 :::step{type=deep-dive title="Go deeper: big files, writing files and npx"}
 **Big files.** `readFileSync` loads the whole file into memory. For huge files, `fs.createReadStream` with `readline`
-reads one line at a time, and `for await` (chapter 15) walks through them.
+reads one line at a time, and `for await` (chapter 16) walks through them.
 
 **Writing.** `fs.writeFileSync("summary.txt", text)` writes a file in one line; `fs.appendFileSync` adds to the end.
 
@@ -266,5 +266,5 @@ You can now:
 One page of notes for this chapter.
 :::
 
-Next, chapter 17: tests with `node:test`, so Mixtape can prove it works every time anything changes.
+Next, chapter 18: tests with `node:test`, so Mixtape can prove it works every time anything changes.
 :::

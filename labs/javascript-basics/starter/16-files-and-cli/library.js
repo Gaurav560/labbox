@@ -1,4 +1,4 @@
-// Chapter 16: Mixtape reads a playlist from a CSV file.
+// Chapter 17: Mixtape reads a playlist from a CSV file.
 const fs = require("node:fs");
 
 // TODO (task read_playlist): [{ title, seconds }] from a CSV with the header title,seconds; skip blank lines,

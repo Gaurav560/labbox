@@ -1,4 +1,4 @@
-// Chapter 16: a real command-line tool. Run it with: node cli.js playlist.csv
+// Chapter 17: a real command-line tool. Run it with: node cli.js playlist.csv
 const { readPlaylist } = require("./library.js");
 
 const path = process.argv[2];

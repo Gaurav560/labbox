@@ -260,5 +260,5 @@ You can now:
 One page of notes for this chapter.
 :::
 
-Next, chapter 12: modules and JSON, so Mixtape can split into files and save its playlists.
+Next, chapter 12: comparing arrays and closures, so Mixtape can tell two playlists apart and give every track an id.
 :::

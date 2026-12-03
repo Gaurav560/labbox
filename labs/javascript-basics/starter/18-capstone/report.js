@@ -1,4 +1,4 @@
-// Chapter 18: the capstone, a monthly report.
+// Chapter 19: the capstone, a monthly report.
 const fs = require("node:fs");
 
 function readTotals(path) {

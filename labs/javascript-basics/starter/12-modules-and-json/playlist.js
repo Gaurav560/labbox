@@ -1,4 +1,4 @@
-// Chapter 12: Mixtape saves a playlist as JSON text, and loads it back.
+// Chapter 13: Mixtape saves a playlist as JSON text, and loads it back.
 
 // TODO (task save_playlist): JSON text of { name, count, songs }, where count is how many songs there are.
 function savePlaylist(name, songs) {

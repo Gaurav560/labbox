@@ -1,4 +1,4 @@
-// Chapter 14: a method handed to someone else forgets its object.
+// Chapter 15: a method handed to someone else forgets its object.
 class Player {
   constructor(name) {
     this.name = name;

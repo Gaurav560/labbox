@@ -1,4 +1,4 @@
-// Chapter 16: the words typed after the file name arrive in process.argv.
+// Chapter 17: the words typed after the file name arrive in process.argv.
 console.log(process.argv.length, "items");
 console.log(process.argv.slice(2));
 if (process.argv.length < 3) {

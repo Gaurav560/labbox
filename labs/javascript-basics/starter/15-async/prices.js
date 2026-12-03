@@ -1,4 +1,4 @@
-// Chapter 15: promises and async/await.
+// Chapter 16: promises and async/await.
 
 async function fetchAll(items, fetchPrice) {
   // TODO (task fetch_all): this works, but waits for one price before asking for the next.

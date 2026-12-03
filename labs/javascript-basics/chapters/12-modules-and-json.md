@@ -66,7 +66,7 @@ Browsers and new projects use `import` and `export`; Node supports both (`.mjs` 
 `package.json`). This course uses `require`, which works in every `.js` file without any setup.
 
 Node also comes with built-in modules, named with `node:` in front: `require("node:fs")` reads and writes files
-(chapter 16), and `require("node:test")` runs tests (chapter 17).
+(chapter 17), and `require("node:test")` runs tests (chapter 18).
 :::
 
 :::step{type=try title="An object becomes text, and back" file="12-modules-and-json/json.js" line="2-11"}
@@ -120,7 +120,7 @@ SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 
 
 That was `JSON.parse("{name: 1}")`: at position 1, JSON expected a quoted property name. A trailing comma,
 `JSON.parse('{"a": 1,}')`, gives `SyntaxError: Expected double-quoted property name in JSON at position 8 (line 1
-column 9)` (we tried both on Node 22). Chapter 13 shows how to catch that error instead of crashing.
+column 9)` (we tried both on Node 22). Chapter 14 shows how to catch that error instead of crashing.
 :::
 
 :::step{type=example title="Worked example: saving a song"}

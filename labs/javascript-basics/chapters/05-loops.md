@@ -220,7 +220,7 @@ Inside the loop, it would be reset to 0 on every lap, and only the last item wou
 **while.** Repeats while a condition is true, for when you do not know the count in advance:
 `while (queue.length > 0) { play(queue.shift()); }`.
 
-**break and continue.** `break` leaves the loop at once; `continue` skips to the next lap. Chapter 16 uses
+**break and continue.** `break` leaves the loop at once; `continue` skips to the next lap. Chapter 17 uses
 `continue` to skip bad lines in a file.
 
 **The loop that never ends.** Forget the `i++`, and `i` stays 0 forever: the program hangs. In the terminal, press

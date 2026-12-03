@@ -1,4 +1,4 @@
-// Chapter 14: a podcast is a kind of track, with one thing different.
+// Chapter 15: a podcast is a kind of track, with one thing different.
 class Track {
   constructor(title, seconds) {
     this.title = title;

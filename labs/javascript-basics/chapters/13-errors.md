@@ -1,5 +1,5 @@
 :::step{type=story title="What happens when a saved playlist is broken?"}
-Mixtape saves playlists as JSON (chapter 12). One day, one of the files gets damaged: half a line missing. Mixtape
+Mixtape saves playlists as JSON (chapter 13). One day, one of the files gets damaged: half a line missing. Mixtape
 calls `JSON.parse` on it, the program stops, and every other playlist, all perfectly fine, never loads.
 
 One broken file should not take everything down with it. A good program notices the problem, says what went wrong,
@@ -58,7 +58,7 @@ all done
 ```
 
 The broken one was skipped; the other two loaded, and `all done` still printed. The second saved text,
-`{name: oops}`, is the same mistake as chapter 12's: a key without double quotes.
+`{name: oops}`, is the same mistake as chapter 13's: a key without double quotes.
 :::
 
 :::step{type=concept title="try and catch"}
@@ -280,5 +280,5 @@ You can now:
 One page of notes for this chapter.
 :::
 
-Next, chapter 14: classes, so Mixtape can make many songs from one blueprint.
+Next, chapter 15: classes, so Mixtape can make many songs from one blueprint.
 :::

@@ -132,7 +132,7 @@ Now the question from the start. Open `truthy.js`: it puts six values into an `i
 both get their own chapter later: `[0, "", ...]` is a **list** of values in square brackets (chapter 8), and
 `for (const value of values)` runs the block once for each value in the list, calling it `value` each time (chapter 5).
 `JSON.stringify(value)` shows a value with its quotes, so you can see the difference between `""` and `"0"`
-(chapter 12):
+(chapter 13):
 
 ```js
 const values = [0, "", "0", [], null, "hello"];
