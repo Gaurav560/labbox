@@ -726,3 +726,30 @@ chapters:
     examples:
     - call: growth acknowledges INC-2041
       gives: INC-2041 belongs to the payments team
+- id: tool-evals
+  part: Production
+  title: Measuring tool choice
+  file: chapters/25-tool-evals.md
+  minutes: 55
+  folder: 25-tool-evals
+  tasks:
+  - id: golden_set
+    title: a golden set
+    xp: 20
+    hints:
+    - The golden set has three easy cases, so the evaluation cannot tell good descriptions from bad ones.
+    - Write questions in engineers' words, never naming the tool, including vague and overlapping ones.
+    - List every tool that would be right, and expect only arguments the model could know.
+    examples:
+    - call: the evaluation on gpt-4o-mini, old descriptions
+      gives: 8 of 12 right (66%)
+  - id: better_tools
+    title: better descriptions
+    xp: 20
+    hints:
+    - The model sent November to incidents_between, the coupon problem to storefront, and guessed runbook names.
+    - Say in each description what the model was missing, where the model reads it.
+    - Dates covered and the other tool for older ones; what each service covers; every runbook file and its topic.
+    examples:
+    - call: the evaluation, new descriptions
+      gives: 12 of 12 right, 98 more prompt tokens per request

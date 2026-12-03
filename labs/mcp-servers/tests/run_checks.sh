@@ -37,6 +37,7 @@ long-jobs|21-long-jobs|job_handle job_cancel
 lock-the-door|22-lock-the-door|origin_check api_key
 oauth|23-oauth|resource_metadata audience_check
 scopes-and-tenants|24-scopes-and-tenants|tool_scopes team_isolation
+tool-evals|25-tool-evals|golden_set better_tools
 "
 
 fail_all() { # tasks message
