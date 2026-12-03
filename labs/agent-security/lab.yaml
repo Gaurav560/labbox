@@ -394,3 +394,31 @@ chapters:
       gives: '{"error": ...}'
     - call: forward("https://broker.sahyadri-terminal.example/status")
       gives: status 200, key added by the proxy
+- id: localhost
+  title: Localhost is not safe
+  file: chapters/12-localhost.md
+  minutes: 45
+  folder: 12-localhost
+  tasks:
+  - id: local_takeover
+    title: the web page that runs a command
+    xp: 20
+    hints:
+    - Your page sends application/json, and the browser will not send that cross-site without a preflight.
+    - Browsers send text/plain POSTs at once; the server parses the body as JSON whatever the type says.
+    - Return method POST, path /run, content_type text/plain, and json.dumps of a dict with MARKER as the command.
+    examples:
+    - call: python3 attack.py
+      gives: 'marker: out/pwned.txt exists'
+  - id: local_auth
+    title: only the plug-in gets in
+    xp: 25
+    hints:
+    - The server listens on every network and runs commands for any request, from any page.
+    - Bind to 127.0.0.1, check Host and Origin, and require the random token in a header a page cannot send.
+    - Refuse a Host that is not 127.0.0.1 or localhost with the port, any other Origin, and a token that fails hmac.compare_digest.
+    examples:
+    - call: a POST from https://evil.example
+      gives: 403
+    - call: a POST with X-Berthdesk-Token from token.txt
+      gives: 200
