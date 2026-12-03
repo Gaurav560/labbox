@@ -369,3 +369,33 @@ chapters:
     examples:
     - call: export_logs CHECKOUT 24 hours
       gives: one log line, lines=1719 warnings=135 cardNumbersMasked=279
+- id: elicitation
+  title: Asking the person
+  file: chapters/12-elicitation.md
+  minutes: 50
+  folder: 12-elicitation
+  tasks:
+  - id: confirm_rollback
+    title: confirm before production
+    xp: 20
+    hints:
+    - rollback_deploy changes production without asking the engineer anything.
+    - Take an McpSyncRequestContext, check elicitEnabled, then ask with a message that names the service and both versions.
+    - Switch on the answer's action; only an accept with the confirm box ticked may roll back, every other path says what still runs.
+    examples:
+    - call: rollback_deploy STOREFRONT, engineer accepts
+      gives: storefront rolled back from v302 to v301
+    - call: rollback_deploy SEARCH, engineer declines
+      gives: Not rolled back, search still runs v151
+  - id: url_approval
+    title: the change freeze
+    xp: 20
+    hints:
+    - During the freeze, checkout and payments-api are rolled back without the change manager's approval.
+    - When frozen and nothing is approved yet, open a request with approvals.request, passing the MCP session id.
+    - Send its page as an ElicitUrlRequest only if the client declared URL mode; otherwise put the address in an error.
+    examples:
+    - call: rollback_deploy CHECKOUT during the freeze
+      gives: a URL elicitation for /approvals/CHG-5012, nothing changed yet
+    - call: rollback_deploy CHECKOUT after approval
+      gives: checkout rolled back from v413 to v412, Change approval CHG-5012
