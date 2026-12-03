@@ -42,7 +42,7 @@ resources: m
 workspace:
   mount_path: /workspace
   shell: /bin/bash
-  env: { MAVEN_OPTS: "-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k", OPSDESK_STATE_SECRET: "lab-only-request-state-key-9f3a71c4e2b84d06" }
+  env: { MAVEN_OPTS: "-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k", OPSDESK_STATE_SECRET: "lab-only-request-state-key-9f3a71c4e2b84d06", OPSDESK_API_KEY: "lab-only-opsdesk-api-key-3c81f0a9d27e4b65" }
   network: lab
 llm:
   enabled: true
@@ -645,3 +645,32 @@ chapters:
     examples:
     - call: cancel_job during a 24-hour export
       gives: cancelled, stopped after hour 4 of 24
+- id: lock-the-door
+  part: Security
+  title: Locking the door
+  file: chapters/22-lock-the-door.md
+  minutes: 45
+  folder: 22-lock-the-door
+  tasks:
+  - id: origin_check
+    title: the right pages and names
+    xp: 20
+    hints:
+    - The operations dashboard's origin is refused, and requests addressed to any host name are accepted.
+    - A ServerHttpHeaderValidator bean replaces Spring AI's default check.
+    - Build it with DefaultServerTransportSecurityValidator, passing the configured origins and hosts (hosts include the port).
+    examples:
+    - call: server/discover with Origin https://ops.kaveri.cloud
+      gives: "200"
+    - call: server/discover with Host evil.example:8080
+      gives: 421 Invalid Host header
+  - id: api_key
+    title: the key
+    xp: 20
+    hints:
+    - Anyone who reaches the port can use /mcp and the change-stop switch.
+    - Read the key from the environment, and in the filter take the part after "Bearer " from the Authorization header.
+    - Compare with MessageDigest.isEqual; on a mismatch set 401 and WWW-Authenticate and return before the chain.
+    examples:
+    - call: server/discover with no key
+      gives: 401 with WWW-Authenticate Bearer realm="opsdesk"
