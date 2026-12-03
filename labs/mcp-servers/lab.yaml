@@ -109,3 +109,33 @@ chapters:
       gives: the same session id in .session
     - call: a stale id in .session
       gives: a new session, and the answer
+- id: tool-choice
+  title: Tools a model can choose
+  file: chapters/03-tool-choice.md
+  minutes: 45
+  folder: 03-tool-choice
+  tasks:
+  - id: tool_params
+    title: parameters a model fills in correctly
+    xp: 20
+    hints:
+    - The service is a plain string, so a model has to guess its values, and there is no way to filter by severity.
+    - Use the Service enum for the service, describe it with @McpToolParam, and add an optional Severity parameter.
+    - Look incidents up with service.id(), mark minSeverity required false, and keep incidents whose severity is atLeast the one asked for.
+    examples:
+    - call: search_incidents CHECKOUT, minSeverity SEV2
+      gives: INC-2041 only
+    - call: search_incidents payments
+      gives: a validation error listing the five services
+  - id: tool_names
+    title: fix the vague tool
+    xp: 20
+    hints:
+    - getData takes an x and "gets data", which tells a model nothing.
+    - Rename the tool and its parameter, add titles, and say what the tool returns and when to use it.
+    - Call it get_incident with a parameter id, show the id format in the description, and name the missing id in the not-found sentence.
+    examples:
+    - call: get_incident INC-2030
+      gives: the resolved SMS incident, with its team
+    - call: get_incident INC-9999
+      gives: No incident INC-9999.
