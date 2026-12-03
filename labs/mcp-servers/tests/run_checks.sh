@@ -25,6 +25,7 @@ deprecated|13-deprecated|summarise_logs no_roots
 stdio|14-stdio|clean_stdout host_config
 client|15-client|client_filter assistant_answer
 testing|16-testing|own_tests bug_caught
+stateless|17-stateless|modern_on discovery_cache
 "
 
 fail_all() { # tasks message
