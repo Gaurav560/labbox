@@ -15,6 +15,7 @@ tool-choice|03-tool-choice|tool_params tool_names
 structured-results|04-structured-results|output_schema optional_fields
 tool-errors|05-tool-errors|helpful_errors close_matches
 honest-writes|06-honest-writes|idempotent_ack destructive_rollback
+resources|07-resources|runbooks resource_links
 "
 
 fail_all() { # tasks message
