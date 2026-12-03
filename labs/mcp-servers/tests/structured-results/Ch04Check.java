@@ -1,0 +1,119 @@
+package com.opsdesk.check;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+
+import io.modelcontextprotocol.client.McpClient;
+import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
+import io.modelcontextprotocol.spec.McpSchema;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+
+/** Chapter 4: structured results, read as a program reads them. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class Ch04Check {
+
+    @LocalServerPort
+    int port;
+
+    McpSyncClient client() {
+        var transport = HttpClientStreamableHttpTransport.builder("http://127.0.0.1:" + port).endpoint("/mcp").build();
+        McpSyncClient c = McpClient.sync(transport).requestTimeout(Duration.ofSeconds(10)).build();
+        c.initialize();
+        return c;
+    }
+
+    static String text(McpSchema.CallToolResult r) {
+        StringBuilder b = new StringBuilder();
+        for (var c : r.content()) if (c instanceof McpSchema.TextContent t) b.append(t.text()).append('\n');
+        return b.toString().strip();
+    }
+
+    McpSchema.CallToolResult status(McpSyncClient c, String service) {
+        return c.callTool(new McpSchema.CallToolRequest("service_status", Map.of("service", service)));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void outputSchema() {
+        R.task("output_schema", () -> {
+            try (McpSyncClient c = client()) {
+                var tool = c.listTools().tools().stream().filter(t -> t.name().equals("service_status")).findFirst().orElse(null);
+                if (tool == null) {
+                    R.fail("output_schema", "no tool named service_status yet.");
+                    return;
+                }
+                if (tool.outputSchema() == null) {
+                    R.fail("output_schema", "service_status advertises no output schema. Set generateOutputSchema = true on its @McpTool.");
+                    return;
+                }
+                var props = (Map<String, Object>) ((Map<String, Object>) tool.outputSchema()).get("properties");
+                for (String f : List.of("service", "healthy", "openIncidents", "worstSeverity", "incidents")) {
+                    if (props == null || !props.containsKey(f)) {
+                        R.fail("output_schema", "the output schema should describe every field of ServiceStatus; " + f + " is missing. Return a ServiceStatus.",
+                                "service, healthy, openIncidents, worstSeverity, incidents", props == null ? "(no properties)" : props.keySet().toString());
+                        return;
+                    }
+                }
+                var r = status(c, "CHECKOUT");
+                if (Boolean.TRUE.equals(r.isError()) || !(r.structuredContent() instanceof Map<?, ?> s)) {
+                    R.fail("output_schema", "service_status CHECKOUT should return structured content.", "a ServiceStatus", text(r));
+                    return;
+                }
+                var sc = (Map<String, Object>) s;
+                var ids = ((List<Map<String, Object>>) sc.getOrDefault("incidents", List.of())).stream().map(m -> m.get("id")).toList();
+                if (!Boolean.FALSE.equals(sc.get("healthy")) || !Integer.valueOf(2).equals(sc.get("openIncidents"))
+                        || !"SEV2".equals(sc.get("worstSeverity")) || !ids.equals(List.of("INC-2041", "INC-2043"))) {
+                    R.fail("output_schema", "for checkout: not healthy, 2 open, worst SEV2, and the incidents INC-2041 and INC-2043 in that order.",
+                            "healthy=false, openIncidents=2, worstSeverity=SEV2, incidents=[INC-2041, INC-2043]", sc.toString());
+                    return;
+                }
+                if (!text(r).startsWith("{")) {
+                    R.fail("output_schema", "the result should also carry the same data as JSON text, for clients that do not read structuredContent.");
+                    return;
+                }
+                R.pass("output_schema", "service_status advertises its output schema and returns checkout's health as structured content, with the "
+                        + "same JSON as text for older clients. A dashboard can read healthy, openIncidents and worstSeverity directly.");
+            }
+        });
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void optionalFields() {
+        R.task("optional_fields", () -> {
+            try (McpSyncClient c = client()) {
+                if (c.listTools().tools().stream().noneMatch(t -> t.name().equals("service_status"))) {
+                    R.fail("optional_fields", "write service_status first (task output_schema).");
+                    return;
+                }
+                var r = status(c, "NOTIFICATIONS");
+                if (Boolean.TRUE.equals(r.isError())) {
+                    R.fail("optional_fields", "for a healthy service the result breaks its own output schema, so the client gets an error. "
+                            + "Make worstSeverity able to be empty (Optional<Severity>), so the schema allows null.", "a valid status", text(r));
+                    return;
+                }
+                var sc = (Map<String, Object>) r.structuredContent();
+                if (sc == null || !Boolean.TRUE.equals(sc.get("healthy")) || !Integer.valueOf(0).equals(sc.get("openIncidents"))
+                        || sc.get("worstSeverity") != null || !((List<?>) sc.getOrDefault("incidents", List.of("x"))).isEmpty()) {
+                    R.fail("optional_fields", "for notifications (its only incident is resolved): healthy, 0 open, no worst severity, no incidents.",
+                            "healthy=true, openIncidents=0, worstSeverity=null, incidents=[]", String.valueOf(sc));
+                    return;
+                }
+                for (var want : Map.of("SEARCH", "SEV4", "PAYMENTS_API", "SEV1").entrySet()) {
+                    var x = (Map<String, Object>) status(c, want.getKey()).structuredContent();
+                    if (x == null || !want.getValue().equals(x.get("worstSeverity"))) {
+                        R.fail("optional_fields", "the worst severity should still be filled in when there are open incidents.",
+                                want.getKey() + ": " + want.getValue(), String.valueOf(x));
+                        return;
+                    }
+                }
+                R.pass("optional_fields", "Healthy services now return a valid status too: the schema says worstSeverity may be null, and it is. "
+                        + "Unhealthy ones still report their worst severity.");
+            }
+        });
+    }
+}
