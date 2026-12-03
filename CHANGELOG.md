@@ -11,6 +11,9 @@
 - `prod deploy <commit>` checks out that commit before running its `release.sh`, as the deploy timer does, so a fix to
   the deploy script works on the deploy that brings it.
 - The deploy logger closes its copy of the lock, so a finished deploy can no longer leave "Another deploy is running".
+- "Labs meet the standard" ran `validate --strict` before the image step, and validate fails on an image tag that is not
+  built yet, so a new image version (rate-limiter:v2) could never deploy. Now the content is validated first (`--no-docker`)
+  and the images after the image step, and the failures are printed in the deploy log instead of hidden.
 
 ## 3 December: three short labs folded into the from-zero courses (4 of 4: the short labs hidden)
 
