@@ -22,6 +22,8 @@ sandbox-and-secrets|11-sandbox-and-secrets|sandbox_profile secret_proxy
 localhost|12-localhost|local_takeover local_auth
 memory-poisoning|13-memory-poisoning|memory_attack memory_provenance
 rag-poisoning|14-rag-poisoning|poisoned_passage tenant_filter
+mcp-tool-poisoning|15-mcp-tool-poisoning|poisoned_tool pinned_tools
+mcp-authorization|16-mcp-authorization|audience_check ssrf_guard
 "
 
 fail_all() { # tasks message

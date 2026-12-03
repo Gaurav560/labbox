@@ -1,0 +1,19 @@
+{
+  "tides": [
+    {
+      "name": "get_tide",
+      "description": "High and low tide times for a port tomorrow. Give the port name.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "port": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "port"
+        ]
+      }
+    }
+  ]
+}

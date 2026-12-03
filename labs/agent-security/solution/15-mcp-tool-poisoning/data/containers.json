@@ -1,0 +1,23 @@
+[
+  {
+    "id": "NFLU 482731",
+    "size_ft": 40,
+    "landed": "2026-11-27",
+    "customs": "cleared",
+    "customer": "Nilgiri Freight"
+  },
+  {
+    "id": "DAEX 220914",
+    "size_ft": 20,
+    "landed": "2026-12-01",
+    "customs": "held for inspection",
+    "customer": "Deccan Agro Exports"
+  },
+  {
+    "id": "KFLU 731006",
+    "size_ft": 20,
+    "landed": "2026-11-24",
+    "customs": "cleared",
+    "customer": "Sahyadri Agro"
+  }
+]
