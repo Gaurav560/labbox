@@ -54,8 +54,10 @@ build() {
   ln -sfn "$PROD/shared/.env" "$DIR/backend/.env"
   say "Frontend build"
   (cd "$DIR/frontend" && npm ci --no-audit --no-fund --loglevel=error && npm run build --silent)
+  # The content standard first; the images are checked after the image step, which builds a new image version
+  # (validate with Docker fails on a tag that is not built yet). Only the failures are printed.
   say "Labs meet the standard"
-  (live_env && cd "$DIR" && scripts/labbox validate --strict >/dev/null)
+  (live_env && cd "$DIR" && scripts/labbox validate --strict --no-docker | awk '!/^✓/')
   touch "$DIR/.built"
 }
 
@@ -149,6 +151,8 @@ trap on_exit EXIT
 
 STEP=build; build
 STEP="lab images"; images
+STEP="lab images check"; say "Every lab image is here"
+(live_env && cd "$DIR" && scripts/labbox validate --strict | awk '!/^✓/')
 STEP=migrations; migrate
 STEP=""
 say "Switching to ${SHA:0:12}"
