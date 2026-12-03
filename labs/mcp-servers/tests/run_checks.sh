@@ -30,6 +30,7 @@ testing|16-testing|own_tests bug_caught
 stateless|17-stateless|modern_on discovery_cache
 handles|18-handles|draft_handle handle_checks
 round-trips|19-round-trips|input_required two_replicas
+live-lists|20-live-lists|tool_list_changed status_subscription
 "
 
 fail_all() { # tasks message

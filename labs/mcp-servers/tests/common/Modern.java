@@ -102,6 +102,54 @@ public final class Modern {
         return new Reply(resp.statusCode(), out, resp.headers().map());
     }
 
+    /** An open subscriptions/listen stream: every JSON-RPC message on it lands in messages, as it arrives. */
+    public static final class Listener implements AutoCloseable {
+        public final java.util.concurrent.LinkedBlockingQueue<JsonNode> messages = new java.util.concurrent.LinkedBlockingQueue<>();
+        final java.util.concurrent.CompletableFuture<?> future;
+
+        Listener(java.util.concurrent.CompletableFuture<HttpResponse<java.util.stream.Stream<String>>> f) {
+            this.future = f.thenAccept(resp -> resp.body().forEach(line -> {
+                if (line.startsWith("data:")) {
+                    String data = line.substring(5).strip();
+                    if (data.startsWith("{")) {
+                        try {
+                            messages.add(JSON.readTree(data));
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+            }));
+        }
+
+        /** The next message with this method within the timeout, or null; other messages are skipped. */
+        public JsonNode next(String method, long millis) throws InterruptedException {
+            long end = System.currentTimeMillis() + millis;
+            while (System.currentTimeMillis() < end) {
+                JsonNode m = messages.poll(Math.max(1, end - System.currentTimeMillis()), java.util.concurrent.TimeUnit.MILLISECONDS);
+                if (m != null && method.equals(m.path("method").asString(""))) return m;
+            }
+            return null;
+        }
+
+        public void close() {
+            future.cancel(true);
+        }
+    }
+
+    /** Opens subscriptions/listen with this notification filter. */
+    public Listener listen(Map<String, Object> notifications) throws Exception {
+        var meta = Map.of("io.modelcontextprotocol/protocolVersion", VERSION,
+                "io.modelcontextprotocol/clientInfo", Map.of("name", "check", "version", "1"),
+                "io.modelcontextprotocol/clientCapabilities", capabilities);
+        String body = JSON.writeValueAsString(Map.of("jsonrpc", "2.0", "id", 7, "method", "subscriptions/listen",
+                "params", Map.of("notifications", notifications, "_meta", meta)));
+        var req = HttpRequest.newBuilder(URI.create(url))
+                .header("Content-Type", "application/json").header("Accept", "application/json, text/event-stream")
+                .header("MCP-Protocol-Version", VERSION).header("Mcp-Method", "subscriptions/listen")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+        return new Listener(HTTP.sendAsync(req, HttpResponse.BodyHandlers.ofLines()));
+    }
+
     /** The text items of a tool result, joined. */
     public static String text(JsonNode result) {
         var sb = new StringBuilder();
