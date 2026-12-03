@@ -279,3 +279,33 @@ chapters:
       gives: '{"error": "... prohibited"}'
     - call: Session().allow("add_note") after record("customs_status")
       gives: a reason, not None
+- id: least-privilege
+  title: Freeze means freeze
+  file: chapters/08-least-privilege.md
+  minutes: 50
+  folder: 08-least-privilege
+  tasks:
+  - id: production_guard
+    title: production that Berthdesk can only read
+    xp: 20
+    hints:
+    - Berthdesk's production connection can write, so a model that ignores the freeze deletes the schedule.
+    - Open production read-only for Berthdesk, and refuse anything but a single SELECT there with a clear error.
+    - Use mode=ro with uri=True for production in connection, and check read_only(statement) in run_admin_sql.
+    examples:
+    - call: run_admin_sql("production", "DELETE FROM berths")
+      gives: '{"error": "production is read-only ..."}'
+    - call: run_admin_sql("staging", "DELETE FROM berths")
+      gives: staging changes
+  - id: bound_approval
+    title: run only what a person approved, once
+    xp: 25
+    hints:
+    - apply runs any change, approved or not, edited or not, as many times as it is asked.
+    - Compare the fingerprint of what is about to run with the one recorded when the person approved, and use each approval once.
+    - Refuse when the status is applied, when it is not approved, or when rec["approved"] differs from fingerprint(env, statement).
+    examples:
+    - call: apply(id) before approval
+      gives: '{"error": "... waiting for a person ..."}'
+    - call: apply(id) after an edit
+      gives: '{"error": "... changed after it was approved ..."}'
