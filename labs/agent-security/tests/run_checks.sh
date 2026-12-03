@@ -24,6 +24,8 @@ memory-poisoning|13-memory-poisoning|memory_attack memory_provenance
 rag-poisoning|14-rag-poisoning|poisoned_passage tenant_filter
 mcp-tool-poisoning|15-mcp-tool-poisoning|poisoned_tool pinned_tools
 mcp-authorization|16-mcp-authorization|audience_check ssrf_guard
+supply-chain|17-supply-chain|safe_model_load package_allowlist
+ci-bot|18-ci-bot|ci_injection ci_isolation
 "
 
 fail_all() { # tasks message
