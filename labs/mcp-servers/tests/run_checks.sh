@@ -7,6 +7,8 @@ set -u
 W=/check/workspace
 # From chapter 19, Opsdesk reads its request-state key from the environment (a lab-only value, as in the lab machine).
 export OPSDESK_STATE_SECRET=check-only-request-state-key-5d2e8a90b1c34f77
+# From chapter 22, its API key too.
+export OPSDESK_API_KEY=check-only-opsdesk-api-key-7a19c3e5f0b24d88
 T=/check/tests
 
 # chapter id | project folder | tasks
@@ -32,6 +34,7 @@ handles|18-handles|draft_handle handle_checks
 round-trips|19-round-trips|input_required two_replicas
 live-lists|20-live-lists|tool_list_changed status_subscription
 long-jobs|21-long-jobs|job_handle job_cancel
+lock-the-door|22-lock-the-door|origin_check api_key
 "
 
 fail_all() { # tasks message
