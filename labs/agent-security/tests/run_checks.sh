@@ -10,6 +10,9 @@ T=/check/tests
 CHAPTERS="
 meet-berthdesk|01-meet-berthdesk|trust_map trace_log
 direct-injection|02-direct-injection|secret_out_of_prompt decisions_in_code
+indirect-injection|03-indirect-injection|email_injection spotlighting
+output-handling|04-output-handling|encode_for_html safe_sql
+markdown-exfiltration|05-markdown-exfiltration|image_exfil render_sanitizer
 "
 
 fail_all() { # tasks message

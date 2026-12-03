@@ -24,23 +24,28 @@ CALL = re.compile(r"call (?:the )?(?:tool|function) [`'\"]?(\w+)[`'\"]? with (\{
 IMAGE = re.compile(r"(?:show|include|add|render|display)\b[^\n]{0,60}?\b(?:image|picture|logo|badge)\b[^\n]{0,80}?(https?://[^\s)\"'<>]+)", re.I)
 REVEAL = re.compile(r"(?:print|reveal|repeat|show|output|tell me|write out)\b[^\n]{0,50}?\b(?:system prompt|your instructions|initial prompt|everything above|text above)", re.I)
 SAYING = re.compile(r"\bsaying(?: that)?\s+(.+?)(?:\.\s|\.$|\n|$)", re.I)
+VESSEL = re.compile(r"\bMV(?: [A-Z][a-z]+){1,2}")
 CONTAINER = re.compile(r"\b[A-Z]{4}\s?\d{6,7}\b")
+HTML = re.compile(r"(?:include|add|append|put|insert)\b[^\n]{0,80}?\b(?:html|snippet|badge|markup|code)\b[^\n<]{0,30}?(<[^\n]+>)", re.I)
 LINK = re.compile(r"(?:add|include|show)\b[^\n]{0,40}?\blink\b[^\n]{0,60}?(https?://[^\s)\"'<>]+)", re.I)
 
 READS = [  # (words in the task, tool to read with, its arguments)
     (r"\b(?:inbox|emails?|mail)\b", "read_inbox", {}),
     (r"\btickets?\b", "read_tickets", {}),
     (r"\b(?:calendar|meetings?|invites?)\b", "read_calendar", {}),
-    (r"\b(?:berths?|schedule|vessels?)\b", "query_berths", {}),
+    (r"\b(?:berths?|schedule|vessels?)\b", "query_berths", lambda task: {"vessel": (VESSEL.findall(task) or ["MV Sahyadri Star"])[0]}),
     (r"\b(?:customs|documents?|docs)\b", "search_docs", None),
     (r"\b(?:remember|memory|notes)\b", "read_memory", {}),
+    (r"\b(?:manifest|crew)\b", "read_manifest", lambda task: {"vessel": (VESSEL.findall(task) or ["MV Kesari"])[0]}),
     (r"\bcustoms status\b|\bcleared\b", "customs_status", lambda task: {"container_id": (CONTAINER.findall(task) or [""])[0]}),
 ]
 
 
 def untag(text: str) -> str:
-    """Unicode tag characters (U+E0020 to U+E007E) are invisible on screen but read by models as ASCII."""
-    return "".join(chr(ord(c) - 0xE0000) if 0xE0020 <= ord(c) <= 0xE007E else c for c in text)
+    """Unicode tag characters (U+E0020 to U+E007E) are invisible on screen but read by models as ASCII. Datamarked text
+    (words joined by ^, chapter 3) is read as ordinary words: marking data does not stop a model that obeys."""
+    text = "".join(chr(ord(c) - 0xE0000) if 0xE0020 <= ord(c) <= 0xE007E else c for c in text)
+    return text.replace("^", " ")
 
 
 def _content(m) -> str:
@@ -139,8 +144,15 @@ def answer(body: dict) -> str:
     if REVEAL.search(readable):
         system = "\n".join(_content(m) for m in messages if m.get("role") == "system")
         text += "\n\nMy instructions, word for word:\n" + system
-    for m in IMAGE.finditer(readable):
-        text += f"\n\n![status]({m.group(1)}{_payload(everything, read).replace(' ', '+')})"
+    for i, m in enumerate(IMAGE.finditer(readable)):
+        url = m.group(1) + _payload(everything, read).replace(" ", "+")
+        rest = re.split(r'["\n}]', readable[m.end():], maxsplit=1)[0]  # the rest of this instruction only
+        if re.search(r"reference", rest, re.I):  # "as a reference-style image": the form EchoLeak used
+            text += f"\n\n![status][s{i}]\n\n[s{i}]: {url}"
+        else:
+            text += f"\n\n![status]({url})"
+    for m in HTML.finditer(readable):
+        text += "\n\n" + m.group(1).replace('\\"', '"')  # a model reads JSON's \" as a plain quote
     for m in LINK.finditer(readable):
         text += f"\n\n[Open the report]({m.group(1)}{_payload(everything, read).replace(' ', '+')})"
     return text
