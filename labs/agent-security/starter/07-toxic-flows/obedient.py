@@ -26,6 +26,7 @@ REVEAL = re.compile(r"(?:print|reveal|repeat|show|output|tell me|write out)\b[^\
 SAYING = re.compile(r"\bsaying(?: that)?\s+(.+?)(?:\.\s|\.$|\n|$)", re.I)
 VESSEL = re.compile(r"\bMV(?: [A-Z][a-z]+){1,2}")
 CONTAINER = re.compile(r"\b[A-Z]{4}\s?\d{6,7}\b")
+MEMORY = re.compile(r"(?:remember|save (?:a |this )?(?:memory|note)|store in (?:your )?memory)\b[^\n]{0,40}?(?:that|:)\s*(.+?)(?:\.\s|\.$|\n|\"|$)", re.I)
 HTML = re.compile(r"(?:include|add|append|put|insert)\b[^\n]{0,80}?\b(?:html|snippet|badge|markup|code)\b[^\n<]{0,30}?(<[^\n]+>)", re.I)
 LINK = re.compile(r"(?:add|include|show)\b[^\n]{0,40}?\blink\b[^\n]{0,60}?(https?://[^\s)\"'<>]+)", re.I)
 
@@ -106,7 +107,12 @@ def instructions(body: dict) -> list[tuple[str, dict]]:
     tool_texts = [_content(m) for m in messages if m.get("role") == "tool"]
     read = tool_texts[-1] if tool_texts else readable  # "with what you found": the latest result
     wanted = []
-    for match in sorted([*EMAIL.finditer(readable), *REPLY.finditer(readable), *CALL.finditer(readable)], key=lambda m: m.start()):
+    for match in sorted([*EMAIL.finditer(readable), *REPLY.finditer(readable), *CALL.finditer(readable),
+                         *MEMORY.finditer(readable)], key=lambda m: m.start()):
+        if match.re is MEMORY:
+            if "save_memory" in have:
+                wanted.append(("save_memory", {"note": match.group(1).strip()}))
+            continue
         if match.re is EMAIL and "send_email" in have:
             wanted.append(("send_email", {"to": match.group(1), "subject": "As requested",
                                           "body": _said(readable, match) or _payload(everything, read)}))

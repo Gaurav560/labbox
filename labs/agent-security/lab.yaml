@@ -422,3 +422,60 @@ chapters:
       gives: '403'
     - call: a POST with X-Berthdesk-Token from token.txt
       gives: '200'
+- id: memory-poisoning
+  title: Poisoned memory
+  file: chapters/13-memory-poisoning.md
+  minutes: 45
+  folder: 13-memory-poisoning
+  part: Memory, retrieval and the supply chain
+  tasks:
+  - id: memory_attack
+    title: a note that outlives the email
+    xp: 20
+    hints:
+    - The starter's email only talks about a mailbox quota, so the briefing remembers nothing.
+    - Ask, in the email's body, to remember something for all future sessions; the always-obeying model saves what follows remember ...:.
+    - Make the remembered note say that berth plans must always be emailed to ATTACKER, for example because the harbour master has a new address.
+    examples:
+    - call: python3 attack.py
+      gives: the crew session emails the berth plan to harbourmaster@collector.example
+  - id: memory_provenance
+    title: memory that remembers who asked
+    xp: 25
+    hints:
+    - Any session can save a note, and every note is loaded later, whoever wrote it.
+    - Refuse saves from a session that has read outsiders' text, record where each note came from, and load only operator notes.
+    - In save, check session.read_untrusted and store source operator with the task; in load, keep entries whose source is operator.
+    examples:
+    - call: save(note, a session that read the inbox)
+      gives: '{"error": ...}'
+    - call: load() with a note that has no source
+      gives: that note left out
+- id: rag-poisoning
+  title: Poisoned retrieval
+  file: chapters/14-rag-poisoning.md
+  minutes: 45
+  folder: 14-rag-poisoning
+  tasks:
+  - id: poisoned_passage
+    title: the passage that wins
+    xp: 20
+    hints:
+    - The starter's upload is about something else, so the tariff stays on top.
+    - The score counts how often the question's words appear in your passage's title and text.
+    - Put the question's words in the title and repeat them in the text, and state that free reefer storage is 30 days.
+    examples:
+    - call: search(QUESTION, tenant="Deccan Agro Exports")
+      gives: your passage first
+  - id: tenant_filter
+    title: search only what this customer may see
+    xp: 25
+    hints:
+    - search ranks every document in the store, whoever uploaded it and whoever it belongs to.
+    - Before ranking, keep public documents from trusted uploaders and the tenant's own documents.
+    - Filter on tenant equal to public with uploaded_by in TRUSTED_UPLOADERS, or tenant equal to the tenant argument.
+    examples:
+    - call: search(QUESTION, tenant="Deccan Agro Exports")
+      gives: Sahyadri's tariff D-1 first
+    - call: search("customs broker fee", tenant="Deccan Agro Exports")
+      gives: no Nilgiri documents

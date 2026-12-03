@@ -20,6 +20,8 @@ self-approval|09-self-approval|config_injection protected_config
 quiet-channels|10-quiet-channels|dns_leak egress_allowlist
 sandbox-and-secrets|11-sandbox-and-secrets|sandbox_profile secret_proxy
 localhost|12-localhost|local_takeover local_auth
+memory-poisoning|13-memory-poisoning|memory_attack memory_provenance
+rag-poisoning|14-rag-poisoning|poisoned_passage tenant_filter
 "
 
 fail_all() { # tasks message
