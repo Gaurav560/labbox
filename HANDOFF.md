@@ -11,7 +11,7 @@ update it at the end of every session. Earlier, longer versions of it are in git
   Spring AI. same full standard". Research saved first: `reports/MCP server courses in Spring AI.md` (notes in
   `research_notes/MCP server courses in Spring AI/`). Owner's choices: today's protocol (STREAMABLE) first, then migrate
   to the stateless 2026-07-28 protocol (MODERN) in Part 5; running project **Opsdesk** (owner rejected Benchbook as not
-  professional). Plan: the section "Syllabus: Build your own MCP servers" below; on 4 December the owner cut it from 28 chapters to a 10 to 12 hour course ("world class, all aspects, in detail"): **13 chapters**, see the revised table there. Lab id `mcp-servers` (the home page's
+  professional). Plan: the section "Syllabus: Build your own MCP servers" below. On 4 December the owner first cut it to 13 chapters, then asked for the full course: "make the full fledged course as you wish. i will examine it once you generate it", "28 chapters one". Build all **28** (final table there) without stopping, then report. Lab id `mcp-servers` (the home page's
   Coming soon slot of that id becomes live when done). Same method as Agent security: generator in
   `.authoring-scratch/mcp/`, a chapter pair per commit on both branches, no notes pages, `listed: false` until done.
 - **Agent security: DONE and LIVE (3 December night).** Owner: "start agent security lab. should be one of the best
@@ -297,17 +297,34 @@ chapters use the fake OpenAI server in checks and gpt-4o-mini through the gatewa
   `HttpClientStreamableHttpTransport` builder in SDK 2.2.0; mcp-security 0.1.15's configurer; URL-mode elicitation on a
   STREAMABLE server; the SDK's modern client against a MODERN server.
 
-**Revised 4 December (owner): 13 chapters, about 11 hours.** Chapters 1 to 6 as below (done). Then:
+**Final plan (owner, 4 December: the full 28).** Chapters 7 and 8 combine four of the first plan's chapters; binary
+content (9) and observability (27) are their own chapters instead.
 
 | Ch | id | Topic | Tasks |
 |---|---|---|---|
-| 7 | resources | runbooks: a static resource, a template, errors; resource links in tool results | runbooks, resource_links |
-| 8 | prompts | a postmortem prompt with arguments and an embedded runbook; completions | postmortem_prompt, completions |
-| 9 | talking-back | progress and logs for a log export; elicitation to confirm a production rollback (form, URL) | export_progress, confirm_rollback |
-| 10 | clients | a stdio server (clean stdout); a Spring AI client and ChatClient using Opsdesk (model) | clean_stdout, assistant_answer |
-| 11 | testing | the learner's own McpSyncClient tests catch a planted bug | own_tests, bug_caught |
-| 12 | stateless | protocol MODERN: discovery and caching, handles instead of sessions, multi round-trip | modern_on, input_required |
-| 13 | production | Origin and API key; OAuth resource server, audience and scopes; tracing and server.json | api_key, oauth_scopes |
+| 1-6 | (built) | on the wire, JSON-RPC by hand, tool choice, structured results, tool errors, honest writes | |
+| 7 | resources | the policy and runbooks (template); resource links in results | runbooks, resource_links |
+| 8 | prompts | write_postmortem with arguments and an embedded runbook; completions with context | postmortem_prompt, completions |
+| 9 | binary-content | an error-rate chart as an image in a result; a binary (blob) resource | chart_image, blob_resource |
+| 10 | pagination | cursor pages over incidents; concise or detailed, a byte budget | cursor_pages, token_budget |
+| 11 | progress-and-logs | a log export with progress; logging to the client and stderr, never stdout | export_progress, safe_logging |
+| 12 | elicitation | confirm a production rollback (accept, decline, cancel); URL mode for change approval | confirm_rollback, url_approval |
+| 13 | deprecated | sampling replaced by a direct ChatClient summary (model); roots replaced by a setting | summarise_logs, no_roots |
+| 14 | stdio | a laptop stdio server; the banner and logs that corrupt stdout | clean_stdout, host_config |
+| 15 | client | a Spring AI client with two servers and a read-only filter; ChatClient answers (model) | client_filter, assistant_answer |
+| 16 | testing | the learner's own McpSyncClient tests catch a planted bug | own_tests, bug_caught |
+| 17 | stateless | protocol MODERN; discovery, TTLs and cache scopes, headers | modern_on, discovery_cache |
+| 18 | handles | draft_rollback handle with a lifetime; others' and expired handles refused | draft_handle, handle_checks |
+| 19 | round-trips | confirmation as InputRequiredResult; two replicas with a shared request-state secret | input_required, two_replicas |
+| 20 | live-lists | a change freeze removes rollback_deploy at runtime; resource updates to subscribers | tool_list_changed, status_subscription |
+| 21 | long-jobs | start_log_export handle, poll with progress; cancel and expiry | job_handle, job_cancel |
+| 22 | lock-the-door | Origin allowlist and localhost; API key, 401 | origin_check, api_key |
+| 23 | oauth | protected resource metadata, WWW-Authenticate; audience against a local auth server | resource_metadata, audience_check |
+| 24 | scopes-and-tenants | incidents:read/write per tool, step-up; teams isolated; rate limit | tool_scopes, team_isolation |
+| 25 | tool-evals | a golden set on gpt-4o-mini; consolidate tools, score up, tokens down (model) | golden_set, better_tools |
+| 26 | untrusted-text | incident notes marked as untrusted data, read-only mode; an injection probe (model) | untrusted_marking, probe_rate |
+| 27 | observability | OpenTelemetry spans per tool call, trace context from _meta; deterministic tool order | otel_spans, trace_context |
+| 28 | ship-it | server.json for the registry; a versioned rename with a deprecated alias; a container image | server_json, deprecated_alias |
 
 The original 28-chapter table (kept for reference):
 

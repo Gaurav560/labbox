@@ -38,7 +38,7 @@ Telephone operators at a newly installed switchboard in Salt Lake City, 6 Octobe
 It spread fast. Within a year most AI assistants and coding tools could connect to MCP servers, and companies such as
 GitHub, Stripe, Atlassian and Cloudflare published their own. An official registry of servers opened in preview on 8
 September 2025. On 9 December 2025 MCP moved to a neutral home, the Linux Foundation's Agentic AI Foundation. And on
-28 July 2026 a new revision of the specification made the protocol stateless, which chapter 12 of this course is about.
+28 July 2026 a new revision of the specification made the protocol stateless, which chapters 17 to 21 of this course are about.
 
 You will build in Java, with **Spring AI 2.1** and the **MCP Java SDK 2.2**, on Spring Boot 4.2.
 :::
@@ -236,7 +236,7 @@ what each status code tells you when a client cannot connect.
 - **Instructions are a hint, not a rule.** A client may show them to its model, or not. Do not put anything there that
   the server relies on for safety.
 - **Other transports.** A server can also talk over **stdio**, the standard input and output of a process the host
-  starts on the same machine (chapter 10). Remote servers, like Opsdesk, use Streamable HTTP.
+  starts on the same machine (chapter 14). Remote servers, like Opsdesk, use Streamable HTTP.
 - **Spec and docs:** MCP specification, "Architecture", "Lifecycle" and "Tools" (2025-11-25); Spring AI reference,
   "MCP Server Boot Starters" and "MCP Annotations".
 :::
