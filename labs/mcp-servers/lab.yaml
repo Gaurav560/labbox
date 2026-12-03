@@ -700,3 +700,29 @@ chapters:
     examples:
     - call: server/discover with a token for http://localhost:3000
       gives: 401, The aud claim is not valid
+- id: scopes-and-tenants
+  title: Scopes and teams
+  file: chapters/24-scopes-and-tenants.md
+  minutes: 50
+  folder: 24-scopes-and-tenants
+  tasks:
+  - id: tool_scopes
+    title: scopes
+    xp: 20
+    hints:
+    - Any valid token may call every tool, and the change-stop switch.
+    - On the 2026 protocol the Mcp-Name header names the tool, so a request matcher can test it against the write tools.
+    - Answer a missing scope from an accessDeniedHandler, naming the scope needed in WWW-Authenticate.
+    examples:
+    - call: acknowledge_incident with a read-only token
+      gives: 403, error="insufficient_scope", scope="incidents:write"
+  - id: team_isolation
+    title: each team its own
+    xp: 20
+    hints:
+    - A growth engineer can acknowledge payments incidents and read other engineers' drafts.
+    - Compare caller.team() with the incident's team, and with the owner of the service from Teams.
+    - Look drafts up only among the caller's own, so another engineer's handle reads as no draft.
+    examples:
+    - call: growth acknowledges INC-2041
+      gives: INC-2041 belongs to the payments team
