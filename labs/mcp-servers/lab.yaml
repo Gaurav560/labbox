@@ -779,3 +779,29 @@ chapters:
     examples:
     - call: acknowledge_incident INC-2044 as signed-in arjun
       gives: INC-2044 acknowledged by arjun.
+- id: observability
+  title: Traces for every tool call
+  file: chapters/27-observability.md
+  minutes: 50
+  folder: 27-observability
+  tasks:
+  - id: otel_spans
+    title: a span per tool call
+    xp: 20
+    hints:
+    - Spring records HTTP requests, but every tool call is the same POST /mcp to it.
+    - Wrap each tool once when Opsdesk is ready, through the tool repository, with a handler that starts and ends a span.
+    - Name the span after the method and tool, set the MCP attributes, time streaming bodies too, and keep every trace.
+    examples:
+    - call: get_incident INC-9999
+      gives: span tools/call get_incident, status ERROR, error.type tool_error
+  - id: trace_context
+    title: continue the trace
+    xp: 20
+    hints:
+    - A call that carries a traceparent in _meta still starts a trace of its own.
+    - OpenTelemetry's text map propagator can read W3C trace context from any map.
+    - When _meta holds a traceparent, extract the context from it and use it as the span's parent.
+    examples:
+    - call: search_incidents with _meta.traceparent 00-4bf92f...-00f067aa0ba902b7-01
+      gives: the tool span in trace 4bf92f..., parent 00f067aa0ba902b7
