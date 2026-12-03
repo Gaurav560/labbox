@@ -17,6 +17,7 @@ tool-errors|05-tool-errors|helpful_errors close_matches
 honest-writes|06-honest-writes|idempotent_ack destructive_rollback
 resources|07-resources|runbooks resource_links
 prompts|08-prompts|postmortem_prompt completions
+binary-content|09-binary-content|chart_image blob_resource
 "
 
 fail_all() { # tasks message

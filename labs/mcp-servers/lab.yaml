@@ -225,6 +225,7 @@ chapters:
     - call: rollback_deploy NOTIFICATIONS
       gives: an error, v20 is its only version
 - id: resources
+  part: Everything a server can offer
   title: Resources and links
   file: chapters/07-resources.md
   minutes: 50
@@ -284,3 +285,31 @@ chapters:
       gives: INC-2041, INC-2043
     - call: complete the runbook template, s
       gives: storefront
+- id: binary-content
+  title: Images and binary content
+  file: chapters/09-binary-content.md
+  minutes: 40
+  folder: 09-binary-content
+  tasks:
+  - id: chart_image
+    title: the error rate chart
+    xp: 20
+    hints:
+    - Opsdesk can only answer in words, so nobody can see when the error rate jumped.
+    - Return a CallToolResult with two items, a TextContent summary first and an ImageContent second.
+    - Base64-encode the bytes from Charts.lineChart and give the ImageContent the MIME type image/png.
+    examples:
+    - call: error_rate_chart CHECKOUT
+      gives: now 3.8%, peak 4.6% at 09:00, and a PNG chart
+  - id: blob_resource
+    title: screenshots as resources
+    xp: 20
+    hints:
+    - Incident screenshots are not offered, so a host cannot show the error page a shop owner saw.
+    - A resource template with an id placeholder whose method returns a ReadResourceResult.
+    - Put a BlobResourceContents in it with the URI, image/png and the base64 bytes; list screenshots.incidents() on a miss.
+    examples:
+    - call: resources/read opsdesk://incidents/INC-2041/screenshot
+      gives: a PNG blob of the payment error page
+    - call: resources/read opsdesk://incidents/INC-2030/screenshot
+      gives: an error listing INC-2041 and INC-2043
