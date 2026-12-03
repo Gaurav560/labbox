@@ -24,6 +24,8 @@ public final class FakeOpenAi {
     public final List<String> chatRequests = new CopyOnWriteArrayList<>();
     public final List<String> embeddingRequests = new CopyOnWriteArrayList<>();
     public volatile Function<String, Reply> script = body -> Reply.text("Hello from the fake model.");
+    /** When above 0, every chat request is recorded and answered with this HTTP status, like a model that is down. */
+    public volatile int failStatus = 0;
     private final HttpServer server;
 
     public FakeOpenAi() {
@@ -45,6 +47,7 @@ public final class FakeOpenAi {
         chatRequests.clear();
         embeddingRequests.clear();
         script = body -> Reply.text("Hello from the fake model.");
+        failStatus = 0;
     }
 
     /** The i-th chat request as JSON (negative counts from the end: -1 is the last). */
@@ -87,6 +90,10 @@ public final class FakeOpenAi {
             return;
         }
         chatRequests.add(body);
+        if (failStatus > 0) {
+            send(ex, failStatus, "application/json", "{\"error\":{\"message\":\"the fake model is down\",\"type\":\"server_error\"}}");
+            return;
+        }
         Reply r = script.apply(body);
         boolean stream = body.replace(" ", "").contains("\"stream\":true");
         if (stream) {

@@ -21,6 +21,7 @@ binary-content|09-binary-content|chart_image blob_resource
 pagination|10-pagination|cursor_pages token_budget
 progress-and-logs|11-progress-and-logs|export_progress safe_logging
 elicitation|12-elicitation|confirm_rollback url_approval
+deprecated|13-deprecated|summarise_logs no_roots
 "
 
 fail_all() { # tasks message

@@ -399,3 +399,33 @@ chapters:
       gives: a URL elicitation for /approvals/CHG-5012, nothing changed yet
     - call: rollback_deploy CHECKOUT after approval
       gives: checkout rolled back from v413 to v412, Change approval CHG-5012
+- id: deprecated
+  title: Sampling and roots, retired
+  file: chapters/13-deprecated.md
+  minutes: 50
+  folder: 13-deprecated
+  tasks:
+  - id: summarise_logs
+    title: Opsdesk's own model
+    xp: 20
+    hints:
+    - summarise_incident only works for clients that offer sampling; a plain client gets an error.
+    - Drop the request context and call the ChatClient with SYSTEM as the system message and brief(...) as the user message.
+    - Wrap the call in try/catch; on failure log a warning and return the key events, not an error.
+    examples:
+    - call: summarise_incident INC-2041
+      gives: three sentences from the model, then a note that a model wrote them
+    - call: summarise_incident INC-2041, model down
+      gives: the five key events instead
+  - id: no_roots
+    title: a setting, and a safe path
+    xp: 20
+    hints:
+    - runbook_file asks the client for roots, which name folders on the engineer's laptop, not on the server.
+    - Inject the folder with @Value from opsdesk.runbook-dir and resolve the name against its real path.
+    - Refuse names outside the folder after normalize, and links whose toRealPath leads outside; list the real files.
+    examples:
+    - call: runbook_file payments-api-settlement.md
+      gives: the settlement runbook
+    - call: runbook_file ../pom.xml
+      gives: an error listing the two runbook files
