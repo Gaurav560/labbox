@@ -10,6 +10,7 @@ T=/check/tests
 # chapter id | project folder | tasks
 CHAPTERS="
 on-the-wire|01-on-the-wire|server_on first_tool
+json-rpc|02-json-rpc|wire_script session_reuse
 "
 
 fail_all() { # tasks message
