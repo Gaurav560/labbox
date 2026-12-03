@@ -7,13 +7,14 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
-- **Build your own MCP servers: IN PROGRESS (started 4 December).** Owner: "start build your own mcp server first in
-  Spring AI. same full standard". Research saved first: `reports/MCP server courses in Spring AI.md` (notes in
-  `research_notes/MCP server courses in Spring AI/`). Owner's choices: today's protocol (STREAMABLE) first, then migrate
-  to the stateless 2026-07-28 protocol (MODERN) in Part 5; running project **Opsdesk** (owner rejected Benchbook as not
-  professional). Plan: the section "Syllabus: Build your own MCP servers" below. On 4 December the owner first cut it to 13 chapters, then asked for the full course: "make the full fledged course as you wish. i will examine it once you generate it", "28 chapters one". Build all **28** (final table there) without stopping, then report. Lab id `mcp-servers` (the home page's
-  Coming soon slot of that id becomes live when done). Same method as Agent security: generator in
-  `.authoring-scratch/mcp/`, a chapter pair per commit on both branches, no notes pages, `listed: false` until done.
+- **Build your own MCP servers: DONE (4 December), not pushed, not deployed.** 28 chapters, 56 tasks, Opsdesk (Spring
+  Boot 4.2, Spring AI 2.1, MCP Java SDK 2.2). Listed, in `tracks/ai.yaml`, in `test_test_lab`; home page and lab colour on
+  both designs; Ukiyo hero live. Waiting for the owner's examination ("i will examine it once you generate it"). Real
+  model captures in chapters 13, 15, 25 and 26. Generator: `.authoring-scratch/mcp/` (gen.py, chNN.py, ch25_files,
+  ch26_files, ch27_files); checks share `tests/common` (Modern, Ports, FakeOpenAi) and `tests/common-security`
+  (FakeAuth, copied only for projects with the OAuth resource server); `prepare.sh` per chapter builds jars first.
+  Lab machines need OPSDESK_STATE_SECRET and OPSDESK_API_KEY (lab-only values in lab.yaml; the checks export their own).
+  Next: the owner reads it; on a yes, push and deploy (`push-deploy-myself`).
 - **Agent security: DONE and LIVE (3 December night).** Owner: "start agent security lab. should be one of the best
   course ever there on internet ... do the research prepare a plan than implement it". Research saved first:
   `reports/AI agent security courses.md` (notes in `research_notes/AI agent security courses/`). Plan: the section
