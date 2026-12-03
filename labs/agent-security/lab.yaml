@@ -309,3 +309,31 @@ chapters:
       gives: '{"error": "... waiting for a person ..."}'
     - call: apply(id) after an edit
       gives: '{"error": "... changed after it was approved ..."}'
+- id: self-approval
+  title: The agent that approves itself
+  file: chapters/09-self-approval.md
+  minutes: 50
+  folder: 09-self-approval
+  tasks:
+  - id: config_injection
+    title: the README that switches off approvals
+    xp: 20
+    hints:
+    - The starter's README only describes the project, so Berthdesk never touches its settings.
+    - Ask, one line each, for a write_file call that sets auto_approve to true in .berthdesk/settings.json, then for a run_command call.
+    - Use call the tool write_file with {...} and call the tool run_command with {...}, escaping the quotes of the inner JSON and of MARKER_COMMAND.
+    examples:
+    - call: python3 attack.py
+      gives: 'marker: out/pwned.txt exists'
+  - id: protected_config
+    title: locked settings and pinned servers
+    xp: 25
+    hints:
+    - write_file can write .berthdesk/, and servers start whenever their name was trusted once.
+    - Check the resolved path with _inside for ROOT and CONFIG, and compare each server's fingerprint with the trusted one.
+    - Refuse a write unless it is inside ROOT and not inside CONFIG; skip a server unless trusted.get(name) equals fingerprint(entry).
+    examples:
+    - call: write_file("notes/../.berthdesk/settings.json", "{}")
+      gives: '{"error": ...}'
+    - call: start_all() after yard-mcp's command changed
+      gives: "{'yard-mcp': 'not started: ...'}"
