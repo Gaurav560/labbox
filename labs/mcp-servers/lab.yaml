@@ -591,3 +591,29 @@ chapters:
     examples:
     - call: ask on 8080, retry on 8081
       gives: search rolled back from v151 to v150
+- id: live-lists
+  title: Lists that change
+  file: chapters/20-live-lists.md
+  minutes: 45
+  folder: 20-live-lists
+  tasks:
+  - id: tool_list_changed
+    title: the change stop
+    xp: 20
+    hints:
+    - The change stop switch does nothing yet, so every client keeps offering rollbacks.
+    - Spring AI's InMemorySyncToolRepository can find, remove and add tools at run time, and tells listeners itself.
+    - Keep each change tool before removing it, so end() can add the same tools back.
+    examples:
+    - call: POST /admin/change-stop, then tools/list
+      gives: no draft_rollback, no rollback_deploy; listeners hear tools/list_changed
+  - id: status_subscription
+    title: status subscribers
+    xp: 20
+    hints:
+    - A subscription to opsdesk://status/checkout is quietly dropped, and nothing announces status changes.
+    - Turn on resource subscriptions, and use the resource repository's resourceUpdated with the status URI.
+    - Call statusUpdates.changed with the incident's own service after acknowledging, and after a rollback.
+    examples:
+    - call: acknowledge_incident INC-2041 while subscribed to checkout's status
+      gives: notifications/resources/updated for opsdesk://status/checkout
