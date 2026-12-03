@@ -22,7 +22,7 @@ before_you_start:
   - know: Java, meaning classes, interfaces, lists and records
     why: Every chapter is Java code.
     lab: java-basics
-    where: chapters 1 to 15
+    where: chapters 1 to 16
   - know: A Spring Boot REST controller, dependency injection and application properties
     why: Atlas is a Spring Boot application; Spring AI plugs into it the Spring way.
     lab: spring-boot-first-api

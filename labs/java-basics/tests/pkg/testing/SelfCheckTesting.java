@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/** Chapter 17: the learner's FinesTest must pass on the real lateFee and catch three planted bugs;
+/** Chapter 18: the learner's FinesTest must pass on the real lateFee and catch three planted bugs;
  *  Renewals.canRenew must be fixed. Tests run with JUnit's console launcher from the offline repository. */
 public class SelfCheckTesting {
     static final String JUNIT = "/opt/m2/org/junit/platform/junit-platform-console-standalone/1.11.4/junit-platform-console-standalone-1.11.4.jar";

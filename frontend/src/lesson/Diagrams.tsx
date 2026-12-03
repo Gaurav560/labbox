@@ -5806,7 +5806,25 @@ function DefaultdictSteps() {
   );
 }
 
+function MergeSteps() {
+  return (
+    <SketchSteps
+      title="counts.merge(title, 1, Integer::sum), loan by loan"
+      intro="Press Play to follow three loans into an empty TreeMap."
+      label="merge"
+      steps={[
+        { label: "Start", says: "counts is an empty TreeMap: {}." },
+        { label: "Dune, new", says: 'merge("Dune", 1, Integer::sum) finds no Dune, so it simply puts the 1: {Dune=1}. Integer::sum is not called.' },
+        { label: "Emma, new", says: "No Emma either, so merge puts 1, and the TreeMap files Emma after Dune: {Dune=1, Emma=1}." },
+        { label: "Dune again", says: "This time Dune is there, with 1. merge calls Integer::sum(1, 1), the old value and the new one." },
+        { label: "Store the sum", says: "The sum, 2, replaces the old value: {Dune=2, Emma=1}. One call handled both cases, a new key and an old one." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
+  "merge-steps": MergeSteps,
   "defaultdict-steps": DefaultdictSteps,
   "rl-two-servers": RlTwoServers,
   "rl-race": RlRace,

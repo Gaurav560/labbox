@@ -1,7 +1,7 @@
 import java.util.HashSet;
 import java.util.Set;
 
-// Chapter 18: inherited from a developer who has left. Two copies of the same book end up twice in a HashSet.
+// Chapter 19: inherited from a developer who has left. Two copies of the same book end up twice in a HashSet.
 public class Book {
     private final String isbn;
     private final String title;

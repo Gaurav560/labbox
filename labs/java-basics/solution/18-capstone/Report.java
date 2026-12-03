@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// Chapter 18: the monthly report.
+// Chapter 19: the monthly report.
 public class Report {
     public static MonthlyReport monthly(Path path) throws IOException {
         List<String> lines = Files.readAllLines(path);

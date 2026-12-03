@@ -1,4 +1,4 @@
-// Chapter 15: read a whole text file, one line at a time.
+// Chapter 16: read a whole text file, one line at a time.
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

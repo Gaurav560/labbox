@@ -101,7 +101,7 @@ titles would then be equal but land in different bays: use exactly the field `eq
 The report is the biggest method you have written, and that is exactly when to stop and plan, in plain words,
 before any code. Open `MonthlyReport.java`: it is a record (chapter 9) of five values. Then the plan:
 
-1. Read every line (chapter 15). The header is line 1, so the data starts at line 2.
+1. Read every line (chapter 16). The header is line 1, so the data starts at line 2.
 2. For each line: skip it if blank. Split it with `split(",", -1)`. If the category is empty or the amount is not a
    number (chapter 13's try and catch), remember the **line number** and skip it.
 3. From the good rows: add the total, count them, and total per category with `merge`.

@@ -1,4 +1,4 @@
-// Chapter 16: the list of books, in its own package.
+// Chapter 17: the list of books, in its own package.
 package shelf.catalog;
 
 import java.util.ArrayList;

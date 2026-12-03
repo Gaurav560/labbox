@@ -12,7 +12,7 @@ tags:
 - java
 - beginner
 level: beginner
-estimated_minutes: 815
+estimated_minutes: 860
 cover_scene: A calm desk with a laptop showing a few lines of Java and a small potted plant, soft morning light.
 cover: cover.svg
 cover_credit:
@@ -450,6 +450,34 @@ chapters:
     - call: "sortByLength([banana, fig, apple, kiwi, date])"
       gives: "[fig, date, kiwi, apple, banana]"
       note: "ties alphabetical"
+- id: sorted-maps
+  title: Sorted maps and rankings
+  file: chapters/14b-sorted-maps.md
+  minutes: 45
+  folder: 14b-sorted-maps
+  tasks:
+  - id: loans_per_title
+    title: 'LoanStats.java: loansPerTitle(loans)'
+    hints:
+    - The titles must come out A to Z. A HashMap keeps no order; which Map keeps its keys sorted?
+    - The first time a title shows up, get gives null. Map.merge handles a new key and an old one in one call.
+    - For every title, merge 1 into the map with Integer::sum, then return the map.
+    examples:
+    - call: "loansPerTitle(LOANS)"
+      gives: "{Dune=3, Emma=1, It=2, Matilda=2, Ulysses=1}"
+      note: "titles A to Z"
+  - id: most_borrowed
+    title: 'LoanStats.java: mostBorrowed(loans, n)'
+    hints:
+    - Start from loansPerTitle and rank its entries, the title and count pairs, as a stream.
+    - Map.Entry.comparingByValue() sorts by the count, smallest first; reversed() on it alone puts the biggest first.
+    - Add a tie rule with thenComparing on the key, keep n with limit, and map each entry to its key.
+    examples:
+    - call: "mostBorrowed(LOANS, 3)"
+      gives: "[Dune, It, Matilda]"
+      note: "It and Matilda tie on 2: A to Z"
+    - call: "mostBorrowed(LOANS, 10)"
+      gives: "[Dune, It, Matilda, Emma, Ulysses]"
 - id: 12-files-and-cli
   title: Files and a command-line program
   file: chapters/15-files-and-cli.md

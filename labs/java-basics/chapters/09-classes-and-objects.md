@@ -246,7 +246,7 @@ Records hold values that never change, so there are no setters: everything else 
 readable form, and `println(book)` uses it automatically. Records do this for you.
 
 **equals and hashCode.** For a class, `a.equals(b)` is the same as `a == b` unless you write your own. If you do,
-you must also write `hashCode`, or `HashMap` and `HashSet` break in strange ways: the capstone (chapter 18) has a bug
+you must also write `hashCode`, or `HashMap` and `HashSet` break in strange ways: the capstone (chapter 19) has a bug
 exactly like this for you to fix.
 
 **null.** A reference variable can hold `null`: no object at all. Calling a method on it throws a

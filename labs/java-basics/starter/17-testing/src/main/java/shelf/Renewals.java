@@ -1,4 +1,4 @@
-// Chapter 17: may a member renew a loan? RenewalsTest says something is wrong here.
+// Chapter 18: may a member renew a loan? RenewalsTest says something is wrong here.
 package shelf;
 
 public class Renewals {

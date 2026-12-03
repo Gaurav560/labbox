@@ -30,6 +30,8 @@ public class T {
         Map.entry("safe_sum", "Robust: good values added, bad ones reported, nothing crashes."),
         Map.entry("passing", "Filtered with a lambda: the stream reads almost like the sentence it implements."),
         Map.entry("sort_by_length", "Shortest first and ties alphabetical: comparators chain neatly."),
+        Map.entry("loans_per_title", "Counted with merge into a TreeMap: one line per loan, and the titles come out A to Z for free."),
+        Map.entry("most_borrowed", "Ranked: most loans first, ties A to Z, and only the top n. Map entries, a two-rule comparator and limit, in one stream."),
         Map.entry("read_totals", "You read a messy real file without crashing, and a missing file comes back as a proper exception."),
         Map.entry("summary_cli", "A real command-line program: clean output, a friendly message and exit code 1 when the file is missing."),
         Map.entry("package_catalog", "Catalog has a proper address now: package shelf.catalog in shelf/catalog/, and Maven builds the project."),

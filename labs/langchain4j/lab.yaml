@@ -24,7 +24,7 @@ before_you_start:
   - know: Java, meaning classes, interfaces, lists, maps and records
     why: Every chapter writes Java with LangChain4j.
     lab: java-basics
-    where: chapters 1 to 15
+    where: chapters 1 to 16
   - know: Building a small REST endpoint (helpful for the later chapters)
     why: The help desk goes on the web in the last part.
     lab: spring-boot-first-api

@@ -64,7 +64,7 @@ how to describe itself. `[I` is Java's internal name for "array of int", and the
 hexadecimal, that identifies this particular object. We printed two arrays, three runs in a row: each array kept
 its own code on every run (`[I@f4168b8` and `[I@3bd94634`), and running the program another way gave other codes.
 So the code tells objects apart; it means nothing about the values inside. `Arrays.toString(books)` is the fix: it prints the values. Remember `import java.util.Arrays;`
-at the top of the file, which is how you use a class from Java's library (chapter 16 explains imports).
+at the top of the file, which is how you use a class from Java's library (chapter 17 explains imports).
 :::
 
 :::step{type=example title="Worked example: the smallest number"}

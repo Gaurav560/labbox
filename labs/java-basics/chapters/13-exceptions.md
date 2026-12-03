@@ -285,7 +285,7 @@ A `try` block throws and nothing catches it in this method. Does its `finally` b
 :::step{type=deep-dive title="Go deeper: try-with-resources, catching too much, and the great debate"}
 **try-with-resources.** Since Java 7, things that must be closed (files, network connections) go in brackets after
 `try`, and Java closes them for you, even when an exception flies: `try (var in = new FileReader("a.txt")) { ... }`.
-Chapter 15 uses it to read files.
+Chapter 16 uses it to read files.
 
 **Do not catch everything.** `catch (Exception e) { }` with an empty block swallows every problem, including real
 bugs, silently. Catch the exact exception you expect, and do something useful with it.

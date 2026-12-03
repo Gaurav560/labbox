@@ -1,4 +1,4 @@
-// Chapter 17: the late fee. This code is correct: your job is to write the tests that prove it.
+// Chapter 18: the late fee. This code is correct: your job is to write the tests that prove it.
 package shelf;
 
 public class Fines {

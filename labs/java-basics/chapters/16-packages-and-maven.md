@@ -135,7 +135,7 @@ builds anything.
 |---|---|
 | `pom.xml` | the project's description: its name, Java version, libraries and plugins |
 | `src/main/java/` | your code, in package folders |
-| `src/test/java/` | tests (chapter 17) |
+| `src/test/java/` | tests (chapter 18) |
 | `target/` | everything Maven makes; delete it any time |
 
 `pom.xml` stands for Project Object Model. Its `<dependencies>` section is Maven's superpower: write a library's
@@ -283,5 +283,5 @@ You can now:
 One page of notes for this chapter.
 :::
 
-Next, chapter 17: tests with JUnit, so Shelf can prove it works, every time anything changes.
+Next, chapter 18: tests with JUnit, so Shelf can prove it works, every time anything changes.
 :::

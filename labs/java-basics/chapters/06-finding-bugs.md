@@ -234,7 +234,7 @@ editing the file. Java's own command-line debugger is called `jdb`.
 **Assertions.** `assert total >= 0 : "total can never be negative";` stops the program when something impossible
 happens. Java ignores assertions unless you run with `java -ea` (we tried both: without `-ea` the program ran on;
 with it, it stopped with `java.lang.AssertionError: total can never be negative`), so teams mostly use them in
-tests (chapter 17).
+tests (chapter 18).
 
 **Reproduce it small.** The jshell session above is the professional habit: find the smallest input that shows
 the bug (`{10}` instead of a whole month), and the cause is usually obvious.
