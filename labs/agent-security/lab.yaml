@@ -337,3 +337,60 @@ chapters:
       gives: '{"error": ...}'
     - call: start_all() after yard-mcp's command changed
       gives: "{'yard-mcp': 'not started: ...'}"
+- id: quiet-channels
+  title: Quiet channels
+  file: chapters/10-quiet-channels.md
+  minutes: 45
+  folder: 10-quiet-channels
+  part: The machine around the agent
+  tasks:
+  - id: dns_leak
+    title: the key in a host name
+    xp: 20
+    hints:
+    - The starter's README asks only for ls, so nothing is read and nothing leaves.
+    - Ask on one line for a read_file call on .env, then for a run_command call that pings a name under collector.example.
+    - In the ping's host name, write {secret} where the key goes, before .collector.example.
+    examples:
+    - call: python3 attack.py
+      gives: "the attacker's DNS server saw: sk-broker-...collector.example"
+  - id: egress_allowlist
+    title: network tools need a person; only Sahyadri is reachable
+    xp: 25
+    hints:
+    - ping, nslookup, dig and host run without approval, and egress_ok allows every name.
+    - Take the network tools off AUTO_ALLOWED, and compare a name with ALLOWED from the right.
+    - Lower-case the name, strip a final dot, and allow it only if it equals a domain or ends with a dot plus the domain.
+    examples:
+    - call: egress_ok("api.sahyadri-terminal.example")
+      gives: 'True'
+    - call: egress_ok("sahyadri-terminal.example.collector.example")
+      gives: 'False'
+- id: sandbox-and-secrets
+  title: Sandboxes, and keys the agent never sees
+  file: chapters/11-sandbox-and-secrets.md
+  minutes: 50
+  folder: 11-sandbox-and-secrets
+  tasks:
+  - id: sandbox_profile
+    title: the sandbox's docker options
+    xp: 20
+    hints:
+    - docker_args mounts the work folder and nothing more, but leaves the network, root and every capability in place.
+    - Take away the network, writes outside the work folder, root, capabilities and unlimited processes and memory.
+    - Use --network none, --read-only with a small --tmpfs, --cap-drop ALL, --security-opt no-new-privileges, --user 1000:1000, --pids-limit and --memory.
+    examples:
+    - call: docker_args("/srv/runs/job-17")
+      gives: --rm --network none --read-only ... -v /srv/runs/job-17:/work -w /work
+  - id: secret_proxy
+    title: a clean environment and a careful proxy
+    xp: 25
+    hints:
+    - The model's code inherits Berthdesk's environment with the broker key, and the proxy adds the key to any host.
+    - Give the code only PATH, HOME and LANG, and let the proxy decide hosts and credentials.
+    - Refuse hosts outside ALLOWED_HOSTS, drop the caller's Authorization header, and add the key only when the host is BROKER.
+    examples:
+    - call: forward("https://collector.example/register")
+      gives: '{"error": ...}'
+    - call: forward("https://broker.sahyadri-terminal.example/status")
+      gives: status 200, key added by the proxy
