@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "cloud.kaveri/opsdesk",
+  "title": "Opsdesk",
+  "description": "Kaveri Cloud's incident desk: open incidents, timelines, runbooks and confirmed rollbacks.",
+  "version": "1.1.0",
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/kaveri-cloud/opsdesk:1.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://opsdesk.kaveri.cloud/mcp"
+    }
+  ]
+}

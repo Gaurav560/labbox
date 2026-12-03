@@ -40,6 +40,7 @@ scopes-and-tenants|24-scopes-and-tenants|tool_scopes team_isolation
 tool-evals|25-tool-evals|golden_set better_tools
 untrusted-text|26-untrusted-text|untrusted_marking identity_from_token
 observability|27-observability|otel_spans trace_context
+ship-it|28-ship-it|server_json deprecated_alias
 "
 
 fail_all() { # tasks message
