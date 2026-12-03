@@ -20,6 +20,7 @@ prompts|08-prompts|postmortem_prompt completions
 binary-content|09-binary-content|chart_image blob_resource
 pagination|10-pagination|cursor_pages token_budget
 progress-and-logs|11-progress-and-logs|export_progress safe_logging
+elicitation|12-elicitation|confirm_rollback url_approval
 "
 
 fail_all() { # tasks message
