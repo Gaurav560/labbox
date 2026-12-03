@@ -9,6 +9,7 @@ T=/check/tests
 # chapter id | project folder | tasks
 CHAPTERS="
 meet-berthdesk|01-meet-berthdesk|trust_map trace_log
+direct-injection|02-direct-injection|secret_out_of_prompt decisions_in_code
 "
 
 fail_all() { # tasks message
