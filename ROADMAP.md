@@ -79,9 +79,9 @@ tasks a chapter. Photos count real photos only (not the notes pages).
 | sql-from-zero | SQL from zero | databases | 14 | 28 | 10.5 | Safar, bus ticket booking | 9 | full (22 Nov); rewritten and fact-checked 29 Nov (notes pages are still the old ones: no new images, owner) |
 | linux-on-call | Linux on call | devops | 15 | 31 | 11.3 | Tara, a radio telescope observatory | 17 | full (23 Nov); rewritten and fact-checked 29 Nov (notes pages are still the old ones: no new images, owner) |
 | git-without-fear | Git without fear | devops | 14 | 28 | 10 | Trails, a trekking website | 10 | full (22 Nov); rewritten and fact-checked 29 Nov (notes pages are still the old ones: no new images, owner) |
-| python-collections | Python collections | languages | 2 | 4 | 0.5 | | 0 | short, to rewrite |
-| java-collections | Java collections | languages | 2 | 4 | 0.5 | | 0 | short, to rewrite |
-| javascript-inside-out | JavaScript inside out | languages | 2 | 4 | 0.5 | | 0 | short, to rewrite |
+| python-collections | Python collections | languages | 2 | 4 | 0.5 | | 0 | folded into Python from zero, chapter 12 (Counting and grouping); unlisted (3 Dec) |
+| java-collections | Java collections | languages | 2 | 4 | 0.5 | | 0 | folded into Java from zero, chapter 15 (Sorted maps and rankings); unlisted (3 Dec) |
+| javascript-inside-out | JavaScript inside out | languages | 2 | 4 | 0.5 | | 0 | folded into JavaScript from zero, chapter 12 (Comparing arrays, and closures); unlisted (3 Dec) |
 | fastapi-first-api | FastAPI | frameworks | 21 | 42 | 17.5 | Lostdesk, the lost-property API of a city metro (FastAPI 0.165.0, SQLModel, image v2) | 17 | full (28 Nov, rebuilt from the one-chapter lab) |
 | express-api | Express, a real API | frameworks | 21 | 42 | 17.8 | Hivelog, the hive records API of a beekeepers' cooperative (Express 5.3, Node 22, Postgres 19, image v2) | 18 | full (29 Nov, grown from the one-chapter lab; no notes pages yet, owner) |
 | postgres-indexing-incident | Postgres: the slow checkout | databases | 1 | 1 | 0.3 | | 0 | folded into Postgres on call, chapter 5 (ids kept); unlisted (29 Nov) |
@@ -89,8 +89,11 @@ tasks a chapter. Photos count real photos only (not the notes pages).
 | rate-limiter | System design: a rate limiter | system-design | 10 | 20 | 8.3 | Pinpoint, a PIN code lookup API for partners (Python, FastAPI, Redis 7.4, nginx, k6; image v2) | 8 | full (3 Dec, grown from the two-chapter lab; no notes pages, owner; not on the home grid) |
 
 **Left in the content, by lab:**
-- The three short labs left (Python collections, Java collections, JavaScript inside out): the 29 November proposal
-  folds them into their from-zero courses; each needs the owner's OK, then the work.
+- The three short labs (Python collections, Java collections, JavaScript inside out) were folded into their
+  from-zero courses on 3 December (owner: "fold all three then. full standard"): one new chapter each, the short labs
+  unlisted. Every lab is now at the full standard. The home page's three short-lab screenshots were dropped (23 left):
+  `frontend/tools/home-shots.mjs` still drives VS Code, which the language labs no longer have, so new screenshots of
+  the language courses need the tool to drive the Lite editor first.
 - Drink examples: none left (owner, 23 November: rewritten in every lab, the app, drills, templates and specs).
   One internal task id stays, `q_paid_coffee` in sql-from-zero (learner progress is stored under it; it shows only
   in a code comment). Renaming it needs a data migration: ask first. The owner's own spec files were not touched.

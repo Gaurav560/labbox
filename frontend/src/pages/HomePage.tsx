@@ -26,7 +26,7 @@ const LIVE_SHOWN = 6; // lab titles listed under the tracks; the rest become "an
 // coming-soon cards, which are not links.
 const FEATURED = [
   "express-api", "fastapi-first-api", "go-basics",
-  "java-basics", "spring-boot-first-api", "javascript-inside-out",
+  "java-basics", "spring-boot-first-api", "javascript-basics",
   "python-basics", "sql-from-zero", "postgres-indexing-incident",
   "redis-in-practice", "linux-on-call", "git-without-fear",
   "postgres-transactions-and-locks",

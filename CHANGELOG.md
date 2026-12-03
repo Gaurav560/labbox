@@ -1,5 +1,17 @@
 # Changelog
 
+## 3 December: three short labs folded into the from-zero courses (4 of 4: the short labs hidden)
+
+- `python-collections`, `java-collections` and `javascript-inside-out` are `listed: false`, like the slow checkout
+  lab: out of the lab list and catalog, still open to learners who passed a task there. Nothing deleted.
+- `tracks/languages.yaml`: py-collections, java-collections and js-values now hold the new from-zero chapters; js-async
+  (promises, already in JavaScript chapter 16) is gone. Home: the hero tour's three short-lab scenes now name the
+  from-zero courses; the featured grid shows JavaScript from zero; the three short-lab screenshots left the rotation
+  (23 remain) and `home-shots.mjs` no longer lists them. Tests that used the short labs as "some listed lab" use
+  listed ones now (`test_slots.py`, `lab-slots.spec.ts`); `test_certificates.py` still borrows python-collections
+  directly, which works for an unlisted lab.
+- Every lab is now at the full standard (REWRITE_LIST: nothing left).
+
 ## 3 December: three short labs folded into the from-zero courses (3 of 4: JavaScript)
 
 - JavaScript from zero, new chapter 12, **Comparing arrays, and closures** (`closures`, folder `11b-closures`): why

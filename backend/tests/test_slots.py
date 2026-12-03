@@ -16,7 +16,7 @@ from sqlmodel import select
 
 from app.models import TaskProgress, User, Workspace, utcnow
 
-A, B, C = "python-basics", "python-collections", "fastapi-first-api"
+A, B, C = "python-basics", "git-without-fear", "fastapi-first-api"  # B: a listed lab (python-collections was folded in, 3 Dec)
 
 
 @pytest.fixture(scope="module")

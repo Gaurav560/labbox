@@ -1,4 +1,4 @@
-# Handoff: where the work stands (29 November 2026)
+# Handoff: where the work stands (3 December 2026)
 
 Read this first when a session starts. `AGENTS.md` has the rules and how to run and test, `ROADMAP.md`
 the status of every lab and phase, `CHANGELOG.md` the history (newest first), `CONTENT_STANDARD.md` what a
@@ -7,6 +7,14 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **Three short labs folded (3 December).** Owner: "fold all three then. full standard". One new chapter per
+  from-zero course, full standard (no AI images, so no notes pages): Python ch 12 Counting and grouping
+  (`counting-and-grouping`, folder `11b-counting-and-grouping`), Java ch 15 Sorted maps and rankings (`sorted-maps`,
+  `14b-sorted-maps`), JavaScript ch 12 Comparing arrays, and closures (`closures`, `11b-closures`). No existing folder
+  was renamed, so learners' work stays put; every later "chapter N" moved up by one (lessons, starter comments, other
+  labs' `before_you_start`). The short labs are `listed: false` (still open for learners who passed a task there);
+  tracks and the home tour point at the new chapters; their three home screenshots were dropped (the capture tool
+  needs Lite editor support before the language labs can be shot again). Not pushed, not deployed.
 - **Rate limiter: done (3 December).** Grown from 2 chapters to 10 (owner: "finish one lab for now", picked "Rate
   limiter, grown"; full standard, no AI images). Pinpoint, a PIN code lookup API; 20 tasks; image
   `labbox/rate-limiter:v2` (k6 added). Syllabus below, under "Syllabus: the rate limiter course". How it works:

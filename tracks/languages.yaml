@@ -77,8 +77,8 @@ nodes:
     requires: [js-methods-errors]
     chapters: [javascript-basics/11-classes, javascript-basics/12-async, javascript-basics/13-capstone]
   - id: js-values
-    title: JavaScript values
-    chapters: [javascript-inside-out/01-values-and-equality]
+    title: JavaScript comparing arrays and closures
+    chapters: [javascript-basics/closures]
   - id: go-first-steps
     title: Go first steps
     chapters: [go-basics/01-first-program, go-basics/02-numbers-and-text, go-basics/03-decisions, go-basics/04-loops]
@@ -91,17 +91,13 @@ nodes:
     requires: [go-slices]
     chapters: [go-basics/06-strings, go-basics/07-more-slices]
   - id: py-collections
-    title: Lists and dicts
+    title: Python counting and grouping
     requires: [py-functions]
-    chapters: [python-collections/01-lists-and-dicts, python-collections/02-sets-and-sorting]
+    chapters: [python-basics/counting-and-grouping]
   - id: java-collections
-    title: Java collections
+    title: Java sorted maps and rankings
     requires: [java-methods]
-    chapters: [java-collections/01-lists-and-maps, java-collections/02-sets-and-sorting]
-  - id: js-async
-    title: Closures and promises
-    requires: [js-values]
-    chapters: [javascript-inside-out/02-closures-and-promises]
+    chapters: [java-basics/sorted-maps]
   - id: go-maps
     title: Go maps and structs
     requires: [go-strings-slices]
