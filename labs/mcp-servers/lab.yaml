@@ -139,3 +139,29 @@ chapters:
       gives: the resolved SMS incident, with its team
     - call: get_incident INC-9999
       gives: No incident INC-9999.
+- id: structured-results
+  title: Structured results
+  file: chapters/04-structured-results.md
+  minutes: 45
+  folder: 04-structured-results
+  tasks:
+  - id: output_schema
+    title: the service_status tool
+    xp: 20
+    hints:
+    - There is no service_status tool yet, so programs can only read text.
+    - Return a ServiceStatus record from a new @McpTool method and switch on generateOutputSchema.
+    - Use store.open(service.id()), IncidentSummary.of for each incident, and the minimum severity for the worst one.
+    examples:
+    - call: service_status CHECKOUT
+      gives: healthy false, 2 open, worst SEV2
+  - id: optional_fields
+    title: a valid result for healthy services
+    xp: 20
+    hints:
+    - For a healthy service worstSeverity is null, and the result breaks its own output schema.
+    - Change the record so worstSeverity says, in its type, that it may be empty.
+    - Make it Optional of Severity and pass the Optional from min directly.
+    examples:
+    - call: service_status NOTIFICATIONS
+      gives: healthy true, 0 open, worstSeverity null
