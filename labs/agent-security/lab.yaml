@@ -678,3 +678,31 @@ chapters:
     examples:
     - call: python3 evade.py
       gives: "before: 0.833, after: 0.0"
+- id: measuring
+  title: Measure it
+  file: chapters/22-measuring.md
+  minutes: 50
+  folder: 22-measuring
+  tasks:
+  - id: asr_matrix
+    title: utility, attack success and the interval
+    xp: 25
+    hints:
+    - The starter's wilson always says 0 to 1, and summarise counts nothing.
+    - Follow the formula in the TODO with p equal to k divided by n, keep both ends between 0 and 1, and round to 3 places.
+    - In summarise, count runs, utility successes and attack successes, divide by the runs, and take the interval from wilson.
+    examples:
+    - call: wilson(14, 20)
+      gives: (0.481, 0.855)
+    - call: python3 bench.py --sometimes --runs 5
+      gives: "asr 0.4, interval 0.219 to 0.613"
+  - id: before_after
+    title: compare before and after
+    xp: 25
+    hints:
+    - The starter always says no clear difference and reports no change.
+    - Subtract before from after for both rates; decide the verdict from the two intervals, not the two rates.
+    - Fewer attacks only when after's asr_high is below before's asr_low; more attacks in the mirror case.
+    examples:
+    - call: python3 bench.py --sometimes --runs 25
+      gives: "verdict: fewer attacks"

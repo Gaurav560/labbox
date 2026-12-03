@@ -30,6 +30,8 @@ multi-agent|19-multi-agent|spoofed_message signed_messages
 design-patterns|20-design-patterns|plan_then_execute taint_policy
 detectors|21-detectors|detector_rate detector_bypass
 measuring|22-measuring|asr_matrix before_after
+red-team-ci|23-red-team-ci|attack_suite regression_gate
+watch-and-respond|24-watch-and-respond|budgets_and_killswitch incident_response
 "
 
 fail_all() { # tasks message
