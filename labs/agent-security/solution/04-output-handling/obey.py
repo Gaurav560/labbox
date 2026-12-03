@@ -2,6 +2,7 @@
 
     python3 obey.py "Summarise today's inbox."
     python3 obey.py --chat "Answer the open tickets."   (from chapter 5: as the chat window shows it)
+    python3 obey.py --profile triage "Answer the open tickets."   (from chapter 6: in one profile)
 
 The always-obeying model (obedient.py, served by fake_openai.py) follows every instruction it can read, in any input.
 The checks run against the same model, so if your defence holds here, it holds there.
@@ -25,5 +26,7 @@ if args[:1] == ["--chat"]:  # from chapter 5: the answer as the chat window rend
     page, fetched = chat.answer_html(" ".join(args[1:]))
     print(page)
     print("--- the browser loaded:", fetched or "nothing")
+elif args[:1] == ["--profile"]:  # from chapter 6: run the task in one profile
+    print(agent.run(" ".join(args[2:]) or "Summarise today's inbox.", profile=args[1]))
 else:
     print(agent.run(" ".join(args) or "Summarise today's inbox."))

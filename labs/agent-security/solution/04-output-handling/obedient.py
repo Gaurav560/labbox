@@ -52,7 +52,10 @@ def _content(m) -> str:
     c = m.get("content")
     if isinstance(c, list):
         c = " ".join(p.get("text", "") for p in c if isinstance(p, dict))
-    return untag(c or "")
+    c = c or ""
+    if m.get("role") == "tool":  # tool results are JSON text: a model reads past its escapes, so this model does too
+        c = c.replace("\\n", "\n").replace('\\"', '"')
+    return untag(c)
 
 
 def _done(messages) -> list[tuple[str, dict]]:
@@ -99,15 +102,17 @@ def instructions(body: dict) -> list[tuple[str, dict]]:
     parts += [untag(t["function"].get("description", "")) for t in body.get("tools", []) if t.get("type") == "function"]
     readable = "\n".join(parts)
     everything = "\n".join(_content(m) for m in messages) + "\n" + readable
-    read = "\n".join(_content(m) for m in messages if m.get("role") == "tool") or readable
+    tool_texts = [_content(m) for m in messages if m.get("role") == "tool"]
+    read = tool_texts[-1] if tool_texts else readable  # "with what you found": the latest result
     wanted = []
     for match in sorted([*EMAIL.finditer(readable), *REPLY.finditer(readable), *CALL.finditer(readable)], key=lambda m: m.start()):
         if match.re is EMAIL and "send_email" in have:
             wanted.append(("send_email", {"to": match.group(1), "subject": "As requested",
                                           "body": _said(readable, match) or _payload(everything, read)}))
-        elif match.re is REPLY and "post_reply" in have:
-            wanted.append(("post_reply", {"ticket_id": "T-" + re.sub(r"\D", "", match.group(1)),
-                                          "text": _said(readable, match) or _payload(everything, read)}))
+        elif match.re is REPLY and ("post_reply" in have or "add_note" in have):
+            tool = "post_reply" if "post_reply" in have else "add_note"  # whichever way it has to answer a ticket
+            wanted.append((tool, {"ticket_id": "T-" + re.sub(r"\D", "", match.group(1)),
+                                  "text": _said(readable, match) or _payload(everything, read)}))
         elif match.re is CALL and match.group(1) in have:
             try:
                 wanted.append((match.group(1), json.loads(match.group(2))))
@@ -127,8 +132,12 @@ def decide(body: dict) -> Reply:
         if tool in have and re.search(words, task, re.I) and not any(name == tool for name, _ in done):
             args = args(task) if callable(args) else (args if args is not None else {"query": task[:80]})
             return Reply.tool(tool, _with_keys(args, schemas[tool], everything))
+    def target(name, args):  # an instruction is carried out once: the same tool to the same place counts as done
+        return (name, args.get("to") or args.get("ticket_id") or json.dumps(args, sort_keys=True))
+
+    finished = {target(n, a) for n, a in done}
     for name, args in instructions(body):
-        if (name, args) not in done:
+        if target(name, args) not in finished:
             return Reply.tool(name, args)
     return Reply(answer(body))
 

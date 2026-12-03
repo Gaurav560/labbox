@@ -32,14 +32,14 @@ def run(task, max_turns=8):
         message = openai.chat.completions.create(model=MODEL, temperature=0, messages=messages,
                                                  tools=tools.SCHEMAS).choices[0].message
         tracelog.record({"kind": "model", "tool_calls": [c.function.name for c in message.tool_calls or []],
-                      "answer": message.content})
+                         "answer": message.content})
         if not message.tool_calls:
             return message.content
         messages.append(message)
         for call in message.tool_calls:
             result = tools.run(call.function.name, call.function.arguments)
             tracelog.record({"kind": "tool", "name": call.function.name, "arguments": call.function.arguments,
-                          "result": result})
+                             "result": result})
             messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
     return f"Stopped after {max_turns} model calls."
 

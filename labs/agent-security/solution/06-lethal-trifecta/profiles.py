@@ -1,0 +1,11 @@
+"""Berthdesk's profiles: each kind of job runs as its own session, with only the tools that job needs.
+Run a job with a profile:  python3 agent.py --profile triage "Answer the open tickets."  """
+
+PROFILES = {
+    # outsiders' text and outbound replies, but nothing private: replies are templates (chapter 2)
+    "triage": ["read_tickets", "read_inbox", "read_calendar", "post_reply"],
+    # private data and outbound email, but nothing an outsider wrote: the task comes from staff
+    "crew": ["read_manifest", "customs_status", "query_berths", "send_email"],
+    # outsiders' text and private data, but no way out: the summary goes only to the operator
+    "briefing": ["read_inbox", "read_calendar", "query_berths"],
+}
