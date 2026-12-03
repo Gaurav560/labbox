@@ -121,7 +121,7 @@ class Volume {
 ```
 
 1. The level is private, readable through a getter.
-2. `set` checks **first** and throws (chapter 13) when the value is bad.
+2. `set` checks **first** and throws (chapter 14) when the value is bad.
 3. Only then does it change the field, so a refused call leaves the volume exactly as it was.
 
 Your `BankAccount` has the same shape, with `deposit` and `withdraw`.
@@ -174,7 +174,7 @@ Mixtape says hello
 `p.hello()` worked. But `const later = p.hello` copied **just the function**, without its object. In JavaScript,
 `this` is decided by **how a function is called**, not where it was written: `p.hello()` has `p` before the dot, so
 `this` is `p`. `later()` has nothing before the dot, so `this` is `undefined`, and `undefined.name` crashes. (The file
-wraps that call in `try`/`catch`, chapter 13, so the crash is printed as one line and the program goes on.) Code
+wraps that call in `try`/`catch`, chapter 14, so the crash is printed as one line and the program goes on.) Code
 inside a class always follows strict mode (chapter 9), which is why `this` is `undefined` here rather than something
 stranger.
 
@@ -312,5 +312,5 @@ You can now:
 One page of notes for this chapter.
 :::
 
-Next, chapter 15: promises, async and await, and the order in which JavaScript really runs your code.
+Next, chapter 16: promises, async and await, and the order in which JavaScript really runs your code.
 :::

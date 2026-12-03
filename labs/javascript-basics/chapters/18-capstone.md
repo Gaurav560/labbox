@@ -45,9 +45,9 @@ line 24's amount is `abc`. So: 46 lines, minus the header, the blank line and 3 
 This is the biggest function in the course, and that is exactly when to stop and plan, in plain words, before any
 code:
 
-1. Read every line of the file (chapter 16), keeping each line's **number**.
+1. Read every line of the file (chapter 17), keeping each line's **number**.
 2. Skip the header and blank lines. Split each other line into date, category and amount.
-3. A row is **bad** when its category is empty or its amount is not a number (chapter 13). Note its line number.
+3. A row is **bad** when its category is empty or its amount is not a number (chapter 14). Note its line number.
 4. From the good rows: the total (chapter 11's `reduce`), the count, the average (0 when there are none), and the
    total per category (chapter 10's counting pattern). Round money to two decimals.
 
@@ -162,7 +162,7 @@ press **Check**.
 The usual slips, each one tried against the real check:
 
 - Testing the amount with `Number.isNaN` alone. Line 16's empty amount becomes `Number("")`, which is `0`, so it
-  counts as a good row: the report says `42 rows, average 716.33` and `bad lines [24,32]`. Chapter 13's trap, in real
+  counts as a good row: the report says `42 rows, average 716.33` and `bad lines [24,32]`. Chapter 14's trap, in real
   data. The check has a small file with exactly this row.
 - Removing the blank lines first (with `filter`) and numbering what is left. Every line after the blank one comes out
   one too small, and the check tells you that line numbers count the blank line too.
@@ -189,7 +189,7 @@ There are no good rows at all. What should the average be?
 - [x] `0`
 - [ ] It should throw
 :::explain
-`0 / 0` is `NaN`, which would spoil anything it touches (chapter 13). Check for an empty list first.
+`0 / 0` is `NaN`, which would spoil anything it touches (chapter 14). Check for an empty list first.
 :::
 :::
 

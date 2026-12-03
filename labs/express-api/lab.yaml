@@ -32,11 +32,11 @@ before_you_start:
   - know: Modules with require and module.exports, and JSON
     why: Hivelog is split into files that require each other, and every answer is JSON.
     lab: javascript-basics
-    where: chapter 12 (Modules and JSON)
+    where: chapter 13 (Modules and JSON)
   - know: Errors, promises and async/await
     why: Routes that talk to a database are async functions, and errors must be caught and answered.
     lab: javascript-basics
-    where: chapters 13 and 15 (Errors, Promises and async/await)
+    where: chapters 14 and 16 (Errors, Promises and async/await)
   - know: SELECT, WHERE, JOIN and INSERT in SQL
     why: From chapter 11 Hivelog keeps its records in Postgres, and you write the queries.
     lab: sql-from-zero

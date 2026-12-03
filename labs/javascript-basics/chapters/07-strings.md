@@ -236,7 +236,7 @@ The spread walks real characters: `h`, `i` and the note. (`"hi🎵".length` woul
 :::step{type=deep-dive title="Go deeper: replaceAll, padStart and template tricks"}
 **replaceAll.** `"a-b-c".replaceAll("-", " ")` gives `"a b c"`. Plain `replace` changes only the first one.
 
-**padStart.** `String(5).padStart(2, "0")` gives `"05"`: perfect for showing `3:05` as a song length. Chapter 12 uses
+**padStart.** `String(5).padStart(2, "0")` gives `"05"`: perfect for showing `3:05` as a song length. Chapter 13 uses
 it.
 
 **Multi-line text.** Backtick strings can span several lines, and `${...}` can hold any expression:

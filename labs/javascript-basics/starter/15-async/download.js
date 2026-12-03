@@ -1,4 +1,4 @@
-// Chapter 15: three songs to download. One at a time, or all at once?
+// Chapter 16: three songs to download. One at a time, or all at once?
 const download = (title, ms) => new Promise((resolve) => setTimeout(() => resolve(title), ms));
 
 async function oneByOne() {

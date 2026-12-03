@@ -1,4 +1,4 @@
-// Chapter 17: tests for formatDuration. Run them with: node --test
+// Chapter 18: tests for formatDuration. Run them with: node --test
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { formatDuration } = require("./duration.js");

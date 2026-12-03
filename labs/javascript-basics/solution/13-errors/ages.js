@@ -1,4 +1,4 @@
-// Chapter 13: errors.
+// Chapter 14: errors.
 
 function parseAge(text) {
   const trimmed = String(text).trim();

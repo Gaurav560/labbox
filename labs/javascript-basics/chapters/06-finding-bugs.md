@@ -180,7 +180,7 @@ true
 
 Look at the third question: a single song of 200 seconds gives **0**. That kind of small, sharp test makes a bug
 obvious, and in the REPL it takes two seconds. (The `undefined` after the first line is just the REPL saying "that
-line gave back nothing"; `require` loads a file, and chapter 12 explains it.)
+line gave back nothing"; `require` loads a file, and chapter 13 explains it.)
 :::
 
 :::step{type=task task=fix_can_add title="Your turn: at the limit means no more"}

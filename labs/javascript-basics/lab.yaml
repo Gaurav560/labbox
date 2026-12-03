@@ -10,7 +10,7 @@ track: languages
 ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
 tags: [javascript, beginner]
 level: beginner
-estimated_minutes: 795
+estimated_minutes: 840
 cover: cover.svg
 cover_credit: { by: "Logos: javascript", source: "devicon (MIT)" }
 # What a learner needs to know first (shown on the course page; owner, 24 November).
@@ -344,6 +344,36 @@ chapters:
     - call: sortByLength(["banana", "fig", "apple", "kiwi", "date"])
       gives: '["fig", "date", "kiwi", "apple", "banana"]'
       note: ties alphabetical
+- id: closures
+  title: Comparing arrays, and closures
+  file: chapters/11b-closures.md
+  minutes: 45
+  folder: 11b-closures
+  tasks:
+  - id: same_tracks
+    title: 'tracks.js: sameTracks(a, b)'
+    hints:
+    - === on two arrays asks whether they are the very same array, not whether they hold the same tracks.
+    - Two playlists match when they have the same length and the track at every position matches.
+    - Compare the lengths first, then use every() with the index to compare a[i] and b[i].
+    examples:
+    - call: "sameTracks([Neon Lanes, Slow Sunday], [Neon Lanes, Slow Sunday])"
+      gives: "true"
+      note: "two arrays, same tracks"
+    - call: "sameTracks([Neon Lanes], [Neon Lanes, Slow Sunday])"
+      gives: "false"
+  - id: id_maker
+    title: 'tracks.js: makeIdMaker(prefix)'
+    hints:
+    - makeIdMaker must give back a function, and that function must remember a count between calls.
+    - Declare the count with let inside makeIdMaker, outside the function it gives back.
+    - In the inner function, add 1 to the count first, then build the text from the prefix, a dash and the count.
+    examples:
+    - call: "const next = makeIdMaker(\"track\"); next(); next()"
+      gives: "\"track-1\", \"track-2\""
+    - call: "a second maker, makeIdMaker(\"mix\")"
+      gives: "\"mix-1\""
+      note: "each maker counts on its own"
 - id: modules-and-json
   title: Modules and JSON
   file: chapters/12-modules-and-json.md

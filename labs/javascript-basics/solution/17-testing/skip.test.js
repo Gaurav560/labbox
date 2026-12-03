@@ -1,4 +1,4 @@
-// Chapter 17: tests for the Skip button. Run them with: node --test
+// Chapter 18: tests for the Skip button. Run them with: node --test
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { nextIndex } = require("./skip.js");

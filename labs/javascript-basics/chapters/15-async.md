@@ -84,7 +84,7 @@ async function playNext() {
 
 - `await` only works inside a function marked `async`.
 - An `async` function always gives back a promise, so whoever calls it awaits it too.
-- If the promise is rejected, `await` **throws**, so chapter 13's `try`/`catch` works as usual.
+- If the promise is rejected, `await` **throws**, so chapter 14's `try`/`catch` works as usual.
 
 :::picture{name="parallel-tickets" concept="async and await"}
 One suspended function can wait while other work keeps moving.
@@ -289,5 +289,5 @@ You can now:
 One page of notes for this chapter.
 :::
 
-Next, chapter 16: files and a command-line program, so Mixtape can read real playlists from disk.
+Next, chapter 17: files and a command-line program, so Mixtape can read real playlists from disk.
 :::

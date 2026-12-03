@@ -1,4 +1,4 @@
-// Chapter 14: classes.
+// Chapter 15: classes.
 
 class BankAccount {
   #balance = 0;

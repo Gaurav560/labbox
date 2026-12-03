@@ -1,4 +1,4 @@
-// Chapter 14: one class, many songs, each with its own plays.
+// Chapter 15: one class, many songs, each with its own plays.
 class Song {
   #plays = 0;
 

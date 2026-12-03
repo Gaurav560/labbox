@@ -1,4 +1,4 @@
-// Chapter 17: how long a song or a playlist is. This code is correct: your job is to write tests that prove it.
+// Chapter 18: how long a song or a playlist is. This code is correct: your job is to write tests that prove it.
 
 /** 245 seconds is "4:05"; an hour or more shows hours too: 3725 seconds is "1:02:05". Negative seconds throw. */
 function formatDuration(seconds) {
