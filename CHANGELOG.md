@@ -1,5 +1,34 @@
 # Changelog
 
+## 4 December: a new course, Build your own MCP servers (28 chapters, Opsdesk)
+
+- **Opsdesk**, the incident desk of Kaveri Cloud (checkout for small shops), built as an MCP server in Java with Spring
+  Boot 4.2, Spring AI 2.1 and the MCP Java SDK 2.2: 28 chapters, 56 tasks, about 22 hours, six parts. Researched first
+  (`reports/MCP server courses in Spring AI.md`). Lab `mcp-servers` (image `labbox/mcp-servers:v1`, checks offline with
+  the Java MCP client), listed, in the AI track, in the `test_test_lab` list.
+- Parts: a server that speaks MCP (1 to 6), everything a server can offer (7 to 12: resources, prompts and completions,
+  binary content, pages and answer size, progress and safe logs, elicitation), transports, clients and tests (13 to 16:
+  sampling and roots retired, stdio, a Spring AI client, tests over MCP), the 2026-07-28 protocol (17 to 21: MODERN,
+  handles, round trips, live lists, long jobs), security (22 to 24: Origin and Host, API keys, OAuth with a local
+  Spring Authorization Server, scopes and teams), production (25 to 28: tool evaluations, untrusted text, OpenTelemetry
+  traces, a registry entry and a deprecated alias).
+- Real gpt-4o-mini results through the lab gateway (chapters 13, 15, 25, 26): summaries with a quiet mistake; an
+  assistant that drops an incident and asks instead of reading a runbook; a golden set at 8 of 12 before better
+  descriptions and 12 of 12 after (98 more prompt tokens per request); an injected ticket obeyed in 6 of 6 runs with raw
+  notes and 0 of 6 with fenced notes.
+- Findings in Spring AI 2.1 and the SDK, each taught where it bites: MODERN skips methods that take McpSyncRequestContext
+  with only a start-up warning; ctx.progress without a token logs a warning each time; sealed request state is readable,
+  bound to the tool but not its arguments, and needs a key of 32 bytes or more; hosts are matched with their port (421);
+  Spring Security 7 serves Protected Resource Metadata but claims TLS-bound tokens by default; Spring Boot keeps one trace
+  in ten; the public MCP Registry does not list private servers.
+- 29 real photos (public domain or freely licensed, credited); no notes pages (no AI images).
+- Try it: `/courses/mcp-servers`, then chapter 1. Chapters 23 on need the lab's sign-in service (`signin/`, port 9090).
+
+## 4 December (night): the website shows Build your own MCP servers as live
+
+- Ukiyo: the hero's MCP servers placeholder is live (Java and Spring AI scene with Opsdesk), the FAQ lists it. Both
+  designs: the home page AI-labs section and `LAB_TONES` include it.
+
 ## 3 December (night): the website shows Agent security as live
 
 - The Ukiyo hero, posters and dashboard showed the course as "AI security: hack and defend AI agents", Coming soon
