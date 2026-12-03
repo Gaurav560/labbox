@@ -26,7 +26,7 @@ format_price(120)                # bring the name in directly
 ```
 
 The first keeps it obvious where each name comes from; the second is shorter. Both are everywhere in real code.
-You have used the first style since chapter 14: `import csv`, then `csv.DictReader`.
+You have used the first style since chapter 15: `import csv`, then `csv.DictReader`.
 
 Open `tracker.py`. Right now `format_price` is defined inside it. That works, but every other program that wants
 to show money would have to copy it. Copies drift apart: someone fixes a bug in one copy and the others stay
@@ -55,7 +55,7 @@ When Python meets `import money`, it goes looking. Press Play to follow the sear
 Python checks the modules it already loaded, then your script's folder, then the standard library, then installed packages.
 :::
 
-So right now, in the chapter 16 folder:
+So right now, in the chapter 17 folder:
 
 ```bash run
 cd /workspace/16-modules && python3 -c "import money"
@@ -70,7 +70,7 @@ it.
 
 One more thing worth knowing: `import` **runs the module's file**, from the top, the first time it is imported.
 That is how the functions get defined. It also means any `print` at the top level of a module runs on import:
-chapter 18 shows how to keep modules quiet.
+chapter 19 shows how to keep modules quiet.
 :::
 
 :::step{type=example title="Worked example: one module, two programs"}
@@ -126,8 +126,8 @@ included". A few you will use again and again:
 | `math` | maths functions | `math.sqrt(16)` | `4.0` |
 | `datetime` | dates and times | `date(2026, 11, 22).strftime("%A")` (`%A` means "the weekday's name") | `'Sunday'` |
 | `random` | random choices | `random.choice(["jelly", "cookie"])` | either one |
-| `csv`, `json` | data files | chapter 14 | |
-| `pathlib` | file paths | chapter 14 | |
+| `csv`, `json` | data files | chapter 15 | |
+| `pathlib` | file paths | chapter 15 | |
 
 The **median** is the middle value once the numbers are sorted. With an even count, it is the average of the two
 middle ones: the median of `[1, 2, 3, 4]` is `2.5`. Money apps like it because one huge expense (rent, say) does
@@ -249,5 +249,5 @@ You can now:
 One page of notes for this chapter.
 :::
 
-Next, chapter 17: testing, so you can prove your code works, and keep it working.
+Next, chapter 18: testing, so you can prove your code works, and keep it working.
 :::

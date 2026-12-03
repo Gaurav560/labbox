@@ -1,4 +1,4 @@
-# Chapter 18: a finished copy of chapter 14's read_totals, so this program does not depend on your chapter 14.
+# Chapter 19: a finished copy of chapter 15's read_totals, so this program does not depend on your chapter 15.
 import csv
 
 

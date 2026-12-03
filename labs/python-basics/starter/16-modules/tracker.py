@@ -1,4 +1,4 @@
-# Chapter 16: Pocket's main program. Its money helpers belong in a module of their own, money.py.
+# Chapter 17: Pocket's main program. Its money helpers belong in a module of their own, money.py.
 # TODO (task money_module): create money.py with format_price(amount) and to_paise(amount), then import
 # both here instead of defining format_price in this file. The output must stay exactly the same.
 

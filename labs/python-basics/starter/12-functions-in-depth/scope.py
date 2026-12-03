@@ -1,4 +1,4 @@
-# Chapter 12: where do names live? Run it and compare the two prints of total.
+# Chapter 13: where do names live? Run it and compare the two prints of total.
 total = 100
 
 

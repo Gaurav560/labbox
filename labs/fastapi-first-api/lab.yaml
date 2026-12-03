@@ -31,7 +31,7 @@ before_you_start:
   - know: Classes, and type hints like name str
     why: FastAPI reads your type hints to check the data, and request bodies are small classes (Pydantic models).
     lab: python-basics
-    where: chapter 15 (Classes and objects) and chapter 12 (Functions in depth)
+    where: chapter 16 (Classes and objects) and chapter 13 (Functions in depth)
 image: labbox/fastapi-first-api:v2
 resources:
   cpus: 0.5

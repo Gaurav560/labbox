@@ -1,4 +1,4 @@
-# Chapter 13: errors. Pocket meets text that is not a number.
+# Chapter 14: errors. Pocket meets text that is not a number.
 
 
 def to_number(text):

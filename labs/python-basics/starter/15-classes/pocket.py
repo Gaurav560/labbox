@@ -1,4 +1,4 @@
-# Chapter 15: classes. Pocket's own kinds of values: one Expense, and a Pocket that holds many of them.
+# Chapter 16: classes. Pocket's own kinds of values: one Expense, and a Pocket that holds many of them.
 
 
 class Expense:

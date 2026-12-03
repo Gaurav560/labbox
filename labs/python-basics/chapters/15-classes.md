@@ -94,7 +94,7 @@ w.can_afford(120)    # True
 w.can_afford(900)    # False
 ```
 
-1. `__init__` gives a parameter a default (chapter 12), so `Wallet()` starts at 0.
+1. `__init__` gives a parameter a default (chapter 13), so `Wallet()` starts at 0.
 2. `deposit` **changes** the object: the wallet remembers its balance between calls.
 3. `can_afford` **answers a question** about the object, using its own data.
 
@@ -151,7 +151,7 @@ class Pocket:
 Then methods work on that list: `add` appends to `self.expenses`, `total` adds up the amounts, `biggest` finds
 the largest. Inside them you use everything from Part 2: loops, `sum`, `max` with a `key` (chapter 11).
 
-Now the trap, chapter 12's shared list in a new disguise. Writing the list **in the class body**, outside
+Now the trap, chapter 13's shared list in a new disguise. Writing the list **in the class body**, outside
 `__init__`, looks almost the same:
 
 ```python
@@ -264,6 +264,6 @@ You can now:
 One page of notes for this chapter.
 :::
 
-Next, chapter 16: modules and packages, so Pocket's code can live in several files, and use code other people
+Next, chapter 17: modules and packages, so Pocket's code can live in several files, and use code other people
 wrote.
 :::

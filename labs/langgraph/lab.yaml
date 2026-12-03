@@ -23,7 +23,7 @@ before_you_start:
   - know: Python functions, dictionaries, classes and type hints
     why: Graphs are Python functions that read and return a state dictionary.
     lab: python-basics
-    where: chapters 1 to 16
+    where: chapters 1 to 17
   - know: Calling a chat model, tools and messages in LangChain
     why: Every node that thinks calls a LangChain chat model.
     lab: langchain

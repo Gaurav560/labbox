@@ -1,5 +1,20 @@
 # Changelog
 
+## 3 December: three short labs folded into the from-zero courses (1 of 4: Python)
+
+- Owner: "fold all three then. full standard". Each short lab's missing topic becomes one new chapter in its from-zero
+  course; topics the course already taught are dropped. No folder is renamed (learners' work stays where it is); the new
+  folder sorts into place (`11b-...`), and every later "chapter N" in lessons, starter comments and other labs'
+  `before_you_start` moved up by one.
+- Python from zero, new chapter 12, **Counting and grouping** (`counting-and-grouping`, folder
+  `11b-counting-and-grouping`): `Counter`, `most_common` and its first-seen tie order, `defaultdict(list)`, the
+  `dict.fromkeys(keys, [])` shared-list trap, counter maths and `setdefault` in Go deeper. Tasks `top_categories` and
+  `names_by_category` on a month of Pocket's expenses. Every output captured in the lab image; the slips tried against
+  the check (most_common ties, reverse=True on a tuple key, Counter of whole dicts, a plain dict's KeyError,
+  `defaultdict(list())`, fromkeys, sets, sorted names), each named by its message. Photos: Hollerith's 1890 census
+  dials (Marcin Wichary, CC BY 2.0), a ship's mail pigeonholes (U.S. Navy, public domain). Diagrams `defaultdict-steps`
+  (playing) and `fromkeys-shared`. No notes page (no AI images for now). The course is 20 chapters, 41 tasks.
+
 ## 3 December: the rate limiter course, grown from 2 chapters to 10
 
 - Owner: "finish one lab for now", and picked "Rate limiter, grown"; "full standard, no handwritten OpenAI generated

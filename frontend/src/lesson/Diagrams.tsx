@@ -88,6 +88,41 @@ function DefaultList() {
   );
 }
 
+/** dict.fromkeys(keys, []): every key points at the one list; defaultdict(list) makes one list per key. */
+function FromkeysShared() {
+  return (
+    <Svg viewBox="0 0 440 214" label="With dict.fromkeys, the keys food, travel and bills all point to one shared list; with defaultdict, each key has its own list">
+      <text className="dg-note dg-code" x={10} y={18}>dict.fromkeys(cats, [])</text>
+      <g className="dg-cells-small">
+        <Box x={10} y={28} w={70} h={26} label='"food"' tone="accent" code />
+        <Box x={10} y={60} w={70} h={26} label='"travel"' tone="accent" code />
+        <Box x={10} y={92} w={70} h={26} label='"bills"' tone="accent" code />
+      </g>
+      <Arrow x1={82} y1={41} x2={226} y2={66} />
+      <Arrow x1={82} y1={73} x2={226} y2={73} />
+      <Arrow x1={82} y1={105} x2={226} y2={80} />
+      <g className="dg-cells-small">
+        <Box x={230} y={58} w={62} h={30} label="lunch" code />
+        <Box x={296} y={58} w={56} h={30} label="auto" code />
+        <Box x={356} y={58} w={64} h={30} label="phone" code />
+      </g>
+      <text className="dg-note" x={230} y={44}>one list for every key</text>
+      <text className="dg-note dg-code" x={10} y={146}>defaultdict(list)</text>
+      <g className="dg-cells-small">
+        <Box x={10} y={156} w={70} h={26} label='"food"' tone="accent" code />
+        <Box x={10} y={186} w={70} h={26} label='"travel"' tone="accent" code />
+      </g>
+      <Arrow x1={82} y1={169} x2={226} y2={169} />
+      <Arrow x1={82} y1={199} x2={226} y2={199} />
+      <g className="dg-cells-small">
+        <Box x={230} y={156} w={62} h={26} label="lunch" tone="copy" code />
+        <Box x={230} y={186} w={56} h={26} label="auto" tone="copy" code />
+      </g>
+      <text className="dg-note" x={304} y={190}>a new list for each key</text>
+    </Svg>
+  );
+}
+
 /** Go slices: two slice headers viewing one array; slices.Clone gets its own array. */
 function SliceArray() {
   return (
@@ -5752,7 +5787,27 @@ function RlBackoff() {
   );
 }
 
+function DefaultdictSteps() {
+  return (
+    <SketchSteps
+      title="groups[cat].append(name), the first time and the second"
+      intro="Press Play to follow two expenses into a defaultdict(list)."
+      label="defaultdict"
+      steps={[
+        { label: "Start", says: "groups = defaultdict(list) is empty. It remembers one thing: the function list, to call when a key is missing." },
+        { label: "Ask for food", says: 'The first expense is lunch, in food. groups["food"] looks for the key food and does not find it.' },
+        { label: "Call list()", says: "Instead of raising a KeyError, the defaultdict calls list(), which gives a new empty list []." },
+        { label: "Store it", says: 'It stores that empty list under food and hands it back, so groups is now {"food": []}.' },
+        { label: "Append", says: '.append("lunch") adds to the list it was handed: groups is {"food": ["lunch"]}.' },
+        { label: "Food again", says: 'The next food expense is dinner. This time food is there, so groups["food"] just gives back the existing list.' },
+        { label: "Append again", says: '.append("dinner") adds to it: {"food": ["lunch", "dinner"]}. list() was called once, only for the new key.' },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
+  "defaultdict-steps": DefaultdictSteps,
   "rl-two-servers": RlTwoServers,
   "rl-race": RlRace,
   "rl-backoff": RlBackoff,
@@ -6008,6 +6063,7 @@ const DIAGRAMS: Record<string, () => JSX.Element> = {
   "object-reference": ObjectReference,
   "shared-list": SharedList,
   "default-list": DefaultList,
+  "fromkeys-shared": FromkeysShared,
   "slice-array": SliceArray,
   "error-chain": ErrorChain,
   "value-vs-pointer": ValueVsPointer,

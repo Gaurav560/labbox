@@ -8,7 +8,7 @@ track: languages
 ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
 tags: [python, beginner]
 level: beginner
-estimated_minutes: 815
+estimated_minutes: 855
 cover_scene: "A calm desk with a laptop showing a few lines of Python, a notebook with marks and prices, soft morning light."
 cover: cover.svg
 cover_credit: { by: "Logos: python", source: "devicon (MIT)" }
@@ -362,6 +362,36 @@ chapters:
         - call: "[e[\"name\"] for e in by_amount(WEEK)]"
           gives: "[\"rent\", \"phone\", \"books\", \"lunch\", \"bus\"]"
           note: "books and lunch tie on 120"
+  - id: counting-and-grouping
+    title: Counting and grouping
+    file: chapters/11b-counting-and-grouping.md
+    minutes: 40
+    folder: 11b-counting-and-grouping
+    tasks:
+      - id: top_categories
+        title: "counting.py: the busiest categories"
+        hints:
+          - "Two steps: count how many expenses each category has, then rank the counts."
+          - "Counter counts anything you loop over, and its items() are (category, count) pairs that sorted() can rank."
+          - "Rank the pairs with a key of minus the count, then the category, and keep the first n."
+        examples:
+        - call: "top_categories(MONTH, 2)"
+          gives: "[(\"food\", 4), (\"bills\", 2)]"
+          note: "bills and travel tie on 2: A to Z"
+        - call: "top_categories([], 3)"
+          gives: "[]"
+      - id: names_by_category
+        title: "counting.py: names, grouped by category"
+        hints:
+          - "The first time a category shows up, there is no list for it yet. A plain dict crashes with a KeyError."
+          - "A defaultdict makes an empty list for a missing key the moment you ask for it; give it the function list."
+          - "Loop over the expenses and append each name to the list under its category, then give back a plain dict."
+        examples:
+        - call: "names_by_category(MONTH)[\"food\"]"
+          gives: "[\"lunch\", \"dinner\", \"lunch\", \"groceries\"]"
+          note: "both lunches, in order"
+        - call: "names_by_category([])"
+          gives: "{}"
   - id: 09-functions-in-depth
     title: Functions in depth
     file: chapters/12-functions-in-depth.md

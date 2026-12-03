@@ -26,7 +26,7 @@ before_you_start:
   - know: Python functions, lists, dictionaries, sets and loops
     why: Every task is a Python function in fieldbook.py.
     lab: python-basics
-    where: chapters 1 to 12
+    where: chapters 1 to 13
   - know: NumPy arrays (helpful, not required)
     why: Chapters 3 to 7 use NumPy for vectors and matrices; each operation is explained where it is used.
   - know: What a language model and a prompt are (helpful)

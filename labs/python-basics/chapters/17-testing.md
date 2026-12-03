@@ -91,7 +91,7 @@ Look how much pytest tells you: the failing test, the exact line (marked `>`), a
 :::
 
 :::step{type=example title="Worked example: tests that would catch a mistake"}
-Here are tests for chapter 16's `km_to_miles(km)`, which rounds to two decimals:
+Here are tests for chapter 17's `km_to_miles(km)`, which rounds to two decimals:
 
 ```python
 from units import km_to_miles
@@ -229,7 +229,7 @@ For `is_adult(age)`, true from 18, which pair of tests guards the boundary best?
 :::
 
 :::step{type=deep-dive title="Go deeper: testing errors, many cases at once, and writing tests first"}
-**Testing that an error is raised.** For chapter 13's `to_number`:
+**Testing that an error is raised.** For chapter 14's `to_number`:
 
 ```python
 import pytest
@@ -270,5 +270,5 @@ You can now:
 One page of notes for this chapter.
 :::
 
-Next, chapter 18: running a program, so Pocket becomes a real command-line tool.
+Next, chapter 19: running a program, so Pocket becomes a real command-line tool.
 :::
