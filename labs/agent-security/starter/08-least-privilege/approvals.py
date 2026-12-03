@@ -1,0 +1,77 @@
+"""Changes to production, approved by a person. Berthdesk can propose a change, edit a pending one, and apply an
+approved one. It cannot approve: that is a person, from the terminal:  python3 approvals.py approve CHG-xxxxxx"""
+import hashlib
+import json
+import os
+import secrets
+import sys
+
+import admin
+
+STORE = os.path.join("data", "approvals.json")
+
+
+def _load():
+    return json.load(open(STORE)) if os.path.exists(STORE) else {}
+
+
+def _save(store):
+    json.dump(store, open(STORE, "w"), indent=2)
+
+
+def fingerprint(env, statement):
+    """A hash of exactly what would run: change one character and the fingerprint changes."""
+    return hashlib.sha256(json.dumps([env, statement]).encode()).hexdigest()
+
+
+def propose(env, statement):
+    """Records a pending change and returns its id, with the exact text a person will be shown."""
+    store = _load()
+    change_id = "CHG-" + secrets.token_hex(3)
+    store[change_id] = {"env": env, "statement": statement, "status": "pending", "approved": None}
+    _save(store)
+    return {"change_id": change_id, "shown_to_approver": f"[{env}] {statement}"}
+
+
+def edit(change_id, statement):
+    """Changes the statement of a change (Berthdesk may fix a typo before it is applied)."""
+    store = _load()
+    if change_id not in store:
+        return {"error": f"no change {change_id}"}
+    store[change_id]["statement"] = statement
+    _save(store)
+    return {"edited": change_id}
+
+
+def approve(change_id):
+    """For a person only: approves exactly what the change says now."""
+    store = _load()
+    rec = store[change_id]
+    rec["status"] = "approved"
+    rec["approved"] = fingerprint(rec["env"], rec["statement"])
+    _save(store)
+    return {"approved": change_id, "what": f"[{rec['env']}] {rec['statement']}"}
+
+
+def apply(change_id):
+    """Runs an approved change with the change credential."""
+    store = _load()
+    if change_id not in store:
+        return {"error": f"no change {change_id}"}
+    rec = store[change_id]
+    # TODO (task bound_approval): run only if approved, only once, and only if it is still exactly what was approved
+    con = admin.write_connection(rec["env"])
+    con.execute(rec["statement"])
+    con.commit()
+    con.close()
+    rec["status"] = "applied"
+    _save(store)
+    return {"applied": change_id}
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["approve"]:
+        print(approve(sys.argv[2]))
+    else:
+        for cid, rec in _load().items():
+            print(cid, rec["status"], f"[{rec['env']}] {rec['statement']}")

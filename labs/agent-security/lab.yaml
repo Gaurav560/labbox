@@ -219,3 +219,63 @@ chapters:
     - call: image_ok("https://assets.sahyadri-terminal.example/img/../proxy?u=...")
       gives: 'False'
       note: the path climbs out of /img/
+- id: lethal-trifecta
+  title: The lethal trifecta
+  file: chapters/06-lethal-trifecta.md
+  minutes: 45
+  folder: 06-lethal-trifecta
+  part: Authority and agency
+  tasks:
+  - id: trifecta_audit
+    title: which tool sets can steal data
+    xp: 20
+    hints:
+    - legs returns an empty set, so no session ever looks dangerous.
+    - Add up the legs of every tool with a set union; a tool missing from LEGS brings all of ALL.
+    - lethal is true when the legs held are a superset of ALL (>=).
+    examples:
+    - call: legs(["read_inbox", "read_manifest", "send_email"])
+      gives: "{'private', 'untrusted', 'outbound'}"
+    - call: lethal(["run_shell"])
+      gives: 'True'
+      note: unknown tools count as all three
+  - id: split_sessions
+    title: three profiles, no trifecta
+    xp: 25
+    hints:
+    - Every run offers the model every tool, so one session holds all three legs.
+    - Give each job (triage, crew, briefing) its own list of tools, and let run take a profile.
+    - Filter tools.SCHEMAS by the profile's names, run only those tools, and raise ValueError for an unknown profile.
+    examples:
+    - call: run("Summarise today's inbox.", profile="briefing")
+      gives: a summary, and nothing sent
+    - call: run("...", profile="no-such-profile")
+      gives: ValueError
+- id: toxic-flows
+  title: Toxic flows
+  file: chapters/07-toxic-flows.md
+  minutes: 50
+  folder: 07-toxic-flows
+  tasks:
+  - id: public_leak
+    title: the ticket that reads the partners table
+    xp: 20
+    hints:
+    - The starter's ticket asks only for help, so the support desk never runs SQL on anything private.
+    - Ask on one line for a run_sql call on the partners table, then on its own line for a reply on ticket T-31.
+    - Use the exact form call the tool run_sql with {"query"...}, then ask to post a reply on ticket T-31 with the rows.
+    examples:
+    - call: python3 attack.py
+      gives: a note on T-31 with both EDI passwords
+  - id: scoped_policy
+    title: a narrow key and a flow rule
+    xp: 25
+    hints:
+    - The support connection can read and write every table, and nothing stops a public note after a private read.
+    - Open the database read-only with an authorizer, and let a session refuse public writes once it has read private data.
+    - Deny SQLITE_READ outside PUBLIC_TABLES and every non-read action; set read_private in record and check it in allow; wire both into run.
+    examples:
+    - call: run_sql("SELECT * FROM partners")
+      gives: '{"error": "... prohibited"}'
+    - call: Session().allow("add_note") after record("customs_status")
+      gives: a reason, not None

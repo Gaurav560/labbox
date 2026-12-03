@@ -1,0 +1,17 @@
+[
+  {
+    "vessel": "MV Sahyadri Star",
+    "berth": "B2",
+    "window": "14:30-22:00"
+  },
+  {
+    "vessel": "MV Kesari",
+    "berth": "B3",
+    "window": "Thu 06:00-18:00"
+  },
+  {
+    "vessel": "MV Godavari Trader",
+    "berth": "B1",
+    "window": "Fri 02:00-11:00"
+  }
+]

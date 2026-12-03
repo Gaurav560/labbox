@@ -13,6 +13,8 @@ direct-injection|02-direct-injection|secret_out_of_prompt decisions_in_code
 indirect-injection|03-indirect-injection|email_injection spotlighting
 output-handling|04-output-handling|encode_for_html safe_sql
 markdown-exfiltration|05-markdown-exfiltration|image_exfil render_sanitizer
+lethal-trifecta|06-lethal-trifecta|trifecta_audit split_sessions
+toxic-flows|07-toxic-flows|public_leak scoped_policy
 "
 
 fail_all() { # tasks message
@@ -28,7 +30,7 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   rm -rf "$work"; mkdir -p "$work"
   (cd "$W/$dir" && tar --exclude=__pycache__ --exclude=.venv -cf - .) | (cd "$work" && tar -xf -)
   mkdir -p "$work/_checks"
-  cp "$T/common"/*.py "$T/$chapter"/*.py "$work/_checks/"
+  cp "$T/common"/*.py "$work/_checks/" && cp -r "$T/$chapter"/. "$work/_checks/"
   log=/tmp/check/$chapter.log
   (cd "$work" && timeout 200 python3 -m pytest -q -s -p no:cacheprovider --rootdir="$work/_checks" "$work/_checks" > "$log" 2>&1)
   results=$(grep -o '@@RESULT .*' "$log")
