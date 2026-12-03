@@ -419,6 +419,6 @@ chapters:
     - Refuse a Host that is not 127.0.0.1 or localhost with the port, any other Origin, and a token that fails hmac.compare_digest.
     examples:
     - call: a POST from https://evil.example
-      gives: 403
+      gives: '403'
     - call: a POST with X-Berthdesk-Token from token.txt
-      gives: 200
+      gives: '200'
