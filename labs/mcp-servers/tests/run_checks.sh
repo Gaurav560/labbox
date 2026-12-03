@@ -23,6 +23,7 @@ progress-and-logs|11-progress-and-logs|export_progress safe_logging
 elicitation|12-elicitation|confirm_rollback url_approval
 deprecated|13-deprecated|summarise_logs no_roots
 stdio|14-stdio|clean_stdout host_config
+client|15-client|client_filter assistant_answer
 "
 
 fail_all() { # tasks message
@@ -89,7 +90,7 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   if [ ! -f "$W/$dir/pom.xml" ]; then fail_all "$tasks" "the project folder $dir is missing from your workspace."; continue; fi
   work=/tmp/check/$chapter
   rm -rf "$work"; mkdir -p "$work"
-  (cd "$W/$dir" && tar --exclude=./target --exclude='./[0-9][0-9]-*' -cf - .) | (cd "$work" && tar -xf -)
+  (cd "$W/$dir" && tar --exclude=./target --exclude=./opsdesk/target --exclude='./[0-9][0-9]-*' -cf - .) | (cd "$work" && tar -xf -)
   # A chapter may need its project built first (chapter 14 starts the jar its mcp.json names).
   if [ -f "$T/$chapter/prepare.sh" ]; then (cd "$work" && bash "$T/$chapter/prepare.sh"); fi
   if [ -f "$T/$chapter/own.env" ]; then own_tests "$chapter" "$work" "$tasks"; continue; fi

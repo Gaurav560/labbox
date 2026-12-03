@@ -455,3 +455,29 @@ chapters:
     examples:
     - call: bash host.sh runbook_file payments-api-settlement.md
       gives: the settlement runbook, from a server started in /tmp
+- id: client
+  title: The assistant, an MCP client
+  file: chapters/15-client.md
+  minutes: 50
+  folder: 15-client
+  tasks:
+  - id: client_filter
+    title: read-only tools
+    xp: 20
+    hints:
+    - The assistant offers the model all twelve of Opsdesk's tools, rollback_deploy included.
+    - Spring AI asks every McpToolFilter bean whether to keep each tool, given the connection and the tool.
+    - Keep a tool only when its annotations are present and say readOnlyHint is true.
+    examples:
+    - call: the assistant's tool list
+      gives: ten read-only tools, no rollback_deploy or acknowledge_incident
+  - id: assistant_answer
+    title: answers from Opsdesk
+    xp: 20
+    hints:
+    - The model gets no tools, so it can only say it does not know.
+    - Take the ToolCallbackProvider that the MCP client starter makes, in the Assistant's constructor.
+    - Build the ChatClient with defaultSystem(SYSTEM) and defaultToolCallbacks with that provider.
+    examples:
+    - call: GET /ask?q=Is checkout broken right now?
+      gives: INC-2041 and its suspected cause, from Opsdesk's tools
