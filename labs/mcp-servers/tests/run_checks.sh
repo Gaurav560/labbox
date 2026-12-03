@@ -14,6 +14,7 @@ json-rpc|02-json-rpc|wire_script session_reuse
 tool-choice|03-tool-choice|tool_params tool_names
 structured-results|04-structured-results|output_schema optional_fields
 tool-errors|05-tool-errors|helpful_errors close_matches
+honest-writes|06-honest-writes|idempotent_ack destructive_rollback
 "
 
 fail_all() { # tasks message

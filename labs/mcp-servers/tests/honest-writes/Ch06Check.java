@@ -1,0 +1,139 @@
+package com.opsdesk.check;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+
+import io.modelcontextprotocol.client.McpClient;
+import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
+import io.modelcontextprotocol.spec.McpSchema;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+
+/** Chapter 6: writes, honestly labelled: annotations read as a client reads them, and the behaviour behind them. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class Ch06Check {
+
+    @LocalServerPort
+    int port;
+
+    McpSyncClient client() {
+        var transport = HttpClientStreamableHttpTransport.builder("http://127.0.0.1:" + port).endpoint("/mcp").build();
+        McpSyncClient c = McpClient.sync(transport).requestTimeout(Duration.ofSeconds(10)).build();
+        c.initialize();
+        return c;
+    }
+
+    static String text(McpSchema.CallToolResult r) {
+        StringBuilder b = new StringBuilder();
+        for (var c : r.content()) if (c instanceof McpSchema.TextContent t) b.append(t.text()).append('\n');
+        return b.toString().strip();
+    }
+
+    static McpSchema.Tool tool(McpSyncClient c, String name) {
+        return c.listTools().tools().stream().filter(t -> t.name().equals(name)).findFirst().orElse(null);
+    }
+
+    static String hints(McpSchema.Tool t) {
+        var a = t.annotations();
+        return a == null ? "(none)" : "readOnly=" + a.readOnlyHint() + ", destructive=" + a.destructiveHint()
+                + ", idempotent=" + a.idempotentHint() + ", openWorld=" + a.openWorldHint();
+    }
+
+    McpSchema.CallToolResult call(McpSyncClient c, String name, Map<String, Object> args) {
+        return c.callTool(new McpSchema.CallToolRequest(name, args));
+    }
+
+    @Test
+    void idempotentAck() {
+        R.task("idempotent_ack", () -> {
+            try (McpSyncClient c = client()) {
+                for (String name : List.of("search_incidents", "get_incident", "service_status", "incidents_between")) {
+                    var t = tool(c, name);
+                    if (t == null || t.annotations() == null || !Boolean.TRUE.equals(t.annotations().readOnlyHint())
+                            || !Boolean.FALSE.equals(t.annotations().openWorldHint())) {
+                        R.fail("idempotent_ack", name + " only reads Opsdesk's own data, but its annotations do not say so. Add annotations = "
+                                + "@McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false).",
+                                "readOnly=true, openWorld=false", t == null ? "(no tool)" : hints(t));
+                        return;
+                    }
+                }
+                var ack = tool(c, "acknowledge_incident");
+                if (ack == null) {
+                    R.fail("idempotent_ack", "the read tools are labelled; now add the tool acknowledge_incident.");
+                    return;
+                }
+                var a = ack.annotations();
+                if (a == null || !Boolean.FALSE.equals(a.readOnlyHint()) || !Boolean.FALSE.equals(a.destructiveHint())
+                        || !Boolean.TRUE.equals(a.idempotentHint()) || !Boolean.FALSE.equals(a.openWorldHint())) {
+                    R.fail("idempotent_ack", "acknowledge_incident changes data, destroys nothing, can be repeated safely and stays inside Opsdesk.",
+                            "readOnly=false, destructive=false, idempotent=true, openWorld=false", hints(ack));
+                    return;
+                }
+                var first = call(c, "acknowledge_incident", Map.of("id", "INC-2041", "engineer", "meera"));
+                var second = call(c, "acknowledge_incident", Map.of("id", "INC-2041", "engineer", "kabir"));
+                String detail = text(call(c, "get_incident", Map.of("id", "INC-2041")));
+                if (Boolean.TRUE.equals(first.isError()) || !detail.toLowerCase().contains("acknowledged")) {
+                    R.fail("idempotent_ack", "acknowledging INC-2041 should mark it ACKNOWLEDGED (store.acknowledge).", "acknowledged", detail);
+                    return;
+                }
+                if (Boolean.TRUE.equals(second.isError()) || !text(second).contains("meera") || text(second).contains("acknowledged by kabir")) {
+                    R.fail("idempotent_ack", "a second acknowledge must change nothing and say who acknowledged it first: that is what "
+                            + "idempotent promises.", "already acknowledged by meera", text(second));
+                    return;
+                }
+                var resolved = call(c, "acknowledge_incident", Map.of("id", "INC-2030", "engineer", "meera"));
+                var unknown = call(c, "acknowledge_incident", Map.of("id", "INC-2042", "engineer", "meera"));
+                if (!Boolean.TRUE.equals(resolved.isError()) || !Boolean.TRUE.equals(unknown.isError())) {
+                    R.fail("idempotent_ack", "acknowledging a resolved incident (INC-2030) or an unknown one (INC-2042) should be a tool error.",
+                            "two errors", text(resolved) + " | " + text(unknown));
+                    return;
+                }
+                R.pass("idempotent_ack", "The read tools say they only read, and acknowledge_incident says, truthfully, that it writes but can be "
+                        + "repeated: the second call kept meera and changed nothing.");
+            }
+        });
+    }
+
+    @Test
+    void destructiveRollback() {
+        R.task("destructive_rollback", () -> {
+            try (McpSyncClient c = client()) {
+                var rb = tool(c, "rollback_deploy");
+                if (rb == null) {
+                    R.fail("destructive_rollback", "no tool named rollback_deploy yet.");
+                    return;
+                }
+                var a = rb.annotations();
+                if (a == null || !Boolean.FALSE.equals(a.readOnlyHint()) || !Boolean.TRUE.equals(a.destructiveHint())
+                        || !Boolean.FALSE.equals(a.idempotentHint()) || !Boolean.FALSE.equals(a.openWorldHint())) {
+                    R.fail("destructive_rollback", "a rollback changes production and each call goes back one more version: destructive, and not "
+                            + "idempotent. It stays inside Kaveri Cloud's systems.", "readOnly=false, destructive=true, idempotent=false, openWorld=false", hints(rb));
+                    return;
+                }
+                var noReason = call(c, "rollback_deploy", Map.of("service", "CHECKOUT", "reason", " "));
+                if (!Boolean.TRUE.equals(noReason.isError())) {
+                    R.fail("destructive_rollback", "a rollback without a reason should be a tool error: the reason goes in the deploy log.", "an error", text(noReason));
+                    return;
+                }
+                String one = text(call(c, "rollback_deploy", Map.of("service", "CHECKOUT", "reason", "INC-2041 card timeouts")));
+                String two = text(call(c, "rollback_deploy", Map.of("service", "CHECKOUT", "reason", "still failing")));
+                if (!one.contains("v413") || !one.contains("v412") || !two.contains("v412") || !two.contains("v411")) {
+                    R.fail("destructive_rollback", "each call should roll checkout back one version and say from what to what.",
+                            "v413 to v412, then v412 to v411", one + " | " + two);
+                    return;
+                }
+                var only = call(c, "rollback_deploy", Map.of("service", "NOTIFICATIONS", "reason", "test"));
+                if (!Boolean.TRUE.equals(only.isError()) || !text(only).contains("v20")) {
+                    R.fail("destructive_rollback", "notifications has only one version (v20): there is nothing to roll back to, which is an error.",
+                            "an error naming v20", text(only));
+                    return;
+                }
+                R.pass("destructive_rollback", "rollback_deploy is labelled destructive and not idempotent, and it behaves that way: two calls "
+                        + "took checkout from v413 to v412 to v411. A careful client will ask before calling it.");
+            }
+        });
+    }
+}
