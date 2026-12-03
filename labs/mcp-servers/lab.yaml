@@ -617,3 +617,31 @@ chapters:
     examples:
     - call: acknowledge_incident INC-2041 while subscribed to checkout's status
       gives: notifications/resources/updated for opsdesk://status/checkout
+- id: long-jobs
+  title: Jobs that take time
+  file: chapters/21-long-jobs.md
+  minutes: 45
+  folder: 21-long-jobs
+  tasks:
+  - id: job_handle
+    title: start and follow
+    xp: 20
+    hints:
+    - There is no way to export archived logs without holding one request open for about 12 seconds.
+    - Save a working job, hand run(...) to the workers pool, and answer with the job id straight away.
+    - In run, finish the job as completed or cancelled from archive.export's result, and as failed when it throws.
+    examples:
+    - call: start_log_export CHECKOUT 24
+      gives: Started job job_..., answered at once
+    - call: job_status a few seconds later
+      gives: working, hour 5 of 24
+  - id: job_cancel
+    title: cancel, and forget
+    xp: 20
+    hints:
+    - A started job cannot be stopped, and finished jobs are kept for ever.
+    - For a working job ask it to stop through the store; the export checks before each hour.
+    - Leave finished jobs alone when cancelled, and refuse job ids past their expiresAt like unknown ones.
+    examples:
+    - call: cancel_job during a 24-hour export
+      gives: cancelled, stopped after hour 4 of 24
