@@ -429,3 +429,29 @@ chapters:
       gives: the settlement runbook
     - call: runbook_file ../pom.xml
       gives: an error listing the two runbook files
+- id: stdio
+  title: Opsdesk over stdio
+  file: chapters/14-stdio.md
+  minutes: 45
+  folder: 14-stdio
+  tasks:
+  - id: clean_stdout
+    title: a clean stdout
+    xp: 20
+    hints:
+    - Started with the stdio profile, Opsdesk's first line on stdout is a log line, so a host gives up.
+    - The profile needs no web server, no banner, and no console logging; logs can still go to a file.
+    - Set the web application type to none, the console logging threshold to OFF, and logging.file.name.
+    examples:
+    - call: initialize over stdio
+      gives: one JSON-RPC line, nothing before it
+  - id: host_config
+    title: mcp.json
+    xp: 20
+    hints:
+    - A host starts Opsdesk from its own folder, so the relative jar path in mcp.json is not found.
+    - Every path in the args must be absolute, including the runbook folder Opsdesk reads.
+    - Pass the stdio profile and --opsdesk.runbook-dir with absolute paths under /workspace/14-stdio.
+    examples:
+    - call: bash host.sh runbook_file payments-api-settlement.md
+      gives: the settlement runbook, from a server started in /tmp

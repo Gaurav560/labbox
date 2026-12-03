@@ -22,6 +22,7 @@ pagination|10-pagination|cursor_pages token_budget
 progress-and-logs|11-progress-and-logs|export_progress safe_logging
 elicitation|12-elicitation|confirm_rollback url_approval
 deprecated|13-deprecated|summarise_logs no_roots
+stdio|14-stdio|clean_stdout host_config
 "
 
 fail_all() { # tasks message
@@ -89,6 +90,8 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   work=/tmp/check/$chapter
   rm -rf "$work"; mkdir -p "$work"
   (cd "$W/$dir" && tar --exclude=./target --exclude='./[0-9][0-9]-*' -cf - .) | (cd "$work" && tar -xf -)
+  # A chapter may need its project built first (chapter 14 starts the jar its mcp.json names).
+  if [ -f "$T/$chapter/prepare.sh" ]; then (cd "$work" && bash "$T/$chapter/prepare.sh"); fi
   if [ -f "$T/$chapter/own.env" ]; then own_tests "$chapter" "$work" "$tasks"; continue; fi
   # The checks go into the package of the learner's @SpringBootApplication class, so Spring finds it.
   main=$(grep -rl --include=*.java "@SpringBootApplication" "$work/src/main/java" 2>/dev/null | head -1)

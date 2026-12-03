@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "opsdesk": {
+      "command": "java",
+      "args": ["-jar", "target/opsdesk-1.0.0.jar"]
+    }
+  }
+}
