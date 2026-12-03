@@ -343,3 +343,29 @@ chapters:
       gives: 5 key events of 210 entries
     - call: incident_timeline INC-2041 DETAILED
       gives: 46 entries, then 164 more entries not shown
+- id: progress-and-logs
+  title: Progress and safe logs
+  file: chapters/11-progress-and-logs.md
+  minutes: 40
+  folder: 11-progress-and-logs
+  tasks:
+  - id: export_progress
+    title: progress, hour by hour
+    xp: 20
+    hints:
+    - export_logs sends no progress, so a client waiting for a long export sees only a spinner.
+    - Add an McpSyncRequestContext parameter; Spring AI fills it in and keeps it out of the input schema.
+    - After each hour, call ctx.progress with the hours done, the total and a message like Read hour 2 of 6.
+    examples:
+    - call: export_logs CHECKOUT 3 hours, with a progress token
+      gives: three notifications/progress (1, 2 and 3 of 3), then the result
+  - id: safe_logging
+    title: one safe log line
+    xp: 20
+    hints:
+    - The export prints a line per warning to stdout, with full card numbers, and returns them to the model too.
+    - Use an SLF4J Logger instead of println, and pass every line through Redact.cards.
+    - Count lines, warnings and masked card numbers while reading; log one INFO line with the counts after the loop.
+    examples:
+    - call: export_logs CHECKOUT 24 hours
+      gives: one log line, lines=1719 warnings=135 cardNumbersMasked=279
