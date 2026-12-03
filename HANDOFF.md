@@ -11,6 +11,13 @@ update it at the end of every session. Earlier, longer versions of it are in git
   course ever there on internet ... do the research prepare a plan than implement it". Research saved first:
   `reports/AI agent security courses.md` (notes in `research_notes/AI agent security courses/`). Plan: the section
   "Syllabus: Agent security" below. Build part by part, one commit per part on both branches; no notes pages (no AI images).
+  Progress: Part 1 (chapters 1 to 5) done and committed 3 Dec. How it is built: a generator in
+  `.authoring-scratch/agentsec/` (gen.py, base.py, chNN.py; each chapter starts from the previous solution), checks run
+  against `tests/common/obedient.py` (the always-obeying model; `obey.py` ships it in every folder), `slip.sh` tries
+  slips. Real-model numbers come from paced trial scripts in the capture machine (`tools/authoring/capture.sh`, author
+  account `agentsec-author`). The dev backend currently runs with `LLM_DAILY_TOKENS=600000` for these captures (owner's
+  24 Nov approval); restart it without that when the course is done. A lab.yaml chapter whose lesson is not written yet
+  stops the backend from starting: keep unfinished entries out of lab.yaml.
 
 - **Three short labs folded (3 December).** Owner: "fold all three then. full standard". One new chapter per
   from-zero course, full standard (no AI images, so no notes pages): Python ch 12 Counting and grouping
