@@ -8,11 +8,12 @@ description: The Model Context Protocol (MCP) is how AI assistants reach real sy
   Java with Spring Boot 4 and Spring AI 2.1. You start with one tool and the raw protocol on the wire, then design tools a
   model chooses well, return structured results and helpful errors, offer resources, prompts and completions, ask the
   engineer before a risky rollback, serve it over stdio and connect it to a Spring AI assistant, and test it with your own
-  MCP client tests. Then you migrate it to the stateless 2026-07-28 protocol, and make it ready for production with API
-  keys, OAuth, scopes and tracing. Every check drives your server with a real MCP client, offline.
+  MCP client tests. Then you migrate it to the stateless 2026-07-28 protocol, and make it ready for production with API keys,
+  OAuth and scopes, tool evaluations on a real model, untrusted text, tracing, and publishing. Every check drives your
+  server with a real MCP client, offline.
 language: java
 track: ai
-# Hidden while it is being built (4 December); listed once all 13 chapters are done.
+# Hidden while it is being built (4 December); listed once all 28 chapters are done.
 listed: false
 tags: [java, spring-boot, ai, mcp]
 level: intermediate
@@ -253,3 +254,33 @@ chapters:
       gives: the details, and a link to opsdesk://runbooks/checkout
     - call: get_incident INC-2044
       gives: the details, and no link (search has no runbook)
+- id: prompts
+  title: Prompts and completions
+  file: chapters/08-prompts.md
+  minutes: 50
+  folder: 08-prompts
+  tasks:
+  - id: postmortem_prompt
+    title: write_postmortem
+    xp: 20
+    hints:
+    - Opsdesk offers no prompts, so an engineer's assistant has no menu entry for a postmortem.
+    - Put @McpPrompt on a method with three @McpArg parameters, return a GetPromptResult, and check incident_id yourself.
+    - One user TextContent with the facts, audience and sections, then an EmbeddedResource of the runbook when there is one.
+    examples:
+    - call: prompts/get write_postmortem INC-2041
+      gives: the facts and sections, then checkout's runbook
+    - call: prompts/get write_postmortem with no id
+      gives: an error, incident_id is required
+  - id: completions
+    title: complete as they type
+    xp: 20
+    hints:
+    - Nothing completes the prompt's arguments, so the engineer must remember incident ids.
+    - One @McpComplete method for the prompt switches on the argument's name; another completes the runbook template.
+    - Read request.argument() and request.context(); filter by the chosen service; for runbooks, only runbooks.services().
+    examples:
+    - call: complete incident_id INC-20, service checkout
+      gives: INC-2041, INC-2043
+    - call: complete the runbook template, s
+      gives: storefront

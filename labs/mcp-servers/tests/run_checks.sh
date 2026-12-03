@@ -16,6 +16,7 @@ structured-results|04-structured-results|output_schema optional_fields
 tool-errors|05-tool-errors|helpful_errors close_matches
 honest-writes|06-honest-writes|idempotent_ack destructive_rollback
 resources|07-resources|runbooks resource_links
+prompts|08-prompts|postmortem_prompt completions
 "
 
 fail_all() { # tasks message

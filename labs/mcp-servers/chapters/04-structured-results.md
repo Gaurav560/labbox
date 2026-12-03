@@ -193,7 +193,7 @@ the schema can say so to clients.
 - **Models read structure well.** A model given `{"healthy": false, "openIncidents": 2}` rarely misreads it; the same
   facts buried in a sentence are easier to get wrong.
 - **Keep schemas stable.** Clients write code against your output schema. Adding an optional field is safe; renaming or
-  removing one breaks them, just like renaming a tool (chapter 13).
+  removing one breaks them, just like renaming a tool (chapter 28).
 - **Other ways to say "may be missing".** Leaving a null field out of the JSON entirely (`@JsonInclude(NON_NULL)`) and
   marking it not required also produced valid results in our tests; `Optional` keeps the field present and says so in
   the schema, which most clients find simpler.

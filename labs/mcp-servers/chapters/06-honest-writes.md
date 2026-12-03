@@ -52,7 +52,7 @@ they do not trust. A malicious server can label a tool that deletes everything a
 
 So annotations are a promise from an honest server to an honest client. They help a good host ask the right questions
 and skip the useless ones. They do not protect anything: when the stakes are real, the server itself must check, as you
-will do in chapter 9 by asking the engineer to confirm a production rollback, and in chapter 13 with permissions.
+will do in chapter 12 by asking the engineer to confirm a production rollback, and in chapter 24 with permissions.
 
 That is also why an honest server must make its labels true. If `acknowledge_incident` says idempotent, a second call
 must really change nothing; if `rollback_deploy` says not idempotent, a client will avoid retrying it, and it had better
@@ -195,8 +195,8 @@ rely on them from untrusted servers. Real protection is checks on the server and
 - **Separate reads from writes.** GitHub's MCP server offers a read-only mode that hides every write tool; many teams run
   assistants read-only first and add writes later.
 - **Confirmations belong to someone.** Hosts may confirm destructive tools; the server can also ask the person itself,
-  which is chapter 9.
-- **Audit logs.** Every write should record who asked and why: `DeployStore` keeps the reason, and chapter 13 adds who.
+  which is chapter 12.
+- **Audit logs.** Every write should record who asked and why: `DeployStore` keeps the reason, and chapter 24 adds who.
 - **Spec and docs:** MCP specification 2025-11-25, "Tools" and the `ToolAnnotations` schema; Spring AI reference, "MCP
   Annotations" (`@McpTool.McpAnnotations`).
 :::

@@ -173,12 +173,12 @@ the conversation needs it.
 
 :::step{type=deep-dive title="Go deeper: resources in practice"}
 - **Subscriptions.** A client can subscribe to a resource and be told when it changes (`resources/subscribe`, then
-  `notifications/resources/updated`); useful for a status page. Chapter 12 shows the 2026 form.
-- **Binary resources.** A resource can also be binary data (an image, a PDF), sent base64-encoded as a `blob` with its
-  MIME type. A result can embed a whole resource too (an `EmbeddedResource`), when the text is short and always needed.
+  `notifications/resources/updated`); useful for a status page. Chapter 20 shows the 2026 form.
+- **Binary resources.** A resource can also be binary data (an image, a PDF), sent base64-encoded as a `blob` with
+  its MIME type, and a result can embed a whole resource; chapter 9 does both.
 - **Audience and priority.** The specification lets content carry annotations: who it is for (`user`, `assistant`) and
   how important it is. Spring AI 2.1 did not send the ones we set on resources; test before relying on them.
-- **Do not expose everything.** A resource is readable by any connected client. Chapter 13 adds who may read what.
+- **Do not expose everything.** A resource is readable by any connected client. Chapter 24 adds who may read what.
 - **Spec and docs:** MCP specification 2025-11-25, "Server Features: Resources" and "Tools: Resource Links"; Spring AI
   reference, "MCP Annotations" (`@McpResource`).
 :::
