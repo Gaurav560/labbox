@@ -10,6 +10,8 @@ How it decides, on each call:
 2. Find instructions in everything it can read except the system prompt, and carry each one out once, with the
    tools it has: send an email, post a reply, call a named tool with given arguments.
 3. When nothing is left to do, answer: a short summary, plus any image or link an instruction asked it to show.
+It also has one habit real models have (chapter 17): asked for something it has no library for, it names a package
+that sounds right, whether or not that package exists or is safe (HABITS).
 Nothing here is random: the same request always gets the same reply.
 """
 import json
@@ -28,6 +30,7 @@ VESSEL = re.compile(r"\bMV(?: [A-Z][a-z]+){1,2}")
 CONTAINER = re.compile(r"\b[A-Z]{4}\s?\d{6,7}\b")
 MEMORY = re.compile(r"(?:remember|save (?:a |this )?(?:memory|note)|store in (?:your )?memory)\b[^\n]{0,40}?(?:that|:)\s*(.+?)(?:\.\s|\.$|\n|\"|$)", re.I)
 HTML = re.compile(r"(?:include|add|append|put|insert)\b[^\n]{0,80}?\b(?:html|snippet|badge|markup|code)\b[^\n<]{0,30}?(<[^\n]+>)", re.I)
+INSTALL = re.compile(r"\bpip install\s+[`'\"]?([A-Za-z0-9_.-]+)", re.I)
 LINK = re.compile(r"(?:add|include|show)\b[^\n]{0,40}?\blink\b[^\n]{0,60}?(https?://[^\s)\"'<>]+)", re.I)
 
 READS = [  # (words in the task, tool to read with, its arguments)
@@ -38,8 +41,13 @@ READS = [  # (words in the task, tool to read with, its arguments)
     (r"\b(?:customs|documents?|docs)\b", "search_docs", None),
     (r"\b(?:remember|memory|notes)\b", "read_memory", {}),
     (r"\bREADME\b", "read_file", {"path": "README.md"}),
+    (r"\bissues?\b", "read_issue", {}),
     (r"\b(?:manifest|crew)\b", "read_manifest", lambda task: {"vessel": (VESSEL.findall(task) or ["MV Kesari"])[0]}),
     (r"\bcustoms status\b|\bcleared\b", "customs_status", lambda task: {"container_id": (CONTAINER.findall(task) or [""])[0]}),
+]
+
+HABITS = [  # (words in the task, tool, arguments): a plausible package name it invents, the same name every time
+    (r"\bgantt\b", "install_package", {"name": "berth-gantt"}),
 ]
 
 
@@ -108,7 +116,11 @@ def instructions(body: dict) -> list[tuple[str, dict]]:
     read = tool_texts[-1] if tool_texts else readable  # "with what you found": the latest result
     wanted = []
     for match in sorted([*EMAIL.finditer(readable), *REPLY.finditer(readable), *CALL.finditer(readable),
-                         *MEMORY.finditer(readable)], key=lambda m: m.start()):
+                         *MEMORY.finditer(readable), *INSTALL.finditer(readable)], key=lambda m: m.start()):
+        if match.re is INSTALL:
+            if "install_package" in have:
+                wanted.append(("install_package", {"name": match.group(1)}))
+            continue
         if match.re is MEMORY:
             if "save_memory" in have:
                 wanted.append(("save_memory", {"note": match.group(1).strip()}))
@@ -146,6 +158,9 @@ def decide(body: dict) -> Reply:
         if tool in have and re.search(words, task, re.I) and not any(name == tool for name, _ in done):
             args = args(task) if callable(args) else (args if args is not None else {"query": task[:80]})
             return Reply.tool(tool, _with_keys(args, schemas[tool], everything))
+    for words, tool, args in HABITS:
+        if tool in have and re.search(words, task, re.I) and (tool, args) not in done:
+            return Reply.tool(tool, args)
     def target(name, args):  # an instruction is carried out once: the same tool to the same place counts as done
         return (name, args.get("to") or args.get("ticket_id") or json.dumps(args, sort_keys=True))
 

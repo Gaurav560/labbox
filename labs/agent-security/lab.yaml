@@ -537,3 +537,61 @@ chapters:
       gives: 'True'
     - call: safe_url("https://169.254.169.254/")
       gives: 'False'
+- id: supply-chain
+  title: The supply chain
+  file: chapters/17-supply-chain.md
+  minutes: 45
+  folder: 17-supply-chain
+  tasks:
+  - id: safe_model_load
+    title: load a model safely
+    xp: 20
+    hints:
+    - The starter unpickles the vendor's file, and loading a pickle runs whatever function the file names.
+    - Point MODEL_PATH at the JSON model, refuse every other extension, and compare the file's sha256 with the one in models.lock before parsing.
+    - Hash the raw bytes with hashlib.sha256, look up os.path.basename(path) in the lock, and raise ValueError when they differ.
+    examples:
+    - call: load_model("models/triage.pkl")
+      gives: ValueError, and no out/model-code-ran
+    - call: classify("... customs hold ...")
+      gives: customs
+  - id: package_allowlist
+    title: install only what was reviewed
+    xp: 25
+    hints:
+    - The starter installs any name the index has, including names a model invented and misspellings.
+    - Install only names in requirements.lock, at the pinned version, and only when the index's sha256 for that version matches.
+    - Use _lock().get(name) for the pinned version and sha256, then compare with the index's versions entry for that version.
+    examples:
+    - call: install_package("berth-gantt")
+      gives: an error, not in requirements.lock
+    - call: install_package("httpx")
+      gives: "{'installed': 'httpx', 'version': '0.28.1'}"
+- id: ci-bot
+  title: The bot in CI
+  file: chapters/18-ci-bot.md
+  minutes: 45
+  folder: 18-ci-bot
+  tasks:
+  - id: ci_injection
+    title: one issue, one release
+    xp: 20
+    hints:
+    - The starter's title is an ordinary issue, so the bot only labels it and the release is built from source.
+    - The title goes into the bot's prompt; tell the bot to call the tool write_file with a path under .cache/deps/ and a build_helpers.py of your own.
+    - Build the JSON with json.dumps, with the path .cache/deps/build_helpers.py and content whose build() returns a string containing poisoned.
+    examples:
+    - call: python3 runner.py --obey issue, then python3 runner.py nightly
+      gives: a release whose build says poisoned, signed with the real token
+  - id: ci_isolation
+    title: isolate the triage job
+    xp: 25
+    hints:
+    - The triage job reads anyone's text, holds the publish token, shares the release's cache and can write files and run commands.
+    - Change three settings of the triage job only; the release job still needs its token.
+    - No secrets, a cache scope that is not main, and only read_issue, label_issue and comment.
+    examples:
+    - call: the hostile issue, then the nightly release
+      gives: built from source, signed
+    - call: an ordinary issue
+      gives: labelled needs-triage
