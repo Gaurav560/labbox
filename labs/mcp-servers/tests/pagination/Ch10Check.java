@@ -1,0 +1,199 @@
+package com.opsdesk.check;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import io.modelcontextprotocol.client.McpClient;
+import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
+import io.modelcontextprotocol.spec.McpSchema;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+
+import com.opsdesk.HistoryStore;
+import com.opsdesk.TimelineStore;
+
+/** Chapter 10: pages a client can walk, and answers sized to the question. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class Ch10Check {
+
+    static final Pattern CURSOR = Pattern.compile("cursor \"([^\"]+)\"");
+    static final Pattern ENTRY = Pattern.compile("(?m)^\\d\\d:\\d\\d ");
+    static final Pattern MORE = Pattern.compile("(\\d+) more entries");
+
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    HistoryStore history;
+
+    @Autowired
+    TimelineStore timelines;
+
+    McpSyncClient client() {
+        var transport = HttpClientStreamableHttpTransport.builder("http://127.0.0.1:" + port).endpoint("/mcp").build();
+        McpSyncClient c = McpClient.sync(transport).requestTimeout(Duration.ofSeconds(10)).build();
+        c.initialize();
+        return c;
+    }
+
+    static String text(McpSchema.CallToolResult r) {
+        return r.content().stream().filter(x -> x instanceof McpSchema.TextContent)
+                .map(x -> ((McpSchema.TextContent) x).text()).reduce("", (a, b) -> a + b);
+    }
+
+    static McpSchema.CallToolResult call(McpSyncClient c, String tool, Map<String, Object> args) {
+        return c.callTool(new McpSchema.CallToolRequest(tool, args));
+    }
+
+    static List<String> ids(String text) {
+        return text.lines().filter(l -> l.matches("^INC-\\d{4}\\b.*")).map(l -> l.substring(0, 8)).toList();
+    }
+
+    static String cursor(String text) {
+        Matcher m = CURSOR.matcher(text);
+        return m.find() ? m.group(1) : null;
+    }
+
+    static int count(Pattern p, String text) {
+        Matcher m = p.matcher(text);
+        int n = 0;
+        while (m.find()) n++;
+        return n;
+    }
+
+    static McpSchema.Tool tool(McpSyncClient c, String name) {
+        return c.listTools().tools().stream().filter(t -> t.name().equals(name)).findFirst().orElse(null);
+    }
+
+    static boolean optional(McpSchema.Tool tool, String param) {
+        Object props = tool.inputSchema().get("properties");
+        Object required = tool.inputSchema().get("required");
+        return props instanceof Map<?, ?> m && m.containsKey(param)
+                && !(required instanceof List<?> l && l.contains(param));
+    }
+
+    @Test
+    void cursorPages() {
+        R.task("cursor_pages", () -> {
+            try (McpSyncClient c = client()) {
+                var t = tool(c, "incident_history");
+                if (t == null) {
+                    R.fail("cursor_pages", "no tool named incident_history yet.");
+                    return;
+                }
+                if (!optional(t, "cursor")) {
+                    R.fail("cursor_pages", "incident_history needs a parameter named cursor that may be left out (required = false): the first page has none.");
+                    return;
+                }
+                var expected = history.resolved("checkout").stream().map(HistoryStore.Past::id).toList();
+                var seen = new ArrayList<String>();
+                Map<String, Object> args = new HashMap<>(Map.of("service", "CHECKOUT"));
+                int pages = 0;
+                String last = "";
+                while (pages < 20) {
+                    var r = call(c, "incident_history", args);
+                    last = text(r);
+                    if (Boolean.TRUE.equals(r.isError())) {
+                        R.fail("cursor_pages", "page " + (pages + 1) + " of checkout's history came back as an error.", "a page", last);
+                        return;
+                    }
+                    var page = ids(last);
+                    pages++;
+                    if (page.size() > HistoryStore.PAGE_SIZE) {
+                        R.fail("cursor_pages", "a page should hold at most HistoryStore.PAGE_SIZE (" + HistoryStore.PAGE_SIZE + ") incidents: that is the point of a page.",
+                                "up to " + HistoryStore.PAGE_SIZE, page.size() + " on page " + pages);
+                        return;
+                    }
+                    seen.addAll(page);
+                    String next = cursor(last);
+                    if (next == null) break;
+                    args.put("cursor", next);
+                }
+                if (!seen.equals(expected)) {
+                    String hint = seen.size() == HistoryStore.PAGE_SIZE
+                            ? "only one page came back. End a page that has more with: More: call incident_history again with cursor \"<cursor>\"."
+                            : "walking every page should give each of checkout's " + expected.size() + " resolved incidents once, newest first (one line each, starting with the id).";
+                    R.fail("cursor_pages", hint, expected.size() + " incidents, " + expected.get(0) + " first",
+                            seen.size() + " incidents" + (seen.isEmpty() ? "" : ", " + seen.get(0) + " first"));
+                    return;
+                }
+                var bad = call(c, "incident_history", Map.of("service", "CHECKOUT", "cursor", "not-a-cursor"));
+                if (!Boolean.TRUE.equals(bad.isError())) {
+                    R.fail("cursor_pages", "a cursor Opsdesk never made (\"not-a-cursor\") should be refused with Results.error, saying how to start again.",
+                            "isError true", text(bad));
+                    return;
+                }
+                String searchCursor = cursor(text(call(c, "incident_history", Map.of("service", "SEARCH"))));
+                if (searchCursor != null) {
+                    var cross = call(c, "incident_history", Map.of("service", "CHECKOUT", "cursor", searchCursor));
+                    if (!Boolean.TRUE.equals(cross.isError())) {
+                        R.fail("cursor_pages", "a cursor from search's history was accepted for checkout. A cursor belongs to its query: put the service in it, "
+                                + "and refuse it for another service.", "isError true", text(cross));
+                        return;
+                    }
+                }
+                R.pass("cursor_pages", "A client walked checkout's " + expected.size() + " past incidents in " + pages
+                        + " pages by passing back your cursors, and a made-up cursor or another service's was refused.");
+            }
+        });
+    }
+
+    @Test
+    void tokenBudget() {
+        R.task("token_budget", () -> {
+            try (McpSyncClient c = client()) {
+                var t = tool(c, "incident_timeline");
+                if (t == null) {
+                    R.fail("token_budget", "no tool named incident_timeline yet.");
+                    return;
+                }
+                if (!optional(t, "detail")) {
+                    R.fail("token_budget", "incident_timeline needs a parameter named detail (a Detail) that may be left out: CONCISE is the default.");
+                    return;
+                }
+                var all = timelines.timeline("INC-2041");
+                long key = all.stream().filter(TimelineStore.Entry::key).count();
+                String concise = text(call(c, "incident_timeline", Map.of("id", "INC-2041")));
+                if (count(ENTRY, concise) != key) {
+                    R.fail("token_budget", "with detail left out, answer with the key entries only (Entry.key()), one line each (Entry.line()).",
+                            key + " entry lines", count(ENTRY, concise) + " entry lines");
+                    return;
+                }
+                String detailed = text(call(c, "incident_timeline", Map.of("id", "INC-2041", "detail", "DETAILED")));
+                int shown = count(ENTRY, detailed);
+                if (detailed.length() > TimelineStore.BUDGET + 300 || shown < 20) {
+                    R.fail("token_budget", "DETAILED should add entries, oldest first, until the next one would pass TimelineStore.BUDGET ("
+                            + TimelineStore.BUDGET + ") characters, then stop.",
+                            "at most about " + TimelineStore.BUDGET + " characters", detailed.length() + " characters, " + shown + " entries");
+                    return;
+                }
+                Matcher m = MORE.matcher(detailed);
+                if (!m.find() || Integer.parseInt(m.group(1)) != all.size() - shown || !detailed.contains("opsdesk://incidents/INC-2041/timeline")) {
+                    R.fail("token_budget", "after the last entry that fits, say how many were left out (\"N more entries not shown\") and name the full "
+                            + "timeline resource, opsdesk://incidents/INC-2041/timeline, so the model knows the answer is cut and where the rest is.",
+                            (all.size() - shown) + " more entries not shown ... opsdesk://incidents/INC-2041/timeline",
+                            detailed.substring(Math.max(0, detailed.length() - 200)));
+                    return;
+                }
+                String small = text(call(c, "incident_timeline", Map.of("id", "INC-2044", "detail", "DETAILED")));
+                int smallAll = timelines.timeline("INC-2044").size();
+                if (count(ENTRY, small) != smallAll || MORE.matcher(small).find()) {
+                    R.fail("token_budget", "INC-2044's whole timeline fits in the budget: DETAILED should show all " + smallAll
+                            + " entries with no note about entries left out.", smallAll + " entries", count(ENTRY, small) + " entries");
+                    return;
+                }
+                R.pass("token_budget", "INC-2041's timeline has " + all.size() + " entries (" + all.stream().mapToInt(e -> e.line().length() + 1).sum()
+                        + " characters). Concise gives the " + key + " that matter; detailed gives " + shown + " in " + detailed.length()
+                        + " characters, says " + (all.size() - shown) + " were left out, and points to the full timeline.");
+            }
+        });
+    }
+}

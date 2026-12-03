@@ -313,3 +313,33 @@ chapters:
       gives: a PNG blob of the payment error page
     - call: resources/read opsdesk://incidents/INC-2030/screenshot
       gives: an error listing INC-2041 and INC-2043
+- id: pagination
+  title: Pages and answer size
+  file: chapters/10-pagination.md
+  minutes: 45
+  folder: 10-pagination
+  tasks:
+  - id: cursor_pages
+    title: pages of past incidents
+    xp: 20
+    hints:
+    - There is no incident_history tool yet, so a model cannot look back at 64 past checkout incidents.
+    - Take PAGE_SIZE incidents from the cursor's position; end a page that has more with a cursor in quotes.
+    - Base64-encode the service and the next position; refuse a cursor that does not decode or names another service.
+    examples:
+    - call: incident_history CHECKOUT
+      gives: 'INC-2029 to INC-2002, then More: ... cursor "Y2hlY2tvdXQ6MTA"'
+    - call: incident_history CHECKOUT with search's cursor
+      gives: an error, the cursor does not belong to checkout
+  - id: token_budget
+    title: concise, detailed, and a budget
+    xp: 20
+    hints:
+    - There is no incident_timeline tool yet; the only way to see INC-2041's history is all 210 entries at once.
+    - CONCISE (also when detail is null) keeps the key entries; DETAILED adds lines while they fit in BUDGET.
+    - After a cut, say how many entries were left out and name opsdesk://incidents/<id>/timeline.
+    examples:
+    - call: incident_timeline INC-2041
+      gives: 5 key events of 210 entries
+    - call: incident_timeline INC-2041 DETAILED
+      gives: 46 entries, then 164 more entries not shown
