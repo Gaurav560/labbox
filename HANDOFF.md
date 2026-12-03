@@ -11,7 +11,7 @@ update it at the end of every session. Earlier, longer versions of it are in git
   Spring AI. same full standard". Research saved first: `reports/MCP server courses in Spring AI.md` (notes in
   `research_notes/MCP server courses in Spring AI/`). Owner's choices: today's protocol (STREAMABLE) first, then migrate
   to the stateless 2026-07-28 protocol (MODERN) in Part 5; running project **Opsdesk** (owner rejected Benchbook as not
-  professional). Plan: the section "Syllabus: Build your own MCP servers" below. Lab id `mcp-servers` (the home page's
+  professional). Plan: the section "Syllabus: Build your own MCP servers" below; on 4 December the owner cut it from 28 chapters to a 10 to 12 hour course ("world class, all aspects, in detail"): **13 chapters**, see the revised table there. Lab id `mcp-servers` (the home page's
   Coming soon slot of that id becomes live when done). Same method as Agent security: generator in
   `.authoring-scratch/mcp/`, a chapter pair per commit on both branches, no notes pages, `listed: false` until done.
 - **Agent security: DONE and LIVE (3 December night).** Owner: "start agent security lab. should be one of the best
@@ -296,6 +296,20 @@ chapters use the fake OpenAI server in checks and gpt-4o-mini through the gatewa
 - **Spike before chapter 1** (the docs contradict each other): does `generateOutputSchema` fill `structuredContent`; the
   `HttpClientStreamableHttpTransport` builder in SDK 2.2.0; mcp-security 0.1.15's configurer; URL-mode elicitation on a
   STREAMABLE server; the SDK's modern client against a MODERN server.
+
+**Revised 4 December (owner): 13 chapters, about 11 hours.** Chapters 1 to 6 as below (done). Then:
+
+| Ch | id | Topic | Tasks |
+|---|---|---|---|
+| 7 | resources | runbooks: a static resource, a template, errors; resource links in tool results | runbooks, resource_links |
+| 8 | prompts | a postmortem prompt with arguments and an embedded runbook; completions | postmortem_prompt, completions |
+| 9 | talking-back | progress and logs for a log export; elicitation to confirm a production rollback (form, URL) | export_progress, confirm_rollback |
+| 10 | clients | a stdio server (clean stdout); a Spring AI client and ChatClient using Opsdesk (model) | clean_stdout, assistant_answer |
+| 11 | testing | the learner's own McpSyncClient tests catch a planted bug | own_tests, bug_caught |
+| 12 | stateless | protocol MODERN: discovery and caching, handles instead of sessions, multi round-trip | modern_on, input_required |
+| 13 | production | Origin and API key; OAuth resource server, audience and scopes; tracing and server.json | api_key, oauth_scopes |
+
+The original 28-chapter table (kept for reference):
 
 | Part | Ch | id | Topic (Opsdesk) | Tasks | Check |
 |---|---|---|---|---|---|

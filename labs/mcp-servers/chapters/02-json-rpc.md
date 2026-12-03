@@ -51,7 +51,7 @@ Open `wire.sh`. Two helpers are written for you. `post` (line 14) sends one mess
 status on a last line. `json_of` (line 22) pulls the JSON out of the answer, which needs a word of explanation:
 **Streamable HTTP** lets the server answer a `POST` in two forms. Plain JSON (`Content-Type: application/json`), or a
 short **event stream** (`text/event-stream`), where the JSON sits on a `data:` line. The stream form exists so a server
-can send progress and other messages before the final answer (chapter 12). Opsdesk answered `initialize` as plain JSON
+can send progress and other messages before the final answer (chapter 9). Opsdesk answered `initialize` as plain JSON
 and everything after it as a stream; `json_of` handles both. That is also why every request says
 `Accept: application/json, text/event-stream`: the client must accept both.
 :::
@@ -210,10 +210,10 @@ a well-written client does it without bothering the user, as yours now does.
 - **Protocol versions.** MCP versions are dates: `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25` and the newest,
   `2026-07-28`. The client asks for one in `initialize`; the server answers with the one it will speak.
 - **The GET stream.** A client may also send `GET /mcp` with `Accept: text/event-stream` to open a stream the server
-  can use for messages that are not answers (for example "my tool list changed", chapter 21). It stays open, which is
+  can use for messages that are not answers (for example "my tool list changed", chapter 12). It stays open, which is
   why `curl` just waited when we tried it.
 - **Stack traces in error bodies.** When Opsdesk rejects a session or a header, the SDK answers with its Java exception
-  as JSON, stack trace included. Harmless in a lab, but a stack trace tells an attacker which libraries you run. Part 6
+  as JSON, stack trace included. Harmless in a lab, but a stack trace tells an attacker which libraries you run. Chapter 13
   puts a proper error answer in front of it.
 - **Resumability.** The event ids on `id:` lines let a client that lost its connection ask the server to resend what it
   missed (`Last-Event-ID`). Opsdesk does not need it yet.

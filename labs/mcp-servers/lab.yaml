@@ -7,12 +7,12 @@ description: The Model Context Protocol (MCP) is how AI assistants reach real sy
   the incident desk of Kaveri Cloud, a Bengaluru company that runs online checkout for small shops, as an MCP server in
   Java with Spring Boot 4 and Spring AI 2.1. You start with one tool and the raw protocol on the wire, then design tools a
   model chooses well, return structured results and helpful errors, offer resources, prompts and completions, ask the
-  engineer before a risky rollback, test your server with a real MCP client, and connect it to an assistant. Then you
-  migrate it to the stateless 2026-07-28 protocol, and make it ready for production with OAuth, scopes, rate limits, tool
-  evaluations and tracing. Every check drives your server with a real MCP client, offline.
+  engineer before a risky rollback, serve it over stdio and connect it to a Spring AI assistant, and test it with your own
+  MCP client tests. Then you migrate it to the stateless 2026-07-28 protocol, and make it ready for production with API
+  keys, OAuth, scopes and tracing. Every check drives your server with a real MCP client, offline.
 language: java
 track: ai
-# Hidden while it is being built (4 December); listed once all 28 chapters are done.
+# Hidden while it is being built (4 December); listed once all 13 chapters are done.
 listed: false
 tags: [java, spring-boot, ai, mcp]
 level: intermediate

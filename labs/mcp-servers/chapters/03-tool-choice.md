@@ -149,7 +149,7 @@ tells it everything. In Spring AI the schema's parameter name is the Java parame
 
 Check yourself: a second server the assistant uses also has a tool named `search`. Why are `search_incidents` and
 `get_incident` safer names than `search` and `get`? (They say what they act on, so the model is less likely to confuse
-Opsdesk's tools with another server's; chapter 16 shows how clients add prefixes too.)
+Opsdesk's tools with another server's; chapter 10 shows how clients add prefixes too.)
 :::
 
 :::photo{src="/lesson-images/mcp-servers/shadow-board.webp" alt="A white board on an engine room wall with wrenches, sockets and screwdrivers hanging over their own red painted outlines" credit="Max Schiraldi" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File:Shadowboard-mmschiraldi.jpg"}
@@ -211,7 +211,7 @@ Kaveri Cloud renames `get_incident` to `fetch_incident` in version 1.1 "because 
 - [ ] Only the title
 :::explain
 A tool's name is its public identifier, like a URL. Change titles and descriptions freely; keep names stable, and when
-one must change, keep the old one working for a while (chapter 28 does this properly).
+one must change, keep the old one working for a while (chapter 13 shows how).
 :::
 :::
 

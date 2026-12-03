@@ -22,7 +22,7 @@ carry two things at once:
 
 | Field | What it holds | Who reads it |
 |---|---|---|
-| `content` | a list of items: text, images, links (chapter 8) | people, and models |
+| `content` | a list of items: text, images, links (chapter 7) | people, and models |
 | `structuredContent` | one JSON object | programs, and models |
 
 When a tool declares an `outputSchema`, the specification says its `structuredContent` must match that schema, and, for
@@ -189,11 +189,11 @@ the schema can say so to clients.
 
 :::step{type=deep-dive title="Go deeper: structured results in practice"}
 - **When to use it.** Structured results suit anything a program or a dashboard reads: statuses, counts, lists of ids.
-  For long human answers (a runbook), text or a resource link (chapter 8) is better.
+  For long human answers (a runbook), text or a resource link (chapter 7) is better.
 - **Models read structure well.** A model given `{"healthy": false, "openIncidents": 2}` rarely misreads it; the same
   facts buried in a sentence are easier to get wrong.
 - **Keep schemas stable.** Clients write code against your output schema. Adding an optional field is safe; renaming or
-  removing one breaks them, just like renaming a tool (chapter 28).
+  removing one breaks them, just like renaming a tool (chapter 13).
 - **Other ways to say "may be missing".** Leaving a null field out of the JSON entirely (`@JsonInclude(NON_NULL)`) and
   marking it not required also produced valid results in our tests; `Optional` keeps the field present and says so in
   the schema, which most clients find simpler.
