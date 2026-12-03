@@ -1,5 +1,17 @@
 # Changelog
 
+## 3 December: deploys build only the lab images that changed
+
+- The first AWS deploy of the day stopped at "Image labbox/express-api:v2": `release.sh` rebuilt the image of every
+  lab with any changed file (twelve since the live release, most only lessons or `lab.yaml`), and the server has the
+  lab images copied from the laptop but not their base images (`labbox/node:v1` ...). Now an image is built only when
+  its `Dockerfile`, `.dockerignore`, `warm/` or `setup/` changed, or its tag is not on the machine (rate-limiter:v2); a
+  missing base image stops the deploy with the copy command instead of Docker's "pull access denied". The live site
+  was never touched (a failed release does not switch).
+- `prod deploy <commit>` checks out that commit before running its `release.sh`, as the deploy timer does, so a fix to
+  the deploy script works on the deploy that brings it.
+- The deploy logger closes its copy of the lock, so a finished deploy can no longer leave "Another deploy is running".
+
 ## 3 December: three short labs folded into the from-zero courses (4 of 4: the short labs hidden)
 
 - `python-collections`, `java-collections` and `javascript-inside-out` are `listed: false`, like the slow checkout

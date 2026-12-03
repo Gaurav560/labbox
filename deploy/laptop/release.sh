@@ -16,7 +16,9 @@ SERVICES=(labbox-prod.service labbox-prod-worker.service labbox-prod-caddy.servi
 [ $# -eq 1 ] || { echo "Usage: $0 <commit>" >&2; exit 2; }
 exec 9>"$PROD/deploy.lock"
 flock -n 9 || { echo "Another deploy is running." >&2; exit 1; }
-exec > >(while IFS= read -r line; do printf '%s %s\n' "$(date '+%F %T')" "$line"; done | tee -a "$LOG") 2>&1
+# The logger closes its copy of the lock (fd 9): otherwise it, or anything still writing to it, keeps the lock
+# after this script has ended, and the next deploy is refused with "Another deploy is running".
+exec > >(exec 9>&-; while IFS= read -r line; do printf '%s %s\n' "$(date '+%F %T')" "$line"; done | tee -a "$LOG") 2>&1
 
 say() { printf '==> %s\n' "$*"; }
 live_env() { set -a; . "$PROD/shared/.env"; set +a; }
@@ -66,10 +68,25 @@ images() {
     "$DIR/scripts/build_lab_images.sh"
     return
   fi
-  local lab image
-  for lab in $(grep '^labs/' <<<"$changed" | cut -d/ -f2 | sort -u); do
+  # A lab image holds only what its Dockerfile puts in it: the Dockerfile, warm/ and setup/ (lessons, starters,
+  # tests and lab.yaml are read from the release folder). So an image is built only when one of those changed, or
+  # when its tag is not on this machine yet (a new version, like rate-limiter:v2). The AWS server has the lab
+  # images copied from the laptop but not their base images, and its two small CPUs would take hours anyway.
+  local lab image base
+  for lab in $(ls "$DIR/labs"); do
     [ -f "$DIR/labs/$lab/Dockerfile" ] || continue
     image="$(grep -E '^image:' "$DIR/labs/$lab/lab.yaml" | awk '{print $2}')"
+    if docker image inspect "$image" >/dev/null 2>&1 \
+        && ! grep -qE "^labs/$lab/(Dockerfile|\.dockerignore|warm/|setup/)" <<<"$changed"; then
+      continue
+    fi
+    for base in $(awk 'toupper($1) == "FROM" {print $2}' "$DIR/labs/$lab/Dockerfile" | grep '^labbox/'); do
+      if ! docker image inspect "$base" >/dev/null 2>&1; then
+        say "$image needs the base image $base, which is not on this machine. Copy it from the laptop:"
+        say "  docker save $base | zstd | ssh <server> 'zstd -d | docker load'   (deploy/aws/README.md, step 3)"
+        return 1
+      fi
+    done
     say "Image $image"
     docker build -q -t "$image" "$DIR/labs/$lab" >/dev/null
   done

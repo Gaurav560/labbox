@@ -35,6 +35,9 @@ case "${1:-status}" in
   deploy)
     [ -n "${2:-}" ] || { echo "Usage: $0 deploy <commit or branch, e.g. origin/design/ukiyo>" >&2; exit 2; }
     git -C "$PROD/src" fetch -q origin
+    # Run the target commit's own release.sh, as the deploy timer does, so a fix to it works on the deploy that
+    # brings it. (Bash has read this whole case statement already, so changing this file here is safe.)
+    git -C "$PROD/src" checkout -q --detach "$2"
     exec "$PROD/src/deploy/laptop/release.sh" "$2"
     ;;
   rollback)
