@@ -1,4 +1,4 @@
-# Chapter 16: Pocket's main program. Its money helpers belong in a module of their own, money.py.
+# Chapter 17: Pocket's main program. Its money helpers belong in a module of their own, money.py.
 from money import format_price, to_paise
 
 spent = [120, 45.5, 1250]

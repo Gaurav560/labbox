@@ -34,7 +34,7 @@ required, what is a number, what happens when one is missing. Python has a stand
 :::
 
 :::step{type=example title="Worked example: argparse does the hard work"}
-`argparse` (from the standard library, chapter 16) turns a description of your arguments into a full command-line
+`argparse` (from the standard library, chapter 17) turns a description of your arguments into a full command-line
 interface. Here is a small converter, `python3 convert.py 42.195 --unit miles`:
 
 ```python
@@ -90,7 +90,7 @@ fun: 3250.00
 ```
 
 Without `--top`, it shows the top 3. (`$` here stands for the terminal's prompt: the line after it is what was
-typed.) Open `summary.py` now: it already imports what it needs, including your chapter 14 `read_totals` (a
+typed.) Open `summary.py` now: it already imports what it needs, including your chapter 15 `read_totals` (a
 finished copy is in this folder as `file_tools.py`). Right now it only imports, so running it prints nothing.
 :::
 
@@ -113,7 +113,7 @@ The usual slips: leaving out `type=int`, so `args.top` is the text `"2"`, and th
 `TypeError: slice indices must be integers or None or have an __index__ method` (we tried it); sorting the
 categories by name instead of by amount; or printing `18000.0` without `:.2f`.
 
-Try `--top 10` too: the last line is `: 350.00`, chapter 14's row with no category, still here. The capstone
+Try `--top 10` too: the last line is `: 350.00`, chapter 15's row with no category, still here. The capstone
 deals with it.
 :::
 
@@ -136,12 +136,12 @@ $ echo $?
 1
 ```
 
-That is chapter 13's `try` / `except FileNotFoundError`, plus a friendly message and the right exit code.
+That is chapter 14's `try` / `except FileNotFoundError`, plus a friendly message and the right exit code.
 (argparse already does this for missing arguments: it exits with code 2 and a usage line.)
 :::
 
 :::step{type=concept title="Quiet on import: the __main__ check"}
-Remember chapter 16: `import` **runs** a module's file. So if `summary.py` does its work at the top level, then
+Remember chapter 17: `import` **runs** a module's file. So if `summary.py` does its work at the top level, then
 `import summary` from another program (or from a test!) would start reading arguments and printing totals. That
 is a nasty surprise.
 
@@ -225,7 +225,7 @@ reach your screen, but they do not pollute the data flowing through a pipe.
 **Reading input.** `sys.stdin` lets a program read text piped into it, so tools can read files *or* the output of
 other tools.
 
-**A real command.** Packaging tools (with a `pyproject.toml`, chapter 16's Go deeper) can install your program as
+**A real command.** Packaging tools (with a `pyproject.toml`, chapter 17's Go deeper) can install your program as
 a command, so people type `pocket expenses.csv` instead of `python3 summary.py expenses.csv`. That is exactly how
 `pytest` and `pip` are installed.
 :::

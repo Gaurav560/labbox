@@ -252,5 +252,5 @@ You can now:
 One page of notes for this chapter.
 :::
 
-Next, chapter 12: functions in depth, with defaults, any number of arguments, and a famous trap.
+Next, chapter 12: counting and grouping, with two tools from the standard library that count and group in one line.
 :::

@@ -1,4 +1,4 @@
-# Chapter 16: the standard library already knows statistics.
+# Chapter 17: the standard library already knows statistics.
 
 
 def median_spend(amounts):

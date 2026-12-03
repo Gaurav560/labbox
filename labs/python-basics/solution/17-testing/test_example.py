@@ -1,4 +1,4 @@
-# Chapter 17: two finished tests, to show the shape. Run them with: python3 -m pytest -v
+# Chapter 18: two finished tests, to show the shape. Run them with: python3 -m pytest -v
 from money import to_paise
 
 

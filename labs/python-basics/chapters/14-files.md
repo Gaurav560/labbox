@@ -169,7 +169,7 @@ cd /workspace/14-files && python3 -c "import csv; rows = list(csv.DictReader(ope
 44 rows, each a dictionary of text values. (The file has 46 lines: the header, 44 rows, and one empty line,
 which `DictReader` skips by itself.) Now scroll through the file in the editor and look closely: real data is
 never perfect. Find the row where the amount is **empty** (line 16), and the one where it says **abc** (line 24).
-Your next function must survive both, exactly like `safe_sum` in chapter 13.
+Your next function must survive both, exactly like `safe_sum` in chapter 14.
 :::
 
 :::step{type=task task=read_totals title="Your turn: totals from a real file"}
@@ -177,7 +177,7 @@ In `file_tools.py`, make `read_totals(path)` read a CSV file with the columns `d
 a dictionary of the total amount per category, each rounded to 2 decimals.
 
 - Use `csv.DictReader`, so quoted values with commas work.
-- Skip any row whose amount is missing or not a number (chapter 13 has the tool for that).
+- Skip any row whose amount is missing or not a number (chapter 14 has the tool for that).
 - With the month in `expenses.csv`: `read_totals("expenses.csv")["rent"]` is `18000.0`, and `["shopping"]` is
   `4095.0`. A file with only the header line gives `{}`.
 
@@ -190,7 +190,7 @@ Then press **Check**.
 In your answer you will also see a strange category, `'': 350.0`. Line 32 of the file, `2026-03-15,,350`, has an
 amount but **no category**, so its category is the empty string. For this task that is fine: the row is added up
 under `''`, and the check does not mind. Deciding what a program *should* do with a row like that is part of the
-capstone in chapter 19.
+capstone in chapter 20.
 
 The usual slips: splitting lines by hand (the check also reads a file where the category is `"snacks, jelly"`, in
 quotes); and forgetting to round. Totals of decimals pick up chapter 3's tiny leftovers: we added 0.1, 0.2 and 0.3
@@ -267,5 +267,5 @@ You can now:
 One page of notes for this chapter.
 :::
 
-Next, chapter 15: classes, so you can design your own kinds of values.
+Next, chapter 16: classes, so you can design your own kinds of values.
 :::

@@ -40,7 +40,7 @@ None
 
 `None` instead of `['food']`. Reading code you did not write, finding *all* its bugs (not just the first one),
 and fixing them without breaking what works: that is a big part of a developer's real job. You have every tool:
-tracebacks (chapter 6), dictionaries and `get` (chapter 9), boundaries (chapters 4 and 17), and `sort` versus
+tracebacks (chapter 6), dictionaries and `get` (chapter 9), boundaries (chapters 4 and 18), and `sort` versus
 `sorted` (chapter 8).
 :::
 
@@ -102,11 +102,11 @@ and rent 18000, so the total is 18120.0 from 2 rows.
 A feature this size is easier when you plan it in plain words first, then turn each line into code. Here is the
 plan, every step something you have done before:
 
-1. Open the file with `with open(path, newline="")` and `csv.DictReader` (chapter 14).
+1. Open the file with `with open(path, newline="")` and `csv.DictReader` (chapter 15).
 2. For each row, find its real line number: `reader.line_num` is the line the reader just finished, blank lines
    included (save the reader in a variable to use it).
 3. Clean the values: the category stripped of spaces (chapter 7), the amount through `float` inside a `try`
-   (chapter 13).
+   (chapter 14).
 4. Bad row? Remember its line number and `continue` to the next row (chapter 5's loops).
 5. Good row? Keep `(category, amount)` in a list.
 6. After the loop: the total with `sum`, the count with `len`, the biggest with `max` and a `key` (chapter 11),
@@ -129,7 +129,7 @@ cd /workspace/19-capstone && python3 -c "from report import monthly_report; r = 
 ```
 
 For `expenses.csv` it should print `41 30086.0 733.8 [16, 24, 32]`: 41 good rows out of 44, because line 16 has
-no amount, line 24 says `abc`, and line 32 has no category (the row that showed up as `''` in chapters 14 and 18;
+no amount, line 24 says `abc`, and line 32 has no category (the row that showed up as `''` in chapters 15 and 19;
 the contract now calls it bad). The check also tries a file with a blank line in the middle (line numbers must
 still match the file) and a file with only the header.
 
@@ -174,7 +174,7 @@ empty case is checked first.
 :::
 - [ ] Chapter 9, dictionaries
 - [x] Chapter 8: `.sort()` sorts in place and gives back `None`
-- [ ] Chapter 13, exceptions
+- [ ] Chapter 14, exceptions
 :::explain
 `return result.sort()` returns what `.sort()` gives back, which is `None`. `return sorted(result)` returns the
 sorted list.

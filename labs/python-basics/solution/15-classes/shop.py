@@ -1,4 +1,4 @@
-# Chapter 15: one class, two objects. Each object keeps its own values.
+# Chapter 16: one class, two objects. Each object keeps its own values.
 class Item:
     def __init__(self, name, price):
         self.name = name

@@ -24,7 +24,7 @@ before_you_start:
   - know: Python functions, lists, dictionaries and classes
     why: Every chapter writes Python with LangChain.
     lab: python-basics
-    where: chapters 1 to 16
+    where: chapters 1 to 17
   - know: What an HTTP request is (helpful for chapter 5)
     why: Chapter 5 calls the model over plain HTTP before using the SDK.
     lab: fastapi-first-api

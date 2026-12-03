@@ -30,7 +30,7 @@ before_you_start:
   - know: Python functions, lists, dictionaries, classes and reading a CSV file
     why: Every chapter is Python, and the customer's data arrives as CSV files.
     lab: python-basics
-    where: chapters 1 to 16
+    where: chapters 1 to 17
   - know: What an HTTP request and a JSON body are, and a small FastAPI endpoint
     why: The customer's old system is called over HTTP (chapter 6), and the demo is a FastAPI app (chapter 13).
     lab: fastapi-first-api

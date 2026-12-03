@@ -267,7 +267,7 @@ Arabic: they are all just characters to Python.
 
 On disk and on the network, text has to become **bytes** (the small numbers, 0 to 255, that computers store),
 and the usual way is **UTF-8**, which uses one byte for English letters and two to four for others.
-`len("rice".encode("utf-8"))` is `4`, but `len("दाल".encode("utf-8"))` is `9`: three characters, three bytes each. You will see `encoding="utf-8"` when you open files in chapter 14:
+`len("rice".encode("utf-8"))` is `4`, but `len("दाल".encode("utf-8"))` is `9`: three characters, three bytes each. You will see `encoding="utf-8"` when you open files in chapter 15:
 that is the reason.
 :::
 

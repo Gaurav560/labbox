@@ -26,7 +26,7 @@ handles it, the program stops and prints the traceback. You have met a whole fam
 | `ZeroDivisionError` | dividing by zero | chapter 6 |
 | `IndexError` | a position that does not exist | chapter 7 |
 | `KeyError` | a dictionary key that does not exist | chapter 9 |
-| `FileNotFoundError` | a file that is not there | coming in chapter 14 |
+| `FileNotFoundError` | a file that is not there | coming in chapter 15 |
 
 Each has a **name** (the kind of problem) and a **message** (the details). The name is what your code uses to
 decide what to do; the message is for the person reading it.
@@ -252,7 +252,7 @@ finally:
 ```
 
 `finally` is for clean-up that must happen no matter what: closing a connection, deleting a temporary file.
-(For files, chapter 14's `with` does that job for you.)
+(For files, chapter 15's `with` does that job for you.)
 
 **Your own exceptions.** Big programs define their own kinds, so callers can catch exactly theirs:
 
@@ -263,7 +263,7 @@ class BudgetError(Exception):
 raise BudgetError("food budget is 0")
 ```
 
-You will learn what `class` means in chapter 15. **Exception hierarchy:** every exception kind belongs to a family
+You will learn what `class` means in chapter 16. **Exception hierarchy:** every exception kind belongs to a family
 tree; `except Exception` catches almost everything below it, which is exactly why it is so dangerous.
 :::
 
@@ -279,5 +279,5 @@ You can now:
 One page of notes for this chapter.
 :::
 
-Next, chapter 14: files, so Pocket can remember things after the program ends.
+Next, chapter 15: files, so Pocket can remember things after the program ends.
 :::

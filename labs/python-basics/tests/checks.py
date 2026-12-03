@@ -37,6 +37,10 @@ PASS = {
     "large_expenses": "One line, three parts: what to keep, the loop and the condition. That is a list comprehension, "
                       "and you will see them in every Python codebase.",
     "by_amount": "Biggest first, ties by name, and the original list untouched: a two-rule sort with one key.",
+    "top_categories": "Counted with Counter, ranked with a two-rule key, and ties settled A to Z, not by luck. Counting "
+                      "and ranking like this is behind every 'top 10' list you have ever seen.",
+    "names_by_category": "Every category has its own list, in the order the expenses came, with the second lunch kept. "
+                         "defaultdict(list) is how Python programmers group things.",
     "expense_class": "Your first class: __init__ sets each Expense up, and label() lets it describe itself.",
     "pocket_class": "Each Pocket has its own list, made in __init__, and methods that answer questions about it.",
     "money_module": "Refactored: the output is exactly the same, but format_price now lives in one place, ready for "
@@ -342,7 +346,145 @@ def sorting_and_comprehensions() -> None:
         report("by_amount", False, f"by_amount raised {type(ex).__name__}: {ex}. Run it in the terminal to see the line.")
 
 
-# ---------- chapter 15: classes ----------
+# ---------- chapter 12: counting and grouping ----------
+
+MONTH = [
+    {"name": "bus pass", "category": "travel", "amount": 500},
+    {"name": "lunch", "category": "food", "amount": 120},
+    {"name": "electricity", "category": "bills", "amount": 1450},
+    {"name": "auto", "category": "travel", "amount": 90},
+    {"name": "dinner", "category": "food", "amount": 300},
+    {"name": "phone", "category": "bills", "amount": 599},
+    {"name": "movie", "category": "fun", "amount": 250},
+    {"name": "lunch", "category": "food", "amount": 120},
+    {"name": "groceries", "category": "food", "amount": 2100},
+]
+
+
+def _spends(*pairs):
+    return [{"name": n, "category": c, "amount": 100} for n, c in pairs]
+
+
+def _crash_tip(ex: Exception) -> str:
+    text = f"{type(ex).__name__}: {ex}"
+    if isinstance(ex, TypeError) and "unhashable type: 'dict'" in str(ex):
+        return (f"It crashed with {text}. Counter(expenses) tries to count whole dictionaries, and a dictionary "
+                "cannot be a key. Count the categories instead: Counter(e[\"category\"] for e in expenses).")
+    if isinstance(ex, TypeError) and "must be callable" in str(ex):
+        return (f"It crashed with {text}. defaultdict wants the function itself, list, not list(), which is "
+                "an empty list. It calls list() for you each time a key is missing.")
+    if isinstance(ex, KeyError):
+        return (f"It crashed with {text}: the first time a category shows up, it is not in the dict yet, so there "
+                "is no list to append to. defaultdict(list) makes the empty list for you.")
+    return f"It crashed with {text}. Run it in the terminal to see the line."
+
+
+def counting_and_grouping() -> None:
+    import copy
+    from collections import Counter
+    mod, err = load("11b-counting-and-grouping", "counting")
+
+    fn, e = get_func(mod, err, "top_categories")
+    if fn is None:
+        report("top_categories", False, e)
+    else:
+        cases = [
+            ((MONTH, 2), [("food", 4), ("bills", 2)]),
+            ((MONTH, 3), [("food", 4), ("bills", 2), ("travel", 2)]),
+            ((MONTH, 10), [("food", 4), ("bills", 2), ("travel", 2), ("fun", 1)]),
+            ((_spends(("a", "rent"), ("b", "fun"), ("c", "fun"), ("d", "rent"), ("e", "books")), 2),
+             [("fun", 2), ("rent", 2)]),
+            (([], 3), []),
+        ]
+        try:
+            for (spends, n), want in cases:
+                given = copy.deepcopy(spends)
+                got = fn(given, n)
+                if got == want and all(type(x) is tuple for x in got):
+                    continue
+                call = f"top_categories({'MONTH' if spends is MONTH else repr([x['category'] for x in spends])}, {n})"
+                lucky = Counter(x["category"] for x in spends).most_common(n)
+                if got is None:
+                    tip = "It gave back None: it needs a return with the list of pairs."
+                elif isinstance(got, list) and got and all(isinstance(x, str) for x in got):
+                    tip = "It gave back only the names. Give back (category, count) pairs, like ('food', 4)."
+                elif isinstance(got, list) and got and all(isinstance(x, list) for x in got):
+                    tip = "The pairs are lists. Give back tuples, like ('food', 4): counts.items() already gives tuples."
+                elif got == lucky and fn(_spends(("a", "bills"), ("b", "travel"), ("c", "travel"), ("d", "bills")), 2) \
+                        == [("travel", 2), ("bills", 2)]:
+                    tip = ("Most first, well done, but categories with the same count come out Z to A. With "
+                           "reverse=True and a key of (count, category), the names are reversed too: use a minus on the "
+                           "count only, and no reverse.")
+                elif got == lucky:
+                    tip = ("The counts are right, but the ties came out in the order the categories were first seen. "
+                           "That is what most_common does, and what a sort on the count alone does. The same count "
+                           "should come in alphabetical order: sort the counts' items with a key of (minus the count, "
+                           "the category).")
+                elif isinstance(got, list) and [x[1] for x in got if isinstance(x, tuple)] == [x[1] for x in want] \
+                        and got != want and sorted(got) == sorted(want):
+                    tip = ("Most first, well done, but categories with the same count are not A to Z. If you used "
+                           "reverse=True with (count, category), it reversed the names too: use a minus on the "
+                           "count only.")
+                elif isinstance(got, list) and len(got) != len(want):
+                    tip = f"It gave {len(got)} pairs; keep only the first n (here {n}), or all of them if there are fewer."
+                else:
+                    tip = ""
+                msg = f"Not yet: {call} gave {got!r}, but it should be {want!r}."
+                report("top_categories", False, f"{msg} {tip}".strip(), repr(want), repr(got))
+                break
+            else:
+                report("top_categories", True)
+        except Exception as ex:
+            traceback.print_exc()
+            report("top_categories", False, _crash_tip(ex))
+
+    fn, e = get_func(mod, err, "names_by_category")
+    if fn is None:
+        report("names_by_category", False, e)
+        return
+    want_month = {"travel": ["bus pass", "auto"], "food": ["lunch", "dinner", "lunch", "groceries"],
+                  "bills": ["electricity", "phone"], "fun": ["movie"]}
+    cases = [
+        (MONTH, want_month),
+        (_spends(("rent", "home"), ("auto", "travel"), ("wifi", "home")), {"home": ["rent", "wifi"], "travel": ["auto"]}),
+        ([], {}),
+    ]
+    try:
+        for spends, want in cases:
+            given = copy.deepcopy(spends)
+            got = fn(given)
+            if given != spends:
+                report("names_by_category", False, "The groups are one thing, but the list of expenses you were given "
+                       "changed. Read from it; build a new dict.")
+                return
+            if isinstance(got, dict) and dict(got) == want:
+                continue
+            label = "MONTH" if spends is MONTH else repr([(x["name"], x["category"]) for x in spends])
+            values = list(got.values()) if isinstance(got, dict) else []
+            if got is None:
+                tip = "It gave back None: it needs a return with the dict."
+            elif len(values) > 1 and all(v is values[0] for v in values):
+                tip = ("Every category holds every name, because every category holds the same list. "
+                       "dict.fromkeys(keys, []) makes ONE empty list and gives it to every key. defaultdict(list) "
+                       "makes a new list for each key.")
+            elif values and all(isinstance(v, set) for v in values):
+                tip = ("The groups are sets, so the order is lost and the second lunch disappears. Use lists: "
+                       "defaultdict(list) and append.")
+            elif isinstance(got, dict) and set(got) == set(want) and all(
+                    sorted(got[k]) == sorted(want[k]) for k in want if isinstance(got[k], list)):
+                tip = "The right names, but not in the order the expenses appear. Append them as you loop; do not sort."
+            else:
+                tip = ""
+            msg = f"Not yet: names_by_category({label}) gave {got!r}, but it should be {want!r}."
+            report("names_by_category", False, f"{msg} {tip}".strip(), repr(want), repr(got))
+            return
+        report("names_by_category", True)
+    except Exception as ex:
+        traceback.print_exc()
+        report("names_by_category", False, _crash_tip(ex))
+
+
+# ---------- chapter 16: classes ----------
 
 def classes() -> None:
     mod, err = load("15-classes", "pocket")
@@ -413,7 +555,7 @@ def classes() -> None:
         report("pocket_class", False, f"Pocket raised {type(ex).__name__}: {ex}")
 
 
-# ---------- chapter 16: modules ----------
+# ---------- chapter 17: modules ----------
 
 def modules() -> None:
     folder = "16-modules"
@@ -462,7 +604,7 @@ def modules() -> None:
     ])
 
 
-# ---------- chapter 17: testing ----------
+# ---------- chapter 18: testing ----------
 
 def _pytest(test_file: str, module: str, module_text: str) -> subprocess.CompletedProcess:
     """Run the learner's test file against one version of the module, in a fresh folder."""
@@ -532,6 +674,7 @@ CHAPTERS = {
     "04-loops": loops,
     "finding-bugs": finding_bugs,
     "sorting-and-comprehensions": sorting_and_comprehensions,
+    "counting-and-grouping": counting_and_grouping,
     "classes": classes,
     "modules-and-packages": modules,
     "testing": testing,

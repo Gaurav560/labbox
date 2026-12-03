@@ -338,7 +338,7 @@ def welcome(city: str) -> str:
 
 `city: str` says "city should be a string", and `-> str` says "this gives back a string". These are **type
 hints**: notes for people and for tools that check your code. Python itself does not check them when it runs:
-`welcome(42)` still runs. You will use them in chapter 15, for the parts of an expense.
+`welcome(42)` still runs. You will use them in chapter 16, for the parts of an expense.
 
 **Docstrings.** A string right under the `def` line describes the function. Three quotes `"""` let a string
 run over several lines. Tools show it as help, and so does Python: `help(double)` prints it.

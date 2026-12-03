@@ -1,4 +1,4 @@
-# Chapter 17: Pocket's money helpers (they work). Your job is to prove it, with tests.
+# Chapter 18: Pocket's money helpers (they work). Your job is to prove it, with tests.
 
 
 def format_price(amount):

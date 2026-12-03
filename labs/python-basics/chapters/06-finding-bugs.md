@@ -108,7 +108,7 @@ def average(amounts):
 :::step{type=try title="Now the quiet kind" file="06-finding-bugs/spending.py" line="5-19"}
 Open `spending.py`. Two of Pocket's functions live here, and at the bottom, two lines that call them. (Those
 two lines sit under `if __name__ == "__main__":`, which means "only when this file is run directly, not when
-another file imports it". Chapter 18 explains it fully; for now, read it as "the part that runs".) Run it:
+another file imports it". Chapter 19 explains it fully; for now, read it as "the part that runs".) Run it:
 
 ```bash run
 cd /workspace/06-finding-bugs && python3 spending.py
@@ -306,7 +306,7 @@ thousand lines down to one.
 
 **Assertions.** `assert total >= 0, "total can never be negative"` stops the program with
 `AssertionError: total can never be negative` the moment something impossible happens, close to the cause
-instead of far away. In chapter 17 you will write real **tests** that check your functions automatically, so
+instead of far away. In chapter 18 you will write real **tests** that check your functions automatically, so
 the same bug can never come back unnoticed.
 
 **Off-by-one errors** (a loop or a count that is one too many or one too few) like your `range(1, ...)` are

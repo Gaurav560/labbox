@@ -1,4 +1,4 @@
-# Chapter 14: files. Pocket remembers things after the program ends.
+# Chapter 15: files. Pocket remembers things after the program ends.
 import csv
 
 
