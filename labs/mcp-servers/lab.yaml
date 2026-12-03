@@ -195,3 +195,31 @@ chapters:
       gives: an error suggesting INC-2041, INC-2043, INC-2044
     - call: get_incident 2038
       gives: INC-2038 first among the suggestions
+- id: honest-writes
+  title: Writes, honestly labelled
+  file: chapters/06-honest-writes.md
+  minutes: 45
+  folder: 06-honest-writes
+  tasks:
+  - id: idempotent_ack
+    title: read-only labels, and a safe acknowledge
+    xp: 20
+    hints:
+    - Spring AI's defaults label the harmless search as destructive and open-world, and there is no way to acknowledge.
+    - Give the four read tools McpAnnotations that say they only read, then add an acknowledge tool that is safe to repeat.
+    - Check unknown and resolved first, report who already acknowledged it, else store.acknowledge; mark it idempotent and not destructive.
+    examples:
+    - call: acknowledge_incident INC-2041 twice
+      gives: the second call keeps meera and changes nothing
+  - id: destructive_rollback
+    title: rollback_deploy
+    xp: 20
+    hints:
+    - There is no rollback tool yet.
+    - Use DeployStore's previous and rollBack, and label the tool for what it does to production.
+    - Errors for a blank reason and for a service with one version; destructiveHint true and idempotentHint false.
+    examples:
+    - call: rollback_deploy CHECKOUT twice
+      gives: v413 to v412, then v412 to v411
+    - call: rollback_deploy NOTIFICATIONS
+      gives: an error, v20 is its only version
