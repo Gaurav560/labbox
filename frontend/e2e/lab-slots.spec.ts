@@ -6,9 +6,9 @@ import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 
 const ROOT = new URL("../..", import.meta.url).pathname;
-const FIRST = "python-collections";
+const FIRST = "python-basics";
 const SECOND = "fastapi-first-api";
-const THIRD = "java-collections";
+const THIRD = "java-basics";
 
 async function signup(page: Page, prefix: string) {
   const username = `${prefix}${Date.now() % 1_000_000_000}`;

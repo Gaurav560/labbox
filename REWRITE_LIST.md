@@ -6,11 +6,10 @@ real code and data, still pictures with real numbers, new notes pages. The rules
 After each lab: stop, tell the owner, do the owner's small tasks, then the next lab. What was wrong and fixed in each
 chapter is in `CHANGELOG.md`.
 
-Status: **20 of 23 labs done** (379 of 385 chapters; the rate limiter grew from 2 chapters to 10 on 3 Dec; FastAPI grew from 1 chapter to 21, Express from 1 to 21 and
+Status: **all 23 labs done** (382 chapters: the three short labs folded into the from-zero courses on 3 Dec, one new chapter each; the rate limiter grew from 2 chapters to 10 on 3 Dec; FastAPI grew from 1 chapter to 21, Express from 1 to 21 and
 Postgres on call from 2 to 20 on 29 Nov, the last two without notes pages: the owner asked for none yet; the slow
 checkout lab is folded into Postgres on call). Go, Redis, Linux, Rust, SQL and Git (29 Nov) were rewritten without new
-notes images, at the owner's request: their 106 notes pages are still the old ones. Left: three short labs (6
-chapters), which need the owner's decision first (the 29 November proposal folds them into the from-zero courses).
+notes images, at the owner's request: their 106 notes pages are still the old ones. Nothing is left on this list.
 
 | # | Lab | Title | Chapters | Status | Done on |
 |---|---|---|---|---|---|
@@ -29,9 +28,9 @@ chapters), which need the owner's decision first (the 29 November proposal folds
 | 13 | linux-on-call | Linux on call | 15 | done (15 of 15) | 29 Nov |
 | 14 | sql-from-zero | SQL from zero | 14 | done (14 of 14) | 29 Nov |
 | 15 | git-without-fear | Git without fear | 14 | done (14 of 14) | 29 Nov |
-| 16 | python-collections | Python collections (short) | 2 | not started | |
-| 17 | java-collections | Java collections (short) | 2 | not started | |
-| 18 | javascript-inside-out | JavaScript inside out (short) | 2 | not started | |
+| 16 | python-collections | Python collections (short) | 2 | folded into Python from zero, chapter 12 (new); card hidden (listed: false) | 3 Dec |
+| 17 | java-collections | Java collections (short) | 2 | folded into Java from zero, chapter 15 (new); card hidden (listed: false) | 3 Dec |
+| 18 | javascript-inside-out | JavaScript inside out (short) | 2 | folded into JavaScript from zero, chapter 12 (new); card hidden (listed: false) | 3 Dec |
 | 19 | postgres-transactions-and-locks | Postgres on call (grown from 2 chapters to 20, absorbs the slow checkout) | 20 | done (20 of 20) | 29 Nov |
 | 20 | rate-limiter | System design: a rate limiter (grown from 2 chapters to 10: Pinpoint) | 10 | done (10 of 10) | 3 Dec |
 | 21 | fastapi-first-api | FastAPI (full course: Lostdesk) | 21 | done (21 of 21) | 28 Nov |
@@ -44,6 +43,9 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
+
+- 3 Dec: three short labs folded (owner: "fold all three then. full standard"). Python ch 12 Counting and grouping, Java ch 15 Sorted maps and rankings, JS ch 12 Comparing arrays, and closures; each validate + test-lab green; short labs unlisted, tracks and home tour moved to the new chapters, 3 home screenshots dropped
+- 3 Dec: FINDINGS while folding: most_common ties and reverse=True on a tuple key looked the same on MONTH (check now probes a second list to tell them apart); toString-joined tracks were named as a length slip (advice order fixed); no folder renamed, so every later "chapter N" (lessons, starter comments, other labs' before_you_start) moved up by one
 
 - 3 Dec: Rate limiter grown from 2 chapters to 10 (owner: "finish one lab for now", picked the rate limiter; full standard, no AI images): Pinpoint, a PIN code lookup API; Part 1 one server (counting per key, fixed windows and the edge burst, sliding log and counter, token bucket and request cost), Part 2 Redis (INCR + EXPIRE across two servers, the race shown with 40 concurrent requests (34 and 32 of 40 through) and fixed with a Lua bucket, a global bucket and plans in one script), Part 3 production (a daily quota at midnight in India, X-RateLimit headers, backoff with jitter, sign-in codes limited per phone and per address via X-Forwarded-For, fail open and fail closed under CLIENT PAUSE); every output captured in the lab image; 20 tasks, each run against its starter, solution and usual slips; found: the k6 race script gave each sender its own key (top-level code runs per VU, moved into setup()), a missing float() makes 500s not refusals (lesson and check now say so), rounding Retry-After down and a bucket without its cap passed at first (checks sharpened)
 - 29 Nov: Postgres on call ch 20 written (capstone): a forgotten support transaction holding meter 4242's row with two recharges queued (row-lock chain captured) plus a dropped History index (35 ms mean over 200 calls); fix (terminate + CREATE INDEX CONCURRENTLY), prevention (idle timeout on the database, lock_timeout on recharge_api) and a four-section incident report, all checked; slips tried: index missing, report template left with TODOs

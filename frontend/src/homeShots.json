@@ -25,16 +25,6 @@
     "alt": "A LabBox lab, Java from zero (Ch 1, Your first methods): the lesson, VS Code and a live terminal"
   },
   {
-    "src": "/images/labs/java-collections-01-lists-and-maps.webp",
-    "caption": "labbox \u00b7 Java collections \u00b7 Ch 1, The midnight settlement",
-    "alt": "A LabBox lab, Java collections (Ch 1, The midnight settlement): the lesson, VS Code and a live terminal"
-  },
-  {
-    "src": "/images/labs/javascript-inside-out-02-closures-and-promises.webp",
-    "caption": "labbox \u00b7 JavaScript inside out \u00b7 Ch 2, Tokens and slow suppliers",
-    "alt": "A LabBox lab, JavaScript inside out (Ch 2, Tokens and slow suppliers): the lesson, VS Code and a live terminal"
-  },
-  {
     "src": "/images/labs/linux-on-call-01-reading-logs.webp",
     "caption": "labbox \u00b7 Linux on call \u00b7 Ch 1, Reading the logs",
     "alt": "A LabBox lab, Linux on call (Ch 1, Reading the logs): the lesson, VS Code and a live terminal"
@@ -63,11 +53,6 @@
     "src": "/images/labs/python-basics-02-numbers-and-text.webp",
     "caption": "labbox \u00b7 Python from zero \u00b7 Ch 2, Numbers and text",
     "alt": "A LabBox lab, Python from zero (Ch 2, Numbers and text): the lesson, VS Code and a live terminal"
-  },
-  {
-    "src": "/images/labs/python-collections-01-lists-and-dicts.webp",
-    "caption": "labbox \u00b7 Python collections \u00b7 Ch 1, Bills and best sellers",
-    "alt": "A LabBox lab, Python collections (Ch 1, Bills and best sellers): the lesson, VS Code and a live terminal"
   },
   {
     "src": "/images/labs/rate-limiter-01-shared-limit.webp",

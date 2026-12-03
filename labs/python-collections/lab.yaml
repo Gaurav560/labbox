@@ -6,6 +6,9 @@ subtitle: Lists, dicts, sets and sorting, on a real meal delivery day.
 description: Lists, dicts, sets and sorting, on a real meal delivery day.
 language: python
 track: languages
+# Folded into Python from zero, chapter 12 (Counting and grouping) (owner, 3 December): left out of the lab list and catalog. Nothing is
+# deleted; learners who passed a task here still see it.
+listed: false
 ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
 tags:
 - python

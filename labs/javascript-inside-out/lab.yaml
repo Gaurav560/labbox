@@ -6,6 +6,9 @@ subtitle: The equality traps, closures and promises behind every Node app.
 description: The equality traps, closures and promises behind every Node app.
 language: javascript
 track: languages
+# Folded into JavaScript from zero, chapter 12 (Comparing arrays, and closures) (owner, 3 December): left out of the lab list and catalog. Nothing is
+# deleted; learners who passed a task here still see it.
+listed: false
 ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
 tags:
 - javascript

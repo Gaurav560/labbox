@@ -46,7 +46,7 @@ const TOURS: Tour[] = [
     result: "4 of 4 checks passed", xp: 80,
   },
   {
-    lab: "javascript-inside-out", step: "Scene 2 of 5", title: "map makes a new array",
+    lab: "javascript-basics", step: "Scene 2 of 5", title: "map makes a new array",
     read: "map calls your function on every item and collects the answers in a brand new array.",
     q: "What is [1, 2, 3].map(n => n * 2)?", options: ["[2, 4, 6]", "6", "[1, 2, 3]"], answer: 0,
     file: "double.js", code: "export const double = (xs) =>\n  xs.map((n) => n * 2);",
@@ -94,7 +94,7 @@ const TOURS: Tour[] = [
     result: "2 of 2 checks passed", xp: 40,
   },
   {
-    lab: "python-collections", step: "Scene 3 of 6", title: "Count with a dict",
+    lab: "python-basics", step: "Scene 3 of 6", title: "Count with a dict",
     read: "A dict maps keys to values. get() with a default makes counting things a one liner.",
     q: 'counts is empty. What is counts.get("ladoo", 0)?', options: ["0", "None", "KeyError"], answer: 0,
     file: "orders.py", code: "counts = {}\nfor item in orders:\n    counts[item] = counts.get(item, 0) + 1\nprint(counts)",
@@ -102,7 +102,7 @@ const TOURS: Tour[] = [
     result: "3 of 3 checks passed", xp: 60,
   },
   {
-    lab: "java-collections", step: "Scene 2 of 6", title: "A map holds one value per key",
+    lab: "java-basics", step: "Scene 2 of 6", title: "A map holds one value per key",
     read: "put() on a key that is already there replaces the old value. merge() can add to it instead.",
     q: 'put("pens", 1), then put("pens", 5). What is get("pens")?', options: ["5", "1", "6"], answer: 0,
     file: "Stock.java", code: 'Map<String, Integer> stock = new HashMap<>();\nstock.merge("pens", 1, Integer::sum);\nSystem.out.println(stock);',
