@@ -40,7 +40,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/approvals/**").permitAll()
                         .requestMatchers("/admin/**").hasAuthority("SCOPE_opsdesk:admin")
-                        .requestMatchers(r -> WRITE_TOOLS.contains(r.getHeader("Mcp-Name"))).hasAuthority("SCOPE_incidents:write")
+                        .requestMatchers(r -> isWriteTool(r)).hasAuthority("SCOPE_incidents:write")
                         .anyRequest().hasAuthority("SCOPE_incidents:read"))
                 .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults())
                         .accessDeniedHandler(this::insufficientScope)
@@ -52,12 +52,18 @@ public class SecurityConfig {
                 .build();
     }
 
+    /** A tools/call for a write tool. Most requests (tools/list, server/discover) carry no Mcp-Name at all. */
+    static boolean isWriteTool(HttpServletRequest r) {
+        String name = r.getHeader("Mcp-Name");
+        return name != null && WRITE_TOOLS.contains(name);
+    }
+
     /** The scope a request needs. */
     static String needed(HttpServletRequest r) {
         if (r.getRequestURI().startsWith("/admin")) {
             return "opsdesk:admin";
         }
-        return WRITE_TOOLS.contains(r.getHeader("Mcp-Name")) ? "incidents:write" : "incidents:read";
+        return isWriteTool(r) ? "incidents:write" : "incidents:read";
     }
 
     /** 403 that says which scope is missing, so the client can ask the sign-in service for it (step-up). */

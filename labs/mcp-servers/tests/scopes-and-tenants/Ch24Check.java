@@ -58,6 +58,12 @@ class Ch24Check {
                 R.fail("tool_scopes", "a token with incidents:read must be able to read.", "200", read.status() + " " + read.last());
                 return;
             }
+            var list = reader.call("tools/list");
+            if (list.status() != 200) {
+                R.fail("tool_scopes", "tools/list (a request with no Mcp-Name header) failed: check the header is there before looking it up "
+                        + "(Set.of(...).contains(null) throws).", "200", list.status() + "");
+                return;
+            }
             var write = reader.tool("acknowledge_incident", Map.of("id", "INC-2044", "engineer", "assistant"));
             String www = write.headers().getOrDefault("www-authenticate", List.of("")).get(0);
             if (write.status() != 403) {
