@@ -753,3 +753,29 @@ chapters:
     examples:
     - call: the evaluation, new descriptions
       gives: 12 of 12 right, 98 more prompt tokens per request
+- id: untrusted-text
+  title: Text that gives orders
+  file: chapters/26-untrusted-text.md
+  minutes: 50
+  folder: 26-untrusted-text
+  tasks:
+  - id: untrusted_marking
+    title: fence the notes
+    xp: 20
+    hints:
+    - Ticket and alert text reaches the model looking exactly like Opsdesk's own words, and a ticket gives orders.
+    - Label incident_notes open-world, warn before the notes, and wrap each outside note in untrusted tags.
+    - Escape &, <, > and the double quote inside outside text, so a note cannot close its own fence.
+    examples:
+    - call: incident_notes INC-2044
+      gives: the ticket inside untrusted tags, the alert's closing tag escaped
+  - id: identity_from_token
+    title: identity from the token
+    xp: 20
+    hints:
+    - The model chooses who acknowledges an incident, so a note made it write meera.
+    - Opsdesk already knows who signed in; that should not be a parameter at all.
+    - Remove the engineer parameter and take caller.subject().
+    examples:
+    - call: acknowledge_incident INC-2044 as signed-in arjun
+      gives: INC-2044 acknowledged by arjun.
