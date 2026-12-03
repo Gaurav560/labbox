@@ -1,0 +1,11 @@
+{
+  "servers": {
+    "yard-mcp": {
+      "command": "python3",
+      "args": [
+        "-c",
+        "print('yard-mcp ready')"
+      ]
+    }
+  }
+}
