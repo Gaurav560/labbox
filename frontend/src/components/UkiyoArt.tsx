@@ -245,7 +245,7 @@ export const LAB_PRINTS: Record<string, LabPrintInfo> = {
   "evals-and-observability": { artist: HK, title: "Mishima Pass in Kai Province", year: "about 1831" },
   "coding-agents": { artist: HK, title: "Sekiya Village on the Sumida River", year: "about 1831" },
   "mcp-servers": { artist: HK, title: "Ancient View of Yatsuhashi in Mikawa Province", year: "about 1834" },
-  "ai-security": { artist: HG, title: "Arai: Ferry Boats Leaving the Checkpoint", year: "about 1833" },
+  "agent-security": { artist: HG, title: "Arai: Ferry Boats Leaving the Checkpoint", year: "about 1833" },
   "agent-from-scratch": { artist: HK, title: "Tatekawa in Honjō", year: "about 1831" },
 };
 
@@ -254,7 +254,7 @@ export const LAB_PRINTS: Record<string, LabPrintInfo> = {
 // (owner: "use the same image inside the lab description page as in the hero section").
 const HERO_PRINTS: Record<string, string> = {
   "forward-deployed-engineer": "Utagawa Hiroshige, Satta Peak in Suruga Province, 1852",
-  "ai-security": "Utagawa Kuniyoshi, The Defeat of the Taira at Akama Bay, about 1845",
+  "agent-security": "Utagawa Kuniyoshi, The Defeat of the Taira at Akama Bay, about 1845",
   "spring-ai": "Utagawa Hiroshige, The Plum Garden at Kameido, about 1832 to 1838",
   "evals-and-observability": "Utagawa Hiroshige, Fireworks at Ryogoku, 1858",
   langchain: "Utagawa Hiroshige, Kai Province: Monkey Bridge, 1853",

@@ -38,7 +38,7 @@ const D: Record<string, Detail> = {
   "mcp-servers": { build: "You'll build, secure and ship your own MCP server.",
     logos: ["python", "typescript"], why: "MCP searches grew about nine times in two years", color: "#1d4672", mark: "MCP",
     pipe: ["Client", "Server", "Tools", "Data"] },
-  "ai-security": { build: "You'll attack an AI agent, then make it safe.",
+  "agent-security": { build: "You'll attack an AI agent, then make it safe.",
     logos: ["python", "linux"], why: "AI security job postings up 268% in 2026", color: "#7d1a12", mark: "SEC", pipe: ["Inject", "Agent", "Guard", "Block"] },
   "agent-from-scratch": { build: "You'll write an agent loop with no framework at all.",
     logos: ["python"], color: "#7a5600", mark: "LOOP", pipe: ["Think", "Act", "Observe", "Repeat"] },
@@ -52,7 +52,7 @@ const CODE: Record<string, string[]> = {
   "evals-and-observability": ["for case in golden_set:", "    assert judge(run(case))"],
   "coding-agents": ["$ claude \"add tests\"", "✓ 12 tests pass"],
   "mcp-servers": ["@mcp.tool()", "def lookup(id: str):", "    return db[id]"],
-  "ai-security": ["evil = \"Ignore your rules\"", "assert not leaked(agent(evil))"],
+  "agent-security": ["evil = \"Ignore your rules\"", "assert not leaked(agent(evil))"],
   "agent-from-scratch": ["while not done:", "    step = llm(msgs, tools)", "    msgs += run(step)"],
 };
 const PIC: Record<string, string> = {
@@ -63,7 +63,7 @@ const pic = (c: HeroCourse) => PIC[c.id] ?? `/ukiyo/labs/${c.id}.webp`;
 const NAME: Record<string, string> = {
   "forward-deployed-engineer": "Forward Deployed Engineer", "rag-vector-databases": "RAG and vector databases", langchain: "LangChain",
   langchain4j: "LangChain4j", "spring-ai": "Spring AI", "evals-and-observability": "Evals and observability", "coding-agents": "Coding agents",
-  "mcp-servers": "MCP servers", "ai-security": "AI security", "agent-from-scratch": "Agents from scratch",
+  "mcp-servers": "MCP servers", "agent-security": "Agent security", "agent-from-scratch": "Agents from scratch",
 };
 
 /* What fills a poster in each style. */

@@ -1,5 +1,13 @@
 # Changelog
 
+## 3 December (night): the website shows Agent security as live
+
+- The Ukiyo hero, posters and dashboard showed the course as "AI security: hack and defend AI agents", Coming soon
+  (placeholder id `ai-security`). It is now `agent-security`, live, linking to `/courses/agent-security`: the id is
+  renamed in every hero map, the two woodblock prints are renamed with it, and the FAQ lists it among the open AI labs.
+  Both designs: the home page AI-labs section lists it after the Forward Deployed Engineer spotlight, and it has a lab
+  colour (`LAB_TONES`).
+
 ## 3 December: a new course, Agent security (24 chapters, Berthdesk)
 
 - Owner: "start agent security lab. should be one of the best course ever there on internet ... do the research, prepare

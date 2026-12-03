@@ -36,7 +36,7 @@ const aiRank = (l: { id: string; track: string }) => (l.track === "ai" ? AI_RANK
 // The AI labs still being written, shown under the AI labs as "Coming soon" (not links).
 const AI_SOON = HERO_COURSES.filter((c) => !c.live);
 const SOON_LOGO: Record<string, string> = {
-  "ai-security": "owasp", "evals-and-observability": "pytest", "coding-agents": "claude", "mcp-servers": "mcp", "agent-from-scratch": "python",
+  "agent-security": "owasp", "evals-and-observability": "pytest", "coding-agents": "claude", "mcp-servers": "mcp", "agent-from-scratch": "python",
 };
 
 /** What a row needs: the public catalog has all of it; the dashboard's labs add progress. */

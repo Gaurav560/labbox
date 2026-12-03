@@ -34,7 +34,7 @@ const art = (c: HeroCourse) => `/ukiyo/hero-new/${c.id}.webp`;
 const POSTER: Record<string, string> = {
   "forward-deployed-engineer": "Forward Deployed Engineer", "rag-vector-databases": "RAG and vector databases", langchain: "LangChain",
   langchain4j: "LangChain4j", "spring-ai": "Spring AI", "evals-and-observability": "Evals and observability",
-  "coding-agents": "Coding agents", "mcp-servers": "MCP servers", "ai-security": "AI security", "agent-from-scratch": "Agents from scratch",
+  "coding-agents": "Coding agents", "mcp-servers": "MCP servers", "agent-security": "Agent security", "agent-from-scratch": "Agents from scratch",
 };
 
 function Panel({ c, k, open, onOpen, fill }: { c: HeroCourse; k: number; open: boolean; onOpen: () => void; fill: HeroFill }) {
