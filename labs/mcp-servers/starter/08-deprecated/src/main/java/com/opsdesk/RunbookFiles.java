@@ -15,7 +15,7 @@ import org.springframework.ai.mcp.annotation.context.McpSyncRequestContext;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** Team runbooks kept as Markdown files on the Opsdesk server, next to the built-in ones (chapter 7). */
+/** Team runbooks kept as Markdown files on the Opsdesk server, next to the built-in ones (chapter 5). */
 @Component
 public class RunbookFiles {
 
