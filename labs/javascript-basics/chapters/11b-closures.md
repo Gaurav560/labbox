@@ -49,9 +49,8 @@ same address?** It never looks inside.
 - `mine === backup`: one array, two names, the same address. `true`.
 - `mine === yours`: two arrays that happen to hold the same titles, at two addresses. `false`.
 
-:::picture{name="envelope-address" concept="Two names, one array"}
-Two envelopes with the same address lead to the same house. Two houses with the same furniture are still two houses.
-:::
+Think back to chapter 8's two envelopes: the same address leads to the same house. Two houses with the same furniture
+are still two houses.
 
 For strings and numbers, `===` compares the values themselves: `"Neon Lanes" === "Neon Lanes"` is `true`. That is why
 `mine[0] === yours[0]` was `true`. So to ask "do these playlists hold the same tracks?", compare them **track by
