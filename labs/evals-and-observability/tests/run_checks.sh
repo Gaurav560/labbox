@@ -16,6 +16,8 @@ sessions-and-pii|05-sessions-and-pii|conversation_ids redact_pii
 week-of-traffic|06-week-of-traffic|traces_to_dataset review_sample
 open-coding|07-open-coding|annotation_screen kappa_with_expert
 axial-coding|08-axial-coding|failure_taxonomy transition_matrix
+golden-set|09-golden-set|golden_dataset synthetic_messages
+assertions|10-assertions|failure_mode_tests fast_and_slow
 "
 
 fail_all() { # tasks message

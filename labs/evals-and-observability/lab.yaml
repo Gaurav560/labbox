@@ -270,3 +270,56 @@ chapters:
     examples:
     - call: python transitions.py
       gives: payment_reminder other_trader=5, lookup_rate wrong_language=5
+- id: golden-set
+  title: The golden set
+  file: chapters/09-golden-set.md
+  minutes: 50
+  folder: 09-golden-set
+  tasks:
+  - id: golden_dataset
+    title: twenty cases, locked
+    xp: 25
+    hints:
+    - tuples.yaml has one tuple, and build() returns nothing.
+    - Twenty tuples covering every dimension value and every failure mode; then refuse duplicates, unknown values and gaps.
+    - One sorted JSON line per tuple with sorted keys, and the SHA-256 of exactly that text in the lock.
+    examples:
+    - call: python golden.py
+      gives: version 1, count 20, a sha256 that changes with any edit
+  - id: synthetic_messages
+    title: messages from tuples
+    xp: 20
+    hints:
+    - synth.py asks the model nothing yet, so there is no synthetic.jsonl.
+    - One gateway call per tuple with the prompt filled in; keep the tuple id, the message and the model that answered.
+    - Drop a message in the wrong language, a duplicate after normal(), or one that copies the scenario.
+    examples:
+    - call: python synth.py
+      gives: 9 kept, 11 dropped (your run will differ)
+- id: assertions
+  title: Assertions in pytest
+  file: chapters/10-assertions.md
+  minutes: 50
+  folder: 10-assertions
+  part: Evaluators you can trust
+  tasks:
+  - id: failure_mode_tests
+    title: four code checks
+    xp: 25
+    hints:
+    - Every check returns False, so the week looks perfect.
+    - Read what was done (tool_results) against the books, the rate card and the two language patterns.
+    - Ownership comes from OWNER and the call's invoice_id; garments need the price parsed from the question.
+    examples:
+    - call: pytest -q test_week.py
+      gives: 65 failed, 1135 passed in under a second
+  - id: fast_and_slow
+    title: two speeds
+    xp: 15
+    hints:
+    - pytest.ini registers no marker, so the judge test runs every time.
+    - Register judge under markers, then leave it out by default in addopts.
+    - Add strict markers, so a misspelt marker stops the run.
+    examples:
+    - call: pytest -q -m judge
+      gives: 1 skipped, 1200 deselected
