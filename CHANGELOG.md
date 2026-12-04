@@ -1,5 +1,19 @@
 # Changelog
 
+## 4 December, late night: phones, tablets and every width checked again
+
+- Owner: "check for phone tab and all other responsiveness which i had told you earlier". The 28 and 30 November checks
+  rerun on both designs, both themes: 12 public and 10 signed-in pages (the new courses included) at 320, 360, 390, 412,
+  768, 1024, 1280, 1440 and 1920 px (792 page views), plus lab pages in Action mode at 768 to 1440 px. No page is wider
+  than the screen; phones keep the reading mode (no editor, Check or machine); the profile menu opens on top and inside
+  the screen; the certificate fits.
+- Fixed: on a 768 px tablet in Action mode the code editor was about 90 px wide (the lesson and file panels kept their
+  desktop widths). They are now capped by the window (42% and 16%); the editor is 314 px at 768. The lesson footer wraps
+  Continue to a second line in a narrow panel.
+- Fixed: the current design's Pricing page still promised "Up to 3 labs open at a time" (the limit is off).
+- Noted, unchanged: Jarvis's orb shows on phones (the owner has used him on an iPhone since 1 December); a phone's lab
+  page has no theme switch (learners switch on the dashboard).
+
 ## 4 December, late night: the whole website tested, two bugs fixed
 
 - Owner: "close everything and test the whole website". Chrome and other apps closed for memory (VS Code stays: the
