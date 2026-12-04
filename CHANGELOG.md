@@ -1,5 +1,18 @@
 # Changelog
 
+## 4 December, late night: the whole website tested, two bugs fixed
+
+- Owner: "close everything and test the whole website". Chrome and other apps closed for memory (VS Code stays: the
+  session runs in it). All 29 labs valid strict; **491 backend tests on Postgres and Redis, Docker included (test-lab
+  for every course), 45 minutes**; browser suites green on both designs (53 tests on the current design, 57 on Ukiyo;
+  a few `ERR_NETWORK_CHANGED` failures rerun singly, as AGENTS.md describes).
+- Bug fixed: when Jarvis opened a chapter in another lab, a second load of that lab's details sent the learner back to
+  the first unfinished chapter (both designs).
+- Content fixed: JavaScript from zero, chapter 12 repeated chapter 8's envelope picture under the wrong concept.
+- Tests brought up to date: a `skipAddressQuestion` helper answers Jarvis's one-time "how should I address you?" card
+  (2 December), which covered buttons in four tests; tests no longer match "Spring AI" loosely, assume a fixed number
+  of AI labs, or expect courses that are live to say Coming soon; Ukiyo's AI labs link lands on the hero.
+
 ## 4 December, night: a new micro course, Build your own AI agent from scratch (8 chapters, Gearlog)
 
 - Owner: "a micro lab, building an agent from scratch in python"; plan approved ("ok").
