@@ -2612,6 +2612,7 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 /* Back and Continue in the footer's action row (owner, 30 November): the lesson gets the old button row's height. */
 .footer-actions { align-items: center; }
 .footer-actions .step-btn { flex: none; white-space: nowrap; }
+.footer-actions { flex-wrap: wrap; row-gap: var(--space-2); } /* a narrow lesson panel (a tablet) wraps Continue to a second line */
 .lab-page.is-reading .footer-actions .step-btn { min-height: 44px; }
 
 /* Phones (owner, 30 November, an iPhone 15: pages shifted left, the certificate cut off). The top bar's text links move

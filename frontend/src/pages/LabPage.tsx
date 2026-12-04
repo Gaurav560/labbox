@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, useMemo }
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError, type CheckCertificate, type CheckResponse, type FileNode, type LabDetail, type DesignAttempt, type PredictState, type ServiceStatus, type Step } from "../api";
 import { useAuth } from "../auth";
-import { usePhone } from "../usePhone";
+import { usePhone, useViewportWidth } from "../usePhone";
 import ChapterPanel from "../components/ChapterPanel";
 import CheckDrawer from "../components/CheckDrawer";
 import IdePane from "../components/IdePane";
@@ -120,6 +120,13 @@ function LabWorkspace() {
   const [leftW, setLeftW] = usePersistentState("panel.lesson", 460);
   const sizes = useTextSizes();
   const [treeW, setTreeW] = usePersistentState("panel.tree", 200);
+  // On a tablet the saved widths would leave the editor a sliver (768 px: 460 + 200 left about 90 px), so the lesson
+  // takes at most 42% of the window and the file tree 16% (never under 280 and 120 px); wide screens keep the saved sizes.
+  const vw = useViewportWidth();
+  const lessonCap = Math.max(280, Math.round(vw * 0.42));
+  const treeCap = Math.max(120, Math.round(vw * 0.16));
+  const lessonW = Math.min(leftW, lessonCap);
+  const fileTreeW = Math.min(treeW, treeCap);
   const [termH, setTermH] = usePersistentState("panel.terminal", 260);
   const [focus, setFocus] = usePersistentState("focus", false);
   // Read mode: the lesson alone, no editor, terminal or machine. Action mode: the lesson beside the editor and
@@ -903,7 +910,7 @@ function LabWorkspace() {
         <aside
           hidden={lessonHidden}
           className="left-panel"
-          style={{ width: leftW, "--ts-lesson": sizes.lesson / 100, "--ts-tasks": sizes.tasks / 100 } as CSSProperties}
+          style={{ width: reading ? leftW : lessonW, "--ts-lesson": sizes.lesson / 100, "--ts-tasks": sizes.tasks / 100 } as CSSProperties}
         >
           {brand && (
             <div
@@ -1058,7 +1065,7 @@ function LabWorkspace() {
         {/* Read mode (and every phone): no editor, VS Code or terminal. */}
         {!reading && (
         <>
-        {!lessonHidden && <Splitter direction="vertical" label="Resize lesson panel" onDrag={(d) => setLeftW((w) => clamp(w + d, 280, 900))} />}
+        {!lessonHidden && <Splitter direction="vertical" label="Resize lesson panel" onDrag={(d) => setLeftW((w) => clamp(Math.min(w, lessonCap) + d, 280, 900))} />}
         <section className="work-area" aria-label="Workspace">
           <div className="files-and-editor">
             {useIde ? (
@@ -1067,7 +1074,7 @@ function LabWorkspace() {
             <>
             {!focus && (
               <>
-                <div style={{ width: treeW }} className="tree-wrap">
+                <div style={{ width: fileTreeW }} className="tree-wrap">
                   <FileTree
                     tree={shownTree}
                     activePath={activePath}
@@ -1078,7 +1085,7 @@ function LabWorkspace() {
                     onRefresh={refreshTree}
                   />
                 </div>
-                <Splitter direction="vertical" label="Resize file tree" onDrag={(d) => setTreeW((w) => clamp(w + d, 120, 500))} />
+                <Splitter direction="vertical" label="Resize file tree" onDrag={(d) => setTreeW((w) => clamp(Math.min(w, treeCap) + d, 120, 500))} />
               </>
             )}
             <EditorPane labId={labId} tabs={tabs} activePath={activePath} onSelect={setActivePath} onClose={closeTab} onChange={onChange} onSave={save} />
