@@ -19,7 +19,7 @@ from sqlmodel import Session
 from starlette.background import BackgroundTask
 
 from . import containers, ide, services
-from .auth import create_scoped_token, user_from_token
+from .auth import CSRF_COOKIE, SESSION_COOKIE, create_scoped_token, user_from_token
 from .db import engine
 from .labs import LabConfig, get_lab
 from .models import User
@@ -85,11 +85,24 @@ def _authorize(request_cookie: str | None, lab_id: str, port: int, any_port: boo
     return user, lab, _target(user, lab, port, any_port)
 
 
+def _ours(name: str) -> bool:
+    """LabBox's own cookies (the preview pass, the login and its CSRF value, with or without the __Host- prefix): a
+    learner's app never sees them, and never sets them."""
+    name = name.strip()
+    return name.removeprefix("__Host-") in {COOKIE, SESSION_COOKIE, CSRF_COOKIE}
+
+
 def _their_cookies(raw: str) -> str:
     """The learner app's own cookies, never ours, each trimmed and joined with "; ". Untrimmed, a list that began with
     our cookie came out as " _ga=..." (a leading space), which the HTTP client refuses: every VS Code page then failed
     with 500 on labs.telusko.com, where Telusko's analytics cookies ride along (owner, 1 December)."""
-    return "; ".join(c.strip() for c in raw.split(";") if c.strip() and not c.strip().startswith(COOKIE + "="))
+    return "; ".join(c.strip() for c in raw.split(";") if c.strip() and not _ours(c.split("=", 1)[0]))
+
+
+def _their_set_cookies(resp: httpx.Response) -> list[str]:
+    """The Set-Cookie lines of the learner's app, one by one, minus any that would set one of ours (an app on the
+    same address could otherwise replace the learner's login with another account's)."""
+    return [v for k, v in resp.headers.multi_items() if k.lower() == "set-cookie" and not _ours(v.split("=", 1)[0])]
 
 
 def _forward_headers(headers, prefix: str) -> dict[str, str]:
@@ -125,7 +138,8 @@ async def proxy_http(request: Request, lab_id: str, port: int, path: str, full_p
         )
     except httpx.TimeoutException:
         return Response(f"Your app on port {port} took too long to answer.", status_code=504, media_type="text/plain")
-    headers = {k: v for k, v in resp.headers.items() if k.lower() not in _HOP}
+    headers = {k: v for k, v in resp.headers.items() if k.lower() not in _HOP and k.lower() != "set-cookie"}
+    set_cookies = _their_set_cookies(resp)
     location = headers.get("location")
     if location and location.startswith("/") and not location.startswith(prefix):
         headers["location"] = prefix + location  # keep redirects inside the preview
@@ -138,8 +152,12 @@ async def proxy_http(request: Request, lab_id: str, port: int, path: str, full_p
         )
         await resp.aclose()
         headers.pop("content-encoding", None)
-        return Response(page, status_code=200, headers=headers, media_type="text/html")
-    return StreamingResponse(resp.aiter_raw(), status_code=resp.status_code, headers=headers, background=BackgroundTask(resp.aclose))
+        out: Response = Response(page, status_code=200, headers=headers, media_type="text/html")
+    else:
+        out = StreamingResponse(resp.aiter_raw(), status_code=resp.status_code, headers=headers, background=BackgroundTask(resp.aclose))
+    for line in set_cookies:
+        out.headers.append("set-cookie", line)
+    return out
 
 
 def _waiting_page(port: int, message: str) -> Response:

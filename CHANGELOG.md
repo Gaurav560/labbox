@@ -16,6 +16,10 @@
   `?token=` still works for older pages and scripts.
 - New routes: `POST /api/auth/session` (turns a login an older page kept in browser storage into the cookie; the page
   does this once on load and deletes its copy, so nobody is signed out by the deploy) and `POST /api/auth/logout`.
+- **The preview proxy keeps LabBox's cookies to itself**, both ways: a learner's app (in Preview or behind VS Code)
+  never receives the login, the CSRF value or the preview pass, and a `Set-Cookie` from the app for any of those names
+  is dropped (it could otherwise replace the learner's login). Several `Set-Cookie` lines from an app now pass through
+  one by one (they used to be merged into one line).
 - Browser tests are unchanged: they still put a token in browser storage, which the page moves into the cookie. Eight
   backend tests now clear the test client's cookies before their "not signed in" checks; 13 new tests
   (`tests/test_session_cookie.py`), and the Docker terminal test connects with a ticket.
