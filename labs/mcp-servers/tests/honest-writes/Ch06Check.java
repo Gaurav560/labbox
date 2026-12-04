@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-/** Chapter 6: writes, honestly labelled: annotations read as a client reads them, and the behaviour behind them. */
+/** Chapter 4: writes, honestly labelled: annotations read as a client reads them, and the behaviour behind them. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class Ch06Check {
 

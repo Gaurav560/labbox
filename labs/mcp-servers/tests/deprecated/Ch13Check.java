@@ -16,7 +16,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Chapter 13: no sampling, no roots; the server brings its own model and its own settings. */
+/** Chapter 8: no sampling, no roots; the server brings its own model and its own settings. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class Ch13Check {
 

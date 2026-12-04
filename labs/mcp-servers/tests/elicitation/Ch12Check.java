@@ -22,7 +22,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 
 import com.opsdesk.DeployStore;
 
-/** Chapter 12: a person in the loop, through the client. */
+/** Chapter 7: a person in the loop, through the client. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class Ch12Check {
 

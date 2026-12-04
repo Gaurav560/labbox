@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Chapter 14: Opsdesk as a child process, as a host starts it. No Spring context here: the checks start the server. */
+/** Chapter 9: Opsdesk as a child process, as a host starts it. No Spring context here: the checks start the server. */
 class Ch14Check {
 
     static final JsonMapper JSON = JsonMapper.builder().build();
@@ -158,7 +158,7 @@ class Ch14Check {
             }
             var cmd = new ArrayList<String>();
             cmd.add(server.path("command").asString());
-            for (JsonNode a : server.path("args")) cmd.add(a.asString().replace("/workspace/14-stdio", WORK.toString()));
+            for (JsonNode a : server.path("args")) cmd.add(a.asString().replace("/workspace/09-stdio", WORK.toString()));
             String all = String.join(" ", cmd);
             if (java.util.regex.Pattern.compile("(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{16,}").matcher(all + " " + server.path("env")).find()) {
                 R.fail("host_config", "mcp.json seems to contain an API key. Never put secrets in a host's config file; pass them from the environment.");
@@ -174,7 +174,7 @@ class Ch14Check {
                 String err = Files.exists(Path.of("/tmp/check/stdio-stderr.txt")) ? Files.readString(Path.of("/tmp/check/stdio-stderr.txt")) : "";
                 if (problem != null && err.contains("Unable to access jarfile")) {
                     R.fail("host_config", "java could not find the jar. A host starts Opsdesk from its own folder, not yours: give the jar's absolute path, "
-                            + "/workspace/14-stdio/target/opsdesk-1.0.0.jar.", "an absolute path", all);
+                            + "/workspace/09-stdio/target/opsdesk-1.0.0.jar.", "an absolute path", all);
                     return;
                 }
                 if (problem != null && problem.startsWith("NOTJSON ")) {
@@ -188,7 +188,7 @@ class Ch14Check {
                 }
                 if (!text.toString().contains("settlement batch stuck")) {
                     R.fail("host_config", "runbook_file could not read the runbooks: started from another folder, the relative folder \"runbooks\" "
-                            + "points nowhere. Add --opsdesk.runbook-dir=/workspace/14-stdio/runbooks to the args.", "the settlement runbook", cut(text.toString()));
+                            + "points nowhere. Add --opsdesk.runbook-dir=/workspace/09-stdio/runbooks to the args.", "the settlement runbook", cut(text.toString()));
                     return;
                 }
                 R.pass("host_config", "Started exactly as mcp.json says, from /tmp like a host would, Opsdesk answered over stdio and found its runbooks.");

@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-/** Chapter 8: prompts and completions, as a host's menu and argument boxes use them. */
+/** Chapter 5: prompts and completions, as a host's menu and argument boxes use them. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class Ch08Check {
 

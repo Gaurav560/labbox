@@ -10,9 +10,9 @@ first: the one in their editor, their terminal, their chat window. The assistant
 says it does not know.
 
 In this course you turn Opsdesk into an **MCP server**: a program that any AI assistant can connect to, ask what it
-offers, and use. By the end it will search incidents, read runbooks, draft postmortems, ask the engineer before a
-risky rollback, check who is calling and what they may do, and run safely in production. This chapter puts it on the
-wire with one tool.
+offers, and use. By the end it will search incidents, draft postmortems, page through long answers, ask the
+engineer before a risky rollback, speak the stateless 2026 protocol, keep strangers out with a key, and serve an AI
+assistant you build yourself. This chapter puts it on the wire with one tool.
 
 :::mission
 Switch on Opsdesk's MCP server with the right transport, a name and instructions; then give it its first tool,
@@ -38,7 +38,7 @@ Telephone operators at a newly installed switchboard in Salt Lake City, 6 Octobe
 It spread fast. Within a year most AI assistants and coding tools could connect to MCP servers, and companies such as
 GitHub, Stripe, Atlassian and Cloudflare published their own. An official registry of servers opened in preview on 8
 September 2025. On 9 December 2025 MCP moved to a neutral home, the Linux Foundation's Agentic AI Foundation. And on
-28 July 2026 a new revision of the specification made the protocol stateless, which chapters 17 to 21 of this course are about.
+28 July 2026 a new revision of the specification made the protocol stateless; chapter 12 moves Opsdesk to it.
 
 You will build in Java, with **Spring AI 2.1** and the **MCP Java SDK 2.2**, on Spring Boot 4.2.
 :::
@@ -115,8 +115,8 @@ Content-Type: application/json
 ```
 
 Opsdesk introduced itself: its name and version, the protocol version it speaks (`2025-11-25`), what it can do
-(`capabilities`), and your instructions. The `Mcp-Session-Id` header starts a **session**; chapter 2 takes this
-conversation apart line by line. Stop the app with **Ctrl+C** before you change code, and start it again after.
+(`capabilities`), and your instructions. The `Mcp-Session-Id` header starts a **session**; later in this chapter you
+take this conversation apart line by line. Stop the app with **Ctrl+C** before you change code, and start it again after.
 
 Press **Check**. It connects with a real MCP client from the MCP Java SDK.
 :::
@@ -134,7 +134,7 @@ tool with the MCP server, and calls your method when a client asks.
 The description matters more than it looks. The model never sees your code. It sees the name, the description and the
 schema of every tool from every connected server, and picks one. A vague description ("searches stuff") makes the
 model guess; a precise one ("Open incidents of one Kaveri Cloud service, worst first.") tells it exactly when this is
-the right tool. Chapter 3 is all about this.
+the right tool. Chapter 2 comes back to this.
 
 What the method returns becomes the tool's result. Return a `String`, and the client gets it as text. Write the result
 for a reader who knows nothing: one incident per line, with its id, severity, status, title, team and when it started.
@@ -200,6 +200,113 @@ That is exactly what an AI assistant receives when it asks Opsdesk about checkou
 with a real MCP client, calls `search_incidents` for checkout, and for notifications, whose only incident is resolved.
 :::
 
+:::step{type=concept title="JSON-RPC: three kinds of message" file="01-on-the-wire/wire.sh" line="12-24"}
+Every MCP message is a **JSON-RPC 2.0** message. JSON-RPC is a small, old standard for "call a function on another
+machine, with JSON": its 2.0 specification is dated 2010 and was last revised on 4 January 2013. It fits on one page,
+which is why it is used everywhere.
+
+MCP's designers took the idea from somewhere you may have used without knowing: the **Language Server Protocol**,
+which Microsoft published in 2016 so that one language server (for Java, say) could serve every editor. Before it,
+each editor needed its own plug-in for each language. The MCP specification says so itself: MCP "takes some inspiration
+from the Language Server Protocol". Same problem, one layer up: then it was editors and languages, now it is AI
+applications and systems.
+
+:::photo{src="/lesson-images/mcp-servers/telegraph-1904.webp" alt="A man in a suit seated at a desk with a telegraph sounder and typewriter, in an office with tall wooden doors" credit="Unknown photographer, Library of Congress" license="Public domain" source="https://commons.wikimedia.org/wiki/File:D.C._Wash._-_White_House_Offices-_Telegraph_operator_at_work_LCCN2007678174.jpg"}
+The telegraph operator in the White House offices, Washington, 9 November 1904. Every message on the wire followed a format both ends agreed on, down to the last signal. JSON-RPC is that agreement for MCP.
+:::
+
+JSON-RPC has exactly three kinds of message, and you can tell them apart by two fields:
+
+| Kind | Has `id`? | Has `method`? | Example |
+|---|---|---|---|
+| **request** | yes | yes | `{"jsonrpc":"2.0","id":2,"method":"tools/list"}` |
+| **response** | yes, the request's | no: `result` or `error` instead | `{"jsonrpc":"2.0","id":2,"result":{...}}` |
+| **notification** | no | yes | `{"jsonrpc":"2.0","method":"notifications/initialized"}` |
+
+The `id` is how a response finds its request: the client picks it, and the server copies it. A notification has no
+`id` because nobody answers it. An error response carries `error` with a number and a message:
+
+| Code | Means | For example |
+|---|---|---|
+| -32601 | method not found | a client asks for `incidents/list`, which MCP does not have |
+| -32602 | invalid params | a client calls a tool the server does not have |
+| -32603 | internal error | the server failed (Opsdesk also sends it when it does not know your session) |
+
+Your project has a small tool for watching this: `wire.sh`, an MCP client written in about seventy lines of `curl` and
+`jq`, with nothing hidden. It is finished; you only read and run it. `post` (line 14) sends one message and prints the
+answer with the HTTP status on a last line. `json_of` (line 22) pulls the JSON out of the answer, which needs a word of
+explanation: **Streamable HTTP** lets the server answer a `POST` in two forms. Plain JSON (`Content-Type:
+application/json`), or a short **event stream** (`text/event-stream`), where the JSON sits on a `data:` line. The stream
+form exists so a server can send progress and other messages before the final answer. Opsdesk answered `initialize` as
+plain JSON and everything after it as a stream; `json_of` handles both. That is also why every request says
+`Accept: application/json, text/event-stream`: the client must accept both.
+:::
+
+:::step{type=concept title="The lifecycle and the headers"}
+An MCP session has a fixed order, called the **lifecycle**:
+
+1. The client sends `initialize`, with the protocol version it wants, its **capabilities** (what it can do for the
+   server) and its name. The server answers with its own version, capabilities and name, and, on Streamable HTTP, a
+   session id in the `Mcp-Session-Id` header.
+2. The client sends the notification `notifications/initialized`: "I read your answer, let us start".
+3. Normal operation: `tools/list`, `tools/call` and the rest, each carrying two headers: `Mcp-Session-Id` and
+   `MCP-Protocol-Version` (the version agreed in step 1).
+4. The end: the client sends HTTP `DELETE` with its session id, or simply stops.
+
+We tried every way to get this wrong against Opsdesk. Captured in this lab:
+
+| What the client did | Status | Meaning |
+|---|---|---|
+| a notification | **202** | accepted; no answer body |
+| called a tool that does not exist | **200** | the HTTP worked; the JSON-RPC answer is an error (-32602) |
+| a session id the server does not know | **404** | "I do not know this session": start a new one |
+| no session header after initialize | **400** | bad request |
+| no `Accept` header with both types | **400** | bad request |
+| a body that is not JSON | **400** | bad request |
+| `DELETE` with the session id | **200** | session ended; the same id now gets 404 |
+
+Two things in that table matter to every client, `wire.sh` included. A **200 does not mean success**: the JSON inside can be an error, so
+you must read it. And **404 has a special meaning**: the specification says that when a client gets 404 for its
+session, it must start a new session with a fresh `initialize`. A server forgets sessions when it restarts, so a real
+client meets this all the time.
+
+Check yourself: a client gets HTTP 200 for a `tools/call`. Is the call guaranteed to have worked? (No. The JSON-RPC
+answer inside can still be an error, like -32602 for an unknown tool.)
+:::
+
+:::step{type=try title="Watch the wire with wire.sh" file="01-on-the-wire/wire.sh" line="62-77"}
+`wire.sh` does the whole lifecycle for you: on its first run it sends `initialize` and `notifications/initialized` and
+keeps the session id in a file, `.session`; every run after that reuses it; if Opsdesk answers 404 (it restarted and
+forgot the session), it starts a new one, once. With Opsdesk running, in the second tab:
+
+```bash run
+cd /workspace/01-on-the-wire
+bash wire.sh search_incidents '{"service":"checkout"}'
+bash wire.sh search_incidents '{"service":"notifications"}'
+bash wire.sh find_everything '{}'; echo "exit $?"
+bash wire.sh --end
+```
+
+Captured in this lab with the finished code:
+
+```text
+INC-2041 SEV2 open: Card payments time out for some shops (team payments, since 2026-12-03T09:12)
+INC-2043 SEV3 acknowledged: Coupon codes rejected on the mobile app (team growth, since 2026-12-03T10:40)
+No open incidents for notifications.
+error -32602: Unknown tool: invalid_tool_name
+exit 1
+session ended
+```
+
+1. The second call made no handshake: it reused the session saved in `.session`.
+2. The unknown tool came back as HTTP 200 with a JSON-RPC error inside; `show` (line 42) reads the JSON and turns it
+   into an error and a failing exit code. Note that the SDK names it `invalid_tool_name`, not the name you sent.
+3. `--end` sends `DELETE` with the session id, so Opsdesk can forget it at once instead of waiting.
+
+You will use `wire.sh` whenever you want to see exactly what Opsdesk says. Restart Opsdesk and run the first command
+again: the saved session is gone from the server, the 404 comes back, and `wire.sh` quietly starts a new one.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 An engineer's assistant is connected to Opsdesk and to two other servers. How does its model know that
@@ -222,23 +329,28 @@ You remove `spring.ai.mcp.server.protocol=STREAMABLE` from the properties and re
 - [x] The app starts on the old SSE transport, and `POST /mcp` answers 404
 - [ ] Nothing changes; STREAMABLE is the default
 :::explain
-In Spring AI 2.1 an unset protocol still means the deprecated SSE transport. Always set the protocol; chapter 2 shows
-what each status code tells you when a client cannot connect.
+In Spring AI 2.1 an unset protocol still means the deprecated SSE transport. Always set the protocol; the lifecycle table in this chapter
+shows what each status code tells you when a client cannot connect.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: what else a server can offer"}
 - **More than tools.** An MCP server can also offer **resources** (data a client can read, such as runbooks), **prompts**
   (ready-made instructions a person picks from a menu) and **completions** (suggestions while typing an argument).
-  Chapters 7 and 8 build all three.
+  Chapter 5 builds all three.
 - **Capabilities.** The `capabilities` in the `initialize` answer list what this server supports. Spring AI fills them
   from what you register; a client uses them to decide what to ask for.
 - **Instructions are a hint, not a rule.** A client may show them to its model, or not. Do not put anything there that
   the server relies on for safety.
 - **Other transports.** A server can also talk over **stdio**, the standard input and output of a process the host
-  starts on the same machine (chapter 14). Remote servers, like Opsdesk, use Streamable HTTP.
-- **Spec and docs:** MCP specification, "Architecture", "Lifecycle" and "Tools" (2025-11-25); Spring AI reference,
-  "MCP Server Boot Starters" and "MCP Annotations".
+  starts on the same machine (chapter 9). Remote servers, like Opsdesk, use Streamable HTTP.
+- **Protocol versions.** MCP versions are dates: `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25` and the newest,
+  `2026-07-28`. The client asks for one in `initialize`; the server answers with the one it will speak.
+- **Stack traces in error bodies.** When Opsdesk rejects a session or a header, the SDK answers with its Java exception
+  as JSON, stack trace included. Harmless in a lab, but a stack trace tells an attacker which libraries you run; put a
+  proper error answer in front of it before a server faces the internet.
+- **Spec and docs:** MCP specification, "Architecture", "Lifecycle", "Transports: Streamable HTTP" and "Tools"
+  (2025-11-25); JSON-RPC 2.0 specification; Spring AI reference, "MCP Server Boot Starters" and "MCP Annotations".
 :::
 
 :::step{type=recap}
@@ -247,7 +359,9 @@ You can now:
 - say what MCP is for, and what a host, a client and a server are;
 - switch on a Spring AI MCP server with the Streamable HTTP transport, a name, a version and instructions;
 - turn a Java method into an MCP tool with `@McpTool`, and write a result a model can read;
-- talk to your own server with `curl`: initialize, list tools, call a tool.
+- talk to your own server with `curl`: initialize, list tools, call a tool;
+- tell a JSON-RPC request, response and notification apart, and read an error code;
+- walk the MCP lifecycle, and explain what 202, 400 and 404 mean to a client.
 
-Next, chapter 2: the same conversation, one message at a time, and what every header and status code means.
+Next, chapter 2: tools a model chooses well, and results a program can read.
 :::

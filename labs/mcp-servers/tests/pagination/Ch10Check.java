@@ -20,7 +20,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import com.opsdesk.HistoryStore;
 import com.opsdesk.TimelineStore;
 
-/** Chapter 10: pages a client can walk, and answers sized to the question. */
+/** Chapter 6: pages a client can walk, and answers sized to the question. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class Ch10Check {
 

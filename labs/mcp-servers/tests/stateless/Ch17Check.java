@@ -8,7 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import tools.jackson.databind.JsonNode;
 
-/** Chapter 17: Opsdesk on the 2026-07-28 protocol, with caching hints. */
+/** Chapter 12: Opsdesk on the 2026-07-28 protocol, with caching hints. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class Ch17Check {
 
@@ -68,7 +68,7 @@ class Ch17Check {
             var t = m.call("tools/list").result();
             if (t.path("ttlMs").asLong() < 60_000 || t.path("ttlMs").asLong() > 3_600_000 || !"public".equals(t.path("cacheScope").asString())) {
                 R.fail("discovery_cache", "lists should be public and fresh for five minutes (list-ttl=5m, list-cache-scope=PUBLIC): long enough to "
-                        + "save requests, short enough for changes (chapter 20).", "ttlMs 300000, public", "ttlMs " + t.path("ttlMs") + ", " + t.path("cacheScope"));
+                        + "save requests, short enough that a changed list reaches clients soon.", "ttlMs 300000, public", "ttlMs " + t.path("ttlMs") + ", " + t.path("cacheScope"));
                 return;
             }
             for (String uri : new String[]{"opsdesk://runbooks/checkout", "opsdesk://oncall-policy"}) {

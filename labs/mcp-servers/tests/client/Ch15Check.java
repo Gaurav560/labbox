@@ -15,7 +15,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Chapter 15: the assistant, a Spring AI MCP client, with the real Opsdesk over stdio and a fake model. */
+/** Chapter 10: the assistant, a Spring AI MCP client, with the real Opsdesk over stdio and a fake model. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class Ch15Check {
 
@@ -26,13 +26,13 @@ class Ch15Check {
     static void props(DynamicPropertyRegistry r) throws Exception {
         r.add("spring.ai.openai.base-url", AI::baseUrl);
         r.add("spring.ai.openai.api-key", () -> "check-key");
-        // The learner's own connection, with /workspace/15-client pointing at this copy of the project.
+        // The learner's own connection, with /workspace/10-client pointing at this copy of the project.
         var p = new Properties();
         try (var in = Files.newInputStream(WORK.resolve("src/main/resources/application.properties"))) {
             p.load(in);
         }
         String args = p.getProperty("spring.ai.mcp.client.stdio.connections.opsdesk.args", "");
-        r.add("spring.ai.mcp.client.stdio.connections.opsdesk.args", () -> args.replace("/workspace/15-client", WORK.toString()));
+        r.add("spring.ai.mcp.client.stdio.connections.opsdesk.args", () -> args.replace("/workspace/10-client", WORK.toString()));
     }
 
     @AfterAll
