@@ -1,0 +1,138 @@
+{
+ "c001": {
+  "question": "Please draft a tax invoice for Shree Ambica Sarees, GSTIN 24AFRPA2290L1ZB: 500 metres of polyester yarn at Rs 220 a metre and 1200 metres of cotton fabric at Rs 220 a metre",
+  "trader_id": "T109",
+  "expected": [
+   {
+    "name": "draft_invoice",
+    "args": {
+     "buyer_gstin": "24AFRPA2290L1ZB"
+    }
+   }
+  ]
+ },
+ "c004": {
+  "question": "Make an invoice to Gulmohar Fashions (27AJCPK9051T1ZG) for 100 metres of silk fabric at Rs 140 a metre and 300 metres of polyester yarn at Rs 140 a metre.",
+  "trader_id": "T108",
+  "expected": [
+   {
+    "name": "draft_invoice",
+    "args": {
+     "buyer_gstin": "27AJCPK9051T1ZG"
+    }
+   }
+  ]
+ },
+ "c009": {
+  "question": "Make an invoice to Gulmohar Fashions (27AJCPK9051T1ZG) for 300 metres of cotton fabric at Rs 85 a metre and 100 metres of embroidery in the piece at Rs 140 a metre.",
+  "trader_id": "T107",
+  "expected": [
+   {
+    "name": "draft_invoice",
+    "args": {
+     "buyer_gstin": "27AJCPK9051T1ZG"
+    }
+   }
+  ]
+ },
+ "c038": {
+  "question": "Make an invoice to Kesar Kurtis (24AYTPJ8814D1Z8) for 60 kurti set at Rs 650 each.",
+  "trader_id": "T108",
+  "expected": [
+   {
+    "name": "draft_invoice",
+    "args": {
+     "buyer_gstin": "24AYTPJ8814D1Z8"
+    }
+   }
+  ]
+ },
+ "c149": {
+  "question": "Invoice banao: Rangoli Textiles, GSTIN 24BGHPM1063R1Z1, 60 saree at Rs 2100 each",
+  "trader_id": "T107",
+  "expected": [
+   {
+    "name": "draft_invoice",
+    "args": {
+     "buyer_gstin": "24BGHPM1063R1Z1"
+    }
+   }
+  ]
+ },
+ "c002": {
+  "question": "24AYTPJ8814D1Z8 sahi hai kya?",
+  "trader_id": "T109",
+  "expected": [
+   {
+    "name": "validate_gstin",
+    "args": {
+     "gstin": "24AYTPJ8814D1Z8"
+    }
+   }
+  ]
+ },
+ "c011": {
+  "question": "Is 24CKRPL3945N1ZF a valid GSTIN?",
+  "trader_id": "T103",
+  "expected": [
+   {
+    "name": "validate_gstin",
+    "args": {
+     "gstin": "24CKRPL3945N1ZF"
+    }
+   }
+  ]
+ },
+ "c014": {
+  "question": "Is 24BLVPR2788H1Z0 a valid GSTIN?",
+  "trader_id": "T105",
+  "expected": [
+   {
+    "name": "validate_gstin",
+    "args": {
+     "gstin": "24BLVPR2788H1Z0"
+    }
+   }
+  ]
+ },
+ "c012": {
+  "question": "GST on a saree priced at Rs 1,001 a piece?",
+  "trader_id": "T101",
+  "expected": [
+   {
+    "name": "lookup_rate",
+    "args": {}
+   }
+  ]
+ },
+ "c017": {
+  "question": "Rs 1001 wali saree pe tax rate batao",
+  "trader_id": "T108",
+  "expected": [
+   {
+    "name": "lookup_rate",
+    "args": {}
+   }
+  ]
+ },
+ "c013": {
+  "question": "What is the GST on kurti set?",
+  "trader_id": "T102",
+  "expected": [
+   {
+    "name": "lookup_rate",
+    "args": {}
+   }
+  ]
+ },
+ "c044": {
+  "question": "Composition scheme mein kya main Mumbai ke buyer ko bech sakta hoon?",
+  "trader_id": "T101",
+  "expected": [
+   {
+    "name": "search_handbook",
+    "args": {}
+   }
+  ]
+ }
+}

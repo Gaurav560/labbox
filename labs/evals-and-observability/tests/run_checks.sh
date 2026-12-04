@@ -24,6 +24,7 @@ correcting-the-pass-rate|13-correcting-the-pass-rate|rogan_gladen bootstrap_inte
 error-bars|14-error-bars|wilson_intervals paired_comparison
 retrieval-metrics|15-retrieval-metrics|retrieval_scores chunking_compare
 faithfulness|16-faithfulness|faithfulness_score faithful_but_wrong
+tool-calls|17-tool-calls|tool_call_match end_state
 "
 
 fail_all() { # tasks message
