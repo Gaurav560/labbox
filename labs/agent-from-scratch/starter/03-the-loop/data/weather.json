@@ -1,0 +1,22 @@
+{
+ "Hampta Pass": {
+  "2026-12-05": "Snow from noon, wind 40 km/h from the west, avalanche danger 3 (considerable).",
+  "2026-12-06": "Clear, cold, wind 15 km/h, avalanche danger 2 (moderate).",
+  "2026-12-07": "Clear, wind 10 km/h, avalanche danger 2 (moderate)."
+ },
+ "Beas Kund": {
+  "2026-12-05": "Cloudy, light snow, avalanche danger 2 (moderate).",
+  "2026-12-06": "Clear, avalanche danger 1 (low).",
+  "2026-12-07": "Clear, avalanche danger 1 (low)."
+ },
+ "Rohtang": {
+  "2026-12-05": "Heavy snow, wind 60 km/h, road closed, avalanche danger 4 (high).",
+  "2026-12-06": "Snow showers, avalanche danger 3 (considerable).",
+  "2026-12-07": "Clearing, avalanche danger 3 (considerable)."
+ },
+ "Solang": {
+  "2026-12-05": "Light snow, avalanche danger 2 (moderate).",
+  "2026-12-06": "Clear, avalanche danger 1 (low).",
+  "2026-12-07": "Clear, avalanche danger 1 (low)."
+ }
+}
