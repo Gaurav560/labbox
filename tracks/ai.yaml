@@ -170,25 +170,33 @@ nodes:
     requires: [as-supply]
     chapters: [agent-security/design-patterns, agent-security/detectors, agent-security/measuring, agent-security/red-team-ci, agent-security/watch-and-respond]
   - id: mcp-wire
-    title: A server that speaks MCP (Build your own MCP servers, Part 1)
-    chapters: [mcp-servers/on-the-wire, mcp-servers/json-rpc, mcp-servers/tool-choice, mcp-servers/structured-results, mcp-servers/tool-errors, mcp-servers/honest-writes]
+    title: A server that speaks MCP (Build MCP servers with Spring AI, Part 1)
+    chapters: [mcp-servers/on-the-wire, mcp-servers/structured-results, mcp-servers/tool-errors, mcp-servers/honest-writes]
   - id: mcp-offer
-    title: Everything a server can offer (Build your own MCP servers, Part 2)
+    title: Everything a server can offer (Build MCP servers with Spring AI, Part 2)
     requires: [mcp-wire]
-    chapters: [mcp-servers/resources, mcp-servers/prompts, mcp-servers/binary-content, mcp-servers/pagination, mcp-servers/progress-and-logs, mcp-servers/elicitation]
+    chapters: [mcp-servers/prompts, mcp-servers/pagination, mcp-servers/elicitation, mcp-servers/deprecated]
   - id: mcp-clients
-    title: Transports, clients and tests (Build your own MCP servers, Part 3)
+    title: Transports, clients and tests (Build MCP servers with Spring AI, Part 3)
     requires: [mcp-offer]
-    chapters: [mcp-servers/deprecated, mcp-servers/stdio, mcp-servers/client, mcp-servers/testing]
+    chapters: [mcp-servers/stdio, mcp-servers/client, mcp-servers/testing]
   - id: mcp-2026
-    title: The 2026-07-28 protocol (Build your own MCP servers, Part 4)
+    title: The 2026 protocol, locked and shared (Build MCP servers with Spring AI, Part 4)
     requires: [mcp-clients]
-    chapters: [mcp-servers/stateless, mcp-servers/handles, mcp-servers/round-trips, mcp-servers/live-lists, mcp-servers/long-jobs]
-  - id: mcp-security
-    title: Security (Build your own MCP servers, Part 5)
+    chapters: [mcp-servers/stateless, mcp-servers/lock-the-door, mcp-servers/whole-team]
+  - id: mcpp-state
+    title: State without sessions (MCP in production, Part 1)
     requires: [mcp-2026]
-    chapters: [mcp-servers/lock-the-door, mcp-servers/oauth, mcp-servers/scopes-and-tenants]
-  - id: mcp-production
-    title: Production (Build your own MCP servers, Part 6)
-    requires: [mcp-security]
-    chapters: [mcp-servers/tool-evals, mcp-servers/untrusted-text, mcp-servers/observability, mcp-servers/ship-it]
+    chapters: [mcp-production/opsdesk-today, mcp-production/handles, mcp-production/round-trips, mcp-production/live-lists, mcp-production/long-jobs]
+  - id: mcpp-access
+    title: Who may do what (MCP in production, Part 2)
+    requires: [mcpp-state]
+    chapters: [mcp-production/oauth, mcp-production/scopes-and-tenants]
+  - id: mcpp-models
+    title: Models in the loop (MCP in production, Part 3)
+    requires: [mcpp-access]
+    chapters: [mcp-production/tool-evals, mcp-production/untrusted-text]
+  - id: mcpp-run
+    title: Running in production (MCP in production, Part 4)
+    requires: [mcpp-models]
+    chapters: [mcp-production/observability, mcp-production/ship-it]
