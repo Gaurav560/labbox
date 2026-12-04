@@ -18,6 +18,10 @@ open-coding|07-open-coding|annotation_screen kappa_with_expert
 axial-coding|08-axial-coding|failure_taxonomy transition_matrix
 golden-set|09-golden-set|golden_dataset synthetic_messages
 assertions|10-assertions|failure_mode_tests fast_and_slow
+writing-a-judge|11-writing-a-judge|rate_card_judge pairwise_flips
+judging-the-judge|12-judging-the-judge|judge_metrics frozen_test_run
+correcting-the-pass-rate|13-correcting-the-pass-rate|rogan_gladen bootstrap_interval
+error-bars|14-error-bars|wilson_intervals paired_comparison
 "
 
 fail_all() { # tasks message
