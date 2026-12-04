@@ -506,3 +506,55 @@ chapters:
     examples:
     - call: python end_state.py
       gives: c009 invoices 2, total 84910.0, pass False
+- id: every-time
+  title: Every time, not once
+  file: chapters/18-every-time.md
+  minutes: 45
+  folder: 18-every-time
+  tasks:
+  - id: repeated_trials
+    title: ten tasks, five runs each
+    xp: 20
+    hints:
+    - run() returns False without running anything.
+    - Each run needs new books, so set LEDGERLINE_DB to a new temporary file before making the Ledgerline.
+    - The trial number travels as a header on every request; give the OpenAI client default headers and pass it to Ledgerline.
+    examples:
+    - call: python trials.py
+      gives: c118 ....P 1/5, c201 .PPP. 3/5
+  - id: pass_hat_k
+    title: pass@k and pass^k
+    xp: 20
+    hints:
+    - The three functions return zero or nothing.
+    - Both estimates draw k runs from the n you made, without putting any back, so they use comb() from math.
+    - Work per task from its own n and c, then average over the tasks; do not raise the average pass rate to a power.
+    examples:
+    - call: python passk.py
+      gives: pass@1 0.66, pass@5 0.8, pass^5 0.5
+- id: conversations
+  title: Conversations, replayed and simulated
+  file: chapters/19-conversations.md
+  minutes: 50
+  folder: 19-conversations
+  tasks:
+  - id: next_turn_replay
+    title: the last turn, under prompt v2
+    xp: 20
+    hints:
+    - last_turn() returns an empty dictionary.
+    - The prefix is every recorded message before the last user message, with a new first message built from SYSTEM_V2.
+    - Restore the prefix's writes before Ledgerline answers, or the e-way bill tool finds no invoice and the request differs from the recording.
+    examples:
+    - call: python next_turn.py
+      gives: c010 v1 BAD v2 ok, c055 v1 ok v2 BAD
+  - id: simulated_trader
+    title: three simulated traders
+    xp: 20
+    hints:
+    - run() returns an empty dictionary.
+    - The simulated trader speaks first; stop when it says DONE or after MAX_TURNS messages.
+    - Use one client for both the simulator and Ledgerline, and grade the books for the persona's buyer.
+    examples:
+    - call: python simulate.py
+      gives: change_of_mind 2 turns, invoices [15680.0, 31360.0], pass False

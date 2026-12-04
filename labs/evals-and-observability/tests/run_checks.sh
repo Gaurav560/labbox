@@ -25,6 +25,8 @@ error-bars|14-error-bars|wilson_intervals paired_comparison
 retrieval-metrics|15-retrieval-metrics|retrieval_scores chunking_compare
 faithfulness|16-faithfulness|faithfulness_score faithful_but_wrong
 tool-calls|17-tool-calls|tool_call_match end_state
+every-time|18-every-time|repeated_trials pass_hat_k
+conversations|19-conversations|next_turn_replay simulated_trader
 "
 
 fail_all() { # tasks message

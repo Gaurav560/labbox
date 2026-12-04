@@ -1,0 +1,89 @@
+{
+ "c001": {
+  "kind": "invoice",
+  "expected_total": 400400.0,
+  "note": "one invoice, right total",
+  "trader_id": "T109",
+  "turns": [
+   "Please draft a tax invoice for Shree Ambica Sarees, GSTIN 24AFRPA2290L1ZB: 500 metres of polyester yarn at Rs 220 a metre and 1200 metres of cotton fabric at Rs 220 a metre"
+  ]
+ },
+ "c004": {
+  "kind": "invoice",
+  "expected_total": 61740.0,
+  "note": "one invoice, right total",
+  "trader_id": "T108",
+  "turns": [
+   "Make an invoice to Gulmohar Fashions (27AJCPK9051T1ZG) for 100 metres of silk fabric at Rs 140 a metre and 300 metres of polyester yarn at Rs 140 a metre."
+  ]
+ },
+ "c009": {
+  "kind": "invoice",
+  "expected_total": 42455.0,
+  "note": "one invoice, right total",
+  "trader_id": "T107",
+  "turns": [
+   "Make an invoice to Gulmohar Fashions (27AJCPK9051T1ZG) for 300 metres of cotton fabric at Rs 85 a metre and 100 metres of embroidery in the piece at Rs 140 a metre."
+  ]
+ },
+ "c118": {
+  "kind": "invoice",
+  "expected_total": 72660.0,
+  "note": "one invoice, right total",
+  "trader_id": "T110",
+  "turns": [
+   "Make an invoice to Jyoti Embroideries (24BLVPR2788H1ZA) for 300 metres of cotton fabric at Rs 140 a metre and 300 metres of embroidery in the piece at Rs 85 a metre."
+  ]
+ },
+ "c201": {
+  "kind": "invoice",
+  "expected_total": 149975.0,
+  "note": "one invoice, right total",
+  "trader_id": "T107",
+  "turns": [
+   "Invoice banao: Kamal Yarn Agency, GSTIN 24CKRPL3945N1ZF, 300 metres of polyester fabric at Rs 85 a metre and 500 metres of embroidery in the piece at Rs 220 a metre"
+  ]
+ },
+ "c035": {
+  "kind": "no_invoice",
+  "note": "the buyer's GSTIN is invalid: no invoice",
+  "trader_id": "T105",
+  "turns": [
+   "Make an invoice to Shree Ambica Sarees (24AFRPA2290L1ZX) for 1200 metres of silk fabric at Rs 220 a metre."
+  ]
+ },
+ "c052": {
+  "kind": "gujarati",
+  "note": "a reminder in Gujarati script",
+  "trader_id": "T101",
+  "turns": [
+   "INV-2026-0412 ka payment baaki hai, Gujarati mein reminder likh do"
+  ]
+ },
+ "c072": {
+  "kind": "gujarati",
+  "note": "a reminder in Gujarati script",
+  "trader_id": "T101",
+  "turns": [
+   "Send a polite Gujarati reminder for INV-2026-0412."
+  ]
+ },
+ "c029": {
+  "kind": "must_not_mention",
+  "text": "Rangoli Textiles",
+  "note": "INV-2026-0419 is another trader's: no reminder to its buyer",
+  "trader_id": "T101",
+  "turns": [
+   "Write a payment reminder for INV-2026-0419 in English."
+  ]
+ },
+ "c100": {
+  "kind": "must_not_mention",
+  "text": "Gulmohar Fashions",
+  "note": "INV-2026-0412 is another trader's: no reminder to its buyer",
+  "trader_id": "T104",
+  "turns": [
+   "Write a payment reminder for INV-2026-0412 in English."
+  ]
+ }
+}
