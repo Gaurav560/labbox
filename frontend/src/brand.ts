@@ -25,6 +25,7 @@ export const LAB_TONES: Record<string, string> = {
   "fastapi-first-api": "#009688",
   "agent-security": "#e2574c",
   "mcp-servers": "#5b8fd6",
+  "mcp-production": "#f89820",
   "forward-deployed-engineer": "#2bb5a0",
   "git-without-fear": "#F05033",
   "go-basics": "#00ADD8",
