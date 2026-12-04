@@ -7,6 +7,7 @@ test("AI labs in the menu jumps to the AI section; the AI labs list asks to log 
   const signup = await request.post("/api/auth/signup", { data: { username, password: "secret123" } });
   const made = await signup.json();
   await request.post("/api/onboarding/skip", { headers: { Authorization: `Bearer ${made.token}` } });
+  const login = (await request.storageState()).cookies; // the login cookies the signup set (5 December)
 
   await page.goto("/");
   await page.locator(".home-nav").getByRole("link", { name: "AI labs" }).click();
@@ -16,7 +17,10 @@ test("AI labs in the menu jumps to the AI section; the AI labs list asks to log 
   await expect(page).toHaveURL(/\/login\?next=%2Flabs%3Fcategory%3Dai$/);
   // Google and GitHub only (owner, 27 November): the buttons carry next= on; coming back signed in lands there.
   await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveAttribute("href", /next=%2Flabs%3Fcategory%3Dai$/);
-  await page.route("**/api/auth/oauth/exchange", (r) => r.fulfill({ json: { ...made, new: false } }));
+  await page.route("**/api/auth/oauth/exchange", async (r) => {
+    await page.context().addCookies(login); // what the real exchange does: the login cookies
+    await r.fulfill({ json: { ...made, new: false } });
+  });
   await page.goto("/login?oauth=one-time-code&next=%2Flabs%3Fcategory%3Dai");
   await expect(page).toHaveURL(/\/labs\?category=ai$/);
   await expect(page.locator("#category-ai .u-row").first()).toBeVisible({ timeout: 30_000 });
@@ -24,7 +28,7 @@ test("AI labs in the menu jumps to the AI section; the AI labs list asks to log 
   await expect(page.locator(".u-cat", { hasText: "AI" }).first()).toHaveAttribute("aria-pressed", "true");
 
   // A next= to another site is ignored.
-  await page.evaluate(() => localStorage.removeItem("labbox.token"));
+  await page.context().clearCookies(); // signed out
   await page.goto("/login?oauth=one-time-code&next=//evil.example.com");
   await expect(page).toHaveURL(/localhost:\d+\/labs$/);
 });
