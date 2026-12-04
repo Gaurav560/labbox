@@ -27,6 +27,9 @@ faithfulness|16-faithfulness|faithfulness_score faithful_but_wrong
 tool-calls|17-tool-calls|tool_call_match end_state
 every-time|18-every-time|repeated_trials pass_hat_k
 conversations|19-conversations|next_turn_replay simulated_trader
+the-gate|20-the-gate|regression_gate idempotent_fix
+live-traffic|21-live-traffic|online_judge review_queue
+dashboards|22-dashboards|span_metrics alert_rules
 "
 
 fail_all() { # tasks message

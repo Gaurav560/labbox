@@ -1,0 +1,21 @@
+# Ledgerline's alert rules, for Prometheus. Test them offline: promtool test rules tests.yml
+groups:
+  - name: ledgerline
+    rules:
+      - alert: LedgerlineSlowAnswers
+        # TODO (task alert_rules): p95 of whole answers (span_name "invoke_agent ledgerline") over the last 10 minutes, above
+        # TODO (task alert_rules): 8000 ms: histogram_quantile(0.95, sum by (le) (rate(<the bucket metric>{...}[10m]))) > 8000
+        expr: vector(0) > 1
+        # TODO (task alert_rules): only after it has been true for 10 minutes.
+        labels:
+          severity: page
+        annotations:
+          summary: "p95 answer time above 8 s for 10 minutes"
+      - alert: LedgerlinePassRateLow
+        # TODO (task alert_rules): the online judge's corrected pass rate, lower end of its interval
+        # TODO (task alert_rules): (ledgerline_judge_pass_lower), below 0.70, for 2 hours.
+        expr: vector(0) > 1
+        labels:
+          severity: ticket
+        annotations:
+          summary: "judged pass rate below 70% for 2 hours"

@@ -1,0 +1,17 @@
+# The gate in CI (GitHub Actions shown; any CI that stops on a non-zero exit code works the same way).
+# On every pull request that touches the prompt, the tools or the model settings: run the gate set with the candidate,
+# then compare it with the stored run of the current release.
+name: evals
+on:
+  pull_request:
+    paths: ["ledgerline/**", "prompt_*.py"]
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: python candidate.py                    # model calls: the gateway, or an eval cache for unchanged requests
+      - run: python gate.py baseline.jsonl candidate.jsonl

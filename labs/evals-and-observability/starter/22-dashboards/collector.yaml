@@ -1,0 +1,21 @@
+# Traces in, metrics out: the span_metrics connector turns every span into a count and a duration histogram, which the
+# prometheus exporter serves on :8889 for Prometheus (or anything that reads its text format) to scrape.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4320
+# TODO (task span_metrics): a connectors section with span_metrics: metrics_flush_interval 1s; histogram explicit buckets
+# TODO (task span_metrics): [250ms, 500ms, 1s, 2s, 3s, 4s, 5s, 6s, 8s, 10s, 15s]; dimensions: the name gen_ai.operation.name.
+exporters:
+  debug:
+    verbosity: basic
+  prometheus:
+    endpoint: 127.0.0.1:8889
+service:
+  pipelines:
+    # TODO (task span_metrics): traces from otlp go to the span_metrics connector; a metrics pipeline takes span_metrics
+    # TODO (task span_metrics): as its receiver and exports to prometheus.
+    traces:
+      receivers: [otlp]
+      exporters: [debug]
