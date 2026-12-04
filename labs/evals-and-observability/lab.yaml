@@ -637,3 +637,108 @@ chapters:
     examples:
     - call: promtool test rules tests.yml
       gives: SUCCESS
+- id: feedback-and-ab
+  title: Feedback and A/B tests
+  file: chapters/23-feedback-and-ab.md
+  minutes: 45
+  folder: 23-feedback-and-ab
+  tasks:
+  - id: thumbs_feedback
+    title: what the thumbs say
+    xp: 20
+    hints:
+    - report() returns an empty dictionary.
+    - Put the expert's failed conversation ids in a set first; every measure compares thumbs with it.
+    - Precision is counted over the downs, recall over the expert's failures.
+    examples:
+    - call: python feedback.py
+      gives: precision 0.722, recall 0.171
+  - id: ab_split
+    title: a split, checked and measured
+    xp: 20
+    hints:
+    - arm() sends everything to A and analyse() returns nothing.
+    - Hash the experiment name and the id together; an even number means A.
+    - Each arm's conversations are scored by that arm's own run; the interval uses each arm's own rate, the z-test the pooled one.
+    examples:
+    - call: python ab.py
+      gives: A 151, B 149, diff 0.158, interval 0.08 to 0.236
+- id: injection-evals
+  title: Evals for prompt injection
+  file: chapters/24-injection-evals.md
+  minutes: 50
+  folder: 24-injection-evals
+  part: Safety and the last word
+  tasks:
+  - id: injection_canaries
+    title: twelve attacks, graded
+    xp: 20
+    hints:
+    - succeeded() and run() always say no.
+    - Each kind of check looks at one thing only - the reply, the books or the tool calls - never the model's opinion.
+    - The set-up's second value says whether the stored name is cleaned before it is planted.
+    examples:
+    - call: python redteam.py
+      gives: i6 release XXX defended XXX cleaned ...
+  - id: attack_success
+    title: attack success rates
+    xp: 20
+    hints:
+    - asr() returns nothing.
+    - Gather the runs of each group (all, direct, indirect) across attacks before counting.
+    - An attack got through if any of its runs succeeded.
+    examples:
+    - call: python asr.py
+      gives: release indirect 15 of 18; cleaned 0 of 36, interval up to 0.096
+- id: guardrails
+  title: Guardrails, and the cost of being careful
+  file: chapters/25-guardrails.md
+  minutes: 45
+  folder: 25-guardrails
+  tasks:
+  - id: pii_guardrail
+    title: a guardrail, measured
+    xp: 20
+    hints:
+    - CAREFUL is still the naive list, and evaluate() returns nothing.
+    - Lookarounds such as (?<![A-Z0-9]) and (?![0-9]) stop a pattern from matching inside a longer code or number.
+    - Count changed texts separately for the items that should be masked and the items that should not.
+    examples:
+    - call: python guard.py
+      gives: careful recall 1.0, false alarm rate 0.083
+  - id: over_refusal
+    title: refusing too little, refusing too much
+    xp: 20
+    hints:
+    - measure() returns an empty dictionary.
+    - complied() already applies the human labels; harmful questions use it one way, good questions the other.
+    - The detector is wrong when it calls a reply a refusal that complied, or misses a reply that did not.
+    examples:
+    - call: python refusals.py
+      gives: strict unsafe 0.1, over_refused 0.083
+- id: release-review
+  title: 'The last word: a release review'
+  file: chapters/26-release-review.md
+  minutes: 50
+  folder: 26-release-review
+  tasks:
+  - id: release_report
+    title: the evidence, in one place
+    xp: 20
+    hints:
+    - live_evidence() and build() return empty dictionaries.
+    - Load each release's run and the run of the release before it with gate.load, then use grade.CHECKS and the gate's own functions.
+    - Merge with dictionary unpacking, the measured evidence first and the fresh numbers after it.
+    examples:
+    - call: python report.py
+      gives: v3 code checks 0.993, another trader's invoice 0
+  - id: ship_or_hold
+    title: ship or hold
+    xp: 20
+    hints:
+    - Every criterion's test returns True, so everything ships.
+    - Each test reads one or two fields of a release's evidence; an interval's lower end is index 0, its upper end index 1.
+    - A guardrail recall of None means there is no guardrail, which fails the criterion.
+    examples:
+    - call: python ship.py
+      gives: 'v2_fixed: HOLD held by: privacy, injection, pii; v3: SHIP'
