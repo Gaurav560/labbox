@@ -7,6 +7,7 @@ const COLORS: Record<string, string> = {
   typescript: "#3178C6", linux: "#FCC624", git: "#F05033", docker: "#2496ED", kubernetes: "#326CE5",
   nginx: "#009639", mysql: "#00758F", mongodb: "#47A248",
   langchain: "#4fd1a5", langchain4j: "#f5a623", langgraph: "#5fb3d9", rust: "#e8743b",
+  opentelemetry: "#425cc7",
 };
 
 export function labBrand(coverCredit: { by?: string } | null | undefined): { logo: string; color: string } | null {
@@ -26,6 +27,7 @@ export const LAB_TONES: Record<string, string> = {
   "agent-security": "#e2574c",
   "mcp-servers": "#5b8fd6",
   "mcp-production": "#f89820",
+  "evals-and-observability": "#7c8ce6",
   "forward-deployed-engineer": "#2bb5a0",
   "git-without-fear": "#F05033",
   "go-basics": "#00ADD8",

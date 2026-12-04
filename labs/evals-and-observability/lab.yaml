@@ -14,10 +14,10 @@ description: An AI feature that works when you try it can still be wrong for a t
   so most chapters run offline.
 language: python
 track: ai
-listed: false
+listed: true
 tags: [python, ai, evals, observability, opentelemetry]
 level: advanced
-estimated_minutes: 60
+estimated_minutes: 1260
 before_you_start:
   summary: Python, and how an AI assistant calls a model and its tools. This is an advanced course about measuring and
     watching AI applications; every evaluation, statistics and tracing idea is taught from the beginning, and no
@@ -34,8 +34,6 @@ before_you_start:
 cover_scene: A Surat cloth market at dusk, bolts of bright fabric on shelves, and a laptop showing a trace waterfall and a chart with error bars.
 cover: cover.svg
 cover_credit: { by: "Logos: opentelemetry,python", source: "devicon (MIT)" }
-cover: cover.svg
-cover_credit: { by: "Logos: OpenTelemetry and Python", source: "devicon (MIT)" }
 image: labbox/evals-and-observability:v1
 resources: m
 workspace:
