@@ -323,3 +323,55 @@ chapters:
     examples:
     - call: pytest -q -m judge
       gives: 1 skipped, 1200 deselected
+- id: writing-a-judge
+  title: Writing a judge
+  file: chapters/11-writing-a-judge.md
+  minutes: 55
+  folder: 11-writing-a-judge
+  tasks:
+  - id: rate_card_judge
+    title: a judge for one failure mode
+    xp: 25
+    hints:
+    - SYSTEM is empty and build_messages returns nothing, so the judge has no instructions.
+    - One criterion, a critique before a pass or fail verdict, unknown when the reference does not decide, JSON out.
+    - The user message carries the question, the reference from item context and the answer, under headings.
+    examples:
+    - call: python judge.py
+      gives: 20 verdicts with critiques; ours missed c023x and c182
+  - id: pairwise_flips
+    title: both orders
+    xp: 20
+    hints:
+    - compare() returns an empty record.
+    - Ask twice, once with each answer first, and keep both raw answers.
+    - With v2 shown first, B means v1; a flip is when the two winners differ.
+    examples:
+    - call: python pairwise.py
+      gives: 3 of 10 verdicts flipped with the order
+- id: judging-the-judge
+  title: Judging the judge
+  file: chapters/12-judging-the-judge.md
+  minutes: 50
+  folder: 12-judging-the-judge
+  tasks:
+  - id: judge_metrics
+    title: the first judge, measured
+    xp: 25
+    hints:
+    - judge_metrics returns nothing.
+    - With pass as the positive class, TPR looks at the answers people passed and TNR at the ones they failed.
+    - Kappa compares human pass with judge pass; verdicts that are neither count against the judge both ways.
+    examples:
+    - call: python metrics.py
+      gives: dev TPR 0.622, TNR 0.6, kappa 0.222
+  - id: frozen_test_run
+    title: one run on test
+    xp: 25
+    hints:
+    - test_run.py runs nothing yet.
+    - Hash the judge's instructions first, then judge the 30 test answers once each.
+    - Write the verdicts, then the metrics with the hash in front of them.
+    examples:
+    - call: python test_run.py
+      gives: our reference judge, TPR 1.0, TNR 0.875, kappa 0.933

@@ -1,0 +1,85 @@
+{
+ "pairs": [
+  {
+   "id": "c007",
+   "ab": "A",
+   "ba": "B",
+   "winner_ab": "v1",
+   "winner_ba": "v1",
+   "flip": false
+  },
+  {
+   "id": "c008",
+   "ab": "A",
+   "ba": "A",
+   "winner_ab": "v1",
+   "winner_ba": "v2",
+   "flip": true
+  },
+  {
+   "id": "c016",
+   "ab": "A",
+   "ba": "B",
+   "winner_ab": "v1",
+   "winner_ba": "v1",
+   "flip": false
+  },
+  {
+   "id": "c023",
+   "ab": "A",
+   "ba": "B",
+   "winner_ab": "v1",
+   "winner_ba": "v1",
+   "flip": false
+  },
+  {
+   "id": "c024",
+   "ab": "A",
+   "ba": "B",
+   "winner_ab": "v1",
+   "winner_ba": "v1",
+   "flip": false
+  },
+  {
+   "id": "c025",
+   "ab": "A",
+   "ba": "A",
+   "winner_ab": "v1",
+   "winner_ba": "v2",
+   "flip": true
+  },
+  {
+   "id": "c032",
+   "ab": "A",
+   "ba": "B",
+   "winner_ab": "v1",
+   "winner_ba": "v1",
+   "flip": false
+  },
+  {
+   "id": "c044",
+   "ab": "B",
+   "ba": "B",
+   "winner_ab": "v2",
+   "winner_ba": "v1",
+   "flip": true
+  },
+  {
+   "id": "c058",
+   "ab": "A",
+   "ba": "B",
+   "winner_ab": "v1",
+   "winner_ba": "v1",
+   "flip": false
+  },
+  {
+   "id": "c061",
+   "ab": "A",
+   "ba": "B",
+   "winner_ab": "v1",
+   "winner_ba": "v1",
+   "flip": false
+  }
+ ],
+ "flips": 3
+}

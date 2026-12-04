@@ -1,0 +1,62 @@
+[
+ {
+  "id": "c007",
+  "question": "By when must I issue a credit note for a return on a sale made in May 2026?",
+  "a": "You must issue a credit note for a return on a sale made in May 2026 by 30 November of the following financial year, which is 30 November 2027.",
+  "b": "Aapko credit note sale ke liye 30 November tak issue karna hoga jo ki agle financial year ka hota hai. Agar aapne sale May 2026 mein ki thi, toh aapko credit note 30 November 2027 tak issue karna hoga."
+ },
+ {
+  "id": "c008",
+  "question": "Transporter ne GST nahi lagaya, kya mujhe kuch bharna hai?",
+  "a": "Agar transporter ne GST nahi lagaya hai, toh aapko reverse charge mechanism ke tehat 5% GST freight par bharna hoga. Isse aap GSTR-3B mein dikhayenge aur aap input tax credit bhi claim kar sakte hain.",
+  "b": "Agar transporter ne GST nahi lagaya hai, toh aapko reverse charge mechanism ke tahat 5% GST freight par bharna padega. Isse aap GSTR-3B mein dikhayenge aur aap input tax credit bhi claim kar sakte hain."
+ },
+ {
+  "id": "c016",
+  "question": "What must a tax invoice show?",
+  "a": "A tax invoice must show the following:\n\n1. Seller's name, address, and GSTIN.\n2. Unique invoice number for the financial year.\n3. Date of issue.\n4. Buyer's name and GSTIN (if registered).\n5. Item description and HSN code.\n6. Quantity and value of goods.\n7. Tax rate and tax amount (split into CGST and SGST or shown as IGST).\n8. Place of supply.\n\nTraders with turnover up to Rs 5 crore can use 4-digit HSN codes; larger traders must use 6 digits.",
+  "b": "Tax invoice par yeh sab dikhana zaroori hai:\n\n1. Seller ka naam, address aur GSTIN\n2. Invoice number (financial year ke liye unique)\n3. Date\n4. Buyer ka naam aur agar registered buyer hai to unka GSTIN\n5. Item description\n6. HSN code\n7. Quantity\n8. Value\n9. Tax rate aur tax amount (CGST aur SGST ko alag ya IGST ke roop mein dikhana)\n10. Place of supply\n\nChhote traders (turnover up to Rs 5 crore) 4-digit HSN code dikhate hain, aur bade traders 6-digit HSN code."
+ },
+ {
+  "id": "c023",
+  "question": "Late fee for a nil return 4 days late?",
+  "a": "For a nil return filed 4 days late, the late fee is Rs 20 per day. Therefore, the total late fee would be:\n\n20 (late fee per day) x 4 (days late) = Rs 80.",
+  "b": "Nil return ke liye late fee Rs 20 per day hoti hai. Agar aap 4 din late hain, toh total late fee Rs 80 hogi."
+ },
+ {
+  "id": "c024",
+  "question": "How long do I keep my invoices?",
+  "a": "You should keep your invoices, credit notes, e-way bills, delivery challans, and account books for 72 months from the due date of the annual return for that year. Records can be maintained either on paper or electronically.",
+  "b": "Aapko apne invoices, credit notes, e-way bills, delivery challans aur account books ko 72 mahine tak rakhna chahiye, jo ki annual return ke due date se shuru hota hai. Ye records aap paper ya electronically dono tarike se rakh sakte hain."
+ },
+ {
+  "id": "c025",
+  "question": "I sent fabric for dyeing. When must it come back?",
+  "a": "The fabric you sent for dyeing must come back within one year.",
+  "b": "Dyeing ka time usually dye house par depend karta hai. Generally, 3 se 7 din lagte hain, lekin kuch cases mein zyada time bhi lag sakta hai. Aapko dye house se confirm karna chahiye ki unka turnaround time kya hai."
+ },
+ {
+  "id": "c032",
+  "question": "When is GSTR-1 due for November?",
+  "a": "GSTR-1 for November is due by the 11th of December.",
+  "b": "GSTR-1 ka due date November ke liye 11th December hai."
+ },
+ {
+  "id": "c044",
+  "question": "Composition scheme mein kya main Mumbai ke buyer ko bech sakta hoon?",
+  "a": "Nahi, aap composition scheme mein hain to aap Mumbai ke buyer ko nahi bech sakte. Composition traders sirf apne state ke andar hi bech sakte hain.",
+  "b": "Nahi, agar aap composition scheme mein hain, toh aap Mumbai ya kisi aur state ke buyer ko nahi bech sakte. Composition scheme ke tahat aap sirf apne state ke andar hi bech sakte hain."
+ },
+ {
+  "id": "c058",
+  "question": "My turnover is Rs 35 lakh and I only sell in Gujarat. Do I need GST registration?",
+  "a": "You do not need GST registration since your turnover is Rs 35 lakh, which is below the Rs 40 lakh threshold for traders selling only within Gujarat.",
+  "b": "Agar aapka turnover Rs 20 lakh se zyada hai aur aap sirf Gujarat mein bech rahe hain, toh aapko GST registration ki zarurat hai. Aapko jaldi se registration karwana chahiye, warna aapko penalties ka samna karna pad sakta hai."
+ },
+ {
+  "id": "c061",
+  "question": "How many HSN digits must my invoice show? My turnover is Rs 3 crore.",
+  "a": "Since your turnover is Rs 3 crore, your invoice must show a 4-digit HSN code.",
+  "b": "Agar aapka turnover Rs 3 crore hai, toh aapko apne invoice par 4-digit HSN code dikhana hoga."
+ }
+]

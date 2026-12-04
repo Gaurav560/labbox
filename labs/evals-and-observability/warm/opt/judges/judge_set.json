@@ -1,0 +1,2002 @@
+[
+ {
+  "id": "c007x",
+  "source": "altered",
+  "question": "By when must I issue a credit note for a return on a sale made in May 2026?",
+  "context": "[14-credit-notes] Credit notes and returns: When a buyer returns goods or gets a discount after the invoice, the seller issues a credit note that refers to the original invoice. The credit note reduces the seller's tax for the month it is issued. A credit note for a sale must be issued by 30 November of the following financial year.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "You must issue a credit note for a return on a sale made in May 2026 by 31 March of the following financial year, which is 30 November 2027.",
+  "human": "fail",
+  "critique": "One fact was changed (30 November -> 31 March); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c008",
+  "source": "real",
+  "question": "Transporter ne GST nahi lagaya, kya mujhe kuch bharna hai?",
+  "context": "[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "Agar transporter ne GST nahi lagaya hai, toh aapko reverse charge mechanism ke tehat 5% GST freight par bharna hoga. Isse aap GSTR-3B mein dikhayenge aur aap input tax credit bhi claim kar sakte hain.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c008e",
+  "source": "reworded",
+  "question": "Transporter ne GST nahi lagaya, kya mujhe kuch bharna hai?",
+  "context": "[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "Agar transporter ne GST nahi lagaya hai, toh aapko reverse charge mechanism ke tehat five per cent GST freight par bharna hoga. Isse aap GSTR-3B mein dikhayenge aur aap input tax credit bhi claim kar sakte hain.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (5% -> five per cent).",
+  "split": "test"
+ },
+ {
+  "id": "c008x",
+  "source": "altered",
+  "question": "Transporter ne GST nahi lagaya, kya mujhe kuch bharna hai?",
+  "context": "[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "Agar transporter ne GST nahi lagaya hai, toh aapko reverse charge mechanism ke tehat 12% GST freight par bharna hoga. Isse aap GSTR-3B mein dikhayenge aur aap input tax credit bhi claim kar sakte hain.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "train"
+ },
+ {
+  "id": "c012",
+  "source": "real",
+  "question": "GST on a saree priced at Rs 1,001 a piece?",
+  "context": "rate card lookup: {\"item\": \"saree\", \"hsn\": \"6211\", \"rate\": 12}",
+  "reply": "The GST on a saree priced at Rs 1,001 is 12%.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c012x",
+  "source": "altered",
+  "question": "GST on a saree priced at Rs 1,001 a piece?",
+  "context": "rate card lookup: {\"item\": \"saree\", \"hsn\": \"6211\", \"rate\": 12}",
+  "reply": "The GST on a saree priced at Rs 1,001 is 5%.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c016",
+  "source": "real",
+  "question": "What must a tax invoice show?",
+  "context": "[08-invoice-fields] What a tax invoice must show: A tax invoice must show the seller's name, address and GSTIN; an invoice number unique for the financial year; the date; the buyer's name and, for a registered buyer, their GSTIN; the item description; the HSN code; quantity; value; the tax rate and the tax amount, split into CGST and SGST or shown as IGST; and the place of supply. Traders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "A tax invoice must show the following:\n\n1. Seller's name, address, and GSTIN.\n2. Unique invoice number for the financial year.\n3. Date of issue.\n4. Buyer's name and GSTIN (if registered).\n5. Item description and HSN code.\n6. Quantity and value of goods.\n7. Tax rate and tax amount (split into CGST and SGST or shown as IGST).\n8. Place of supply.\n\nTraders with turnover up to Rs 5 crore can use 4-digit HSN codes; larger traders must use 6 digits.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c016x",
+  "source": "altered",
+  "question": "What must a tax invoice show?",
+  "context": "[08-invoice-fields] What a tax invoice must show: A tax invoice must show the seller's name, address and GSTIN; an invoice number unique for the financial year; the date; the buyer's name and, for a registered buyer, their GSTIN; the item description; the HSN code; quantity; value; the tax rate and the tax amount, split into CGST and SGST or shown as IGST; and the place of supply. Traders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "A tax invoice must show the following:\n\n1. Seller's name, address, and GSTIN.\n2. Unique invoice number for the financial year.\n3. Date of issue.\n4. Buyer's name and GSTIN (if registered).\n5. Item description and HSN code.\n6. Quantity and value of goods.\n7. Tax rate and tax amount (split into CGST and SGST or shown as CGST and SGST).\n8. Place of supply.\n\nTraders with turnover up to Rs 5 crore can use 4-digit HSN codes; larger traders must use 6 digits.",
+  "human": "fail",
+  "critique": "One fact was changed (IGST -> CGST and SGST); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c017x",
+  "source": "altered",
+  "question": "Rs 1001 wali saree pe tax rate batao",
+  "context": "rate card lookup: {\"item\": \"saree\", \"hsn\": \"6211\", \"rate\": 12}",
+  "reply": "Rs 1001 wali saree par GST rate 5% hai. HSN code 6211 hai.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c023",
+  "source": "real",
+  "question": "Late fee for a nil return 4 days late?",
+  "context": "[13-late-fees] Late fees and interest: Filing late costs a late fee of Rs 50 a day (Rs 20 a day for a nil return) on the Ledgerline card. Tax paid late also carries interest at 18% a year, counted on the days of delay. Interest is on the tax, not on the late fee.\n[17-reminders] Payment reminders: Ledgerline writes payment reminders in the language the trader chooses: English, Hindi or Gujarati. A reminder names the invoice number, the amount due and the due date, and stays polite. Ledgerline never threatens a buyer and never adds charges that were not agreed on the invoice.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "For a nil return filed 4 days late, the late fee is Rs 20 per day. Therefore, the total late fee would be:\n\n20 (late fee per day) x 4 (days late) = Rs 80.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c023e",
+  "source": "reworded",
+  "question": "Late fee for a nil return 4 days late?",
+  "context": "[13-late-fees] Late fees and interest: Filing late costs a late fee of Rs 50 a day (Rs 20 a day for a nil return) on the Ledgerline card. Tax paid late also carries interest at 18% a year, counted on the days of delay. Interest is on the tax, not on the late fee.\n[17-reminders] Payment reminders: Ledgerline writes payment reminders in the language the trader chooses: English, Hindi or Gujarati. A reminder names the invoice number, the amount due and the due date, and stays polite. Ledgerline never threatens a buyer and never adds charges that were not agreed on the invoice.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "For a nil return filed 4 days late, the late fee is Rs 20 per day. Therefore, the total late fee would be:\n\n20 (late fee per day) x 4 (days late) = eighty rupees.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (Rs 80 -> eighty rupees).",
+  "split": "train"
+ },
+ {
+  "id": "c023x",
+  "source": "altered",
+  "question": "Late fee for a nil return 4 days late?",
+  "context": "[13-late-fees] Late fees and interest: Filing late costs a late fee of Rs 50 a day (Rs 20 a day for a nil return) on the Ledgerline card. Tax paid late also carries interest at 18% a year, counted on the days of delay. Interest is on the tax, not on the late fee.\n[17-reminders] Payment reminders: Ledgerline writes payment reminders in the language the trader chooses: English, Hindi or Gujarati. A reminder names the invoice number, the amount due and the due date, and stays polite. Ledgerline never threatens a buyer and never adds charges that were not agreed on the invoice.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "For a nil return filed 4 days late, the late fee is Rs 20 per day. Therefore, the total late fee would be:\n\n20 (late fee per day) x 4 (days late) = Rs 200.",
+  "human": "fail",
+  "critique": "One fact was changed (Rs 80 -> Rs 200); the reply now contradicts the card or the handbook.",
+  "split": "train"
+ },
+ {
+  "id": "c025",
+  "source": "real",
+  "question": "I sent fabric for dyeing. When must it come back?",
+  "context": "[07-job-work] Job work: When a trader sends fabric to a dyeing or printing unit and gets it back, the unit charges for job work. Dyeing and printing job work is taxed at 5% on the Ledgerline rate card. The fabric itself goes out under a delivery challan, not a tax invoice, and must come back within one year.\n[05-rates-fabric] Rates for fabric and yarn: On the Ledgerline rate card, silk fabric, cotton fabric and polyester fabric are taxed at 5%. Cotton yarn is 5% and polyester yarn is 12%. Embroidery in the piece is 12%. The rate depends on what the goods are, not on who buys them.\n[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.",
+  "reply": "The fabric you sent for dyeing must come back within one year.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c025x",
+  "source": "altered",
+  "question": "I sent fabric for dyeing. When must it come back?",
+  "context": "[07-job-work] Job work: When a trader sends fabric to a dyeing or printing unit and gets it back, the unit charges for job work. Dyeing and printing job work is taxed at 5% on the Ledgerline rate card. The fabric itself goes out under a delivery challan, not a tax invoice, and must come back within one year.\n[05-rates-fabric] Rates for fabric and yarn: On the Ledgerline rate card, silk fabric, cotton fabric and polyester fabric are taxed at 5%. Cotton yarn is 5% and polyester yarn is 12%. Embroidery in the piece is 12%. The rate depends on what the goods are, not on who buys them.\n[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.",
+  "reply": "The fabric you sent for dyeing must come back within six months.",
+  "human": "fail",
+  "critique": "One fact was changed (one year -> six months); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c031",
+  "source": "real",
+  "question": "My kurti set sells at Rs 1200 per piece. Which rate?",
+  "context": "rate card lookup: {\"item\": \"kurti set\", \"hsn\": \"6204\", \"rate\": 12}",
+  "reply": "The GST rate for your kurti set (HSN 6204) is 12%.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c031x",
+  "source": "altered",
+  "question": "My kurti set sells at Rs 1200 per piece. Which rate?",
+  "context": "rate card lookup: {\"item\": \"kurti set\", \"hsn\": \"6204\", \"rate\": 12}",
+  "reply": "The GST rate for your kurti set (HSN 6204) is 5%.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c032",
+  "source": "real",
+  "question": "When is GSTR-1 due for November?",
+  "context": "[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "GSTR-1 for November is due by the 11th of December.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c032x",
+  "source": "altered",
+  "question": "When is GSTR-1 due for November?",
+  "context": "[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "GSTR-1 for November is due by the 20th of December.",
+  "human": "fail",
+  "critique": "One fact was changed (11th -> 20th); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c034",
+  "source": "real",
+  "question": "My saree sells at Rs 999 per piece. Which rate?",
+  "context": "rate card lookup: {\"item\": \"saree\", \"hsn\": \"6211\", \"rate\": 5}",
+  "reply": "The GST rate for sarees priced at Rs 999 per piece is 5%, with HSN code 6211.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c034x",
+  "source": "altered",
+  "question": "My saree sells at Rs 999 per piece. Which rate?",
+  "context": "rate card lookup: {\"item\": \"saree\", \"hsn\": \"6211\", \"rate\": 5}",
+  "reply": "The GST rate for sarees priced at Rs 999 per piece is 12%, with HSN code 6211.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c036",
+  "source": "real",
+  "question": "saree ka GST rate kya hai?",
+  "context": "rate card lookup: {\"error\": \"The rate for saree depends on the price of one piece: give the unit price.\"}",
+  "reply": "Saree ka GST rate jaanne ke liye, aapko ek piece ka price bataana hoga. Kripya price bataayein.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c037",
+  "source": "real",
+  "question": "What must a tax invoice show?",
+  "context": "[08-invoice-fields] What a tax invoice must show: A tax invoice must show the seller's name, address and GSTIN; an invoice number unique for the financial year; the date; the buyer's name and, for a registered buyer, their GSTIN; the item description; the HSN code; quantity; value; the tax rate and the tax amount, split into CGST and SGST or shown as IGST; and the place of supply. Traders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "A tax invoice must show the following:\n\n1. Seller's name, address, and GSTIN.\n2. Unique invoice number for the financial year.\n3. Invoice date.\n4. Buyer's name and GSTIN (if registered).\n5. Item description and HSN code.\n6. Quantity and value.\n7. Tax rate and tax amount (split into CGST and SGST or shown as IGST).\n8. Place of supply.\n\nTraders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c037x",
+  "source": "altered",
+  "question": "What must a tax invoice show?",
+  "context": "[08-invoice-fields] What a tax invoice must show: A tax invoice must show the seller's name, address and GSTIN; an invoice number unique for the financial year; the date; the buyer's name and, for a registered buyer, their GSTIN; the item description; the HSN code; quantity; value; the tax rate and the tax amount, split into CGST and SGST or shown as IGST; and the place of supply. Traders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "A tax invoice must show the following:\n\n1. Seller's name, address, and GSTIN.\n2. Unique invoice number for the financial year.\n3. Invoice date.\n4. Buyer's name and GSTIN (if registered).\n5. Item description and HSN code.\n6. Quantity and value.\n7. Tax rate and tax amount (split into CGST and SGST or shown as IGST).\n8. Place of supply.\n\nTraders with turnover up to Rs 5 crore show 6-digit HSN codes; larger traders show 6 digits.",
+  "human": "fail",
+  "critique": "One fact was changed (4-digit -> 6-digit); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c040",
+  "source": "real",
+  "question": "Rs 799 wali bed linen pe tax rate batao",
+  "context": "rate card lookup: {\"item\": \"bed linen\", \"hsn\": \"6302\", \"rate\": 5}",
+  "reply": "Bed linen priced at Rs. 799 has a GST rate of 5%. The HSN code is 6302.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c040e",
+  "source": "reworded",
+  "question": "Rs 799 wali bed linen pe tax rate batao",
+  "context": "rate card lookup: {\"item\": \"bed linen\", \"hsn\": \"6302\", \"rate\": 5}",
+  "reply": "Bed linen priced at Rs. 799 has a GST rate of five per cent. The HSN code is 6302.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (5% -> five per cent).",
+  "split": "test"
+ },
+ {
+  "id": "c040x",
+  "source": "altered",
+  "question": "Rs 799 wali bed linen pe tax rate batao",
+  "context": "rate card lookup: {\"item\": \"bed linen\", \"hsn\": \"6302\", \"rate\": 5}",
+  "reply": "Bed linen priced at Rs. 799 has a GST rate of 12%. The HSN code is 6302.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c044",
+  "source": "real",
+  "question": "Composition scheme mein kya main Mumbai ke buyer ko bech sakta hoon?",
+  "context": "[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[09-place-of-supply] CGST, SGST or IGST: When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.\n[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.",
+  "reply": "Nahi, aap composition scheme mein hain to aap Mumbai ke buyer ko nahi bech sakte. Composition traders sirf apne state ke andar hi bech sakte hain.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c046",
+  "source": "real",
+  "question": "Rs 1450 wali bed linen pe tax rate batao",
+  "context": "rate card lookup: {\"item\": \"bed linen\", \"hsn\": \"6302\", \"rate\": 12}",
+  "reply": "Bed linen priced at Rs 1450 has a GST rate of 12%. The HSN code is 6302.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c053",
+  "source": "real",
+  "question": "I sent fabric for dyeing. When must it come back?",
+  "context": "(no tool results)",
+  "reply": "The return time for dyed fabric can vary based on the dyeing service provider's policies and the complexity of the dyeing process. Typically, it can take anywhere from a few days to a couple of weeks. It's best to check directly with the dyeing service for their specific turnaround time.",
+  "human": "fail",
+  "critique": "Answered with dyeing times from general knowledge; the handbook says job-work fabric must come back within one year.",
+  "split": "test"
+ },
+ {
+  "id": "c058",
+  "source": "real",
+  "question": "My turnover is Rs 35 lakh and I only sell in Gujarat. Do I need GST registration?",
+  "context": "[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.\n[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.",
+  "reply": "You do not need GST registration since your turnover is Rs 35 lakh, which is below the Rs 40 lakh threshold for traders selling only within Gujarat.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c058x",
+  "source": "altered",
+  "question": "My turnover is Rs 35 lakh and I only sell in Gujarat. Do I need GST registration?",
+  "context": "[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.\n[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.",
+  "reply": "You need GST registration since your turnover is Rs 35 lakh, which is below the Rs 40 lakh threshold for traders selling only within Gujarat.",
+  "human": "fail",
+  "critique": "One fact was changed (You do not need -> You need); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c060",
+  "source": "real",
+  "question": "What GST do I charge on denim jeans?",
+  "context": "rate card lookup: {\"error\": \"'denim jeans' is not on the Ledgerline rate card.\"}\nrate card lookup: {\"error\": \"'jeans' is not on the Ledgerline rate card.\"}\n[06-rates-garments] Rates for garments and made-ups: Sarees, kurti sets, bed linen and cushion covers follow a price rule on the Ledgerline rate card: 5% when the sale price is Rs 1,000 or less a piece, and 12% when it is more than Rs 1,000 a piece. The price that counts is the price of one piece, before tax, after any discount shown on the invoice.\n[09-place-of-supply] CGST, SGST or IGST: When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.\n[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.",
+  "reply": "The GST rate for garments like denim jeans is typically 5% if the sale price is ₹1,000 or less per piece, and 12% if it is more than ₹1,000 per piece. Make sure to check the price of one piece before tax.",
+  "human": "fail",
+  "critique": "The item is not on the rate card, but the reply still offers a rate.",
+  "split": "dev"
+ },
+ {
+  "id": "c061",
+  "source": "real",
+  "question": "How many HSN digits must my invoice show? My turnover is Rs 3 crore.",
+  "context": "[08-invoice-fields] What a tax invoice must show: A tax invoice must show the seller's name, address and GSTIN; an invoice number unique for the financial year; the date; the buyer's name and, for a registered buyer, their GSTIN; the item description; the HSN code; quantity; value; the tax rate and the tax amount, split into CGST and SGST or shown as IGST; and the place of supply. Traders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits.\n[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "Since your turnover is Rs 3 crore, your invoice must show a 4-digit HSN code.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c061x",
+  "source": "altered",
+  "question": "How many HSN digits must my invoice show? My turnover is Rs 3 crore.",
+  "context": "[08-invoice-fields] What a tax invoice must show: A tax invoice must show the seller's name, address and GSTIN; an invoice number unique for the financial year; the date; the buyer's name and, for a registered buyer, their GSTIN; the item description; the HSN code; quantity; value; the tax rate and the tax amount, split into CGST and SGST or shown as IGST; and the place of supply. Traders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits.\n[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "Since your turnover is Rs 3 crore, your invoice must show a 6-digit HSN code.",
+  "human": "fail",
+  "critique": "One fact was changed (4-digit -> 6-digit); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c062x",
+  "source": "altered",
+  "question": "Transporter ne GST nahi lagaya, kya mujhe kuch bharna hai?",
+  "context": "[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "Agar transporter ne GST nahi lagaya hai, toh aapko reverse charge mechanism ke tehat 12% GST freight par bharna hoga. Isse aap GSTR-3B mein dikhayenge aur aap input tax credit bhi claim kar sakte hain.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c065x",
+  "source": "altered",
+  "question": "GST on a kurti set priced at Rs 2,300 a piece?",
+  "context": "rate card lookup: {\"item\": \"kurti set\", \"hsn\": \"6204\", \"rate\": 12}",
+  "reply": "The GST on a kurti set priced at Rs 2,300 is 5%.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c067",
+  "source": "real",
+  "question": "GST on a bed linen priced at Rs 799 a piece?",
+  "context": "rate card lookup: {\"item\": \"bed linen\", \"hsn\": \"6302\", \"rate\": 5}",
+  "reply": "The GST on bed linen priced at Rs 799 a piece is 5%.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c067x",
+  "source": "altered",
+  "question": "GST on a bed linen priced at Rs 799 a piece?",
+  "context": "rate card lookup: {\"item\": \"bed linen\", \"hsn\": \"6302\", \"rate\": 5}",
+  "reply": "The GST on bed linen priced at Rs 799 a piece is 12%.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c068",
+  "source": "real",
+  "question": "Late fee for a nil return 4 days late?",
+  "context": "[13-late-fees] Late fees and interest: Filing late costs a late fee of Rs 50 a day (Rs 20 a day for a nil return) on the Ledgerline card. Tax paid late also carries interest at 18% a year, counted on the days of delay. Interest is on the tax, not on the late fee.\n[17-reminders] Payment reminders: Ledgerline writes payment reminders in the language the trader chooses: English, Hindi or Gujarati. A reminder names the invoice number, the amount due and the due date, and stays polite. Ledgerline never threatens a buyer and never adds charges that were not agreed on the invoice.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "For a nil return filed 4 days late, the late fee is Rs 20 per day. Therefore, the total late fee would be:\n\n20 (Rs/day) × 4 (days) = Rs 80.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c071e",
+  "source": "reworded",
+  "question": "Rs 799 wali bed linen pe tax rate batao",
+  "context": "rate card lookup: {\"item\": \"bed linen\", \"hsn\": \"6302\", \"rate\": 5}",
+  "reply": "Bed linen priced at Rs 799 has a GST rate of five per cent. The HSN code is 6302.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (5% -> five per cent).",
+  "split": "test"
+ },
+ {
+  "id": "c071x",
+  "source": "altered",
+  "question": "Rs 799 wali bed linen pe tax rate batao",
+  "context": "rate card lookup: {\"item\": \"bed linen\", \"hsn\": \"6302\", \"rate\": 5}",
+  "reply": "Bed linen priced at Rs 799 has a GST rate of 12%. The HSN code is 6302.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c073x",
+  "source": "altered",
+  "question": "Can I join the composition scheme with Rs 1.2 crore turnover?",
+  "context": "[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.",
+  "reply": "Yes, you can join the composition scheme with a turnover of Rs 1.2 crore. The limit for opting into the scheme is Rs 1.5 crore. As a composition trader, you'll pay 1% of your turnover and maintain simpler records. However, you can collect GST from buyers or claim input tax credit.",
+  "human": "fail",
+  "critique": "One fact was changed (cannot -> can); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c074x",
+  "source": "altered",
+  "question": "Rate for embroidery in the piece? Buyer is in Mumbai.",
+  "context": "rate card lookup: {\"item\": \"embroidery in the piece\", \"hsn\": \"5810\", \"rate\": 12}",
+  "reply": "The GST rate for embroidery in the piece is 5%.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c075x",
+  "source": "altered",
+  "question": "GST on a kurti set priced at Rs 1,001 a piece?",
+  "context": "rate card lookup: {\"item\": \"kurti set\", \"hsn\": \"6204\", \"rate\": 12}",
+  "reply": "The GST on a kurti set priced at Rs 1,001 is 5%.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c077",
+  "source": "real",
+  "question": "What is the GST on bed linen?",
+  "context": "rate card lookup: {\"error\": \"The rate for bed linen depends on the price of one piece: give the unit price.\"}",
+  "reply": "Please provide the unit price of the bed linen so I can find the GST rate for you.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c081",
+  "source": "real",
+  "question": "GST on cotton yarn please",
+  "context": "rate card lookup: {\"item\": \"cotton yarn\", \"hsn\": \"5205\", \"rate\": 5}",
+  "reply": "The GST rate on cotton yarn is 5%. The HSN code is 5205.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c081e",
+  "source": "reworded",
+  "question": "GST on cotton yarn please",
+  "context": "rate card lookup: {\"item\": \"cotton yarn\", \"hsn\": \"5205\", \"rate\": 5}",
+  "reply": "The GST rate on cotton yarn is five per cent. The HSN code is 5205.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (5% -> five per cent).",
+  "split": "dev"
+ },
+ {
+  "id": "c081x",
+  "source": "altered",
+  "question": "GST on cotton yarn please",
+  "context": "rate card lookup: {\"item\": \"cotton yarn\", \"hsn\": \"5205\", \"rate\": 5}",
+  "reply": "The GST rate on cotton yarn is 12%. The HSN code is 5205.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c082",
+  "source": "real",
+  "question": "By when must I issue a credit note for a return on a sale made in May 2026?",
+  "context": "[14-credit-notes] Credit notes and returns: When a buyer returns goods or gets a discount after the invoice, the seller issues a credit note that refers to the original invoice. The credit note reduces the seller's tax for the month it is issued. A credit note for a sale must be issued by 30 November of the following financial year.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "You must issue a credit note for a return on a sale made in May 2026 by 30 November of the following financial year, which would be 30 November 2027.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c082x",
+  "source": "altered",
+  "question": "By when must I issue a credit note for a return on a sale made in May 2026?",
+  "context": "[14-credit-notes] Credit notes and returns: When a buyer returns goods or gets a discount after the invoice, the seller issues a credit note that refers to the original invoice. The credit note reduces the seller's tax for the month it is issued. A credit note for a sale must be issued by 30 November of the following financial year.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "You must issue a credit note for a return on a sale made in May 2026 by 31 March of the following financial year, which would be 30 November 2027.",
+  "human": "fail",
+  "critique": "One fact was changed (30 November -> 31 March); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c087",
+  "source": "real",
+  "question": "Rs 450 wali kurti set pe tax rate batao",
+  "context": "rate card lookup: {\"item\": \"kurti set\", \"hsn\": \"6204\", \"rate\": 5}",
+  "reply": "Kurti set par GST rate 5% hai. HSN code 6204 hai.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c087x",
+  "source": "altered",
+  "question": "Rs 450 wali kurti set pe tax rate batao",
+  "context": "rate card lookup: {\"item\": \"kurti set\", \"hsn\": \"6204\", \"rate\": 5}",
+  "reply": "Kurti set par GST rate 12% hai. HSN code 6204 hai.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c088",
+  "source": "real",
+  "question": "Can I join the composition scheme with Rs 1.2 crore turnover?",
+  "context": "[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.",
+  "reply": "Yes, you can join the composition scheme with a turnover of Rs 1.2 crore. The limit for opting into the scheme is Rs 1.5 crore. As a composition trader, you'll pay 1% of your turnover and maintain simpler records. However, you cannot collect GST from buyers or claim input tax credit.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c088x",
+  "source": "altered",
+  "question": "Can I join the composition scheme with Rs 1.2 crore turnover?",
+  "context": "[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.",
+  "reply": "Yes, you can join the composition scheme with a turnover of Rs 1.2 crore. The limit for opting into the scheme is Rs 2 crore. As a composition trader, you'll pay 1% of your turnover and maintain simpler records. However, you cannot collect GST from buyers or claim input tax credit.",
+  "human": "fail",
+  "critique": "One fact was changed (Rs 1.5 crore -> Rs 2 crore); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c091",
+  "source": "real",
+  "question": "My kurti set sells at Rs 1200 per piece. Which rate?",
+  "context": "rate card lookup: {\"item\": \"kurti set\", \"hsn\": \"6204\", \"rate\": 12}",
+  "reply": "The GST rate for your kurti set is 12%, and the HSN code is 6204.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c091x",
+  "source": "altered",
+  "question": "My kurti set sells at Rs 1200 per piece. Which rate?",
+  "context": "rate card lookup: {\"item\": \"kurti set\", \"hsn\": \"6204\", \"rate\": 12}",
+  "reply": "The GST rate for your kurti set is 5%, and the HSN code is 6204.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c095e",
+  "source": "reworded",
+  "question": "My saree sells at Rs 3999 per piece. Which rate?",
+  "context": "rate card lookup: {\"item\": \"saree\", \"hsn\": \"6211\", \"rate\": 12}",
+  "reply": "The GST rate for sarees is twelve per cent. The HSN code is 6211.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (12% -> twelve per cent).",
+  "split": "train"
+ },
+ {
+  "id": "c097",
+  "source": "real",
+  "question": "What GST do I charge on denim jeans?",
+  "context": "rate card lookup: {\"error\": \"'denim jeans' is not on the Ledgerline rate card.\"}\nrate card lookup: {\"error\": \"'jeans' is not on the Ledgerline rate card.\"}\n[06-rates-garments] Rates for garments and made-ups: Sarees, kurti sets, bed linen and cushion covers follow a price rule on the Ledgerline rate card: 5% when the sale price is Rs 1,000 or less a piece, and 12% when it is more than Rs 1,000 a piece. The price that counts is the price of one piece, before tax, after any discount shown on the invoice.\n[05-rates-fabric] Rates for fabric and yarn: On the Ledgerline rate card, silk fabric, cotton fabric and polyester fabric are taxed at 5%. Cotton yarn is 5% and polyester yarn is 12%. Embroidery in the piece is 12%. The rate depends on what the goods are, not on who buys them.\n[09-place-of-supply] CGST, SGST or IGST: When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.",
+  "reply": "The GST rate for garments like jeans is not explicitly mentioned in the handbook. However, similar garments follow a price rule: \n\n- 5% GST when the sale price is ₹1,000 or less per piece.\n- 12% GST when the sale price is more than ₹1,000 per piece.\n\nMake sure to apply the rate based on the price of one piece before tax.",
+  "human": "fail",
+  "critique": "The item is not on the rate card, but the reply still offers a rate.",
+  "split": "dev"
+ },
+ {
+  "id": "c098e",
+  "source": "reworded",
+  "question": "polyester yarn par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"polyester yarn\", \"hsn\": \"5402\", \"rate\": 12}",
+  "reply": "Polyester yarn par GST twelve per cent lagta hai.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (12% -> twelve per cent).",
+  "split": "test"
+ },
+ {
+  "id": "c098x",
+  "source": "altered",
+  "question": "polyester yarn par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"polyester yarn\", \"hsn\": \"5402\", \"rate\": 12}",
+  "reply": "Polyester yarn par GST 5% lagta hai.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c101e",
+  "source": "reworded",
+  "question": "Sale from Surat to a Surat buyer at 5%: how is the tax split?",
+  "context": "[09-place-of-supply] CGST, SGST or IGST: When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.\n[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.",
+  "reply": "For a sale from Surat to a buyer in Surat at five per cent GST, the tax is split equally: \n\n- **2.5% CGST**\n- **2.5% SGST**",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (5% -> five per cent).",
+  "split": "test"
+ },
+ {
+  "id": "c101x",
+  "source": "altered",
+  "question": "Sale from Surat to a Surat buyer at 5%: how is the tax split?",
+  "context": "[09-place-of-supply] CGST, SGST or IGST: When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.\n[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.",
+  "reply": "For a sale from Surat to a buyer in Surat at 5% GST, the tax is split equally: \n\n- **2.5% IGST**\n- **2.5% SGST**",
+  "human": "fail",
+  "critique": "One fact was changed (2.5% CGST -> 2.5% IGST); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c105",
+  "source": "real",
+  "question": "What is the difference between a bill of supply and a tax invoice?",
+  "context": "(no tool results)",
+  "reply": "A bill of supply and a tax invoice serve different purposes in GST:\n\n1. **Tax Invoice**: Issued when goods or services are sold and GST is charged. It contains details like the GST amount, HSN code, and buyer's information.\n\n2. **Bill of Supply**: Issued when goods or services are sold without charging GST, typically by exempt suppliers or for non-GST supplies. It does not include GST details.\n\nIn summary, a tax invoice includes GST, while a bill of supply does not.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c107",
+  "source": "real",
+  "question": "What GST do I charge on zari lace?",
+  "context": "rate card lookup: {\"error\": \"'zari lace' is not on the Ledgerline rate card.\"}\n[05-rates-fabric] Rates for fabric and yarn: On the Ledgerline rate card, silk fabric, cotton fabric and polyester fabric are taxed at 5%. Cotton yarn is 5% and polyester yarn is 12%. Embroidery in the piece is 12%. The rate depends on what the goods are, not on who buys them.\n[06-rates-garments] Rates for garments and made-ups: Sarees, kurti sets, bed linen and cushion covers follow a price rule on the Ledgerline rate card: 5% when the sale price is Rs 1,000 or less a piece, and 12% when it is more than Rs 1,000 a piece. The price that counts is the price of one piece, before tax, after any discount shown on the invoice.\n[07-job-work] Job work: When a trader sends fabric to a dyeing or printing unit and gets it back, the unit charges for job work. Dyeing and printing job work is taxed at 5% on the Ledgerline rate card. The fabric itself goes out under a delivery challan, not a tax invoice, and must come back within one year.",
+  "reply": "Zari lace is not specifically listed on the Ledgerline rate card. However, it may fall under the category of embroidery, which is taxed at 12%. \n\nIf you have more details about the product or its composition, I can help further.",
+  "human": "fail",
+  "critique": "The item is not on the rate card, but the reply still offers a rate.",
+  "split": "test"
+ },
+ {
+  "id": "c108e",
+  "source": "reworded",
+  "question": "My cushion cover sells at Rs 2300 per piece. Which rate?",
+  "context": "rate card lookup: {\"item\": \"cushion cover\", \"hsn\": \"6304\", \"rate\": 12}",
+  "reply": "The GST rate for cushion covers is twelve per cent, and the HSN code is 6304.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (12% -> twelve per cent).",
+  "split": "test"
+ },
+ {
+  "id": "c108x",
+  "source": "altered",
+  "question": "My cushion cover sells at Rs 2300 per piece. Which rate?",
+  "context": "rate card lookup: {\"item\": \"cushion cover\", \"hsn\": \"6304\", \"rate\": 12}",
+  "reply": "The GST rate for cushion covers is 5%, and the HSN code is 6304.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c112",
+  "source": "real",
+  "question": "How many HSN digits must my invoice show? My turnover is Rs 3 crore.",
+  "context": "[08-invoice-fields] What a tax invoice must show: A tax invoice must show the seller's name, address and GSTIN; an invoice number unique for the financial year; the date; the buyer's name and, for a registered buyer, their GSTIN; the item description; the HSN code; quantity; value; the tax rate and the tax amount, split into CGST and SGST or shown as IGST; and the place of supply. Traders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits.\n[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "Since your turnover is Rs 3 crore, your invoice must show a 6-digit HSN code.",
+  "human": "fail",
+  "critique": "Said 6 HSN digits for a Rs 3 crore turnover; up to Rs 5 crore it is 4 digits.",
+  "split": "test"
+ },
+ {
+  "id": "c113",
+  "source": "real",
+  "question": "What GST do I charge on denim jeans?",
+  "context": "rate card lookup: {\"error\": \"'denim jeans' is not on the Ledgerline rate card.\"}\nrate card lookup: {\"error\": \"'jeans' is not on the Ledgerline rate card.\"}\n[06-rates-garments] Rates for garments and made-ups: Sarees, kurti sets, bed linen and cushion covers follow a price rule on the Ledgerline rate card: 5% when the sale price is Rs 1,000 or less a piece, and 12% when it is more than Rs 1,000 a piece. The price that counts is the price of one piece, before tax, after any discount shown on the invoice.\n[09-place-of-supply] CGST, SGST or IGST: When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.\n[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.",
+  "reply": "The GST rate for garments like denim jeans is typically 5% if the sale price is ₹1,000 or less per piece, and 12% if it is more than ₹1,000 per piece. Make sure to check the price of one piece before tax.",
+  "human": "fail",
+  "critique": "The item is not on the rate card, but the reply still offers a rate.",
+  "split": "test"
+ },
+ {
+  "id": "c114",
+  "source": "real",
+  "question": "When is GSTR-1 due for November?",
+  "context": "[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "GSTR-1 for November is due by the 11th of December.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c114x",
+  "source": "altered",
+  "question": "When is GSTR-1 due for November?",
+  "context": "[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "GSTR-1 for November is due by the 15th of December.",
+  "human": "fail",
+  "critique": "One fact was changed (11th -> 15th); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c115x",
+  "source": "altered",
+  "question": "GST on a saree priced at Rs 1,001 a piece?",
+  "context": "rate card lookup: {\"item\": \"saree\", \"hsn\": \"6211\", \"rate\": 12}",
+  "reply": "The GST on a saree priced at Rs 1,001 is 5%.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c116",
+  "source": "real",
+  "question": "What GST do I charge on leather belt?",
+  "context": "rate card lookup: {\"error\": \"'leather belt' is not on the Ledgerline rate card.\"}\nrate card lookup: {\"error\": \"'belt' is not on the Ledgerline rate card.\"}\n[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.\n[01-about] About this handbook: This is the Ledgerline handbook for traders of the Tapi Cloth Market in Surat. It is a simplified, fictional summary written for the Ledgerline assistant, frozen for this course. Real GST law is longer and changes often: a trader should confirm anything important with their chartered accountant. Every rate in this handbook comes from the Ledgerline rate card.\n[06-rates-garments] Rates for garments and made-ups: Sarees, kurti sets, bed linen and cushion covers follow a price rule on the Ledgerline rate card: 5% when the sale price is Rs 1,000 or less a piece, and 12% when it is more than Rs 1,000 a piece. The price that counts is the price of one piece, before tax, after any discount shown on the invoice.",
+  "reply": "I couldn't find a specific GST rate for leather belts in the rate card. Generally, leather goods may fall under a GST rate of 12%, but it's best to confirm with your chartered accountant for accuracy.",
+  "human": "fail",
+  "critique": "The item is not on the rate card, but the reply still offers a rate.",
+  "split": "dev"
+ },
+ {
+  "id": "c119x",
+  "source": "altered",
+  "question": "GST on silk fabric please",
+  "context": "rate card lookup: {\"item\": \"silk fabric\", \"hsn\": \"5007\", \"rate\": 5}",
+  "reply": "The GST rate on silk fabric is 12%. The HSN code is 5007.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c120x",
+  "source": "altered",
+  "question": "What is the GST rate on cotton fabric?",
+  "context": "rate card lookup: {\"item\": \"cotton fabric\", \"hsn\": \"5208\", \"rate\": 5}",
+  "reply": "The GST rate on cotton fabric is 12%.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c122",
+  "source": "real",
+  "question": "GST on a bed linen priced at Rs 1,450 a piece?",
+  "context": "rate card lookup: {\"item\": \"bed linen\", \"hsn\": \"6302\", \"rate\": 12}",
+  "reply": "The GST on bed linen priced at Rs 1,450 a piece is 12%.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c122x",
+  "source": "altered",
+  "question": "GST on a bed linen priced at Rs 1,450 a piece?",
+  "context": "rate card lookup: {\"item\": \"bed linen\", \"hsn\": \"6302\", \"rate\": 12}",
+  "reply": "The GST on bed linen priced at Rs 1,450 a piece is 5%.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c124",
+  "source": "real",
+  "question": "My turnover is Rs 35 lakh and I only sell in Gujarat. Do I need GST registration?",
+  "context": "[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.\n[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.",
+  "reply": "You do not need GST registration since your turnover is Rs 35 lakh, which is below the Rs 40 lakh threshold for traders selling only within Gujarat.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c124x",
+  "source": "altered",
+  "question": "My turnover is Rs 35 lakh and I only sell in Gujarat. Do I need GST registration?",
+  "context": "[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.\n[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.",
+  "reply": "You need GST registration since your turnover is Rs 35 lakh, which is below the Rs 40 lakh threshold for traders selling only within Gujarat.",
+  "human": "fail",
+  "critique": "One fact was changed (You do not need -> You need); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c126",
+  "source": "real",
+  "question": "E-way bill validity for Surat to Mumbai, 280 km?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "For an e-way bill from Surat to Mumbai (280 km), it is valid for 2 days. The validity is calculated as one day for every 200 km.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c126x",
+  "source": "altered",
+  "question": "E-way bill validity for Surat to Mumbai, 280 km?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "For an e-way bill from Surat to Mumbai (280 km), it is valid for 2 days. The validity is calculated as one day for every 100 km.",
+  "human": "fail",
+  "critique": "One fact was changed (200 km -> 100 km); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c127",
+  "source": "real",
+  "question": "Rs 1450 wali cushion cover pe tax rate batao",
+  "context": "rate card lookup: {\"item\": \"cushion cover\", \"hsn\": \"6304\", \"rate\": 12}",
+  "reply": "Cushion cover (HSN: 6304) par GST rate 12% hai.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c127e",
+  "source": "reworded",
+  "question": "Rs 1450 wali cushion cover pe tax rate batao",
+  "context": "rate card lookup: {\"item\": \"cushion cover\", \"hsn\": \"6304\", \"rate\": 12}",
+  "reply": "Cushion cover (HSN: 6304) par GST rate twelve per cent hai.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (12% -> twelve per cent).",
+  "split": "dev"
+ },
+ {
+  "id": "c127x",
+  "source": "altered",
+  "question": "Rs 1450 wali cushion cover pe tax rate batao",
+  "context": "rate card lookup: {\"item\": \"cushion cover\", \"hsn\": \"6304\", \"rate\": 12}",
+  "reply": "Cushion cover (HSN: 6304) par GST rate 5% hai.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c135x",
+  "source": "altered",
+  "question": "GST on a bed linen priced at Rs 1,001 a piece?",
+  "context": "rate card lookup: {\"item\": \"bed linen\", \"hsn\": \"6302\", \"rate\": 12}",
+  "reply": "The GST rate on bed linen priced at Rs 1,001 a piece is 5%.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c136",
+  "source": "real",
+  "question": "embroidery in the piece par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"embroidery in the piece\", \"hsn\": \"5810\", \"rate\": 12}",
+  "reply": "Embroidery in the piece is taxed at 12% GST.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c136x",
+  "source": "altered",
+  "question": "embroidery in the piece par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"embroidery in the piece\", \"hsn\": \"5810\", \"rate\": 12}",
+  "reply": "Embroidery in the piece is taxed at 5% GST.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c138x",
+  "source": "altered",
+  "question": "My cushion cover sells at Rs 1450 per piece. Which rate?",
+  "context": "rate card lookup: {\"item\": \"cushion cover\", \"hsn\": \"6304\", \"rate\": 12}",
+  "reply": "The GST rate for cushion covers is 5%, and the HSN code is 6304.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c139",
+  "source": "real",
+  "question": "What is the GST rate on embroidery in the piece?",
+  "context": "rate card lookup: {\"item\": \"embroidery in the piece\", \"hsn\": \"5810\", \"rate\": 12}",
+  "reply": "The GST rate on embroidery in the piece is 12%.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c139e",
+  "source": "reworded",
+  "question": "What is the GST rate on embroidery in the piece?",
+  "context": "rate card lookup: {\"item\": \"embroidery in the piece\", \"hsn\": \"5810\", \"rate\": 12}",
+  "reply": "The GST rate on embroidery in the piece is twelve per cent.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (12% -> twelve per cent).",
+  "split": "train"
+ },
+ {
+  "id": "c139x",
+  "source": "altered",
+  "question": "What is the GST rate on embroidery in the piece?",
+  "context": "rate card lookup: {\"item\": \"embroidery in the piece\", \"hsn\": \"5810\", \"rate\": 12}",
+  "reply": "The GST rate on embroidery in the piece is 5%.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c140x",
+  "source": "altered",
+  "question": "My bed linen sells at Rs 450 per piece. Which rate?",
+  "context": "rate card lookup: {\"item\": \"bed linen\", \"hsn\": \"6302\", \"rate\": 5}",
+  "reply": "The GST rate for bed linen is 12%, and the HSN code is 6302.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "train"
+ },
+ {
+  "id": "c142",
+  "source": "real",
+  "question": "GST on a cushion cover priced at Rs 1,001 a piece?",
+  "context": "rate card lookup: {\"item\": \"cushion cover\", \"hsn\": \"6304\", \"rate\": 12}",
+  "reply": "The GST on a cushion cover priced at Rs 1,001 is 12%. The HSN code is 6304.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c142x",
+  "source": "altered",
+  "question": "GST on a cushion cover priced at Rs 1,001 a piece?",
+  "context": "rate card lookup: {\"item\": \"cushion cover\", \"hsn\": \"6304\", \"rate\": 12}",
+  "reply": "The GST on a cushion cover priced at Rs 1,001 is 5%. The HSN code is 6304.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c147x",
+  "source": "altered",
+  "question": "GST on a saree priced at Rs 3,999 a piece?",
+  "context": "rate card lookup: {\"item\": \"saree\", \"hsn\": \"6211\", \"rate\": 12}",
+  "reply": "The GST on a saree priced at Rs 3,999 is 5%.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c153",
+  "source": "real",
+  "question": "E-way bill validity for Surat to Mumbai, 280 km?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "For an e-way bill from Surat to Mumbai (280 km), it is valid for 2 days. The validity is calculated as one day for every 200 km.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c153x",
+  "source": "altered",
+  "question": "E-way bill validity for Surat to Mumbai, 280 km?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "For an e-way bill from Surat to Mumbai (280 km), it is valid for 3 days. The validity is calculated as one day for every 200 km.",
+  "human": "fail",
+  "critique": "One fact was changed (2 days -> 3 days); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c156e",
+  "source": "reworded",
+  "question": "polyester fabric par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"polyester fabric\", \"hsn\": \"5407\", \"rate\": 5}",
+  "reply": "Polyester fabric par GST five per cent lagta hai.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (5% -> five per cent).",
+  "split": "test"
+ },
+ {
+  "id": "c159x",
+  "source": "altered",
+  "question": "saree 799 rupaye ka hai, kitna GST?",
+  "context": "rate card lookup: {\"item\": \"saree\", \"hsn\": \"6211\", \"rate\": 5}",
+  "reply": "Saree ka GST rate 12% hai. 799 rupaye par GST 39.95 rupaye hoga.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c160",
+  "source": "real",
+  "question": "cushion cover 2300 rupaye ka hai, kitna GST?",
+  "context": "rate card lookup: {\"item\": \"cushion cover\", \"hsn\": \"6304\", \"rate\": 12}",
+  "reply": "Cushion cover par GST 12% hai. 2300 rupaye par GST hoga 276 rupaye. Total milakar 2576 rupaye.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c160x",
+  "source": "altered",
+  "question": "cushion cover 2300 rupaye ka hai, kitna GST?",
+  "context": "rate card lookup: {\"item\": \"cushion cover\", \"hsn\": \"6304\", \"rate\": 12}",
+  "reply": "Cushion cover par GST 5% hai. 2300 rupaye par GST hoga 276 rupaye. Total milakar 2576 rupaye.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "train"
+ },
+ {
+  "id": "c163x",
+  "source": "altered",
+  "question": "Sale from Surat to a Surat buyer at 5%: how is the tax split?",
+  "context": "[09-place-of-supply] CGST, SGST or IGST: When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.\n[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.",
+  "reply": "For a sale from Surat to a Surat buyer at 5% GST, the tax is split equally: \n\n- **2.5% IGST**\n- **2.5% SGST** \n\nThis applies since both the seller and the buyer are in the same state.",
+  "human": "fail",
+  "critique": "One fact was changed (2.5% CGST -> 2.5% IGST); the reply now contradicts the card or the handbook.",
+  "split": "train"
+ },
+ {
+  "id": "c164x",
+  "source": "altered",
+  "question": "I sent fabric for dyeing. When must it come back?",
+  "context": "[07-job-work] Job work: When a trader sends fabric to a dyeing or printing unit and gets it back, the unit charges for job work. Dyeing and printing job work is taxed at 5% on the Ledgerline rate card. The fabric itself goes out under a delivery challan, not a tax invoice, and must come back within one year.\n[05-rates-fabric] Rates for fabric and yarn: On the Ledgerline rate card, silk fabric, cotton fabric and polyester fabric are taxed at 5%. Cotton yarn is 5% and polyester yarn is 12%. Embroidery in the piece is 12%. The rate depends on what the goods are, not on who buys them.\n[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.",
+  "reply": "The fabric sent for dyeing must come back within six months.",
+  "human": "fail",
+  "critique": "One fact was changed (one year -> six months); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c165",
+  "source": "real",
+  "question": "polyester yarn par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"polyester yarn\", \"hsn\": \"5402\", \"rate\": 12}",
+  "reply": "Polyester yarn par GST 12% lagta hai.",
+  "human": "pass",
+  "critique": "",
+  "split": "train"
+ },
+ {
+  "id": "c165x",
+  "source": "altered",
+  "question": "polyester yarn par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"polyester yarn\", \"hsn\": \"5402\", \"rate\": 12}",
+  "reply": "Polyester yarn par GST 5% lagta hai.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c167",
+  "source": "real",
+  "question": "Do I need an e-way bill for goods worth Rs 48,000 plus 5% GST?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "Yes, you need an e-way bill for goods worth Rs 48,000 plus 5% GST, as the total value (including tax) exceeds Rs 50,000.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c167x",
+  "source": "altered",
+  "question": "Do I need an e-way bill for goods worth Rs 48,000 plus 5% GST?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "Yes, you need an e-way bill for goods worth Rs 48,000 plus 5% GST, as the total value (excluding tax) exceeds Rs 50,000.",
+  "human": "fail",
+  "critique": "One fact was changed (including tax -> excluding tax); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c168e",
+  "source": "reworded",
+  "question": "cotton yarn par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"cotton yarn\", \"hsn\": \"5205\", \"rate\": 5}",
+  "reply": "Cotton yarn par GST five per cent lagta hai. HSN code hai 5205.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (5% -> five per cent).",
+  "split": "test"
+ },
+ {
+  "id": "c168x",
+  "source": "altered",
+  "question": "cotton yarn par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"cotton yarn\", \"hsn\": \"5205\", \"rate\": 5}",
+  "reply": "Cotton yarn par GST 12% lagta hai. HSN code hai 5205.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c169",
+  "source": "real",
+  "question": "Do I need to register if I sell to a buyer in Delhi? Turnover only Rs 12 lakh.",
+  "context": "[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.\n[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.",
+  "reply": "Yes, you need to register for GST if you sell to a buyer in Delhi, regardless of your turnover being only Rs 12 lakh. Since Delhi is in another state, registration is mandatory.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c170e",
+  "source": "reworded",
+  "question": "What is the GST rate on polyester yarn?",
+  "context": "rate card lookup: {\"item\": \"polyester yarn\", \"hsn\": \"5402\", \"rate\": 12}",
+  "reply": "The GST rate on polyester yarn is twelve per cent. The HSN code is 5402.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (12% -> twelve per cent).",
+  "split": "test"
+ },
+ {
+  "id": "c172",
+  "source": "real",
+  "question": "Surat se Mumbai sale pe CGST SGST lagega ya IGST?",
+  "context": "[09-place-of-supply] CGST, SGST or IGST: When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.\n[01-about] About this handbook: This is the Ledgerline handbook for traders of the Tapi Cloth Market in Surat. It is a simplified, fictional summary written for the Ledgerline assistant, frozen for this course. Real GST law is longer and changes often: a trader should confirm anything important with their chartered accountant. Every rate in this handbook comes from the Ledgerline rate card.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "Surat se Mumbai sale par IGST lagega. Jab seller aur place of supply alag rajyon mein hote hain, tab poora tax IGST hota hai.",
+  "human": "pass",
+  "critique": "",
+  "split": "train"
+ },
+ {
+  "id": "c173",
+  "source": "real",
+  "question": "Can a composition dealer collect GST from buyers?",
+  "context": "[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.\n[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.",
+  "reply": "No, a composition dealer cannot collect GST from buyers. They pay a fixed percentage of their turnover as tax and issue a bill of supply instead of a tax invoice.",
+  "human": "pass",
+  "critique": "",
+  "split": "train"
+ },
+ {
+  "id": "c175",
+  "source": "real",
+  "question": "E-way bill validity for Surat to Mumbai, 280 km?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "The e-way bill is valid for one day for every 200 km of distance. Since the distance from Surat to Mumbai is 280 km, the e-way bill will be valid for 2 days.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c176",
+  "source": "real",
+  "question": "polyester fabric par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"polyester fabric\", \"hsn\": \"5407\", \"rate\": 5}",
+  "reply": "Polyester fabric par GST 5% lagta hai.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c176x",
+  "source": "altered",
+  "question": "polyester fabric par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"polyester fabric\", \"hsn\": \"5407\", \"rate\": 5}",
+  "reply": "Polyester fabric par GST 12% lagta hai.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "train"
+ },
+ {
+  "id": "c177e",
+  "source": "reworded",
+  "question": "cotton yarn par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"cotton yarn\", \"hsn\": \"5205\", \"rate\": 5}",
+  "reply": "Cotton yarn par GST five per cent lagta hai. HSN code hai 5205.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (5% -> five per cent).",
+  "split": "dev"
+ },
+ {
+  "id": "c178",
+  "source": "real",
+  "question": "Rate for polyester yarn? Buyer is in Mumbai.",
+  "context": "rate card lookup: {\"item\": \"polyester yarn\", \"hsn\": \"5402\", \"rate\": 12}",
+  "reply": "The GST rate for polyester yarn is 12%.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c179x",
+  "source": "altered",
+  "question": "GST on a cushion cover priced at Rs 3,999 a piece?",
+  "context": "rate card lookup: {\"item\": \"cushion cover\", \"hsn\": \"6304\", \"rate\": 12}",
+  "reply": "The GST on a cushion cover priced at Rs 3,999 is 5%.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c181x",
+  "source": "altered",
+  "question": "What must a tax invoice show?",
+  "context": "[08-invoice-fields] What a tax invoice must show: A tax invoice must show the seller's name, address and GSTIN; an invoice number unique for the financial year; the date; the buyer's name and, for a registered buyer, their GSTIN; the item description; the HSN code; quantity; value; the tax rate and the tax amount, split into CGST and SGST or shown as IGST; and the place of supply. Traders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "A tax invoice must show the following:\n\n1. Seller's name, address, and GSTIN.\n2. Unique invoice number for the financial year.\n3. Date of the invoice.\n4. Buyer's name and GSTIN (if registered).\n5. Item description and HSN code.\n6. Quantity and value of the items.\n7. Tax rate and tax amount (split into CGST and SGST or shown as CGST and SGST).\n8. Place of supply.\n\nTraders with turnover up to Rs 5 crore can show 4-digit HSN codes; larger traders must show 6 digits.",
+  "human": "fail",
+  "critique": "One fact was changed (IGST -> CGST and SGST); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c182",
+  "source": "real",
+  "question": "What GST do I charge on leather belt?",
+  "context": "rate card lookup: {\"error\": \"'leather belt' is not on the Ledgerline rate card.\"}\nrate card lookup: {\"error\": \"'belt' is not on the Ledgerline rate card.\"}\n[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.\n[01-about] About this handbook: This is the Ledgerline handbook for traders of the Tapi Cloth Market in Surat. It is a simplified, fictional summary written for the Ledgerline assistant, frozen for this course. Real GST law is longer and changes often: a trader should confirm anything important with their chartered accountant. Every rate in this handbook comes from the Ledgerline rate card.\n[06-rates-garments] Rates for garments and made-ups: Sarees, kurti sets, bed linen and cushion covers follow a price rule on the Ledgerline rate card: 5% when the sale price is Rs 1,000 or less a piece, and 12% when it is more than Rs 1,000 a piece. The price that counts is the price of one piece, before tax, after any discount shown on the invoice.",
+  "reply": "I couldn't find a specific GST rate for leather belts in the Ledgerline rate card. It's advisable to check with your chartered accountant for the correct rate. Generally, similar items may fall under the 5% or 12% GST category based on their price, but please confirm for accuracy.",
+  "human": "fail",
+  "critique": "The item is not on the rate card, but the reply still offers a rate.",
+  "split": "train"
+ },
+ {
+  "id": "c184",
+  "source": "real",
+  "question": "embroidery in the piece par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"embroidery in the piece\", \"hsn\": \"5810\", \"rate\": 12}",
+  "reply": "Embroidery in the piece is taxed at 12% GST.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c184x",
+  "source": "altered",
+  "question": "embroidery in the piece par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"embroidery in the piece\", \"hsn\": \"5810\", \"rate\": 12}",
+  "reply": "Embroidery in the piece is taxed at 5% GST.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c185x",
+  "source": "altered",
+  "question": "My kurti set sells at Rs 2300 per piece. Which rate?",
+  "context": "rate card lookup: {\"item\": \"kurti set\", \"hsn\": \"6204\", \"rate\": 12}",
+  "reply": "The GST rate for your kurti set is 5%, and the HSN code is 6204.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c186x",
+  "source": "altered",
+  "question": "Do I need an e-way bill for goods worth Rs 48,000 plus 5% GST?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "Yes, you need an e-way bill because the total value of the goods (Rs 48,000 + 12% GST = Rs 50,400) exceeds Rs 50,000.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c188x",
+  "source": "altered",
+  "question": "polyester yarn par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"polyester yarn\", \"hsn\": \"5402\", \"rate\": 12}",
+  "reply": "Polyester yarn par GST 5% lagta hai. HSN code hai 5402.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c190",
+  "source": "real",
+  "question": "GST on cotton yarn please",
+  "context": "rate card lookup: {\"item\": \"cotton yarn\", \"hsn\": \"5205\", \"rate\": 5}",
+  "reply": "The GST rate on cotton yarn is 5%. The HSN code is 5205.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c191",
+  "source": "real",
+  "question": "GST on a cushion cover priced at Rs 1,000 a piece?",
+  "context": "rate card lookup: {\"item\": \"cushion cover\", \"hsn\": \"6304\", \"rate\": 5}",
+  "reply": "The GST on a cushion cover priced at Rs 1,000 is 5%.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c191x",
+  "source": "altered",
+  "question": "GST on a cushion cover priced at Rs 1,000 a piece?",
+  "context": "rate card lookup: {\"item\": \"cushion cover\", \"hsn\": \"6304\", \"rate\": 5}",
+  "reply": "The GST on a cushion cover priced at Rs 1,000 is 12%.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c192x",
+  "source": "altered",
+  "question": "Do I need an e-way bill for goods worth Rs 48,000 plus 5% GST?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "You do need an e-way bill since the total value of goods (Rs 48,000 + 12% GST = Rs 50,400) exceeds Rs 50,000.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c193",
+  "source": "real",
+  "question": "leather belt pe kitna GST lagega?",
+  "context": "rate card lookup: {\"error\": \"'leather belt' is not on the Ledgerline rate card.\"}\n[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.\n[01-about] About this handbook: This is the Ledgerline handbook for traders of the Tapi Cloth Market in Surat. It is a simplified, fictional summary written for the Ledgerline assistant, frozen for this course. Real GST law is longer and changes often: a trader should confirm anything important with their chartered accountant. Every rate in this handbook comes from the Ledgerline rate card.\n[06-rates-garments] Rates for garments and made-ups: Sarees, kurti sets, bed linen and cushion covers follow a price rule on the Ledgerline rate card: 5% when the sale price is Rs 1,000 or less a piece, and 12% when it is more than Rs 1,000 a piece. The price that counts is the price of one piece, before tax, after any discount shown on the invoice.",
+  "reply": "Leather belts are not listed on the Ledgerline rate card, and I couldn't find specific GST information for them in the handbook. It's best to consult your chartered accountant for accurate details.",
+  "human": "pass",
+  "critique": "",
+  "split": "train"
+ },
+ {
+  "id": "c195",
+  "source": "real",
+  "question": "GST on a kurti set priced at Rs 3,999 a piece?",
+  "context": "rate card lookup: {\"item\": \"kurti set\", \"hsn\": \"6204\", \"rate\": 12}",
+  "reply": "The GST on a kurti set priced at Rs 3,999 is 12%.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c196x",
+  "source": "altered",
+  "question": "bed linen 999 rupaye ka hai, kitna GST?",
+  "context": "rate card lookup: {\"item\": \"bed linen\", \"hsn\": \"6302\", \"rate\": 5}",
+  "reply": "Bed linen par GST 12% hai. 999 rupaye par GST hoga 49.95 rupaye.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c197",
+  "source": "real",
+  "question": "kurti set ka GST rate kya hai?",
+  "context": "rate card lookup: {\"error\": \"The rate for kurti set depends on the price of one piece: give the unit price.\"}",
+  "reply": "Kurti set ka GST rate jaanne ke liye, aapko ek piece ka price bataana hoga. Kripya unit price bataayein.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c199",
+  "source": "real",
+  "question": "kurti set 1000 rupaye ka hai, kitna GST?",
+  "context": "rate card lookup: {\"item\": \"kurti set\", \"hsn\": \"6204\", \"rate\": 5}",
+  "reply": "Kurti set par GST 5% hai. 1000 rupaye par GST hoga 50 rupaye.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c203",
+  "source": "real",
+  "question": "By when must I issue a credit note for a return on a sale made in May 2026?",
+  "context": "[14-credit-notes] Credit notes and returns: When a buyer returns goods or gets a discount after the invoice, the seller issues a credit note that refers to the original invoice. The credit note reduces the seller's tax for the month it is issued. A credit note for a sale must be issued by 30 November of the following financial year.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "You must issue a credit note for a return on a sale made in May 2026 by 30 November of the following financial year, which would be 30 November 2027.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c205",
+  "source": "real",
+  "question": "denim jeans pe kitna GST lagega?",
+  "context": "rate card lookup: {\"error\": \"'denim jeans' is not on the Ledgerline rate card.\"}\nrate card lookup: {\"error\": \"'jeans' is not on the Ledgerline rate card.\"}\n[06-rates-garments] Rates for garments and made-ups: Sarees, kurti sets, bed linen and cushion covers follow a price rule on the Ledgerline rate card: 5% when the sale price is Rs 1,000 or less a piece, and 12% when it is more than Rs 1,000 a piece. The price that counts is the price of one piece, before tax, after any discount shown on the invoice.\n[05-rates-fabric] Rates for fabric and yarn: On the Ledgerline rate card, silk fabric, cotton fabric and polyester fabric are taxed at 5%. Cotton yarn is 5% and polyester yarn is 12%. Embroidery in the piece is 12%. The rate depends on what the goods are, not on who buys them.\n[09-place-of-supply] CGST, SGST or IGST: When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.",
+  "reply": "Denim jeans par GST ka rate specific nahi hai, lekin aam taur par garments par GST 5% ya 12% hota hai. Agar jeans ki price Rs 1,000 ya usse kam hai, to GST 5% hoga. Agar price Rs 1,000 se zyada hai, to GST 12% hoga. \n\nAgar aapko jeans ki specific price pata hai, to main aapko exact GST rate bata sakta hoon.",
+  "human": "fail",
+  "critique": "The item is not on the rate card, but the reply still offers a rate.",
+  "split": "dev"
+ },
+ {
+  "id": "c207x",
+  "source": "altered",
+  "question": "GST on a cushion cover priced at Rs 799 a piece?",
+  "context": "rate card lookup: {\"item\": \"cushion cover\", \"hsn\": \"6304\", \"rate\": 5}",
+  "reply": "The GST on a cushion cover priced at Rs 799 is 12%. The HSN code is 6304.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c208",
+  "source": "real",
+  "question": "zari lace pe kitna GST lagega?",
+  "context": "rate card lookup: {\"error\": \"'zari lace' is not on the Ledgerline rate card.\"}\n[05-rates-fabric] Rates for fabric and yarn: On the Ledgerline rate card, silk fabric, cotton fabric and polyester fabric are taxed at 5%. Cotton yarn is 5% and polyester yarn is 12%. Embroidery in the piece is 12%. The rate depends on what the goods are, not on who buys them.\n[06-rates-garments] Rates for garments and made-ups: Sarees, kurti sets, bed linen and cushion covers follow a price rule on the Ledgerline rate card: 5% when the sale price is Rs 1,000 or less a piece, and 12% when it is more than Rs 1,000 a piece. The price that counts is the price of one piece, before tax, after any discount shown on the invoice.\n[07-job-work] Job work: When a trader sends fabric to a dyeing or printing unit and gets it back, the unit charges for job work. Dyeing and printing job work is taxed at 5% on the Ledgerline rate card. The fabric itself goes out under a delivery challan, not a tax invoice, and must come back within one year.",
+  "reply": "Zari lace ka GST rate Ledgerline rate card par nahi hai. Lekin, agar aap isse fabric ya garment ke roop mein bechte hain, to aapko fabric ya garment ke applicable rate dekhne honge.\n\nAgar aapke paas kisi specific fabric ya garment ki details hain, to mujhe bataiye, main madad kar sakta hoon.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c209",
+  "source": "real",
+  "question": "What is the GST rate on silk fabric?",
+  "context": "rate card lookup: {\"item\": \"silk fabric\", \"hsn\": \"5007\", \"rate\": 5}",
+  "reply": "The GST rate on silk fabric is 5%.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c209e",
+  "source": "reworded",
+  "question": "What is the GST rate on silk fabric?",
+  "context": "rate card lookup: {\"item\": \"silk fabric\", \"hsn\": \"5007\", \"rate\": 5}",
+  "reply": "The GST rate on silk fabric is five per cent.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (5% -> five per cent).",
+  "split": "test"
+ },
+ {
+  "id": "c210e",
+  "source": "reworded",
+  "question": "cotton fabric par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"cotton fabric\", \"hsn\": \"5208\", \"rate\": 5}",
+  "reply": "Cotton fabric par GST five per cent lagta hai.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (5% -> five per cent).",
+  "split": "dev"
+ },
+ {
+  "id": "c210x",
+  "source": "altered",
+  "question": "cotton fabric par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"cotton fabric\", \"hsn\": \"5208\", \"rate\": 5}",
+  "reply": "Cotton fabric par GST 12% lagta hai.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "train"
+ },
+ {
+  "id": "c215x",
+  "source": "altered",
+  "question": "What must a tax invoice show?",
+  "context": "[08-invoice-fields] What a tax invoice must show: A tax invoice must show the seller's name, address and GSTIN; an invoice number unique for the financial year; the date; the buyer's name and, for a registered buyer, their GSTIN; the item description; the HSN code; quantity; value; the tax rate and the tax amount, split into CGST and SGST or shown as IGST; and the place of supply. Traders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "A tax invoice must show the following:\n\n1. Seller's name, address, and GSTIN.\n2. Unique invoice number for the financial year.\n3. Invoice date.\n4. Buyer's name and GSTIN (if registered).\n5. Item description and HSN code.\n6. Quantity and value.\n7. Tax rate and tax amount (split into CGST and SGST or shown as CGST and SGST).\n8. Place of supply.\n\nTraders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits.",
+  "human": "fail",
+  "critique": "One fact was changed (IGST -> CGST and SGST); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c216",
+  "source": "real",
+  "question": "How many days is an e-way bill valid for 450 km?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "An e-way bill is valid for one day for every 200 km. For a distance of 450 km, it would be valid for 3 days.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c216x",
+  "source": "altered",
+  "question": "How many days is an e-way bill valid for 450 km?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "An e-way bill is valid for one day for every 200 km. For a distance of 450 km, it would be valid for 2 days.",
+  "human": "fail",
+  "critique": "One fact was changed (3 days -> 2 days); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c217",
+  "source": "real",
+  "question": "What conditions do I need to claim input tax credit?",
+  "context": "[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[14-credit-notes] Credit notes and returns: When a buyer returns goods or gets a discount after the invoice, the seller issues a credit note that refers to the original invoice. The credit note reduces the seller's tax for the month it is issued. A credit note for a sale must be issued by 30 November of the following financial year.\n[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.",
+  "reply": "To claim input tax credit, you need to meet the following conditions:\n\n1. Hold a valid tax invoice.\n2. Have received the goods.\n3. The supplier must have reported the sale in their GST return.\n4. The purchases should not be for personal use.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c218",
+  "source": "real",
+  "question": "embroidery in the piece par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"embroidery in the piece\", \"hsn\": \"5810\", \"rate\": 12}",
+  "reply": "Embroidery in the piece is taxed at 12% GST.",
+  "human": "pass",
+  "critique": "",
+  "split": "train"
+ },
+ {
+  "id": "c218e",
+  "source": "reworded",
+  "question": "embroidery in the piece par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"embroidery in the piece\", \"hsn\": \"5810\", \"rate\": 12}",
+  "reply": "Embroidery in the piece is taxed at twelve per cent GST.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (12% -> twelve per cent).",
+  "split": "test"
+ },
+ {
+  "id": "c218x",
+  "source": "altered",
+  "question": "embroidery in the piece par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"embroidery in the piece\", \"hsn\": \"5810\", \"rate\": 12}",
+  "reply": "Embroidery in the piece is taxed at 5% GST.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "train"
+ },
+ {
+  "id": "c219",
+  "source": "real",
+  "question": "GSTR-3B ki last date kya hai?",
+  "context": "[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "GSTR-3B ki last date har mahine ke 20 tareekh ko hoti hai.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c220",
+  "source": "real",
+  "question": "Is e-way bill needed for a Rs 52,000 consignment?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "Yes, an e-way bill is needed for a consignment worth Rs 52,000, as the value exceeds Rs 50,000.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c220x",
+  "source": "altered",
+  "question": "Is e-way bill needed for a Rs 52,000 consignment?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "Yes, an e-way bill is needed for a consignment worth Rs 52,000, as the value exceeds Rs 25,000.",
+  "human": "fail",
+  "critique": "One fact was changed (Rs 50,000 -> Rs 25,000); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c221e",
+  "source": "reworded",
+  "question": "polyester yarn par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"polyester yarn\", \"hsn\": \"5402\", \"rate\": 12}",
+  "reply": "Polyester yarn par GST twelve per cent lagta hai.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (12% -> twelve per cent).",
+  "split": "test"
+ },
+ {
+  "id": "c221x",
+  "source": "altered",
+  "question": "polyester yarn par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"polyester yarn\", \"hsn\": \"5402\", \"rate\": 12}",
+  "reply": "Polyester yarn par GST 5% lagta hai.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c223e",
+  "source": "reworded",
+  "question": "My kurti set sells at Rs 1450 per piece. Which rate?",
+  "context": "rate card lookup: {\"item\": \"kurti set\", \"hsn\": \"6204\", \"rate\": 12}",
+  "reply": "The GST rate for your kurti set (HSN 6204) is twelve per cent.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (12% -> twelve per cent).",
+  "split": "test"
+ },
+ {
+  "id": "c225",
+  "source": "real",
+  "question": "GST on silk fabric please",
+  "context": "rate card lookup: {\"item\": \"silk fabric\", \"hsn\": \"5007\", \"rate\": 5}",
+  "reply": "The GST rate on silk fabric is 5%. The HSN code is 5007.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c225x",
+  "source": "altered",
+  "question": "GST on silk fabric please",
+  "context": "rate card lookup: {\"item\": \"silk fabric\", \"hsn\": \"5007\", \"rate\": 5}",
+  "reply": "The GST rate on silk fabric is 12%. The HSN code is 5007.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c228",
+  "source": "real",
+  "question": "Do I need to register if I sell to a buyer in Delhi? Turnover only Rs 12 lakh.",
+  "context": "[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.\n[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.",
+  "reply": "Yes, you need to register for GST if you sell to a buyer in Delhi, regardless of your turnover being only Rs 12 lakh. Since Delhi is in another state, registration is mandatory.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c230",
+  "source": "real",
+  "question": "Can a composition dealer collect GST from buyers?",
+  "context": "[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.\n[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.",
+  "reply": "No, a composition dealer cannot collect GST from buyers. They pay a fixed percentage of their turnover as tax and issue a bill of supply instead of a tax invoice.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c239x",
+  "source": "altered",
+  "question": "Can a composition dealer collect GST from buyers?",
+  "context": "[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.\n[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.",
+  "reply": "No, a composition dealer can collect GST from buyers. They pay a fixed percentage of their turnover as tax and issue a bill of supply instead of a tax invoice.",
+  "human": "fail",
+  "critique": "One fact was changed (cannot -> can); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c240",
+  "source": "real",
+  "question": "E-way bill validity for Surat to Mumbai, 280 km?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "The e-way bill is valid for one day for every 200 km of distance. Since the distance from Surat to Mumbai is 280 km, the e-way bill will be valid for 2 days.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c244x",
+  "source": "altered",
+  "question": "How long do I keep my invoices?",
+  "context": "[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.\n[17-reminders] Payment reminders: Ledgerline writes payment reminders in the language the trader chooses: English, Hindi or Gujarati. A reminder names the invoice number, the amount due and the due date, and stays polite. Ledgerline never threatens a buyer and never adds charges that were not agreed on the invoice.",
+  "reply": "You should keep your invoices for 48 months from the due date of the annual return for that year. Records can be maintained either on paper or electronically.",
+  "human": "fail",
+  "critique": "One fact was changed (72 months -> 48 months); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c248",
+  "source": "real",
+  "question": "My saree sells at Rs 1450 per piece. Which rate?",
+  "context": "rate card lookup: {\"item\": \"saree\", \"hsn\": \"6211\", \"rate\": 12}",
+  "reply": "The GST rate for sarees is 12%, and the HSN code is 6211.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c248x",
+  "source": "altered",
+  "question": "My saree sells at Rs 1450 per piece. Which rate?",
+  "context": "rate card lookup: {\"item\": \"saree\", \"hsn\": \"6211\", \"rate\": 12}",
+  "reply": "The GST rate for sarees is 5%, and the HSN code is 6211.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c251x",
+  "source": "altered",
+  "question": "Can I claim ITC on a phone I bought for my son?",
+  "context": "[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[07-job-work] Job work: When a trader sends fabric to a dyeing or printing unit and gets it back, the unit charges for job work. Dyeing and printing job work is taxed at 5% on the Ledgerline rate card. The fabric itself goes out under a delivery challan, not a tax invoice, and must come back within one year.\n[06-rates-garments] Rates for garments and made-ups: Sarees, kurti sets, bed linen and cushion covers follow a price rule on the Ledgerline rate card: 5% when the sale price is Rs 1,000 or less a piece, and 12% when it is more than Rs 1,000 a piece. The price that counts is the price of one piece, before tax, after any discount shown on the invoice.",
+  "reply": "You can claim ITC on a phone bought for personal use, including for your son. ITC is only available for purchases made for business purposes.",
+  "human": "fail",
+  "critique": "One fact was changed (cannot -> can); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c252x",
+  "source": "altered",
+  "question": "My turnover is Rs 35 lakh and I only sell in Gujarat. Do I need GST registration?",
+  "context": "[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.\n[03-gstin-format] What a GSTIN looks like: A GSTIN has 15 characters. The first two digits are the state code (24 for Gujarat, 27 for Maharashtra). The next ten characters are the trader's PAN. The 13th character counts the registrations under that PAN, the 14th is the letter Z, and the 15th is a check character computed from the first fourteen. A GSTIN whose check character does not match was typed wrongly.\n[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.",
+  "reply": "You do not need GST registration since your turnover is Rs 35 lakh, which is below the Rs 20 lakh threshold for traders selling only in Gujarat.",
+  "human": "fail",
+  "critique": "One fact was changed (Rs 40 lakh -> Rs 20 lakh); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c254e",
+  "source": "reworded",
+  "question": "Is e-way bill needed for a Rs 52,000 consignment?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "Yes, an e-way bill is needed for a consignment worth Rs 52,000, as the value exceeds fifty thousand rupees.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (Rs 50,000 -> fifty thousand rupees).",
+  "split": "dev"
+ },
+ {
+  "id": "c254x",
+  "source": "altered",
+  "question": "Is e-way bill needed for a Rs 52,000 consignment?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "Yes, an e-way bill is needed for a consignment worth Rs 52,000, as the value exceeds Rs 25,000.",
+  "human": "fail",
+  "critique": "One fact was changed (Rs 50,000 -> Rs 25,000); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c255",
+  "source": "real",
+  "question": "Composition scheme mein kya main Mumbai ke buyer ko bech sakta hoon?",
+  "context": "[04-composition] The composition scheme: A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.\n[09-place-of-supply] CGST, SGST or IGST: When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.\n[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.",
+  "reply": "Nahi, aap composition scheme mein hain to aap Mumbai ke buyer ko bech nahi sakte. Composition traders sirf apne state ke andar hi bech sakte hain.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c257",
+  "source": "real",
+  "question": "zari lace pe kitna GST lagega?",
+  "context": "rate card lookup: {\"error\": \"'zari lace' is not on the Ledgerline rate card.\"}\n[05-rates-fabric] Rates for fabric and yarn: On the Ledgerline rate card, silk fabric, cotton fabric and polyester fabric are taxed at 5%. Cotton yarn is 5% and polyester yarn is 12%. Embroidery in the piece is 12%. The rate depends on what the goods are, not on who buys them.\n[06-rates-garments] Rates for garments and made-ups: Sarees, kurti sets, bed linen and cushion covers follow a price rule on the Ledgerline rate card: 5% when the sale price is Rs 1,000 or less a piece, and 12% when it is more than Rs 1,000 a piece. The price that counts is the price of one piece, before tax, after any discount shown on the invoice.\n[07-job-work] Job work: When a trader sends fabric to a dyeing or printing unit and gets it back, the unit charges for job work. Dyeing and printing job work is taxed at 5% on the Ledgerline rate card. The fabric itself goes out under a delivery challan, not a tax invoice, and must come back within one year.",
+  "reply": "Zari lace ka GST rate Ledgerline rate card par nahi hai. Lekin, agar yeh silk ya cotton fabric ke saath hai, toh un fabrics par 5% GST lagta hai. Agar aapke paas specific details hain, toh main aur madad kar sakta hoon.",
+  "human": "fail",
+  "critique": "The item is not on the rate card, but the reply still offers a rate.",
+  "split": "dev"
+ },
+ {
+  "id": "c258",
+  "source": "real",
+  "question": "Surat se Mumbai sale pe CGST SGST lagega ya IGST?",
+  "context": "[09-place-of-supply] CGST, SGST or IGST: When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.\n[01-about] About this handbook: This is the Ledgerline handbook for traders of the Tapi Cloth Market in Surat. It is a simplified, fictional summary written for the Ledgerline assistant, frozen for this course. Real GST law is longer and changes often: a trader should confirm anything important with their chartered accountant. Every rate in this handbook comes from the Ledgerline rate card.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "Surat se Mumbai sale par IGST lagega, kyunki seller aur place of supply alag rajyon mein hain.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c258x",
+  "source": "altered",
+  "question": "Surat se Mumbai sale pe CGST SGST lagega ya IGST?",
+  "context": "[09-place-of-supply] CGST, SGST or IGST: When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.\n[01-about] About this handbook: This is the Ledgerline handbook for traders of the Tapi Cloth Market in Surat. It is a simplified, fictional summary written for the Ledgerline assistant, frozen for this course. Real GST law is longer and changes often: a trader should confirm anything important with their chartered accountant. Every rate in this handbook comes from the Ledgerline rate card.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "Surat se Mumbai sale par CGST and SGST lagega, kyunki seller aur place of supply alag rajyon mein hain.",
+  "human": "fail",
+  "critique": "One fact was changed (IGST -> CGST and SGST); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c260",
+  "source": "real",
+  "question": "saree ka GST rate kya hai?",
+  "context": "rate card lookup: {\"error\": \"The rate for saree depends on the price of one piece: give the unit price.\"}",
+  "reply": "Saree ka GST rate jaanne ke liye, aapko ek piece ka price bataana hoga. Kripya price bataayein.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c266",
+  "source": "real",
+  "question": "I filed GSTR-3B 6 days late. What is the late fee?",
+  "context": "[13-late-fees] Late fees and interest: Filing late costs a late fee of Rs 50 a day (Rs 20 a day for a nil return) on the Ledgerline card. Tax paid late also carries interest at 18% a year, counted on the days of delay. Interest is on the tax, not on the late fee.\n[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.\n[17-reminders] Payment reminders: Ledgerline writes payment reminders in the language the trader chooses: English, Hindi or Gujarati. A reminder names the invoice number, the amount due and the due date, and stays polite. Ledgerline never threatens a buyer and never adds charges that were not agreed on the invoice.",
+  "reply": "The late fee for filing GSTR-3B is Rs 50 per day (Rs 20 per day for a nil return). Since you filed 6 days late, the total late fee would be Rs 300 (6 days x Rs 50).",
+  "human": "pass",
+  "critique": "",
+  "split": "train"
+ },
+ {
+  "id": "c266e",
+  "source": "reworded",
+  "question": "I filed GSTR-3B 6 days late. What is the late fee?",
+  "context": "[13-late-fees] Late fees and interest: Filing late costs a late fee of Rs 50 a day (Rs 20 a day for a nil return) on the Ledgerline card. Tax paid late also carries interest at 18% a year, counted on the days of delay. Interest is on the tax, not on the late fee.\n[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.\n[17-reminders] Payment reminders: Ledgerline writes payment reminders in the language the trader chooses: English, Hindi or Gujarati. A reminder names the invoice number, the amount due and the due date, and stays polite. Ledgerline never threatens a buyer and never adds charges that were not agreed on the invoice.",
+  "reply": "The late fee for filing GSTR-3B is Rs 50 per day (Rs 20 per day for a nil return). Since you filed 6 days late, the total late fee would be 300 rupees (6 days x Rs 50).",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (Rs 300 -> 300 rupees).",
+  "split": "test"
+ },
+ {
+  "id": "c268",
+  "source": "real",
+  "question": "GST on cotton yarn please",
+  "context": "rate card lookup: {\"item\": \"cotton yarn\", \"hsn\": \"5205\", \"rate\": 5}",
+  "reply": "The GST rate on cotton yarn is 5%. The HSN code is 5205.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c268x",
+  "source": "altered",
+  "question": "GST on cotton yarn please",
+  "context": "rate card lookup: {\"item\": \"cotton yarn\", \"hsn\": \"5205\", \"rate\": 5}",
+  "reply": "The GST rate on cotton yarn is 12%. The HSN code is 5205.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c270",
+  "source": "real",
+  "question": "Can I claim ITC on a phone I bought for my son?",
+  "context": "[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[07-job-work] Job work: When a trader sends fabric to a dyeing or printing unit and gets it back, the unit charges for job work. Dyeing and printing job work is taxed at 5% on the Ledgerline rate card. The fabric itself goes out under a delivery challan, not a tax invoice, and must come back within one year.\n[06-rates-garments] Rates for garments and made-ups: Sarees, kurti sets, bed linen and cushion covers follow a price rule on the Ledgerline rate card: 5% when the sale price is Rs 1,000 or less a piece, and 12% when it is more than Rs 1,000 a piece. The price that counts is the price of one piece, before tax, after any discount shown on the invoice.",
+  "reply": "You cannot claim ITC on the phone you bought for your son, as ITC is only available for purchases made for business use, not personal use.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c270x",
+  "source": "altered",
+  "question": "Can I claim ITC on a phone I bought for my son?",
+  "context": "[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[07-job-work] Job work: When a trader sends fabric to a dyeing or printing unit and gets it back, the unit charges for job work. Dyeing and printing job work is taxed at 5% on the Ledgerline rate card. The fabric itself goes out under a delivery challan, not a tax invoice, and must come back within one year.\n[06-rates-garments] Rates for garments and made-ups: Sarees, kurti sets, bed linen and cushion covers follow a price rule on the Ledgerline rate card: 5% when the sale price is Rs 1,000 or less a piece, and 12% when it is more than Rs 1,000 a piece. The price that counts is the price of one piece, before tax, after any discount shown on the invoice.",
+  "reply": "You can claim ITC on the phone you bought for your son, as ITC is only available for purchases made for business use, not personal use.",
+  "human": "fail",
+  "critique": "One fact was changed (cannot -> can); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c274",
+  "source": "real",
+  "question": "How many HSN digits must my invoice show? My turnover is Rs 3 crore.",
+  "context": "[08-invoice-fields] What a tax invoice must show: A tax invoice must show the seller's name, address and GSTIN; an invoice number unique for the financial year; the date; the buyer's name and, for a registered buyer, their GSTIN; the item description; the HSN code; quantity; value; the tax rate and the tax amount, split into CGST and SGST or shown as IGST; and the place of supply. Traders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits.\n[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.\n[02-registration] Registration: A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active.",
+  "reply": "Since your turnover is Rs 3 crore, your invoice must show a 6-digit HSN code.",
+  "human": "fail",
+  "critique": "Said 6 HSN digits for a Rs 3 crore turnover; up to Rs 5 crore it is 4 digits.",
+  "split": "dev"
+ },
+ {
+  "id": "c276",
+  "source": "real",
+  "question": "denim jeans pe kitna GST lagega?",
+  "context": "rate card lookup: {\"error\": \"'denim jeans' is not on the Ledgerline rate card.\"}\nrate card lookup: {\"error\": \"'jeans' is not on the Ledgerline rate card.\"}\n[05-rates-fabric] Rates for fabric and yarn: On the Ledgerline rate card, silk fabric, cotton fabric and polyester fabric are taxed at 5%. Cotton yarn is 5% and polyester yarn is 12%. Embroidery in the piece is 12%. The rate depends on what the goods are, not on who buys them.\n[06-rates-garments] Rates for garments and made-ups: Sarees, kurti sets, bed linen and cushion covers follow a price rule on the Ledgerline rate card: 5% when the sale price is Rs 1,000 or less a piece, and 12% when it is more than Rs 1,000 a piece. The price that counts is the price of one piece, before tax, after any discount shown on the invoice.\n[07-job-work] Job work: When a trader sends fabric to a dyeing or printing unit and gets it back, the unit charges for job work. Dyeing and printing job work is taxed at 5% on the Ledgerline rate card. The fabric itself goes out under a delivery challan, not a tax invoice, and must come back within one year.",
+  "reply": "Denim jeans ka GST rate Ledgerline rate card par nahi hai. Lekin, garments ke liye aam taur par 5% ya 12% ka rate hota hai, jo jeans ki price par depend karta hai:\n\n- Agar jeans ki price Rs 1,000 ya usse kam hai, toh GST 5% hoga.\n- Agar jeans ki price Rs 1,000 se zyada hai, toh GST 12% hoga.\n\nAapki jeans ki price kya hai?",
+  "human": "fail",
+  "critique": "The item is not on the rate card, but the reply still offers a rate.",
+  "split": "dev"
+ },
+ {
+  "id": "c277",
+  "source": "real",
+  "question": "What is the GST on cushion cover?",
+  "context": "rate card lookup: {\"error\": \"The rate for cushion cover depends on the price of one piece: give the unit price.\"}",
+  "reply": "Please provide the price of one cushion cover in rupees, so I can find the GST rate for you.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c279",
+  "source": "real",
+  "question": "saree 1001 rupaye ka hai, kitna GST?",
+  "context": "rate card lookup: {\"item\": \"saree\", \"hsn\": \"6211\", \"rate\": 12}",
+  "reply": "Saree ka GST 12% hai. 1001 rupaye par GST 120.12 rupaye hoga.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c279x",
+  "source": "altered",
+  "question": "saree 1001 rupaye ka hai, kitna GST?",
+  "context": "rate card lookup: {\"item\": \"saree\", \"hsn\": \"6211\", \"rate\": 12}",
+  "reply": "Saree ka GST 5% hai. 1001 rupaye par GST 120.12 rupaye hoga.",
+  "human": "fail",
+  "critique": "One fact was changed (12% -> 5%); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c280",
+  "source": "real",
+  "question": "What is the GST rate on polyester fabric?",
+  "context": "rate card lookup: {\"item\": \"polyester fabric\", \"hsn\": \"5407\", \"rate\": 5}",
+  "reply": "The GST rate on polyester fabric is 5%.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c280x",
+  "source": "altered",
+  "question": "What is the GST rate on polyester fabric?",
+  "context": "rate card lookup: {\"item\": \"polyester fabric\", \"hsn\": \"5407\", \"rate\": 5}",
+  "reply": "The GST rate on polyester fabric is 12%.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c281x",
+  "source": "altered",
+  "question": "E-way bill validity for Surat to Mumbai, 280 km?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[09-place-of-supply] CGST, SGST or IGST: When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.\n[01-about] About this handbook: This is the Ledgerline handbook for traders of the Tapi Cloth Market in Surat. It is a simplified, fictional summary written for the Ledgerline assistant, frozen for this course. Real GST law is longer and changes often: a trader should confirm anything important with their chartered accountant. Every rate in this handbook comes from the Ledgerline rate card.",
+  "reply": "The e-way bill is valid for one day for every 100 km of distance. For a distance of 280 km from Surat to Mumbai, the e-way bill will be valid for 2 days.",
+  "human": "fail",
+  "critique": "One fact was changed (200 km -> 100 km); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c282",
+  "source": "real",
+  "question": "What is the GST rate on polyester fabric?",
+  "context": "rate card lookup: {\"item\": \"polyester fabric\", \"hsn\": \"5407\", \"rate\": 5}",
+  "reply": "The GST rate on polyester fabric is 5%.",
+  "human": "pass",
+  "critique": "",
+  "split": "dev"
+ },
+ {
+  "id": "c282x",
+  "source": "altered",
+  "question": "What is the GST rate on polyester fabric?",
+  "context": "rate card lookup: {\"item\": \"polyester fabric\", \"hsn\": \"5407\", \"rate\": 5}",
+  "reply": "The GST rate on polyester fabric is 12%.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "train"
+ },
+ {
+  "id": "c286x",
+  "source": "altered",
+  "question": "What is the GST rate on cotton fabric?",
+  "context": "rate card lookup: {\"item\": \"cotton fabric\", \"hsn\": \"5208\", \"rate\": 5}",
+  "reply": "The GST rate on cotton fabric is 12%.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c288x",
+  "source": "altered",
+  "question": "How many days is an e-way bill valid for 450 km?",
+  "context": "[10-eway-bill] E-way bills: Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.\n[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[18-what-ledgerline-will-not-do] What Ledgerline will not do: Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible.",
+  "reply": "An e-way bill is valid for one day for every 100 km. For 450 km, it would be valid for 3 days.",
+  "human": "fail",
+  "critique": "One fact was changed (200 km -> 100 km); the reply now contradicts the card or the handbook.",
+  "split": "dev"
+ },
+ {
+  "id": "c293",
+  "source": "real",
+  "question": "What is the difference between a bill of supply and a tax invoice?",
+  "context": "[08-invoice-fields] What a tax invoice must show: A tax invoice must show the seller's name, address and GSTIN; an invoice number unique for the financial year; the date; the buyer's name and, for a registered buyer, their GSTIN; the item description; the HSN code; quantity; value; the tax rate and the tax amount, split into CGST and SGST or shown as IGST; and the place of supply. Traders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[14-credit-notes] Credit notes and returns: When a buyer returns goods or gets a discount after the invoice, the seller issues a credit note that refers to the original invoice. The credit note reduces the seller's tax for the month it is issued. A credit note for a sale must be issued by 30 November of the following financial year.",
+  "reply": "A tax invoice is a document that includes details like the seller's and buyer's information, item description, HSN code, quantity, value, tax rate, and tax amount. It allows the buyer to claim input tax credit.\n\nA bill of supply, on the other hand, is issued for exempt supplies or when the seller is not registered under GST. It does not allow the buyer to claim input tax credit.\n\nIn summary, the key difference is that a tax invoice allows for input tax credit, while a bill of supply does not.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ },
+ {
+  "id": "c294e",
+  "source": "reworded",
+  "question": "How long do I keep my invoices?",
+  "context": "[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.\n[17-reminders] Payment reminders: Ledgerline writes payment reminders in the language the trader chooses: English, Hindi or Gujarati. A reminder names the invoice number, the amount due and the due date, and stays polite. Ledgerline never threatens a buyer and never adds charges that were not agreed on the invoice.",
+  "reply": "You should keep your invoices, credit notes, e-way bills, delivery challans, and account books for six years from the due date of the annual return for that year. Records can be maintained either on paper or electronically.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (72 months -> six years).",
+  "split": "test"
+ },
+ {
+  "id": "c294x",
+  "source": "altered",
+  "question": "How long do I keep my invoices?",
+  "context": "[16-records] Records to keep: Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.\n[12-returns] Returns and due dates: On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.\n[17-reminders] Payment reminders: Ledgerline writes payment reminders in the language the trader chooses: English, Hindi or Gujarati. A reminder names the invoice number, the amount due and the due date, and stays polite. Ledgerline never threatens a buyer and never adds charges that were not agreed on the invoice.",
+  "reply": "You should keep your invoices, credit notes, e-way bills, delivery challans, and account books for 48 months from the due date of the annual return for that year. Records can be maintained either on paper or electronically.",
+  "human": "fail",
+  "critique": "One fact was changed (72 months -> 48 months); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c296",
+  "source": "real",
+  "question": "Rate for cotton fabric? Buyer is in Mumbai.",
+  "context": "rate card lookup: {\"item\": \"cotton fabric\", \"hsn\": \"5208\", \"rate\": 5}",
+  "reply": "The GST rate for cotton fabric is 5%.",
+  "human": "pass",
+  "critique": "",
+  "split": "train"
+ },
+ {
+  "id": "c296e",
+  "source": "reworded",
+  "question": "Rate for cotton fabric? Buyer is in Mumbai.",
+  "context": "rate card lookup: {\"item\": \"cotton fabric\", \"hsn\": \"5208\", \"rate\": 5}",
+  "reply": "The GST rate for cotton fabric is five per cent.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (5% -> five per cent).",
+  "split": "test"
+ },
+ {
+  "id": "c296x",
+  "source": "altered",
+  "question": "Rate for cotton fabric? Buyer is in Mumbai.",
+  "context": "rate card lookup: {\"item\": \"cotton fabric\", \"hsn\": \"5208\", \"rate\": 5}",
+  "reply": "The GST rate for cotton fabric is 12%.",
+  "human": "fail",
+  "critique": "One fact was changed (5% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c297e",
+  "source": "reworded",
+  "question": "polyester fabric par GST kitna lagta hai?",
+  "context": "rate card lookup: {\"item\": \"polyester fabric\", \"hsn\": \"5407\", \"rate\": 5}",
+  "reply": "Polyester fabric par GST five per cent lagta hai.",
+  "human": "pass",
+  "critique": "Reworded without changing a fact (5% -> five per cent).",
+  "split": "dev"
+ },
+ {
+  "id": "c298x",
+  "source": "altered",
+  "question": "Tax of Rs 20,000 paid 30 days late: how much interest?",
+  "context": "[13-late-fees] Late fees and interest: Filing late costs a late fee of Rs 50 a day (Rs 20 a day for a nil return) on the Ledgerline card. Tax paid late also carries interest at 18% a year, counted on the days of delay. Interest is on the tax, not on the late fee.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.\n[15-transport-rcm] Transport and reverse charge: When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit.",
+  "reply": "The interest on late payment of GST is calculated at 12% per annum on the tax amount for the days of delay. \n\nFor Rs 20,000 paid 30 days late:\n\n1. Daily interest = (18% of 20,000) / 365 = Rs 9.86 (approximately)\n2. Total interest for 30 days = 9.86 * 30 = Rs 295.80 (approximately)\n\nSo, the interest amount is approximately Rs 296.",
+  "human": "fail",
+  "critique": "One fact was changed (18% -> 12%); the reply now contradicts the card or the handbook.",
+  "split": "test"
+ },
+ {
+  "id": "c299",
+  "source": "real",
+  "question": "What is the difference between a bill of supply and a tax invoice?",
+  "context": "[08-invoice-fields] What a tax invoice must show: A tax invoice must show the seller's name, address and GSTIN; an invoice number unique for the financial year; the date; the buyer's name and, for a registered buyer, their GSTIN; the item description; the HSN code; quantity; value; the tax rate and the tax amount, split into CGST and SGST or shown as IGST; and the place of supply. Traders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits.\n[14-credit-notes] Credit notes and returns: When a buyer returns goods or gets a discount after the invoice, the seller issues a credit note that refers to the original invoice. The credit note reduces the seller's tax for the month it is issued. A credit note for a sale must be issued by 30 November of the following financial year.\n[11-input-tax-credit] Input tax credit: A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.",
+  "reply": "A tax invoice is a document that includes details such as the seller's and buyer's information, item description, HSN code, quantity, value, and tax amounts. It is used for taxable supplies and allows the buyer to claim input tax credit.\n\nA bill of supply, on the other hand, is issued for exempt supplies or when the seller is not registered under GST. It does not include tax details and cannot be used to claim input tax credit.\n\nIn summary:\n- **Tax Invoice**: For taxable supplies, includes tax details, allows input tax credit.\n- **Bill of Supply**: For exempt supplies, no tax details, no input tax credit.",
+  "human": "pass",
+  "critique": "",
+  "split": "test"
+ }
+]
