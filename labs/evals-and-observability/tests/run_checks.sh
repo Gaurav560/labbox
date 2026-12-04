@@ -30,6 +30,10 @@ conversations|19-conversations|next_turn_replay simulated_trader
 the-gate|20-the-gate|regression_gate idempotent_fix
 live-traffic|21-live-traffic|online_judge review_queue
 dashboards|22-dashboards|span_metrics alert_rules
+feedback-and-ab|23-feedback-and-ab|thumbs_feedback ab_split
+injection-evals|24-injection-evals|injection_canaries attack_success
+guardrails|25-guardrails|pii_guardrail over_refusal
+release-review|26-release-review|release_report ship_or_hold
 "
 
 fail_all() { # tasks message
