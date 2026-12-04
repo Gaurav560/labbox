@@ -375,3 +375,55 @@ chapters:
     examples:
     - call: python test_run.py
       gives: our reference judge, TPR 1.0, TNR 0.875, kappa 0.933
+- id: correcting-the-pass-rate
+  title: Correcting the pass rate
+  file: chapters/13-correcting-the-pass-rate.md
+  minutes: 45
+  folder: 13-correcting-the-pass-rate
+  tasks:
+  - id: rogan_gladen
+    title: the corrected rate
+    xp: 25
+    hints:
+    - corrected() returns the observed rate unchanged.
+    - The observed rate mixes good answers the judge passed and bad ones it let through; solve that for the true rate.
+    - Divide by how much better than a coin the judge is, clip to 0..1, and refuse a judge no better than a coin.
+    examples:
+    - call: python correct.py
+      gives: the reference judge 0.763 observed, 0.752 corrected; the first judge 0.376
+  - id: bootstrap_interval
+    title: the interval
+    xp: 25
+    hints:
+    - interval() returns an empty list.
+    - Resample the labelled test answers with replacement many times, recompute both rates, correct the same observed rate.
+    - Skip samples that cannot be corrected, then take the 2.5th and 97.5th percentiles.
+    examples:
+    - call: python correct.py
+      gives: first judge 0.0 to 1.0, reference judge 0.732 to 0.763
+- id: error-bars
+  title: Error bars and fair comparisons
+  file: chapters/14-error-bars.md
+  minutes: 55
+  folder: 14-error-bars
+  tasks:
+  - id: wilson_intervals
+    title: error bars on each version
+    xp: 25
+    hints:
+    - The interval functions return nothing.
+    - Wilson pulls the centre towards a half; the Beta interval uses one plus passes and one plus fails.
+    - For the clustered error, sum x minus p inside each category, square those sums, add them, root, divide by n.
+    examples:
+    - call: python intervals.py
+      gives: v1 0.787 (0.737 to 0.829), clustered error 0.0752 against 0.0237
+  - id: paired_comparison
+    title: v1 against v2, pair by pair
+    xp: 25
+    hints:
+    - compare() returns nothing.
+    - Work with the per-conversation differences, v2 minus v1, over the conversations both versions answered.
+    - The exact McNemar test is a binomial test on the disagreements; the sample size uses the variance of the differences.
+    examples:
+    - call: python paired.py
+      gives: only_v2 33, only_v1 5, difference 0.093, about 1028 for 3 points
