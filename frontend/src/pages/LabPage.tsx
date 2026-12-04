@@ -211,11 +211,16 @@ function LabWorkspace() {
       : null,
   );
 
+  // The lab a chapter was last chosen for: the lab's details can load more than once (moving between labs, development
+  // mode's double mount), and a later load must not move a learner who is already in a chapter of that lab.
+  const chosenFor = useRef<string | null>(null);
   useEffect(() => {
     loadLab()
       .then((d) => {
         // A place Jarvis opened wins; then ?chapter= (from the dashboard's Continue card); otherwise the first unfinished chapter.
         const asked = peekPendingOpen(labId); // cleared once its chapter has loaded (below)
+        if (chosenFor.current === labId && !asked) return; // already in a chapter of this lab, and nothing new was asked
+        chosenFor.current = labId;
         if (asked?.mode) setMode(asked.mode);
         if (asked?.chapter && asked.step != null) arrivalStep.current = { chapter: asked.chapter, step: asked.step };
         const wanted = d.chapters.find((c) => c.id === (asked?.chapter ?? searchParams.get("chapter")));
