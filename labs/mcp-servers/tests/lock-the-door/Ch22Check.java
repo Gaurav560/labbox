@@ -13,7 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Chapter 22: who may knock, and who may come in. */
+/** Chapter 8: who may knock, and who may come in. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 class Ch22Check {
 
@@ -41,8 +41,8 @@ class Ch22Check {
         return HTTP.send(b.POST(HttpRequest.BodyPublishers.ofString(DISCOVER)).build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    static HttpResponse<String> admin(String auth) throws Exception {
-        var b = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + PORT + "/admin/change-stop")).GET();
+    static HttpResponse<String> get(String path, String auth) throws Exception {
+        var b = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + PORT + path)).GET();
         if (auth != null) b.header("Authorization", auth);
         return HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
     }
@@ -105,8 +105,16 @@ class Ch22Check {
                 R.fail("api_key", "a wrong key must get 401 and the right one 200.", "401 then 200", wrong.statusCode() + " then " + right.statusCode());
                 return;
             }
-            if (admin(null).statusCode() != 401 || admin("Bearer " + KEY).statusCode() != 200) {
-                R.fail("api_key", "the change-stop switch (/admin) must need the key too.", "401 without, 200 with", admin(null).statusCode() + ", " + admin("Bearer " + KEY).statusCode());
+            int other = get("/status", null).statusCode();
+            int approvals = get("/approvals/APR-0", null).statusCode();
+            if (other != 401) {
+                R.fail("api_key", "deny by default: every path needs the key, not only /mcp, so a page added later is locked from its first day.",
+                        "GET /status without a key: 401", "GET /status without a key: " + other);
+                return;
+            }
+            if (approvals == 401) {
+                R.fail("api_key", "the change manager's approval pages (/approvals/...) are opened by a person in a browser, with no key: "
+                        + "leave them out of the filter (shouldNotFilter).", "not 401", "401");
                 return;
             }
             String src = Files.readString(Path.of("src/main/java/com/opsdesk/ApiKeyFilter.java"));
@@ -115,7 +123,7 @@ class Ch22Check {
                         + "tells an attacker how much of a guess was right.");
                 return;
             }
-            R.pass("api_key", "No key or a wrong key gets 401 with WWW-Authenticate, on /mcp and /admin; the right key gets in. The key comes from "
+            R.pass("api_key", "No key or a wrong key gets 401 with WWW-Authenticate, on /mcp and on every other path except the approval pages; the right key gets in. The key comes from "
                     + "the environment and is compared in constant time.");
         });
     }

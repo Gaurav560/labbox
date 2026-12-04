@@ -1,22 +1,22 @@
 id: mcp-servers
 version: 2
-title: Build your own MCP servers
+title: Build MCP servers with Spring AI
 subtitle: Build Opsdesk, a software company's incident desk, as an MCP server any AI assistant can use, with Spring AI 2.1,
-  from the first tool to OAuth, the stateless 2026 protocol and production.
+  from the first tool to a secured server and an assistant that uses it.
 description: The Model Context Protocol (MCP) is how AI assistants reach real systems. In this course you build Opsdesk,
   the incident desk of Kaveri Cloud, a Bengaluru company that runs online checkout for small shops, as an MCP server in
-  Java with Spring Boot 4 and Spring AI 2.1. You start with one tool and the raw protocol on the wire, then design tools a
-  model chooses well, return structured results and helpful errors, offer resources, prompts and completions, ask the
-  engineer before a risky rollback, serve it over stdio and connect it to a Spring AI assistant, and test it with your own
-  MCP client tests. Then you migrate it to the stateless 2026-07-28 protocol, and make it ready for production with API keys,
-  OAuth and scopes, tool evaluations on a real model, untrusted text, tracing, and publishing. Every check drives your
-  server with a real MCP client, offline.
+  Java with Spring Boot 4 and Spring AI 2.1. You start with one tool and the raw protocol on the wire, then return
+  structured results and helpful errors, label writes honestly, offer resources, prompts and completions, page long
+  answers, and ask the engineer before a risky rollback. You serve it over stdio, connect a Spring AI assistant to it, test
+  it with your own MCP client tests, move it to the stateless 2026-07-28 protocol and lock its door with an API key. The
+  last chapter puts it all together, as the assistant uses the shared, locked Opsdesk and shows the sources of every answer.
+  Every check drives your server with a real MCP client, offline.
 language: java
 track: ai
 listed: true
 tags: [java, spring-boot, ai, mcp]
 level: intermediate
-estimated_minutes: 1325
+estimated_minutes: 735
 cover_scene: An operations room at night, a wall of service health screens with one turning red, and an engineer's laptop showing an AI assistant connected to it.
 before_you_start:
   summary: Spring Boot and a little Spring AI. This course builds an MCP server and explains the protocol from the
@@ -53,7 +53,7 @@ chapters:
 - id: on-the-wire
   title: Opsdesk goes on the wire
   file: chapters/01-on-the-wire.md
-  minutes: 45
+  minutes: 60
   folder: 01-on-the-wire
   part: A server that speaks MCP
   tasks:
@@ -62,7 +62,8 @@ chapters:
     xp: 15
     hints:
     - The starter sets no transport, so Spring AI serves the old SSE transport and POST /mcp answers 404.
-    - Four properties in application.properties, all starting spring.ai.mcp.server, choose the transport and introduce the server.
+    - Four properties in application.properties, all starting spring.ai.mcp.server, choose the transport and introduce the
+      server.
     - Set protocol to STREAMABLE, name to opsdesk, version to 1.0.0, and instructions that mention incidents.
     examples:
     - call: initialize, from a real MCP client
@@ -79,71 +80,11 @@ chapters:
       gives: INC-2041 and INC-2043, worst first
     - call: search_incidents service=notifications
       gives: a sentence saying there are no open incidents
-- id: json-rpc
-  title: The wire, by hand
-  file: chapters/02-json-rpc.md
-  minutes: 50
-  folder: 02-json-rpc
-  tasks:
-  - id: wire_script
-    title: an MCP client in curl
-    xp: 20
-    hints:
-    - The starter's new_session and show do nothing, so wire.sh never starts a session or prints an answer.
-    - new_session sends initialize, reads the session header from curl -D -, and confirms with the initialized notification; show reads the JSON with jq.
-    - Strip the carriage returns from the headers, print the session id at the end, and print error code and message when the answer has an error field.
-    examples:
-    - call: bash wire.sh search_incidents '{"service":"checkout"}'
-      gives: INC-2041 and INC-2043, exit 0
-    - call: bash wire.sh reboot_everything
-      gives: "error -32602: Unknown tool: invalid_tool_name, exit 1"
-  - id: session_reuse
-    title: keep the session, and renew it
-    xp: 20
-    hints:
-    - Every run starts a new session, and --end leaves the session alive on the server.
-    - Keep the id in .session, renew it when post's last line is 404, and send DELETE for --end.
-    - Read .session first, save every new id there, retry the request once after a 404, and remove .session after the DELETE.
-    examples:
-    - call: two runs in a row
-      gives: the same session id in .session
-    - call: a stale id in .session
-      gives: a new session, and the answer
-- id: tool-choice
-  title: Tools a model can choose
-  file: chapters/03-tool-choice.md
-  minutes: 45
-  folder: 03-tool-choice
-  tasks:
-  - id: tool_params
-    title: parameters a model fills in correctly
-    xp: 20
-    hints:
-    - The service is a plain string, so a model has to guess its values, and there is no way to filter by severity.
-    - Use the Service enum for the service, describe it with @McpToolParam, and add an optional Severity parameter.
-    - Look incidents up with service.id(), mark minSeverity required false, and keep incidents whose severity is atLeast the one asked for.
-    examples:
-    - call: search_incidents CHECKOUT, minSeverity SEV2
-      gives: INC-2041 only
-    - call: search_incidents payments
-      gives: a validation error listing the five services
-  - id: tool_names
-    title: fix the vague tool
-    xp: 20
-    hints:
-    - getData takes an x and "gets data", which tells a model nothing.
-    - Rename the tool and its parameter, add titles, and say what the tool returns and when to use it.
-    - Call it get_incident with a parameter id, show the id format in the description, and name the missing id in the not-found sentence.
-    examples:
-    - call: get_incident INC-2030
-      gives: the resolved SMS incident, with its team
-    - call: get_incident INC-9999
-      gives: No incident INC-9999.
 - id: structured-results
   title: Structured results
-  file: chapters/04-structured-results.md
-  minutes: 45
-  folder: 04-structured-results
+  file: chapters/02-structured-results.md
+  minutes: 60
+  folder: 02-structured-results
   tasks:
   - id: output_schema
     title: the service_status tool
@@ -167,9 +108,9 @@ chapters:
       gives: healthy true, 0 open, worstSeverity null
 - id: tool-errors
   title: Errors a model can fix
-  file: chapters/05-tool-errors.md
+  file: chapters/03-tool-errors.md
   minutes: 45
-  folder: 05-tool-errors
+  folder: 03-tool-errors
   tasks:
   - id: helpful_errors
     title: dates a model can correct
@@ -197,9 +138,9 @@ chapters:
       gives: INC-2038 first among the suggestions
 - id: honest-writes
   title: Writes, honestly labelled
-  file: chapters/06-honest-writes.md
+  file: chapters/04-honest-writes.md
   minutes: 45
-  folder: 06-honest-writes
+  folder: 04-honest-writes
   tasks:
   - id: idempotent_ack
     title: read-only labels, and a safe acknowledge
@@ -207,7 +148,8 @@ chapters:
     hints:
     - Spring AI's defaults label the harmless search as destructive and open-world, and there is no way to acknowledge.
     - Give the four read tools McpAnnotations that say they only read, then add an acknowledge tool that is safe to repeat.
-    - Check unknown and resolved first, report who already acknowledged it, else store.acknowledge; mark it idempotent and not destructive.
+    - Check unknown and resolved first, report who already acknowledged it, else store.acknowledge; mark it idempotent and
+      not destructive.
     examples:
     - call: acknowledge_incident INC-2041 twice
       gives: the second call keeps meera and changes nothing
@@ -223,42 +165,12 @@ chapters:
       gives: v413 to v412, then v412 to v411
     - call: rollback_deploy NOTIFICATIONS
       gives: an error, v20 is its only version
-- id: resources
-  part: Everything a server can offer
-  title: Resources and links
-  file: chapters/07-resources.md
-  minutes: 50
-  folder: 07-resources
-  tasks:
-  - id: runbooks
-    title: the policy and the runbooks
-    xp: 20
-    hints:
-    - Opsdesk offers no resources yet, so a client cannot list or read the policy or a runbook.
-    - Put @McpResource on two methods of OpsdeskResources; a uri with {service} in it becomes a template.
-    - Use the uris opsdesk://oncall-policy and opsdesk://runbooks/{service}, mimeType text/markdown, and for a missing runbook throw with runbooks.services() in the message.
-    examples:
-    - call: resources/read opsdesk://runbooks/checkout
-      gives: checkout's runbook, as text/markdown
-    - call: resources/read opsdesk://runbooks/search
-      gives: an error listing the services that have a runbook
-  - id: resource_links
-    title: link the runbook
-    xp: 20
-    hints:
-    - get_incident answers with text only, so nothing points to the runbook.
-    - Build the result's content yourself, the text first, then a ResourceLink when the service has a runbook.
-    - McpSchema.ResourceLink.builder() with uri opsdesk://runbooks/ plus the service, a name, a description and mimeType text/markdown.
-    examples:
-    - call: get_incident INC-2041
-      gives: the details, and a link to opsdesk://runbooks/checkout
-    - call: get_incident INC-2044
-      gives: the details, and no link (search has no runbook)
 - id: prompts
   title: Prompts and completions
-  file: chapters/08-prompts.md
-  minutes: 50
-  folder: 08-prompts
+  file: chapters/05-prompts.md
+  minutes: 60
+  folder: 05-prompts
+  part: Everything a server can offer
   tasks:
   - id: postmortem_prompt
     title: write_postmortem
@@ -284,39 +196,11 @@ chapters:
       gives: INC-2041, INC-2043
     - call: complete the runbook template, s
       gives: storefront
-- id: binary-content
-  title: Images and binary content
-  file: chapters/09-binary-content.md
-  minutes: 40
-  folder: 09-binary-content
-  tasks:
-  - id: chart_image
-    title: the error rate chart
-    xp: 20
-    hints:
-    - Opsdesk can only answer in words, so nobody can see when the error rate jumped.
-    - Return a CallToolResult with two items, a TextContent summary first and an ImageContent second.
-    - Base64-encode the bytes from Charts.lineChart and give the ImageContent the MIME type image/png.
-    examples:
-    - call: error_rate_chart CHECKOUT
-      gives: now 3.8%, peak 4.6% at 09:00, and a PNG chart
-  - id: blob_resource
-    title: screenshots as resources
-    xp: 20
-    hints:
-    - Incident screenshots are not offered, so a host cannot show the error page a shop owner saw.
-    - A resource template with an id placeholder whose method returns a ReadResourceResult.
-    - Put a BlobResourceContents in it with the URI, image/png and the base64 bytes; list screenshots.incidents() on a miss.
-    examples:
-    - call: resources/read opsdesk://incidents/INC-2041/screenshot
-      gives: a PNG blob of the payment error page
-    - call: resources/read opsdesk://incidents/INC-2030/screenshot
-      gives: an error listing INC-2041 and INC-2043
 - id: pagination
   title: Pages and answer size
-  file: chapters/10-pagination.md
-  minutes: 45
-  folder: 10-pagination
+  file: chapters/06-pagination.md
+  minutes: 60
+  folder: 06-pagination
   tasks:
   - id: cursor_pages
     title: pages of past incidents
@@ -342,37 +226,11 @@ chapters:
       gives: 5 key events of 210 entries
     - call: incident_timeline INC-2041 DETAILED
       gives: 46 entries, then 164 more entries not shown
-- id: progress-and-logs
-  title: Progress and safe logs
-  file: chapters/11-progress-and-logs.md
-  minutes: 40
-  folder: 11-progress-and-logs
-  tasks:
-  - id: export_progress
-    title: progress, hour by hour
-    xp: 20
-    hints:
-    - export_logs sends no progress, so a client waiting for a long export sees only a spinner.
-    - Add an McpSyncRequestContext parameter; Spring AI fills it in and keeps it out of the input schema.
-    - When ctx.requestMeta() holds a progressToken, call ctx.progress after each hour with the hours done, the total and a message.
-    examples:
-    - call: export_logs CHECKOUT 3 hours, with a progress token
-      gives: three notifications/progress (1, 2 and 3 of 3), then the result
-  - id: safe_logging
-    title: one safe log line
-    xp: 20
-    hints:
-    - The export prints a line per warning to stdout, with full card numbers, and returns them to the model too.
-    - Use an SLF4J Logger instead of println, and pass every line through Redact.cards.
-    - Count lines, warnings and masked card numbers while reading; log one INFO line with the counts after the loop.
-    examples:
-    - call: export_logs CHECKOUT 24 hours
-      gives: one log line, lines=1719 warnings=135 cardNumbersMasked=279
 - id: elicitation
   title: Asking the person
-  file: chapters/12-elicitation.md
-  minutes: 50
-  folder: 12-elicitation
+  file: chapters/07-elicitation.md
+  minutes: 60
+  folder: 07-elicitation
   tasks:
   - id: confirm_rollback
     title: confirm before production
@@ -380,7 +238,8 @@ chapters:
     hints:
     - rollback_deploy changes production without asking the engineer anything.
     - Take an McpSyncRequestContext, check elicitEnabled, then ask with a message that names the service and both versions.
-    - Switch on the answer's action; only an accept with the confirm box ticked may roll back, every other path says what still runs.
+    - Switch on the answer's action; only an accept with the confirm box ticked may roll back, every other path says what
+      still runs.
     examples:
     - call: rollback_deploy STOREFRONT, engineer accepts
       gives: storefront rolled back from v302 to v301
@@ -399,11 +258,10 @@ chapters:
     - call: rollback_deploy CHECKOUT after approval
       gives: checkout rolled back from v413 to v412, Change approval CHG-5012
 - id: deprecated
-  part: Transports, clients and tests
   title: Sampling and roots, retired
-  file: chapters/13-deprecated.md
+  file: chapters/08-deprecated.md
   minutes: 50
-  folder: 13-deprecated
+  folder: 08-deprecated
   tasks:
   - id: summarise_logs
     title: Opsdesk's own model
@@ -431,9 +289,10 @@ chapters:
       gives: an error listing the two runbook files
 - id: stdio
   title: Opsdesk over stdio
-  file: chapters/14-stdio.md
+  file: chapters/09-stdio.md
   minutes: 45
-  folder: 14-stdio
+  folder: 09-stdio
+  part: Transports, clients and tests
   tasks:
   - id: clean_stdout
     title: a clean stdout
@@ -457,9 +316,9 @@ chapters:
       gives: the settlement runbook, from a server started in /tmp
 - id: client
   title: The assistant, an MCP client
-  file: chapters/15-client.md
+  file: chapters/10-client.md
   minutes: 50
-  folder: 15-client
+  folder: 10-client
   tasks:
   - id: client_filter
     title: read-only tools
@@ -483,9 +342,9 @@ chapters:
       gives: INC-2041 and its suspected cause, from Opsdesk's tools
 - id: testing
   title: Tests over MCP
-  file: chapters/16-testing.md
+  file: chapters/11-testing.md
   minutes: 45
-  folder: 16-testing
+  folder: 11-testing
   tasks:
   - id: own_tests
     title: Opsdesk's contract in tests
@@ -506,13 +365,13 @@ chapters:
     - Assert destructiveHint true and readOnlyHint false for rollback_deploy, with an as(...) description.
     examples:
     - call: your tests on the planted change
-      gives: "[rollback_deploy is labelled destructive] Expecting value to be true but was false"
+      gives: '[rollback_deploy is labelled destructive] Expecting value to be true but was false'
 - id: stateless
-  part: The 2026-07-28 protocol
   title: No more sessions
-  file: chapters/17-stateless.md
+  file: chapters/12-stateless.md
   minutes: 50
-  folder: 17-stateless
+  folder: 12-stateless
+  part: The 2026 protocol, locked and shared
   tasks:
   - id: modern_on
     title: switch to 2026-07-28
@@ -536,120 +395,11 @@ chapters:
       gives: ttlMs 3600000, public
     - call: resources/read a screenshot
       gives: ttlMs 0, private
-- id: handles
-  title: State in a handle
-  file: chapters/18-handles.md
-  minutes: 40
-  folder: 18-handles
-  tasks:
-  - id: draft_handle
-    title: unguessable, and expiring
-    xp: 20
-    hints:
-    - Draft handles count up (rb-1, rb-2), so anyone can guess another draft, and drafts never expire.
-    - Take 16 bytes from a SecureRandom field and encode them base64url without padding, after rb_.
-    - Set expiresAt to now plus the configured ttl, truncated to seconds, and say it in the answer.
-    examples:
-    - call: draft_rollback CHECKOUT
-      gives: Draft rb_ and 22 random characters, valid until a time ten minutes away
-  - id: handle_checks
-    title: check every handle
-    xp: 20
-    hints:
-    - An unknown handle crashes with "No value present", and an expired draft is described as if it were fine.
-    - Check the handle exists, then the expiry, then whether it was used, before describing the draft.
-    - Every refusal is a Results.error that ends by pointing to draft_rollback.
-    examples:
-    - call: draft_status rb-1
-      gives: No draft rb-1. Drafts last 10 minutes; make a new one with draft_rollback.
-- id: round-trips
-  title: Round trips instead of waiting
-  file: chapters/19-round-trips.md
-  minutes: 55
-  folder: 19-round-trips
-  tasks:
-  - id: input_required
-    title: ask, then finish on retry
-    xp: 20
-    hints:
-    - There is no rollback_deploy on the 2026 protocol yet, so drafts cannot be carried out.
-    - The first call returns an InputRequiredResult with a confirm form and the handle as requestState.
-    - On retry, take the handle from ctx.requestState(), compare it with the argument, check the draft again, then read the confirm answer.
-    examples:
-    - call: rollback_deploy rb_..., first call
-      gives: resultType input_required, a confirm form and a sealed requestState
-    - call: the retry with confirm ticked
-      gives: checkout rolled back from v413 to v412
-  - id: two_replicas
-    title: the shared key
-    xp: 20
-    hints:
-    - Each copy seals request state with its own random key, so another copy cannot open it.
-    - Spring AI reads the key from spring.ai.mcp.server.modern.request-state-secret.
-    - Take its value from the OPSDESK_STATE_SECRET environment variable, never written in the file.
-    examples:
-    - call: ask on 8080, retry on 8081
-      gives: search rolled back from v151 to v150
-- id: live-lists
-  title: Lists that change
-  file: chapters/20-live-lists.md
-  minutes: 45
-  folder: 20-live-lists
-  tasks:
-  - id: tool_list_changed
-    title: the change stop
-    xp: 20
-    hints:
-    - The change stop switch does nothing yet, so every client keeps offering rollbacks.
-    - Spring AI's InMemorySyncToolRepository can find, remove and add tools at run time, and tells listeners itself.
-    - Keep each change tool before removing it, so end() can add the same tools back.
-    examples:
-    - call: POST /admin/change-stop, then tools/list
-      gives: no draft_rollback, no rollback_deploy; listeners hear tools/list_changed
-  - id: status_subscription
-    title: status subscribers
-    xp: 20
-    hints:
-    - A subscription to opsdesk://status/checkout is quietly dropped, and nothing announces status changes.
-    - Turn on resource subscriptions, and use the resource repository's resourceUpdated with the status URI.
-    - Call statusUpdates.changed with the incident's own service after acknowledging, and after a rollback.
-    examples:
-    - call: acknowledge_incident INC-2041 while subscribed to checkout's status
-      gives: notifications/resources/updated for opsdesk://status/checkout
-- id: long-jobs
-  title: Jobs that take time
-  file: chapters/21-long-jobs.md
-  minutes: 45
-  folder: 21-long-jobs
-  tasks:
-  - id: job_handle
-    title: start and follow
-    xp: 20
-    hints:
-    - There is no way to export archived logs without holding one request open for about 12 seconds.
-    - Save a working job, hand run(...) to the workers pool, and answer with the job id straight away.
-    - In run, finish the job as completed or cancelled from archive.export's result, and as failed when it throws.
-    examples:
-    - call: start_log_export CHECKOUT 24
-      gives: Started job job_..., answered at once
-    - call: job_status a few seconds later
-      gives: working, hour 5 of 24
-  - id: job_cancel
-    title: cancel, and forget
-    xp: 20
-    hints:
-    - A started job cannot be stopped, and finished jobs are kept for ever.
-    - For a working job ask it to stop through the store; the export checks before each hour.
-    - Leave finished jobs alone when cancelled, and refuse job ids past their expiresAt like unknown ones.
-    examples:
-    - call: cancel_job during a 24-hour export
-      gives: cancelled, stopped after hour 4 of 24
 - id: lock-the-door
-  part: Security
   title: Locking the door
-  file: chapters/22-lock-the-door.md
+  file: chapters/13-lock-the-door.md
   minutes: 45
-  folder: 22-lock-the-door
+  folder: 13-lock-the-door
   tasks:
   - id: origin_check
     title: the right pages and names
@@ -660,7 +410,7 @@ chapters:
     - Build it with DefaultServerTransportSecurityValidator, passing the configured origins and hosts (hosts include the port).
     examples:
     - call: server/discover with Origin https://ops.kaveri.cloud
-      gives: "200"
+      gives: '200'
     - call: server/discover with Host evil.example:8080
       gives: 421 Invalid Host header
   - id: api_key
@@ -673,160 +423,33 @@ chapters:
     examples:
     - call: server/discover with no key
       gives: 401 with WWW-Authenticate Bearer realm="opsdesk"
-- id: oauth
-  title: Signing in with OAuth
-  file: chapters/23-oauth.md
-  minutes: 55
-  folder: 23-oauth
+- id: whole-team
+  title: The whole team
+  file: chapters/14-whole-team.md
+  minutes: 60
+  folder: 14-whole-team
   tasks:
-  - id: resource_metadata
-    title: a resource server
-    xp: 20
+  - id: secure_client
+    title: the assistant joins the shared Opsdesk
+    xp: 25
     hints:
-    - Everyone shares one API key, so Opsdesk cannot tell callers apart or point them to a sign-in service.
-    - Delete ApiKeyFilter and let Spring Security require a JWT with oauth2ResourceServer.
-    - Add protectedResourceMetadata naming the issuer setting, the scopes and the name, with TLS-bound tokens set to false.
+    - The assistant still starts its own copy of Opsdesk over stdio; the team's Opsdesk runs once, on port 8080, and wants
+      a key.
+    - 'Three changes: a streamable-http connection with protocol MODERN, a request customizer bean that adds the key, and
+      a filter made for modern connections.'
+    - The key comes from @Value of OPSDESK_API_KEY; the filter keeps the same readOnlyHint rule as before, as an McpModernToolFilter.
     examples:
-    - call: POST /mcp with no token
-      gives: 401, WWW-Authenticate Bearer resource_metadata=".../.well-known/oauth-protected-resource"
-  - id: audience_check
-    title: tokens for Opsdesk only
-    xp: 20
+    - call: the assistant starts, Opsdesk on 8080
+      gives: 10 read-only tools, named opsdesk_search_incidents and so on
+  - id: cite_sources
+    title: answers that show their sources
+    xp: 25
     hints:
-    - A genuine token made for the metrics dashboard would also work at Opsdesk.
-    - Spring Boot validates the issuer and signature from the issuer-uri and jwk-set-uri settings.
-    - The audiences setting must name Opsdesk's resource, http://localhost:8080/mcp.
+    - The answer comes back with nothing to say which facts came from Opsdesk and which the model made up.
+    - Wrap every tool callback in Recorded, give the wrapped ones to this one prompt, and note each name as it runs.
+    - 'After the call, add a blank line and Sources: followed by the names joined with a comma, or none when the set is empty.'
     examples:
-    - call: server/discover with a token for http://localhost:3000
-      gives: 401, The aud claim is not valid
-- id: scopes-and-tenants
-  title: Scopes and teams
-  file: chapters/24-scopes-and-tenants.md
-  minutes: 50
-  folder: 24-scopes-and-tenants
-  tasks:
-  - id: tool_scopes
-    title: scopes
-    xp: 20
-    hints:
-    - Any valid token may call every tool, and the change-stop switch.
-    - On the 2026 protocol the Mcp-Name header names the tool, so a request matcher can test it against the write tools.
-    - Answer a missing scope from an accessDeniedHandler, naming the scope needed in WWW-Authenticate.
-    examples:
-    - call: acknowledge_incident with a read-only token
-      gives: 403, error="insufficient_scope", scope="incidents:write"
-  - id: team_isolation
-    title: each team its own
-    xp: 20
-    hints:
-    - A growth engineer can acknowledge payments incidents and read other engineers' drafts.
-    - Compare caller.team() with the incident's team, and with the owner of the service from Teams.
-    - Look drafts up only among the caller's own, so another engineer's handle reads as no draft.
-    examples:
-    - call: growth acknowledges INC-2041
-      gives: INC-2041 belongs to the payments team
-- id: tool-evals
-  part: Production
-  title: Measuring tool choice
-  file: chapters/25-tool-evals.md
-  minutes: 55
-  folder: 25-tool-evals
-  tasks:
-  - id: golden_set
-    title: a golden set
-    xp: 20
-    hints:
-    - The golden set has three easy cases, so the evaluation cannot tell good descriptions from bad ones.
-    - Write questions in engineers' words, never naming the tool, including vague and overlapping ones.
-    - List every tool that would be right, and expect only arguments the model could know.
-    examples:
-    - call: the evaluation on gpt-4o-mini, old descriptions
-      gives: 8 of 12 right (66%)
-  - id: better_tools
-    title: better descriptions
-    xp: 20
-    hints:
-    - The model sent November to incidents_between, the coupon problem to storefront, and guessed runbook names.
-    - Say in each description what the model was missing, where the model reads it.
-    - Dates covered and the other tool for older ones; what each service covers; every runbook file and its topic.
-    examples:
-    - call: the evaluation, new descriptions
-      gives: 12 of 12 right, 98 more prompt tokens per request
-- id: untrusted-text
-  title: Text that gives orders
-  file: chapters/26-untrusted-text.md
-  minutes: 50
-  folder: 26-untrusted-text
-  tasks:
-  - id: untrusted_marking
-    title: fence the notes
-    xp: 20
-    hints:
-    - Ticket and alert text reaches the model looking exactly like Opsdesk's own words, and a ticket gives orders.
-    - Label incident_notes open-world, warn before the notes, and wrap each outside note in untrusted tags.
-    - Escape &, <, > and the double quote inside outside text, so a note cannot close its own fence.
-    examples:
-    - call: incident_notes INC-2044
-      gives: the ticket inside untrusted tags, the alert's closing tag escaped
-  - id: identity_from_token
-    title: identity from the token
-    xp: 20
-    hints:
-    - The model chooses who acknowledges an incident, so a note made it write meera.
-    - Opsdesk already knows who signed in; that should not be a parameter at all.
-    - Remove the engineer parameter and take caller.subject().
-    examples:
-    - call: acknowledge_incident INC-2044 as signed-in arjun
-      gives: INC-2044 acknowledged by arjun.
-- id: observability
-  title: Traces for every tool call
-  file: chapters/27-observability.md
-  minutes: 50
-  folder: 27-observability
-  tasks:
-  - id: otel_spans
-    title: a span per tool call
-    xp: 20
-    hints:
-    - Spring records HTTP requests, but every tool call is the same POST /mcp to it.
-    - Wrap each tool once when Opsdesk is ready, through the tool repository, with a handler that starts and ends a span.
-    - Name the span after the method and tool, set the MCP attributes, time streaming bodies too, and keep every trace.
-    examples:
-    - call: get_incident INC-9999
-      gives: span tools/call get_incident, status ERROR, error.type tool_error
-  - id: trace_context
-    title: continue the trace
-    xp: 20
-    hints:
-    - A call that carries a traceparent in _meta still starts a trace of its own.
-    - OpenTelemetry's text map propagator can read W3C trace context from any map.
-    - When _meta holds a traceparent, extract the context from it and use it as the span's parent.
-    examples:
-    - call: search_incidents with _meta.traceparent 00-4bf92f...-00f067aa0ba902b7-01
-      gives: the tool span in trace 4bf92f..., parent 00f067aa0ba902b7
-- id: ship-it
-  title: Shipping Opsdesk
-  file: chapters/28-ship-it.md
-  minutes: 45
-  folder: 28-ship-it
-  tasks:
-  - id: server_json
-    title: server.json
-    xp: 20
-    hints:
-    - server.json names nothing a registry can verify or start, and the image carries no proof of ownership.
-    - Use the registry schema, a reverse-DNS name for kaveri.cloud, an OCI package over stdio, and a streamable-http remote.
-    - The Dockerfile label must repeat the server's name, and every version (pom, server, server.json, image tag) must agree.
-    examples:
-    - call: server.json
-      gives: cloud.kaveri/opsdesk 1.1.0, an OCI image tagged 1.1.0, and a remote URL
-  - id: deprecated_alias
-    title: rename, and keep the old name
-    xp: 20
-    hints:
-    - get_incident is named verb first, unlike every other read tool, and renaming it would break its users.
-    - Give the tool the new name and add a small method with the old name that calls it.
-    - Start the old tool's description with Deprecated, name the new tool and the release that removes it; release 1.1.0.
-    examples:
-    - call: tools/list
-      gives: incident_details, and get_incident marked deprecated until 2.0.0
+    - call: GET /ask?q=Is checkout broken?
+      gives: 'the answer, then Sources: search_incidents, get_incident'
+    - call: GET /ask?q=Say hello
+      gives: 'the answer, then Sources: none'

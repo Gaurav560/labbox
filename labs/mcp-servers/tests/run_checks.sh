@@ -1,46 +1,32 @@
 #!/usr/bin/env bash
-# Hidden checks for Build your own MCP servers. Each chapter's checks are JUnit tests (with a real MCP client, and a fake OpenAI server where a model is needed) copied into a temporary
+# Hidden checks for Build MCP servers with Spring AI. Each chapter's checks are JUnit tests (with a real MCP client, and a fake OpenAI server where a model is needed) copied into a temporary
 # copy of that chapter's project and run offline with Maven. They print one @@RESULT line per task and
 # never fail the build, so every task gets a result. A project that does not compile, or an app that does
 # not start, fails only that chapter's tasks. LABBOX_CHAPTER (set by LabBox) limits the run to one chapter.
 set -u
 W=/check/workspace
-# From chapter 19, Opsdesk reads its request-state key from the environment (a lab-only value, as in the lab machine).
+# Opsdesk reads its request-state key from the environment (a lab-only value, as in the lab machine).
 export OPSDESK_STATE_SECRET=check-only-request-state-key-5d2e8a90b1c34f77
-# From chapter 22, its API key too.
+# From chapter 13, its API key too.
 export OPSDESK_API_KEY=check-only-opsdesk-api-key-7a19c3e5f0b24d88
 T=/check/tests
 
 # chapter id | project folder | tasks
 CHAPTERS="
 on-the-wire|01-on-the-wire|server_on first_tool
-json-rpc|02-json-rpc|wire_script session_reuse
-tool-choice|03-tool-choice|tool_params tool_names
-structured-results|04-structured-results|output_schema optional_fields
-tool-errors|05-tool-errors|helpful_errors close_matches
-honest-writes|06-honest-writes|idempotent_ack destructive_rollback
-resources|07-resources|runbooks resource_links
-prompts|08-prompts|postmortem_prompt completions
-binary-content|09-binary-content|chart_image blob_resource
-pagination|10-pagination|cursor_pages token_budget
-progress-and-logs|11-progress-and-logs|export_progress safe_logging
-elicitation|12-elicitation|confirm_rollback url_approval
-deprecated|13-deprecated|summarise_logs no_roots
-stdio|14-stdio|clean_stdout host_config
-client|15-client|client_filter assistant_answer
-testing|16-testing|own_tests bug_caught
-stateless|17-stateless|modern_on discovery_cache
-handles|18-handles|draft_handle handle_checks
-round-trips|19-round-trips|input_required two_replicas
-live-lists|20-live-lists|tool_list_changed status_subscription
-long-jobs|21-long-jobs|job_handle job_cancel
-lock-the-door|22-lock-the-door|origin_check api_key
-oauth|23-oauth|resource_metadata audience_check
-scopes-and-tenants|24-scopes-and-tenants|tool_scopes team_isolation
-tool-evals|25-tool-evals|golden_set better_tools
-untrusted-text|26-untrusted-text|untrusted_marking identity_from_token
-observability|27-observability|otel_spans trace_context
-ship-it|28-ship-it|server_json deprecated_alias
+structured-results|02-structured-results|output_schema optional_fields
+tool-errors|03-tool-errors|helpful_errors close_matches
+honest-writes|04-honest-writes|idempotent_ack destructive_rollback
+prompts|05-prompts|postmortem_prompt completions
+pagination|06-pagination|cursor_pages token_budget
+elicitation|07-elicitation|confirm_rollback url_approval
+deprecated|08-deprecated|summarise_logs no_roots
+stdio|09-stdio|clean_stdout host_config
+client|10-client|client_filter assistant_answer
+testing|11-testing|own_tests bug_caught
+stateless|12-stateless|modern_on discovery_cache
+lock-the-door|13-lock-the-door|origin_check api_key
+whole-team|14-whole-team|secure_client cite_sources
 "
 
 fail_all() { # tasks message
@@ -108,7 +94,7 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   work=/tmp/check/$chapter
   rm -rf "$work"; mkdir -p "$work"
   (cd "$W/$dir" && tar --exclude=./target --exclude=./opsdesk/target --exclude='./[0-9][0-9]-*' -cf - .) | (cd "$work" && tar -xf -)
-  # A chapter may need its project built first (chapter 14 starts the jar its mcp.json names).
+  # A chapter may need its project built first (prepare.sh: a jar the check starts).
   if [ -f "$T/$chapter/prepare.sh" ]; then (cd "$work" && bash "$T/$chapter/prepare.sh"); fi
   if [ -f "$T/$chapter/own.env" ]; then own_tests "$chapter" "$work" "$tasks"; continue; fi
   # The checks go into the package of the learner's @SpringBootApplication class, so Spring finds it.
@@ -117,9 +103,7 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   pkg=$(sed -n 's/^package \([a-zA-Z0-9_.]*\);.*/\1/p' "$main" | head -1)
   dest="$work/src/test/java/$(echo "$pkg" | tr . /)/check"
   mkdir -p "$dest"
-  extra=""
-  grep -q "oauth2-resource-server" "$work/pom.xml" && extra="$T/common-security"/*.java  # chapters 23 on: a fake sign-in service
-  for f in "$T/common"/*.java $extra "$T/$chapter"/*.java; do
+  for f in "$T/common"/*.java "$T/$chapter"/*.java; do
     sed "s/^package com\.opsdesk\.check;/package $pkg.check;/" "$f" > "$dest/$(basename "$f")"
   done
   log=/tmp/check/$chapter.log

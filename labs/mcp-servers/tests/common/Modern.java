@@ -42,6 +42,16 @@ public final class Modern {
         }
     }
 
+    /** From the chapter where Opsdesk checks an API key (ApiKeyFilter), every request carries it, unless a check sets its own. */
+    static final boolean KEYED = java.nio.file.Files.exists(java.nio.file.Path.of("src/main/java/com/opsdesk/ApiKeyFilter.java"));
+    static final String KEY = System.getenv().getOrDefault("OPSDESK_API_KEY", "");
+
+    static void key(HttpRequest.Builder b, Map<String, String> headers) {
+        if (KEYED && headers.keySet().stream().noneMatch(h -> h.equalsIgnoreCase("Authorization"))) {
+            b.header("Authorization", "Bearer " + KEY);
+        }
+    }
+
     final String url;
     public Map<String, Object> capabilities = Map.of();
     public final Map<String, String> extraHeaders = new LinkedHashMap<>();
@@ -65,6 +75,7 @@ public final class Modern {
                 .header("MCP-Protocol-Version", VERSION).header("Mcp-Method", method);
         if (name != null) b.header("Mcp-Name", name);
         extraHeaders.forEach(b::header);
+        key(b, extraHeaders);
         return send(b.POST(HttpRequest.BodyPublishers.ofString(body)).build());
     }
 
@@ -82,6 +93,7 @@ public final class Modern {
         var b = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20))
                 .header("Content-Type", "application/json").header("Accept", "application/json, text/event-stream");
         headers.forEach(b::header);
+        key(b, headers);
         return send(b.POST(HttpRequest.BodyPublishers.ofString(body)).build());
     }
 
@@ -143,11 +155,12 @@ public final class Modern {
                 "io.modelcontextprotocol/clientCapabilities", capabilities);
         String body = JSON.writeValueAsString(Map.of("jsonrpc", "2.0", "id", 7, "method", "subscriptions/listen",
                 "params", Map.of("notifications", notifications, "_meta", meta)));
-        var req = HttpRequest.newBuilder(URI.create(url))
+        var b = HttpRequest.newBuilder(URI.create(url))
                 .header("Content-Type", "application/json").header("Accept", "application/json, text/event-stream")
-                .header("MCP-Protocol-Version", VERSION).header("Mcp-Method", "subscriptions/listen")
-                .POST(HttpRequest.BodyPublishers.ofString(body)).build();
-        return new Listener(HTTP.sendAsync(req, HttpResponse.BodyHandlers.ofLines()));
+                .header("MCP-Protocol-Version", VERSION).header("Mcp-Method", "subscriptions/listen");
+        extraHeaders.forEach(b::header);
+        key(b, extraHeaders);
+        return new Listener(HTTP.sendAsync(b.POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofLines()));
     }
 
     /** The text items of a tool result, joined. */
