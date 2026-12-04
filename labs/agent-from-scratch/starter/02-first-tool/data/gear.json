@@ -1,0 +1,127 @@
+[
+ {
+  "id": "STR-01",
+  "kind": "stretcher",
+  "note": "Bauman rescue stretcher, 9 kg"
+ },
+ {
+  "id": "STR-02",
+  "kind": "stretcher",
+  "note": "Bauman rescue stretcher, 9 kg"
+ },
+ {
+  "id": "STR-03",
+  "kind": "stretcher",
+  "note": "Bauman rescue stretcher, 9 kg"
+ },
+ {
+  "id": "ROPE-01",
+  "kind": "rope",
+  "note": "60 m dynamic rope, 10.2 mm"
+ },
+ {
+  "id": "ROPE-02",
+  "kind": "rope",
+  "note": "60 m dynamic rope, 10.2 mm"
+ },
+ {
+  "id": "ROPE-03",
+  "kind": "rope",
+  "note": "60 m dynamic rope, 10.2 mm"
+ },
+ {
+  "id": "ROPE-04",
+  "kind": "rope",
+  "note": "60 m dynamic rope, 10.2 mm"
+ },
+ {
+  "id": "ROPE-05",
+  "kind": "rope",
+  "note": "60 m dynamic rope, 10.2 mm"
+ },
+ {
+  "id": "ROPE-06",
+  "kind": "rope",
+  "note": "60 m dynamic rope, 10.2 mm"
+ },
+ {
+  "id": "ROPE-07",
+  "kind": "rope",
+  "note": "60 m dynamic rope, 10.2 mm"
+ },
+ {
+  "id": "ROPE-08",
+  "kind": "rope",
+  "note": "60 m dynamic rope, 10.2 mm"
+ },
+ {
+  "id": "ROPE-09",
+  "kind": "rope",
+  "note": "60 m dynamic rope, 10.2 mm"
+ },
+ {
+  "id": "ROPE-10",
+  "kind": "rope",
+  "note": "60 m dynamic rope, 10.2 mm"
+ },
+ {
+  "id": "TRX-01",
+  "kind": "transceiver",
+  "note": "avalanche transceiver, 3 antennas"
+ },
+ {
+  "id": "TRX-02",
+  "kind": "transceiver",
+  "note": "avalanche transceiver, 3 antennas"
+ },
+ {
+  "id": "TRX-03",
+  "kind": "transceiver",
+  "note": "avalanche transceiver, 3 antennas"
+ },
+ {
+  "id": "TRX-04",
+  "kind": "transceiver",
+  "note": "avalanche transceiver, 3 antennas"
+ },
+ {
+  "id": "TRX-05",
+  "kind": "transceiver",
+  "note": "avalanche transceiver, 3 antennas"
+ },
+ {
+  "id": "TRX-06",
+  "kind": "transceiver",
+  "note": "avalanche transceiver, 3 antennas"
+ },
+ {
+  "id": "OXY-01",
+  "kind": "oxygen",
+  "note": "4 litre oxygen cylinder with mask"
+ },
+ {
+  "id": "OXY-02",
+  "kind": "oxygen",
+  "note": "4 litre oxygen cylinder with mask"
+ },
+ {
+  "id": "OXY-03",
+  "kind": "oxygen",
+  "note": "4 litre oxygen cylinder with mask"
+ },
+ {
+  "id": "OXY-04",
+  "kind": "oxygen",
+  "note": "4 litre oxygen cylinder with mask"
+ },
+ {
+  "id": "SAT-01",
+  "kind": "satphone",
+  "note": "satellite phone, charged"
+ },
+ {
+  "id": "SAT-02",
+  "kind": "satphone",
+  "note": "satellite phone, charged"
+ }
+]

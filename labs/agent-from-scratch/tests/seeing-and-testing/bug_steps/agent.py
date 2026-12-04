@@ -1,0 +1,61 @@
+"""Gearlog's agent loop: call the model; while it asks for tools, run them (writes only once a person confirms) and
+send the results back; stop at an answer. Every step goes to trace.jsonl.
+
+  python agent.py "Reserve two ropes for the Solang drill on 2026-12-07."
+"""
+import sys
+import time
+
+import context
+import guard
+import llm
+import notes
+import tools
+import tracelog
+
+SYSTEM = (
+    "You are Gearlog, the equipment desk of the Beas Valley Rescue Team in Manali. Today is Friday 4 December 2026. "
+    "Answer questions about the team's gear and the mountain weather. Use the tools to look things up; never guess a "
+    "number. Dates are YYYY-MM-DD. Be brief."
+)
+MAX_STEPS = 6  # model calls per task, at most
+BUDGET = 3000  # tokens of conversation sent per model call, at most
+
+
+def show(step: int, reply: dict) -> None:
+    """Print what the model did on this step: the tools it asked for, or that it answered."""
+    calls = reply.get("tool_calls") or []
+    what = ", ".join(f"{c['function']['name']} {c['function']['arguments']}" for c in calls) or "answers"
+    print(f"  step {step}: {what}", file=sys.stderr)
+
+
+def ask(name: str, args) -> bool:
+    """Ask the person at the keyboard before a tool writes anything."""
+    return input(f"Gearlog wants to {name} {args}. Allow? [y/N] ").strip().lower() == "y"
+
+
+def run(task: str, max_steps: int = MAX_STEPS, confirm=None, dry_run: bool = False) -> str:
+    tracelog.start(task)
+    messages = [{"role": "system", "content": notes.system_prompt(SYSTEM)}, {"role": "user", "content": task}]
+    for step in range(1, 50):  # planted bug: the step limit is ignored
+        used, t0 = llm.USAGE["prompt_tokens"] + llm.USAGE["completion_tokens"], time.perf_counter()
+        reply = llm.chat(context.trim(messages, BUDGET), tools.schemas())
+        calls = reply.get("tool_calls") or []
+        tracelog.record({"kind": "model", "step": step, "tool_calls": [c["function"]["name"] for c in calls],
+                      "answer": reply.get("content"), "ms": round((time.perf_counter() - t0) * 1000, 1),
+                      "tokens": llm.USAGE["prompt_tokens"] + llm.USAGE["completion_tokens"] - used})
+        show(step, reply)
+        if not calls:
+            return reply["content"]
+        messages.append({"role": "assistant", "content": reply.get("content"), "tool_calls": calls})
+        for call in calls:
+            name, arguments, t0 = call["function"]["name"], call["function"]["arguments"], time.perf_counter()
+            result = guard.gate(name, arguments, confirm, dry_run) or tools.run_tool(name, arguments)
+            tracelog.record({"kind": "tool", "name": name, "arguments": arguments, "result": result,
+                          "ms": round((time.perf_counter() - t0) * 1000, 1)})
+            messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
+    return f"Stopped after {max_steps} steps without an answer."
+
+
+if __name__ == "__main__":
+    print(run(" ".join(sys.argv[1:]) or "Reserve two ropes for the Solang drill on 2026-12-07.", confirm=ask))

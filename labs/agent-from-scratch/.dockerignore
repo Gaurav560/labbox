@@ -1,0 +1,7 @@
+# The image needs only the Dockerfile; these are listed by name too, as every lab does.
+solution/
+tests/
+starter/
+chapters/
+*
+!Dockerfile

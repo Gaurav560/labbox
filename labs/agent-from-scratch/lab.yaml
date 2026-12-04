@@ -1,0 +1,254 @@
+id: agent-from-scratch
+version: 1
+title: Build your own AI agent from scratch
+subtitle: Write Gearlog, the equipment desk of a Himalayan mountain-rescue team, as an AI agent in plain Python, with no
+  framework, until you know what every agent framework does for you.
+description: Every agent framework, from LangGraph to the OpenAI Agents SDK, is the same small idea underneath. Call a
+  model, run the tools it asks for, send the results back, repeat. In this micro course you write that idea yourself,
+  in plain Python with one HTTP client, as Gearlog, the equipment desk of a fictional rescue team in Manali. You make the
+  raw API call, describe tools as JSON schemas, write the loop and its step limit, build schemas from Python functions,
+  turn every failure into a result the model can fix, keep the conversation inside a token budget, give the agent notes
+  that survive restarts, make it ask before it writes, trace every step, and test it with a scripted model. It ends with
+  Gearlog as a command the team can use, graded on five real requests.
+language: python
+track: ai
+listed: false
+tags: [python, ai, agents, tool-calling]
+level: intermediate
+estimated_minutes: 340
+cover_scene: A mountain-rescue store room in Manali, stretchers and coiled ropes on racks, snow peaks in the window.
+before_you_start:
+  summary: Python. Everything about models, tools and agents is taught from the beginning; you need no AI background,
+    and the course calls the model for you through LabBox's AI gateway, with no key of your own.
+  needs:
+  - know: Python functions, dictionaries, lists, files, JSON and running pytest
+    why: Gearlog is about 300 lines of plain Python, and chapter 7 asks you to write tests.
+    lab: python-basics
+    where: chapters 1 to 19
+cover: cover.svg
+cover_credit: { by: "Logos: python", source: "devicon (MIT)" }
+image: labbox/agent-from-scratch:v1
+resources: s
+workspace:
+  mount_path: /workspace
+  shell: /bin/bash
+  network: lab
+llm:
+  enabled: true
+check:
+  command: ["bash", "/check/tests/run_checks.sh"]
+  timeout_seconds: 240
+  network: none
+chapters:
+- id: one-call
+  title: One call, by hand
+  file: chapters/01-one-call.md
+  minutes: 35
+  folder: 01-one-call
+  part: Talking to a model
+  tasks:
+  - id: first_call
+    title: a model call with no SDK
+    xp: 15
+    hints:
+    - chat() returns an empty answer without calling anything.
+    - httpx.post takes the URL, json= for the body and headers= for the key; the URL ends in /chat/completions.
+    - The reply's JSON has a list called choices; the message is inside its first entry.
+    examples:
+    - call: python llm.py
+      gives: "{'role': 'assistant', 'content': '... carries a casualty in a stretcher ...'}"
+  - id: history
+    title: a conversation is a list
+    xp: 15
+    hints:
+    - converse() returns an empty list.
+    - Make the list once, before the loop, and add to it on every question.
+    - Append the model's answer too, as an assistant message, or the next call will not see it.
+    examples:
+    - call: python converse.py
+      gives: And on flat ground? two to four rescuers are usually sufficient
+- id: first-tool
+  title: A tool the model can ask for
+  file: chapters/02-first-tool.md
+  minutes: 40
+  folder: 02-first-tool
+  tasks:
+  - id: tool_schema
+    title: describe check_stock
+    xp: 15
+    hints:
+    - CHECK_STOCK has a name but an empty description and no properties.
+    - The parameters are a JSON schema of type object, with properties, required and additionalProperties.
+    - An enum lists the only values a property may take; store.KINDS has the five kinds.
+    examples:
+    - call: python once.py
+      gives: Yes, there are two stretchers free tomorrow, with IDs STR-02 and STR-03.
+  - id: one_round
+    title: run the tool, send the result back
+    xp: 20
+    hints:
+    - answer_once() asks the model once and returns whatever it says, even a request for a tool.
+    - The model's own message (with its tool_calls) goes into the conversation before the results.
+    - Each result is a message with role tool and the id of the call it answers.
+    examples:
+    - call: python once.py
+      gives: Yes, there are two stretchers free tomorrow, with IDs STR-02 and STR-03.
+- id: the-loop
+  title: The loop
+  file: chapters/03-the-loop.md
+  minutes: 40
+  folder: 03-the-loop
+  part: The agent
+  tasks:
+  - id: agent_loop
+    title: call, run, repeat
+    xp: 20
+    hints:
+    - run() returns an empty string.
+    - It is answer_once from chapter 2 inside a loop that ends when a reply has no tool calls.
+    - One reply can ask for several tools; run every one, a tool message each.
+    examples:
+    - call: python agent.py
+      gives: "step 1: weather ..., check_stock ...; step 2: answers"
+  - id: step_limit
+    title: stop a model that never stops
+    xp: 15
+    hints:
+    - Use a for loop over a range of max_steps instead of a loop with no end.
+    - After the loop, return the message that says how many steps were used.
+    - Use the max_steps argument, not the MAX_STEPS constant.
+    examples:
+    - call: agent.run("Count the ropes again and again.", max_steps=2)
+      gives: Stopped after 2 steps without an answer.
+- id: many-tools
+  title: Many tools, and mistakes
+  file: chapters/04-many-tools.md
+  minutes: 45
+  folder: 04-many-tools
+  tasks:
+  - id: registry
+    title: schemas from functions
+    xp: 20
+    hints:
+    - tool() stores a schema with no description and no properties.
+    - inspect.signature gives the parameters, typing.get_type_hints their types, and JSON_TYPES the JSON names.
+    - A parameter is required when its default is inspect.Parameter.empty.
+    examples:
+    - call: python tools.py
+      gives: 'reserve_gear: count is an integer, and all four parameters are required'
+  - id: error_results
+    title: errors the model can read
+    xp: 20
+    hints:
+    - run_tool() raises on an unknown tool, bad JSON or a store error, and the whole run stops.
+    - Check the name and the arguments before calling; catch ValueError and TypeError around the call.
+    - Every path returns JSON text; problems are a dictionary with one key, error.
+    examples:
+    - call: python agent.py "Reserve 5 stretchers for tomorrow's Hampta Pass sweep."
+      gives: Only 2 stretchers are available ... Would you like to reserve those?
+- id: context-and-memory
+  title: Context and memory
+  file: chapters/05-context-and-memory.md
+  minutes: 45
+  folder: 05-context-and-memory
+  part: An agent you can trust
+  tasks:
+  - id: trim_context
+    title: a conversation inside a budget
+    xp: 20
+    hints:
+    - trim() returns every message, however long the conversation grows.
+    - Walk the units from the end, adding their tokens, and stop at the first that does not fit.
+    - The system message counts towards the budget and is always kept; so is the newest unit.
+    examples:
+    - call: python context.py
+      gives: 21 messages, 1316 tokens -> 6 messages, 341 tokens
+  - id: notes_memory
+    title: notes that outlive the program
+    xp: 20
+    hints:
+    - remember() saves nothing and system_prompt() ignores the notes.
+    - Load the list, add the note if it is new, and write the list back with json.dump.
+    - Build the prompt from the base, a heading line and one dash line per note.
+    examples:
+    - call: python agent.py "Which ropes can we issue for the Solang drill on 2026-12-07?"
+      gives: every rope but ROPE-07, "Note that ROPE-07 has a frayed sheath"
+- id: asking-before-acting
+  title: Asking before acting
+  file: chapters/06-asking-before-acting.md
+  minutes: 40
+  folder: 06-asking-before-acting
+  tasks:
+  - id: confirm_writes
+    title: no yes, no write
+    xp: 20
+    hints:
+    - gate() always returns None, so every write runs without asking.
+    - Call confirm with the tool's name and its parsed arguments; a missing confirm counts as a no.
+    - On a no, return the error as JSON text; on a yes, return None.
+    examples:
+    - call: echo n | python agent.py "Reserve two ropes for the Solang drill on 2026-12-07."
+      gives: The reservation ... was not done as the quartermaster said no.
+  - id: dry_run
+    title: a dry run
+    xp: 15
+    hints:
+    - In a dry run the reservation is still written.
+    - Check dry_run before asking anyone, and return what would have been called instead of calling it.
+    - The note in the result tells the model how to describe a dry run.
+    examples:
+    - call: agent.run("Book every free stretcher for tomorrow.", dry_run=True)
+      gives: (no state folder, nothing written)
+- id: seeing-and-testing
+  title: Seeing and testing
+  file: chapters/07-seeing-and-testing.md
+  minutes: 50
+  folder: 07-seeing-and-testing
+  tasks:
+  - id: step_trace
+    title: a trace of every step
+    xp: 20
+    hints:
+    - record() writes nothing and summary() returns nothing.
+    - Open the file in append mode and write one json.dumps line per event, with the time first.
+    - Count events by their kind; tool results are JSON text, so parse them to look for an error.
+    examples:
+    - call: python tracelog.py
+      gives: "{'steps': 3, 'tool_calls': 2, 'errors': 0, 'tokens': 1398, 'ms': 4464}"
+  - id: scripted_tests
+    title: tests with a scripted model
+    xp: 25
+    hints:
+    - ScriptedModel returns an empty answer, and two of the three tests are not written yet.
+    - Pop the first reply left from the list, after saving a copy of the messages.
+    - A test fails when its assert is false; assert on the books and on the model's requests, not only the answer.
+    examples:
+    - call: python -m pytest -q test_agent.py
+      gives: 3 passed
+- id: gearlog
+  title: Gearlog, finished
+  file: chapters/08-gearlog.md
+  minutes: 45
+  folder: 08-gearlog
+  part: Finished
+  tasks:
+  - id: gearlog_cli
+    title: the team's command
+    xp: 20
+    hints:
+    - main() only prints the question back.
+    - With --yes the confirm function says yes to everything; otherwise use agent.ask.
+    - The footer comes from tracelog.summary(), with ms divided by 1000.
+    examples:
+    - call: python gearlog.py --yes "Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06."
+      gives: (2 steps, 1 tool calls, 885 tokens, 2.8 s)
+  - id: final_run
+    title: graded by what it left behind
+    xp: 25
+    hints:
+    - grade() passes everything.
+    - Check the words first, then count new reservations per kind and date, then the callouts.
+    - An empty reserved list means nothing at all may have been reserved.
+    examples:
+    - call: python evaluate.py
+      gives: 5 of 5 passed

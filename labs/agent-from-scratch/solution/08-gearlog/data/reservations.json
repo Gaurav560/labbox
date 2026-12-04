@@ -1,0 +1,42 @@
+[
+ {
+  "gear_id": "STR-01",
+  "date": "2026-12-05",
+  "mission": "Beas Kund stretcher drill"
+ },
+ {
+  "gear_id": "TRX-01",
+  "date": "2026-12-05",
+  "mission": "Rohtang avalanche patrol"
+ },
+ {
+  "gear_id": "TRX-02",
+  "date": "2026-12-05",
+  "mission": "Rohtang avalanche patrol"
+ },
+ {
+  "gear_id": "TRX-03",
+  "date": "2026-12-05",
+  "mission": "Rohtang avalanche patrol"
+ },
+ {
+  "gear_id": "TRX-04",
+  "date": "2026-12-05",
+  "mission": "Rohtang avalanche patrol"
+ },
+ {
+  "gear_id": "ROPE-01",
+  "date": "2026-12-06",
+  "mission": "Solang crevasse training"
+ },
+ {
+  "gear_id": "ROPE-02",
+  "date": "2026-12-06",
+  "mission": "Solang crevasse training"
+ },
+ {
+  "gear_id": "SAT-01",
+  "date": "2026-12-06",
+  "mission": "Hampta Pass sweep"
+ }
+]
