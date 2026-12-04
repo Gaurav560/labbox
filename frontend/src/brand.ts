@@ -28,6 +28,7 @@ export const LAB_TONES: Record<string, string> = {
   "mcp-servers": "#5b8fd6",
   "mcp-production": "#f89820",
   "evals-and-observability": "#7c8ce6",
+  "agent-from-scratch": "#d9a441",
   "forward-deployed-engineer": "#2bb5a0",
   "git-without-fear": "#F05033",
   "go-basics": "#00ADD8",
