@@ -1,13 +1,13 @@
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, WebSocket
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 from sqlmodel import Session
 
-from .. import containers, ide, preview
+from .. import containers, ide, ide_origin, preview
 from ..slots import lab_open
-from ..auth import get_current_user
+from ..auth import get_current_user, is_https
 from ..config import get_settings
 from ..db import get_session
 from ..labs import PreviewPort, get_lab
@@ -18,12 +18,17 @@ router = APIRouter(tags=["preview"])
 
 class PreviewInfo(BaseModel):
     ports: list[PreviewPort]
+    origin: str = ""  # the IDE address the preview lives on ("" : the app's own address)
+    login: str = ""  # with an IDE address: open <login>&next=<preview path> first, once (it signs that address in)
 
 
 @router.post("/api/labs/{lab_id}/preview/ticket", response_model=PreviewInfo, dependencies=[Depends(lab_open)])
 def preview_ticket(lab_id: str, response: Response, user: User = Depends(get_current_user)) -> PreviewInfo:
-    """Sets the HttpOnly preview cookie for this browser. The lab page calls it when it opens."""
+    """Sets the HttpOnly preview cookie for this browser. The lab page calls it when it opens. With an IDE address,
+    the main site cannot set that address's cookie: it hands back a one-minute sign-in link instead."""
     lab = get_lab(lab_id)
+    if ide_origin.host():
+        return PreviewInfo(ports=lab.preview, origin=ide_origin.origin(), login=ide_origin.login_url(user))
     response.set_cookie(
         preview.COOKIE,
         preview.ticket(user),
@@ -53,6 +58,7 @@ class IdeInfo(BaseModel):
     available: bool  # false: VS Code is not installed or switched off, use the classic editor
     ready: bool = False
     url: str = ""
+    login: str = ""  # with an IDE address: open <login>&next=<the path of url> first (it signs that address in)
 
 
 @router.post("/api/labs/{lab_id}/ide", response_model=IdeInfo, dependencies=[Depends(lab_open)])
@@ -66,8 +72,43 @@ async def open_ide(lab_id: str, response: Response, user: User = Depends(get_cur
     ws = await asyncio.to_thread(containers.ensure_workspace, session, user, lab)
     await asyncio.to_thread(ide.start, lab, ws)
     ready = await asyncio.to_thread(ide.wait_ready, lab, ws)
+    path = f"{ide.base_path(lab.id)}/?tkn={ide.token(user.id, lab.id)}&workspace={ide.workspace_file(lab.id)}"
+    if ide_origin.host():
+        return IdeInfo(available=True, ready=ready, url=ide_origin.origin() + path, login=ide_origin.login_url(user))
     response.set_cookie(preview.COOKIE, preview.ticket(user), max_age=preview.TICKET_MINUTES * 60, httponly=True, samesite="strict", path="/ide")
-    return IdeInfo(available=True, ready=ready, url=f"{ide.base_path(lab.id)}/?tkn={ide.token(user.id, lab.id)}&workspace={ide.workspace_file(lab.id)}")
+    return IdeInfo(available=True, ready=ready, url=path)
+
+
+_USED = ("<!doctype html><meta charset='utf-8'><title>Open it from the lab page</title>"
+         "<body style='font:15px/1.6 system-ui,sans-serif;margin:24px;color:#555e70'>"
+         "<p>This link has expired. Open VS Code or the preview again from the lab page.</p></body>")
+
+
+@router.get("/ide-login", include_in_schema=False)
+def ide_login(request: Request, ticket: str = "", next: str = "", session: Session = Depends(get_session)):
+    """The IDE address signs itself in (see app/ide_origin.py): a one-minute ticket becomes the preview pass on this
+    address, then on to VS Code or the preview. A used ticket is fine when the pass is already here (a frame reloaded)."""
+    target = ide_origin.safe_next(next)
+    if not ide_origin.host() or target is None:
+        raise HTTPException(404, "Not found")
+    user_id = ide_origin.redeem_ticket(ticket) if ticket else None
+    user = session.get(User, user_id) if user_id is not None else None
+    headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+    if user is None:
+        if preview._user(request.cookies.get(preview.COOKIE)) is not None:
+            return RedirectResponse(target, status_code=303, headers=headers)
+        return HTMLResponse(_USED, status_code=403, headers=headers)
+    r = RedirectResponse(target, status_code=303, headers=headers)
+    r.set_cookie(preview.COOKIE, preview.ticket(user), max_age=preview.TICKET_MINUTES * 60, httponly=True,
+                 secure=is_https(request), samesite="strict", path="/")
+    return r
+
+
+@router.get("/api/ide/bridge.js", include_in_schema=False)
+def ide_bridge():
+    """The small script VS Code's start page loads (ide.inject_defaults): it tells the lab page, by message, what VS Code
+    shows, where a line is and that the learner is typing, since the page may not look inside the frame itself."""
+    return FileResponse(ide.BRIDGE_JS, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/ide-fonts/{name}", include_in_schema=False)

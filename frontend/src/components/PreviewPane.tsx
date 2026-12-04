@@ -17,16 +17,23 @@ export default function PreviewPane({ labId, ports, visible }: Props) {
   const [draft, setDraft] = useState(path);
   const [reloads, setReloads] = useState(0);
   const asked = useRef(false);
+  // With an IDE address (owner, 5 December) the preview lives there: the first load goes through its sign-in link.
+  const [where, setWhere] = useState({ origin: "", login: "" });
 
   // Ask for the preview cookie the first time the tab is shown.
   useEffect(() => {
     if (!visible || asked.current) return;
     asked.current = true;
-    api.previewTicket(labId).then(() => setReady(true)).catch((e) => setError(e instanceof Error ? e.message : String(e)));
+    api.previewTicket(labId).then((info) => {
+      setWhere({ origin: info.origin ?? "", login: info.login ?? "" });
+      setReady(true);
+    }).catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [visible, labId]);
 
   const clean = (p: string) => "/" + p.replace(/^\/+/, "");
-  const src = `/preview/${encodeURIComponent(labId)}/${port}${clean(path)}`;
+  const local = `/preview/${encodeURIComponent(labId)}/${port}${clean(path)}`;
+  // The sign-in link works once; after the first load the address is signed in, so later loads go straight there.
+  const src = where.login && reloads === 0 ? `${where.login}&next=${encodeURIComponent(local)}` : `${where.origin}${local}`;
 
   function go(e: FormEvent) {
     e.preventDefault();

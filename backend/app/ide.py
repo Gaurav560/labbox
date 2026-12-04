@@ -251,7 +251,21 @@ def inject_defaults(page: str, editor_pct: int = 100, terminal_pct: int = 100) -
         return m.group(1) + html.escape(json.dumps(config), quote=True) + m.group(3)
 
     page = _CONFIG.sub(add, page, count=1)
-    return page.replace("</head>", FONT_FACES + "</head>", 1)
+    return page.replace("</head>", FONT_FACES + bridge_tag() + "</head>", 1)
+
+
+# The bridge to the lab page (owner, 5 December): VS Code may run on its own address (IDE_ORIGIN), where the page cannot
+# look inside the frame, so this script, loaded by VS Code's start page, sends the page what Jarvis needs: what is on
+# screen, where each line is, and that the learner is typing. Only to the main site's pages (data-parents), or to the
+# frame's own address when they share it. VS Code allows scripts from its own address only, hence a file, not inline.
+BRIDGE_JS = Path(__file__).parent / "static" / "ide_bridge.js"
+
+
+def bridge_tag() -> str:
+    from .ide_origin import app_origins
+
+    parents = html.escape(json.dumps(app_origins()), quote=True)
+    return f'<script src="/api/ide/bridge.js" data-parents="{parents}" defer></script>'
 
 
 # JetBrains Mono inside VS Code (the files come from scripts/openvscode.sh, served at /ide-fonts/).
