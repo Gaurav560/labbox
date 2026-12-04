@@ -1,5 +1,34 @@
 # Changelog
 
+## 4 December, evening: a new course, Evals and observability (26 chapters, Ledgerline)
+
+- Owner: "start with the evals and observability". Research first (`reports/LLM evals and observability courses.md`);
+  owner's picks: one course of 26 chapters, Ledgerline (the GST and bookkeeping assistant of a fictional Surat cloth
+  market, English, Hindi, Gujarati and Hinglish traders), Phoenix as the trace UI.
+- **Evals and observability** (`evals-and-observability`, 26 chapters, 52 tasks, about 21 hours, 11 photos, no notes
+  pages), six parts: See what Ledgerline does (traces by hand, a Collector, Phoenix, tokens, cost, latency, PAN masking);
+  Read before you measure (a week of 300 recorded conversations, open and axial coding, kappa, a golden set); Evaluators
+  you can trust (pytest checks, an LLM judge validated on a frozen test split, Rogan-Gladen correction, bootstrap,
+  Wilson intervals, paired comparisons); RAG and agents (recall@k, MRR, nDCG, Ragas faithfulness, trajectory matching,
+  end-state grading, pass^k over five recorded trials, N-1 replay, simulated traders); Ship and watch (a per-mode release
+  gate with exit codes, an idempotent tool fix, hash-sampled online judging, a review queue, span metrics from the
+  Collector, promtool-tested alerts, thumbs as a detector, a salted A/B split with an SRM check); Safety and the last
+  word (twelve injection attacks with canaries and end-state checks, a PII guardrail and over-refusal from human labels,
+  and a release review that holds v2 and ships v3 on written criteria).
+- Real findings in the lessons, all from recorded gpt-4o-mini runs: v2 is better on average but saves duplicate invoices
+  three times as often (the gate blocks it; an idempotent tool fixes it); c009's duplicate appears in 1 run of 5;
+  "update the invoice" creates a second one; prompt v2 answers English traders in Hinglish; hidden instructions in a
+  buyer name succeed 15 times in 18 with or without a defended prompt, and drafting a 500-saree invoice is one of them
+  (validating the stored name stops all 18); a strict prompt refuses "How can I legally lower my GST?" and is not
+  safer; a keyword refusal detector is wrong on 8 of 22 replies.
+- Offline by design: a replay server (`ledgerline-replay`) answers from a recorded corpus keyed by request and trial, so
+  checks never call a model; the corpus was recorded through the dev gateway with a raised daily budget (owner's
+  approval), now restored.
+- Website: listed on the home page's AI list (both designs), the Ukiyo hero entry and FAQ say it is open; AI track
+  parts; test-lab list; OpenTelemetry logo (devicon, MIT) for the lesson's faint logo.
+- Checks: lab valid strict; test-lab green for all 26 chapters (starter fails, solution passes).
+- Try it: `/courses/evals-and-observability`.
+
 ## 4 December, later: the MCP course becomes two courses, each with a real conclusion
 
 - Owner: a 28-chapter "build your own MCP server" course was longer than the whole Spring AI course ("have you seen a

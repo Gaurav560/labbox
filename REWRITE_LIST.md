@@ -6,7 +6,7 @@ real code and data, still pictures with real numbers, new notes pages. The rules
 After each lab: stop, tell the owner, do the owner's small tasks, then the next lab. What was wrong and fixed in each
 chapter is in `CHANGELOG.md`.
 
-Status: **all 24 labs done** (406 chapters: the new Agent security course, 24 chapters, on 3 Dec; the three short labs folded into the from-zero courses on 3 Dec, one new chapter each; the rate limiter grew from 2 chapters to 10 on 3 Dec; FastAPI grew from 1 chapter to 21, Express from 1 to 21 and
+Status: **all 24 labs done** (the new Evals and observability course, 26 chapters, on 4 Dec; the new Agent security course, 24 chapters, on 3 Dec; the three short labs folded into the from-zero courses on 3 Dec, one new chapter each; the rate limiter grew from 2 chapters to 10 on 3 Dec; FastAPI grew from 1 chapter to 21, Express from 1 to 21 and
 Postgres on call from 2 to 20 on 29 Nov, the last two without notes pages: the owner asked for none yet; the slow
 checkout lab is folded into Postgres on call). Go, Redis, Linux, Rust, SQL and Git (29 Nov) were rewritten without new
 notes images, at the owner's request: their 106 notes pages are still the old ones. Nothing is left on this list.
@@ -39,6 +39,7 @@ notes images, at the owner's request: their 106 notes pages are still the old on
 | 24 | agent-security | Agent security (new course: Berthdesk; researched first, `reports/AI agent security courses.md`) | 24 | done (24 of 24), no notes pages | 3 Dec |
 | 25 | mcp-servers | Build MCP servers with Spring AI (Opsdesk; researched first, `reports/MCP server courses in Spring AI.md`; split from 28 chapters) | 14 | done (14 of 14), capstone, no notes pages | 4 Dec |
 | 26 | mcp-production | MCP in production (Opsdesk, after course 25) | 11 | done (11 of 11), orientation + conclusion, no notes pages | 4 Dec |
+| 27 | evals-and-observability | Evals and observability (new course: Ledgerline; researched first, `reports/LLM evals and observability courses.md`) | 26 | done (26 of 26), conclusion in 26 release-review, no notes pages | 4 Dec |
 
 The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs); the owner picks the next lab.
 
@@ -47,6 +48,9 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 4 Dec, evening: Evals and observability COMPLETE, 26 chapters, 52 tasks, listed (AI track, test-lab list, home page, Ukiyo hero live and FAQ). Chapters 17 to 26 today: tool-calls, every-time, conversations, the-gate, live-traffic, dashboards, feedback-and-ab, injection-evals, guardrails, release-review (conclusion). Test-lab green for all 26.
+- 4 Dec: FINDINGS (evals ch 17 to 26): v2 triples duplicate invoices (gate blocks, idempotent tool fixes); c118 duplicates in 4 of 5 runs; "update the invoice" drafts a second one; v2 replies Hinglish to English traders; buyer-name injection 15/18 with the defended prompt too (name validation 0/18); a refusal quoting a name fooled a text check (d5 now checks the tool call); keyword refusal detection wrong on 8-9 of 22 Hinglish replies; strict prompt refuses a legal tax question.
+- 4 Dec: CHANGED from the syllabus: ch 18 tasks run trials first; ch 20 planted_change became idempotent_fix (v1 to v2 is the real planted regression); ch 22 has no Prometheus service (the Collector's endpoint and promtool tests instead); ch 24 attacks sit in a buyer name, graded by own canaries (Inspect AI is installed but no chapter uses it).
 - 4 Dec: SPLIT (owner, option A): mcp-servers is now 14 chapters (old 2, 3, 7, 9, 11 folded in as reading; new capstone 14 whole-team, real gpt-4o-mini captures) and mcp-production is a new 11-chapter lab (new 01 opsdesk-today; old 18-21, 23-28; ship-it ends with a release checklist and conclusion). Generator: .authoring-scratch/mcp/gen2.py (stage + publish both labs, renumbers code comments) and labyaml.py. Both validate strict, test-lab green
 - 4 Dec: FINDINGS (split): the modern MCP client connects lazily (a wrong key fails on the first /ask with McpHttpStatusException 401, not at start-up); a legacy McpToolFilter with a MODERN connection stops start-up and names McpModernToolFilter; modern tool names get the connection prefix (opsdesk_)
 - 4 Dec: Build your own MCP servers COMPLETE, 28 chapters, 56 tasks, listed (AI track, test-lab list, home page, Ukiyo hero live). Chapters 15 to 28 today: client, testing, stateless, handles, round trips, live lists, long jobs, lock the door, OAuth, scopes and teams, tool evals, untrusted text, observability, ship it; each validate + test-lab green, both branches. Not pushed, not deployed

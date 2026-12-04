@@ -7,6 +7,17 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **Evals and observability: COMPLETE (4 December evening), not pushed, not deployed.** 26 chapters, 52 tasks, listed
+  (AI track parts evals-see to evals-safety, test-lab list, home page on both designs, Ukiyo hero live and FAQ). The
+  conclusion is chapter 26, release-review (HOLD v2_fixed, SHIP v3 on written criteria, with a recap of the course).
+  Generator: `.authoring-scratch/evals/` (gen.py, base.py, chNN.py; core/ is Ledgerline; fixtures/ the labelled sets);
+  the scripts that recorded the corpus through the gateway are in `.authoring-scratch/evals/recording/`. Everything a
+  check needs is replayed by `ledgerline-replay` from `warm/opt/corpus/*.jsonl` (key = request body + X-Replay-Trial).
+  To record new answers: a container on the lab image with OPENAI_BASE_URL at the gateway and a test account's token,
+  `python -m ledgerline.replay --record corpus/week_v2.jsonl`, then run the solution against it and copy the corpus
+  back. The dev backend's raised budget is restored. Changes from the syllabus below: see REWRITE_LIST log (4 Dec).
+  Inspect AI is in the image but no chapter uses it (could be dropped to save space). Next: the owner reads it; on a
+  yes, push and deploy (`push-deploy-myself`).
 - **The MCP course is now two courses (4 December, owner chose option A), not pushed, not deployed.**
   `mcp-servers` "Build MCP servers with Spring AI" (14 chapters, capstone 14 whole-team) and `mcp-production` "MCP in
   production" (11 chapters, orientation 01 opsdesk-today, conclusion in 11 ship-it; same image `labbox/mcp-servers:v1`,
