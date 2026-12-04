@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 4 Dec, late night: RESPONSIVE CHECK, both designs, 9 widths, both themes: no overflow. FIXED: tablet Action mode editor ~90 px (panels capped by window), footer wraps; Pricing no longer promises the 3-lab limit.
 - 4 Dec, late night: WHOLE-SITE TEST green (491 backend with Docker, browser on both designs). FIXED: Jarvis cross-lab chapter open fell back to chapter 1 (lab page race); JavaScript ch 12 repeated ch 8's picture.
 - 4 Dec, night: Build your own AI agent from scratch COMPLETE, 8 chapters, 16 tasks, listed (AI track, test-lab list, home page, Ukiyo hero live and FAQ). FINDINGS: a refusal worded "did not confirm" made the model retry the write (now "Do not try again"); a bare dry-run result read as an outage (now a note); gateway 429 at 20 calls a minute during captures.
 - 4 Dec, evening: Evals and observability COMPLETE, 26 chapters, 52 tasks, listed (AI track, test-lab list, home page, Ukiyo hero live and FAQ). Chapters 17 to 26 today: tool-calls, every-time, conversations, the-gate, live-traffic, dashboards, feedback-and-ab, injection-evals, guardrails, release-review (conclusion). Test-lab green for all 26.
