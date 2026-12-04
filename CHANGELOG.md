@@ -1,5 +1,24 @@
 # Changelog
 
+## 4 December, night: a new micro course, Build your own AI agent from scratch (8 chapters, Gearlog)
+
+- Owner: "a micro lab, building an agent from scratch in python"; plan approved ("ok").
+- **Build your own AI agent from scratch** (`agent-from-scratch`, 8 chapters, 16 tasks, about 6 hours, 6 photos, no notes
+  pages): Gearlog, the equipment desk of a fictional mountain-rescue team in Manali, as an agent in plain Python with one
+  HTTP client (httpx). Talking to a model (a raw chat completions POST; a conversation kept in a list), the agent (a tool
+  schema and one round trip; the loop and its step limit; schemas from functions with @tool; error results), an agent
+  you can trust (a token budget that never splits a tool call from its results; notes in memory/ that return in the
+  system prompt; a confirmation gate and a dry run; a JSONL trace and tests with a scripted model that must catch two
+  planted bugs), finished (the gearlog command with --yes, --dry-run and a cost footer; five real requests graded by
+  the records they leave). The conclusion maps every chapter to what agent frameworks call it.
+- Real findings in the lessons (gpt-4o-mini through the gateway, author account `afs-author`): without history,
+  "And on flat ground?" became a question about hydration; after "not done: did not confirm" the model asked for the
+  same reservation again (the error now says "Do not try again"); a dry run was reported as "try again later" until the
+  result carried a note; each step costs more tokens than the last; the gateway's 20 calls a minute (evaluate.py pauses).
+- Checks: a scripted fake OpenAI server (no network); lab valid strict; test-lab green for all 8 chapters.
+- Website: home page AI list (both designs), Ukiyo hero live and FAQ; AI track parts; test-lab list.
+- Try it: `/courses/agent-from-scratch`.
+
 ## 4 December, evening: a new course, Evals and observability (26 chapters, Ledgerline)
 
 - Owner: "start with the evals and observability". Research first (`reports/LLM evals and observability courses.md`);
