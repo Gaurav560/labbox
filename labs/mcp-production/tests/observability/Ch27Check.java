@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Chapter 27: a span per tool call, joined to the caller's trace. Spans are collected in memory for the check. */
+/** Chapter 10: a span per tool call, joined to the caller's trace. Spans are collected in memory for the check. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 class Ch27Check {
 

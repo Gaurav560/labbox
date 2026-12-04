@@ -15,7 +15,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import com.opsdesk.ToolEval;
 
-/** Chapter 25: the golden set is sound, and the descriptions say what the model needed to know. No model is called. */
+/** Chapter 8: the golden set is sound, and the descriptions say what the model needed to know. No model is called. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class Ch25Check {
 

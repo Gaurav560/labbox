@@ -1,8 +1,8 @@
 :::step{type=story title="Signed in is not the same as allowed"}
-Since chapter 23, Opsdesk knows **who** calls. It still lets every caller do everything. The read-only on-call assistant
-from chapter 15 has a token; with it, it could acknowledge incidents and draft rollbacks, if it simply asked. A growth
+Since chapter 6, Opsdesk knows **who** calls. It still lets every caller do everything. Kaveri Cloud's read-only on-call
+assistant has a token; with it, it could acknowledge incidents and draft rollbacks, if it simply asked. A growth
 engineer could acknowledge a payments incident at 3 a.m. and the payments team would believe someone was on it. And the
-change-stop switch from chapter 20 opens for any signed-in caller.
+change-stop switch from chapter 4 opens for any signed-in caller.
 
 Two questions remain, and they are different:
 
@@ -30,8 +30,8 @@ Opsdesk gets the same two layers: scopes decide which kinds of request get in at
 which incidents and drafts a request may touch.
 :::
 
-:::step{type=concept title="Scopes per tool, and step-up" file="24-scopes-and-tenants/src/main/java/com/opsdesk/SecurityConfig.java" line="1-42"}
-Opsdesk's scopes, already listed in its metadata since chapter 23:
+:::step{type=concept title="Scopes per tool, and step-up" file="07-scopes-and-tenants/src/main/java/com/opsdesk/SecurityConfig.java" line="1-42"}
+Opsdesk's scopes, already listed in its metadata since chapter 6:
 
 | Scope | Allows | Given to |
 |---|---|---|
@@ -40,7 +40,7 @@ Opsdesk's scopes, already listed in its metadata since chapter 23:
 | `opsdesk:admin` | the change-stop switch (`/admin/**`) | the platform lead |
 
 Where to check? On the 2026-07-28 protocol, every `tools/call` carries its tool's name in the `Mcp-Name` header, and
-Opsdesk already refuses a request whose header disagrees with its body (chapter 17's -32020). So Spring Security can
+Opsdesk already refuses a request whose header disagrees with its body (error -32020). So Spring Security can
 decide before MCP runs, with an ordinary request matcher:
 `requestMatchers(r -> WRITE_TOOLS.contains(r.getHeader("Mcp-Name"))).hasAuthority("SCOPE_incidents:write")`. Spring turns
 each scope in the token into an authority named `SCOPE_` plus the scope.
@@ -63,7 +63,7 @@ Check yourself: why not check scopes inside each tool method instead? (You can, 
 must. But a rule that depends only on the tool's name is best kept in one place, before any tool code runs.)
 :::
 
-:::step{type=task task=tool_scopes title="Your turn: scopes" file="24-scopes-and-tenants/src/main/java/com/opsdesk/SecurityConfig.java" line="23-42"}
+:::step{type=task task=tool_scopes title="Your turn: scopes" file="07-scopes-and-tenants/src/main/java/com/opsdesk/SecurityConfig.java" line="23-42"}
 In `SecurityConfig`:
 
 1. A set `WRITE_TOOLS` with the four write tools.
@@ -87,7 +87,7 @@ Press **Check**. It tries reading and writing with read tokens, reading with a t
 switch with an engineer's token and the lead's.
 :::
 
-:::step{type=concept title="Teams and owners" file="24-scopes-and-tenants/src/main/java/com/opsdesk/Caller.java" line="1-27"}
+:::step{type=concept title="Teams and owners" file="07-scopes-and-tenants/src/main/java/com/opsdesk/Caller.java" line="1-27"}
 Scopes cannot say "only payments incidents": they are the same for every incident. Rules about **which** data need the
 data, so they live in the tools. Two helpers are ready:
 
@@ -110,14 +110,14 @@ Three rules:
 | draft a rollback | the caller's team **owns the service** |
 | read or carry out a draft | the caller **made** it (drafts now store their owner, the token's subject) |
 
-The last one keeps chapter 18's promise. And for someone else's draft, say exactly what you say for one that does not
+The last one keeps chapter 2's promise. And for someone else's draft, say exactly what you say for one that does not
 exist: telling a stranger "that draft is meera's" already tells them it exists.
 
 Check yourself: a token with no `team` claim (the read-only assistant) asks to acknowledge an incident. What should
 happen? (Refused: no team, no incidents. Here the scope check already stops it, and the team rule would too: two locks.)
 :::
 
-:::step{type=task task=team_isolation title="Your turn: each team its own" file="24-scopes-and-tenants/src/main/java/com/opsdesk/RollbackDrafts.java" line="50-70"}
+:::step{type=task task=team_isolation title="Your turn: each team its own" file="07-scopes-and-tenants/src/main/java/com/opsdesk/RollbackDrafts.java" line="50-70"}
 1. In `IncidentTools.acknowledgeIncident` (at its TODO): unless `caller.team()` equals `i.team()`, return
    `Results.error` saying which team the incident belongs to.
 2. In `RollbackDrafts.draftRollback`: unless `caller.team()` equals `Teams.owner(service.id())`, refuse, and draft nothing.
@@ -159,20 +159,20 @@ Why does Opsdesk answer "No draft" for another engineer's draft, rather than "th
 - [x] "Not yours" confirms the draft exists; "No draft" gives a stranger nothing to work with
 - [ ] The specification requires that exact text
 :::explain
-The same idea as chapter 18's unknown handles and chapter 13's path errors: a refusal should not leak what it protects.
+The same idea as chapter 2's unknown handles and `runbook_file`'s path errors: a refusal should not leak what it protects.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: authorization in practice"}
 - **Per-user tool lists.** A read-only caller still sees write tools in `tools/list` and is refused when it calls them.
   You could filter the list per caller instead; then the list depends on who asks, and its cache scope must be
-  `private` (chapter 17).
+  `private`.
 - **Rate limits per caller.** With identities, limits can be per subject or per team (so one runaway agent cannot use up
   the archive's capacity). A bucket per subject in a shared store (Redis) works across copies.
-- **Audit.** Log who did what (`subject`, `team`, the tool, the incident), not the token. Chapter 27 puts the subject on
+- **Audit.** Log who did what (`subject`, `team`, the tool, the incident), not the token. Chapter 10 puts the subject on
   each trace.
 - **Where rules live.** Coarse rules (scopes) in the filter chain; rules about data in the service code, close to the
-  data, and tested (chapter 16's tests can carry tokens too, with Spring Security's test support).
+  data, and tested (MCP client tests can carry tokens too, with Spring Security's test support).
 - **The approval pages.** The change manager's pages are still open; in production they sit behind the company's
   browser sign-in (OAuth login, the authorization code flow), with their own role.
 - **Spec and docs:** MCP specification 2025-11-25, "Authorization" (scope challenge and step-up); RFC 6750 (bearer
@@ -187,5 +187,5 @@ You can now:
 - read the caller's subject and team from the token inside a tool;
 - isolate teams and owners in the data rules, and refuse without leaking what exists.
 
-That ends Part 5. Next, Part 6, chapter 25: measuring whether a model uses Opsdesk's tools well, and making it better.
+That ends Part 2. Next, Part 3, chapter 8: measuring whether a model uses Opsdesk's tools well, and making it better.
 :::

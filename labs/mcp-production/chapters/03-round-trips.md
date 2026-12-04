@@ -1,9 +1,9 @@
 :::step{type=story title="Confirm, without a session"}
-Chapter 12's `rollback_deploy` asked the engineer to confirm in the middle of the call: Opsdesk sent the client a
-request of its own (`elicitation/create`) and **waited** on the open connection for the answer. Since chapter 17 that
-version has been missing: Spring AI skipped it at start-up, because it needs a session, and the 2026 protocol has none.
+Opsdesk's first `rollback_deploy` asked the engineer to confirm in the middle of the call: it sent the client a
+request of its own (`elicitation/create`) and **waited** on the open connection for the answer. That needs a session,
+the 2026 protocol has none, and in chapter 1 you deleted that version, which Spring AI had been skipping at start-up.
 
-The draft from chapter 18 is ready to be carried out. It still needs the engineer's yes, and now it needs it without
+The draft from chapter 2 is ready to be carried out. It still needs the engineer's yes, and now it needs it without
 anyone waiting on an open connection, possibly with the answer arriving at a **different copy** of Opsdesk.
 
 The 2026-07-28 revision's answer is **multi round-trip requests**: the server does not ask and wait. It answers "I need
@@ -28,7 +28,7 @@ A Japanese postal card with paid reply, around 1890 to 1900: one half for the qu
 An `input_required` result is that card: the question, and everything needed to send the answer back, travel together.
 :::
 
-:::step{type=concept title="input_required, inputResponses, requestState" file="19-round-trips/src/main/java/com/opsdesk/RollbackDrafts.java" line="89-108"}
+:::step{type=concept title="input_required, inputResponses, requestState" file="03-round-trips/src/main/java/com/opsdesk/RollbackDrafts.java" line="89-108"}
 The flow, from the specification's "Multi Round-Trip Requests" page:
 
 1. The client calls `tools/call` as usual.
@@ -62,18 +62,18 @@ The check of the signature also catches tampering. Captured, the same state with
 In Java, Spring AI lets a tool return `McpSchema.CallToolOutcome` (from `io.modelcontextprotocol.modern`): either a
 `CallToolResult` or an `InputRequiredResult`. `McpModernSyncRequestContext` tells you `isRetry()`, gives
 `requestState()` (already opened and checked) and `inputResponse(key, type)`. `RollbackDrafts.java` already has
-`CONFIRM_SCHEMA` (one required checkbox), `problem(handle)` (unknown, expired or used, as in chapter 18) and
+`CONFIRM_SCHEMA` (one required checkbox), `problem(handle)` (unknown, expired or used, as in chapter 2) and
 `ModernResults` for results in the modern types.
 
 Check yourself: why does a request state expire, even though it is signed? (A signed note can be replayed. Expiry limits
 how long a captured confirmation is worth anything; using the draft up stops replays for good.)
 :::
 
-:::step{type=task task=input_required title="Your turn: ask, then finish on retry" file="19-round-trips/src/main/java/com/opsdesk/RollbackDrafts.java" line="110-115"}
+:::step{type=task task=input_required title="Your turn: ask, then finish on retry" file="03-round-trips/src/main/java/com/opsdesk/RollbackDrafts.java" line="110-115"}
 Add `rollback_deploy` to `RollbackDrafts`, labelled destructive, returning `McpSchema.CallToolOutcome`:
 
 1. Parameters: `McpModernSyncRequestContext ctx` and `String handle`.
-2. **First call** (`!ctx.isRetry()`): return `problem(handle)` if there is one. Keep chapter 12's change freeze: if
+2. **First call** (`!ctx.isRetry()`): return `problem(handle)` if there is one. Keep the festival sale change freeze: if
    `deploys.frozen(...)` and `approvals.approved(...)` is empty, return a `ModernResults.error` with the approval page
    (`approvals.request`, `approvals.url`). Otherwise return
    `McpSchema.InputRequiredResult.builder().elicit("confirm", form).requestState(handle).build()`, where `form` is
@@ -104,8 +104,8 @@ The replay was stopped by the draft, not by the seal: the state was still valid.
 swaps a draft under the state, declines, confirms, and replays.
 :::
 
-:::step{type=concept title="Two copies, one key" file="19-round-trips/src/main/resources/application.properties" line="33-37"}
-Chapter 17's start-up log had this warning, from the SDK:
+:::step{type=concept title="Two copies, one key" file="03-round-trips/src/main/resources/application.properties" line="33-37"}
+Since Opsdesk moved to the 2026 protocol, its start-up log has had this warning, from the SDK:
 
 ```text
 HmacRequestStateCodec: no key configured, generated a random per-process key. State sealed by this instance cannot be opened by another ins...
@@ -137,17 +137,17 @@ sealed with the old key and is now refused; the engineer is asked again. Rotate 
 keys for a few minutes.)
 :::
 
-:::step{type=task task=two_replicas title="Your turn: the shared key" file="19-round-trips/src/main/resources/application.properties" line="33-37"}
+:::step{type=task task=two_replicas title="Your turn: the shared key" file="03-round-trips/src/main/resources/application.properties" line="33-37"}
 1. In `application.properties`, set `spring.ai.mcp.server.modern.request-state-secret=${OPSDESK_STATE_SECRET}`. With no
    default after the name, a copy started without the variable fails at once, instead of sealing with a random key and
    breaking confirmations later.
 2. Start two copies and try it, as we did:
 
 ```bash run
-cd /workspace/19-round-trips && mvn -q -o package -DskipTests && (java -jar target/opsdesk-1.0.0.jar --server.port=8081 > /tmp/copy2.log 2>&1 &) && echo started
+cd /workspace/03-round-trips && mvn -q -o package -DskipTests && (java -jar target/opsdesk-1.0.0.jar --server.port=8081 --opsdesk.allowed-hosts=localhost:8081 > /tmp/copy2.log 2>&1 &) && echo started
 ```
 
-Ask with the copy on 8080 and retry with `MCP_URL=http://localhost:8081/mcp bash modern.sh ...`. Press **Check**. It
+The second copy needs its own host name in the allowlist (a host includes its port). Ask with the copy on 8080 and retry with `MCP_URL=http://localhost:8081/mcp bash modern.sh ...`. Press **Check**. It
 starts a second copy of Opsdesk next to the first, sharing the drafts folder, asks on one and confirms on the other.
 :::
 
@@ -179,7 +179,7 @@ bind state to the request's salient parameters; the handle in the state is that 
 
 :::step{type=deep-dive title="Go deeper: round trips in practice"}
 - **Binding to a person.** The specification says state should include the authenticated principal and be refused for
-  anyone else. Opsdesk has no sign-in yet; chapters 23 and 24 add it.
+  anyone else. Opsdesk has no sign-in yet; chapters 6 and 7 add it.
 - **Other input requests.** `InputRequiredResult.builder()` can also ask for a URL elicitation (`elicitUrl`) or a model
   completion; the change freeze approval could become a URL input request instead of an error.
 - **Clients that cannot answer.** Spring AI refused a client without the elicitation capability before your code ran
@@ -200,5 +200,5 @@ You can now:
 - stop swapped and replayed confirmations in your own code;
 - share the sealing key from the environment so any copy can finish any request.
 
-Next, chapter 20: lists that change while clients are connected, and how they find out.
+Next, chapter 4: lists that change while clients are connected, and how they find out.
 :::

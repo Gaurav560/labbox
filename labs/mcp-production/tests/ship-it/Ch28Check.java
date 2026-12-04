@@ -15,7 +15,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Chapter 28: a registry entry whose versions agree, and a rename that breaks nobody. */
+/** Chapter 11: a registry entry whose versions agree, and a rename that breaks nobody. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 class Ch28Check {
 

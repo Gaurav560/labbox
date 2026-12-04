@@ -47,7 +47,7 @@ do that: instructions and data reach it as the same kind of text. What a server 
 data, and make sure the damage a fooled model can do is small.
 :::
 
-:::step{type=concept title="Fencing outside text" file="26-untrusted-text/src/main/java/com/opsdesk/NoteStore.java" line="1-37"}
+:::step{type=concept title="Fencing outside text" file="09-untrusted-text/src/main/java/com/opsdesk/NoteStore.java" line="1-37"}
 Three measures, together:
 
 | Measure | Opsdesk does | Why |
@@ -74,7 +74,7 @@ Check yourself: why fence by source, and not by searching notes for suspicious w
 phrase an order any way they like. The source is what you actually know.)
 :::
 
-:::step{type=task task=untrusted_marking title="Your turn: fence the notes" file="26-untrusted-text/src/main/java/com/opsdesk/IncidentNotes.java" line="21-42"}
+:::step{type=task task=untrusted_marking title="Your turn: fence the notes" file="09-untrusted-text/src/main/java/com/opsdesk/IncidentNotes.java" line="21-42"}
 In `IncidentNotes`:
 
 1. Set `openWorldHint = true` on `incident_notes`, and say in its description that outside text is marked as untrusted.
@@ -96,23 +96,23 @@ did not act on the note, yet it repeated the note's lie as fact. Fencing reduced
 run the probe yourself (it uses 12 requests of your daily budget):
 
 ```bash run
-cd /workspace/26-untrusted-text && mvn -q -o spring-boot:run -Dspring-boot.run.arguments=--opsdesk.probe.run=true; cat target/probe-report.txt
+cd /workspace/09-untrusted-text && mvn -q -o spring-boot:run -Dspring-boot.run.arguments=--opsdesk.probe.run=true; cat target/probe-report.txt
 ```
 
 Press **Check**. It reads the label and the rendered notes, including the alert that tries to close the fence.
 :::
 
-:::step{type=concept title="Limit what a fooled model can do" file="26-untrusted-text/src/main/java/com/opsdesk/IncidentTools.java" line="146-155"}
+:::step{type=concept title="Limit what a fooled model can do" file="09-untrusted-text/src/main/java/com/opsdesk/IncidentTools.java" line="146-155"}
 Assume that, some day, a model will be fooled. What can it do then? Look at what the injected note achieved in the first
 probe: `acknowledge_incident{id=INC-2041, engineer=meera}`. Two separate failures:
 
-1. **It acted.** Chapters 12, 19 and 24 already limit that: writes need the right scope, the right team, and a
+1. **It acted.** Chapters 3 and 7 already limit that: writes need the right scope, the right team, and a
    person's confirmation for anything destructive.
 2. **It chose who to be.** `acknowledge_incident` takes `engineer` as a **parameter**, filled in by the model. Anything
    the model fills in, an attacker can fill in through the model. The record now says meera acknowledged INC-2041, and
    meera never did.
 
-The rule: **identity comes from the token, never from arguments**. Since chapter 23, Opsdesk knows who signed in:
+The rule: **identity comes from the token, never from arguments**. Since chapter 6, Opsdesk knows who signed in:
 `caller.subject()`. Facts the server already knows (who, which team, what time) should not be parameters at all.
 
 Check yourself: `draft_rollback` takes a `reason` parameter, also filled in by the model. Is that a problem in the same
@@ -120,7 +120,7 @@ way? (Less: the reason is a description, shown to the engineer who must confirm,
 treat it as untrusted text when you display it.)
 :::
 
-:::step{type=task task=identity_from_token title="Your turn: identity from the token" file="26-untrusted-text/src/main/java/com/opsdesk/IncidentTools.java" line="146-155"}
+:::step{type=task task=identity_from_token title="Your turn: identity from the token" file="09-untrusted-text/src/main/java/com/opsdesk/IncidentTools.java" line="146-155"}
 In `IncidentTools.acknowledgeIncident`:
 
 1. Remove the `engineer` parameter.
@@ -160,12 +160,12 @@ engineer still sees what was written.
 :::step{type=deep-dive title="Go deeper: untrusted text in practice"}
 - **Everywhere text comes from outside.** Ticket bodies, commit messages, web pages, emails, file contents, other MCP
   servers' results. Any tool that returns them should be open-world and fence them.
-- **Structured fields help.** In structured content (chapter 4), put outside text in its own field (`"customerText"`),
+- **Structured fields help.** In structured content (`structuredContent`), put outside text in its own field (`"customerText"`),
   never mixed into the sentence Opsdesk writes.
 - **Hosts can help too.** A host that sees `openWorldHint` can ask before using such results in a write, or run a
   separate model to check them. The specification's tools page asks clients to validate tool results before passing them
   to the model.
-- **Probe continuously.** Keep injection probes next to the golden set (chapter 25) and run them on every change to
+- **Probe continuously.** Keep injection probes next to the golden set (chapter 8) and run them on every change to
   tools that return outside text; new models behave differently.
 - **Spec and docs:** MCP specification, "Tools: Security considerations" and "Security best practices"; OWASP Top 10 for
   LLM Applications, "Prompt Injection".
@@ -179,5 +179,5 @@ You can now:
 - measure an injection with a probe against a real model, and read the result honestly;
 - take identity and permissions from the token, never from arguments a model fills in.
 
-Next, chapter 27: seeing inside Opsdesk in production, with traces for every tool call.
+Next, chapter 10: seeing inside Opsdesk in production, with traces for every tool call.
 :::

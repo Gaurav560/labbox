@@ -4,10 +4,10 @@ half a second, so exporting a whole day takes about 12 seconds. Exports for post
 
 Twelve seconds inside one tool call is a bad idea. The client's connection stays open the whole time; a proxy or the
 client itself may give up; the engineer cannot do anything else in the meantime; and if they change their mind, there is
-no way to say "stop". Chapter 11's progress notifications help only while the connection lives.
+no way to say "stop". `export_logs`'s progress notifications help only while the connection lives.
 
 The usual answer, older than MCP, is a **job**: the request starts the work and returns at once with a job id; the work
-runs in the background; the client asks how it is going, and can cancel it. Chapter 18's handles gave you the idea; this
+runs in the background; the client asks how it is going, and can cancel it. Chapter 2's handles gave you the idea; this
 chapter applies it to work that takes time.
 
 :::mission
@@ -28,7 +28,7 @@ A Kodak advertisement of November 1889: "You press the button, we do the rest." 
 A job in software works the same way: you hand the work over, keep a reference, and the result is ready when it is ready.
 :::
 
-:::step{type=concept title="Jobs: start, poll, cancel" file="21-long-jobs/src/main/java/com/opsdesk/JobStore.java" line="1-50"}
+:::step{type=concept title="Jobs: start, poll, cancel" file="05-long-jobs/src/main/java/com/opsdesk/JobStore.java" line="1-50"}
 The pattern has three operations:
 
 | Tool | Does | Answers |
@@ -60,7 +60,7 @@ Check yourself: why does cancelling not stop the thread at once? (Stopping a thr
 things half done. Cancellation is a request that the work honours at a safe point: here, between hours.)
 :::
 
-:::step{type=task task=job_handle title="Your turn: start and follow" file="21-long-jobs/src/main/java/com/opsdesk/ExportJobs.java" line="44-50"}
+:::step{type=task task=job_handle title="Your turn: start and follow" file="05-long-jobs/src/main/java/com/opsdesk/ExportJobs.java" line="44-50"}
 In `ExportJobs`:
 
 1. `start_log_export(Service service, int hours)`: check `hours` (1 to 24); `jobs.save(new JobStore.Job(newId(), ...,
@@ -86,7 +86,7 @@ In the check's run, `start_log_export` answered in 3 milliseconds. Press **Check
 4-hour export until it completes.
 :::
 
-:::step{type=task task=job_cancel title="Your turn: cancel, and forget" file="21-long-jobs/src/main/java/com/opsdesk/ExportJobs.java" line="51-54"}
+:::step{type=task task=job_cancel title="Your turn: cancel, and forget" file="05-long-jobs/src/main/java/com/opsdesk/ExportJobs.java" line="51-54"}
 1. `cancel_job(String id)`: unknown id, `Results.error` pointing to `start_log_export`; a finished job, leave it and say
    it is already completed, cancelled or failed; a working job, `jobs.requestCancel(id)` and say it stops before its
    next hour.
@@ -126,7 +126,7 @@ Fifty engineers start a day's export in the same minute. With a pool of two work
 - [ ] The extra requests are refused
 :::explain
 A bounded pool protects the archive and the server. A real system would also say "queued" as its own status, and might
-refuse new jobs when the queue is long (chapter 24 adds limits per caller).
+refuse new jobs when the queue is long (chapter 7 adds limits per caller).
 :::
 :::
 
@@ -135,9 +135,9 @@ refuse new jobs when the queue is long (chapter 24 adds limits per caller).
   a shared store and their work on a queue that any copy's workers take from; a job must survive the copy that started
   it restarting.
 - **Who may see a job.** Today any caller with the id can read and cancel it. Bind jobs to the engineer who started them
-  (chapter 24).
+  (chapter 7).
 - **Polling politely.** Tell clients how often to ask (the Tasks extension has a suggested interval). Or let them listen:
-  a job could have a status resource with `resources/updated` (chapter 20).
+  a job could have a status resource with `resources/updated` (chapter 4).
 - **The Tasks extension** also covers `input_required` during a task (a confirmation half way) via `tasks/update`, and
   durable task ids across client restarts.
 - **Spec and docs:** MCP Tasks extension (ext-tasks, `io.modelcontextprotocol/tasks`); MCP specification 2026-07-28,
@@ -152,5 +152,5 @@ You can now:
 - cancel cooperatively, at a safe point;
 - bound background work with a fixed pool, end every job, and expire old results.
 
-That ends Part 4. Next, Part 5, chapter 22: locking the door. Who may talk to Opsdesk at all?
+That ends Part 1. Next, Part 2, chapter 6: signing in with OAuth, so Opsdesk knows **who** is calling.
 :::

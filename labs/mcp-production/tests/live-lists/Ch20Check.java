@@ -13,15 +13,25 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import tools.jackson.databind.JsonNode;
 
-/** Chapter 20: lists and resources that change while a client listens. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+/** Chapter 4: lists and resources that change while a client listens. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 class Ch20Check {
+
+    static final int PORT = Ports.free();
+
+    /** Opsdesk lets in only its own host names, port included: this check's port. */
+    @org.springframework.test.context.DynamicPropertySource
+    static void door(org.springframework.test.context.DynamicPropertyRegistry r) {
+        r.add("server.port", () -> PORT);
+        r.add("opsdesk.allowed-hosts", () -> "127.0.0.1:" + PORT + ",localhost:" + PORT);
+    }
 
     @LocalServerPort
     int port;
 
     int admin(String method) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/admin/change-stop"))
+                .header("Authorization", "Bearer " + System.getenv().getOrDefault("OPSDESK_API_KEY", ""))
                 .method(method, HttpRequest.BodyPublishers.noBody()).build();
         return HttpClient.newHttpClient().send(req, HttpResponse.BodyHandlers.ofString()).statusCode();
     }

@@ -20,9 +20,18 @@ import tools.jackson.databind.JsonNode;
 import com.opsdesk.DeployStore;
 import com.opsdesk.OpsdeskApplication;
 
-/** Chapter 19: a confirmation that travels in the requests, and two copies of Opsdesk that share a sealing key. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+/** Chapter 3: a confirmation that travels in the requests, and two copies of Opsdesk that share a sealing key. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 class Ch19Check {
+
+    static final int PORT = Ports.free();
+
+    /** Opsdesk lets in only its own host names, port included: this check's port. */
+    @org.springframework.test.context.DynamicPropertySource
+    static void door(org.springframework.test.context.DynamicPropertyRegistry r) {
+        r.add("server.port", () -> PORT);
+        r.add("opsdesk.allowed-hosts", () -> "127.0.0.1:" + PORT + ",localhost:" + PORT);
+    }
 
     static final Path SHARED;
     static ConfigurableApplicationContext second;
@@ -138,9 +147,10 @@ class Ch19Check {
                         + "spring.ai.mcp.server.modern.request-state-secret=${OPSDESK_STATE_SECRET}.", "${OPSDESK_STATE_SECRET}", line);
                 return;
             }
+            int port2 = Ports.free();
             second = new SpringApplicationBuilder(OpsdeskApplication.class)
-                    .run("--server.port=0", "--opsdesk.shared-dir=" + SHARED, "--spring.main.banner-mode=off");
-            int port2 = Integer.parseInt(second.getEnvironment().getProperty("local.server.port"));
+                    .run("--server.port=" + port2, "--opsdesk.allowed-hosts=127.0.0.1:" + port2, "--opsdesk.shared-dir=" + SHARED,
+                            "--spring.main.banner-mode=off");
             var a = new Modern(port);
             var b = new Modern(port2);
             a.capabilities = FORM;
