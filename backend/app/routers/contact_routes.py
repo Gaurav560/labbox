@@ -7,12 +7,11 @@ import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
 from .. import shared
-from ..auth import _bearer, user_from_token
+from ..auth import optional_user
 from ..db import get_session
 from ..limits import client_ip, too_many
 from ..models import ContactMessage, User
@@ -46,11 +45,10 @@ class MessageOut(BaseModel):
 
 
 @router.post("", response_model=dict)
-def send(body: MessageIn, request: Request, creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+def send(body: MessageIn, request: Request, user: User | None = Depends(optional_user),
          session: Session = Depends(get_session)) -> dict:
     key = f"contact:{client_ip(request)}"
     too_many(key, PER_HOUR, 3600, "Too many messages; please try again in an hour.")
-    user = user_from_token(creds.credentials, session) if creds else None
     email = body.email.strip() or (user.email if user and user.email else "")
     if not user and not re.match(EMAIL, email):
         raise HTTPException(422, "Add an email address so we can reply.")

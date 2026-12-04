@@ -1,3 +1,4 @@
+import { loginToken } from "./signin";
 import { expect, test } from "@playwright/test";
 
 // Owner, 22 November: level, streak and stars sit in a profile panel; an Exit button replaces "Log out".
@@ -23,4 +24,5 @@ test("the profile panel shows level, streak and stars, and Exit signs out", asyn
   await panel.getByRole("button", { name: "Exit" }).click();
   await expect(page).toHaveURL(/\/$|\/login/);
   expect(await page.evaluate(() => localStorage.getItem("labbox.token"))).toBeNull();
+  expect(await loginToken(page)).toBe(""); // Exit removes the login cookie (5 December)
 });

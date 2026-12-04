@@ -1,15 +1,32 @@
-// All HTTP calls go through here. Adds the JWT and turns errors into ApiError.
+// All HTTP calls go through here. The login is an HttpOnly cookie the browser sends by itself (owner, 5 December): no
+// script on the page can read it. Changes carry the CSRF header, copied from the readable CSRF cookie.
 
-const TOKEN_KEY = "labbox.token";
+const OLD_TOKEN_KEY = "labbox.token"; // where the login was kept before 5 December
 
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+function cookie(name: string): string {
+  const m = document.cookie.match(new RegExp(`(?:^|;\\s*)(?:__Host-)?${name}=([^;]*)`));
+  return m ? decodeURIComponent(m[1]) : "";
 }
 
-export function setToken(token: string | null): void {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+let oldLogin: string | null = null;
+try {
+  oldLogin = localStorage.getItem(OLD_TOKEN_KEY);
+  localStorage.removeItem(OLD_TOKEN_KEY);
+} catch { /* storage blocked: nothing to move */ }
+
+/** True when this browser may be signed in (the CSRF cookie lives as long as the login, or an old stored login is being
+ * moved), so a visitor's first page need not ask the server. */
+export function maybeSignedIn(): boolean {
+  return Boolean(cookie("labbox_csrf") || oldLogin);
 }
+
+/** A login kept in browser storage by an older page moves into the cookie once, and the stored copy is deleted. Every
+ * request waits for this, so nothing is sent before the move. */
+const moved: Promise<void> = (async () => {
+  const old = oldLogin;
+  if (!old) return;
+  await fetch("/api/auth/session", { method: "POST", headers: { Authorization: `Bearer ${old}` } }).catch(() => {});
+})();
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -18,9 +35,9 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  await moved;
   const headers: Record<string, string> = {};
-  const token = getToken();
-  if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (method !== "GET" && method !== "HEAD") headers["X-CSRF-Token"] = cookie("labbox_csrf");
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   let res: Response;
@@ -30,9 +47,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new ApiError(0, "Cannot reach the server");
   }
   // An expired login sends you to the login page, except the start-up "who am I" check
-  // (public pages like the home page must still load; auth.tsx clears the token itself).
+  // (public pages like the home page must still load).
   if (res.status === 401 && !path.startsWith("/api/auth/") && path !== "/api/me") {
-    setToken(null);
     window.location.assign("/login");
     throw new ApiError(401, "Session expired, please log in again");
   }
@@ -220,6 +236,7 @@ export const api = {
   oauthExchange: (code: string) => request<AuthResponse & { new: boolean }>("POST", "/api/auth/oauth/exchange", { code }),
   signup: (username: string, password: string) => request<AuthResponse>("POST", "/api/auth/signup", { username, password }),
   login: (username: string, password: string) => request<AuthResponse>("POST", "/api/auth/login", { username, password }),
+  logout: () => request<{ ok: boolean }>("POST", "/api/auth/logout"),
   me: () => request<User>("GET", "/api/me"),
 
   labs: () => request<LabSummary[]>("GET", "/api/labs"),
@@ -325,9 +342,11 @@ export const admin = {
     request<{ lab_limit: number | null }>("PUT", `/api/admin/learners/${userId}/lab-limit`, { lab_limit: labLimit }),
 };
 
-export function terminalUrl(labId: string): string {
+/** The terminal's WebSocket address, with a fresh one-minute ticket (the login never goes in an address). */
+export async function terminalUrl(labId: string): Promise<string> {
+  const { ticket } = await request<{ ticket: string }>("POST", `/api/labs/${q(labId)}/terminal/ticket`);
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${proto}//${window.location.host}/ws/terminal/${q(labId)}?token=${q(getToken() ?? "")}`;
+  return `${proto}//${window.location.host}/ws/terminal/${q(labId)}?ticket=${q(ticket)}`;
 }
 
 // ---------- library (owner, 24 November): books, research papers, tech blogs ----------

@@ -3,6 +3,13 @@
    the app keeps it. A new account then lands where a real new learner would: onboarding. */
 import type { APIRequestContext, Page } from "@playwright/test";
 
+/** The login of this browser: the HttpOnly cookie (owner, 5 December), which a test can read through its browser
+ * context though the page cannot. Tests use it for API calls with an Authorization header. */
+export async function loginToken(page: Page): Promise<string> {
+  const c = (await page.context().cookies()).find((k) => k.name === "labbox_session" || k.name === "__Host-labbox_session");
+  return c?.value ?? "";
+}
+
 export async function signIn(page: Page, username: string, opts: { first?: boolean } = {}): Promise<string> {
   const path = opts.first ? "/api/auth/signup" : "/api/auth/login";
   const r = await page.request.post(path, { data: { username, password: "secret123" } });

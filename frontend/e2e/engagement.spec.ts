@@ -4,7 +4,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
-import { signIn } from "./signin";
+import { loginToken, signIn } from "./signin";
 
 const PY_SOLVED: Record<string, string> = {
   // Python from zero, chapter 1 (its own folder since the 22 November rewrite).
@@ -54,7 +54,7 @@ test("onboarding, daily drill, streak, XP and skill map", async ({ page }) => {
   await expect(page.locator(".tab.active")).toContainText("hello.py", { timeout: 60_000 });
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("task hello_pocket");
   expect(Date.now() - started).toBeLessThan(60_000);
-  const token = await page.evaluate(() => localStorage.getItem("labbox.token") ?? "");
+  const token = await loginToken(page);
   const auth = { Authorization: `Bearer ${token}` };
   userId = (await (await page.request.get("/api/me", { headers: auth })).json()).id;
   await openProfile(page);

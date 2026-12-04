@@ -2,12 +2,11 @@
 page data, its picture and the share page /c/<id> are public, as a certificate must be."""
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
-from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
 from .. import certificates
-from ..auth import _bearer, get_current_user, user_from_token
+from ..auth import get_current_user, optional_user
 from ..db import get_session
 from ..labs import get_lab
 from ..models import User
@@ -15,9 +14,9 @@ from ..models import User
 router = APIRouter(tags=["certificates"])
 
 
-def viewer(creds: HTTPAuthorizationCredentials | None = Depends(_bearer), session: Session = Depends(get_session)) -> User | None:
+def viewer(user: User | None = Depends(optional_user)) -> User | None:
     """The logged-in viewer, if any (a public page shows its owner the hide switch)."""
-    return user_from_token(creds.credentials, session) if creds else None
+    return user
 
 
 class ClaimBody(BaseModel):

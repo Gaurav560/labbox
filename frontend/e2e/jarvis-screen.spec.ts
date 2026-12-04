@@ -2,7 +2,7 @@
  * his look with a snapshot (components/jarvisScreen.ts); development builds expose it as window.labboxScreen, so the
  * test reads exactly what the page would send: the lab and step, the open file with unsaved code and cursor, the
  * terminal's lines, what VS Code shows, and never a secret. */
-import { skipAddressQuestion } from "./signin";
+import { loginToken, skipAddressQuestion } from "./signin";
 import { expect, test, type Page } from "@playwright/test";
 
 type Snap = Record<string, unknown>;
@@ -123,7 +123,7 @@ test("the page tells Jarvis what happens: a chapter opened, a failed command, a 
 
 test("Jarvis opens the chapter and step they ask for, in this lab or another, without a reload", async ({ page }) => {
   await signIn(page, "jopen");
-  const token = await page.evaluate(() => localStorage.getItem("labbox.token"));
+  const token = await loginToken(page);
   const headers = { Authorization: `Bearer ${token}` };
   const py = await (await page.request.get("/api/labs/python-basics", { headers })).json();
   const js = await (await page.request.get("/api/labs/javascript-basics", { headers })).json();
@@ -240,7 +240,7 @@ test("the laser opens the file he names before pointing at its line", async ({ p
 
 test("the laser finds lesson words however they are quoted, the title, and he can leave the lab", async ({ page }) => {
   await signIn(page, "jlwords");
-  const token = await page.evaluate(() => localStorage.getItem("labbox.token"));
+  const token = await loginToken(page);
   await page.request.post("/api/onboarding/skip", { headers: { Authorization: `Bearer ${token}` } }); // the dashboard, not onboarding
   await page.goto("/labs/python-basics");
   await expect(page.locator(".step-card h2")).toBeVisible({ timeout: 60_000 });

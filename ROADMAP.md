@@ -209,6 +209,8 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
 - [x] Decide whether the GitHub repository should be private: **public for a while** (owner, 27 November; GitHub
       Actions minutes are free on public repositories). Revisit before payments.
 - [ ] Push the latest commits (`git push`): local commits wait for you to push them.
+- [x] The login in an HttpOnly cookie with CSRF protection, and a one-minute ticket instead of the login in the
+      terminal's address (5 December).
 - [ ] Serve the IDE (`/ide`) and Preview (`/preview`) from their own web address (for example
       `ide.<domain>`), so code there cannot read the learner's login token. Today they share the app's origin.
 - [ ] Host VS Code's webview files ourselves: openvscode loads them from Microsoft's `vscode-cdn.net`,
@@ -557,8 +559,8 @@ lab (lab 16) and the `system-design` template.
 4. **H4 login:** Google and GitHub sign-in **done (27 November)**: buttons only when keys are in `.env`, accounts linked
    by verified email, a one-time code instead of the token in the address, `user.email` saved (`app/oauth.py`, README
    "Sign in with Google and GitHub"). Still to do: link Google or GitHub to an existing username account from the
-   profile; password reset by email (needs an email sender); an HttpOnly session cookie with CSRF protection and a
-   60 s websocket ticket instead of the token in the terminal URL.
+   profile; password reset by email (needs an email sender). The HttpOnly session cookie with CSRF protection and the
+   60 s terminal ticket are **done (5 December)**.
 5. **H5 safety (done):** disk quota per learner (default 500 MB), stop machines at 100% CPU for 10+ minutes,
    4 h session limit, at most 2 running labs per learner, per-IP rate limits on signup, login, check.
 6. **H6 operations (done):** `/metrics` for Prometheus and a Grafana dashboard file, JSON logs option, CI on

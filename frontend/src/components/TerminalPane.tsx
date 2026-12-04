@@ -1,7 +1,7 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { terminalUrl } from "../api";
+import { ApiError, terminalUrl } from "../api";
 import { useTextSizes } from "../textSize";
 import { TERMINAL_THEMES, useTheme } from "../theme";
 import { FAILURE, lastLines, noteToJarvis, useScreenSource } from "./jarvisScreen";
@@ -184,10 +184,37 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
     let retryTimer = 0;
     let pingTimer = 0;
 
-    const connect = () => {
+    const retryLater = () => {
+      if (disposed) return;
+      setState("disconnected");
+      if (tries < RETRY_GAPS.length) {
+        retryTimer = window.setTimeout(connect, RETRY_GAPS[tries] * 1000);
+        tries += 1;
+        setRetrying(true);
+      } else {
+        setRetrying(false);
+      }
+    };
+
+    const connect = async () => {
       setState("connecting");
       let shellExited = false;
-      const ws = new WebSocket(terminalUrl(labId));
+      let url: string;
+      try {
+        url = await terminalUrl(labId); // a fresh one-minute ticket for every connection
+      } catch (e) {
+        if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429) {
+          // Refused for good (a locked lab, say): say why, as the terminal did before tickets, and do not retry.
+          term.writeln(`\r\n\x1b[31m${e.message}\x1b[0m`);
+          setState("disconnected");
+          setRetrying(false);
+          return;
+        }
+        retryLater(); // the server is restarting, or the network dropped: try again like a dropped connection
+        return;
+      }
+      if (disposed) return;
+      const ws = new WebSocket(url);
       ws.binaryType = "arraybuffer";
       wsRef.current = ws;
 
@@ -226,16 +253,14 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
         // A dropped connection keeps retrying with growing gaps (owner, 30 November: after a server restart, which
         // takes 10 to 20 seconds, the single retry after 2 s failed and the terminal stayed "Disconnected."). About ten
         // minutes in all; a shell that exited (or a stopped machine) does not retry.
-        if (!shellExited && tries < RETRY_GAPS.length) {
-          retryTimer = window.setTimeout(connect, RETRY_GAPS[tries] * 1000);
-          tries += 1;
-          setRetrying(true);
+        if (!shellExited) {
+          retryLater();
         } else {
           setRetrying(false);
         }
       };
     };
-    connect();
+    void connect();
 
     return () => {
       disposed = true;

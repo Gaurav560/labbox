@@ -47,6 +47,7 @@ ROUTES = ["/api/admin/funnel", "/api/admin/labs", "/api/admin/labs/python-basics
 
 def test_only_admins_get_in(api, admin):
     learner, _ = signup(api, "plain")
+    api.cookies.clear()  # a visitor: no login cookie either (the client kept the one signup set)
     for route in ROUTES:
         assert api.get(route).status_code == 401
         assert api.get(route, headers=learner).status_code == 403, route

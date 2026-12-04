@@ -203,6 +203,7 @@ def test_outline(client: TestClient):
     assert [s["task"] for s in out["steps"] if s["type"] == "task"] == ["greet", "add", "is_even"]
     assert out["steps"][1] == {"type": "concept", "title": "A function: a name for some instructions", "task": None}
     assert len(out["steps"]) == len(_ch1_steps())
+    client.cookies.clear()  # a visitor: no login cookie either (the client kept the one signup set)
     assert client.get(f"/api/labs/{LAB}/chapters/{CH}/outline").status_code == 401
 
 
@@ -227,6 +228,7 @@ def test_predict_bad_input(client: TestClient):
     assert client.post(url, json={"step": PREDICT_STEP, "choice": 9}, headers=h).status_code == 422
     assert client.post(url, json={"step": PREDICT_STEP, "choice": -1}, headers=h).status_code == 422
     assert client.post(f"/api/labs/{LAB}/chapters/nope/predict", json={"step": 2, "choice": 0}, headers=h).status_code == 404
+    client.cookies.clear()  # a visitor: no login cookie either (the client kept the one signup set)
     assert client.post(url, json={"step": PREDICT_STEP, "choice": 2}).status_code == 401
 
 

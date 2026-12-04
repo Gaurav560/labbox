@@ -77,7 +77,9 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   await page.locator(".home-header").getByRole("link", { name: "Continue learning →" }).click();
   await expect(page).toHaveURL(/\/labs$/);
 
-  // An expired login does not lock visitors out of the home page.
+  // An expired login does not lock visitors out of the home page (an old stored one, which the page tries to move into
+  // the cookie and the server refuses).
+  await page.context().clearCookies();
   await page.evaluate(() => localStorage.setItem("labbox.token", "expired-or-garbage"));
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

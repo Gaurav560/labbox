@@ -9,9 +9,15 @@ test("Google and GitHub buttons, and coming back signed in", async ({ page }) =>
   const username = `oauth${Date.now() % 1_000_000_000}`;
   const made = await (await page.request.post("/api/auth/signup", { data: { username, password: "secret123" } })).json();
   await page.request.post("/api/onboarding/skip", { headers: { Authorization: `Bearer ${made.token}` } });
+  // The signup above signed this browser in (its cookies); keep them for the faked exchange and start signed out.
+  const login = await page.context().cookies();
+  await page.context().clearCookies();
 
   await page.route("**/api/auth/options", (r) => r.fulfill({ json: { signup: true, providers: ["google", "github"] } }));
-  await page.route("**/api/auth/oauth/exchange", (r) => r.fulfill({ json: { ...made, new: false } }));
+  await page.route("**/api/auth/oauth/exchange", async (r) => {
+    await page.context().addCookies(login); // what the real exchange does: the login cookies
+    await r.fulfill({ json: { ...made, new: false } });
+  });
 
   await page.goto("/login?next=/certificates");
   const google = page.getByRole("link", { name: "Continue with Google" });
@@ -26,7 +32,9 @@ test("Google and GitHub buttons, and coming back signed in", async ({ page }) =>
   await page.goto("/login?oauth=one-time-code&next=/certificates");
   await expect(page).toHaveURL(/\/certificates$/);
   await expect(page.getByRole("heading", { name: "My certificates" })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem("labbox.token"))).toBe(made.token);
+  // The login is the HttpOnly cookie; the page keeps no copy (5 December).
+  expect(await page.evaluate(() => localStorage.getItem("labbox.token"))).toBeNull();
+  expect(await page.evaluate(() => document.cookie)).not.toContain("labbox_session");
 });
 
 test("a refused sign-in says why, and no buttons without keys", async ({ page }) => {
