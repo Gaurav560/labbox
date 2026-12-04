@@ -139,3 +139,55 @@ chapters:
     examples:
     - call: python compare_names.py
       gives: only_instrumentation gen_ai.request.temperature and gen_ai.response.id
+- id: tokens-and-money
+  title: Tokens, money and waiting time
+  file: chapters/04-tokens-and-money.md
+  minutes: 45
+  folder: 04-tokens-and-money
+  tasks:
+  - id: cost_per_conversation
+    title: the week's bill
+    xp: 20
+    hints:
+    - span_cost returns 0.0, so the week costs nothing.
+    - Price each chat span from prices.json by its request model, and add the costs per trace id.
+    - Tokens times the price per million, divided by a million; then the total, the mean per trace and the five largest.
+    examples:
+    - call: python costs.py
+      gives: 313 turns, total 0.06685575 dollars, 0.0002136 per turn
+  - id: slowest_turns
+    title: who waited longest
+    xp: 20
+    hints:
+    - latency.py has a percentile function and nothing that uses it.
+    - The invoke_agent spans are the turns; their duration_ms is what a trader waited.
+    - Sort the turns slowest first, take the first 5 percent, and count chat spans per trace for both groups.
+    examples:
+    - call: python latency.py
+      gives: p50 2943.2 ms, p95 5605.4 ms, 2.5 model calls in the slowest turns
+- id: sessions-and-pii
+  title: Whose conversation, and whose PAN?
+  file: chapters/05-sessions-and-pii.md
+  minutes: 50
+  folder: 05-sessions-and-pii
+  tasks:
+  - id: conversation_ids
+    title: ids on every span
+    xp: 20
+    hints:
+    - The spans know the model and the tokens, but not the conversation or the trader.
+    - Put both ids into the baggage in answer(), and copy the baggage onto spans in the span processor.
+    - Attach the context before calling _answer and detach it in a finally block.
+    examples:
+    - call: answer("check-c012", "T101", ...)
+      gives: every span with gen_ai.conversation.id check-c012 and trader T101
+  - id: redact_pii
+    title: no PAN leaves the lab
+    xp: 25
+    hints:
+    - With content capture on, every chat span carries a PAN out of the lab.
+    - The Collector has a redaction processor; it masks parts of attribute values that match a pattern.
+    - Two blocked_values patterns, allow_all_keys and summary info, and the processor listed before batch.
+    examples:
+    - call: LEDGERLINE_CAPTURE_CONTENT=1 python ask_traced.py
+      gives: no PAN in traces.jsonl, the GSTIN shows as 24****1ZB
