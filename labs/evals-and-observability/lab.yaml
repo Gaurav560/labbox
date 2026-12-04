@@ -191,3 +191,82 @@ chapters:
     examples:
     - call: LEDGERLINE_CAPTURE_CONTENT=1 python ask_traced.py
       gives: no PAN in traces.jsonl, the GSTIN shows as 24****1ZB
+- id: week-of-traffic
+  title: A week of traffic
+  file: chapters/06-week-of-traffic.md
+  minutes: 50
+  folder: 06-week-of-traffic
+  part: Read before you measure
+  tasks:
+  - id: traces_to_dataset
+    title: one row per conversation
+    xp: 25
+    hints:
+    - rows() returns nothing, so the dataset is empty.
+    - Group the spans by their conversation id; the chat span that ended last holds the whole conversation.
+    - Join its input and output messages, and take tools, sections, errors, tokens and time from the other spans.
+    examples:
+    - call: python to_dataset.py
+      gives: 300 conversations, c001 first, PAN masked in every message
+  - id: review_sample
+    title: the hundred to read
+    xp: 20
+    hints:
+    - sample() returns an empty list.
+    - Seven expensive, seven slow, six with a tool error, never one twice; then eighty at random.
+    - The random part draws from the sorted remaining ids with a generator seeded with 42.
+    examples:
+    - call: python review_sample.py
+      gives: 100 to review, 7 expensive, 7 slow, 6 tool_error, 80 random
+- id: open-coding
+  title: Open coding
+  file: chapters/07-open-coding.md
+  minutes: 60
+  folder: 07-open-coding
+  tasks:
+  - id: annotation_screen
+    title: the annotation screen
+    xp: 20
+    hints:
+    - render() returns an empty screen.
+    - A header with the progress, then one labelled line per message, skipping the system prompt.
+    - End with the tools used and the handbook sections read, or none.
+    examples:
+    - call: render(c006, 9, 100)
+      gives: the trader's request, the tool result, Ledgerline's reply, tools used draft_eway_bill
+  - id: kappa_with_expert
+    title: label thirty, then measure
+    xp: 25
+    hints:
+    - kappa() returns nothing, and notes.jsonl may still be empty.
+    - Label thirty conversations with annotate.py, then count the four pairs of your label and the expert's.
+    - Agreement is the share of matching pairs; chance agreement multiplies the two pass shares and the two fail shares.
+    examples:
+    - call: python kappa.py
+      gives: one reviewer's 30 labels, agreement 0.9, kappa 0.706
+- id: axial-coding
+  title: Axial coding
+  file: chapters/08-axial-coding.md
+  minutes: 50
+  folder: 08-axial-coding
+  tasks:
+  - id: failure_taxonomy
+    title: Ledgerline's failure modes
+    xp: 25
+    hints:
+    - taxonomy.yaml has no modes, and count() returns nothing.
+    - Read every critique, then group them into four to eight named modes, each failing conversation in exactly one.
+    - Count each mode, sort by size then name, and divide by the number of failures for the shares.
+    examples:
+    - call: python count_modes.py
+      gives: 21 failures, wrong_language 9 and other_trader 8 the largest
+  - id: transition_matrix
+    title: where it breaks
+    xp: 20
+    hints:
+    - matrix() returns an empty grid.
+    - The last step of a failing conversation is its last tool, or start when it used none.
+    - Count each conversation under its last step and its mode.
+    examples:
+    - call: python transitions.py
+      gives: payment_reminder other_trader=5, lookup_rate wrong_language=5
