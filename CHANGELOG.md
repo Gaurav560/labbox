@@ -1,5 +1,27 @@
 # Changelog
 
+## 4 December, later: the MCP course becomes two courses, each with a real conclusion
+
+- Owner: a 28-chapter "build your own MCP server" course was longer than the whole Spring AI course ("have you seen a
+  sub chapter greater than book itself?"); option A chosen: split it. And a standing rule: every lab ends with a
+  meaningful conclusion and stands on its own, other labs only as prerequisites.
+- **Build MCP servers with Spring AI** (`mcp-servers`, 14 chapters, 28 tasks, about 12 hours, 20 photos): the old
+  chapters 1, 4, 5, 6, 8, 10, 12, 13, 14, 15, 16, 17 and 22, with five old chapters folded in as reading (the wire by
+  hand and wire.sh in 1, tools a model can choose in 2, resources and links in 5, images and binary content in 6,
+  progress and safe logs in 7). Chapter 13's API key now locks every path except the approval pages (deny by default).
+  New chapter 14, the whole team: the on-call assistant joins the shared, locked Opsdesk on the 2026 protocol (an
+  `McpHttpRequestCustomizer` adds the key, an `McpModernToolFilter` keeps it read-only) and every answer ends with the
+  Opsdesk tools it rests on. Real gpt-4o-mini captures: a miscounted list, and a SEV2 definition from the model's head
+  marked "Sources: none". Ends with a recap of the whole journey.
+- **MCP in production** (`mcp-production`, new lab, 11 chapters, 22 tasks, about 9 hours, 11 photos; course 1 is its
+  prerequisite; same image): new chapter 1, Opsdesk today (a tour of the code, a desk overview resource with a caching
+  hint, and deleting the session-era rollback that MODERN skips), then the old chapters 18 to 21 and 23 to 28. Chapter
+  11 adds a release checklist and the course's conclusion. Back-references to the first course rewritten in place.
+- Checks: the shared `Modern` client sends the API key when the project has an ApiKeyFilter; course 2 checks run on a
+  defined port with its host allowed. Both labs validate strict; test-lab green (starter fails, solution passes).
+- Website: both courses on the home page's AI list (both designs); Ukiyo hero and FAQ use the new names.
+- Try it: `/courses/mcp-servers` (chapter 14 is new) and `/courses/mcp-production` (chapter 1 is new).
+
 ## 4 December: a new course, Build your own MCP servers (28 chapters, Opsdesk)
 
 - **Opsdesk**, the incident desk of Kaveri Cloud (checkout for small shops), built as an MCP server in Java with Spring
