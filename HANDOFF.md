@@ -7,11 +7,14 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
-- **Build your own MCP servers: DONE (4 December), not pushed, not deployed.** 28 chapters, 56 tasks, Opsdesk (Spring
-  Boot 4.2, Spring AI 2.1, MCP Java SDK 2.2). Listed, in `tracks/ai.yaml`, in `test_test_lab`; home page and lab colour on
-  both designs; Ukiyo hero live. Waiting for the owner's examination ("i will examine it once you generate it"). Real
-  model captures in chapters 13, 15, 25 and 26. Generator: `.authoring-scratch/mcp/` (gen.py, chNN.py, ch25_files,
-  ch26_files, ch27_files); checks share `tests/common` (Modern, Ports, FakeOpenAi) and `tests/common-security`
+- **The MCP course is now two courses (4 December, owner chose option A), not pushed, not deployed.**
+  `mcp-servers` "Build MCP servers with Spring AI" (14 chapters, capstone 14 whole-team) and `mcp-production` "MCP in
+  production" (11 chapters, orientation 01 opsdesk-today, conclusion in 11 ship-it; same image `labbox/mcp-servers:v1`,
+  no Dockerfile of its own). Rule from the owner: every lab ends with a meaningful conclusion and stands alone
+  (memory `lab-conclusion-independence`). Generator: `.authoring-scratch/mcp/gen2.py` (stages every chapter module,
+  publishes both labs, renumbers code comments; `--publish` to republish only) and `labyaml.py` (both lab.yaml files
+  from old28.yaml + header1/2.yaml); chapter modules chNN.py, cap14.py, orient.py, ch25_files,
+  ch26_files, ch27_files; checks share `tests/common` (Modern, Ports, FakeOpenAi) and `tests/common-security`
   (FakeAuth, copied only for projects with the OAuth resource server); `prepare.sh` per chapter builds jars first.
   Lab machines need OPSDESK_STATE_SECRET and OPSDESK_API_KEY (lab-only values in lab.yaml; the checks export their own).
   Next: the owner reads it; on a yes, push and deploy (`push-deploy-myself`).
