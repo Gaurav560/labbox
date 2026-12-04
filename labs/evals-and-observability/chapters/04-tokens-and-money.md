@@ -1,0 +1,204 @@
+:::step{type=story title="What did the first week cost?"}
+The market's association pays for Ledgerline, and its treasurer asked the first question every finance person asks about
+an AI feature: what does it cost, per trader, and what will it cost when all four thousand shops use it? The second
+question came from the traders themselves: "sometimes it takes forever". Nobody on the team could answer either with a
+number.
+
+Both answers are already in the spans. Every chat span carries the tokens the model read and wrote, and every span has a
+start and an end. In chapter 3 the Collector's file exporter wrote spans to a file; the image holds the whole first week
+written that way, `/opt/ledgerline/traces/week_traces.jsonl`: 300 conversations, replayed with the recorded latencies, as
+OTLP JSON. In this chapter you turn it into the two numbers people actually ask for.
+
+:::mission
+Price every model call of the week from its token counts, and find the cost per trader message and the most expensive
+ones; then find how long traders waited (the median and the 95th percentile), and what the slowest turns have in common.
+:::
+:::
+
+:::step{type=history title="Paid by the word"}
+A telegram was the first message that people paid for by its length. The clerk counted the words and charged by the word,
+so senders learned to write "ARRIVING TUESDAY STOP" instead of a polite sentence, and telegraph companies argued for
+decades about what counted as one word.
+
+:::photo{src="/lesson-images/evals-and-observability/telegram-form-nsw.webp" alt="An old printed telegram form from New South Wales Post and Telegraph, with boxes for each word numbered in fives down the side, and fields for the number of words and the amount" credit="Government of New South Wales" license="Public domain" source="https://commons.wikimedia.org/wiki/File:One_shilling_New_South_Wales_telegram_form.JPG"}
+An unused New South Wales telegram form: one box per word, counted in fives, a field for the number of words and one for the amount. Model calls are priced the same way, in tokens.
+:::
+
+A language model's bill works the same way, with **tokens** (pieces of words, about four characters of English on
+average) instead of words, and two prices: one for the tokens the model reads (input), one, usually higher, for the
+tokens it writes (output).
+:::
+
+:::step{type=concept title="Where the money goes" file="04-tokens-and-money/spans.py" line="1-25"}
+The cost of one model call is:
+
+```text
+cost = input_tokens x input_price + output_tokens x output_price      (prices per million tokens)
+```
+
+`prices.json` holds the prices: gpt-4o-mini at 0.15 US dollars per million input tokens and 0.60 per million output
+tokens, the figures in the LabBox gateway's own price table, under the name Ledgerline asks for, `lab-chat`. You own this
+table: a tool that does not know your prices shows "Total Cost: $0", as Phoenix did in chapter 3.
+
+Two facts from chapter 2 decide most of the bill. **Input dominates**: every model call reads the whole system prompt,
+the six tool descriptions and the conversation so far, while writing only a short reply. And **every round reads
+everything again**: a turn with two model calls pays for the system prompt twice. A trader message that needs three tool
+rounds costs about three times one that needs none.
+
+`spans.py` reads the Collector's OTLP JSON into plain dicts: trace id, span id, parent, name, duration in milliseconds,
+and attributes as plain values (`{"intValue": "431"}` becomes `431`). Start there whenever you read exported spans.
+
+Check yourself: a new system prompt is 300 tokens longer. Roughly what does that add per trader message, at about two
+model calls per message? (300 x 2 = 600 input tokens, 600 x 0.15 / 1,000,000 = 0.00009 dollars: almost half the current
+cost of a message, for one paragraph.)
+:::
+
+:::step{type=example title="Worked example: one span's cost by hand"}
+Only to read. The first chat span of c012 (chapter 2) read 431 tokens and wrote 22:
+
+```text
+431 x 0.15 / 1,000,000 = 0.00006465
+ 22 x 0.60 / 1,000,000 = 0.00001320
+                 total = 0.00007785 dollars
+```
+
+1. The input side is five times the output side here, even though output tokens cost four times as much.
+2. Its second chat span (483 in, 18 out) costs 0.00008325; the whole message, about 0.00016 dollars.
+3. Fractions of a cent, until you multiply: 4,000 traders asking 10 questions a day is 40,000 messages a day.
+:::
+
+:::step{type=task task=cost_per_conversation title="Your turn: the week's bill" file="04-tokens-and-money/costs.py" line="13-25"}
+In `costs.py`:
+
+1. `span_cost(attrs)`: the price is `PRICES[attrs["gen_ai.request.model"]]`; return input tokens times `price["input"]` plus
+   output tokens times `price["output"]`, divided by a million.
+2. `main(path)`: read the spans with `spans.read(path)`; for every span whose name starts with `"chat "`, add its cost to
+   its trace (`trace_id`: one trace is one trader message) and its tokens to the week's totals. Write `costs.json` with
+   `turns`, `total_usd`, `mean_usd_per_turn` (both rounded to 8 places), `tokens` (`{"input": ..., "output": ...}`) and
+   `top5`, the five most expensive trace ids, most expensive first.
+
+```bash run
+cd /workspace/04-tokens-and-money && python costs.py
+```
+
+Captured in this lab with the finished code (`top5` cut):
+
+```text
+{
+ "turns": 313,
+ "total_usd": 0.06685575,
+ "mean_usd_per_turn": 0.0002136,
+ "tokens": {
+  "input": 333629,
+  "output": 28019
+ },
+ ...
+```
+
+313 trader messages (300 conversations, some with a follow-up) cost under seven cents, about 0.0002 dollars each. 92% of
+all tokens were input. At 40,000 messages a day that is about 8.5 dollars a day: small, but now it is a number, and you
+will see in chapter 23 what a longer prompt does to it. Press **Check**.
+:::
+
+:::step{type=concept title="Waiting time: percentiles, not averages" file="04-tokens-and-money/latency.py" line="12-15"}
+"How long does Ledgerline take?" has no single answer: some messages need one model call, some three, and the model itself
+is faster at some moments than others. An **average** hides that: a few very slow messages pull it up, and it describes no
+real trader's experience. Engineers use **percentiles** instead:
+
+- **p50** (the median): half the messages were faster than this. The typical experience.
+- **p95**: one message in twenty was slower than this. The experience that makes traders complain.
+
+`percentile()` in `latency.py` uses the nearest-rank method: sort the values, take the one at position `ceil(p% x n)`.
+
+For a streaming chat assistant there is a third number worth knowing, the **time to first token** (the conventions call
+it time to first chunk): how long before the first words appear. Streaming does not make the answer arrive sooner, but a
+reply that starts appearing after 0.8 seconds feels faster than one that appears whole after 3. The GenAI conventions have
+a metric for it, `gen_ai.client.inference.time_to_first_chunk`. Ledgerline does not stream yet; the turn time is what
+traders feel today.
+
+Check yourself: p50 is 2.9 seconds and p95 is 5.6 seconds. A change makes p50 2.5 seconds and p95 9 seconds. Better or
+worse? (Worse for the traders who complain: the typical message got faster, but one in twenty now waits nine seconds.)
+:::
+
+:::step{type=task task=slowest_turns title="Your turn: who waited longest, and why" file="04-tokens-and-money/latency.py" line="18-24"}
+In `latency.py`, finish `main(path)`. From the `"invoke_agent ledgerline"` spans (one per turn) and their `duration_ms`:
+
+1. `p50_ms` and `p95_ms`, with `percentile()`, rounded to one place.
+2. `slowest`: the trace ids of the slowest 5% of turns (`math.ceil(0.05 * number of turns)` of them), slowest first.
+3. `chat_calls`: the mean number of chat spans per turn among the slowest 5%, and among all the others, rounded to two
+   places: `{"slowest": ..., "others": ...}`.
+
+Write `latency.json`.
+
+```bash run
+cd /workspace/04-tokens-and-money && python latency.py
+```
+
+Captured in this lab with the finished code (`slowest` cut):
+
+```text
+{
+ "turns": 313,
+ "p50_ms": 2943.2,
+ "p95_ms": 5605.4,
+ ...
+ "chat_calls": {
+  "slowest": 2.5,
+  "others": 1.98
+ }
+}
+```
+
+Half the messages took under 2.9 seconds; one in twenty took more than 5.6. And the slowest turns made 2.5 model calls on
+average, against 1.98 for the rest: the extra round trips are where the time goes, the same rounds that cost money.
+Press **Check**.
+:::
+
+:::step{type=predict title="Quick check (1 of 2)"}
+:::question
+Which change cuts Ledgerline's cost the most?
+:::
+- [ ] Making replies shorter
+- [x] Fewer model rounds per message, or a shorter system prompt and tool list
+- [ ] Switching off tracing
+:::explain
+92% of the tokens are input, and every round reads the whole prompt again. Output is a small part of the bill, and tracing
+costs nothing at the model.
+:::
+:::
+
+:::step{type=predict title="Quick check (2 of 2)"}
+:::question
+Why report p95 and not the slowest message of the week?
+:::
+- [ ] The slowest message is always a measurement error
+- [x] One message is an accident; one in twenty is something traders meet every day
+- [ ] p95 is easier to compute
+:::explain
+The maximum moves with every unlucky request. A percentile describes something stable enough to set a target on ("p95
+under 5 seconds") and to alert on, which chapter 22 does.
+:::
+:::
+
+:::step{type=deep-dive title="Go deeper: cost and latency in practice"}
+- **Cached input.** Providers discount input they have seen recently (OpenAI caches prompts longer than 1,024 tokens).
+  Ledgerline's prompts are shorter, so nothing is cached; for longer prompts, the GenAI conventions have attributes for
+  cached input tokens, and the price table needs a third price.
+- **Cost per outcome.** "Per message" is a start; "per invoice correctly drafted" is what the business cares about, and
+  needs the evaluations of the next parts.
+- **Budgets.** A cost per conversation is also a guardrail: an agent stuck in a loop shows up as one conversation costing
+  a hundred times the median. Chapter 22 alerts on it.
+- **Sources:** OpenTelemetry GenAI conventions (usage attributes, client inference metrics); OpenAI pricing and prompt
+  caching documentation; the LabBox gateway's price table.
+:::
+
+:::step{type=recap}
+You can now:
+
+- price a model call from its token counts, and add calls up per trader message and per week;
+- explain why input tokens dominate and why every tool round adds cost;
+- describe latency with p50 and p95 instead of an average, and say what time to first token is for;
+- connect slow turns to their causes by looking at their spans.
+
+Next, chapter 5: knowing which conversation and which trader each span belongs to, without leaking their PAN.
+:::

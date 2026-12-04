@@ -1,0 +1,29 @@
+# otelcol-labbox: receives Ledgerline's spans and sends them on. Run it with: otelcol-labbox --config collector.yaml
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4318
+processors:
+  batch: {}
+  # Mask personal data in every attribute before spans leave the lab: a PAN (and so the PAN inside every GSTIN), and
+  # Indian mobile numbers. Each match becomes ****; summary: info counts what was masked on the span.
+  redaction:
+    allow_all_keys: true
+    blocked_values:
+      - "[A-Z]{5}[0-9]{4}[A-Z]"
+      - "[6-9][0-9]{4} ?[0-9]{5}"
+    summary: info
+exporters:
+  debug:
+    verbosity: basic
+  otlp_http/phoenix:
+    endpoint: http://phoenix:6006
+  file:
+    path: ./traces.jsonl
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [redaction, batch]
+      exporters: [debug, otlp_http/phoenix, file]

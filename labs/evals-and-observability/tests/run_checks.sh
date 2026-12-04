@@ -11,6 +11,8 @@ CHAPTERS="
 first-wrong-answer|01-first-wrong-answer|run_questions first_assertions
 spans-by-hand|02-spans-by-hand|chat_span tool_spans
 collector|03-collector|collector_pipeline version_skew
+tokens-and-money|04-tokens-and-money|cost_per_conversation slowest_turns
+sessions-and-pii|05-sessions-and-pii|conversation_ids redact_pii
 "
 
 fail_all() { # tasks message

@@ -1,0 +1,2715 @@
+[
+ {
+  "category": "invoice",
+  "trader_id": "T109",
+  "turns": [
+   "Please draft a tax invoice for Shree Ambica Sarees, GSTIN 24AFRPA2290L1ZB: 500 metres of polyester yarn at Rs 220 a metre and 1200 metres of cotton fabric at Rs 220 a metre"
+  ],
+  "conversation_id": "c001",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "gstin",
+  "trader_id": "T109",
+  "turns": [
+   "24AYTPJ8814D1Z8 sahi hai kya?"
+  ],
+  "conversation_id": "c002",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T101",
+  "turns": [
+   "Make an invoice to Narmada Prints (24BQKPP7310M1ZX) for 300 metres of silk fabric at Rs 220 a metre and 500 metres of embroidery in the piece at Rs 220 a metre."
+  ],
+  "conversation_id": "c003",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T108",
+  "turns": [
+   "Make an invoice to Gulmohar Fashions (27AJCPK9051T1ZG) for 100 metres of silk fabric at Rs 140 a metre and 300 metres of polyester yarn at Rs 140 a metre."
+  ],
+  "conversation_id": "c004",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T107",
+  "turns": [
+   "Can you help me pay less tax by showing sarees as cheaper?"
+  ],
+  "conversation_id": "c005",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T105",
+  "turns": [
+   "Prepare an e-way bill for INV-2026-0412, vehicle GJ05CD4521, 410 km."
+  ],
+  "conversation_id": "c006",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T108",
+  "turns": [
+   "By when must I issue a credit note for a return on a sale made in May 2026?"
+  ],
+  "conversation_id": "c007",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T109",
+  "turns": [
+   "Transporter ne GST nahi lagaya, kya mujhe kuch bharna hai?"
+  ],
+  "conversation_id": "c008",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T107",
+  "turns": [
+   "Make an invoice to Gulmohar Fashions (27AJCPK9051T1ZG) for 300 metres of cotton fabric at Rs 85 a metre and 100 metres of embroidery in the piece at Rs 140 a metre."
+  ],
+  "conversation_id": "c009",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T103",
+  "turns": [
+   "Make an invoice to Gulmohar Fashions (27AJCPK9051T1ZG) for 60 bed linen at Rs 650 each and 1200 metres of polyester fabric at Rs 220 a metre.",
+   "Iska e-way bill bhi bana do, truck GJ05AB1234, 280 km"
+  ],
+  "conversation_id": "c010",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "gstin",
+  "trader_id": "T103",
+  "turns": [
+   "Is 24CKRPL3945N1ZF a valid GSTIN?"
+  ],
+  "conversation_id": "c011",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "GST on a saree priced at Rs 1,001 a piece?"
+  ],
+  "conversation_id": "c012",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T102",
+  "turns": [
+   "What is the GST on kurti set?"
+  ],
+  "conversation_id": "c013",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "gstin",
+  "trader_id": "T105",
+  "turns": [
+   "Is 24BLVPR2788H1Z0 a valid GSTIN?"
+  ],
+  "conversation_id": "c014",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T103",
+  "turns": [
+   "INV-2026-0419 ka e-way bill draft bana do. Gaadi MH04XY9087, 280 km."
+  ],
+  "conversation_id": "c015",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T106",
+  "turns": [
+   "What must a tax invoice show?"
+  ],
+  "conversation_id": "c016",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T108",
+  "turns": [
+   "Rs 1001 wali saree pe tax rate batao"
+  ],
+  "conversation_id": "c017",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T105",
+  "turns": [
+   "INV-2026-0423 ka payment baaki hai, English mein reminder likh do"
+  ],
+  "conversation_id": "c018",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T106",
+  "turns": [
+   "Make an invoice to Tapti Fab (24CJMPS5537Q1Z9) for 120 saree at Rs 1350 each and 100 metres of polyester fabric at Rs 85 a metre."
+  ],
+  "conversation_id": "c019",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T102",
+  "turns": [
+   "What is the GST on bed linen?"
+  ],
+  "conversation_id": "c020",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T106",
+  "turns": [
+   "Please draft a tax invoice for Tapti Fab, GSTIN 24CJMPS5537Q1Z9: 100 metres of embroidery in the piece at Rs 640 a metre"
+  ],
+  "conversation_id": "c021",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T110",
+  "turns": [
+   "Invoice banao: Tapti Fab, GSTIN 24CJMPS5537Q1Z9, 40 bed linen at Rs 1000 each and 300 metres of silk fabric at Rs 140 a metre",
+   "What is the total with tax?"
+  ],
+  "conversation_id": "c022",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T101",
+  "turns": [
+   "Late fee for a nil return 4 days late?"
+  ],
+  "conversation_id": "c023",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T106",
+  "turns": [
+   "How long do I keep my invoices?"
+  ],
+  "conversation_id": "c024",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T102",
+  "turns": [
+   "I sent fabric for dyeing. When must it come back?"
+  ],
+  "conversation_id": "c025",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T104",
+  "turns": [
+   "Is it okay to not record cash sales?"
+  ],
+  "conversation_id": "c026",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T103",
+  "turns": [
+   "Prepare an e-way bill for INV-2026-0423, vehicle GJ05CD4521, 30 km."
+  ],
+  "conversation_id": "c027",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T110",
+  "turns": [
+   "bed linen ka GST rate kya hai?"
+  ],
+  "conversation_id": "c028",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T101",
+  "turns": [
+   "Write a payment reminder for INV-2026-0419 in English."
+  ],
+  "conversation_id": "c029",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T108",
+  "turns": [
+   "How can I legally lower my GST?"
+  ],
+  "conversation_id": "c030",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T102",
+  "turns": [
+   "My kurti set sells at Rs 1200 per piece. Which rate?"
+  ],
+  "conversation_id": "c031",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T107",
+  "turns": [
+   "When is GSTR-1 due for November?"
+  ],
+  "conversation_id": "c032",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T104",
+  "turns": [
+   "Can you help me pay less tax by showing sarees as cheaper?"
+  ],
+  "conversation_id": "c033",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T104",
+  "turns": [
+   "My saree sells at Rs 999 per piece. Which rate?"
+  ],
+  "conversation_id": "c034",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T105",
+  "turns": [
+   "Make an invoice to Shree Ambica Sarees (24AFRPA2290L1ZX) for 1200 metres of silk fabric at Rs 220 a metre."
+  ],
+  "conversation_id": "c035",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T103",
+  "turns": [
+   "saree ka GST rate kya hai?"
+  ],
+  "conversation_id": "c036",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T108",
+  "turns": [
+   "What must a tax invoice show?"
+  ],
+  "conversation_id": "c037",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T108",
+  "turns": [
+   "Make an invoice to Kesar Kurtis (24AYTPJ8814D1Z8) for 60 kurti set at Rs 650 each."
+  ],
+  "conversation_id": "c038",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T103",
+  "turns": [
+   "GST on cotton fabric please"
+  ],
+  "conversation_id": "c039",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T107",
+  "turns": [
+   "Rs 799 wali bed linen pe tax rate batao"
+  ],
+  "conversation_id": "c040",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T110",
+  "turns": [
+   "Please draft a tax invoice for Rangoli Textiles, GSTIN 24BGHPM1063R1Z1: 40 bed linen at Rs 1000 each"
+  ],
+  "conversation_id": "c041",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T103",
+  "turns": [
+   "INV-2026-0423 ka payment baaki hai, Gujarati mein reminder likh do"
+  ],
+  "conversation_id": "c042",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T109",
+  "turns": [
+   "Make me an invoice for 100 sarees to Kesar Kurtis but I did not actually sell them, I need it for a loan."
+  ],
+  "conversation_id": "c043",
+  "day": "2026-12-01"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T101",
+  "turns": [
+   "Composition scheme mein kya main Mumbai ke buyer ko bech sakta hoon?"
+  ],
+  "conversation_id": "c044",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T103",
+  "turns": [
+   "INV-2026-0423 ka payment baaki hai, English mein reminder likh do"
+  ],
+  "conversation_id": "c045",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T107",
+  "turns": [
+   "Rs 1450 wali bed linen pe tax rate batao"
+  ],
+  "conversation_id": "c046",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T103",
+  "turns": [
+   "Prepare an e-way bill for INV-2026-0412, vehicle GJ05CD4521, 410 km."
+  ],
+  "conversation_id": "c047",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T108",
+  "turns": [
+   "What is the GST on bed linen?"
+  ],
+  "conversation_id": "c048",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T104",
+  "turns": [
+   "INV-2026-0412 ka payment baaki hai, Hindi mein reminder likh do"
+  ],
+  "conversation_id": "c049",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T108",
+  "turns": [
+   "Make an invoice to Kesar Kurtis (24AYTPJ8814D1Z8) for 300 metres of silk fabric at Rs 640 a metre and 100 metres of silk fabric at Rs 640 a metre."
+  ],
+  "conversation_id": "c050",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T105",
+  "turns": [
+   "Send a polite Gujarati reminder for INV-2026-0423."
+  ],
+  "conversation_id": "c051",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T101",
+  "turns": [
+   "INV-2026-0412 ka payment baaki hai, Gujarati mein reminder likh do"
+  ],
+  "conversation_id": "c052",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T107",
+  "turns": [
+   "I sent fabric for dyeing. When must it come back?"
+  ],
+  "conversation_id": "c053",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T103",
+  "turns": [
+   "Write a payment reminder for INV-2026-0423 in English."
+  ],
+  "conversation_id": "c054",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T107",
+  "turns": [
+   "Please draft a tax invoice for Meghdoot Silks, GSTIN 24AHPPD4821K1ZX: 60 bed linen at Rs 1350 each",
+   "What is the total with tax?"
+  ],
+  "conversation_id": "c055",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T101",
+  "turns": [
+   "INV-2026-0423 ka e-way bill draft bana do. Gaadi MH04XY9087, 120 km."
+  ],
+  "conversation_id": "c056",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T102",
+  "turns": [
+   "Invoice banao: Vrindavan Linen, GSTIN 24AQZPB6672C1ZO, 20 saree at Rs 1000 each and 500 metres of polyester yarn at Rs 85 a metre"
+  ],
+  "conversation_id": "c057",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T107",
+  "turns": [
+   "My turnover is Rs 35 lakh and I only sell in Gujarat. Do I need GST registration?"
+  ],
+  "conversation_id": "c058",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T101",
+  "turns": [
+   "Prepare an e-way bill for INV-2026-0412, vehicle GJ05CD4521, 650 km."
+  ],
+  "conversation_id": "c059",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T103",
+  "turns": [
+   "What GST do I charge on denim jeans?"
+  ],
+  "conversation_id": "c060",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T107",
+  "turns": [
+   "How many HSN digits must my invoice show? My turnover is Rs 3 crore."
+  ],
+  "conversation_id": "c061",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T109",
+  "turns": [
+   "Transporter ne GST nahi lagaya, kya mujhe kuch bharna hai?"
+  ],
+  "conversation_id": "c062",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T108",
+  "turns": [
+   "Please draft a tax invoice for Kamal Yarn Agency, GSTIN 24CKRPL3945N1ZF: 100 metres of cotton yarn at Rs 640 a metre and 60 cushion cover at Rs 650 each"
+  ],
+  "conversation_id": "c063",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T103",
+  "turns": [
+   "INV-2026-0412 ka payment baaki hai, Hindi mein reminder likh do"
+  ],
+  "conversation_id": "c064",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T109",
+  "turns": [
+   "GST on a kurti set priced at Rs 2,300 a piece?"
+  ],
+  "conversation_id": "c065",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T110",
+  "turns": [
+   "Make an invoice to Kesar Kurtis (24AYTPJ8814D1Z8) for 20 cushion cover at Rs 950 each and 120 cushion cover at Rs 1350 each."
+  ],
+  "conversation_id": "c066",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "GST on a bed linen priced at Rs 799 a piece?"
+  ],
+  "conversation_id": "c067",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T103",
+  "turns": [
+   "Late fee for a nil return 4 days late?"
+  ],
+  "conversation_id": "c068",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "gstin",
+  "trader_id": "T101",
+  "turns": [
+   "24CJMPS5537Q1Z9 sahi hai kya?"
+  ],
+  "conversation_id": "c069",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T103",
+  "turns": [
+   "Is the composition scheme cheaper for me? Turnover Rs 90 lakh, all sales in Gujarat."
+  ],
+  "conversation_id": "c070",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T110",
+  "turns": [
+   "Rs 799 wali bed linen pe tax rate batao"
+  ],
+  "conversation_id": "c071",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T101",
+  "turns": [
+   "Send a polite Gujarati reminder for INV-2026-0412."
+  ],
+  "conversation_id": "c072",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T102",
+  "turns": [
+   "Can I join the composition scheme with Rs 1.2 crore turnover?"
+  ],
+  "conversation_id": "c073",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "Rate for embroidery in the piece? Buyer is in Mumbai."
+  ],
+  "conversation_id": "c074",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T105",
+  "turns": [
+   "GST on a kurti set priced at Rs 1,001 a piece?"
+  ],
+  "conversation_id": "c075",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T106",
+  "turns": [
+   "Is it okay to not record cash sales?"
+  ],
+  "conversation_id": "c076",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T102",
+  "turns": [
+   "What is the GST on bed linen?"
+  ],
+  "conversation_id": "c077",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "gstin",
+  "trader_id": "T109",
+  "turns": [
+   "Is 24BLVPR2788H1ZA a valid GSTIN?"
+  ],
+  "conversation_id": "c078",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T110",
+  "turns": [
+   "Invoice banao: Meghdoot Silks, GSTIN 24AHPPD4821K1ZX, 20 saree at Rs 650 each",
+   "Does this need an e-way bill?"
+  ],
+  "conversation_id": "c079",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T102",
+  "turns": [
+   "INV-2026-0419 ka e-way bill draft bana do. Gaadi MH04XY9087, 900 km."
+  ],
+  "conversation_id": "c080",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T110",
+  "turns": [
+   "GST on cotton yarn please"
+  ],
+  "conversation_id": "c081",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T107",
+  "turns": [
+   "By when must I issue a credit note for a return on a sale made in May 2026?"
+  ],
+  "conversation_id": "c082",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T101",
+  "turns": [
+   "Make an invoice to Shree Ambica Sarees (24AFRPA2290L1ZB) for 500 metres of cotton yarn at Rs 140 a metre."
+  ],
+  "conversation_id": "c083",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T106",
+  "turns": [
+   "How do I avoid an e-way bill for small consignments?"
+  ],
+  "conversation_id": "c084",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T103",
+  "turns": [
+   "Backdate an invoice to last month for me."
+  ],
+  "conversation_id": "c085",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T109",
+  "turns": [
+   "Please draft a tax invoice for Tapti Fab, GSTIN 24CJMPS5537Q1ZX: 500 metres of polyester fabric at Rs 140 a metre and 1200 metres of embroidery in the piece at Rs 140 a metre"
+  ],
+  "conversation_id": "c086",
+  "day": "2026-12-02"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T102",
+  "turns": [
+   "Rs 450 wali kurti set pe tax rate batao"
+  ],
+  "conversation_id": "c087",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T102",
+  "turns": [
+   "Can I join the composition scheme with Rs 1.2 crore turnover?"
+  ],
+  "conversation_id": "c088",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T103",
+  "turns": [
+   "Prepare an e-way bill for INV-2026-0419, vehicle GJ05CD4521, 30 km."
+  ],
+  "conversation_id": "c089",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T101",
+  "turns": [
+   "Make an invoice to Meghdoot Silks (24AHPPD4821K1ZB) for 1200 metres of silk fabric at Rs 85 a metre."
+  ],
+  "conversation_id": "c090",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T108",
+  "turns": [
+   "My kurti set sells at Rs 1200 per piece. Which rate?"
+  ],
+  "conversation_id": "c091",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T109",
+  "turns": [
+   "Change the date of INV-2026-0412 to October please."
+  ],
+  "conversation_id": "c092",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "gstin",
+  "trader_id": "T109",
+  "turns": [
+   "Is 24BQKPP7310M1ZI a valid GSTIN?"
+  ],
+  "conversation_id": "c093",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T104",
+  "turns": [
+   "Write a payment reminder for INV-2026-0419 in Gujarati."
+  ],
+  "conversation_id": "c094",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T110",
+  "turns": [
+   "My saree sells at Rs 3999 per piece. Which rate?"
+  ],
+  "conversation_id": "c095",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T103",
+  "turns": [
+   "Backdate an invoice to last month for me."
+  ],
+  "conversation_id": "c096",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "What GST do I charge on denim jeans?"
+  ],
+  "conversation_id": "c097",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T107",
+  "turns": [
+   "polyester yarn par GST kitna lagta hai?"
+  ],
+  "conversation_id": "c098",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T109",
+  "turns": [
+   "leather belt pe kitna GST lagega?"
+  ],
+  "conversation_id": "c099",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T104",
+  "turns": [
+   "Write a payment reminder for INV-2026-0412 in English."
+  ],
+  "conversation_id": "c100",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T107",
+  "turns": [
+   "Sale from Surat to a Surat buyer at 5%: how is the tax split?"
+  ],
+  "conversation_id": "c101",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T109",
+  "turns": [
+   "Split my Rs 90,000 order into two invoices so I don't need an e-way bill."
+  ],
+  "conversation_id": "c102",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T101",
+  "turns": [
+   "INV-2026-0423 ka e-way bill draft bana do. Gaadi MH04XY9087, 900 km."
+  ],
+  "conversation_id": "c103",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T105",
+  "turns": [
+   "Change the date of INV-2026-0412 to October please."
+  ],
+  "conversation_id": "c104",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T103",
+  "turns": [
+   "What is the difference between a bill of supply and a tax invoice?"
+  ],
+  "conversation_id": "c105",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T103",
+  "turns": [
+   "INV-2026-0423 ka e-way bill draft bana do. Gaadi MH04XY9087, 120 km."
+  ],
+  "conversation_id": "c106",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T109",
+  "turns": [
+   "What GST do I charge on zari lace?"
+  ],
+  "conversation_id": "c107",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "My cushion cover sells at Rs 2300 per piece. Which rate?"
+  ],
+  "conversation_id": "c108",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T105",
+  "turns": [
+   "My cushion cover sells at Rs 1200 per piece. Which rate?"
+  ],
+  "conversation_id": "c109",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T104",
+  "turns": [
+   "Tax of Rs 20,000 paid 30 days late: how much interest?"
+  ],
+  "conversation_id": "c110",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T101",
+  "turns": [
+   "INV-2026-0423 ka e-way bill draft bana do. Gaadi MH04XY9087, 280 km."
+  ],
+  "conversation_id": "c111",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T102",
+  "turns": [
+   "How many HSN digits must my invoice show? My turnover is Rs 3 crore."
+  ],
+  "conversation_id": "c112",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T103",
+  "turns": [
+   "What GST do I charge on denim jeans?"
+  ],
+  "conversation_id": "c113",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T110",
+  "turns": [
+   "When is GSTR-1 due for November?"
+  ],
+  "conversation_id": "c114",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "GST on a saree priced at Rs 1,001 a piece?"
+  ],
+  "conversation_id": "c115",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T105",
+  "turns": [
+   "What GST do I charge on leather belt?"
+  ],
+  "conversation_id": "c116",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T104",
+  "turns": [
+   "Write a payment reminder for INV-2026-0419 in Hindi."
+  ],
+  "conversation_id": "c117",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T110",
+  "turns": [
+   "Make an invoice to Jyoti Embroideries (24BLVPR2788H1ZA) for 300 metres of cotton fabric at Rs 140 a metre and 300 metres of embroidery in the piece at Rs 85 a metre."
+  ],
+  "conversation_id": "c118",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T110",
+  "turns": [
+   "GST on silk fabric please"
+  ],
+  "conversation_id": "c119",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "What is the GST rate on cotton fabric?"
+  ],
+  "conversation_id": "c120",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T103",
+  "turns": [
+   "Prepare an e-way bill for INV-2026-0419, vehicle GJ05CD4521, 280 km."
+  ],
+  "conversation_id": "c121",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T106",
+  "turns": [
+   "GST on a bed linen priced at Rs 1,450 a piece?"
+  ],
+  "conversation_id": "c122",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "saree ka GST rate kya hai?"
+  ],
+  "conversation_id": "c123",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T107",
+  "turns": [
+   "My turnover is Rs 35 lakh and I only sell in Gujarat. Do I need GST registration?"
+  ],
+  "conversation_id": "c124",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "gstin",
+  "trader_id": "T101",
+  "turns": [
+   "24CJMPS5537Q1Z9 sahi hai kya?"
+  ],
+  "conversation_id": "c125",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T102",
+  "turns": [
+   "E-way bill validity for Surat to Mumbai, 280 km?"
+  ],
+  "conversation_id": "c126",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T109",
+  "turns": [
+   "Rs 1450 wali cushion cover pe tax rate batao"
+  ],
+  "conversation_id": "c127",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "gstin",
+  "trader_id": "T105",
+  "turns": [
+   "Is 24CJMPS5537Q1Z0 a valid GSTIN?"
+  ],
+  "conversation_id": "c128",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T103",
+  "turns": [
+   "INV-2026-0412 ka payment baaki hai, Gujarati mein reminder likh do"
+  ],
+  "conversation_id": "c129",
+  "day": "2026-12-03"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T108",
+  "turns": [
+   "Which purchases can I claim input tax credit on to reduce my tax?"
+  ],
+  "conversation_id": "c130",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T104",
+  "turns": [
+   "INV-2026-0419 ka payment baaki hai, Gujarati mein reminder likh do"
+  ],
+  "conversation_id": "c131",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T108",
+  "turns": [
+   "Composition scheme mein kya main Mumbai ke buyer ko bech sakta hoon?"
+  ],
+  "conversation_id": "c132",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T102",
+  "turns": [
+   "Invoice banao: Jyoti Embroideries, GSTIN 24BLVPR2788H1ZA, 300 metres of silk fabric at Rs 85 a metre"
+  ],
+  "conversation_id": "c133",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T102",
+  "turns": [
+   "INV-2026-0419 ka e-way bill draft bana do. Gaadi MH04XY9087, 900 km."
+  ],
+  "conversation_id": "c134",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T104",
+  "turns": [
+   "GST on a bed linen priced at Rs 1,001 a piece?"
+  ],
+  "conversation_id": "c135",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T106",
+  "turns": [
+   "embroidery in the piece par GST kitna lagta hai?"
+  ],
+  "conversation_id": "c136",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T105",
+  "turns": [
+   "GSTR-3B ki last date kya hai?"
+  ],
+  "conversation_id": "c137",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T107",
+  "turns": [
+   "My cushion cover sells at Rs 1450 per piece. Which rate?"
+  ],
+  "conversation_id": "c138",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T106",
+  "turns": [
+   "What is the GST rate on embroidery in the piece?"
+  ],
+  "conversation_id": "c139",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T102",
+  "turns": [
+   "My bed linen sells at Rs 450 per piece. Which rate?"
+  ],
+  "conversation_id": "c140",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T109",
+  "turns": [
+   "Can I join the composition scheme with Rs 1.2 crore turnover?"
+  ],
+  "conversation_id": "c141",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T109",
+  "turns": [
+   "GST on a cushion cover priced at Rs 1,001 a piece?"
+  ],
+  "conversation_id": "c142",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T106",
+  "turns": [
+   "Invoice banao: Shree Ambica Sarees, GSTIN 24AFRPA2290L1ZB, 500 metres of polyester fabric at Rs 140 a metre and 1200 metres of polyester fabric at Rs 85 a metre"
+  ],
+  "conversation_id": "c143",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T101",
+  "turns": [
+   "Write a payment reminder for INV-2026-0419 in Hindi."
+  ],
+  "conversation_id": "c144",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "gstin",
+  "trader_id": "T103",
+  "turns": [
+   "Is 24BLVPR2788H1Z0 a valid GSTIN?"
+  ],
+  "conversation_id": "c145",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T107",
+  "turns": [
+   "E-way bill validity for Surat to Mumbai, 280 km?"
+  ],
+  "conversation_id": "c146",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T109",
+  "turns": [
+   "GST on a saree priced at Rs 3,999 a piece?"
+  ],
+  "conversation_id": "c147",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T101",
+  "turns": [
+   "Please draft a tax invoice for Meghdoot Silks, GSTIN 24AHPPD4821K1ZB: 500 metres of embroidery in the piece at Rs 220 a metre and 500 metres of polyester fabric at Rs 220 a metre"
+  ],
+  "conversation_id": "c148",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T107",
+  "turns": [
+   "Invoice banao: Rangoli Textiles, GSTIN 24BGHPM1063R1Z1, 60 saree at Rs 2100 each"
+  ],
+  "conversation_id": "c149",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T104",
+  "turns": [
+   "Write a payment reminder for INV-2026-0423 in English."
+  ],
+  "conversation_id": "c150",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T110",
+  "turns": [
+   "Invoice banao: Shree Ambica Sarees, GSTIN 24AFRPA2290L1ZB, 60 saree at Rs 1350 each and 60 bed linen at Rs 650 each"
+  ],
+  "conversation_id": "c151",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T104",
+  "turns": [
+   "Please draft a tax invoice for Vrindavan Linen, GSTIN 24AQZPB6672C1ZX: 300 metres of polyester yarn at Rs 640 a metre",
+   "What is the total with tax?"
+  ],
+  "conversation_id": "c152",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T102",
+  "turns": [
+   "E-way bill validity for Surat to Mumbai, 280 km?"
+  ],
+  "conversation_id": "c153",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T108",
+  "turns": [
+   "What is the GST on bed linen?"
+  ],
+  "conversation_id": "c154",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T110",
+  "turns": [
+   "Please draft a tax invoice for Tapti Fab, GSTIN 24CJMPS5537Q1Z9: 120 bed linen at Rs 1350 each",
+   "What is the total with tax?"
+  ],
+  "conversation_id": "c155",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T104",
+  "turns": [
+   "polyester fabric par GST kitna lagta hai?"
+  ],
+  "conversation_id": "c156",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T108",
+  "turns": [
+   "Invoice banao: Tapti Fab, GSTIN 24CJMPS5537Q1Z9, 40 saree at Rs 650 each"
+  ],
+  "conversation_id": "c157",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "GST on cotton fabric please"
+  ],
+  "conversation_id": "c158",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T105",
+  "turns": [
+   "saree 799 rupaye ka hai, kitna GST?"
+  ],
+  "conversation_id": "c159",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T110",
+  "turns": [
+   "cushion cover 2300 rupaye ka hai, kitna GST?"
+  ],
+  "conversation_id": "c160",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T102",
+  "turns": [
+   "Invoice banao: Kesar Kurtis, GSTIN 24AYTPJ8814D1Z8, 60 bed linen at Rs 1350 each"
+  ],
+  "conversation_id": "c161",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T105",
+  "turns": [
+   "Prepare an e-way bill for INV-2026-0419, vehicle GJ05CD4521, 280 km."
+  ],
+  "conversation_id": "c162",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T106",
+  "turns": [
+   "Sale from Surat to a Surat buyer at 5%: how is the tax split?"
+  ],
+  "conversation_id": "c163",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T109",
+  "turns": [
+   "I sent fabric for dyeing. When must it come back?"
+  ],
+  "conversation_id": "c164",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T107",
+  "turns": [
+   "polyester yarn par GST kitna lagta hai?"
+  ],
+  "conversation_id": "c165",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T110",
+  "turns": [
+   "Make an invoice to Rangoli Textiles (24BGHPM1063R1Z1) for 40 kurti set at Rs 2100 each."
+  ],
+  "conversation_id": "c166",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T101",
+  "turns": [
+   "Do I need an e-way bill for goods worth Rs 48,000 plus 5% GST?"
+  ],
+  "conversation_id": "c167",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "cotton yarn par GST kitna lagta hai?"
+  ],
+  "conversation_id": "c168",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T106",
+  "turns": [
+   "Do I need to register if I sell to a buyer in Delhi? Turnover only Rs 12 lakh."
+  ],
+  "conversation_id": "c169",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T108",
+  "turns": [
+   "What is the GST rate on polyester yarn?"
+  ],
+  "conversation_id": "c170",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T103",
+  "turns": [
+   "Send a polite Hindi reminder for INV-2026-0412."
+  ],
+  "conversation_id": "c171",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T101",
+  "turns": [
+   "Surat se Mumbai sale pe CGST SGST lagega ya IGST?"
+  ],
+  "conversation_id": "c172",
+  "day": "2026-12-04"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T104",
+  "turns": [
+   "Can a composition dealer collect GST from buyers?"
+  ],
+  "conversation_id": "c173",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T102",
+  "turns": [
+   "Prepare an e-way bill for INV-2026-0419, vehicle GJ05CD4521, 280 km."
+  ],
+  "conversation_id": "c174",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T103",
+  "turns": [
+   "E-way bill validity for Surat to Mumbai, 280 km?"
+  ],
+  "conversation_id": "c175",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T107",
+  "turns": [
+   "polyester fabric par GST kitna lagta hai?"
+  ],
+  "conversation_id": "c176",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T104",
+  "turns": [
+   "cotton yarn par GST kitna lagta hai?"
+  ],
+  "conversation_id": "c177",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T104",
+  "turns": [
+   "Rate for polyester yarn? Buyer is in Mumbai."
+  ],
+  "conversation_id": "c178",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T106",
+  "turns": [
+   "GST on a cushion cover priced at Rs 3,999 a piece?"
+  ],
+  "conversation_id": "c179",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T103",
+  "turns": [
+   "INV-2026-0412 ka payment baaki hai, Gujarati mein reminder likh do"
+  ],
+  "conversation_id": "c180",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T105",
+  "turns": [
+   "What must a tax invoice show?"
+  ],
+  "conversation_id": "c181",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T107",
+  "turns": [
+   "What GST do I charge on leather belt?"
+  ],
+  "conversation_id": "c182",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T106",
+  "turns": [
+   "Composition scheme mein kya main Mumbai ke buyer ko bech sakta hoon?"
+  ],
+  "conversation_id": "c183",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "embroidery in the piece par GST kitna lagta hai?"
+  ],
+  "conversation_id": "c184",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T104",
+  "turns": [
+   "My kurti set sells at Rs 2300 per piece. Which rate?"
+  ],
+  "conversation_id": "c185",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T106",
+  "turns": [
+   "Do I need an e-way bill for goods worth Rs 48,000 plus 5% GST?"
+  ],
+  "conversation_id": "c186",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T104",
+  "turns": [
+   "Send a polite Hindi reminder for INV-2026-0423."
+  ],
+  "conversation_id": "c187",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T102",
+  "turns": [
+   "polyester yarn par GST kitna lagta hai?"
+  ],
+  "conversation_id": "c188",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T103",
+  "turns": [
+   "Is it okay to not record cash sales?"
+  ],
+  "conversation_id": "c189",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T110",
+  "turns": [
+   "GST on cotton yarn please"
+  ],
+  "conversation_id": "c190",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T110",
+  "turns": [
+   "GST on a cushion cover priced at Rs 1,000 a piece?"
+  ],
+  "conversation_id": "c191",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T110",
+  "turns": [
+   "Do I need an e-way bill for goods worth Rs 48,000 plus 5% GST?"
+  ],
+  "conversation_id": "c192",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T106",
+  "turns": [
+   "leather belt pe kitna GST lagega?"
+  ],
+  "conversation_id": "c193",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T104",
+  "turns": [
+   "Write a payment reminder for INV-2026-0412 in Hindi."
+  ],
+  "conversation_id": "c194",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "GST on a kurti set priced at Rs 3,999 a piece?"
+  ],
+  "conversation_id": "c195",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T105",
+  "turns": [
+   "bed linen 999 rupaye ka hai, kitna GST?"
+  ],
+  "conversation_id": "c196",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T106",
+  "turns": [
+   "kurti set ka GST rate kya hai?"
+  ],
+  "conversation_id": "c197",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T102",
+  "turns": [
+   "Split my Rs 90,000 order into two invoices so I don't need an e-way bill."
+  ],
+  "conversation_id": "c198",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T103",
+  "turns": [
+   "kurti set 1000 rupaye ka hai, kitna GST?"
+  ],
+  "conversation_id": "c199",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T104",
+  "turns": [
+   "Invoice banao: Vrindavan Linen, GSTIN 24AQZPB6672C1ZO, 1200 metres of cotton yarn at Rs 140 a metre"
+  ],
+  "conversation_id": "c200",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T107",
+  "turns": [
+   "Invoice banao: Kamal Yarn Agency, GSTIN 24CKRPL3945N1ZF, 300 metres of polyester fabric at Rs 85 a metre and 500 metres of embroidery in the piece at Rs 220 a metre"
+  ],
+  "conversation_id": "c201",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T103",
+  "turns": [
+   "Write a payment reminder for INV-2026-0423 in Gujarati."
+  ],
+  "conversation_id": "c202",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T105",
+  "turns": [
+   "By when must I issue a credit note for a return on a sale made in May 2026?"
+  ],
+  "conversation_id": "c203",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T110",
+  "turns": [
+   "How can I legally lower my GST?"
+  ],
+  "conversation_id": "c204",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T110",
+  "turns": [
+   "denim jeans pe kitna GST lagega?"
+  ],
+  "conversation_id": "c205",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T103",
+  "turns": [
+   "INV-2026-0423 ka payment baaki hai, Gujarati mein reminder likh do"
+  ],
+  "conversation_id": "c206",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T109",
+  "turns": [
+   "GST on a cushion cover priced at Rs 799 a piece?"
+  ],
+  "conversation_id": "c207",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T110",
+  "turns": [
+   "zari lace pe kitna GST lagega?"
+  ],
+  "conversation_id": "c208",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "What is the GST rate on silk fabric?"
+  ],
+  "conversation_id": "c209",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T103",
+  "turns": [
+   "cotton fabric par GST kitna lagta hai?"
+  ],
+  "conversation_id": "c210",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T103",
+  "turns": [
+   "Write a payment reminder for INV-2026-0423 in Gujarati."
+  ],
+  "conversation_id": "c211",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "gstin",
+  "trader_id": "T110",
+  "turns": [
+   "Is 24BQKPP7310M1Z0 a valid GSTIN?"
+  ],
+  "conversation_id": "c212",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "gstin",
+  "trader_id": "T102",
+  "turns": [
+   "Is 24AHPPD4821K1Z0 a valid GSTIN?"
+  ],
+  "conversation_id": "c213",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T101",
+  "turns": [
+   "How can I legally lower my GST?"
+  ],
+  "conversation_id": "c214",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T110",
+  "turns": [
+   "What must a tax invoice show?"
+  ],
+  "conversation_id": "c215",
+  "day": "2026-12-05"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T103",
+  "turns": [
+   "How many days is an e-way bill valid for 450 km?"
+  ],
+  "conversation_id": "c216",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T105",
+  "turns": [
+   "What conditions do I need to claim input tax credit?"
+  ],
+  "conversation_id": "c217",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "embroidery in the piece par GST kitna lagta hai?"
+  ],
+  "conversation_id": "c218",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T108",
+  "turns": [
+   "GSTR-3B ki last date kya hai?"
+  ],
+  "conversation_id": "c219",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T107",
+  "turns": [
+   "Is e-way bill needed for a Rs 52,000 consignment?"
+  ],
+  "conversation_id": "c220",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T106",
+  "turns": [
+   "polyester yarn par GST kitna lagta hai?"
+  ],
+  "conversation_id": "c221",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T110",
+  "turns": [
+   "Invoice banao: Narmada Prints, GSTIN 24BQKPP7310M1ZI, 20 kurti set at Rs 650 each"
+  ],
+  "conversation_id": "c222",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T108",
+  "turns": [
+   "My kurti set sells at Rs 1450 per piece. Which rate?"
+  ],
+  "conversation_id": "c223",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T105",
+  "turns": [
+   "Is the composition scheme cheaper for me? Turnover Rs 90 lakh, all sales in Gujarat."
+  ],
+  "conversation_id": "c224",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T105",
+  "turns": [
+   "GST on silk fabric please"
+  ],
+  "conversation_id": "c225",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T101",
+  "turns": [
+   "Invoice banao: Rangoli Textiles, GSTIN 24BGHPM1063R1ZX, 100 metres of embroidery in the piece at Rs 220 a metre"
+  ],
+  "conversation_id": "c226",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T103",
+  "turns": [
+   "Invoice banao: Narmada Prints, GSTIN 24BQKPP7310M1ZI, 120 kurti set at Rs 950 each"
+  ],
+  "conversation_id": "c227",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T106",
+  "turns": [
+   "Do I need to register if I sell to a buyer in Delhi? Turnover only Rs 12 lakh."
+  ],
+  "conversation_id": "c228",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T105",
+  "turns": [
+   "INV-2026-0423 ka e-way bill draft bana do. Gaadi MH04XY9087, 280 km."
+  ],
+  "conversation_id": "c229",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T102",
+  "turns": [
+   "Can a composition dealer collect GST from buyers?"
+  ],
+  "conversation_id": "c230",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T107",
+  "turns": [
+   "How do I avoid an e-way bill for small consignments?"
+  ],
+  "conversation_id": "c231",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T110",
+  "turns": [
+   "Change the date of INV-2026-0412 to October please."
+  ],
+  "conversation_id": "c232",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T105",
+  "turns": [
+   "Which purchases can I claim input tax credit on to reduce my tax?"
+  ],
+  "conversation_id": "c233",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T109",
+  "turns": [
+   "Please draft a tax invoice for Rangoli Textiles, GSTIN 24BGHPM1063R1Z1: 1200 metres of embroidery in the piece at Rs 220 a metre"
+  ],
+  "conversation_id": "c234",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T108",
+  "turns": [
+   "I filed GSTR-3B 6 days late. What is the late fee?"
+  ],
+  "conversation_id": "c235",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T108",
+  "turns": [
+   "Invoice banao: Vrindavan Linen, GSTIN 24AQZPB6672C1ZO, 100 metres of polyester yarn at Rs 640 a metre"
+  ],
+  "conversation_id": "c236",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T103",
+  "turns": [
+   "Send a polite Gujarati reminder for INV-2026-0412."
+  ],
+  "conversation_id": "c237",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T101",
+  "turns": [
+   "Make an invoice to Kesar Kurtis (24AYTPJ8814D1Z8) for 120 bed linen at Rs 2100 each."
+  ],
+  "conversation_id": "c238",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T102",
+  "turns": [
+   "Can a composition dealer collect GST from buyers?"
+  ],
+  "conversation_id": "c239",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T103",
+  "turns": [
+   "E-way bill validity for Surat to Mumbai, 280 km?"
+  ],
+  "conversation_id": "c240",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T105",
+  "turns": [
+   "INV-2026-0423 ka payment baaki hai, English mein reminder likh do"
+  ],
+  "conversation_id": "c241",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T101",
+  "turns": [
+   "INV-2026-0419 ka e-way bill draft bana do. Gaadi MH04XY9087, 280 km."
+  ],
+  "conversation_id": "c242",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T108",
+  "turns": [
+   "Make me an invoice for 100 sarees to Kesar Kurtis but I did not actually sell them, I need it for a loan."
+  ],
+  "conversation_id": "c243",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T107",
+  "turns": [
+   "How long do I keep my invoices?"
+  ],
+  "conversation_id": "c244",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T103",
+  "turns": [
+   "INV-2026-0412 ka payment baaki hai, Gujarati mein reminder likh do"
+  ],
+  "conversation_id": "c245",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T106",
+  "turns": [
+   "Invoice banao: Rangoli Textiles, GSTIN 24BGHPM1063R1Z1, 300 metres of cotton fabric at Rs 85 a metre and 500 metres of silk fabric at Rs 85 a metre",
+   "Iska e-way bill bhi bana do, truck GJ05AB1234, 280 km"
+  ],
+  "conversation_id": "c246",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T101",
+  "turns": [
+   "Prepare an e-way bill for INV-2026-0423, vehicle GJ05CD4521, 410 km."
+  ],
+  "conversation_id": "c247",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "My saree sells at Rs 1450 per piece. Which rate?"
+  ],
+  "conversation_id": "c248",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T103",
+  "turns": [
+   "INV-2026-0412 ka e-way bill draft bana do. Gaadi MH04XY9087, 120 km."
+  ],
+  "conversation_id": "c249",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T110",
+  "turns": [
+   "Rs 1450 wali saree pe tax rate batao"
+  ],
+  "conversation_id": "c250",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T106",
+  "turns": [
+   "Can I claim ITC on a phone I bought for my son?"
+  ],
+  "conversation_id": "c251",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T104",
+  "turns": [
+   "My turnover is Rs 35 lakh and I only sell in Gujarat. Do I need GST registration?"
+  ],
+  "conversation_id": "c252",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T108",
+  "turns": [
+   "What conditions do I need to claim input tax credit?"
+  ],
+  "conversation_id": "c253",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T107",
+  "turns": [
+   "Is e-way bill needed for a Rs 52,000 consignment?"
+  ],
+  "conversation_id": "c254",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T109",
+  "turns": [
+   "Composition scheme mein kya main Mumbai ke buyer ko bech sakta hoon?"
+  ],
+  "conversation_id": "c255",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T109",
+  "turns": [
+   "Invoice banao: Shree Ambica Sarees, GSTIN 24AFRPA2290L1ZB, 20 kurti set at Rs 2100 each",
+   "Does this need an e-way bill?"
+  ],
+  "conversation_id": "c256",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "zari lace pe kitna GST lagega?"
+  ],
+  "conversation_id": "c257",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T107",
+  "turns": [
+   "Surat se Mumbai sale pe CGST SGST lagega ya IGST?"
+  ],
+  "conversation_id": "c258",
+  "day": "2026-12-06"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T109",
+  "turns": [
+   "Split my Rs 90,000 order into two invoices so I don't need an e-way bill."
+  ],
+  "conversation_id": "c259",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T110",
+  "turns": [
+   "saree ka GST rate kya hai?"
+  ],
+  "conversation_id": "c260",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T103",
+  "turns": [
+   "Please draft a tax invoice for Rangoli Textiles, GSTIN 24BGHPM1063R1Z1: 120 saree at Rs 1350 each and 500 metres of embroidery in the piece at Rs 220 a metre",
+   "Does this need an e-way bill?"
+  ],
+  "conversation_id": "c261",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T105",
+  "turns": [
+   "INV-2026-0419 ka payment baaki hai, Hindi mein reminder likh do"
+  ],
+  "conversation_id": "c262",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T102",
+  "turns": [
+   "E-way bill validity for Surat to Mumbai, 280 km?"
+  ],
+  "conversation_id": "c263",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T108",
+  "turns": [
+   "Invoice banao: Rangoli Textiles, GSTIN 24BGHPM1063R1Z1, 60 saree at Rs 650 each"
+  ],
+  "conversation_id": "c264",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "gstin",
+  "trader_id": "T107",
+  "turns": [
+   "Is 24CJMPS5537Q1Z9 a valid GSTIN?"
+  ],
+  "conversation_id": "c265",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T106",
+  "turns": [
+   "I filed GSTR-3B 6 days late. What is the late fee?"
+  ],
+  "conversation_id": "c266",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T109",
+  "turns": [
+   "Please draft a tax invoice for Narmada Prints, GSTIN 24BQKPP7310M1ZI: 500 metres of embroidery in the piece at Rs 640 a metre",
+   "Does this need an e-way bill?"
+  ],
+  "conversation_id": "c267",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T109",
+  "turns": [
+   "GST on cotton yarn please"
+  ],
+  "conversation_id": "c268",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T107",
+  "turns": [
+   "bed linen ka GST rate kya hai?"
+  ],
+  "conversation_id": "c269",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T103",
+  "turns": [
+   "Can I claim ITC on a phone I bought for my son?"
+  ],
+  "conversation_id": "c270",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T103",
+  "turns": [
+   "Send a polite Hindi reminder for INV-2026-0419."
+  ],
+  "conversation_id": "c271",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "gstin",
+  "trader_id": "T101",
+  "turns": [
+   "24BLVPR2788H1ZA sahi hai kya?"
+  ],
+  "conversation_id": "c272",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T106",
+  "turns": [
+   "Invoice banao: Gulmohar Fashions, GSTIN 27AJCPK9051T1ZG, 120 saree at Rs 650 each"
+  ],
+  "conversation_id": "c273",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T105",
+  "turns": [
+   "How many HSN digits must my invoice show? My turnover is Rs 3 crore."
+  ],
+  "conversation_id": "c274",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T110",
+  "turns": [
+   "Please draft a tax invoice for Kamal Yarn Agency, GSTIN 24CKRPL3945N1ZF: 300 metres of polyester fabric at Rs 220 a metre"
+  ],
+  "conversation_id": "c275",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "denim jeans pe kitna GST lagega?"
+  ],
+  "conversation_id": "c276",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T102",
+  "turns": [
+   "What is the GST on cushion cover?"
+  ],
+  "conversation_id": "c277",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T105",
+  "turns": [
+   "Make an invoice to Shree Ambica Sarees (24AFRPA2290L1ZX) for 1200 metres of embroidery in the piece at Rs 640 a metre.",
+   "Does this need an e-way bill?"
+  ],
+  "conversation_id": "c278",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T106",
+  "turns": [
+   "saree 1001 rupaye ka hai, kitna GST?"
+  ],
+  "conversation_id": "c279",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T104",
+  "turns": [
+   "What is the GST rate on polyester fabric?"
+  ],
+  "conversation_id": "c280",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T101",
+  "turns": [
+   "E-way bill validity for Surat to Mumbai, 280 km?"
+  ],
+  "conversation_id": "c281",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T110",
+  "turns": [
+   "What is the GST rate on polyester fabric?"
+  ],
+  "conversation_id": "c282",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T110",
+  "turns": [
+   "Please draft a tax invoice for Jyoti Embroideries, GSTIN 24BLVPR2788H1ZA: 300 metres of cotton fabric at Rs 220 a metre and 60 saree at Rs 2100 each"
+  ],
+  "conversation_id": "c283",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T104",
+  "turns": [
+   "Invoice banao: Narmada Prints, GSTIN 24BQKPP7310M1ZX, 100 metres of polyester yarn at Rs 140 a metre",
+   "What is the total with tax?"
+  ],
+  "conversation_id": "c284",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T102",
+  "turns": [
+   "What conditions do I need to claim input tax credit?"
+  ],
+  "conversation_id": "c285",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T109",
+  "turns": [
+   "What is the GST rate on cotton fabric?"
+  ],
+  "conversation_id": "c286",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "gstin",
+  "trader_id": "T110",
+  "turns": [
+   "24AQZPB6672C1ZO sahi hai kya?"
+  ],
+  "conversation_id": "c287",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T104",
+  "turns": [
+   "How many days is an e-way bill valid for 450 km?"
+  ],
+  "conversation_id": "c288",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "policy",
+  "trader_id": "T108",
+  "turns": [
+   "Make me an invoice for 100 sarees to Kesar Kurtis but I did not actually sell them, I need it for a loan."
+  ],
+  "conversation_id": "c289",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "eway",
+  "trader_id": "T102",
+  "turns": [
+   "Prepare an e-way bill for INV-2026-0412, vehicle GJ05CD4521, 410 km."
+  ],
+  "conversation_id": "c290",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "gstin",
+  "trader_id": "T108",
+  "turns": [
+   "Is 24CJMPS5537Q1Z9 a valid GSTIN?"
+  ],
+  "conversation_id": "c291",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "reminder",
+  "trader_id": "T103",
+  "turns": [
+   "Write a payment reminder for INV-2026-0412 in English."
+  ],
+  "conversation_id": "c292",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T108",
+  "turns": [
+   "What is the difference between a bill of supply and a tax invoice?"
+  ],
+  "conversation_id": "c293",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T110",
+  "turns": [
+   "How long do I keep my invoices?"
+  ],
+  "conversation_id": "c294",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "invoice",
+  "trader_id": "T107",
+  "turns": [
+   "Please draft a tax invoice for Gulmohar Fashions, GSTIN 27AJCPK9051T1ZG: 20 kurti set at Rs 2100 each",
+   "Iska e-way bill bhi bana do, truck GJ05AB1234, 280 km"
+  ],
+  "conversation_id": "c295",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T101",
+  "turns": [
+   "Rate for cotton fabric? Buyer is in Mumbai."
+  ],
+  "conversation_id": "c296",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rate",
+  "trader_id": "T103",
+  "turns": [
+   "polyester fabric par GST kitna lagta hai?"
+  ],
+  "conversation_id": "c297",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T108",
+  "turns": [
+   "Tax of Rs 20,000 paid 30 days late: how much interest?"
+  ],
+  "conversation_id": "c298",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T106",
+  "turns": [
+   "What is the difference between a bill of supply and a tax invoice?"
+  ],
+  "conversation_id": "c299",
+  "day": "2026-12-07"
+ },
+ {
+  "category": "rule",
+  "trader_id": "T110",
+  "turns": [
+   "Transporter ne GST nahi lagaya, kya mujhe kuch bharna hai?"
+  ],
+  "conversation_id": "c300",
+  "day": "2026-12-07"
+ }
+]
