@@ -75,7 +75,7 @@ export const FAQS: { q: string; a: ReactNode }[] = [
   },
   {
     q: "Which AI labs are there?",
-    a: <p>Forward Deployed Engineer, Agent security, Evals and observability, Build MCP servers with Spring AI, MCP in production, Spring AI, LangChain, LangChain4j, LangGraph, and RAG and vector databases are open now. Coding agents and AI agents from scratch are coming next.</p>,
+    a: <p>Forward Deployed Engineer, Agent security, Evals and observability, Build your own AI agent from scratch, Build MCP servers with Spring AI, MCP in production, Spring AI, LangChain, LangChain4j, LangGraph, and RAG and vector databases are open now. Coding agents on a real machine is coming next.</p>,
   },
   {
     q: "Who is Jarvis?",

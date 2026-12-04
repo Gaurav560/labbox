@@ -13,5 +13,5 @@ export const HERO_COURSES: HeroCourse[] = [
   { id: "langchain4j", title: "LangChain4j", short: "LangChain4j", live: true, line: "AI apps and agents in Java, the way companies run them." },
   { id: "coding-agents", title: "Coding agents on a real machine", short: "Coding agents", live: false, line: "Work with Claude Code and Codex like a professional engineer." },
   { id: "mcp-servers", title: "Build MCP servers with Spring AI", short: "MCP servers", live: true, line: "Build an MCP server in Spring AI that any AI assistant can use, lock its door, and connect your own assistant to it." },
-  { id: "agent-from-scratch", title: "Build your own AI agent from scratch", short: "AI agents from scratch", live: false, line: "Write the agent loop yourself: tools, context and memory." },
+  { id: "agent-from-scratch", title: "Build your own AI agent from scratch", short: "AI agents from scratch", live: true, line: "Write the agent loop yourself: tools, context and memory." },
 ];
