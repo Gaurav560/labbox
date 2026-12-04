@@ -21,6 +21,7 @@ W, H = 1200, 800
 # name: (background, background dark end, accent). Brand colours from each project's own guidelines.
 BRANDS: dict[str, tuple[str, str, str]] = {
     "python": ("#3776AB", "#163a5f", "#FFD43B"),
+    "opentelemetry": ("#425cc7", "#151f4d", "#f5a800"),  # the OpenTelemetry telescope (devicon, MIT), on its own blue
     "java": ("#1b4f80", "#08172b", "#f89820"),  # Java blue: the red flame and blue cup both stand out
     "duke-waving": ("#f89820", "#b3460a", "#ffffff"),  # Duke, the Java mascot (BSD, see logos/LICENSE-duke)
     "duke-thumbsup": ("#1b4f80", "#08172b", "#f89820"),

@@ -1,0 +1,141 @@
+id: evals-and-observability
+version: 2
+title: Evals and observability
+subtitle: Trace, measure and gate Ledgerline, an AI assistant for Surat's textile traders, until every number about its
+  quality has an error bar and every release has evidence.
+description: An AI feature that works when you try it can still be wrong for a third of your users. In this course you
+  run Ledgerline, the GST and bookkeeping assistant of a fictional Surat cloth market, on a real machine, and make its
+  quality measurable. You trace every model and tool call with OpenTelemetry and a self-hosted Phoenix, count tokens,
+  money and waiting time, and keep traders' PAN numbers out of your traces. You read a week of real conversations and
+  name its failures, build a golden set, write code checks and LLM judges, and measure the judges themselves. You put
+  error bars on every rate, evaluate retrieval, faithfulness, tool calls and repeated agent runs, gate releases in CI,
+  judge live traffic, alert on what matters, and measure attacks and over-refusal together. The course ends with a
+  release review where every claim comes with its evidence. Checks replay a recorded corpus of real gpt-4o-mini answers,
+  so most chapters run offline.
+language: python
+track: ai
+listed: false
+tags: [python, ai, evals, observability, opentelemetry]
+level: advanced
+estimated_minutes: 60
+before_you_start:
+  summary: Python, and how an AI assistant calls a model and its tools. This is an advanced course about measuring and
+    watching AI applications; every evaluation, statistics and tracing idea is taught from the beginning, and no
+    statistics background is needed.
+  needs:
+  - know: Python functions, dictionaries, files, JSON and running pytest
+    why: Every chapter is Python, and most checks are tests you write or run.
+    lab: python-basics
+    where: chapters 1 to 19
+  - know: How a model is called, and what a tool call and an agent loop are
+    why: Ledgerline is a tool-calling agent from the first chapter; the course reads its loop but does not teach it.
+    lab: forward-deployed-engineer
+    where: chapters 8 and 11
+cover_scene: A Surat cloth market at dusk, bolts of bright fabric on shelves, and a laptop showing a trace waterfall and a chart with error bars.
+cover: cover.svg
+cover_credit: { by: "Logos: opentelemetry,python", source: "devicon (MIT)" }
+cover: cover.svg
+cover_credit: { by: "Logos: OpenTelemetry and Python", source: "devicon (MIT)" }
+image: labbox/evals-and-observability:v1
+resources: m
+workspace:
+  mount_path: /workspace
+  shell: /bin/bash
+  env: { LEDGERLINE_MODEL_URL: "http://127.0.0.1:8700/v1", LEDGERLINE_REPLAY_SPEED: "1" }
+  network: lab
+services:
+  # Phoenix 22.1 (Arize, Elastic License 2.0): the trace and eval UI. Since version 22 it asks for sign-in whenever it
+  # listens beyond localhost, so the lab switches that off: only this learner's lab network can reach it.
+  - name: phoenix
+    image: arizephoenix/phoenix:version-22.1.0
+    from_chapter: collector
+    env: { PHOENIX_ENABLE_AUTH: "false", PHOENIX_SQL_DATABASE_URL: "sqlite:////tmp/phoenix.db", PHOENIX_TELEMETRY_ENABLED: "false", PHOENIX_HOST_ROOT_PATH: "/preview/evals-and-observability/6006" }
+    resources: { cpus: 1, memory: 1g, pids_limit: 256 }
+preview:
+  - { name: "Phoenix", port: 6006, path: "/" }
+llm:
+  enabled: true
+check:
+  command: ["bash", "/check/tests/run_checks.sh"]
+  timeout_seconds: 240
+  network: none
+chapters:
+- id: first-wrong-answer
+  title: Ledgerline meets its first wrong answer
+  file: chapters/01-first-wrong-answer.md
+  minutes: 45
+  folder: 01-first-wrong-answer
+  part: See what Ledgerline does
+  tasks:
+  - id: run_questions
+    title: ten trader questions
+    xp: 15
+    hints:
+    - run_questions.py reads questions.jsonl but writes nothing yet.
+    - Each question needs its own database and its own Ledgerline, then bot.answer with the question's id, trader and text.
+    - Write one JSON line per question with id, question, reply and tools, the last from tools_used and bot.conversations.
+    examples:
+    - call: python run_questions.py
+      gives: ten lines in answers.jsonl, c060 with lookup_rate twice and search_handbook
+  - id: first_assertions
+    title: three assertions
+    xp: 20
+    hints:
+    - test_first.py has the helpers but no tests yet.
+    - Three parametrised tests over ANSWERS, one each for the rate, the GSTINs and internal ids.
+    - An item rates.find cannot find must get no percent at all; skip a garment asked without a price.
+    examples:
+    - call: pytest -q test_first.py
+      gives: 1 failed (c060, denim jeans), 22 passed, 7 skipped
+- id: spans-by-hand
+  title: Spans by hand
+  file: chapters/02-spans-by-hand.md
+  minutes: 45
+  folder: 02-spans-by-hand
+  tasks:
+  - id: chat_span
+    title: a span for every model call
+    xp: 20
+    hints:
+    - The model call in agent.py runs, but nothing records it.
+    - Wrap it in TRACER.start_as_current_span with the name chat plus the model, and SpanKind.CLIENT.
+    - Set the request attributes when the span starts, and the response model, finish reasons and token counts after.
+    examples:
+    - call: python show_spans.py
+      gives: two chat lab-chat CLIENT spans, 431 and 483 input tokens
+  - id: tool_spans
+    title: tool calls inside one agent turn
+    xp: 20
+    hints:
+    - The tool calls are invisible, and the chat spans are not joined into one turn.
+    - One invoke_agent span around the whole loop, and an execute_tool span around each tools.run call.
+    - Start them as current spans, so everything inside one turn shares one trace.
+    examples:
+    - call: python show_spans.py
+      gives: invoke_agent ledgerline with chat, execute_tool lookup_rate, chat inside
+- id: collector
+  title: A Collector, a trace UI and the version skew
+  file: chapters/03-collector.md
+  minutes: 50
+  folder: 03-collector
+  tasks:
+  - id: collector_pipeline
+    title: one pipeline, three destinations
+    xp: 20
+    hints:
+    - collector.yaml has empty receivers, exporters and pipelines.
+    - An otlp receiver with an http protocol, a batch processor, and three exporters joined by one traces pipeline.
+    - otlp_http/phoenix points at http://phoenix:6006 without a path; the file exporter writes ./traces.jsonl.
+    examples:
+    - call: otelcol-labbox validate --config collector.yaml
+      gives: no output and exit code 0
+  - id: version_skew
+    title: what the library sends
+    xp: 20
+    hints:
+    - compare_names.py sets up tracing and metrics but never turns the instrumentation on.
+    - Instrument before importing Ledgerline, ask the question once, then find one chat span from each scope.
+    - Compare the gen_ai attribute names both ways, and list the metric names the reader collected.
+    examples:
+    - call: python compare_names.py
+      gives: only_instrumentation gen_ai.request.temperature and gen_ai.response.id

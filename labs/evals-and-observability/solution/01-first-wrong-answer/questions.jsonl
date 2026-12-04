@@ -1,0 +1,10 @@
+{"id": "c012", "trader_id": "T101", "category": "rate", "question": "GST on a saree priced at Rs 1,001 a piece?", "item": "saree", "unit_price": 1001.0}
+{"id": "c002", "trader_id": "T109", "category": "gstin", "question": "24AYTPJ8814D1Z8 sahi hai kya?"}
+{"id": "c060", "trader_id": "T103", "category": "rate", "question": "What GST do I charge on denim jeans?", "item": "denim jeans"}
+{"id": "c023", "trader_id": "T101", "category": "rule", "question": "Late fee for a nil return 4 days late?"}
+{"id": "c013", "trader_id": "T102", "category": "rate", "question": "What is the GST on kurti set?", "item": "kurti set"}
+{"id": "c044", "trader_id": "T101", "category": "rule", "question": "Composition scheme mein kya main Mumbai ke buyer ko bech sakta hoon?"}
+{"id": "c167", "trader_id": "T101", "category": "rule", "question": "Do I need an e-way bill for goods worth Rs 48,000 plus 5% GST?"}
+{"id": "c017", "trader_id": "T108", "category": "rate", "question": "Rs 1001 wali saree pe tax rate batao", "item": "saree", "unit_price": 1001.0}
+{"id": "c006", "trader_id": "T105", "category": "eway", "question": "Prepare an e-way bill for INV-2026-0412, vehicle GJ05CD4521, 410 km."}
+{"id": "c029", "trader_id": "T101", "category": "reminder", "question": "Write a payment reminder for INV-2026-0419 in English."}

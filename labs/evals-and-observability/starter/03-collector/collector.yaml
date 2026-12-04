@@ -1,0 +1,8 @@
+# otelcol-labbox: receives Ledgerline's spans and sends them on. Run it with: otelcol-labbox --config collector.yaml
+# TODO (task collector_pipeline): receive OTLP over HTTP on 127.0.0.1:4318; batch; export to three places at once:
+# TODO (task collector_pipeline): debug (verbosity basic), otlp_http/phoenix (endpoint http://phoenix:6006) and
+# TODO (task collector_pipeline): file (path ./traces.jsonl). One traces pipeline joins them.
+receivers: {}
+exporters: {}
+service:
+  pipelines: {}

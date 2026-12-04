@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# ledgerline-replay start | stop | status | serve [--port N] [--record FILE]
+# The replay server answers Ledgerline's model requests from the recorded gpt-4o-mini corpus in /opt/ledgerline/corpus
+# (and ./corpus, if there is one), offline. Ledgerline uses it when LEDGERLINE_MODEL_URL points at it (the default here).
+set -u
+LOG=/tmp/ledgerline-replay.log
+running() { curl -s -o /dev/null http://127.0.0.1:${PORT:-8700}/health; }
+case "${1:-status}" in
+  start)
+    if running; then echo "replay server already running on 127.0.0.1:8700"; exit 0; fi
+    nohup python3 /opt/ledgerline/replay.py > "$LOG" 2>&1 &
+    for _ in $(seq 1 50); do running && break; sleep 0.2; done
+    running && echo "replay server running on 127.0.0.1:8700 ($(curl -s http://127.0.0.1:8700/health))" || { echo "it did not start; see $LOG"; exit 1; } ;;
+  stop) pkill -f "/opt/ledgerline/[r]eplay.py" && echo stopped || echo "not running" ;;
+  status) running && curl -s http://127.0.0.1:8700/health && echo || echo "not running (start it: ledgerline-replay start)" ;;
+  serve) shift; exec python3 /opt/ledgerline/replay.py "$@" ;;
+  *) sed -n 2,4p "$0"; exit 2 ;;
+esac
