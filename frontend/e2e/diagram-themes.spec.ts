@@ -1,3 +1,4 @@
+import { skipAddressQuestion } from "./signin";
 import { expect, test, type Locator } from "@playwright/test";
 
 function contrast(first: string, second: string) {
@@ -48,6 +49,7 @@ test("technical diagrams keep their geometry and readable arrows when the lesson
   });
   expect(signup.ok()).toBeTruthy();
   const { token } = await signup.json();
+  await skipAddressQuestion(request, token);
   await page.addInitScript((token: string) => {
     localStorage.setItem("labbox.token", token);
     localStorage.setItem("labbox.editor", JSON.stringify("classic"));
@@ -76,7 +78,13 @@ test("technical diagrams keep their geometry and readable arrows when the lesson
       const before = await appearance(figure);
       const root = page.locator("html");
       const nextTheme = await root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      await page.getByRole("button", { name: `Switch to ${nextTheme} theme` }).click();
+      if (width < 760) {
+        // A phone's lab page has no theme button (it sits in the status bar, which phones do not show): switch the page's
+        // theme the way the button does.
+        await root.evaluate((el, theme) => el.setAttribute("data-theme", theme), nextTheme);
+      } else {
+        await page.getByRole("button", { name: `Switch to ${nextTheme} theme` }).click();
+      }
       await expect(root).toHaveAttribute("data-theme", nextTheme);
       const after = await appearance(figure);
       for (const sample of [before, after]) {

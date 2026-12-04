@@ -25,8 +25,9 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   const ai = page.locator("#ai");
   await expect(ai.locator(".ai-spot h3")).toHaveText("Forward Deployed Engineer");
   await expect(ai.locator(".ai-spot-go")).toHaveAttribute("href", "/courses/forward-deployed-engineer"); // not straight to sign-up
-  await expect(ai.locator(".ai-rows li")).toHaveCount(5);
-  await expect(ai.locator(".ai-rows img")).toHaveCount(5); // small logos, like the dashboard's list
+  await expect(ai.locator(".ai-rows li").nth(4)).toBeVisible(); // at least five more AI labs (the list grows)
+  const rows = await ai.locator(".ai-rows li").count();
+  await expect(ai.locator(".ai-rows img")).toHaveCount(rows); // a small logo on every row, like the dashboard's list
   await expect(ai.locator(".ai-rows a").first()).toHaveAttribute("href", /^\/courses\//);
   await expect(ai.locator(".ai-spot-art img")).toBeVisible(); // its big picture (the email demo is off for now)
   await expect(ai.locator(".ai-demo")).toHaveCount(0);

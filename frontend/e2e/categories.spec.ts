@@ -15,7 +15,7 @@ test("the dashboard groups labs by category, AI first", async ({ page, request }
   expect(order.slice(0, 8)).toEqual(["AI", "Languages", "Frameworks", "System design", "Databases", "DevOps", "Cloud", "AWS"]);
 
   // Each lab sits in its own category; upcoming categories say so and have no tiles.
-  await expect(page.locator("#category-ai .h-lab", { hasText: "Spring AI" })).toBeVisible();
+  await expect(page.locator('#category-ai .h-lab[href="/courses/spring-ai"]')).toBeVisible();
   await expect(page.locator("#category-languages .h-lab", { hasText: "Python from zero" })).toBeVisible();
   await expect(page.locator("#category-frameworks .h-lab", { hasText: "Spring Boot" })).toBeVisible();
   await expect(page.locator("#category-databases .h-lab", { hasText: "Redis in practice" })).toBeVisible();
