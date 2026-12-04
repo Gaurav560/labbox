@@ -8,13 +8,12 @@ from typing import Literal
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket
-from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, func, select
 
 from .. import jarvis, shared
 from ..limits import client_ip
-from ..auth import _bearer, get_current_user
+from ..auth import get_current_user, request_token
 from ..config import get_settings
 from ..db import get_session
 from ..jarvis_live import memory, usage
@@ -54,7 +53,7 @@ class TicketOut(BaseModel):
 
 
 @router.post("/ticket", response_model=TicketOut)
-def ticket(creds: HTTPAuthorizationCredentials | None = Depends(_bearer), user: User = Depends(get_current_user),
+def ticket(request: Request, user: User = Depends(get_current_user),
            session: Session = Depends(get_session)) -> TicketOut:
     """A one-minute, single-use pass for the WebSocket (browsers cannot set headers on a WebSocket, and a long-lived
     token must never sit in a URL or a first message that might be logged)."""
@@ -65,7 +64,7 @@ def ticket(creds: HTTPAuthorizationCredentials | None = Depends(_bearer), user: 
     a = availability(session, user)
     if not a.available:
         raise HTTPException(403, a.reason)
-    return TicketOut(ticket=make_ticket(user, usage.login_key(creds.credentials)), expires_in=TICKET_SECONDS)
+    return TicketOut(ticket=make_ticket(user, usage.login_key(request_token(request) or "")), expires_in=TICKET_SECONDS)
 
 
 # ---------------------------------------------------------------- visitors (owner, 1 December)

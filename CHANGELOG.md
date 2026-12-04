@@ -1,5 +1,25 @@
 # Changelog
 
+## 5 December: the login moves into an HttpOnly cookie, and the terminal gets a one-minute ticket
+
+- Owner: "do this one by one" (the pre-launch security list), step 1 approved ("okay"). First part: items 2a and 2b.
+- **The login is an HttpOnly cookie** (`labbox_session`; `__Host-labbox_session` on HTTPS): no script on the page can
+  read it, so a script that gets in (a bad package in a learner's Preview, say) can no longer carry the login away. It
+  is host-only (no `Domain`), `SameSite=Lax`, and lives as long as the login (12 hours).
+- **CSRF protection:** every change (POST, PUT, PATCH, DELETE) signed in by cookie must carry `X-CSRF-Token`, a value
+  signed by the server for that login (so a cookie planted by another address, such as a subdomain, never matches), and
+  an `Origin` of our own (403 otherwise). Sign in, sign up, the Google and GitHub exchange and sign out also refuse
+  other sites. The `Authorization: Bearer` header still works, without CSRF, for tests and scripts.
+- **The terminal's address no longer carries the login.** `POST /api/labs/{lab}/terminal/ticket` gives a ticket for that
+  lab that works once within 60 seconds (claimed in Redis, like Jarvis's); the terminal connects with `?ticket=` and
+  refuses other sites. Every reconnect fetches a new ticket; a refusal (a locked lab) is shown in red, not retried.
+  `?token=` still works for older pages and scripts.
+- New routes: `POST /api/auth/session` (turns a login an older page kept in browser storage into the cookie; the page
+  does this once on load and deletes its copy, so nobody is signed out by the deploy) and `POST /api/auth/logout`.
+- Browser tests are unchanged: they still put a token in browser storage, which the page moves into the cookie. Eight
+  backend tests now clear the test client's cookies before their "not signed in" checks; 13 new tests
+  (`tests/test_session_cookie.py`), and the Docker terminal test connects with a ticket.
+
 ## 4 December, late night: phones, tablets and every width checked again
 
 - Owner: "check for phone tab and all other responsiveness which i had told you earlier". The 28 and 30 November checks

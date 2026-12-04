@@ -58,6 +58,7 @@ def test_claim_share_and_picture(api):
     assert api.post(f"/api/labs/{LAB}/certificate", json={}, headers=h).json()["id"] == cert["id"]
 
     # Public: the page data without a login, the share page with card tags, the picture.
+    api.cookies.clear()  # a visitor: no login cookie either (the client kept the one signup set)
     pub = api.get(f"/api/certificates/{cert['id']}").json()
     assert pub["name"] == "Asha Verma" and pub["mine"] is False
     page = api.get(f"/c/{cert['id']}", headers={"host": "labbox.example.org", "x-forwarded-proto": "https"})
@@ -100,6 +101,7 @@ def test_hide_and_one_correction(api):
     assert r.status_code == 409
     # Hidden: gone for everyone else, still there for its learner.
     assert api.patch(f"/api/certificates/{cid}", json={"hidden": True}, headers=h).json()["hidden"] is True
+    api.cookies.clear()  # a visitor: no login cookie either (the client kept the one signup set)
     assert api.get(f"/api/certificates/{cid}").status_code == 404
     assert api.get(f"/c/{cid}").status_code == 404
     assert api.get(f"/api/certificates/{cid}", headers=h).json()["mine"] is True

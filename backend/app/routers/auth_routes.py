@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
@@ -28,9 +28,14 @@ class TokenOut(BaseModel):
     user: UserOut
 
 
-def _token_out(user: User) -> TokenOut:
+def _token_out(user: User, request: Request | None = None, response: Response | None = None) -> TokenOut:
+    """A new login. With the request and response, the browser also gets the HttpOnly login cookie (the page uses that;
+    the token in the body stays for tests and scripts)."""
     assert user.id is not None
-    return TokenOut(token=auth.create_token(user), user=UserOut(id=user.id, username=user.username, is_admin=user.is_admin, plan=user.plan))
+    out = TokenOut(token=auth.create_token(user), user=UserOut(id=user.id, username=user.username, is_admin=user.is_admin, plan=user.plan))
+    if request is not None and response is not None:
+        auth.set_login(response, request, out.token)
+    return out
 
 
 class AuthOptions(BaseModel):
@@ -51,7 +56,8 @@ PASSWORD_OFF = "Sign in with Google or GitHub."
 
 
 @router.post("/auth/signup", response_model=TokenOut)
-def signup(body: Credentials, request: Request, session: Session = Depends(get_session)) -> TokenOut:
+def signup(body: Credentials, request: Request, response: Response, session: Session = Depends(get_session)) -> TokenOut:
+    auth.check_same_site(request)  # another site must not sign this browser in or up
     s = get_settings()
     if not s.PASSWORD_LOGIN:
         raise HTTPException(403, PASSWORD_OFF)
@@ -59,14 +65,15 @@ def signup(body: Credentials, request: Request, session: Session = Depends(get_s
         raise HTTPException(403, "Sign up is disabled")
     key = f"signup:ip:{limits.client_ip(request)}"
     limits.too_many(key, s.SIGNUPS_PER_IP_HOUR, 3600, "Too many new accounts from your network. Try again in an hour.")
-    out = _token_out(auth.create_user(session, body.username, body.password))
+    out = _token_out(auth.create_user(session, body.username, body.password), request, response)
     shared.hit(key, 3600)  # only accounts that were really made count
     metrics.count("labbox_signups_total")
     return out
 
 
 @router.post("/auth/login", response_model=TokenOut)
-def login(body: Credentials, request: Request, session: Session = Depends(get_session)) -> TokenOut:
+def login(body: Credentials, request: Request, response: Response, session: Session = Depends(get_session)) -> TokenOut:
+    auth.check_same_site(request)  # another site must not sign this browser in or up
     s = get_settings()
     if not s.PASSWORD_LOGIN:
         raise HTTPException(403, PASSWORD_OFF)
@@ -82,7 +89,27 @@ def login(body: Credentials, request: Request, session: Session = Depends(get_se
         metrics.count("labbox_logins_total", result="wrong")
         raise
     metrics.count("labbox_logins_total", result="ok")
-    return _token_out(user)
+    return _token_out(user, request, response)
+
+
+@router.post("/auth/session", response_model=dict)
+def session_cookie(request: Request, response: Response, user: User = Depends(auth.get_current_user)) -> dict:
+    """Move a login the page kept in browser storage (before 5 December) into the HttpOnly cookie, once. Only the
+    Authorization header is taken here: the page then forgets its copy."""
+    header = request.headers.get("authorization", "")
+    if header[:7].lower() != "bearer ":
+        raise HTTPException(400, "Send the old login in the Authorization header")
+    auth.set_login(response, request, header[7:].strip())
+    return {"ok": True}
+
+
+@router.post("/auth/logout", response_model=dict)
+def logout(request: Request, response: Response) -> dict:
+    """Sign this browser out: both cookies go. Needs no valid login (an expired one must still be clearable), and
+    it only ever removes cookies, so it needs no CSRF token; other sites still may not sign anyone out."""
+    auth.check_same_site(request)
+    auth.clear_login(response, request)
+    return {"ok": True}
 
 
 @router.get("/me", response_model=UserOut)

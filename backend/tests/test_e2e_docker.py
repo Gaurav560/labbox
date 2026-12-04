@@ -192,8 +192,9 @@ def test_users_are_isolated(client: TestClient, user):
 
 def test_terminal_echo(client: TestClient, user):
     h, uid = user
-    token = h["Authorization"].split()[1]
-    with client.websocket_connect(f"/ws/terminal/python-basics?token={token}") as ws:
+    # The page's way since 5 December: a one-minute ticket, never the login, in the address.
+    ticket = client.post("/api/labs/python-basics/terminal/ticket", headers=h).json()["ticket"]
+    with client.websocket_connect(f"/ws/terminal/python-basics?ticket={ticket}") as ws:
         assert ws.receive_json() == {"type": "status", "message": "connected"}
         ws.send_text(json.dumps({"type": "resize", "cols": 100, "rows": 30}))
         ws.send_text(json.dumps({"type": "input", "data": "echo hel''lo; id -u\r"}))

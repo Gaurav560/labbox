@@ -2,16 +2,21 @@
 import asyncio
 import json
 import logging
+import secrets
 import time
 
 from fastapi import HTTPException, WebSocket, WebSocketDisconnect
 from sqlmodel import Session
 from starlette.websockets import WebSocketState
 
-from . import containers, slots
-from .auth import user_from_token
+from jose import JWTError, jwt
+
+from . import containers, shared, slots
+from .auth import ALGORITHM, site_origins, user_from_token
+from .config import get_settings
 from .db import engine
 from .labs import get_lab
+from .models import User
 
 log = logging.getLogger(__name__)
 
@@ -22,16 +27,47 @@ CLOSE_NOT_FOUND = 4404
 CLOSE_ERROR = 1011
 
 
+TICKET_SECONDS = 60
+TICKET_SCOPE = "terminal"
+
+
+def make_ticket(user: User, lab_id: str) -> str:
+    exp = int(time.time()) + TICKET_SECONDS
+    return jwt.encode({"sub": str(user.id), "scope": TICKET_SCOPE, "lab": lab_id, "exp": exp, "jti": secrets.token_hex(8)},
+                      get_settings().JWT_SECRET, algorithm=ALGORITHM)
+
+
+def redeem_ticket(ticket: str, lab_id: str, session: Session) -> User | None:
+    """The user of a valid, unused ticket for this lab; None otherwise. A ticket works once (Redis, or memory)."""
+    try:
+        p = jwt.decode(ticket, get_settings().JWT_SECRET, algorithms=[ALGORITHM])
+        if p.get("scope") != TICKET_SCOPE or p.get("lab") != lab_id:
+            return None
+        user_id, jti = int(p["sub"]), str(p["jti"])
+    except (JWTError, KeyError, ValueError, TypeError):
+        return None
+    if shared.claim(f"terminal-ticket:{jti}", TICKET_SECONDS * 2) is None:
+        return None  # already used
+    return session.get(User, user_id)
+
+
 async def _fail(ws: WebSocket, code: int, message: str) -> None:
     await ws.send_json({"type": "error", "message": message})
     await ws.close(code=code)
 
 
-async def run_terminal(ws: WebSocket, lab_id: str, token: str | None) -> None:
+async def run_terminal(ws: WebSocket, lab_id: str, token: str | None, ticket: str | None = None) -> None:
     # Accept first: closing before accept would send a plain HTTP 403 and lose our close code.
     await ws.accept()
+    origin = ws.headers.get("origin")
+    if origin and origin.rstrip("/") not in site_origins(ws):  # type: ignore[arg-type]
+        await _fail(ws, CLOSE_UNAUTHORIZED, "This terminal must be opened from a LabBox page")
+        return
     with Session(engine) as session:
-        user = user_from_token(token, session) if token else None
+        if ticket:
+            user = redeem_ticket(ticket, lab_id, session)
+        else:
+            user = user_from_token(token, session) if token else None
         if user is None:
             await _fail(ws, CLOSE_UNAUTHORIZED, "Not authenticated")
             return

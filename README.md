@@ -246,6 +246,17 @@ otherwise a LabBox account with the same verified email gets it linked (Google a
 together); otherwise a new account, only while sign-up is open (`ALLOW_SIGNUP`). Its verified email is saved on the
 account (Admin, Learners shows it).
 
+### How a browser stays signed in (5 December)
+
+Every sign-in (password, Google, GitHub) sets two cookies: the login itself, HttpOnly so no script can read it
+(`labbox_session`, `__Host-labbox_session` on HTTPS), and a readable CSRF value (`labbox_csrf`). The page copies the CSRF
+value into an `X-CSRF-Token` header on every change; the backend refuses a cookie-signed change without it, or from
+another site's page (`app/auth.py`, `request_token`). The `Authorization: Bearer <token>` header works as before, with no
+CSRF check, for tests and scripts (the sign-in answers still carry the token). The terminal connects with a one-minute,
+single-use ticket (`POST /api/labs/<lab>/terminal/ticket`), never the login. A page that still has a login in browser
+storage (`labbox.token`, the way before 5 December, and how the browser tests sign in) hands it to
+`POST /api/auth/session` once and deletes it.
+
 ### Configuration (`backend/.env`)
 
 | Key | Meaning |

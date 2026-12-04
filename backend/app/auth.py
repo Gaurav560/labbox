@@ -1,6 +1,8 @@
+import hashlib
+import hmac
 from datetime import datetime, timedelta, timezone
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -50,11 +52,94 @@ def user_from_token(token: str, session: Session, scope: str | None = None) -> U
     return session.get(User, user_id)
 
 
-def get_current_user(
-    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
-    session: Session = Depends(get_session),
-) -> User:
-    user = user_from_token(creds.credentials, session) if creds else None
+# The login lives in an HttpOnly cookie (owner, 5 December), so no script on the page can read it. On HTTPS the cookies
+# carry the __Host- prefix: the browser then accepts them only from this exact address (never a subdomain such as the
+# IDE's) and never for a wider domain. The Authorization header keeps working for tests, scripts and old pages.
+SESSION_COOKIE = "labbox_session"
+CSRF_COOKIE = "labbox_csrf"
+CSRF_HEADER = "x-csrf-token"
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def is_https(request: Request) -> bool:
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    return proto.split(",")[0].strip() == "https"
+
+
+def cookie_name(base: str, request: Request) -> str:
+    return f"__Host-{base}" if is_https(request) else base
+
+
+def csrf_for(token: str) -> str:
+    """The CSRF value for one login: signed by the server, so a cookie planted by another address cannot match it."""
+    key = get_settings().JWT_SECRET.encode()
+    return hmac.new(key, f"csrf:{token}".encode(), hashlib.sha256).hexdigest()[:40]
+
+
+def set_login(response: Response, request: Request, token: str) -> None:
+    """Sign this browser in: the HttpOnly login cookie, and the readable CSRF cookie the page copies into a header."""
+    secure, age = is_https(request), get_settings().JWT_EXPIRE_MINUTES * 60
+    response.set_cookie(cookie_name(SESSION_COOKIE, request), token, max_age=age, httponly=True, secure=secure,
+                        samesite="lax", path="/")
+    response.set_cookie(cookie_name(CSRF_COOKIE, request), csrf_for(token), max_age=age, httponly=False,
+                        secure=secure, samesite="lax", path="/")
+
+
+def clear_login(response: Response, request: Request) -> None:
+    secure = is_https(request)
+    for base in (SESSION_COOKIE, CSRF_COOKIE):
+        response.delete_cookie(cookie_name(base, request), path="/", secure=secure, httponly=base == SESSION_COOKIE,
+                               samesite="lax")
+
+
+def cookie_token(cookies) -> str | None:
+    """The login cookie, under either name (__Host- on HTTPS)."""
+    return cookies.get(f"__Host-{SESSION_COOKIE}") or cookies.get(SESSION_COOKIE)
+
+
+def site_origins(request: Request) -> set[str]:
+    """The addresses our own pages are served from: the one this request came to, PUBLIC_URL and CORS_ORIGINS."""
+    s = get_settings()
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip()
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip()
+    out = {f"{proto}://{host}", *s.cors_origins}
+    if s.PUBLIC_URL:
+        out.add(s.PUBLIC_URL.rstrip("/"))
+    return out
+
+
+def check_same_site(request: Request) -> None:
+    """A request that signs in by cookie must come from our own pages: the Origin header (sent by browsers on every
+    change and every WebSocket) must be one of ours."""
+    origin = request.headers.get("origin")
+    if origin and origin.rstrip("/") not in site_origins(request):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This request did not come from a LabBox page")
+
+
+def request_token(request: Request) -> str | None:
+    """The login token of this request: the Authorization header, else the login cookie. A cookie login that changes
+    something must come from our own pages and carry the CSRF header (403 otherwise)."""
+    header = request.headers.get("authorization", "")
+    if header[:7].lower() == "bearer " and header[7:].strip():
+        return header[7:].strip()
+    token = cookie_token(request.cookies)
+    if token and request.method not in SAFE_METHODS:
+        check_same_site(request)
+        sent = request.headers.get(CSRF_HEADER, "")
+        if not hmac.compare_digest(sent.encode(), csrf_for(token).encode()):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Missing or wrong CSRF token: reload the page and try again")
+    return token
+
+
+def optional_user(request: Request, session: Session = Depends(get_session)) -> User | None:
+    """The signed-in user, or None for a visitor (public pages that show more to their owner)."""
+    token = request_token(request)
+    return user_from_token(token, session) if token else None
+
+
+def get_current_user(request: Request, session: Session = Depends(get_session)) -> User:
+    token = request_token(request)
+    user = user_from_token(token, session) if token else None
     if user is None:
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED, "Not authenticated", headers={"WWW-Authenticate": "Bearer"}

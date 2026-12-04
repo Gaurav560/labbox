@@ -286,6 +286,7 @@ def test_onboarding(client: TestClient):
 
 
 def test_engagement_routes_need_login(client: TestClient):
+    client.cookies.clear()  # a visitor: no login cookie either (the client kept the one signup set)
     for path in ("/api/me/stats", "/api/drill/today", "/api/tracks", "/api/onboarding"):
         assert client.get(path).status_code == 401
 

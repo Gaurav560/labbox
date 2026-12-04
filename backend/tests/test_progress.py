@@ -136,6 +136,7 @@ def test_next_starts_new_learners_and_continues_the_rest(client: TestClient):
     assert client.get("/api/labs/java-basics/chapters/03-decisions/progress", headers=h).status_code == 200
     back = client.get("/api/me/next", headers=h).json()
     assert (back["lab_id"], back["chapter_id"], back["step"]) == ("java-basics", "03-decisions", 5)
+    client.cookies.clear()  # a visitor: no login cookie either (the client kept the one signup set)
     assert client.get("/api/me/next").status_code == 401
 
     # One lab's own answer (its course page): where you were in that lab, else its first chapter.

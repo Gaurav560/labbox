@@ -5,7 +5,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
-import { signIn } from "./signin";
+import { loginToken, signIn } from "./signin";
 
 // Python from zero, chapter 2 (id 01-functions, folder 02-functions since the 22 November rewrite).
 const PY_SOLVED: Record<string, string> = {
@@ -21,7 +21,7 @@ const termText = (page: Page) => page.locator(".xterm-rows").innerText();
 const stepCount = (page: Page) => page.locator(".step-count");
 
 async function token(page: Page): Promise<string> {
-  return page.evaluate(() => localStorage.getItem("labbox.token") ?? "");
+  return loginToken(page);
 }
 
 test.afterAll(() => {

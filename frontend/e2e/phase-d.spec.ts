@@ -5,7 +5,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
-import { signIn, skipAddressQuestion } from "./signin";
+import { loginToken, signIn, skipAddressQuestion } from "./signin";
 
 test.describe.configure({ mode: "serial" });
 
@@ -24,7 +24,7 @@ test.afterAll(() => {
 async function login(page: Page, first = false) {
   await signIn(page, username, { first });
   await expect(page.getByText("Your labs")).toBeVisible();
-  const token = await page.evaluate(() => localStorage.getItem("labbox.token") ?? "");
+  const token = await loginToken(page);
   await skipAddressQuestion(page.request, token);
   auth = { Authorization: `Bearer ${token}` };
   userId = (await (await page.request.get("/api/me", { headers: auth })).json()).id;

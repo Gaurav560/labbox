@@ -36,6 +36,7 @@ def test_minutes_add_up_once_a_minute_and_days_are_indian_time():
 def test_the_endpoint_counts_learners_and_admins_see_the_time_but_not_visitors():
     with TestClient(app) as c:
         h, uid = _signup(c)
+        c.cookies.clear()  # a visitor: no login cookie either (the client kept the one signup set)
         assert c.post("/api/me/active").status_code == 401  # no account, no count
         assert c.post("/api/me/active", headers=h).json() == {"counted": True}
         assert c.post("/api/me/active", headers=h).json() == {"counted": False}  # again within the minute

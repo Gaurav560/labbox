@@ -1,12 +1,12 @@
 """Sign in with Google and GitHub (owner, 27 November; the flow is in app/oauth.py)."""
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from sqlmodel import Session
 
-from .. import limits, metrics, oauth
+from .. import auth, limits, metrics, oauth
 from ..db import get_session
 from .auth_routes import TokenOut, _token_out
 
@@ -66,7 +66,8 @@ class ExchangeOut(TokenOut):
 
 
 @router.post("/exchange", response_model=ExchangeOut)
-def exchange(body: ExchangeBody, session: Session = Depends(get_session)) -> ExchangeOut:
+def exchange(body: ExchangeBody, request: Request, response: Response, session: Session = Depends(get_session)) -> ExchangeOut:
     """The one-time code from the callback, swapped (once) for the same login a password gives."""
+    auth.check_same_site(request)
     user, made = oauth.redeem(session, body.code)
-    return ExchangeOut(**_token_out(user).model_dump(), new=made)
+    return ExchangeOut(**_token_out(user, request, response).model_dump(), new=made)

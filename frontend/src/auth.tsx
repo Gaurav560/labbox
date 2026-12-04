@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, getToken, setToken, type AuthResponse, type User } from "./api";
+import { api, maybeSignedIn, type AuthResponse, type User } from "./api";
 
 interface AuthState {
   user: User | null;
@@ -8,42 +8,41 @@ interface AuthState {
   signup: (username: string, password: string) => Promise<void>;
   /** Take a login made elsewhere (Google or GitHub sign-in). */
   adopt: (res: AuthResponse) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(Boolean(getToken()));
+  // The login cookie cannot be read here (HttpOnly); the CSRF cookie beside it, or a login being moved from storage, says it may exist.
+  const [loading, setLoading] = useState(() => maybeSignedIn());
 
   useEffect(() => {
-    if (!getToken()) return;
-    api.me().then(setUser).catch(() => setToken(null)).finally(() => setLoading(false));
+    if (!loading) return;
+    api.me().then(setUser).catch(() => setUser(null)).finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {
     const res = await api.login(username, password);
-    setToken(res.token);
     setUser(res.user);
   }, []);
 
   const signup = useCallback(async (username: string, password: string) => {
     const res = await api.signup(username, password);
-    setToken(res.token);
     setUser(res.user);
   }, []);
 
   const adopt = useCallback((res: AuthResponse) => {
-    setToken(res.token);
-    setUser(res.user);
+    setUser(res.user); // the server set the login cookie with this answer
     // The sign-in answer is the short form; /api/me adds the display name for the profile panel (owner, 30 November).
     api.me().then(setUser).catch(() => {});
   }, []);
 
-  const logout = useCallback(() => {
-    setToken(null);
+  const logout = useCallback(async () => {
     setUser(null);
+    await api.logout().catch(() => {});
   }, []);
 
   return <AuthContext.Provider value={{ user, loading, login, signup, adopt, logout }}>{children}</AuthContext.Provider>;
