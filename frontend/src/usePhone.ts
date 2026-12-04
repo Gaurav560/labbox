@@ -13,3 +13,14 @@ export function usePhone(): boolean {
   }, []);
   return phone;
 }
+
+/** The window's width, kept current: the lab page caps its side panels by it, so a tablet keeps room for the editor. */
+export function useViewportWidth(): number {
+  const [width, setWidth] = useState(() => (typeof window !== "undefined" ? window.innerWidth : 1280));
+  useEffect(() => {
+    const on = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  return width;
+}
