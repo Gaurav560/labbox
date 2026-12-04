@@ -7,6 +7,14 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **Build your own AI agent from scratch: COMPLETE (4 December night), not pushed, not deployed.** Micro course, 8
+  chapters, 16 tasks, Gearlog (a mountain-rescue team's equipment desk, Manali), listed (AI track parts afs-talk to
+  afs-finished, test-lab list, home page on both designs, Ukiyo hero live and FAQ). Generator `.authoring-scratch/afs/`
+  (gen.py, base.py with data and store.py, chNN.py; each chapter builds on the previous solution). Checks: pytest with
+  `tests/common/fake_openai.py` (scripted replies; a script may return an int to answer with that HTTP error); chapter
+  7 runs the learner's own tests against `tests/seeing-and-testing/bug_steps` and `bug_errors`. Captures used author
+  account `afs-author` (token for lab agent-security, as the gateway needs a loaded lab). Next: owner review; push and
+  deploy on a yes.
 - **Evals and observability: COMPLETE (4 December evening), not pushed, not deployed.** 26 chapters, 52 tasks, listed
   (AI track parts evals-see to evals-safety, test-lab list, home page on both designs, Ukiyo hero live and FAQ). The
   conclusion is chapter 26, release-review (HOLD v2_fixed, SHIP v3 on written criteria, with a recap of the course).
