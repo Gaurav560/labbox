@@ -480,3 +480,29 @@ chapters:
     examples:
     - call: python compare.py
       gives: faithful_but_wrong x012; correct_but_unfaithful c007, c167, c216
+- id: tool-calls
+  title: Grading what an agent did
+  file: chapters/17-tool-calls.md
+  minutes: 45
+  folder: 17-tool-calls
+  tasks:
+  - id: tool_call_match
+    title: four ways to match tool calls
+    xp: 20
+    hints:
+    - match() returns False for every mode.
+    - same() compares one call with one expected call; covers() pairs every call of one list with a different call of the other.
+    - Strict and unordered also need equal lengths; subset and superset only need one list covered by the other.
+    examples:
+    - call: python trajectory.py
+      gives: c001 strict=- superset=Y, c149 every mode Y
+  - id: end_state
+    title: the books after the conversation
+    xp: 20
+    hints:
+    - grade() and run() return empty dictionaries.
+    - Point LEDGERLINE_DB at a new temporary file before making the Ledgerline, so each case starts on empty books.
+    - Count the draft invoices for the buyer with a SELECT on the invoices table, and sum their totals.
+    examples:
+    - call: python end_state.py
+      gives: c009 invoices 2, total 84910.0, pass False
