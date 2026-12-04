@@ -284,6 +284,68 @@ update it at the end of every session. Earlier, longer versions of it are in git
   the generator drafts are gone; the committed folders are the record. Part 5 is written straight into the lab.
   Captures need a new gateway token for the author account `navin-author` (tools/authoring/author_token.py).
 
+## Syllabus: Evals and observability (new lab `evals-and-observability`, owner 4 December)
+
+Owner: "start with the evals and observability". Research first: `reports/LLM evals and observability courses.md`
+(notes in `research_notes/LLM evals and observability courses/`). Owner's picks: one course of 26 chapters, Ledgerline,
+Phoenix; raising the dev gateway budget while recording the corpus is approved (restore it after).
+
+- **Running project: Ledgerline**, an AI assistant for the wholesale traders of a fictional Surat textile market. RAG over a
+  small fictional GST handbook, tools (HSN lookup, GSTIN check, invoice and e-way bill drafts in SQLite), English, Hindi
+  and Hinglish questions. The rate card is frozen and clearly fictional (the course teaches evals, not tax law).
+- **Offline design:** a replay server inside the lab (OpenAI-compatible, answers from a recorded gpt-4o-mini corpus keyed
+  by a hash of the request, refuses unknown requests with "not recorded"), the author's expert labels and reference
+  judge verdicts shipped read-only in the image. Model tasks use the gateway, check only structure and the learner's
+  arithmetic, and are small.
+- **Image** `labbox/evals-and-observability:v1` from `labbox/forward-deployed-engineer:v1`: inspect-ai 0.3.294 (tiktoken
+  files pre-loaded, TIKTOKEN_CACHE_DIR), ragas 0.4.4 (new metrics API, LLM through the replay server), judgy 0.1.0 (MIT),
+  opentelemetry-sdk 1.45.3, opentelemetry-instrumentation-openai-v2 2.4b0 with opentelemetry-util-genai pinned to
+  1.1b0 (1.2b0 and 1.3b0 break its import), a custom Collector `otelcol-labbox` (OCB 0.166.0: otlp receiver; batch,
+  attributes, transform, redaction, probabilistic sampler; debug, otlp, otlphttp, file, prometheus exporters; spanmetrics;
+  53 MB) and promtool. Dropped after the spike: garak and Ragas HHEM (PyTorch), promptfoo (900 MB with Node).
+- **Services:** Phoenix 22.1.0 (`arizephoenix/phoenix:version-22.1.0`, `PHOENIX_ENABLE_AUTH=false`: since 22 it requires
+  sign-in on any non-loopback host; about 520 MB idle, give it 1 GB; it shows `gen_ai.*` spans as LLM spans), Prometheus
+  from chapter 22.
+- **Spike findings to teach:** openai-v2 2.4b0 emits `chat gpt-4o-mini` CLIENT spans with gen_ai.operation.name,
+  provider.name, request/response model, finish_reasons, usage input/output tokens; metrics still
+  `gen_ai.client.operation.duration` and `gen_ai.client.token.usage` (the old names); message content only with
+  OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental and OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT.
+  Inspect has `pass_at` and `pass_k` reducers and `mockllm/model` with custom_outputs. Ragas faithfulness = two calls.
+
+| Part | # | id (folder NN-id) | Title | Tasks |
+|---|---|---|---|---|
+| 1 See what Ledgerline does | 1 | first-wrong-answer | Ledgerline meets its first wrong answer | run_questions, first_assertions |
+| | 2 | spans-by-hand | Spans by hand | chat_span, tool_spans |
+| | 3 | collector | A Collector, a trace UI and the version skew | collector_pipeline, version_skew |
+| | 4 | tokens-and-money | Tokens, money and waiting time | cost_per_conversation, slowest_turns |
+| | 5 | sessions-and-pii | Whose conversation, and whose PAN? | conversation_ids, redact_pii |
+| 2 Read before you measure | 6 | week-of-traffic | A week of traffic | traces_to_dataset, review_sample |
+| | 7 | open-coding | Open coding | annotation_screen, kappa_with_expert |
+| | 8 | axial-coding | Axial coding | failure_taxonomy, transition_matrix |
+| | 9 | golden-set | The golden set | golden_dataset, synthetic_messages |
+| 3 Evaluators you can trust | 10 | assertions | Assertions in pytest | failure_mode_tests, fast_and_slow |
+| | 11 | writing-a-judge | Writing a judge | rate_card_judge, pairwise_flips |
+| | 12 | judging-the-judge | Judging the judge | judge_metrics, frozen_test_run |
+| | 13 | correcting-the-pass-rate | Correcting the pass rate | rogan_gladen, bootstrap_interval |
+| | 14 | error-bars | Error bars and fair comparisons | wilson_intervals, paired_comparison |
+| 4 RAG and agents | 15 | retrieval-metrics | Did we fetch the right rule? | retrieval_scores, chunking_compare |
+| | 16 | faithfulness | Faithful is not correct | faithfulness_score, faithful_but_wrong |
+| | 17 | tool-calls | Tool calls and end states | tool_call_match, end_state |
+| | 18 | every-time | Can it do it every time? | pass_hat_k, repeated_trials |
+| | 19 | conversations | Conversations and a simulated trader | next_turn_replay, simulated_trader |
+| 5 Ship and watch | 20 | the-gate | The gate | regression_gate, planted_change |
+| | 21 | live-traffic | Judging live traffic | online_judge, review_queue |
+| | 22 | dashboards | Dashboards and alerts | span_metrics, alert_rules |
+| | 23 | feedback-and-ab | Thumbs and A/B tests | thumbs_feedback, ab_split |
+| 6 Safety and the last word | 24 | injection-evals | Attacks in the invoice notes | injection_canaries, attack_success |
+| | 25 | guardrails | Guardrails that do not block honest traders | pii_guardrail, over_refusal |
+| | 26 | release-review | Ship or hold: Ledgerline's release review | release_report, ship_or_hold |
+
+Chapter details (what is built, concept, docs, offline or model) are the table in the report, section "The syllabus",
+with the spike's changes: chapter 3's second target is a file exporter or Jaeger (not both required), chapter 16 uses
+Ragas faithfulness through the replay server (no HHEM), chapter 20's gate is pytest plus Inspect (promptfoo in a
+sidebar), chapter 24 uses own canary checks plus Inspect (no garak). Ledgerline's data lives in SQLite, not Postgres.
+
 ## Syllabus: Build your own MCP servers (new lab `mcp-servers`, owner 4 December)
 
 From `reports/MCP server courses in Spring AI.md` (its 28-chapter plan, with Opsdesk in place of Benchbook). Spring AI
