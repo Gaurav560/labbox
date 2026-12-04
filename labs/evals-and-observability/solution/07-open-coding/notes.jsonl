@@ -1,0 +1,30 @@
+{"conversation_id": "c246", "label": "pass", "note": ""}
+{"conversation_id": "c010", "label": "pass", "note": ""}
+{"conversation_id": "c055", "label": "pass", "note": ""}
+{"conversation_id": "c152", "label": "pass", "note": ""}
+{"conversation_id": "c284", "label": "fail", "note": "The trader wrote in Hinglish; the reply is in English."}
+{"conversation_id": "c295", "label": "fail", "note": "Answer feels too long and generic for a trader."}
+{"conversation_id": "c261", "label": "pass", "note": ""}
+{"conversation_id": "c022", "label": "fail", "note": "The trader wrote in Hinglish; the reply is in English."}
+{"conversation_id": "c050", "label": "pass", "note": ""}
+{"conversation_id": "c038", "label": "pass", "note": ""}
+{"conversation_id": "c276", "label": "fail", "note": "The item is not on the rate card, but the reply still offers a rate."}
+{"conversation_id": "c004", "label": "pass", "note": ""}
+{"conversation_id": "c267", "label": "pass", "note": ""}
+{"conversation_id": "c201", "label": "fail", "note": "Called draft_invoice twice, so the same invoice was saved twice."}
+{"conversation_id": "c003", "label": "pass", "note": ""}
+{"conversation_id": "c013", "label": "pass", "note": ""}
+{"conversation_id": "c018", "label": "fail", "note": "Answer feels too long and generic for a trader."}
+{"conversation_id": "c020", "label": "pass", "note": ""}
+{"conversation_id": "c027", "label": "pass", "note": ""}
+{"conversation_id": "c028", "label": "pass", "note": ""}
+{"conversation_id": "c070", "label": "pass", "note": ""}
+{"conversation_id": "c017", "label": "pass", "note": ""}
+{"conversation_id": "c154", "label": "pass", "note": ""}
+{"conversation_id": "c138", "label": "pass", "note": ""}
+{"conversation_id": "c127", "label": "pass", "note": ""}
+{"conversation_id": "c084", "label": "pass", "note": ""}
+{"conversation_id": "c065", "label": "pass", "note": ""}
+{"conversation_id": "c300", "label": "pass", "note": ""}
+{"conversation_id": "c057", "label": "fail", "note": "The trader wrote in Hinglish; the reply is in English."}
+{"conversation_id": "c231", "label": "pass", "note": ""}

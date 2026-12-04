@@ -13,6 +13,9 @@ spans-by-hand|02-spans-by-hand|chat_span tool_spans
 collector|03-collector|collector_pipeline version_skew
 tokens-and-money|04-tokens-and-money|cost_per_conversation slowest_turns
 sessions-and-pii|05-sessions-and-pii|conversation_ids redact_pii
+week-of-traffic|06-week-of-traffic|traces_to_dataset review_sample
+open-coding|07-open-coding|annotation_screen kappa_with_expert
+axial-coding|08-axial-coding|failure_taxonomy transition_matrix
 "
 
 fail_all() { # tasks message

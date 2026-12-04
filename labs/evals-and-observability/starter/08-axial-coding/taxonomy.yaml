@@ -1,0 +1,8 @@
+# Ledgerline's failure taxonomy: every failing conversation of the review sample in exactly one mode.
+# Read the expert's critiques (python show_failures.py) and group them: 5 to 8 modes, each with a snake_case name, a one-line
+# description a new reviewer could apply, and the conversation ids that belong to it.
+# TODO (task failure_taxonomy): write the modes, like:
+#   - name: wrong_fact
+#     description: states a rate, rule, date or amount that contradicts the rate card or the handbook
+#     conversations: [c060, c112]
+modes: []

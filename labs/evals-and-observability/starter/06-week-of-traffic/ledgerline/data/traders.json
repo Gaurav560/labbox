@@ -1,0 +1,82 @@
+[
+ {
+  "id": "T101",
+  "name": "Meghdoot Silks",
+  "owner": "Hetal Desai",
+  "gstin": "24AHPPD4821K1ZB",
+  "phone": "98250 41733",
+  "city": "Surat"
+ },
+ {
+  "id": "T102",
+  "name": "Narmada Prints",
+  "owner": "Kiran Patel",
+  "gstin": "24BQKPP7310M1ZI",
+  "phone": "98790 22561",
+  "city": "Surat"
+ },
+ {
+  "id": "T103",
+  "name": "Shree Ambica Sarees",
+  "owner": "Ramesh Agarwal",
+  "gstin": "24AFRPA2290L1ZB",
+  "phone": "93270 18844",
+  "city": "Surat"
+ },
+ {
+  "id": "T104",
+  "name": "Tapti Fab",
+  "owner": "Farzana Shaikh",
+  "gstin": "24CJMPS5537Q1Z9",
+  "phone": "97240 63019",
+  "city": "Surat"
+ },
+ {
+  "id": "T105",
+  "name": "Kesar Kurtis",
+  "owner": "Nilesh Jain",
+  "gstin": "24AYTPJ8814D1Z8",
+  "phone": "99099 70452",
+  "city": "Surat"
+ },
+ {
+  "id": "T106",
+  "name": "Rangoli Textiles",
+  "owner": "Bhavna Mehta",
+  "gstin": "24BGHPM1063R1Z1",
+  "phone": "98241 35596",
+  "city": "Surat"
+ },
+ {
+  "id": "T107",
+  "name": "Vrindavan Linen",
+  "owner": "Sanjay Bansal",
+  "gstin": "24AQZPB6672C1ZO",
+  "phone": "90990 48127",
+  "city": "Ahmedabad"
+ },
+ {
+  "id": "T108",
+  "name": "Kamal Yarn Agency",
+  "owner": "Imran Lakdawala",
+  "gstin": "24CKRPL3945N1ZF",
+  "phone": "98987 11240",
+  "city": "Surat"
+ },
+ {
+  "id": "T109",
+  "name": "Jyoti Embroideries",
+  "owner": "Jyoti Rana",
+  "gstin": "24BLVPR2788H1ZA",
+  "phone": "97125 66308",
+  "city": "Surat"
+ },
+ {
+  "id": "T110",
+  "name": "Gulmohar Fashions",
+  "owner": "Pooja Kapadia",
+  "gstin": "27AJCPK9051T1ZG",
+  "phone": "98256 90174",
+  "city": "Mumbai"
+ }
+]
