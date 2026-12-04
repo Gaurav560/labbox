@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Owner, 27 November: "AI labs" in the home page menu jumps to the home page's AI section. The AI labs list
+// Owner, 27 November: "AI labs" in the home page menu jumps to the AI labs (1 December: the hero's poster screen). The AI labs list
 // (/labs?category=ai) still asks a visitor to log in first and then lands there (owner, 25 November).
 test("AI labs in the menu jumps to the AI section; the AI labs list asks to log in first", async ({ page, request }) => {
   const username = `ailink${Date.now() % 1e9}`;
@@ -10,8 +10,8 @@ test("AI labs in the menu jumps to the AI section; the AI labs list asks to log 
 
   await page.goto("/");
   await page.locator(".home-nav").getByRole("link", { name: "AI labs" }).click();
-  await expect(page).toHaveURL(/\/#ai$/);
-  await expect(page.locator("#ai .ai-spot h3")).toBeInViewport();
+  await expect(page).toHaveURL(/\/#hero$/); // the hero's AI labs (owner, 1 December; was the AI section, 27 November)
+  await expect(page.getByRole("region", { name: "LabBox AI labs" })).toBeInViewport();
   await page.goto("/labs?category=ai");
   await expect(page).toHaveURL(/\/login\?next=%2Flabs%3Fcategory%3Dai$/);
   // Google and GitHub only (owner, 27 November): the buttons carry next= on; coming back signed in lands there.

@@ -1,10 +1,12 @@
 /* Offline completion in the editor: keywords, library calls the labs use, and snippets. No AI. */
+import { skipAddressQuestion } from "./signin";
 import { expect, test } from "@playwright/test";
 
 test("the editor suggests Python names and snippets", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("labbox.editor", JSON.stringify("classic"))); // these tests drive the classic editor
   const r = await page.request.post("/api/auth/signup", { data: { username: `ed${Date.now() % 1_000_000_000}`, password: "secret123" } });
   const { token } = await r.json();
+  await skipAddressQuestion(page.request, token);
   await page.goto("/");
   await page.evaluate((t) => localStorage.setItem("labbox.token", t), token);
   await page.goto("/labs/redis-in-practice");
@@ -34,6 +36,7 @@ test("AI completion can be switched off and stays off", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("labbox.editor", JSON.stringify("classic"))); // these tests drive the classic editor
   const r = await page.request.post("/api/auth/signup", { data: { username: `ai${Date.now() % 1_000_000_000}`, password: "secret123" } });
   const { token } = await r.json();
+  await skipAddressQuestion(page.request, token);
   await page.goto("/");
   await page.evaluate((t) => localStorage.setItem("labbox.token", t), token);
   await page.goto("/labs/python-basics");
@@ -56,6 +59,7 @@ test("AI completion can be switched off and stays off", async ({ page }) => {
 test("labs open in real VS Code, and the switch goes back to the classic editor", async ({ page }) => {
   const r = await page.request.post("/api/auth/signup", { data: { username: `vsc${Date.now() % 1_000_000_000}`, password: "secret123" } });
   const { token } = await r.json();
+  await skipAddressQuestion(page.request, token);
   await page.goto("/");
   await page.evaluate((t) => localStorage.setItem("labbox.token", t), token);
   await page.goto("/labs/fastapi-first-api");
@@ -83,6 +87,7 @@ test("language labs have no VS Code: the Lite editor, no IDE switch", async ({ p
   await page.addInitScript(() => localStorage.setItem("labbox.editor", JSON.stringify("vscode")));
   const r = await page.request.post("/api/auth/signup", { data: { username: `novs${Date.now() % 1_000_000_000}`, password: "secret123" } });
   const { token } = await r.json();
+  await skipAddressQuestion(page.request, token);
   await page.goto("/");
   await page.evaluate((t) => localStorage.setItem("labbox.token", t), token);
   await page.goto("/labs/python-basics");

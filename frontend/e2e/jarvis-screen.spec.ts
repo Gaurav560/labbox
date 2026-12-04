@@ -2,6 +2,7 @@
  * his look with a snapshot (components/jarvisScreen.ts); development builds expose it as window.labboxScreen, so the
  * test reads exactly what the page would send: the lab and step, the open file with unsaved code and cursor, the
  * terminal's lines, what VS Code shows, and never a secret. */
+import { skipAddressQuestion } from "./signin";
 import { expect, test, type Page } from "@playwright/test";
 
 type Snap = Record<string, unknown>;
@@ -11,6 +12,7 @@ const look = (page: Page, what: "screen" | "terminal") =>
 async function signIn(page: Page, prefix: string) {
   const r = await page.request.post("/api/auth/signup", { data: { username: `${prefix}${Date.now() % 1_000_000_000}`, password: "secret123" } });
   const { token } = await r.json();
+  await skipAddressQuestion(page.request, token);
   await page.goto("/");
   await page.evaluate((t) => localStorage.setItem("labbox.token", t), token);
 }

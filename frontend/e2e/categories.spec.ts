@@ -15,10 +15,10 @@ test("the dashboard groups labs by category, AI first", async ({ page, request }
   expect(order.slice(0, 8)).toEqual(["AI", "Languages", "Frameworks", "System design", "Databases", "DevOps", "Cloud", "AWS"]);
 
   // Each lab sits in its own category; upcoming categories say so and have no tiles.
-  await expect(page.locator("#category-ai .u-row", { hasText: "Spring AI" })).toBeVisible();
+  await expect(page.locator("#category-ai .u-row", { hasText: /^Spring AI/ })).toBeVisible(); // not "Build MCP servers with Spring AI"
   // AI labs in the home page's order, the Forward Deployed Engineer first; the AI labs being written say Coming soon (owner, 2 December).
   await expect(page.locator("#category-ai .u-row").first()).toContainText("Forward Deployed Engineer");
-  await expect(page.locator("#category-ai .u-row.is-soon", { hasText: "AI security" })).toContainText("Coming soon");
+  await expect(page.locator("#category-ai .u-row.is-soon", { hasText: "Coding agents" })).toContainText("Coming soon");
   await expect(page.locator("#category-ai .u-row.is-soon a")).toHaveCount(0);
   await expect(page.locator("#category-languages .u-row", { hasText: "Python from zero" })).toBeVisible();
   await expect(page.locator("#category-frameworks .u-row", { hasText: "Spring Boot" })).toBeVisible();
