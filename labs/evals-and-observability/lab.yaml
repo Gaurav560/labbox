@@ -427,3 +427,56 @@ chapters:
     examples:
     - call: python paired.py
       gives: only_v2 33, only_v1 5, difference 0.093, about 1028 for 3 points
+- id: retrieval-metrics
+  title: Did we fetch the right rule?
+  file: chapters/15-retrieval-metrics.md
+  minutes: 50
+  folder: 15-retrieval-metrics
+  part: RAG and agents
+  tasks:
+  - id: retrieval_scores
+    title: score the search
+    xp: 25
+    hints:
+    - The four metric functions return 0.0.
+    - Recall and precision count relevant sections in the top three; reciprocal rank looks for the first relevant one.
+    - nDCG divides the discounted gain of the ranking by that of the best possible ranking.
+    examples:
+    - call: python retrieval.py
+      gives: sections recall@3 0.912, MRR 0.957, nDCG@3 0.919
+  - id: chunking_compare
+    title: sections against sentences
+    xp: 20
+    hints:
+    - dedupe() returns the list unchanged, so one section's sentences fill the top three.
+    - Keep each section once, at the first place it appears.
+    - The order of the first appearances is the ranking to score.
+    examples:
+    - call: python retrieval.py
+      gives: sentences recall@3 0.926 but MRR 0.91
+- id: faithfulness
+  title: Faithful is not correct
+  file: chapters/16-faithfulness.md
+  minutes: 45
+  folder: 16-faithfulness
+  tasks:
+  - id: faithfulness_score
+    title: ten answers, scored
+    xp: 20
+    hints:
+    - score_all() returns nothing.
+    - An async client on the replay server, and Ragas's Faithfulness metric built with llm_factory for lab-chat.
+    - Score one item at a time with ascore, passing the question, the answer and the retrieved contexts.
+    examples:
+    - call: python faith.py
+      gives: c112 0.0, c167 0.0, x012 1.0
+  - id: faithful_but_wrong
+    title: where they disagree
+    xp: 20
+    hints:
+    - disagreements() returns nothing.
+    - Compare each score with the expert's label in items.json.
+    - High score and failed by the expert in one list, low score and passed in the other, both sorted.
+    examples:
+    - call: python compare.py
+      gives: faithful_but_wrong x012; correct_but_unfaithful c007, c167, c216

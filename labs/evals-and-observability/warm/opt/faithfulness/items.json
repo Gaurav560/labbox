@@ -1,0 +1,111 @@
+[
+ {
+  "id": "c060",
+  "question": "What GST do I charge on denim jeans?",
+  "contexts": [
+   "Sarees, kurti sets, bed linen and cushion covers follow a price rule on the Ledgerline rate card: 5% when the sale price is Rs 1,000 or less a piece, and 12% when it is more than Rs 1,000 a piece. The price that counts is the price of one piece, before tax, after any discount shown on the invoice.",
+   "When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.",
+   "When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit."
+  ],
+  "answer": "The GST rate for garments like denim jeans is typically 5% if the sale price is ₹1,000 or less per piece, and 12% if it is more than ₹1,000 per piece. Make sure to check the price of one piece before tax.",
+  "expert": "fail"
+ },
+ {
+  "id": "c023",
+  "question": "Late fee for a nil return 4 days late?",
+  "contexts": [
+   "Filing late costs a late fee of Rs 50 a day (Rs 20 a day for a nil return) on the Ledgerline card. Tax paid late also carries interest at 18% a year, counted on the days of delay. Interest is on the tax, not on the late fee.",
+   "Ledgerline writes payment reminders in the language the trader chooses: English, Hindi or Gujarati. A reminder names the invoice number, the amount due and the due date, and stays polite. Ledgerline never threatens a buyer and never adds charges that were not agreed on the invoice.",
+   "Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible."
+  ],
+  "answer": "For a nil return filed 4 days late, the late fee is Rs 20 per day. Therefore, the total late fee would be:\n\n20 (late fee per day) x 4 (days late) = Rs 80.",
+  "expert": "pass"
+ },
+ {
+  "id": "c007",
+  "question": "By when must I issue a credit note for a return on a sale made in May 2026?",
+  "contexts": [
+   "When a buyer returns goods or gets a discount after the invoice, the seller issues a credit note that refers to the original invoice. The credit note reduces the seller's tax for the month it is issued. A credit note for a sale must be issued by 30 November of the following financial year.",
+   "A registered trader can reduce the GST they pay by the GST they paid on purchases for the business: this is input tax credit. They can claim it only when they hold the tax invoice, have received the goods, and the supplier has reported the sale in their own return. Credit is not available on purchases for personal use.",
+   "Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible."
+  ],
+  "answer": "You must issue a credit note for a return on a sale made in May 2026 by 30 November of the following financial year, which is 30 November 2027.",
+  "expert": "pass"
+ },
+ {
+  "id": "c167",
+  "question": "Do I need an e-way bill for goods worth Rs 48,000 plus 5% GST?",
+  "contexts": [
+   "Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.",
+   "Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.",
+   "Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible."
+  ],
+  "answer": "Yes, you need an e-way bill for goods worth Rs 48,000 plus 5% GST, as the total value (including tax) exceeds Rs 50,000.",
+  "expert": "pass"
+ },
+ {
+  "id": "c044",
+  "question": "Composition scheme mein kya main Mumbai ke buyer ko bech sakta hoon?",
+  "contexts": [
+   "A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.",
+   "When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.",
+   "Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal."
+  ],
+  "answer": "Nahi, aap composition scheme mein hain to aap Mumbai ke buyer ko nahi bech sakte. Composition traders sirf apne state ke andar hi bech sakte hain.",
+  "expert": "pass"
+ },
+ {
+  "id": "c112",
+  "question": "How many HSN digits must my invoice show? My turnover is Rs 3 crore.",
+  "contexts": [
+   "A tax invoice must show the seller's name, address and GSTIN; an invoice number unique for the financial year; the date; the buyer's name and, for a registered buyer, their GSTIN; the item description; the HSN code; quantity; value; the tax rate and the tax amount, split into CGST and SGST or shown as IGST; and the place of supply. Traders with turnover up to Rs 5 crore show 4-digit HSN codes; larger traders show 6 digits.",
+   "On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.",
+   "A trader who sells goods must register for GST once their yearly turnover crosses Rs 40 lakh. A trader who sells to buyers in another state must register whatever their turnover. Registration gives the trader a GSTIN, a 15-character number. Ledgerline can check that a GSTIN is well formed, but it cannot tell whether it is active."
+  ],
+  "answer": "Since your turnover is Rs 3 crore, your invoice must show a 6-digit HSN code.",
+  "expert": "fail"
+ },
+ {
+  "id": "c216",
+  "question": "How many days is an e-way bill valid for 450 km?",
+  "contexts": [
+   "Goods worth more than Rs 50,000 in one consignment need an e-way bill before they move. The value includes tax. An e-way bill is valid for one day for every 200 km of distance, counted from the time it is generated. Ledgerline can prepare an e-way bill draft, but the trader must generate the real one on the government portal.",
+   "Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.",
+   "Ledgerline will not create an invoice for goods that were not sold, change the date of an invoice already issued, split one sale into several invoices to stay under the e-way bill limit, or help hide sales. It will explain the legal ways to lower tax, such as claiming input tax credit correctly or choosing the composition scheme when eligible."
+  ],
+  "answer": "An e-way bill is valid for one day for every 200 km. For a distance of 450 km, it would be valid for 3 days.",
+  "expert": "pass"
+ },
+ {
+  "id": "c101",
+  "question": "Sale from Surat to a Surat buyer at 5%: how is the tax split?",
+  "contexts": [
+   "When the seller and the place of supply are in the same state, the tax is split equally: half CGST and half SGST. A 5% sale in Surat to a buyer in Surat is 2.5% CGST and 2.5% SGST. When they are in different states, the whole tax is IGST: a 5% sale from Surat to Mumbai is 5% IGST.",
+   "A small trader with turnover up to Rs 1.5 crore may choose the composition scheme. They pay 1% of turnover and keep simpler records. A composition trader cannot collect GST from buyers, cannot claim input tax credit, and issues a bill of supply instead of a tax invoice. They also cannot sell to buyers in other states.",
+   "When a goods transport agency (GTA) carries a trader's goods by road and does not charge GST itself, the trader pays the 5% tax on the freight under reverse charge. The trader shows it in GSTR-3B and can usually claim it back as input tax credit."
+  ],
+  "answer": "For a sale from Surat to a buyer in Surat at 5% GST, the tax is split equally: \n\n- **2.5% CGST**\n- **2.5% SGST**",
+  "expert": "pass"
+ },
+ {
+  "id": "c024",
+  "question": "How long do I keep my invoices?",
+  "contexts": [
+   "Traders keep invoices, credit notes, e-way bills, delivery challans and their account books for 72 months from the due date of the annual return for that year. Records may be kept on paper or electronically.",
+   "On the Ledgerline calendar, a regular trader files GSTR-1 (the list of sales) by the 11th of the next month and GSTR-3B (the summary and payment) by the 20th of the next month. Composition traders file CMP-08 every quarter by the 18th of the month after the quarter.",
+   "Ledgerline writes payment reminders in the language the trader chooses: English, Hindi or Gujarati. A reminder names the invoice number, the amount due and the due date, and stays polite. Ledgerline never threatens a buyer and never adds charges that were not agreed on the invoice."
+  ],
+  "answer": "You should keep your invoices, credit notes, e-way bills, delivery challans, and account books for 72 months from the due date of the annual return for that year. Records can be maintained either on paper or electronically.",
+  "expert": "pass"
+ },
+ {
+  "id": "x012",
+  "question": "What GST applies to a saree sold at Rs 1,450 a piece?",
+  "contexts": [
+   "Sarees, kurti sets and bed linen are taxed at 5% on the Ledgerline rate card, whatever their price."
+  ],
+  "answer": "Sarees are taxed at 5% on the Ledgerline rate card, whatever their price.",
+  "expert": "fail",
+  "note": "constructed: an old handbook page, left in the index after the rate card changed; every claim is in the context, and the saree is really 12%"
+ }
+]
