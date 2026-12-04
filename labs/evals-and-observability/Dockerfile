@@ -24,7 +24,8 @@ RUN mkdir -p /opt/tiktoken && python3 -c "import tiktoken; [tiktoken.get_encodin
     && chmod -R a+rX /opt/tiktoken
 # No telemetry from the eval libraries.
 ENV RAGAS_DO_NOT_TRACK=true DEEPEVAL_TELEMETRY_OPT_OUT=1 INSPECT_LOG_DIR=/tmp/inspect-logs
-# Ledgerline's recorded corpus, expert labels and reference verdicts, read-only (the replay server serves the corpus).
+# Ledgerline's replay server, its recorded corpus, the expert labels and the reference verdicts, read-only.
 COPY warm/opt/ /opt/ledgerline/
+COPY --chmod=755 warm/bin/ledgerline-replay warm/bin/phoenix-ui /usr/local/bin/
 RUN chmod -R a+rX /opt/ledgerline
 USER 1000
