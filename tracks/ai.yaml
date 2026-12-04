@@ -200,3 +200,26 @@ nodes:
     title: Running in production (MCP in production, Part 4)
     requires: [mcpp-models]
     chapters: [mcp-production/observability, mcp-production/ship-it]
+  - id: evals-see
+    title: See what Ledgerline does (Evals and observability, Part 1)
+    chapters: [evals-and-observability/first-wrong-answer, evals-and-observability/spans-by-hand, evals-and-observability/collector, evals-and-observability/tokens-and-money, evals-and-observability/sessions-and-pii]
+  - id: evals-read
+    title: Read before you measure (Evals and observability, Part 2)
+    requires: [evals-see]
+    chapters: [evals-and-observability/week-of-traffic, evals-and-observability/open-coding, evals-and-observability/axial-coding, evals-and-observability/golden-set]
+  - id: evals-trust
+    title: Evaluators you can trust (Evals and observability, Part 3)
+    requires: [evals-read]
+    chapters: [evals-and-observability/assertions, evals-and-observability/writing-a-judge, evals-and-observability/judging-the-judge, evals-and-observability/correcting-the-pass-rate, evals-and-observability/error-bars]
+  - id: evals-rag
+    title: RAG and agents (Evals and observability, Part 4)
+    requires: [evals-trust]
+    chapters: [evals-and-observability/retrieval-metrics, evals-and-observability/faithfulness, evals-and-observability/tool-calls, evals-and-observability/every-time, evals-and-observability/conversations]
+  - id: evals-ship
+    title: Ship and watch (Evals and observability, Part 5)
+    requires: [evals-rag]
+    chapters: [evals-and-observability/the-gate, evals-and-observability/live-traffic, evals-and-observability/dashboards, evals-and-observability/feedback-and-ab]
+  - id: evals-safety
+    title: Safety and the last word (Evals and observability, Part 6)
+    requires: [evals-ship]
+    chapters: [evals-and-observability/injection-evals, evals-and-observability/guardrails, evals-and-observability/release-review]
