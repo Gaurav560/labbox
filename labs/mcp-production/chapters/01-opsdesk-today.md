@@ -1,0 +1,246 @@
+:::step{type=story title="The server you are taking to production"}
+Kaveri Cloud is a Bengaluru company that runs online checkout for about four thousand small shops. Five services do the
+work (`storefront`, `search`, `checkout`, `payments-api`, `notifications`), and when one of them breaks, an **incident**
+is opened and the engineer on call works it until it is resolved. The incidents live in **Opsdesk**, the company's
+incident desk, and Opsdesk is an **MCP server**: any engineer's AI assistant can connect to it, list what it offers, and
+use it.
+
+Opsdesk works. It has tools, resources and prompts, it speaks the stateless 2026-07-28 protocol, and it has a locked
+door. Now the platform team wants to run it for the whole company, and production asks harder questions. What happens
+to a two-step rollback when there are no sessions? How do clients hear that the tool list changed? Who exactly is
+calling, and what may they do? Does a real model pick the right tool? What happens when an incident note contains
+instructions? Where did that slow call spend its time? How do you release a new version without breaking anyone?
+
+This course answers those questions, one chapter each. This first chapter is the tour: what is in the code you start
+from, and two small jobs that make you touch it.
+
+:::mission
+Find your way around Opsdesk; add a desk overview resource that shows every service at a glance; then delete the one
+piece of code the 2026 protocol has made dead.
+:::
+:::
+
+:::step{type=history title="Taking the baton"}
+The Olympic 4 by 100 metre relay was run for the first time in Stockholm, in July 1912. Each runner carries the baton a
+hundred metres and hands it over inside a marked zone. The handover is where races are lost: the faster runner has to
+start moving before the baton arrives, and both have to know exactly what is being passed.
+
+:::photo{src="/lesson-images/mcp-servers/relay-1912.webp" alt="Two runners crossing the finish line of a relay race in a stadium full of spectators, one in a vest with a British flag, the other with an eagle, both holding batons, officials kneeling at the line" credit="Photographer of the IOC" license="Public domain" source="https://commons.wikimedia.org/wiki/File:1912_Athletics_men%27s_4x100_metre_final2.JPG"}
+The final of the men's 4 by 100 metre relay at the 1912 Summer Olympics in Stockholm. Great Britain (left) won; Germany (right) finished second and was later disqualified, over a baton change.
+:::
+
+Picking up a codebase is a handover too. Before you change Opsdesk, you need to know what you are holding.
+:::
+
+:::step{type=concept title="A tour of Opsdesk" file="01-opsdesk-today/src/main/resources/application.properties" line="1-34"}
+Open `01-opsdesk-today`. Opsdesk is a Spring Boot 4.2 application with Spring AI 2.1's MCP server starter
+(`spring-ai-starter-mcp-server-webmvc`). Everything an MCP client sees is a Java method with an annotation, and
+everything else is plain Spring:
+
+| Where | What it is | What a client sees |
+|---|---|---|
+| `IncidentTools` | `@McpTool` methods: search, details, status, dates, acknowledge, the error rate chart | tools |
+| `HistoryTools`, `ExportTools`, `RunbookFiles`, `SummaryTools` | past incidents in pages, log exports with progress, runbook files, a summary from Opsdesk's own model | tools |
+| `OpsdeskResources` | `@McpResource` methods: the on-call policy, runbooks, screenshots, timelines | resources and templates |
+| `OpsdeskPrompts` | `@McpPrompt`: write a postmortem, with completions for its arguments | prompts |
+| `*Store` classes | the data, in memory (a real company would use a database) | nothing |
+| `DoorConfig`, `ApiKeyFilter` | which web pages and host names may knock, and the API key | 403, 421 or 401 |
+| `ApprovalController` | the change manager's approval pages, for people in a browser | nothing |
+
+Now `application.properties`, top to bottom. Line 3: `protocol=MODERN`, the **2026-07-28** protocol. There are no
+sessions: every request carries the protocol version and the client's details in `_meta`, plus the headers
+`Mcp-Method`, `MCP-Protocol-Version` and (for a tool, prompt or resource) `Mcp-Name`, which Opsdesk checks against the
+body. Lines 12 to 18: Opsdesk's **own model**, through the LabBox gateway, for `summarise_incident`, with a small retry
+budget. Lines 25 to 28: **caching hints**: `server/discover` may be reused for an hour and lists for five minutes, by
+anyone (`PUBLIC`). Lines 31 to 34: the **door**. Requests from other web pages get 403, requests addressed to another
+host name get 421 (a host includes its port), and every path needs `Authorization: Bearer <key>`, with the key read
+from the environment variable `OPSDESK_API_KEY`, which your lab machine sets.
+
+Two scripts talk to it by hand. `modern.sh` sends one 2026 request with `curl` (and sends the key for you); `wire.sh` is
+from the older, session-based protocol and no longer gets in. Start Opsdesk, and in a second tab ask what it offers:
+
+```bash run
+cd /workspace/01-opsdesk-today && mvn -q -o spring-boot:run
+```
+
+```bash run
+cd /workspace/01-opsdesk-today && bash modern.sh tools/list | jq -r '.result.tools[].name' | tr '\n' ' '; echo
+curl -s -w ' %{http_code}\n' -X POST localhost:8080/mcp
+```
+
+Captured in this lab with the starter:
+
+```text
+acknowledge_incident error_rate_chart export_logs get_incident incident_history incident_timeline incidents_between runbook_file search_incidents service_status summarise_incident
+{"error":"Opsdesk needs an API key: send Authorization: Bearer <key>."} 401
+```
+
+Eleven tools, and a stranger without the key is turned away before MCP sees the request.
+
+Check yourself: a gateway in front of Opsdesk wants to send every `acknowledge_incident` call to an audited pool. Does it
+have to parse the JSON body? (No. On the 2026 protocol the tool's name is in the `Mcp-Name` header, and Opsdesk refuses
+a request whose header disagrees with its body.)
+:::
+
+:::step{type=concept title="Resources, and how long they may be reused" file="01-opsdesk-today/src/main/java/com/opsdesk/OverviewResource.java" line="1-20"}
+Tools are chosen by a model during a conversation. **Resources** are documents a host or a person attaches: they have a
+URI, a MIME type and content, and reading one changes nothing. Opsdesk's are in `OpsdeskResources`; look at the first:
+
+```java
+@McpResource(uri = "opsdesk://oncall-policy", name = "oncall-policy", title = "On-call policy", mimeType = "text/markdown",
+        ttlMs = 3600000, cacheScope = io.modelcontextprotocol.modern.McpSchema.CacheScope.PUBLIC,
+        description = "Kaveri Cloud's on-call rules: how fast to acknowledge, when to page, when to roll back.")
+public String oncallPolicy() {
+    return RunbookStore.ONCALL_POLICY;
+}
+```
+
+`ttlMs` and `cacheScope` are the 2026 protocol's **caching hints** for this one resource: a client or a gateway may
+reuse the answer for an hour (3,600,000 milliseconds), and may share it between users (`PUBLIC`), because the policy is
+the same for everyone. A screenshot that can show a customer's order is the opposite: `PRIVATE`, never shared.
+
+The platform team wants one more resource, for the dashboard in their MCP host: every service at a glance, how many
+incidents are open, and the worst one. It changes whenever an incident does, so a one-minute hint fits: fresh enough for
+a dashboard, and it saves a request from every viewer in that minute. `OverviewResource.java` has the store and a TODO.
+`incidents.open(service)` returns a service's open incidents, worst first, so the worst is the first one.
+
+Check yourself: two engineers from different teams open the dashboard within the same minute. May a gateway give the
+second one the first one's copy of the overview? (Yes: it is `PUBLIC`, the same for everyone. If the overview ever showed
+only the caller's own team, it would have to become `PRIVATE`.)
+:::
+
+:::step{type=example title="Worked example: a resource with a caching hint"}
+Only to read; it is not in your project. A resource listing who is on call, which changes at the start of each shift:
+
+```java
+@McpResource(uri = "opsdesk://on-call-now", name = "on-call-now", title = "On call now", mimeType = "text/markdown",
+        ttlMs = 300000, cacheScope = io.modelcontextprotocol.modern.McpSchema.CacheScope.PUBLIC,
+        description = "Who is on call right now, per team.")
+public String onCallNow() {
+    return "| Team | On call |\n|---|---|\n| payments | meera |\n| growth | kabir |\n";
+}
+```
+
+1. A Markdown table is plain text that a host can show as a table and a model can read as it is.
+2. Spring AI puts the hint on the read result, next to `contents` (`"ttlMs":300000,"cacheScope":"public"`), so every
+   client sees how long this answer stays good.
+3. Five minutes here, because a shift changes rarely; your overview changes more often, so it gets one minute.
+:::
+
+:::step{type=task task=desk_overview title="Your turn: the desk overview" file="01-opsdesk-today/src/main/java/com/opsdesk/OverviewResource.java" line="15-19"}
+In `OverviewResource.java`, replace the TODO with a method:
+
+1. `@McpResource(uri = "opsdesk://overview", name = "overview", title = "Desk overview", mimeType = "text/markdown",
+   ttlMs = 60000, cacheScope = io.modelcontextprotocol.modern.McpSchema.CacheScope.PUBLIC, description = "...")` (import
+   `org.springframework.ai.mcp.annotation.McpResource`).
+2. Return a Markdown table: the header `| Service | Open | Worst |`, the line `|---|---|---|`, then one row per service
+   in `IncidentStore.SERVICES`: `| checkout | 2 | SEV2 INC-2041 |`, with `none` when nothing is open.
+
+Restart Opsdesk and read it:
+
+```bash run
+cd /workspace/01-opsdesk-today && bash modern.sh resources/read '{"uri":"opsdesk://overview"}' opsdesk://overview | jq -r '.result.contents[0].text'
+```
+
+Captured in this lab with the finished code:
+
+```text
+| Service | Open | Worst |
+|---|---|---|
+| checkout | 2 | SEV2 INC-2041 |
+| payments-api | 1 | SEV1 INC-2038 |
+| notifications | 0 | none |
+| search | 1 | SEV4 INC-2044 |
+| storefront | 0 | none |
+```
+
+The whole company's state in six lines: the payments-api settlement batch (INC-2038) is the one to worry about. Press
+**Check**. It reads the resource with a 2026 MCP client and compares every row with Opsdesk's data, and its caching hint.
+:::
+
+:::step{type=concept title="Code that can never run" file="01-opsdesk-today/src/main/java/com/opsdesk/IncidentTools.java" line="164-250"}
+Read Opsdesk's start-up log. Captured in this lab with the starter:
+
+```text
+WARN 75 --- [opsdesk] [           main] o.s.a.m.a.common.ModernMethodSupport     : Skipping method on the 2026-07-28 (modern) server: Modern (2026-07-28) methods must not declare parameter of type org.springframework.ai.mcp.annotation.context.McpSyncRequestContext; use McpModernRequestContext instead. Method: rollbackDeploy in com.opsdesk.IncidentTools
+```
+
+`rollback_deploy` (line 168) rolls a service back in production. It was written for the older protocol: it takes a
+`McpSyncRequestContext` and, in the middle of the call, sends the client a request of its own (`elicitation/create`)
+asking the engineer to confirm, then **waits** on the open connection for the answer. That needs a session, and the 2026
+protocol has none. So Spring AI skips the method at start-up, with a warning, not an error: Opsdesk starts, and the tool
+is simply missing from the list above.
+
+That is the safe way to lose a tool, but it leaves a trap: 80 lines that look alive, are reviewed and maintained, and can
+never run. The next person to read `IncidentTools` will think Opsdesk can roll back. Dead code like this belongs in the
+version history, not in the file. Chapters 2 and 3 of this course build the rollback again, the 2026 way: a draft in a
+handle, and a confirmation that travels in the requests themselves.
+
+`RollbackConfirmation.java` (the record behind the confirmation form) is used only by this method, so it goes too.
+
+Check yourself: Opsdesk starts fine, with a warning. Why not leave the method in until its replacement is ready? (It
+cannot run anyway, and while it stays, the code says Opsdesk can do something it cannot. The history keeps it if you
+ever need to read it again.)
+:::
+
+:::step{type=task task=clean_start title="Your turn: a clean start" file="01-opsdesk-today/src/main/java/com/opsdesk/IncidentTools.java" line="164-250"}
+1. In `IncidentTools.java`, delete the TODO, the `rollback_deploy` method and its helper `askForApproval` (everything
+   from the TODO down to the comment above `withRunbookLink`).
+2. Delete the import of `org.springframework.ai.mcp.annotation.context.McpSyncRequestContext`.
+3. Delete `RollbackConfirmation.java`.
+
+Leave `ApprovalStore` and the constructor alone: the new rollback uses them. Restart Opsdesk and look at the start-up
+log again: no "Skipping method" line. The tool list is the same eleven tools, because the old rollback was never on it.
+
+Press **Check**. It reads `IncidentTools.java`, looks for `RollbackConfirmation.java`, and lists the tools to make sure
+nothing else went.
+:::
+
+:::step{type=predict title="Quick check (1 of 2)"}
+:::question
+A tool method takes `McpSyncRequestContext`, and the server runs `protocol=MODERN`. What happens at start-up?
+:::
+- [ ] The app fails to start
+- [x] Spring AI skips the method with a warning; the app starts without that tool
+- [ ] The tool works, but without elicitation
+:::explain
+A modern server has no session to give such a method, so it is skipped. Read the start-up log after any change of
+protocol: a missing tool only shows up there.
+:::
+:::
+
+:::step{type=predict title="Quick check (2 of 2)"}
+:::question
+Which Opsdesk result should carry `cacheScope` PRIVATE?
+:::
+- [ ] The on-call policy
+- [ ] The desk overview
+- [x] An incident's screenshot, which can show a customer's order
+:::explain
+`PUBLIC` means a gateway may give one caller's copy to another. Anything that differs by caller, or can hold personal
+data, is `PRIVATE`.
+:::
+:::
+
+:::step{type=deep-dive title="Go deeper: reading a codebase you inherit"}
+- **Start from what the client sees.** `tools/list`, `resources/list` and `prompts/list` are the server's real surface;
+  the annotations in the code should match them one for one.
+- **Read the start-up log.** Skipped methods, generated keys and missing settings show up there first. A warning at
+  start-up is often a bug that has not happened yet.
+- **Follow one request.** Pick one tool and trace it from the HTTP filter (`ApiKeyFilter`) to the method and the store.
+  That one path shows where every later change will go.
+- **Delete with confidence.** Version control keeps everything. Code that cannot run is a cost, not a backup.
+- **Spec and docs:** MCP specification 2026-07-28, "Overview", "Caching" and "Resources"; Spring AI reference, "MCP
+  2026-07-28 (Modern) Servers" and "MCP Annotations".
+:::
+
+:::step{type=recap}
+You can now:
+
+- find your way around Opsdesk: tools, resources, prompts, stores, the door and the settings;
+- read a 2026 server's settings: the protocol, its own model, caching hints and the door;
+- add a resource with a caching hint chosen from what the data is;
+- recognise a method a 2026 server skips, and remove code that can never run.
+
+Next, chapter 2: a rollback that takes two steps, without a session to remember the first.
+:::

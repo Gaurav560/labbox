@@ -4,13 +4,13 @@ The platform team's dashboard shows that Opsdesk's `/mcp` endpoint got slow on T
 identical to a web server's metrics. And when an assistant's answer was wrong, nobody can tell which tools it called,
 in what order, or which of them failed.
 
-Logs (chapter 11) tell you what one server did. **Traces** tell you what one request did, across every program it
+Logs (like `export_logs`'s one line per export) tell you what one server did. **Traces** tell you what one request did, across every program it
 touched: the assistant, its model call, Opsdesk, Opsdesk's own model call. Each piece of work is a **span** (a name, a
 start, a duration, attributes, a status), spans nest inside each other, and all the spans of one request share a
 **trace id**.
 
 The 2026-07-28 specification itself points here: it deprecates MCP's own logging and says to use OpenTelemetry for
-observability (chapter 11). Spring Boot 4 has an OpenTelemetry starter. It records HTTP requests already; it knows
+observability. Spring Boot 4 has an OpenTelemetry starter. It records HTTP requests already; it knows
 nothing about MCP tools. That part is yours.
 
 :::mission
@@ -33,7 +33,7 @@ A trace is a flight recorder for a request: written while it runs, read by someo
 wrong.
 :::
 
-:::step{type=concept title="Spans for tools" file="27-observability/src/main/java/com/opsdesk/SpanLog.java" line="1-42"}
+:::step{type=concept title="Spans for tools" file="10-observability/src/main/java/com/opsdesk/SpanLog.java" line="1-42"}
 OpenTelemetry's semantic conventions for MCP (still marked "development") say how to name and tag MCP spans, so every
 tracing tool can read them the same way:
 
@@ -47,7 +47,7 @@ tracing tool can read them the same way:
 
 Where to start the span? Neither Spring AI's MCP modules nor the MCP Java SDK record tool spans (we looked in the jars),
 and wrapping each of seventeen tool methods by hand invites the one you forget. Opsdesk instead wraps **every tool once,
-at start-up**, through the same `InMemorySyncToolRepository` you used in chapter 20: find each tool, remove it, add it
+at start-up**, through the same `InMemorySyncToolRepository` you used in chapter 4: find each tool, remove it, add it
 back with a handler that starts a span, calls the original, and ends the span.
 
 One detail from the SDK: a handler answers either a `Result` (done) or a `Streaming` body that runs later, for tools
@@ -73,7 +73,7 @@ Check yourself: why mark `isError` results as errors, when the HTTP request retu
 the engineer and the model saw; the HTTP layer cannot know. Dashboards counting failed tool calls need it on the span.)
 :::
 
-:::step{type=task task=otel_spans title="Your turn: a span per tool call" file="27-observability/src/main/java/com/opsdesk/ToolTracing.java" line="37-57"}
+:::step{type=task task=otel_spans title="Your turn: a span per tool call" file="10-observability/src/main/java/com/opsdesk/ToolTracing.java" line="37-57"}
 In `ToolTracing`:
 
 1. `wrapEveryTool()`, annotated `@EventListener(ApplicationReadyEvent.class)`: for each tool in
@@ -103,7 +103,7 @@ logs. Each tool span's parent is Spring Security's `secured request` span, insid
 one tree. Press **Check**. It collects spans in memory while it calls tools.
 :::
 
-:::step{type=concept title="Joining the caller's trace" file="27-observability/src/main/java/com/opsdesk/ToolTracing.java" line="56-74"}
+:::step{type=concept title="Joining the caller's trace" file="10-observability/src/main/java/com/opsdesk/ToolTracing.java" line="56-74"}
 A trace is most useful when it spans the whole story: the engineer's question, the assistant, the model's choice,
 Opsdesk's work. That needs the caller's trace id to travel with the request. The W3C **Trace Context** standard writes it
 as one string, `traceparent`:
@@ -126,13 +126,13 @@ the tool span follow? (The `_meta` one: it was set by the MCP client for this MC
 proxy in between.)
 :::
 
-:::step{type=task task=trace_context title="Your turn: continue the trace" file="27-observability/src/main/java/com/opsdesk/ToolTracing.java" line="57-62"}
+:::step{type=task task=trace_context title="Your turn: continue the trace" file="10-observability/src/main/java/com/opsdesk/ToolTracing.java" line="57-62"}
 In `parent(meta)`: if `meta` has a `traceparent`, return the extracted context; otherwise `Context.current()`.
 
 Restart Opsdesk and call a tool with trace context in `_meta`:
 
 ```bash run
-cd /workspace/27-observability && export OPSDESK_TOKEN=$(bash token.sh) && bash modern.sh tools/call '{"name":"search_incidents","arguments":{"service":"SEARCH"},"_meta":{"traceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"}}' search_incidents
+cd /workspace/10-observability && export OPSDESK_TOKEN=$(bash token.sh) && bash modern.sh tools/call '{"name":"search_incidents","arguments":{"service":"SEARCH"},"_meta":{"traceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"}}' search_incidents
 ```
 
 Captured in this lab with the finished code, its span:
@@ -167,7 +167,7 @@ Why wrap every tool through the repository, rather than add span code to each to
 - [x] One wrapper covers every tool, including ones added later, and keeps tracing out of business code
 - [ ] It makes tools faster
 :::explain
-A wrapper at one place cannot be forgotten by the next tool's author. The same idea gave chapter 24 one place for
+A wrapper at one place cannot be forgotten by the next tool's author. The same idea gave chapter 7 one place for
 scopes.
 :::
 :::
@@ -175,9 +175,9 @@ scopes.
 :::step{type=deep-dive title="Go deeper: observability in practice"}
 - **Send spans somewhere.** Set `management.opentelemetry.tracing.export.otlp.endpoint` to an OpenTelemetry collector,
   and view traces in any tracing tool. `SpanLog` is for learning.
-- **What not to record.** Arguments and results can hold customers' data (chapter 11). Record tool names, ids,
+- **What not to record.** Arguments and results can hold customers' data (card numbers in exported logs). Record tool names, ids,
   outcomes and timings; record arguments only after deciding they are safe.
-- **Who.** Adding the caller (`enduser.id` from the token's subject, chapter 24) makes "who ran the slow export" a
+- **Who.** Adding the caller (`enduser.id` from the token's subject, chapter 7) makes "who ran the slow export" a
   search instead of a guess; weigh it against your company's privacy rules.
 - **Metrics from spans.** Tool call counts, error rates and durations per tool are the first dashboard an MCP server
   needs; Micrometer can produce them next to the spans.
@@ -195,5 +195,5 @@ You can now:
 - mark tool errors on spans, and set sampling knowingly;
 - continue a caller's trace from `_meta.traceparent`.
 
-Next, chapter 28: shipping Opsdesk. A registry entry, a container image, and renaming a tool without breaking anyone.
+Next, chapter 11: shipping Opsdesk. A registry entry, a container image, and renaming a tool without breaking anyone.
 :::

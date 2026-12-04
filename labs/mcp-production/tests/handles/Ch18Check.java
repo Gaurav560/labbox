@@ -13,9 +13,18 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 
 import com.opsdesk.DeployStore;
 
-/** Chapter 18: state in a handle the client carries, with a lifetime. Drafts last 2 seconds here. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "opsdesk.draft-ttl=2s")
+/** Chapter 2: state in a handle the client carries, with a lifetime. Drafts last 2 seconds here. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT, properties = "opsdesk.draft-ttl=2s")
 class Ch18Check {
+
+    static final int PORT = Ports.free();
+
+    /** Opsdesk lets in only its own host names, port included: this check's port. */
+    @org.springframework.test.context.DynamicPropertySource
+    static void door(org.springframework.test.context.DynamicPropertyRegistry r) {
+        r.add("server.port", () -> PORT);
+        r.add("opsdesk.allowed-hosts", () -> "127.0.0.1:" + PORT + ",localhost:" + PORT);
+    }
 
     static final Pattern HANDLE = Pattern.compile("\\b(rb[-_][A-Za-z0-9_-]+)");
 

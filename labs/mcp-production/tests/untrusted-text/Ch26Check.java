@@ -10,7 +10,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
 
-/** Chapter 26: outside text is fenced as data, and identity comes from the token, not from the model. */
+/** Chapter 9: outside text is fenced as data, and identity comes from the token, not from the model. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 class Ch26Check {
 

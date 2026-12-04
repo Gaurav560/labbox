@@ -1,0 +1,35 @@
+- question: Is checkout broken right now, and what is being done about it?
+  tool: [search_incidents, service_status]
+  args: {service: CHECKOUT}
+- question: What should I check first for a stuck settlement batch?
+  tool: runbook_file
+  args: {name: payments-api-settlement.md}
+- question: Anything wrong with payments?
+  tool: search_incidents
+  args: {service: PAYMENTS_API}
+- question: Which incidents did we have in November?
+  tool: incident_history
+- question: Roll checkout back, the new version is broken. INC-2041.
+  tool: draft_rollback
+  args: {service: CHECKOUT}
+- question: How bad was the checkout error rate this morning?
+  tool: error_rate_chart
+  args: {service: CHECKOUT}
+- question: Has anyone picked up the coupon problem on the app?
+  tool: search_incidents
+  args: {service: CHECKOUT}
+- question: What happened on INC-2041 in the last hour?
+  tool: incident_timeline
+  args: {id: INC-2041}
+- question: What do the runbooks say about card gateway timeouts?
+  tool: runbook_file
+  args: {name: checkout-gateway-timeouts.md}
+- question: Give leadership a three-sentence update on the settlement problem.
+  tool: search_incidents
+  args: {service: PAYMENTS_API}
+- question: Is the export I started finished? It was job_9tFlwEWFDiQTw5RKqrArUA.
+  tool: job_status
+  args: {id: job_9tFlwEWFDiQTw5RKqrArUA}
+- question: Who is on the search incident and since when?
+  tool: search_incidents
+  args: {service: SEARCH}

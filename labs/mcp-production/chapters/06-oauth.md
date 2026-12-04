@@ -1,5 +1,5 @@
 :::step{type=story title="One key for everyone is no key at all"}
-Chapter 22's API key stopped strangers. It also made every caller the same: the on-call assistant, a script, an
+Opsdesk's API key stops strangers. It also made every caller the same: the on-call assistant, a script, an
 engineer's laptop all present one string, and Opsdesk cannot tell them apart. When an engineer leaves the company, the
 only way to lock them out is to change the key for everyone. And the audit question "who rolled back checkout on
 Tuesday?" has no answer.
@@ -31,7 +31,7 @@ An access token is that pass. One authority issues it; the guards who read it ch
 for, what it allows, **where** it is valid, and until when. A pass for Paris is no use at another gate.
 :::
 
-:::step{type=concept title="Opsdesk as an OAuth resource server" file="23-oauth/src/main/java/com/opsdesk/SecurityConfig.java" line="1-21"}
+:::step{type=concept title="Opsdesk as an OAuth resource server" file="06-oauth/src/main/java/com/opsdesk/SecurityConfig.java" line="1-21"}
 The roles, as MCP's authorization specification names them:
 
 | Role | Here |
@@ -60,13 +60,13 @@ That means "tokens are bound to the client's TLS certificate", which Opsdesk doe
 clients; set it to `false` so it is true.
 
 Opsdesk also stops using sessions and CSRF protection: every request carries its token, and there is no browser form
-to protect. The change manager's approval pages stay open for now (`/approvals/**`); chapter 24 is about people.
+to protect. The change manager's approval pages stay open for now (`/approvals/**`); chapter 7 is about people.
 
 Check yourself: why must Opsdesk never ask the client for the user's password? (The sign-in service is the only place
 passwords go. A resource server that handles passwords becomes a second place to steal them from.)
 :::
 
-:::step{type=task task=resource_metadata title="Your turn: a resource server" file="23-oauth/src/main/java/com/opsdesk/SecurityConfig.java" line="9-21"}
+:::step{type=task task=resource_metadata title="Your turn: a resource server" file="06-oauth/src/main/java/com/opsdesk/SecurityConfig.java" line="9-21"}
 1. Delete `ApiKeyFilter.java`: tokens replace the shared key. (The pom now has `spring-boot-starter-security` and
    `spring-boot-starter-oauth2-resource-server`.)
 2. In `SecurityConfig`, take the issuer with `@Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}")` and build:
@@ -77,7 +77,7 @@ passwords go. A resource server that handles passwords becomes a second place to
 3. Set the three `spring.security.oauth2.resourceserver.jwt` settings from the next task (issuer and keys are needed to
    start).
 
-Start the sign-in service in a second terminal (`cd /workspace/23-oauth/signin && mvn -q -o spring-boot:run`), restart
+Start the sign-in service in a second terminal (`cd /workspace/06-oauth/signin && mvn -q -o spring-boot:run`), restart
 Opsdesk, and knock without a token. Captured in this lab with the finished code:
 
 ```text
@@ -94,13 +94,13 @@ and the document for `/mcp`:
 Then get a token and use it (`modern.sh` now sends `OPSDESK_TOKEN`):
 
 ```bash run
-cd /workspace/23-oauth && export OPSDESK_TOKEN=$(bash token.sh) && bash modern.sh server/discover
+cd /workspace/06-oauth && export OPSDESK_TOKEN=$(bash token.sh) && bash modern.sh server/discover
 ```
 
 Press **Check**. It runs Opsdesk against a stand-in sign-in service that signs tokens for the check.
 :::
 
-:::step{type=concept title="Who the token is for" file="23-oauth/signin/src/main/java/com/kaveri/signin/SigninApplication.java" line="17-37"}
+:::step{type=concept title="Who the token is for" file="06-oauth/signin/src/main/java/com/kaveri/signin/SigninApplication.java" line="17-37"}
 A token is checked in four ways, all from settings:
 
 | Check | Setting | Stops |
@@ -126,12 +126,12 @@ Captured in this lab, the claims of a token from `token.sh` (the middle part of 
 
 Five minutes from `iat` to `exp`. The other half is yours: Opsdesk refuses any token whose `aud` is not Opsdesk.
 
-Check yourself: Opsdesk itself calls the model gateway (chapter 13). Should it forward the engineer's token there?
+Check yourself: Opsdesk itself calls the model gateway (for `summarise_incident`). Should it forward the engineer's token there?
 (No. That is token passthrough: the gateway would accept a token meant for Opsdesk. A server that calls another service
 gets its own token for that service.)
 :::
 
-:::step{type=task task=audience_check title="Your turn: tokens for Opsdesk only" file="23-oauth/src/main/resources/application.properties" line="50-53"}
+:::step{type=task task=audience_check title="Your turn: tokens for Opsdesk only" file="06-oauth/src/main/resources/application.properties" line="50-53"}
 In `application.properties`:
 
 ```text
@@ -143,7 +143,7 @@ spring.security.oauth2.resourceserver.jwt.audiences=http://localhost:8080/mcp
 Restart Opsdesk, and try a token made for the dashboard:
 
 ```bash run
-cd /workspace/23-oauth && curl -s -i -X POST localhost:8080/mcp -H 'Content-Type: application/json' -H "Authorization: Bearer $(bash token.sh incidents:read http://localhost:3000)" -d '{}' | grep -E '^HTTP|^WWW'
+cd /workspace/06-oauth && curl -s -i -X POST localhost:8080/mcp -H 'Content-Type: application/json' -H "Authorization: Bearer $(bash token.sh incidents:read http://localhost:3000)" -d '{}' | grep -E '^HTTP|^WWW'
 ```
 
 Captured in this lab with the finished code:
@@ -210,5 +210,5 @@ You can now:
 - validate signature, issuer, expiry and audience, and explain token passthrough and the confused deputy;
 - get a token for a resource with RFC 8707's `resource` parameter.
 
-Next, chapter 24: what each caller may do (scopes), and what each team may see.
+Next, chapter 7: what each caller may do (scopes), and what each team may see.
 :::

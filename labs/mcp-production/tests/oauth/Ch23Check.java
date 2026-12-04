@@ -17,7 +17,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Chapter 23: Opsdesk as an OAuth resource server, with a fake sign-in service that signs tokens for the check. */
+/** Chapter 6: Opsdesk as an OAuth resource server, with a fake sign-in service that signs tokens for the check. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 class Ch23Check {
 

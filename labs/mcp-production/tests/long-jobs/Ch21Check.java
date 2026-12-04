@@ -8,9 +8,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-/** Chapter 21: a job that outlives the request. Finished jobs are kept 3 seconds here. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "opsdesk.job-ttl=3s")
+/** Chapter 5: a job that outlives the request. Finished jobs are kept 3 seconds here. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT, properties = "opsdesk.job-ttl=3s")
 class Ch21Check {
+
+    static final int PORT = Ports.free();
+
+    /** Opsdesk lets in only its own host names, port included: this check's port. */
+    @org.springframework.test.context.DynamicPropertySource
+    static void door(org.springframework.test.context.DynamicPropertyRegistry r) {
+        r.add("server.port", () -> PORT);
+        r.add("opsdesk.allowed-hosts", () -> "127.0.0.1:" + PORT + ",localhost:" + PORT);
+    }
 
     static final Pattern JOB = Pattern.compile("\\b(job_[A-Za-z0-9_-]+)");
 

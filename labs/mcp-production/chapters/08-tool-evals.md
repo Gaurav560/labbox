@@ -1,5 +1,5 @@
 :::step{type=story title="It works when I try it"}
-In chapter 15 a real model, given Opsdesk's tools, answered "what should I check first for a stuck settlement batch?" by
+When the on-call assistant was first connected to Opsdesk, a real model answered "what should I check first for a stuck settlement batch?" by
 asking a question back, instead of reading the runbook that was right there. Nobody had noticed, because everyone who
 tried Opsdesk asked the questions they expected to work.
 
@@ -31,7 +31,7 @@ A golden set is Opsdesk's eye chart: the same questions every time, so this week
 week's, and a change to a description can be measured instead of argued about.
 :::
 
-:::step{type=concept title="How the evaluation works" file="25-tool-evals/src/main/java/com/opsdesk/ToolEval.java" line="1-139"}
+:::step{type=concept title="How the evaluation works" file="08-tool-evals/src/main/java/com/opsdesk/ToolEval.java" line="1-139"}
 `ToolEval` runs when Opsdesk starts with `--opsdesk.eval.run=true`, then stops Opsdesk. For each case in
 `src/main/resources/evals/golden.yaml`:
 
@@ -67,10 +67,10 @@ Check yourself: why must a question never contain the tool's name? (The model wo
 names; an eval in their words measures the descriptions, which is the point.)
 :::
 
-:::step{type=task task=golden_set title="Your turn: a golden set" file="25-tool-evals/src/main/resources/evals/golden.yaml" line="1-13"}
+:::step{type=task task=golden_set title="Your turn: a golden set" file="08-tool-evals/src/main/resources/evals/golden.yaml" line="1-13"}
 Grow `golden.yaml` to at least 10 cases over at least 6 tools. Good cases:
 
-1. Come from real questions: the incident channel, chapter 15's transcript, what you would ask at 3 a.m.
+1. Come from real questions: the incident channel, the assistant's transcripts, what you would ask at 3 a.m.
 2. Include the hard ones: vague ("anything wrong with payments?"), needing knowledge the model lacks ("the coupon
    problem"), overlapping tools ("incidents in November"), names it must find ("the runbook on card gateway timeouts").
 3. Accept every right answer: list both tools where both are fine.
@@ -81,7 +81,7 @@ Grow `golden.yaml` to at least 10 cases over at least 6 tools. Good cases:
 Then run it with the real model (it takes about a minute, and uses 14 requests of your daily budget):
 
 ```bash run
-cd /workspace/25-tool-evals && mvn -q -o spring-boot:run -Dspring-boot.run.arguments=--opsdesk.eval.run=true; cat target/eval-report.txt
+cd /workspace/08-tool-evals && mvn -q -o spring-boot:run -Dspring-boot.run.arguments=--opsdesk.eval.run=true; cat target/eval-report.txt
 ```
 
 Captured in this lab with our 12 cases and the descriptions as they were, gpt-4o-mini, four of the twelve results:
@@ -102,7 +102,7 @@ Notice "November" became November **2023**: the model does not know today's date
 set and checks every case against Opsdesk's real tools (no model is called).
 :::
 
-:::step{type=concept title="Reading failures, writing descriptions" file="25-tool-evals/src/main/java/com/opsdesk/IncidentTools.java" line="96-104"}
+:::step{type=concept title="Reading failures, writing descriptions" file="08-tool-evals/src/main/java/com/opsdesk/IncidentTools.java" line="96-104"}
 Each failure points at what the model did not know:
 
 | Failure | What the model lacked | Where to say it |
@@ -123,7 +123,7 @@ Check yourself: why put service coverage in the parameter's description rather t
 parameter's values, and every tool with a `service` parameter can carry the same text.)
 :::
 
-:::step{type=task task=better_tools title="Your turn: better descriptions" file="25-tool-evals/src/main/java/com/opsdesk/IncidentTools.java" line="96-104"}
+:::step{type=task task=better_tools title="Your turn: better descriptions" file="08-tool-evals/src/main/java/com/opsdesk/IncidentTools.java" line="96-104"}
 1. `incidents_between`: say it covers only incidents opened since 1 December 2026, and that older, resolved incidents are
    in `incident_history`.
 2. `search_incidents`, the `service` parameter: what each service covers, like
@@ -157,7 +157,7 @@ The eval scores 12 of 12. Is Opsdesk's tool design done?
 - [x] No: it shows the model does well on these questions, on this run; new questions and repeated runs can still fail
 - [ ] Only if the token count went down
 :::explain
-A golden set is a sample. Keep adding the questions that fail in real use (chapter 15's transcript was one source), run
+A golden set is a sample. Keep adding the questions that fail in real use (the assistant's transcripts are one source), run
 more than once, and watch the trend.
 :::
 :::
@@ -184,7 +184,7 @@ sometimes at the expectation.
   cheapest useful layer.
 - **Fewer, better tools.** Each tool costs tokens on every request and gives the model one more thing to confuse. When
   two tools overlap (`incidents_between` and `incident_history`), merging them can raise accuracy and cut tokens at once.
-- **Clients choose too.** Chapter 15's filter showed the assistant only ten tools; a smaller list is cheaper and easier.
+- **Clients choose too.** The on-call assistant's filter shows its model only the ten read-only tools; a smaller list is cheaper and easier.
 - **Spec and docs:** MCP specification, "Tools" (descriptions and annotations); Anthropic, "Writing effective tools for
   agents" (2025); Spring AI reference, "Tool Calling".
 :::
@@ -197,5 +197,5 @@ You can now:
 - run an evaluation against a real model, paced for rate limits, scoring the first tool pick;
 - read failures as missing knowledge, fix descriptions, and weigh accuracy against tokens.
 
-Next, chapter 26: text that Opsdesk returns but did not write, and what happens when it gives orders.
+Next, chapter 9: text that Opsdesk returns but did not write, and what happens when it gives orders.
 :::
