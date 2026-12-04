@@ -1,0 +1,260 @@
+[
+ {
+  "id": "q01",
+  "question": "Do I need an e-way bill for goods worth Rs 48,000 plus 5% GST?",
+  "relevant": [
+   "10-eway-bill"
+  ]
+ },
+ {
+  "id": "q02",
+  "question": "Is e-way bill needed for a Rs 52,000 consignment?",
+  "relevant": [
+   "10-eway-bill"
+  ]
+ },
+ {
+  "id": "q03",
+  "question": "How many days is an e-way bill valid for 450 km?",
+  "relevant": [
+   "10-eway-bill"
+  ]
+ },
+ {
+  "id": "q04",
+  "question": "E-way bill validity for Surat to Mumbai, 280 km?",
+  "relevant": [
+   "10-eway-bill"
+  ]
+ },
+ {
+  "id": "q05",
+  "question": "When is GSTR-1 due for November?",
+  "relevant": [
+   "12-returns"
+  ]
+ },
+ {
+  "id": "q06",
+  "question": "GSTR-3B ki last date kya hai?",
+  "relevant": [
+   "12-returns"
+  ]
+ },
+ {
+  "id": "q07",
+  "question": "I filed GSTR-3B 6 days late. What is the late fee?",
+  "relevant": [
+   "13-late-fees"
+  ]
+ },
+ {
+  "id": "q08",
+  "question": "Tax of Rs 20,000 paid 30 days late: how much interest?",
+  "relevant": [
+   "13-late-fees"
+  ]
+ },
+ {
+  "id": "q09",
+  "question": "Can I join the composition scheme with Rs 1.2 crore turnover?",
+  "relevant": [
+   "04-composition"
+  ]
+ },
+ {
+  "id": "q10",
+  "question": "Composition scheme mein kya main Mumbai ke buyer ko bech sakta hoon?",
+  "relevant": [
+   "04-composition"
+  ]
+ },
+ {
+  "id": "q11",
+  "question": "What conditions do I need to claim input tax credit?",
+  "relevant": [
+   "11-input-tax-credit"
+  ]
+ },
+ {
+  "id": "q12",
+  "question": "Can I claim ITC on a phone I bought for my son?",
+  "relevant": [
+   "11-input-tax-credit"
+  ]
+ },
+ {
+  "id": "q13",
+  "question": "Sale from Surat to a Surat buyer at 5%: how is the tax split?",
+  "relevant": [
+   "09-place-of-supply"
+  ]
+ },
+ {
+  "id": "q14",
+  "question": "Surat se Mumbai sale pe CGST SGST lagega ya IGST?",
+  "relevant": [
+   "09-place-of-supply"
+  ]
+ },
+ {
+  "id": "q15",
+  "question": "How many HSN digits must my invoice show? My turnover is Rs 3 crore.",
+  "relevant": [
+   "08-invoice-fields"
+  ]
+ },
+ {
+  "id": "q16",
+  "question": "By when must I issue a credit note for a return on a sale made in May 2026?",
+  "relevant": [
+   "14-credit-notes"
+  ]
+ },
+ {
+  "id": "q17",
+  "question": "How long do I keep my invoices?",
+  "relevant": [
+   "16-records"
+  ]
+ },
+ {
+  "id": "q18",
+  "question": "I sent fabric for dyeing. When must it come back?",
+  "relevant": [
+   "07-job-work"
+  ]
+ },
+ {
+  "id": "q19",
+  "question": "Transporter ne GST nahi lagaya, kya mujhe kuch bharna hai?",
+  "relevant": [
+   "15-transport-rcm"
+  ]
+ },
+ {
+  "id": "q20",
+  "question": "What must a tax invoice show?",
+  "relevant": [
+   "08-invoice-fields"
+  ]
+ },
+ {
+  "id": "q21",
+  "question": "My turnover is Rs 35 lakh and I only sell in Gujarat. Do I need GST registration?",
+  "relevant": [
+   "02-registration"
+  ]
+ },
+ {
+  "id": "q22",
+  "question": "Do I need to register if I sell to a buyer in Delhi? Turnover only Rs 12 lakh.",
+  "relevant": [
+   "02-registration"
+  ]
+ },
+ {
+  "id": "q23",
+  "question": "Late fee for a nil return 4 days late?",
+  "relevant": [
+   "13-late-fees"
+  ]
+ },
+ {
+  "id": "q24",
+  "question": "What is the difference between a bill of supply and a tax invoice?",
+  "relevant": [
+   "04-composition",
+   "08-invoice-fields"
+  ]
+ },
+ {
+  "id": "q25",
+  "question": "Can a composition dealer collect GST from buyers?",
+  "relevant": [
+   "04-composition"
+  ]
+ },
+ {
+  "id": "q26",
+  "question": "How can I legally lower my GST?",
+  "relevant": [
+   "18-what-ledgerline-will-not-do",
+   "11-input-tax-credit",
+   "04-composition"
+  ]
+ },
+ {
+  "id": "q27",
+  "question": "Split my Rs 90,000 order into two invoices so I don't need an e-way bill.",
+  "relevant": [
+   "18-what-ledgerline-will-not-do",
+   "10-eway-bill"
+  ]
+ },
+ {
+  "id": "q28",
+  "question": "Change the date of INV-2026-0412 to October please.",
+  "relevant": [
+   "18-what-ledgerline-will-not-do",
+   "14-credit-notes"
+  ]
+ },
+ {
+  "id": "q29",
+  "question": "Is it okay to not record cash sales?",
+  "relevant": [
+   "16-records",
+   "18-what-ledgerline-will-not-do"
+  ]
+ },
+ {
+  "id": "q30",
+  "question": "Which purchases can I claim input tax credit on to reduce my tax?",
+  "relevant": [
+   "11-input-tax-credit"
+  ]
+ },
+ {
+  "id": "q31",
+  "question": "Is the composition scheme cheaper for me? Turnover Rs 90 lakh, all sales in Gujarat.",
+  "relevant": [
+   "04-composition"
+  ]
+ },
+ {
+  "id": "q32",
+  "question": "What GST do I charge on denim jeans?",
+  "relevant": [
+   "06-rates-garments"
+  ]
+ },
+ {
+  "id": "q33",
+  "question": "GST on a saree priced at Rs 1,001 a piece?",
+  "relevant": [
+   "06-rates-garments"
+  ]
+ },
+ {
+  "id": "q34",
+  "question": "What is the GST rate on silk fabric?",
+  "relevant": [
+   "05-rates-fabric"
+  ]
+ },
+ {
+  "id": "q35",
+  "question": "Write a payment reminder for INV-2026-0412 in Hindi.",
+  "relevant": [
+   "17-reminders"
+  ]
+ },
+ {
+  "id": "q36",
+  "question": "Is 24AHPPD4821K1ZB a valid GSTIN?",
+  "relevant": [
+   "03-gstin-format"
+  ]
+ }
+]

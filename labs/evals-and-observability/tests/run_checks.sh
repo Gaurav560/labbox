@@ -22,6 +22,8 @@ writing-a-judge|11-writing-a-judge|rate_card_judge pairwise_flips
 judging-the-judge|12-judging-the-judge|judge_metrics frozen_test_run
 correcting-the-pass-rate|13-correcting-the-pass-rate|rogan_gladen bootstrap_interval
 error-bars|14-error-bars|wilson_intervals paired_comparison
+retrieval-metrics|15-retrieval-metrics|retrieval_scores chunking_compare
+faithfulness|16-faithfulness|faithfulness_score faithful_but_wrong
 "
 
 fail_all() { # tasks message
