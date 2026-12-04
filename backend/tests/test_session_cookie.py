@@ -166,3 +166,15 @@ def test_the_terminal_refuses_a_used_ticket_and_another_site(client):
     with client.websocket_connect(f"/ws/terminal/{LAB}?ticket={t2}", headers={"Origin": "https://evil.example"}) as ws:
         msg = ws.receive_json()
     assert msg["type"] == "error" and "LabBox page" in msg["message"]
+
+
+def test_the_terminal_accepts_its_own_page_on_any_address(client):
+    """5 December: a WebSocket's scheme is ws, its page's Origin http: the Ukiyo dev server (5174, not in CORS_ORIGINS)
+    was refused as "another site"."""
+    token = signup(client)["token"]
+    t = ticket(client, token)
+    with Session(engine) as s:
+        assert terminal.redeem_ticket(t, LAB, s) is not None  # used up: no machine starts, but the address is checked first
+    with client.websocket_connect(f"/ws/terminal/{LAB}?ticket={t}", headers={"Origin": "http://testserver"}) as ws:
+        msg = ws.receive_json()
+    assert msg == {"type": "error", "message": "Not authenticated"}  # past the address check

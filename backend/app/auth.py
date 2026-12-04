@@ -102,6 +102,7 @@ def site_origins(request: Request) -> set[str]:
     s = get_settings()
     host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip()
     proto = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip()
+    proto = {"ws": "http", "wss": "https"}.get(proto, proto)  # a WebSocket's own scheme; its page's Origin is http(s)
     out = {f"{proto}://{host}", *s.cors_origins}
     if s.PUBLIC_URL:
         out.add(s.PUBLIC_URL.rstrip("/"))
