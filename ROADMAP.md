@@ -211,14 +211,17 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
 - [ ] Push the latest commits (`git push`): local commits wait for you to push them.
 - [x] The login in an HttpOnly cookie with CSRF protection, and a one-minute ticket instead of the login in the
       terminal's address (5 December).
-- [ ] Serve the IDE (`/ide`) and Preview (`/preview`) from their own web address (for example
-      `ide.<domain>`), so code there cannot read the learner's login token. Today they share the app's origin.
+- [x] Serve the IDE (`/ide`) and Preview (`/preview`) from their own web address: built (5 December, `IDE_ORIGIN`).
+      Live once the owner adds the DNS record `ide.labs` (an A record at GoDaddy to the server) and the
+      `ide.labs.telusko.com` site in `deploy/aws/Caddyfile` is installed; until then the live site keeps one address.
+- [ ] Later (owner, 5 December: "after a month or so", so early January): move the IDE address to a domain of its own
+      (as CodeSandbox does), so code there cannot even set cookies for telusko.com. Only a domain, its DNS record and
+      `IDE_ORIGIN` change; no code.
 - [ ] Host VS Code's webview files ourselves: openvscode loads them from Microsoft's `vscode-cdn.net`,
       which contradicts "no third party" in the Privacy policy (`webviewContentExternalBaseUrlTemplate`
       in its product.json).
-- [ ] VS Code reopens the previous lab's tabs in the next lab: every lab opens `/workspace` from the same
-      browser origin, so they share VS Code's saved editor state. A per-lab IDE origin (for example
-      `<lab>.ide.<domain>`, together with the item above) or a per-lab folder path fixes it.
+- [x] VS Code reopened the previous lab's tabs in the next lab: fixed by the per-lab workspace file; checked again on
+      5 December with every lab on the IDE address (a file opened in one lab stays there).
 - [ ] Put a real proxy (nginx or Traefik) in front of IDE and Preview websockets instead of the Python
       backend carrying every keystroke.
 - [ ] Before turning on Sentry (`SENTRY_DSN`): add it to the Privacy policy (a third party receives error

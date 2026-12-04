@@ -255,11 +255,12 @@ export const api = {
     request<StepCode>("GET", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/steps/${step}/code`),
   chapterSetup: (labId: string, chapterId: string) =>
     request<SetupResult>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/setup`),
-  previewTicket: (labId: string) => request<{ ports: PreviewPort[] }>("POST", `/api/labs/${q(labId)}/preview/ticket`),
+  /** origin and login: the preview's own address and its one-minute sign-in link (empty: the app's address). */
+  previewTicket: (labId: string) => request<{ ports: PreviewPort[]; origin?: string; login?: string }>("POST", `/api/labs/${q(labId)}/preview/ticket`),
   hint: (labId: string, chapterId: string, taskId: string) =>
     request<HintResponse>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/tasks/${q(taskId)}/hint`),
   next: (labId?: string) => request<NextStep>("GET", labId ? `/api/me/next?lab=${q(labId)}` : "/api/me/next"),
-  openIde: (labId: string) => request<{ available: boolean; ready: boolean; url: string }>("POST", `/api/labs/${q(labId)}/ide`),
+  openIde: (labId: string) => request<{ available: boolean; ready: boolean; url: string; login?: string }>("POST", `/api/labs/${q(labId)}/ide`),
   aiConfig: () => request<{ completion: boolean }>("GET", "/api/ai/config"),
   complete: (labId: string, path: string, prefix: string, suffix: string) =>
     request<{ text: string }>("POST", `/api/labs/${q(labId)}/complete`, { path, prefix, suffix }),

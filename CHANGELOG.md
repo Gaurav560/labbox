@@ -1,5 +1,31 @@
 # Changelog
 
+## 5 December: VS Code and Preview can run on their own address
+
+- Step 1, item 1 of the pre-launch security list. New setting `IDE_ORIGIN` (live: `https://ide.labs.telusko.com`, once
+  its DNS record exists; empty, as today, until then). With it, VS Code and Preview run on that address, where code
+  there (a learner's app, a package it installs, a snippet copied from the web) cannot read or drive the main site.
+- The main address stops serving `/ide`, `/preview` and `/ide-login`; the IDE address serves only those,
+  `/ide-fonts/...` and `/api/ide/bridge.js`, and everything else there is 404 (`app/ide_origin.py`, `HostSplit`). Only the
+  main site's pages may show it in a frame (`frame-ancestors`).
+- Signing the IDE address in: the main site cannot set that address's cookie, so the lab page gets a one-minute,
+  single-use link (`/ide-login?ticket=...&next=/ide/...`), which sets the preview pass there (HttpOnly, host-only) and
+  goes on. A frame that reloads with a used link still gets through when the pass is already there. `next` may only be
+  a VS Code or Preview path on that address.
+- **Jarvis keeps seeing VS Code.** The page can no longer look inside a frame on another address, so VS Code's start
+  page now loads a small script (`backend/app/static/ide_bridge.js`, a file because VS Code only runs scripts from its
+  own address) that sends the lab page, by `postMessage` and only to the main site: what is on screen, where each line
+  is (for the laser), whether the workbench is ready, and that the learner is typing. The lab page uses the bridge on
+  one address too, so there is one way, tested both ways.
+- **Item 3 checked and closed:** VS Code no longer carries one lab's tabs into another (a file opened in the FastAPI lab
+  stayed there; the RAG lab opened with its own file only), even with every lab on the same IDE address: the per-lab
+  workspace file does it.
+- Development: a second Vite on port 5175 is the IDE address (`IDE_ORIGIN=http://localhost:5175`, README);
+  `scripts/restart_backend.sh` keeps `IDE_ORIGIN` and `CORS_ORIGINS` across restarts. `deploy/aws/Caddyfile` has the
+  `ide.labs.telusko.com` site, to install only after the DNS record exists.
+- Tests: 14 new backend tests (`tests/test_ide_origin.py`); the browser suite ran with the IDE address on (the sign-in
+  link and the bridge used by the VS Code, Jarvis and Preview tests), failures from `ERR_NETWORK_CHANGED` rerun singly.
+
 ## 5 December: the login moves into an HttpOnly cookie, and the terminal gets a one-minute ticket
 
 - Owner: "do this one by one" (the pre-launch security list), step 1 approved ("okay"). First part: items 2a and 2b.

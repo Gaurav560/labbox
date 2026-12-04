@@ -10,6 +10,7 @@ export default defineConfig({
       "/preview": { target: "http://localhost:8000", ws: true },
       "/ide": { target: "http://localhost:8000", ws: true },
       "/ide-fonts": "http://localhost:8000",
+      "/ide-login": "http://localhost:8000", // signs the IDE address in when it is its own (IDE_ORIGIN, port 5175 here)
       "/c/": { target: "http://localhost:8000", xfwd: true }, // certificate share pages (card tags for LinkedIn and X)
     },
   },

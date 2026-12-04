@@ -257,6 +257,30 @@ single-use ticket (`POST /api/labs/<lab>/terminal/ticket`), never the login. A p
 storage (`labbox.token`, the way before 5 December, and how the browser tests sign in) hands it to
 `POST /api/auth/session` once and deletes it.
 
+### VS Code and Preview on their own address (IDE_ORIGIN, 5 December)
+
+With `IDE_ORIGIN` set (live: `https://ide.labs.telusko.com`), VS Code and Preview run on that address, so code there (a
+learner's app and its packages) cannot read or drive the main site. The main address stops serving `/ide`, `/preview`
+and `/ide-login`; the IDE address serves only those, `/ide-fonts/...` and `/api/ide/bridge.js`, and only the main site's
+pages (`PUBLIC_URL`, `CORS_ORIGINS`) may frame it. The lab page signs the IDE address in with a one-minute, single-use
+link (`/ide-login?ticket=...&next=/ide/...`), which sets the preview pass there and goes on. Jarvis still sees VS Code
+through a small script VS Code's page loads (`backend/app/static/ide_bridge.js`), which sends the lab page what is on
+screen, where each line is, and that the learner is typing, by `postMessage`, only to the main site.
+
+Development: run a second Vite on port 5175 and the backend with the setting (both designs may frame it):
+
+```bash
+cd frontend && npx vite --port 5175 --strictPort &
+IDE_ORIGIN=http://localhost:5175 CORS_ORIGINS=http://localhost:5173,http://localhost:5174 scripts/restart_backend.sh
+IDE_ORIGIN= scripts/restart_backend.sh   # back to one address
+```
+
+Ports share cookies (the browser keeps cookies per host, not per port), so locally the two addresses see each other's
+cookies; the live addresses are separate hosts and do not. Live, the address needs a DNS record (`ide.labs`, an A record
+at GoDaddy to the server's address), the `ide.labs.telusko.com` site from `deploy/aws/Caddyfile` installed (Caddy fetches
+its certificate itself), and `IDE_ORIGIN=https://ide.labs.telusko.com` in the live `.env`. Install that Caddyfile only
+after the DNS record exists, or Caddy keeps failing to get the certificate.
+
 ### Configuration (`backend/.env`)
 
 | Key | Meaning |

@@ -157,6 +157,11 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   in its environment; never raise the default in code or touch `backend/.env` for this.
 - Labs open in Read mode on a first visit (no editor, no machine). Playwright's default `storageState` sets
   `labbox.mode` to "action" so tests that drive the editor work; a test about Read mode clears it (`read-mode.spec.ts`).
+- Ukiyo's browser tests (in `../labs_poc_ukiyo/frontend`) need `LABBOX_URL=http://localhost:5174`; without it they run
+  against the current design on 5173 and about 19 fail for no real reason (5 December).
+- The login is an HttpOnly cookie since 5 December: a browser test that needs the token for an API call takes it with
+  `loginToken(page)` from `e2e/signin.ts` (browser storage no longer holds it). Backend tests that sign up through the
+  test client then check "not signed in" must clear its cookies first (`client.cookies.clear()`).
 - Browser tests clean up after themselves (Playwright global teardown runs `scripts/labbox test-accounts cleanup
   --since-id N`); set `LABBOX_E2E_KEEP=1` to keep a run's machines when looking into a failure.
 - Lab limit (owner, 26 November): with a limit on, a fresh account's labs are locked (403 on lessons, machine,

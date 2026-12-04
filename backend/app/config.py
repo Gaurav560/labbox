@@ -106,6 +106,11 @@ class Settings(BaseSettings):
     IDE_ENABLED: bool = True
     IDE_DIR: Path = Path("/srv/labbox/openvscode")
     IDE_EXTRA_MEMORY_MB: int = 512  # added to a lab machine's memory while VS Code runs in it
+    # VS Code and Preview on their own address (owner, 5 December), e.g. https://ide.labs.telusko.com: code running
+    # there (a learner's app, its packages) cannot read or drive the main site. Empty: the app's own address, as before.
+    # The address needs its DNS record and a site in Caddy (deploy/aws/Caddyfile). Development: http://localhost:5175
+    # (a second Vite on that port; see README).
+    IDE_ORIGIN: str = ""
     AI_COMPLETION: bool = True  # ghost-text code completion in the editor (alias lab-code)
     LLM_COMPLETION_RPM: int = 30  # editor completions have their own limits
     LLM_COMPLETION_DAILY_TOKENS: int = 200_000

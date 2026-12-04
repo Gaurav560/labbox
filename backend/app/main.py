@@ -9,7 +9,7 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from . import containers, llm_gateway, metrics, observability, preview, shared
+from . import containers, ide_origin, llm_gateway, metrics, observability, preview, shared
 from .config import get_settings
 from .db import init_db
 from .content import init_content
@@ -65,6 +65,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(ide_origin.HostSplit)  # VS Code and Preview on their own address, when IDE_ORIGIN is set
 app.add_middleware(observability.RequestMiddleware)  # request ids, metrics, slow and failed requests
 app.include_router(auth_routes.router)
 app.include_router(lab_routes.router)

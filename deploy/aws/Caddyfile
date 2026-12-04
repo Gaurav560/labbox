@@ -45,6 +45,30 @@ labs.telusko.com {
 	import app {remote_host}
 }
 
+# VS Code and Preview on their own address (owner, 5 December; IDE_ORIGIN=https://ide.labs.telusko.com in the live
+# .env, once the DNS record `ide.labs` points here). Only these paths; the backend refuses everything else there too, and
+# sends frame-ancestors so only labs.telusko.com may show it in a frame.
+ide.labs.telusko.com {
+	@ide path /ide/* /preview/* /ide-fonts/* /ide-login /api/ide/bridge.js
+	handle @ide {
+		reverse_proxy 127.0.0.1:8100 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto https
+			flush_interval -1
+			transport http {
+				read_timeout 3600s
+				write_timeout 3600s
+			}
+		}
+	}
+	handle {
+		respond "Not found" 404
+	}
+	request_body {
+		max_size 10MB
+	}
+}
+
 # The first address (29 November): old links and bookmarks go to the new one (owner, 30 November: "labs.telusko.com").
 labbox-aws.gauravships.systems {
 	redir https://labs.telusko.com{uri} permanent
