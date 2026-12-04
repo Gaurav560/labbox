@@ -558,3 +558,82 @@ chapters:
     examples:
     - call: python simulate.py
       gives: change_of_mind 2 turns, invoices [15680.0, 31360.0], pass False
+- id: the-gate
+  title: The release gate
+  file: chapters/20-the-gate.md
+  minutes: 45
+  folder: 20-the-gate
+  part: Ship and watch
+  tasks:
+  - id: regression_gate
+    title: a gate per failure mode
+    xp: 20
+    hints:
+    - compare() returns nothing and verdict() always blocks.
+    - Run every check on both runs over the ids they share; the new failures are in the candidate's set and not the baseline's.
+    - A mode blocks when its count of new failures is above ALLOWED_NEW for it; fixes in other modes do not offset it.
+    examples:
+    - call: python gate.py /opt/ledgerline/datasets/v1.jsonl /opt/ledgerline/datasets/v2.jsonl
+      gives: 'VERDICT: BLOCK duplicate_action: 7 new, 0 allowed'
+  - id: idempotent_fix
+    title: fix the tool, gate again
+    xp: 20
+    hints:
+    - draft_invoice_once() always calls the original, so a repeated call saves a second invoice.
+    - Key each request by the books' path, the trader, the buyer and the items, and remember the first result.
+    - Return the remembered result unchanged, so the model sees exactly what the first call returned.
+    examples:
+    - call: python candidate.py && python gate.py /opt/ledgerline/datasets/v1.jsonl candidate.jsonl
+      gives: 'VERDICT: PASS'
+- id: live-traffic
+  title: Judging live traffic
+  file: chapters/21-live-traffic.md
+  minutes: 40
+  folder: 21-live-traffic
+  tasks:
+  - id: online_judge
+    title: a sample of the week, judged
+    xp: 20
+    hints:
+    - in_sample() always says no and estimate() returns nothing.
+    - Turn the start of the id's sha256 hex digest into a number; its remainder after dividing by 100 picks the bucket.
+    - Correct the raw rate and both ends of its Wilson interval with corrected().
+    examples:
+    - call: python online.py
+      gives: 20% sampled 206, corrected 0.751, interval 0.686 to 0.807
+  - id: review_queue
+    title: forty answers for a person
+    xp: 20
+    hints:
+    - queue() returns an empty list.
+    - Sort the judge's failures with a key that puts risky topics first and then uses order().
+    - Keep the last ten places for judge passes, also taken in order().
+    examples:
+    - call: python review.py
+      gives: 26 real failures in the queue, 10 in a random 40
+- id: dashboards
+  title: Dashboards and alerts
+  file: chapters/22-dashboards.md
+  minutes: 50
+  folder: 22-dashboards
+  tasks:
+  - id: span_metrics
+    title: metrics from traces
+    xp: 20
+    hints:
+    - The Collector has no span_metrics connector yet, so nothing reaches the Prometheus endpoint.
+    - A connector is an exporter of one pipeline and a receiver of another; list it in both.
+    - Add up the bucket samples that share an le across all other labels, then walk the cumulative counts to the rank.
+    examples:
+    - call: python dashboard.py
+      gives: invoke_agent 313 calls, p95 5630.6 against 5605.4 exact
+  - id: alert_rules
+    title: alert rules, tested
+    xp: 20
+    hints:
+    - Both rules have a placeholder expression that is never true.
+    - The slow-answer rule takes a quantile of a rate, summed by le, for whole answers only, and waits ten minutes.
+    - The pass-rate rule compares one gauge with 0.70 and waits two hours.
+    examples:
+    - call: promtool test rules tests.yml
+      gives: SUCCESS
