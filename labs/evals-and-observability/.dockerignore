@@ -1,0 +1,6 @@
+# Only the Dockerfile and warm/ (pinned packages, the Collector build and Ledgerline's recorded corpus) go to the build.
+solution/
+tests/
+starter/
+chapters/
+cover.*
