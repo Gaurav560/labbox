@@ -223,3 +223,18 @@ nodes:
     title: Safety and the last word (Evals and observability, Part 6)
     requires: [evals-ship]
     chapters: [evals-and-observability/injection-evals, evals-and-observability/guardrails, evals-and-observability/release-review]
+  - id: afs-talk
+    title: Talking to a model (Build your own AI agent from scratch, Part 1)
+    chapters: [agent-from-scratch/one-call, agent-from-scratch/first-tool]
+  - id: afs-agent
+    title: The agent (Build your own AI agent from scratch, Part 2)
+    requires: [afs-talk]
+    chapters: [agent-from-scratch/the-loop, agent-from-scratch/many-tools]
+  - id: afs-trust
+    title: An agent you can trust (Build your own AI agent from scratch, Part 3)
+    requires: [afs-agent]
+    chapters: [agent-from-scratch/context-and-memory, agent-from-scratch/asking-before-acting, agent-from-scratch/seeing-and-testing]
+  - id: afs-finished
+    title: Finished (Build your own AI agent from scratch, Part 4)
+    requires: [afs-trust]
+    chapters: [agent-from-scratch/gearlog]

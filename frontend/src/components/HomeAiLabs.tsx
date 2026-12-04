@@ -16,6 +16,7 @@ export const SPOTLIGHT = "forward-deployed-engineer";
 const OTHERS: { id: string; line: string }[] = [
   { id: "agent-security", line: "Python · attack and defend an AI agent" },
   { id: "evals-and-observability", line: "Python · traces, evals and release gates" },
+  { id: "agent-from-scratch", line: "Python · an AI agent with no framework" },
   { id: "mcp-servers", line: "Java · Spring AI · build an MCP server and its client" },
   { id: "mcp-production", line: "Java · OAuth, evals and tracing for MCP servers" },
   { id: "spring-ai", line: "Java · Spring Boot 4 and Spring AI 2" },

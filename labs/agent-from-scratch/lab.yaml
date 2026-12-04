@@ -12,7 +12,7 @@ description: Every agent framework, from LangGraph to the OpenAI Agents SDK, is 
   Gearlog as a command the team can use, graded on five real requests.
 language: python
 track: ai
-listed: false
+listed: true
 tags: [python, ai, agents, tool-calling]
 level: intermediate
 estimated_minutes: 340
