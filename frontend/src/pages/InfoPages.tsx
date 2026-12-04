@@ -141,7 +141,6 @@ export function PricingPage() {
         "Every lab's lessons, tasks and instant checks",
         "A Linux lab machine in your browser, with an editor and a terminal",
         "Real models through the LabBox gateway, with a daily allowance",
-        "Up to 3 labs open at a time; finish one to free a slot",
         "A certificate with its own link for every lab you finish",
         "Meet Jarvis: one free 3-minute voice conversation",
       ],
