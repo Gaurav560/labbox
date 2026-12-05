@@ -3,7 +3,8 @@
 # using the image tag from its lab.yaml.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-for base in base python java node go rust checker ai-python; do
+# egress: the package proxy that runs next to labs with workspace.packages (not a base of any lab).
+for base in base python java node go rust checker ai-python egress; do
   echo "==> Building labbox/$base:v1"
   if [ "$base" = ai-python ]; then  # shares images/base/lab, so it builds from images/
     docker build -t "labbox/$base:v1" -f "$ROOT/images/$base/Dockerfile" "$ROOT/images"

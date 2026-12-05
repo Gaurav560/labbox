@@ -379,7 +379,8 @@ def _create(lab: LabConfig, ws: Workspace) -> Container:
         stdin_open=True,
         command=["sleep", "infinity"],
         init=True,  # tini as PID 1: stops in milliseconds (sleep ignores SIGTERM as PID 1) and reaps zombies
-        environment={**lab.workspace.env, **llm_env(lab, ws), "HOME": "/home/learner", "TERM": "xterm-256color"},
+        environment={**lab.workspace.env, **llm_env(lab, ws), **services.proxy_env(lab), "HOME": "/home/learner",
+                     "TERM": "xterm-256color"},
         **{**security_options(lab), **_ide_memory(lab)},
     )
     if lab.uses_lab_network and lab.workspace.network == "bridge":
@@ -418,7 +419,11 @@ def ensure_workspace(session: Session, user: User, lab: LabConfig, chapter_id: s
             # Services first, so the database already answers when the learner's code starts.
             if lab.uses_lab_network:
                 services.ensure_services(lab, ws, upto)
-            if c is not None and not ide.for_lab(lab) and _has_ide(c):
+            if c is not None and _on_old_network(c, lab):
+                # The lab moved to its private network (item 5, 5 December: no open internet; package registries
+                # through the proxy): a machine built on Docker's network is rebuilt once on the private one.
+                _recreate(c, lab, ws, "on its private network", upto)
+            elif c is not None and not ide.for_lab(lab) and _has_ide(c):
                 # The lab dropped VS Code (`ide: false`): a machine built with it keeps its mount, its extra memory
                 # and (labs without a network) the private network, so it is rebuilt once without them.
                 _recreate(c, lab, ws, "without VS Code", upto)
@@ -467,6 +472,17 @@ def stop_group(session: Session, user: User, lab: LabConfig) -> str:
         services.stop_services(lab, ws)
     limits.clear_reason(ws.container_name)  # the learner stopped it: no limit to explain
     return ws.container_name
+
+
+def _on_old_network(c: Container, lab: LabConfig) -> bool:
+    """Built on Docker's own network, while the lab now wants only its private network (or the other way round for the
+    package proxy's settings)."""
+    mode = (c.attrs.get("HostConfig") or {}).get("NetworkMode", "")
+    if lab.workspace.network == "lab" and mode in ("bridge", "default"):
+        return True
+    env = (c.attrs.get("Config") or {}).get("Env") or []
+    has_proxy = any(e.startswith("HTTPS_PROXY=") for e in env)
+    return bool(lab.workspace.packages) != has_proxy
 
 
 def _has_ide(c: Container) -> bool:

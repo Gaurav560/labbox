@@ -168,6 +168,12 @@ standard; the slow checkout and the three short labs folded into bigger courses 
 - The login is an HttpOnly cookie since 5 December: a browser test that needs the token for an API call takes it with
   `loginToken(page)` from `e2e/signin.ts` (browser storage no longer holds it). Backend tests that sign up through the
   test client then check "not signed in" must clear its cookies first (`client.cookies.clear()`).
+- No lab has the open internet since 5 December (item 5): `workspace.network: lab`, and `packages: [pypi|npm|go]` when
+  learners need their package registry (a per-machine tinyproxy, `labbox/egress:v1`, built by build_lab_images.sh and,
+  on the server, by release.sh on its own: never let `images/egress` trigger a rebuild of every lab image). Templates
+  in `tools/templates` follow this; `tests/test_labs.py` fails if any lab uses `network: bridge` again.
+  Every lab now creates a Docker network per learner, so the laptop's `ERR_NETWORK_CHANGED` browser-test failures
+  (blank lab page, no status label) come a little more often; rerun those singly as before.
 - Browser tests clean up after themselves (Playwright global teardown runs `scripts/labbox test-accounts cleanup
   --since-id N`); set `LABBOX_E2E_KEEP=1` to keep a run's machines when looking into a failure.
 - Lab limit (owner, 26 November): with a limit on, a fresh account's labs are locked (403 on lessons, machine,

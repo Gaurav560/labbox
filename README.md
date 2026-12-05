@@ -524,7 +524,8 @@ previews.
 ```yaml
 resources: s                      # a tier (xs, s, m, l) or cpus / memory / pids_limit
 workspace:
-  network: lab                    # only the private per-user network (add network_egress: true for internet)
+  network: lab                    # only the private per-user network: no internet (every lab, since 5 December)
+  packages: [pypi]                # optional: reach only these package registries (pypi, npm, go) through a proxy
   env: { PGHOST: db, PGPASSWORD: labpass }
 services:                         # extra containers, reachable from the workspace by name (db:5432)
   - name: db

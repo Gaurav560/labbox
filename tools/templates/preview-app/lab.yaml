@@ -18,7 +18,9 @@ resources: xs
 workspace:
   mount_path: /workspace
   shell: /bin/bash
-  network: bridge
+  # No open internet (item 5, 5 December): the private lab network, and pypi through the machine's proxy.
+  network: lab
+  packages: [pypi]
 preview:
   - { name: "Menu API", port: 8000, path: "/" }
 check:

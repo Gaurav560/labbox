@@ -1,5 +1,28 @@
 # Changelog
 
+## 5 December, morning: no open internet from lab machines (pre-launch item 5)
+
+- Owner: "continue" (after step 1 went live). Plan in `specs/egress-allowlist.md`.
+- Found first: 19 labs already had no internet (their private network, and the AI gateway through a one-port relay);
+  Rust had no network. **Nine labs still used Docker's normal network with the whole internet open**: Python, Java,
+  JavaScript and Go from zero, the three folded collection labs, FastAPI and Spring Boot. A free account there could
+  download or send anything from the server's address (the risk to Telusko's AWS account).
+- Those nine now run on their private network. A new lab setting, `workspace.packages` (`pypi`, `npm`, `go`), gives a
+  machine its language's package registry and nothing else, through its own small proxy: `labbox/egress:v1`
+  (`images/egress`, tinyproxy 1.11 on Alpine 3.21: read-only, no capabilities, 32 MB, refuses every other address).
+  The machine gets `HTTPS_PROXY`; its own services and the gateway stay direct. Python labs and FastAPI: `pypi`;
+  JavaScript: `npm`; Go: `go`; Java and Spring Boot: none (Maven runs offline, as before). So Python chapter 16's
+  "`pip install requests` works" stays true; `curl` anywhere else fails, and without the proxy there is no route at all.
+- A learner's machine built on the old network is rebuilt once on the private one when it next starts (files and home
+  folder kept). Reset removes the proxy with the machine's other containers.
+- The new-lab templates use the private network too, and a test fails if any lab goes back to `network: bridge`.
+- Releases build `labbox/egress` on their own (when it changed or is missing); a change there never rebuilds every
+  lab image (which takes hours on the server).
+- Tests: 4 Docker tests (PyPI open, other sites and other registries refused, no way around the proxy, the proxy
+  locked down, an old machine rebuilt with its home folder, reset removes it), a config test; test-lab green for all
+  nine labs; 29 labs valid strict; 533 backend tests on Postgres and Redis with Docker (two older config tests now set
+  Docker's network on their copied lab first); browser suites green on both designs (network-change failures rerun).
+
 ## 5 December, night: security review of the new sign-in and the IDE address, and the whole codebase's dependencies
 
 - **Live 5 December, 06:38 IST** (release 381de998, with step 1 below): health green, the new Caddyfile and its security

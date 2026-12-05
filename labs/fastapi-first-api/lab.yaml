@@ -40,7 +40,9 @@ resources:
 workspace:
   mount_path: /workspace
   shell: /bin/bash
-  network: bridge
+  # Item 5 (5 December): only the private lab network, no open internet; its package registry (pypi) through the machine's proxy.
+  network: lab
+  packages: [pypi]
 preview:
   - { name: "Lostdesk API", port: 8000, path: "/" }
 check:

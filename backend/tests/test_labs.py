@@ -106,3 +106,25 @@ def test_task_examples_are_limited(lab_copy: Path):
     edit(lab_copy, lambda d: d["chapters"][0]["tasks"][0].update(examples=[{"call": "x", "gives": ""}]))
     with pytest.raises(LabError):
         load_lab(lab_copy)
+
+
+def test_package_registries_need_the_private_network():
+    """Item 5 (5 December): workspace.packages is the only way out, so it needs network: lab without open egress."""
+    from pydantic import ValidationError
+
+    from app.config import get_settings
+    from app.labs import LabConfig
+
+    lab = load_lab(get_settings().LABS_DIR / "python-basics")
+    assert lab.workspace.network == "lab" and lab.workspace.packages == ["pypi"]
+    data = lab.model_dump()
+    for workspace in ({"network": "bridge", "packages": ["pypi"]}, {"network": "lab", "network_egress": True, "packages": ["npm"]}):
+        bad = {**data, "workspace": {**data["workspace"], **workspace}}
+        with pytest.raises(ValidationError, match="packages needs workspace.network: lab"):
+            LabConfig.model_validate(bad)
+    with pytest.raises(ValidationError):
+        LabConfig.model_validate({**data, "workspace": {**data["workspace"], "packages": ["github"]}})  # registries only
+    # No lab is left with Docker's open network.
+    from app.labs import load_labs
+
+    assert [l.id for l in load_labs(get_settings().LABS_DIR).values() if l.workspace.network == "bridge"] == []
