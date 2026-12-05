@@ -96,6 +96,9 @@ class TaskProgress(SQLModel, table=True):
     passed: bool = False
     hints_used: int = 0
     first_passed_at: datetime | None = None
+    # Checks that failed this task while it was the one being worked on (the first unpassed task of its chapter), before
+    # it first passed: 0 means solved on the first try (the leaderboard's accuracy board, 6 December).
+    failed_checks: int = 0
 
 
 class PredictAnswer(SQLModel, table=True):
@@ -125,6 +128,7 @@ class UserProfile(SQLModel, table=True):
     onboarded_at: datetime | None = None
     level: int = 1
     xp_total: int = 0
+    leaderboard_name: bool = False  # show the learner's name on the leaderboards (opt-in, 6 December); else "A learner"
     streak_current: int = 0
     streak_best: int = 0
     last_active_day: date | None = None

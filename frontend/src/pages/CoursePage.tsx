@@ -13,6 +13,7 @@ import ProfileMenu from "../components/ProfileMenu";
 import ThemeButton from "../components/ThemeButton";
 import { useToast } from "../components/Toasts";
 import { TRACK_LABEL } from "./LabsPage";
+import { CourseBoardsSection } from "./LeaderboardPage";
 
 /*
  * A lab's own page (owner, 22 November: a lab card opens a page for that lab first, then the lab itself). The
@@ -155,6 +156,7 @@ export default function CoursePage() {
             : "Every chapter on its line; each subtopic opens its lesson."}</p>
           <MetroMap lines={lines} />
         </section>
+        <CourseBoardsSection labId={labId} />
       </main>
     </div>
   );

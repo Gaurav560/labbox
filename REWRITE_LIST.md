@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 6 Dec: LEADERBOARD release 1: /leaderboard (overall week/month/all, first-try accuracy), course boards, opt-in names; failed checks counted per task being worked on (migration 0026). Owner chose: cheap features first; open models from Telusko's GPU Token Factory; custom labs by a stronger model; hackathons later.
 - 5 Dec, 08:05: LIVE f3da4a35. Item 5: the 9 labs on Docker's open network (Python, Java, JS, Go from zero, collections, FastAPI, Spring Boot) moved to their private network; `workspace.packages` gives only PyPI / npm / Go proxy through a per-machine tinyproxy (`labbox/egress`). Owner: "deploy".
 - 5 Dec, morning: LATENCY CHECK on live: about 0 to 5 ms of server work per request; the rest is the ~60 ms round trip. Nothing slower after the security work.
 - 5 Dec, 06:38: LIVE 381de998 (owner ran allow-me). Step 1 and the security review; new Caddyfile with security headers installed; live CORS_ORIGINS and PUBLIC_URL checked.

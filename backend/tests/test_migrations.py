@@ -1,4 +1,5 @@
 """Alembic migrations: fresh databases, POC databases (no alembic_version), and model drift."""
+import json
 from pathlib import Path
 
 from alembic.autogenerate import compare_metadata
@@ -12,7 +13,7 @@ from alembic import command
 from app.db import alembic_config, init_db
 
 NEW_TABLES = {"chapter_progress", "task_progress", "predict_answer", "user_profile", "xp_event", "drill_answer", "llm_request", "design_answer", "analytics_event", "library_item", "site_setting", "lab_slot", "certificate", "user_identity", "contact_message", "learner_activity"}
-HEAD = "0025"
+HEAD = "0026"
 
 # The schema exactly as the POC's SQLModel.metadata.create_all() made it.
 POC_SCHEMA = """
@@ -113,3 +114,32 @@ def test_library_papers_reach_an_existing_database(tmp_path: Path):
                           "Training language models to follow instructions with human feedback",
                           "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models"]
     assert titles[-1] == "Added by an admin" and titles.count("Scaling Laws for Neural Language Models") == 1
+
+
+def test_failed_checks_are_counted_from_past_checks(tmp_path: Path):
+    """Migration 0026 (the leaderboard's accuracy board, 6 December): each past failed check counts once, for the first
+    failing task of that check (the one being worked on), and only before that task first passed."""
+    engine = _engine(tmp_path / "acc.db")
+    cfg = alembic_config()
+    with engine.begin() as connection:
+        cfg.attributes["connection"] = connection
+        command.upgrade(cfg, "0025")
+        connection.execute(text("INSERT INTO user (id, username, password_hash, created_at, is_admin, plan) VALUES "
+                                "(7, 'ravi', 'x', '2026-11-01', 0, 'free')"))
+        for task, first in (("greet", "2026-11-02 10:00:00"), ("add", "2026-11-02 12:00:00"), ("is_even", None)):
+            connection.execute(text("INSERT INTO task_progress (user_id, lab_id, task_id, chapter_id, passed, hints_used, "
+                                    "first_passed_at) VALUES (7, 'python-basics', :t, '01-functions', :p, 0, :f)"),
+                               {"t": task, "p": first is not None, "f": first})
+        runs = [("2026-11-02 09:00:00", [("greet", False), ("add", False), ("is_even", False)]),  # greet
+                ("2026-11-02 09:30:00", [("greet", False), ("add", False), ("is_even", False)]),  # greet
+                ("2026-11-02 11:00:00", [("greet", True), ("add", False), ("is_even", False)]),  # add
+                ("2026-11-02 13:00:00", [("greet", True), ("add", True), ("is_even", False)]),  # is_even
+                ("2026-11-03 09:00:00", [("greet", False), ("add", True), ("is_even", False)])]  # greet, after its pass: no
+        for at, results in runs:
+            connection.execute(text("INSERT INTO checkrun (user_id, lab_id, chapter_id, passed_count, total_count, "
+                                    "results_json, output_tail, duration_ms, created_at) VALUES (7, 'python-basics', "
+                                    "'01-functions', 0, 3, :r, '', 5, :at)"),
+                               {"r": json.dumps([{"task": t, "passed": p} for t, p in results]), "at": at})
+        command.upgrade(cfg, "0026")
+        got = dict(connection.execute(text("SELECT task_id, failed_checks FROM task_progress WHERE user_id = 7")).all())
+    assert got == {"greet": 2, "add": 1, "is_even": 1}

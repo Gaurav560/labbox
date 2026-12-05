@@ -1,5 +1,26 @@
 # Changelog
 
+## 6 December: the leaderboard, release 1
+
+- Owner (6 December): build the coming-soon features (leaderboard, challenges, quiz battles, API keys with Telusko's
+  Token Factory, hackathons later, custom labs), cheap ones first; for the leaderboard "the conventional plus all these"
+  (leagues, rivals, accuracy, course boards, ticker, teams instead of colleges, seasons). This is release 1 of three.
+- **`/leaderboard`** (public; linked from the dashboard and the profile menu; both designs share one file): Overall
+  ranks XP from the ledger, where every reward is paid once (re-running a check adds nothing): this week (Monday to
+  Sunday, India time), this month, all time; ties go to whoever got there first; with tasks passed, the current streak
+  (worked out now, not the profile's copy) and labs finished; a podium for the top three; the learner's own row always
+  shown; refreshes every 30 seconds and a row that moved glows. **First-try accuracy:** tasks solved with no hint and no
+  failed check while it was the task being worked on, at least 5 a week (10 a month, 20 all time).
+- **Names are opt-in** ("Show my name on the leaderboards", off by default); everyone else is ranked as "A learner".
+  Admins, Jarvis's guests and browser-test accounts are left out (a test-looking name counts as a test account only
+  without a Google or GitHub sign-in).
+- **Course pages** get their own boards: the most XP in that course this month, and the fastest to finish it.
+- **A failed check now counts against one task only:** the first unpassed task of the chapter (a Check runs every task,
+  the later ones not started yet). `task_progress.failed_checks`, filled from past checks by migration 0026, which also
+  adds `user_profile.leaderboard_name`.
+- Routes: `GET /api/leaderboard?kind=overall|accuracy&period=week|month|all`, `GET /api/courses/<lab>/leaderboard`,
+  `GET` and `PUT /api/me/leaderboard`. Tests: 8 backend, a migration test, 3 browser tests.
+
 ## 5 December, morning: no open internet from lab machines (pre-launch item 5)
 
 - Owner: "continue" (after step 1 went live). Plan in `specs/egress-allowlist.md`.

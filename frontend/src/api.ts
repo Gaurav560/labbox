@@ -352,6 +352,21 @@ export async function terminalUrl(labId: string): Promise<string> {
   return `${proto}//${window.location.host}/ws/terminal/${q(labId)}?ticket=${q(ticket)}`;
 }
 
+// ---------- leaderboards (owner, 6 December) ----------
+
+export type BoardPeriod = "week" | "month" | "all";
+export interface BoardRow { rank: number; name: string; me: boolean; xp: number; tasks: number; streak: number; labs: number;
+  first_try: number; solved: number; accuracy: number; hours: number | null }
+export interface Board { kind: string; period: string; starts: string | null; rows: BoardRow[]; me: BoardRow | null; total: number; min_solved: number | null }
+export interface CourseBoards { lab_id: string; month: Board; fastest: Board }
+
+export const boards = {
+  get: (kind: "overall" | "accuracy", period: BoardPeriod) => request<Board>("GET", `/api/leaderboard?kind=${kind}&period=${period}`),
+  course: (labId: string) => request<CourseBoards>("GET", `/api/courses/${q(labId)}/leaderboard`),
+  myChoice: () => request<{ show_name: boolean }>("GET", "/api/me/leaderboard"),
+  setChoice: (show: boolean) => request<{ show_name: boolean }>("PUT", "/api/me/leaderboard", { show_name: show }),
+};
+
 // ---------- library (owner, 24 November): books, research papers, tech blogs ----------
 
 export type LibraryKind = "book" | "paper" | "blog";

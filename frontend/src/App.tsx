@@ -8,6 +8,7 @@ import CertificatesPage from "./pages/CertificatesPage";
 import LabsPage from "./pages/LabsPage";
 import VerifyPage from "./pages/VerifyPage";
 import LibraryPage from "./pages/LibraryPage";
+import LeaderboardPage from "./pages/LeaderboardPage";
 import LoginPage from "./pages/LoginPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import { SHOW_UPCOMING } from "./components/Upcoming";
@@ -94,6 +95,7 @@ export default function App() {
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/labs" element={<RequireAuth><LabsPage /></RequireAuth>} />
       <Route path="/library" element={<LibraryPage />} />
+      <Route path="/leaderboard" element={<LeaderboardPage />} />
       {/* Certificates (owner, 27 November): a certificate's page is public; the address shared is /c/<id>. */}
       <Route path="/certificates" element={<RequireAuth><CertificatesPage /></RequireAuth>} />
       <Route path="/certificates/:id" element={<CertificatePage />} />
