@@ -7,6 +7,11 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **Coming-soon features, being built (owner, 6 December; ROADMAP 2g).** Leaderboard release 1 DONE (overall,
+  accuracy, course boards; `app/leaderboard.py`, `pages/LeaderboardPage.tsx`); next release 2 (leagues, rivals,
+  ticker), then release 3 (teams, tracks board, seasons), then challenges, quiz battles, API keys (Token Factory:
+  ask the owner for its address, OpenAI-compatible or not, how per-learner keys are made, models, limits), custom labs
+  (stronger model: ask which and a monthly cap). Hackathons: the owner decides later.
 - **Item 5, no open internet from lab machines: DONE (5 December, morning; owner "continue").** The nine labs on
   Docker's open network moved to their private network; `workspace.packages` (pypi, npm, go) gives a machine only its
   registry through a per-machine tinyproxy (`images/egress`, `labbox/egress:v1`). Old machines are rebuilt once. Plan

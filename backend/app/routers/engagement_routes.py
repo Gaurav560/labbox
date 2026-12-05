@@ -6,11 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
-from .. import activity, drills, engagement, slots
-from ..auth import get_current_user
+from .. import activity, drills, engagement, leaderboard, slots
+from ..auth import get_current_user, optional_user
 from ..content import get_content
 from ..db import get_session
-from ..labs import all_labs
+from ..labs import all_labs, get_lab
 from ..models import ChapterProgress, User, utcnow
 
 router = APIRouter(prefix="/api", tags=["engagement"])
@@ -395,3 +395,46 @@ def skip_onboarding(user: User = Depends(get_current_user), session: Session = D
         session.add(p)
         session.commit()
     return engagement.stats(session, _uid(user))
+
+
+# ---------- leaderboards (owner, 6 December; app/leaderboard.py) ----------
+
+
+@router.get("/leaderboard", response_model=leaderboard.Board)
+def get_leaderboard(kind: Literal["overall", "accuracy"] = "overall", period: Literal["week", "month", "all"] = "week",
+                    viewer: User | None = Depends(optional_user), session: Session = Depends(get_session)) -> leaderboard.Board:
+    """Public: visitors see it too (names only of learners who opted in); a signed-in learner also gets their own row."""
+    vid = viewer.id if viewer else None
+    if kind == "accuracy":
+        return leaderboard.accuracy(session, period, vid)
+    return leaderboard.overall(session, period, vid)
+
+
+@router.get("/courses/{lab_id}/leaderboard", response_model=leaderboard.CourseBoards)
+def get_course_leaderboard(lab_id: str, viewer: User | None = Depends(optional_user),
+                           session: Session = Depends(get_session)) -> leaderboard.CourseBoards:
+    get_lab(lab_id)  # 404 for an unknown lab
+    return leaderboard.course(session, lab_id, viewer.id if viewer else None)
+
+
+class LeaderboardChoice(BaseModel):
+    show_name: bool
+
+
+@router.get("/me/leaderboard", response_model=LeaderboardChoice)
+def get_my_leaderboard_choice(user: User = Depends(get_current_user), session: Session = Depends(get_session)) -> LeaderboardChoice:
+    assert user.id is not None
+    return LeaderboardChoice(show_name=engagement.get_profile(session, user.id).leaderboard_name)
+
+
+@router.put("/me/leaderboard", response_model=LeaderboardChoice)
+def set_my_leaderboard_choice(body: LeaderboardChoice, user: User = Depends(get_current_user),
+                              session: Session = Depends(get_session)) -> LeaderboardChoice:
+    """Show my name on the leaderboards, or not (opt-in: a name is personal data)."""
+    assert user.id is not None
+    profile = engagement.get_profile(session, user.id)
+    profile.leaderboard_name = body.show_name
+    session.add(profile)
+    session.commit()
+    leaderboard.clear_cache()
+    return LeaderboardChoice(show_name=profile.leaderboard_name)

@@ -89,12 +89,25 @@ def reveal_hint(session: Session, user_id: int, lab: LabConfig, chapter_id: str,
 
 
 def record_check(session: Session, user_id: int, lab_id: str, chapter_id: str, passed: dict[str, bool]) -> None:
-    """Remember the latest pass state per task and when each first passed."""
+    """Remember the latest pass state per task and when each first passed. A failed check counts against one task only:
+    the first one of the chapter, in order, that has not passed yet (the one being worked on; a Check runs every task of
+    the chapter, and the later ones are not started yet). The leaderboard's accuracy board reads it."""
+    from fastapi import HTTPException
+
+    from .labs import get_lab
+
+    try:
+        order = [t.id for t in get_lab(lab_id).chapter(chapter_id).tasks]
+    except HTTPException:  # an unknown lab or chapter: the order the check gave
+        order = list(passed)
+    working_on = next((t for t in order if t in passed and not passed[t]), None)
     for task_id, ok in passed.items():
         row = task_progress(session, user_id, lab_id, chapter_id, task_id)
         row.passed = ok
         if ok and row.first_passed_at is None:
             row.first_passed_at = utcnow()
+        if not ok and task_id == working_on and row.first_passed_at is None:
+            row.failed_checks = (row.failed_checks or 0) + 1
         session.add(row)
     session.commit()
 

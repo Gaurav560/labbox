@@ -486,6 +486,15 @@ room and with people talking nearby.
   (see 2c); a live leaderboard of the most active learners (opt-in names, as personal data); AI hackathons; live quiz
   battles in real time; open-source models on LabBox's own servers with an API key for learners' projects.
 - **Next:** the owner says when each one is built; plan it then. Remove its card when it ships.
+- **Being built (owner, 6 December):** live leaderboard, challenges, quiz battles, API keys (learners' own open or closed
+  model keys, or a key per learner for Telusko's GPU Token Factory), hackathons (details later), custom labs (a wizard
+  that asks every detail; one per learner every 14 days; any lab can be remixed; at most 22 chapters; written by a
+  stronger model). Order: the cheap ones first. Leaderboard, in three releases:
+  - [x] Release 1 (6 December): overall board (this week from Monday India time, this month, all time; ties to whoever
+    got there first; tasks, streak, labs), first-try accuracy board, course boards (most XP this month, fastest to
+    finish), opt-in names, `/leaderboard` (public), the course page's section. Card removed from the coming-soon list.
+  - [ ] Release 2: weekly leagues (Hello World, Script, Compiler, Kernel, Cluster, Mainframe), rivals, live ticker.
+  - [ ] Release 3: teams by invite code and the tracks board, seasons every three months with a badge.
 - **Hidden for now (owner, 30 November):** `SHOW_UPCOMING = false` hides all of it; set it to true to show it again.
 
 ### 2h. AWS trial server (owner, 29 November: "deploy first to aws ... on and off ... for a week")

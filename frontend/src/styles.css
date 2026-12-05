@@ -2680,3 +2680,53 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .jl-ask-btn:disabled { opacity: 0.5; cursor: default; }
 .jl-ask-btn:focus-visible, .jl-ask-row input:focus-visible { outline: 2px solid var(--jl-amber); outline-offset: 2px; }
 
+
+/* ---------- Leaderboards (owner, 6 December; pages/LeaderboardPage.tsx). Same rules on both designs. ---------- */
+.lb-page { min-height: 100vh; background: var(--bg); color: var(--text); display: flex; flex-direction: column; }
+.lb-main { width: 100%; max-width: 920px; margin: 0 auto; padding: var(--space-6) var(--space-4) var(--space-8); box-sizing: border-box; flex: 1; }
+.lb-title { margin: 0 0 var(--space-2); }
+.lb-intro { max-width: 70ch; margin: 0 0 var(--space-4); }
+.lb-controls { display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: space-between; margin-bottom: var(--space-4); }
+.lb-tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 3px; background: var(--card); max-width: 100%; overflow-x: auto; }
+.lb-tab { border: 0; background: transparent; color: var(--muted); padding: 6px 14px; border-radius: 999px; font: inherit; cursor: pointer; white-space: nowrap; }
+.lb-tab.on { background: var(--accent); color: var(--on-accent); }
+.lb-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 var(--space-4); }
+.lb-switch small { flex-basis: 100%; padding-left: 26px; }
+.lb-empty { padding: var(--space-6); text-align: center; border: 1px dashed var(--border); border-radius: var(--radius); }
+
+.lb-podium { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: var(--space-3); padding: 0; margin: 0 0 var(--space-6); }
+.lb-step { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }
+.lb-step-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-step-score { color: var(--muted); font-size: 0.9em; }
+.lb-step-base { width: 100%; border-radius: var(--radius) var(--radius) 0 0; background: var(--card); border: 1px solid var(--border); border-bottom: 0; }
+.lb-step-1 .lb-step-base { height: 96px; background: color-mix(in srgb, #e3b341 22%, var(--card)); }
+.lb-step-2 .lb-step-base { height: 68px; background: color-mix(in srgb, #9aa7b8 22%, var(--card)); }
+.lb-step-3 .lb-step-base { height: 48px; background: color-mix(in srgb, #c98a55 22%, var(--card)); }
+.lb-medal { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-weight: 700; color: #1d1d1d; }
+.lb-medal-1 { background: #e3b341; } .lb-medal-2 { background: #c3ccd6; } .lb-medal-3 { background: #d39a66; }
+
+.lb-table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.lb-table th, .lb-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+.lb-table th { color: var(--muted); font-weight: 600; font-size: 0.85em; }
+.lb-table tr:last-child td { border-bottom: 0; }
+.lb-rank { width: 3ch; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lb-name { overflow-wrap: anywhere; }
+.lb-me td, .lb-mini .lb-me { background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 600; }
+.lb-gap td { border-top: 2px dashed var(--border); }
+.lb-moved td { animation: lb-glow 1.6s ease-out; }
+@keyframes lb-glow { from { background: color-mix(in srgb, var(--pass) 28%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .lb-moved td { animation: none; } }
+.lb-foot { margin-top: var(--space-3); }
+@media (max-width: 560px) {
+  .lb-wide { display: none; }
+  .lb-table th, .lb-table td { padding: 8px; }
+  .lb-step-base { display: none; }
+  .lb-controls { flex-direction: column; }
+}
+
+.lb-course { margin-top: var(--space-8); }
+.lb-course-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4); margin-bottom: var(--space-3); }
+.lb-course h3 { margin: 0 0 var(--space-2); font-size: 1rem; }
+.lb-mini { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.lb-mini li { display: grid; grid-template-columns: 3ch minmax(0, 1fr) auto; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.lb-mini li:last-child { border-bottom: 0; }

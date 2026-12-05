@@ -29,12 +29,6 @@ export const UPCOMING: Upcoming[] = [
     icon: svg(<><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></>),
   },
   {
-    id: "leaderboard", title: "Live leaderboard", ink: "#d29922",
-    blurb: "See who is learning most this week: tasks passed, streaks and labs finished. Your name shows only if you choose.",
-    more: "A board that updates as people learn: the most active learners this week, by tasks passed, streak days and labs finished. It is opt-in: you decide whether your name appears, and you can leave at any time.",
-    icon: svg(<><path d="M3 21h18" /><rect x="9" y="7" width="6" height="14" /><rect x="3" y="12" width="6" height="9" /><rect x="15" y="15" width="6" height="6" /><path d="M12 2.5l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 4.6l2-.3z" /></>),
-  },
-  {
     id: "hackathons", title: "AI hackathons", ink: "#a371f7",
     blurb: "Weekend builds on real models: one brief, a lab machine for every team, and prizes for the best builds.",
     more: "A brief goes out on Friday evening: build an agent, a RAG search, an eval for a real problem. Every team gets a lab machine with models through the LabBox gateway, and on Sunday the best builds are shown and win prizes.",

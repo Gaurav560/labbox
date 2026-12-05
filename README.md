@@ -285,6 +285,14 @@ The sign-in link (`/ide-login`) works only inside the lab page's own frame (`Sec
 site, or, for a browser that sends no such headers, a Referer from the main site): another site cannot send a learner's
 browser there with the attacker's own ticket (security review, 5 December).
 
+### Leaderboards (6 December)
+
+`/leaderboard` (public) ranks learners from the XP ledger (`app/leaderboard.py`): Overall (this week from Monday in
+India time, this month, all time; ties to whoever got there first) and First-try accuracy (no hint, no failed check
+while the task was the one being worked on; a minimum count per period). Course pages show the most XP this month and
+the fastest to finish. Names are opt-in (`PUT /api/me/leaderboard`); admins, guests and browser-test accounts are left
+out. Rankings are cached 30 seconds per worker.
+
 ### Configuration (`backend/.env`)
 
 | Key | Meaning |

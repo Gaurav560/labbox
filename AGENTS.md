@@ -94,6 +94,7 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   ticket, `IDE_ORIGIN` built (switched on once the DNS record `ide.labs` exists), a security review with framework
   upgrades and Caddy security headers, and no open internet from lab machines (`workspace.packages`). Left: disk quotas
   (needs an AWS disk: ask), nginx for VS Code and terminal websockets, the small items, the legal review.
+- Coming-soon features (owner, 6 December): being built, cheap ones first; leaderboard release 1 done (ROADMAP 2g).
 - Phase F (Docker/Kubernetes in labs via Sysbox) is skipped on this laptop and moves to the AWS server.
 - Examples (owner, 22 November): never chai, tea or any drink, never Dabba Express, and nothing that resembles the Chai aur Code
   platform (its themes or its usual tutorial projects). Pick distinctive running projects.
@@ -179,6 +180,8 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   in `tools/templates` follow this; `tests/test_labs.py` fails if any lab uses `network: bridge` again.
   Every lab now creates a Docker network per learner, so the laptop's `ERR_NETWORK_CHANGED` browser-test failures
   (blank lab page, no status label) come a little more often; rerun those singly as before.
+- Leaderboards leave out accounts named like browser-test accounts (letters then 6+ digits) unless they signed in with
+  Google or GitHub; a browser test that must appear on a board uses a name like `lb_123` (and starts no machine).
 - Browser tests clean up after themselves (Playwright global teardown runs `scripts/labbox test-accounts cleanup
   --since-id N`); set `LABBOX_E2E_KEEP=1` to keep a run's machines when looking into a failure.
 - Lab limit (owner, 26 November): with a limit on, a fresh account's labs are locked (403 on lessons, machine,
