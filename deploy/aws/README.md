@@ -25,7 +25,8 @@ smallest ones"). Touch only the resources in the table below, and ask the owner 
 **Why no Cloudflare proxy or tunnel (30 November):** on the free plan Cloudflare served Indian visitors from Marseille,
 about 700 ms a request; straight to the server it is about 70 ms. The tunnel `labbox-aws` still exists in Cloudflare
 but is off on the server (`~/.cloudflared/labbox.yml.unused`). Caddy runs from `deploy/aws/Caddyfile`, installed as
-`/srv/labbox/prod/shared/Caddyfile` with the drop-in `~/.config/systemd/user/labbox-prod-caddy.service.d/aws.conf`, and
+`/srv/labbox/prod/shared/Caddyfile` (it also sends the security headers: HSTS, nosniff, frame-ancestors; and imports
+`Caddyfile.ide`, the VS Code and Preview address, once its DNS record exists) with the drop-in `~/.config/systemd/user/labbox-prod-caddy.service.d/aws.conf`, and
 may bind ports 80 and 443 through `setcap cap_net_bind_service` on `~/.local/bin/caddy` (redo it if setup.sh replaces
 Caddy).
 

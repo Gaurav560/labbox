@@ -214,6 +214,10 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
 - [x] Serve the IDE (`/ide`) and Preview (`/preview`) from their own web address: built (5 December, `IDE_ORIGIN`).
       Live once the owner adds the DNS record `ide.labs` (an A record at GoDaddy to the server) and the
       `ide.labs.telusko.com` site in `deploy/aws/Caddyfile` is installed; until then the live site keeps one address.
+- [ ] With the separate domain: give Preview an address of its own, apart from VS Code (a learner's app then can never
+      reach a VS Code frame, even their own), ideally one per learner (security review, 5 December).
+- [ ] React Router 6 to 7: two advisories are fixed only in 7 (the login page's `next=` check covers the open redirect).
+- [ ] HSTS `includeSubDomains` for telusko.com: a Telusko-wide decision (every subdomain must be HTTPS first).
 - [ ] Later (owner, 5 December: "after a month or so", so early January): move the IDE address to a domain of its own
       (as CodeSandbox does), so code there cannot even set cookies for telusko.com. Only a domain, its DNS record and
       `IDE_ORIGIN` change; no code.

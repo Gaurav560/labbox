@@ -39,35 +39,27 @@
 	request_body {
 		max_size 10MB
 	}
+
+	# Security headers (security review, 5 December). "?" sets a header only when the response has none, so a learner's
+	# app in Preview keeps its own. HSTS: the browser always uses HTTPS here (no includeSubDomains: other telusko.com
+	# sites are not ours to decide). Only our own pages may frame these pages (clickjacking).
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		?X-Frame-Options "SAMEORIGIN"
+		?Content-Security-Policy "frame-ancestors 'self'"
+		-Server
+	}
 }
 
 labs.telusko.com {
 	import app {remote_host}
 }
 
-# VS Code and Preview on their own address (owner, 5 December; IDE_ORIGIN=https://ide.labs.telusko.com in the live
-# .env, once the DNS record `ide.labs` points here). Only these paths; the backend refuses everything else there too, and
-# sends frame-ancestors so only labs.telusko.com may show it in a frame.
-ide.labs.telusko.com {
-	@ide path /ide/* /preview/* /ide-fonts/* /ide-login /api/ide/bridge.js
-	handle @ide {
-		reverse_proxy 127.0.0.1:8100 {
-			header_up X-Forwarded-For {remote_host}
-			header_up X-Forwarded-Proto https
-			flush_interval -1
-			transport http {
-				read_timeout 3600s
-				write_timeout 3600s
-			}
-		}
-	}
-	handle {
-		respond "Not found" 404
-	}
-	request_body {
-		max_size 10MB
-	}
-}
+# VS Code and Preview on their own address (owner, 5 December): the site is in Caddyfile.ide. Once the DNS record
+# `ide.labs` points here, install it next to this file and uncomment the import (deploy/aws/README.md).
+# import /srv/labbox/prod/shared/Caddyfile.ide
 
 # The first address (29 November): old links and bookmarks go to the new one (owner, 30 November: "labs.telusko.com").
 labbox-aws.gauravships.systems {

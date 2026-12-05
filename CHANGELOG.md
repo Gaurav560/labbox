@@ -1,5 +1,33 @@
 # Changelog
 
+## 5 December, night: security review of the new sign-in and the IDE address, and the whole codebase's dependencies
+
+- Owner: shared security skills (a security checklist, Cloudflare's audit method, Anthropic's security review) and said
+  "check them thoroughly ... dont ask my permission". The branch's changes were reviewed the way the security-review skill
+  asks (one reviewer to find, a fresh one per candidate to try to disprove it); the checklist was run over the rest.
+- **Fixed before it could go live: the IDE sign-in link could be used from another site.** With `IDE_ORIGIN` on, a
+  page elsewhere could send a learner's browser to `/ide-login` with the attacker's own ticket; the learner's Preview
+  would then have shown the attacker's app, on the same address as the learner's VS Code next to it. `/ide-login` now
+  works only inside the lab page's own frame (`Sec-Fetch-Dest: iframe` from the same site; an old browser without those
+  headers needs the main site as its Referer), and a refused attempt does not use the ticket up. Preview's "Open in new
+  tab" goes straight to the app. (Live has `IDE_ORIGIN` empty, so this was never reachable.)
+- **Hardening:** on HTTPS only the `__Host-` login and CSRF cookies count (a plain-named one could be planted by a
+  subdomain); signing out clears the plain names too; the page reads only the `__Host-` CSRF value on HTTPS.
+- **Dependencies:** FastAPI 0.115.6 to 0.164.0 with Starlette 0.41.3 to 1.10.0 (eight published advisories, mostly
+  ways to stall the server: Range headers on files, large forms); `python-jose` (unmaintained, one advisory, plus
+  `ecdsa`) replaced by PyJWT 2.15.1, same tokens, nobody signed out; sentry-sdk 2.19.2 to 2.75.0 (the old one crashed on
+  start-up with the new Starlette, a test now switches Sentry on with a made-up address); pytest 9.0.3. `pip-audit`:
+  no known vulnerabilities. React Router 6.28.0 to 6.30.6 (open-redirect fixes); the two advisories left need React
+  Router 7, so the login page's `next=` now refuses any backslash, space or control character.
+- **Security headers on the live site** (it sent none): HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy`,
+  `X-Frame-Options: SAMEORIGIN` and `frame-ancestors 'self'` (no other site can frame LabBox to trick clicks), set only
+  when a response has none, so a learner's app in Preview keeps its own. The `ide.labs.telusko.com` site moved to
+  `deploy/aws/Caddyfile.ide`, imported once its DNS record exists, so the main Caddyfile can be installed now.
+- Checked and fine: no secrets in the code or the git history (only made-up test tokens and the Agent security
+  course's sample key); `.env` ignored; every route that changes something signed in by cookie goes through the CSRF
+  check; scoped tokens (preview pass, terminal, IDE and Jarvis tickets) never work as a login; the Jarvis bridge only
+  talks to the main site; the preview proxy keeps LabBox's cookies away from learner apps both ways.
+
 ## 5 December: VS Code and Preview can run on their own address
 
 - Step 1, item 1 of the pre-launch security list. New setting `IDE_ORIGIN` (live: `https://ide.labs.telusko.com`, once
