@@ -48,7 +48,10 @@ def test_rogan_gladen():
             return r.failed("rogan_gladen", "correct.py wrote no corrected.json: " + err)
         for name in ("first", "reference"):
             labels, preds, unlabeled = correct.load(name)
-            theta, _, _ = judgy.estimate_success_rate(labels, preds, unlabeled, bootstrap_iterations=1)
+            # judgy also draws a bootstrap; with one unseeded draw it sometimes found no usable sample and raised (5 December).
+            # Only its point estimate is compared here, which does not depend on the draws.
+            np.random.seed(13)
+            theta, _, _ = judgy.estimate_success_rate(labels, preds, unlabeled, bootstrap_iterations=200)
             g = got.get(name) or {}
             if round(sum(unlabeled) / len(unlabeled), 3) != g.get("observed"):
                 return r.failed("rogan_gladen", f"{name}: \"observed\" is the share of production verdicts that are pass.", round(sum(unlabeled) / len(unlabeled), 3), g.get("observed"))

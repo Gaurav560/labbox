@@ -23,6 +23,9 @@
   `X-Frame-Options: SAMEORIGIN` and `frame-ancestors 'self'` (no other site can frame LabBox to trick clicks), set only
   when a response has none, so a learner's app in Preview keeps its own. The `ide.labs.telusko.com` site moved to
   `deploy/aws/Caddyfile.ide`, imported once its DNS record exists, so the main Caddyfile can be installed now.
+- The full backend run found one flaky check: Evals chapter 13 asked `judgy` for its corrected rate with one unseeded
+  bootstrap draw, which now and then found no usable sample and raised. It now seeds and draws 200 (only the point
+  estimate is compared); test-lab green twice.
 - Checked and fine: no secrets in the code or the git history (only made-up test tokens and the Agent security
   course's sample key); `.env` ignored; every route that changes something signed in by cookie goes through the CSRF
   check; scoped tokens (preview pass, terminal, IDE and Jarvis tickets) never work as a login; the Jarvis bridge only

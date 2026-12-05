@@ -7,6 +7,11 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **Security review (5 December, night; owner: "check them thoroughly ... dont ask my permission"), committed on both
+  branches.** Fixed: `/ide-login` only inside the lab page's frame (a real login-CSRF path, found by the review before
+  IDE_ORIGIN ever went live); `__Host-` cookies only on HTTPS. Upgraded: FastAPI 0.164 and Starlette 1.10, PyJWT
+  (python-jose gone), sentry-sdk 2.75, pytest 9, React Router 6.30.6 (pip-audit clean; React Router 7 left on the
+  roadmap). Caddy sends security headers; the IDE site moved to `deploy/aws/Caddyfile.ide` (import it after DNS).
 - **Pre-launch security, step 1 (items 1, 2, 3): DONE (5 December), committed on both branches, not pushed, not
   deployed.** The owner pasted the section 1 list and said "do this one by one", then "okay" to the step 1 plan.
   (a) The login is an HttpOnly cookie with CSRF checks (`app/auth.py`, `request_token`); the terminal connects with a
