@@ -1,4 +1,4 @@
-# Handoff: where the work stands (4 December 2026)
+# Handoff: where the work stands (5 December 2026)
 
 Read this first when a session starts. `AGENTS.md` has the rules and how to run and test, `ROADMAP.md`
 the status of every lab and phase, `CHANGELOG.md` the history (newest first), `CONTENT_STANDARD.md` what a
@@ -7,6 +7,19 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **Pre-launch security, step 1 (items 1, 2, 3): DONE (5 December), committed on both branches, not pushed, not
+  deployed.** The owner pasted the section 1 list and said "do this one by one", then "okay" to the step 1 plan.
+  (a) The login is an HttpOnly cookie with CSRF checks (`app/auth.py`, `request_token`); the terminal connects with a
+  one-minute ticket. (b) The preview proxy never passes LabBox's cookies to a learner's app, nor takes them back.
+  (c) `IDE_ORIGIN`: VS Code and Preview on their own address (`app/ide_origin.py`, `/ide-login`, the Jarvis bridge
+  `app/static/ide_bridge.js`). (d) Item 3 was already fixed (per-lab workspace file), checked and closed.
+  Live needs, in order: the owner's yes to push and deploy (safe: `IDE_ORIGIN` stays empty live); the DNS record
+  `ide.labs` (A record at GoDaddy, owner); then install `deploy/aws/Caddyfile` (its `ide.labs.telusko.com` site) and
+  add `IDE_ORIGIN=https://ide.labs.telusko.com` to the live `.env` (check `PUBLIC_URL=https://labs.telusko.com` is set
+  there: the bridge and frame-ancestors use it). The separate domain comes about a month later (owner). Next in the
+  owner's order: item 5 (lab internet allowlist), item 6 (XFS disk, needs an AWS yes), item 4 (nginx), small items;
+  plan first. The dev backend runs with IDE_ORIGIN=http://localhost:5175 and a second Vite on 5175 (README); switch
+  back with `IDE_ORIGIN= scripts/restart_backend.sh`.
 - **Build your own AI agent from scratch: COMPLETE (4 December night), not pushed, not deployed.** Micro course, 8
   chapters, 16 tasks, Gearlog (a mountain-rescue team's equipment desk, Manali), listed (AI track parts afs-talk to
   afs-finished, test-lab list, home page on both designs, Ukiyo hero live and FAQ). Generator `.authoring-scratch/afs/`

@@ -98,6 +98,7 @@ def test_health_and_auth(client: TestClient, user):
     health = client.get("/api/health").json()
     assert {"ok": True, "docker": True}.items() <= health.items()  # the original fields, unchanged
     assert health["database"] is True and health["shared_state"] is True  # added in Phase H6
+    client.cookies.clear()  # a visitor: no login cookie either (the client kept the one signup set)
     assert client.get("/api/labs").status_code == 401
     h, uid = user
     assert client.get("/api/me", headers=h).json()["id"] == uid

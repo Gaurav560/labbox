@@ -179,7 +179,7 @@ def test_language_labs_have_no_vscode_and_old_machines_lose_it(client: TestClien
     assert box["HostConfig"]["Memory"] == 512 * 1024 * 1024  # no extra room for VS Code
     assert sh("docker", "exec", "-u", "1000", name, "cat", "/home/learner/.notes").stdout.strip() == "kept"
 
-    assert client.post("/api/labs/python-basics/ide", headers=h).json() == {"available": False, "ready": False, "url": ""}
+    assert client.post("/api/labs/python-basics/ide", headers=h).json() == {"available": False, "ready": False, "url": "", "login": ""}
     assert client.get("/ide/python-basics/").status_code == 404
     assert client.get("/api/labs/python-basics", headers=h).json()["ide"] is False
     assert client.get("/api/labs/fastapi-first-api", headers=h).json()["ide"] is True
