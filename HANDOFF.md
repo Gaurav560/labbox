@@ -12,6 +12,10 @@ update it at the end of every session. Earlier, longer versions of it are in git
   IDE_ORIGIN ever went live); `__Host-` cookies only on HTTPS. Upgraded: FastAPI 0.164 and Starlette 1.10, PyJWT
   (python-jose gone), sentry-sdk 2.75, pytest 9, React Router 6.30.6 (pip-audit clean; React Router 7 left on the
   roadmap). Caddy sends security headers; the IDE site moved to `deploy/aws/Caddyfile.ide` (import it after DNS).
+  **DEPLOYED 5 December 06:38 IST (release 381de998)**: health green; logout refused from another site; the four cookie
+  names cleared on logout; the live bundle has the cookie login and the terminal ticket; the new Caddyfile installed
+  (old one kept as `shared/Caddyfile.before-5dec`), security headers live; `Caddyfile.ide` copied, not imported yet.
+  Live `CORS_ORIGINS` and `PUBLIC_URL` are both `https://labs.telusko.com` (checked). Still waiting: DNS `ide.labs`.
 - **Pre-launch security, step 1 (items 1, 2, 3): DONE (5 December), committed on both branches, not pushed, not
   deployed.** The owner pasted the section 1 list and said "do this one by one", then "okay" to the step 1 plan.
   (a) The login is an HttpOnly cookie with CSRF checks (`app/auth.py`, `request_token`); the terminal connects with a

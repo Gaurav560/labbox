@@ -2,6 +2,9 @@
 
 ## 5 December, night: security review of the new sign-in and the IDE address, and the whole codebase's dependencies
 
+- **Live 5 December, 06:38 IST** (release 381de998, with step 1 below): health green, the new Caddyfile and its security
+  headers installed and checked, live `CORS_ORIGINS` and `PUBLIC_URL` both `https://labs.telusko.com`.
+
 - Owner: shared security skills (a security checklist, Cloudflare's audit method, Anthropic's security review) and said
   "check them thoroughly ... dont ask my permission". The branch's changes were reviewed the way the security-review skill
   asks (one reviewer to find, a fresh one per candidate to try to disprove it); the checklist was run over the rest.
