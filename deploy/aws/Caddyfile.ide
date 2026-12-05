@@ -1,0 +1,31 @@
+# Installed as /srv/labbox/prod/shared/Caddyfile.ide and imported from the main Caddyfile (see there).
+# VS Code and Preview on their own address (owner, 5 December; IDE_ORIGIN=https://ide.labs.telusko.com in the live
+# .env, once the DNS record `ide.labs` points here). Only these paths; the backend refuses everything else there too, and
+# sends frame-ancestors so only labs.telusko.com may show it in a frame.
+ide.labs.telusko.com {
+	@ide path /ide/* /preview/* /ide-fonts/* /ide-login /api/ide/bridge.js
+	handle @ide {
+		reverse_proxy 127.0.0.1:8100 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto https
+			flush_interval -1
+			transport http {
+				read_timeout 3600s
+				write_timeout 3600s
+			}
+		}
+	}
+	handle {
+		respond "Not found" 404
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	request_body {
+		max_size 10MB
+	}
+}
+
