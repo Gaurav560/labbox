@@ -128,8 +128,9 @@ def test_phase_d_features_load(lab_copy: Path):
         (lambda d: d.update(services=[{"name": "db", "image": "x"}, {"name": "db", "image": "y"}]), "duplicate service"),
         (lambda d: d.update(services=[{"name": "db", "image": "x", "cap_add": ["SYS_ADMIN"]}]), "cap_add may only"),
         (lambda d: d.update(services=[{"name": "db", "image": "x", "cap_add": ["CHOWN"]}]), "only allowed with user: default"),
-        (lambda d: d["check"].update(mode="live"), "live needs services"),
-        (lambda d: d["workspace"].update(network_egress=True), "network_egress only applies"),
+        # The copied lab runs on its private network since 5 December; these two need Docker's own network to fail.
+        (lambda d: (d["workspace"].update(network="bridge", packages=[]), d["check"].update(mode="live")), "live needs services"),
+        (lambda d: d["workspace"].update(network="bridge", packages=[], network_egress=True), "network_egress only applies"),
         (lambda d: d["chapters"][0].update(setup=["x"], setup_target="db"), "is not a service"),
         (lambda d: d["chapters"][0].update(setup=["x"], setup_user="admin"), "setup_user"),
     ],

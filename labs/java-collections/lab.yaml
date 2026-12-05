@@ -33,7 +33,8 @@ resources:
 workspace:
   mount_path: /workspace
   shell: /bin/bash
-  network: bridge
+  # Item 5 (5 December): only the private lab network, no open internet; Maven works offline.
+  network: lab
 check:
   command:
   - bash

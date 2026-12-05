@@ -226,6 +226,10 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
       in its product.json).
 - [x] VS Code reopened the previous lab's tabs in the next lab: fixed by the per-lab workspace file; checked again on
       5 December with every lab on the IDE address (a file opened in one lab stays there).
+- [x] Lab machines' internet (item 5, 5 December): every lab on its private network with no open internet; Python,
+      JavaScript and Go labs reach only their package registry through a per-machine proxy (`workspace.packages`,
+      `images/egress`, plan in `specs/egress-allowlist.md`). Still to do from that item: walk the spec's security
+      checklist line by line.
 - [ ] Put a real proxy (nginx or Traefik) in front of IDE and Preview websockets instead of the Python
       backend carrying every keystroke.
 - [ ] Before turning on Sentry (`SENTRY_DSN`): add it to the Privacy policy (a third party receives error

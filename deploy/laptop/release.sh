@@ -65,6 +65,13 @@ images() {
   [ -n "$PREV" ] || { say "First release: lab images as built on this machine"; return; }
   local changed
   changed="$(git -C "$SRC" diff --name-only "$PREV" "$SHA" -- images labs)"
+  # The package proxy (images/egress, item 5) is not a base of any lab: it is built on its own, when it changed or is
+  # not on this machine yet, and never makes every lab image rebuild.
+  if grep -q '^images/egress/' <<<"$changed" || ! docker image inspect labbox/egress:v1 >/dev/null 2>&1; then
+    say "Image labbox/egress:v1"
+    docker build -q -t labbox/egress:v1 "$DIR/images/egress" >/dev/null
+  fi
+  changed="$(grep -v '^images/egress/' <<<"$changed" || true)"
   if grep -q '^images/' <<<"$changed"; then
     say "Base images changed: building every image"
     "$DIR/scripts/build_lab_images.sh"

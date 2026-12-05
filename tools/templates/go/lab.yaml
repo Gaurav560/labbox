@@ -16,7 +16,9 @@ resources:
 workspace:
   mount_path: /workspace
   shell: /bin/bash
-  network: bridge
+  # No open internet (item 5, 5 December): the private lab network, and go through the machine's proxy.
+  network: lab
+  packages: [go]
 check:
   command: ["bash", "/check/tests/run_checks.sh"]
   timeout_seconds: 30

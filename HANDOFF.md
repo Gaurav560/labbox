@@ -7,6 +7,10 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **Item 5, no open internet from lab machines: DONE (5 December, morning; owner "continue").** The nine labs on
+  Docker's open network moved to their private network; `workspace.packages` (pypi, npm, go) gives a machine only its
+  registry through a per-machine tinyproxy (`images/egress`, `labbox/egress:v1`). Old machines are rebuilt once. Plan
+  and reasoning: `specs/egress-allowlist.md`. Left from item 5: walking the spec's security checklist line by line.
 - **Security review (5 December, night; owner: "check them thoroughly ... dont ask my permission"), committed on both
   branches.** Fixed: `/ide-login` only inside the lab page's frame (a real login-CSRF path, found by the review before
   IDE_ORIGIN ever went live); `__Host-` cookies only on HTTPS. Upgraded: FastAPI 0.164 and Starlette 1.10, PyJWT

@@ -32,6 +32,11 @@ WORKSPACE_ALIAS = "workspace"  # how services and the live checker reach the wor
 GATEWAY_ALIAS = "gateway"
 LAB_SUBNET_PREFIX = 28  # 14 usable addresses per lab network: workspace, services, checker, relay
 RELAY_IMAGE = "alpine/socat:1.8.0.3"
+# The package proxy (item 5, 5 December; images/egress): a machine with workspace.packages reaches its registries as
+# http://packages:8888 and nothing else on the internet.
+EGRESS_IMAGE = "labbox/egress:v1"
+EGRESS_ALIAS = "packages"
+EGRESS_PORT = 8888
 
 ServiceState = Literal["running", "starting", "stopped", "missing"]
 
@@ -230,11 +235,57 @@ def _ensure_relay(lab: LabConfig, ws: Workspace) -> None:
     log.info("Created LLM relay %s", c.name)
 
 
+def egress_name(ws: Workspace) -> str:
+    return f"{ws.container_name}-packages"
+
+
+def proxy_env(lab: LabConfig) -> dict[str, str]:
+    """The workspace's environment for the package proxy: pip, npm and go use it; the lab's own services, the gateway
+    and the machine itself are reached directly."""
+    if not lab.workspace.packages:
+        return {}
+    url = f"http://{EGRESS_ALIAS}:{EGRESS_PORT}"
+    direct = ",".join(["localhost", "127.0.0.1", WORKSPACE_ALIAS, GATEWAY_ALIAS, *[s.name for s in lab.services]])
+    return {"HTTP_PROXY": url, "HTTPS_PROXY": url, "http_proxy": url, "https_proxy": url,
+            "NO_PROXY": direct, "no_proxy": direct}
+
+
+def _ensure_egress(lab: LabConfig, ws: Workspace) -> None:
+    if not lab.workspace.packages:
+        return
+    c = _get(egress_name(ws))
+    if c is not None:
+        if c.status != "running":
+            c.start()
+        return
+    c = _client().containers.run(
+        image=EGRESS_IMAGE,
+        name=egress_name(ws),
+        detach=True,
+        labels=_labels("egress", ws),
+        environment={"LB_ALLOW": " ".join(lab.workspace.packages)},
+        network=network_name(ws),
+        networking_config=networking_config(ws, EGRESS_ALIAS),
+        user="65534:65534",
+        cap_drop=["ALL"],
+        security_opt=["no-new-privileges:true"],
+        read_only=True,
+        tmpfs={"/tmp": "size=1m"},
+        nano_cpus=int(0.25e9),
+        mem_limit="32m",
+        memswap_limit="32m",
+        pids_limit=64,
+    )
+    _client().networks.get("bridge").connect(c)  # its way out; it lets through only the lab's package registries
+    log.info("Created package proxy %s (%s)", c.name, " ".join(lab.workspace.packages))
+
+
 def ensure_services(lab: LabConfig, ws: Workspace, upto: int | None = None) -> None:
     """Network up, every service created and running, and ready (call before the workspace starts). With upto (the
     furthest chapter the learner reached), a service with from_chapter waits until they reach that chapter."""
     ensure_network(lab, ws)
     _ensure_relay(lab, ws)
+    _ensure_egress(lab, ws)
     wanted = lab.services_upto(upto)
     for svc in wanted:
         c = _get(service_container_name(ws, svc))
@@ -258,6 +309,9 @@ def stop_services(lab: LabConfig, ws: Workspace) -> None:
     relay = _get(relay_name(ws)) if lab.llm.enabled else None
     if relay is not None and relay.status == "running":
         relay.stop(timeout=2)
+    egress = _get(egress_name(ws)) if lab.workspace.packages else None
+    if egress is not None and egress.status == "running":
+        egress.stop(timeout=2)
     for svc in lab.services:
         c = _get(service_container_name(ws, svc))
         if c is not None and c.status == "running":
@@ -270,6 +324,9 @@ def remove_services(lab: LabConfig, ws: Workspace, wipe_data: bool) -> None:
     relay = _get(relay_name(ws)) if lab.llm.enabled else None
     if relay is not None:
         relay.remove(force=True)
+    egress = _get(egress_name(ws)) if lab.workspace.packages else None
+    if egress is not None:
+        egress.remove(force=True)
     for svc in lab.services:
         c = _get(service_container_name(ws, svc))
         if c is not None:

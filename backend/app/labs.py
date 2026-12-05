@@ -61,6 +61,9 @@ class WorkspaceConfig(_Strict):
     # bridge: normal Docker network with internet. lab: only the private per-user network.
     network: Literal["bridge", "none", "lab"] = "bridge"
     network_egress: bool = False  # with network: lab, also allow the internet
+    # With network: lab, the package registries this machine may reach (and nothing else), through its own small proxy
+    # (item 5, 5 December): pypi (pip), npm, go (go get). Empty: no internet at all.
+    packages: list[Literal["pypi", "npm", "go"]] = []
     env: dict[str, str] = {}  # extra environment for the workspace (e.g. PGHOST=db)
     sudo: bool = False  # v2, Phase F
 
@@ -292,6 +295,8 @@ class LabConfig(_Strict):
             raise ValueError("check.mount_workspace is only for check.mode: live")
         if self.workspace.network_egress and self.workspace.network != "lab":
             raise ValueError("workspace.network_egress only applies to workspace.network: lab")
+        if self.workspace.packages and (self.workspace.network != "lab" or self.workspace.network_egress):
+            raise ValueError("workspace.packages needs workspace.network: lab without network_egress (it is the way out)")
         if self.preview and self.workspace.network == "none" and not self.uses_lab_network:
             raise ValueError("preview needs a network (workspace.network: bridge or lab)")
         ids = {c.id for c in self.chapters}

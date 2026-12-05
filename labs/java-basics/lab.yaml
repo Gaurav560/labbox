@@ -34,7 +34,8 @@ workspace:
   # Maven's own Java process at about half its memory (244 to 122 MB measured on a Spring Boot app, builds about 20%
   # faster); the learner's app is untouched. Owner, 2 December: memory savings per lab.
   env: { MAVEN_OPTS: "-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k" }
-  network: bridge
+  # Item 5 (5 December): only the private lab network, no open internet; Maven works offline.
+  network: lab
 check:
   command:
   - bash
