@@ -3,6 +3,9 @@
 ## 5 December, morning: no open internet from lab machines (pre-launch item 5)
 
 - Owner: "continue" (after step 1 went live). Plan in `specs/egress-allowlist.md`.
+- **Live 5 December, 08:05 IST** (release f3da4a35, owner: "deploy"): the server built `labbox/egress:v1`; a test there
+  reached PyPI and was refused example.com. Machines already running on the old network keep it until they stop (idle
+  machines stop after 10 minutes); each is rebuilt on its private network when it next starts.
 - Found first: 19 labs already had no internet (their private network, and the AI gateway through a one-port relay);
   Rust had no network. **Nine labs still used Docker's normal network with the whole internet open**: Python, Java,
   JavaScript and Go from zero, the three folded collection labs, FastAPI and Spring Boot. A free account there could
