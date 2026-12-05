@@ -277,9 +277,13 @@ IDE_ORIGIN= scripts/restart_backend.sh   # back to one address
 
 Ports share cookies (the browser keeps cookies per host, not per port), so locally the two addresses see each other's
 cookies; the live addresses are separate hosts and do not. Live, the address needs a DNS record (`ide.labs`, an A record
-at GoDaddy to the server's address), the `ide.labs.telusko.com` site from `deploy/aws/Caddyfile` installed (Caddy fetches
-its certificate itself), and `IDE_ORIGIN=https://ide.labs.telusko.com` in the live `.env`. Install that Caddyfile only
-after the DNS record exists, or Caddy keeps failing to get the certificate.
+at GoDaddy to the server's address), `deploy/aws/Caddyfile.ide` installed next to the main Caddyfile with its `import`
+line uncommented (Caddy fetches the certificate itself), and `IDE_ORIGIN=https://ide.labs.telusko.com` in the live
+`.env`. Only after the DNS record exists, or Caddy keeps failing to get the certificate.
+
+The sign-in link (`/ide-login`) works only inside the lab page's own frame (`Sec-Fetch-Dest: iframe` from the same
+site, or, for a browser that sends no such headers, a Referer from the main site): another site cannot send a learner's
+browser there with the attacker's own ticket (security review, 5 December).
 
 ### Configuration (`backend/.env`)
 

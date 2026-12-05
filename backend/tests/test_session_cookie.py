@@ -178,3 +178,21 @@ def test_the_terminal_accepts_its_own_page_on_any_address(client):
     with client.websocket_connect(f"/ws/terminal/{LAB}?ticket={t}", headers={"Origin": "http://testserver"}) as ws:
         msg = ws.receive_json()
     assert msg == {"type": "error", "message": "Not authenticated"}  # past the address check
+
+
+def test_on_https_a_plain_named_login_cookie_is_ignored(client):
+    """Security review, 5 December: on HTTPS only __Host-labbox_session counts. A plain labbox_session could have been
+    planted by another address under labs.telusko.com (the IDE address runs learners' code)."""
+    token = signup(client)["token"]
+    client.cookies.clear()
+    https = {"X-Forwarded-Proto": "https"}
+    client.cookies.set("labbox_session", token)
+    assert client.get("/api/me", headers=https).status_code == 401
+    assert client.get("/api/me").status_code == 200  # plain HTTP (development) uses the plain name
+    client.cookies.clear()
+    client.cookies.set("__Host-labbox_session", token)
+    assert client.get("/api/me", headers=https).status_code == 200
+    # Signing out on HTTPS clears the plain names too.
+    r = client.post("/api/auth/logout", headers=https)
+    names = sorted(c.split("=", 1)[0] for c in r.headers.get_list("set-cookie"))
+    assert names == ["__Host-labbox_csrf", "__Host-labbox_session", "labbox_csrf", "labbox_session"]

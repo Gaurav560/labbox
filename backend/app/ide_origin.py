@@ -17,7 +17,8 @@ import secrets
 import time
 from urllib.parse import urlsplit
 
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError as JWTError
 from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -79,6 +80,18 @@ def safe_next(path: str | None) -> str | None:
     if not path or "//" in path or not _NEXT.match(path):
         return None
     return path
+
+
+def from_lab_page(headers) -> bool:
+    """/ide-login only for a frame the lab page itself opens (security review, 5 December). Otherwise another site could
+    send the learner's browser to it with the attacker's own ticket: the learner's Preview would then show the attacker's
+    app, on the same address as the learner's VS Code next to it. Browsers mark such a load Sec-Fetch-Dest: iframe from
+    the same site; one that sends no Sec-Fetch headers must come with the main site's address as its Referer."""
+    dest, site = headers.get("sec-fetch-dest"), headers.get("sec-fetch-site")
+    if dest or site:
+        return dest == "iframe" and site in ("same-site", "same-origin")
+    referer = headers.get("referer", "")
+    return any(referer == o or referer.startswith(o + "/") for o in app_origins())
 
 
 def _ide_path(path: str) -> bool:

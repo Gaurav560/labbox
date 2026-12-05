@@ -55,7 +55,9 @@ export default function LoginPage() {
   const signupMode = signupOpen && params.get("signup") === "1"; // from "Start free" on the home page
   // Where to go after logging in: a path on this site (never another site), else the dashboard.
   const wanted = params.get("next") ?? "";
-  const next = wanted.startsWith("/") && !wanted.startsWith("//") && !wanted.startsWith("/\\") ? wanted : "/labs";
+  // Only a path on this site: one leading slash, and no backslash, space or control character anywhere (React Router 6
+  // treats some of those as another site; 5 December, security review).
+  const next = /^\/(?![/\\])[^\\\s\u0000-\u001f\u007f]*$/.test(wanted) ? wanted : "/labs";
   const [error, setError] = useState("");
   const [providers, setProviders] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);

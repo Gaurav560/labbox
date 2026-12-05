@@ -14,6 +14,7 @@ from app.main import app
 
 LAB = "fastapi-first-api"  # a lab with a preview port
 IDE = "ide.testserver"
+FRAME = {"host": IDE, "sec-fetch-dest": "iframe", "sec-fetch-site": "same-site"}  # the lab page's own frame
 APP = "http://testserver"
 
 
@@ -86,7 +87,7 @@ def test_the_lab_page_gets_a_one_minute_sign_in_link_for_the_ide_address(client,
     ticket = info["login"].split("ticket=", 1)[1]
     nxt = f"/preview/{LAB}/8000/items?x=1"
 
-    r = client.get("/ide-login", params={"ticket": ticket, "next": nxt}, headers={"host": IDE}, follow_redirects=False)
+    r = client.get("/ide-login", params={"ticket": ticket, "next": nxt}, headers=FRAME, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == nxt
     assert r.headers["cache-control"] == "no-store" and r.headers["referrer-policy"] == "no-referrer"
     cookie = next(c for c in r.headers.get_list("set-cookie") if c.startswith(f"{preview.COOKIE}="))
@@ -98,8 +99,8 @@ def test_the_lab_page_gets_a_one_minute_sign_in_link_for_the_ide_address(client,
     # Used once. A frame that reloads still gets through with the pass it already has; without it, a kind refusal.
     client.cookies.clear()
     again = dict(params={"ticket": ticket, "next": nxt}, follow_redirects=False)
-    assert client.get("/ide-login", headers={"host": IDE, "cookie": f"{preview.COOKIE}={pass_}"}, **again).status_code == 303
-    r = client.get("/ide-login", headers={"host": IDE}, **again)
+    assert client.get("/ide-login", headers={**FRAME, "cookie": f"{preview.COOKIE}={pass_}"}, **again).status_code == 303
+    r = client.get("/ide-login", headers=FRAME, **again)
     assert r.status_code == 403 and "expired" in r.text
 
 
@@ -108,7 +109,7 @@ def test_the_lab_page_gets_a_one_minute_sign_in_link_for_the_ide_address(client,
 def test_the_sign_in_link_only_goes_on_to_vs_code_or_preview(client, split, nxt):
     h = signup(client)
     ticket = client.post(f"/api/labs/{LAB}/preview/ticket", headers=h).json()["login"].split("ticket=", 1)[1]
-    r = client.get("/ide-login", params={"ticket": ticket, "next": nxt}, headers={"host": IDE}, follow_redirects=False)
+    r = client.get("/ide-login", params={"ticket": ticket, "next": nxt}, headers=FRAME, follow_redirects=False)
     assert r.status_code == 404
 
 
@@ -125,3 +126,33 @@ def test_vs_code_answers_with_its_address_and_a_sign_in_link(client, split, monk
     assert info["url"].startswith(f"http://{IDE}/ide/{LAB}/?tkn=") and info["login"].startswith(f"http://{IDE}/ide-login?ticket=")
     assert not r.headers.get_list("set-cookie")
     assert ide_origin.safe_next(info["url"].removeprefix(f"http://{IDE}")) is not None
+
+
+@pytest.mark.parametrize("headers", [
+    {"sec-fetch-dest": "document", "sec-fetch-site": "cross-site"},  # another site sends the browser to the link
+    {"sec-fetch-dest": "iframe", "sec-fetch-site": "cross-site"},  # another site frames it
+    {"sec-fetch-dest": "document", "sec-fetch-site": "same-site"},  # opened as a page, not by the lab page's frame
+    {"referer": "https://evil.example/page"},  # an old browser, from another site
+    {},  # nothing says where it came from
+])
+def test_the_sign_in_link_works_only_inside_the_lab_page(client, split, headers):
+    """Security review, 5 December: otherwise another site could sign the learner's IDE address in as the ATTACKER (their
+    own fresh ticket), and the learner's Preview would show the attacker's app next to the learner's VS Code."""
+    h = signup(client)
+    ticket = client.post(f"/api/labs/{LAB}/preview/ticket", headers=h).json()["login"].split("ticket=", 1)[1]
+    r = client.get("/ide-login", params={"ticket": ticket, "next": f"/preview/{LAB}/8000/"},
+                   headers={"host": IDE, **headers}, follow_redirects=False)
+    assert r.status_code == 403 and "inside the lab page" in r.text
+    assert not r.headers.get_list("set-cookie")
+    # The ticket was not used up: the lab page's own frame still signs in with it.
+    ok = client.get("/ide-login", params={"ticket": ticket, "next": f"/preview/{LAB}/8000/"}, headers=FRAME,
+                    follow_redirects=False)
+    assert ok.status_code == 303
+
+
+def test_an_old_browser_signs_in_from_the_main_sites_page(client, split):
+    h = signup(client)
+    ticket = client.post(f"/api/labs/{LAB}/preview/ticket", headers=h).json()["login"].split("ticket=", 1)[1]
+    r = client.get("/ide-login", params={"ticket": ticket, "next": f"/preview/{LAB}/8000/"},
+                   headers={"host": IDE, "referer": f"{APP}/labs/{LAB}"}, follow_redirects=False)
+    assert r.status_code == 303
