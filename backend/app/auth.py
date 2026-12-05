@@ -4,7 +4,8 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError as JWTError
 from passlib.context import CryptContext
 from sqlmodel import Session, select
 
@@ -86,15 +87,18 @@ def set_login(response: Response, request: Request, token: str) -> None:
 
 
 def clear_login(response: Response, request: Request) -> None:
+    """Both cookies go; on HTTPS the plain names too, in case another address planted them."""
     secure = is_https(request)
     for base in (SESSION_COOKIE, CSRF_COOKIE):
-        response.delete_cookie(cookie_name(base, request), path="/", secure=secure, httponly=base == SESSION_COOKIE,
-                               samesite="lax")
+        names = {cookie_name(base, request), base}
+        for name in names:
+            response.delete_cookie(name, path="/", secure=secure, httponly=base == SESSION_COOKIE, samesite="lax")
 
 
-def cookie_token(cookies) -> str | None:
-    """The login cookie, under either name (__Host- on HTTPS)."""
-    return cookies.get(f"__Host-{SESSION_COOKIE}") or cookies.get(SESSION_COOKIE)
+def cookie_token(request: Request) -> str | None:
+    """The login cookie under this scheme's name only: on HTTPS just __Host-labbox_session, which no other address can
+    set (a plain labbox_session there could have been planted by a subdomain; security review, 5 December)."""
+    return request.cookies.get(cookie_name(SESSION_COOKIE, request))
 
 
 def site_origins(request: Request) -> set[str]:
@@ -123,7 +127,7 @@ def request_token(request: Request) -> str | None:
     header = request.headers.get("authorization", "")
     if header[:7].lower() == "bearer " and header[7:].strip():
         return header[7:].strip()
-    token = cookie_token(request.cookies)
+    token = cookie_token(request)
     if token and request.method not in SAFE_METHODS:
         check_same_site(request)
         sent = request.headers.get(CSRF_HEADER, "")

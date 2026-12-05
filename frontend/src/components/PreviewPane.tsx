@@ -66,7 +66,7 @@ export default function PreviewPane({ labId, ports, visible }: Props) {
         <input id="preview-path" className="preview-path" value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
         <button className="btn btn-small" type="submit">Go</button>
         <button className="btn btn-small btn-ghost" type="button" onClick={() => setReloads((n) => n + 1)} aria-label="Reload preview">⟳</button>
-        <a className="btn btn-small btn-ghost" href={src} target="_blank" rel="noreferrer">Open in new tab ↗</a>
+        <a className="btn btn-small btn-ghost" href={`${where.origin}${local}`} target="_blank" rel="noreferrer">Open in new tab ↗</a>
       </form>
       {error ? (
         <div className="center-fill muted pad">{error}</div>

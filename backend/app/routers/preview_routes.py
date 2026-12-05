@@ -91,6 +91,9 @@ def ide_login(request: Request, ticket: str = "", next: str = "", session: Sessi
     target = ide_origin.safe_next(next)
     if not ide_origin.host() or target is None:
         raise HTTPException(404, "Not found")
+    if not ide_origin.from_lab_page(request.headers):
+        return HTMLResponse(_USED.replace("This link has expired", "This link works only inside the lab page"),
+                            status_code=403, headers={"Cache-Control": "no-store"})
     user_id = ide_origin.redeem_ticket(ticket) if ticket else None
     user = session.get(User, user_id) if user_id is not None else None
     headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}

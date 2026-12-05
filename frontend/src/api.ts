@@ -4,7 +4,9 @@
 const OLD_TOKEN_KEY = "labbox.token"; // where the login was kept before 5 December
 
 function cookie(name: string): string {
-  const m = document.cookie.match(new RegExp(`(?:^|;\\s*)(?:__Host-)?${name}=([^;]*)`));
+  // On HTTPS only the __Host- name, which no other address can set (security review, 5 December).
+  const full = window.location.protocol === "https:" ? `__Host-${name}` : name;
+  const m = document.cookie.match(new RegExp(`(?:^|;\\s*)${full}=([^;]*)`));
   return m ? decodeURIComponent(m[1]) : "";
 }
 
