@@ -89,6 +89,11 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   `design/ukiyo` in the worktree `../labs_poc_ukiyo` (:5174, `DESIGN_UKIYO.md`). The owner picked Ukiyo for now
   (25 November) and makes the final call about a week after the deploy; keep both. Until then, a
   frontend change on master needs the same change on the branch. Pictures must be public domain (or licensed).
+- Pre-launch security list (owner, 5 December: "do this one by one"; `ROADMAP.md` section 1, memory
+  `pre-launch-security-plan`): LIVE on 5 December: the login in an HttpOnly cookie with CSRF checks, the terminal
+  ticket, `IDE_ORIGIN` built (switched on once the DNS record `ide.labs` exists), a security review with framework
+  upgrades and Caddy security headers, and no open internet from lab machines (`workspace.packages`). Left: disk quotas
+  (needs an AWS disk: ask), nginx for VS Code and terminal websockets, the small items, the legal review.
 - Phase F (Docker/Kubernetes in labs via Sysbox) is skipped on this laptop and moves to the AWS server.
 - Examples (owner, 22 November): never chai, tea or any drink, never Dabba Express, and nothing that resembles the Chai aur Code
   platform (its themes or its usual tutorial projects). Pick distinctive running projects.

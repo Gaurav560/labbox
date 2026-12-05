@@ -49,6 +49,11 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 5 Dec, 08:05: LIVE f3da4a35. Item 5: the 9 labs on Docker's open network (Python, Java, JS, Go from zero, collections, FastAPI, Spring Boot) moved to their private network; `workspace.packages` gives only PyPI / npm / Go proxy through a per-machine tinyproxy (`labbox/egress`). Owner: "deploy".
+- 5 Dec, morning: LATENCY CHECK on live: about 0 to 5 ms of server work per request; the rest is the ~60 ms round trip. Nothing slower after the security work.
+- 5 Dec, 06:38: LIVE 381de998 (owner ran allow-me). Step 1 and the security review; new Caddyfile with security headers installed; live CORS_ORIGINS and PUBLIC_URL checked.
+- 5 Dec, night: SECURITY REVIEW (owner's skills, "dont ask my permission"). FIXED: /ide-login login CSRF (before it went live), __Host- cookies only on HTTPS. UPGRADED: FastAPI 0.164 / Starlette 1.10, PyJWT (python-jose out), sentry-sdk 2.75, React Router 6.30.6; pip-audit clean. FIXED: flaky evals ch 13 check (unseeded bootstrap). Caddy security headers.
+- 5 Dec: STEP 1 of the pre-launch list: login in an HttpOnly cookie + CSRF, terminal ticket, preview proxy keeps our cookies, IDE_ORIGIN (VS Code and Preview on their own address, Jarvis bridge), item 3 (tabs across labs) checked closed. Waiting: DNS `ide.labs` (owner).
 - 4 Dec, late night: RESPONSIVE CHECK, both designs, 9 widths, both themes: no overflow. FIXED: tablet Action mode editor ~90 px (panels capped by window), footer wraps; Pricing no longer promises the 3-lab limit.
 - 4 Dec, late night: WHOLE-SITE TEST green (491 backend with Docker, browser on both designs). FIXED: Jarvis cross-lab chapter open fell back to chapter 1 (lab page race); JavaScript ch 12 repeated ch 8's picture.
 - 4 Dec, night: Build your own AI agent from scratch COMPLETE, 8 chapters, 16 tasks, listed (AI track, test-lab list, home page, Ukiyo hero live and FAQ). FINDINGS: a refusal worded "did not confirm" made the model retry the write (now "Do not try again"); a bare dry-run result read as an outage (now a note); gateway 429 at 20 calls a minute during captures.
