@@ -102,6 +102,18 @@ def test_sentry_is_off_without_a_dsn():
     assert observability.setup_sentry() is False
 
 
+def test_sentry_can_be_switched_on(monkeypatch):
+    """5 December: sentry-sdk 2.19 failed to start on Starlette 1.x (it imports Jinja templates); a DSN must never break
+    the backend. A made-up address: nothing is sent (no error happens here), and Sentry is switched off again after."""
+    import sentry_sdk
+
+    monkeypatch.setattr(get_settings(), "SENTRY_DSN", "https://public@o0.ingest.invalid/1")
+    try:
+        assert observability.setup_sentry() is True
+    finally:
+        sentry_sdk.init()  # no DSN: off again for the other tests
+
+
 @pytest.mark.skipif(not os.environ.get("LABBOX_TEST_REDIS_URL"), reason="needs Redis (LABBOX_TEST_REDIS_URL)")
 def test_counts_from_every_worker_add_up():
     metrics.reset_for_tests()

@@ -9,7 +9,8 @@ from fastapi import HTTPException, WebSocket, WebSocketDisconnect
 from sqlmodel import Session
 from starlette.websockets import WebSocketState
 
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError as JWTError
 
 from . import containers, shared, slots
 from .auth import ALGORITHM, site_origins, user_from_token

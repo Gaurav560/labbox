@@ -41,7 +41,8 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from fastapi import WebSocket, WebSocketDisconnect
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError as JWTError
 from sqlmodel import Session, col, select
 
 from .. import shared
