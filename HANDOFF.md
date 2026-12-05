@@ -11,6 +11,7 @@ update it at the end of every session. Earlier, longer versions of it are in git
   Docker's open network moved to their private network; `workspace.packages` (pypi, npm, go) gives a machine only its
   registry through a per-machine tinyproxy (`images/egress`, `labbox/egress:v1`). Old machines are rebuilt once. Plan
   and reasoning: `specs/egress-allowlist.md`. Left from item 5: walking the spec's security checklist line by line.
+  **LIVE 5 December 08:05 IST (release f3da4a35)**, checked on the server (PyPI open, example.com refused).
 - **Security review (5 December, night; owner: "check them thoroughly ... dont ask my permission"), committed on both
   branches.** Fixed: `/ide-login` only inside the lab page's frame (a real login-CSRF path, found by the review before
   IDE_ORIGIN ever went live); `__Host-` cookies only on HTTPS. Upgraded: FastAPI 0.164 and Starlette 1.10, PyJWT
