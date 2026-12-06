@@ -9,7 +9,8 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 - **Coming-soon features, being built (owner, 6 December; ROADMAP 2g).** Leaderboard release 1 DONE (overall,
   accuracy, course boards; `app/leaderboard.py`, `pages/LeaderboardPage.tsx`), LIVE 0d25af6c; release 2 DONE
-  (leagues, rivals, ticker; `app/leagues.py`, `components/LeagueCard.tsx`, worker job `leagues`); next release 3
+  (leagues, rivals, ticker; `app/leagues.py`, `components/LeagueCard.tsx`, worker job `leagues`), LIVE dc275242;
+  next release 3
   (teams, tracks board, seasons), then challenges, quiz battles, API keys (Token Factory:
   ask the owner for its address, OpenAI-compatible or not, how per-learner keys are made, models, limits), custom labs
   (stronger model: ask which and a monthly cap). Hackathons: the owner decides later.

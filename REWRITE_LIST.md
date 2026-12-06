@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 6 Dec, 23:53: LIVE dc275242 (leaderboard release 2); the worker's leagues job ran at start.
 - 6 Dec, night: LEADERBOARD release 2: weekly leagues (6, top 7 up, bottom 5 down), rivals, dashboard league card and activity ticker (migration 0027, worker job "leagues"). NOTED for the owner: the LangChain4j cover shows a parrot with a teacup (the no-drinks rule).
 - 6 Dec: LEADERBOARD release 1: /leaderboard (overall week/month/all, first-try accuracy), course boards, opt-in names; failed checks counted per task being worked on (migration 0026). Owner chose: cheap features first; open models from Telusko's GPU Token Factory; custom labs by a stronger model; hackathons later.
 - 5 Dec, 08:05: LIVE f3da4a35. Item 5: the 9 labs on Docker's open network (Python, Java, JS, Go from zero, collections, FastAPI, Spring Boot) moved to their private network; `workspace.packages` gives only PyPI / npm / Go proxy through a per-machine tinyproxy (`labbox/egress`). Owner: "deploy".

@@ -2,7 +2,8 @@
 
 ## 6 December, night: the leaderboard, release 2 (leagues, rivals, the ticker)
 
-- Owner: "yes" to the release 2 plan.
+- Owner: "yes" to the release 2 plan. **Live 6 December, 23:53 IST** (release dc275242, owner: "deploy"): migration 0027
+  ran; the worker ran the new `leagues` job at start ("no XP yet": the live site has no XP so far).
 - **Weekly leagues** (`app/leagues.py`): Hello World, Script, Compiler, Kernel, Cluster, Mainframe; everyone starts in
   Hello World. Each week, learners with XP that week play in groups of up to 30 inside their league, filled in the order
   they earned their first XP of the week (a group never changes once someone is in it). When the week ends (Monday
