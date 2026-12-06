@@ -26,6 +26,7 @@ from sqlalchemy.engine import make_url
 from . import containers, services, shared
 from .config import get_settings
 from .labs import CHECKER_IMAGE, all_labs
+from .leagues import leagues_job
 
 log = logging.getLogger(__name__)
 
@@ -243,4 +244,5 @@ JOBS: dict[str, Callable[[], tuple[bool, str]]] = {
     "images": images_job,
     "networks": networks_job,
     "backup": backup_job,
+    "leagues": leagues_job,  # the league week's results (6 December; app/leagues.py)
 }

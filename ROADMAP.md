@@ -493,7 +493,11 @@ room and with people talking nearby.
   - [x] Release 1 (6 December): overall board (this week from Monday India time, this month, all time; ties to whoever
     got there first; tasks, streak, labs), first-try accuracy board, course boards (most XP this month, fastest to
     finish), opt-in names, `/leaderboard` (public), the course page's section. Card removed from the coming-soon list.
-  - [ ] Release 2: weekly leagues (Hello World, Script, Compiler, Kernel, Cluster, Mainframe), rivals, live ticker.
+  - [x] Release 2 (6 December): weekly leagues (Hello World, Script, Compiler, Kernel, Cluster, Mainframe; groups of up
+    to 30 in the order people start the week; top 7 up, bottom 5 down in groups of 15 or more, top 3 up in groups under
+    10; a week off keeps the league; results written by the worker after Monday 00:00 India time, or caught up on the
+    next look), rivals (the group member nearest in all-time XP, fixed for the week), the dashboard's league card and
+    activity ticker (opt-in names only).
   - [ ] Release 3: teams by invite code and the tracks board, seasons every three months with a badge.
 - **Hidden for now (owner, 30 November):** `SHOW_UPCOMING = false` hides all of it; set it to true to show it again.
 

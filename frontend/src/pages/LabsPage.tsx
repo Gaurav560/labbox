@@ -9,6 +9,7 @@ import { useAuth } from "../auth";
 import DrillCard from "../components/DrillCard";
 import LabCover from "../components/LabCover";
 import ProfileMenu from "../components/ProfileMenu";
+import { LeagueCard, Ticker } from "../components/LeagueCard";
 import Logo from "../components/Logo";
 import { useToast } from "../components/Toasts";
 import ThemeButton from "../components/ThemeButton";
@@ -88,6 +89,8 @@ export default function LabsPage() {
       )}
       <main className="labs-main">
         {/* Level, streak and today's XP live in the profile panel (top right); the drill has the full width. */}
+        <LeagueCard />
+        <Ticker />
         <DrillCard />
         <h2>Your labs</h2>
         {labs && slots?.limit != null && <SlotStrip slots={slots} labs={labs} />}

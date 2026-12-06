@@ -7,6 +7,7 @@ arq runs each scheduled job once. Schedule (UTC):
 - images:   at start and every day at 03:00
 - networks: at start and every hour at :15
 - backup:   every day at BACKUP_HOUR_UTC (21:00, which is 02:30 in India)
+- leagues:  every Sunday at 18:35 (Monday 00:05 in India: the league week has just ended), and at start
 """
 import asyncio
 import logging
@@ -44,7 +45,7 @@ def _job(name: str):
     return run
 
 
-job_images, job_networks, job_backup = _job("images"), _job("networks"), _job("backup")
+job_images, job_networks, job_backup, job_leagues = _job("images"), _job("networks"), _job("backup"), _job("leagues")
 
 
 def _redis() -> RedisSettings:
@@ -62,6 +63,7 @@ class WorkerSettings:
         cron(job_images, hour={3}, minute={0}, run_at_startup=True, timeout=3600),
         cron(job_networks, minute={15}, run_at_startup=True, timeout=600),
         cron(job_backup, hour={get_settings().BACKUP_HOUR_UTC}, minute={0}, timeout=3600),
+        cron(job_leagues, weekday={6}, hour={18}, minute={35}, run_at_startup=True, timeout=600),
     ]
     # The schedule above is in UTC (arq would otherwise use the machine's own zone: on this laptop India
     # time, which put the "02:30" backup at 21:00 local).

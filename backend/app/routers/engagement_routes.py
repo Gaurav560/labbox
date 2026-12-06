@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
-from .. import activity, drills, engagement, leaderboard, slots
+from .. import activity, drills, engagement, leaderboard, leagues, slots
 from ..auth import get_current_user, optional_user
 from ..content import get_content
 from ..db import get_session
@@ -438,3 +438,18 @@ def set_my_leaderboard_choice(body: LeaderboardChoice, user: User = Depends(get_
     session.commit()
     leaderboard.clear_cache()
     return LeaderboardChoice(show_name=profile.leaderboard_name)
+
+
+# ---------- leagues, rivals and the activity feed (release 2; app/leagues.py) ----------
+
+
+@router.get("/league/me", response_model=leagues.MyLeague)
+def get_my_league(user: User = Depends(get_current_user), session: Session = Depends(get_session)) -> leagues.MyLeague:
+    assert user.id is not None
+    return leagues.my_league(session, user.id)
+
+
+@router.get("/activity/feed", response_model=list[leagues.FeedItem])
+def get_activity_feed(user: User = Depends(get_current_user), session: Session = Depends(get_session)) -> list[leagues.FeedItem]:
+    """The dashboard's ticker: recent milestones of learners who show their name (cached briefly)."""
+    return leaderboard._cached(("feed",), lambda: leagues.feed(session))

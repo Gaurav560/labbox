@@ -1,5 +1,25 @@
 # Changelog
 
+## 6 December, night: the leaderboard, release 2 (leagues, rivals, the ticker)
+
+- Owner: "yes" to the release 2 plan.
+- **Weekly leagues** (`app/leagues.py`): Hello World, Script, Compiler, Kernel, Cluster, Mainframe; everyone starts in
+  Hello World. Each week, learners with XP that week play in groups of up to 30 inside their league, filled in the order
+  they earned their first XP of the week (a group never changes once someone is in it). When the week ends (Monday
+  00:00 India time) the top 7 move up and the bottom 5 move down (only in groups of 15 or more; under 10, the top 3
+  move up and no one down); a week without XP keeps the league. Results are written once per week (`league_week`,
+  migration 0027) by a new worker job (Sunday 18:35 UTC, and at start); if it was missed, the league page catches up.
+- **Rivals:** on the first look at the league in a week, the group member nearest in all-time XP, kept for the week
+  (`league_rival`): "Your rival this week: Riya · you are 40 XP behind". Names only if they opted in.
+- **The page:** a "My league" tab on `/leaderboard` (the six leagues as a ladder, a countdown to the week's end, the
+  rival, the group with its move-up zone in green and move-down zone in amber; `?tab=league` opens it). The dashboard
+  gets a league card (league, place this week, the rival) above the daily drill.
+- **The activity ticker** on the dashboard: chapters and labs finished, incidents fixed in time, moves up a league,
+  7, 30 and 100 day streaks, of learners who show their name only; it moves slowly, pauses on hover, stands still for
+  reduced motion, and is hidden when there is nothing to show (`GET /api/activity/feed`).
+- Tests: 7 backend (group sizes and order, moving up and down, small groups, a week off, rivals, the feed's names, the
+  API), 2 browser tests; the migration test (head 0027, no drift).
+
 ## 6 December: the leaderboard, release 1
 
 - Owner (6 December): build the coming-soon features (leaderboard, challenges, quiz battles, API keys with Telusko's
