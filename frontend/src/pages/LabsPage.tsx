@@ -8,6 +8,7 @@ import { byCategory, Directory, TRACK_LABEL } from "../components/UkiyoDirectory
 import { useAuth } from "../auth";
 import DrillCard from "../components/DrillCard";
 import ProfileMenu from "../components/ProfileMenu";
+import { LeagueCard, Ticker } from "../components/LeagueCard";
 import Logo from "../components/Logo";
 import { useToast } from "../components/Toasts";
 import ThemeButton from "../components/ThemeButton";
@@ -69,6 +70,8 @@ export default function LabsPage() {
 
         {next && <Feature next={next} lab={nextLab} />}
 
+        <LeagueCard />
+        <Ticker />
         <DrillCard />
 
         <section className="u-section" aria-labelledby="your-labs">

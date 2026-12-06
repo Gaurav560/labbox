@@ -411,3 +411,34 @@ class LearnerActivity(SQLModel, table=True):
     day: date = Field(index=True)
     seconds: int = 0
     last_at: datetime = Field(default_factory=utcnow)  # the last counted signal (extra signals within a minute are ignored)
+
+
+class LeagueWeek(SQLModel, table=True):
+    """One learner's finished league week (owner, 6 December; app/leagues.py): their league, group and place, and the
+    league they play in next week. Written once, when the week ends (Monday 00:00 India time)."""
+    __tablename__ = "league_week"
+    __table_args__ = (UniqueConstraint("user_id", "week_start"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    week_start: date = Field(index=True)  # the Monday
+    tier: int  # 1 Hello World ... 6 Mainframe
+    group_no: int
+    rank: int
+    group_size: int
+    xp: int
+    outcome: str  # up | down | stay
+    next_tier: int
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class LeagueRival(SQLModel, table=True):
+    """The learner at the same level someone is paired with for a week (owner, 6 December)."""
+    __tablename__ = "league_rival"
+    __table_args__ = (UniqueConstraint("user_id", "week_start"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    week_start: date
+    rival_id: int = Field(foreign_key="user.id")
+    created_at: datetime = Field(default_factory=utcnow)

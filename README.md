@@ -293,6 +293,10 @@ while the task was the one being worked on; a minimum count per period). Course 
 the fastest to finish. Names are opt-in (`PUT /api/me/leaderboard`); admins, guests and browser-test accounts are left
 out. Rankings are cached 30 seconds per worker.
 
+Weekly leagues (`app/leagues.py`): six leagues, groups of up to 30, top 7 up and bottom 5 down when the week ends
+(Monday 00:00 India time). The worker's `leagues` job writes each week's results; the league page catches up if the job
+was missed. Rivals are fixed per week. The dashboard's ticker names only learners who show their name.
+
 ### Configuration (`backend/.env`)
 
 | Key | Meaning |

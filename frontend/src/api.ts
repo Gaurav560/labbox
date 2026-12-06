@@ -360,7 +360,15 @@ export interface BoardRow { rank: number; name: string; me: boolean; xp: number;
 export interface Board { kind: string; period: string; starts: string | null; rows: BoardRow[]; me: BoardRow | null; total: number; min_solved: number | null }
 export interface CourseBoards { lab_id: string; month: Board; fastest: Board }
 
+export interface LeagueRow { rank: number; name: string; me: boolean; xp: number; zone: "up" | "down" | "stay" }
+export interface MyLeague { tier: number; tier_name: string; tiers: string[]; week_start: string; ends_at: string; in_group: boolean;
+  rank: number | null; group: LeagueRow[]; up: number; down: number; rival: { name: string; xp: number; gap: number } | null;
+  last_week: "up" | "down" | "stay" | null; last_tier: number | null }
+export interface FeedItem { kind: "chapter" | "lab" | "incident" | "league" | "streak"; text: string; at: string }
+
 export const boards = {
+  myLeague: () => request<MyLeague>("GET", "/api/league/me"),
+  feed: () => request<FeedItem[]>("GET", "/api/activity/feed"),
   get: (kind: "overall" | "accuracy", period: BoardPeriod) => request<Board>("GET", `/api/leaderboard?kind=${kind}&period=${period}`),
   course: (labId: string) => request<CourseBoards>("GET", `/api/courses/${q(labId)}/leaderboard`),
   myChoice: () => request<{ show_name: boolean }>("GET", "/api/me/leaderboard"),
