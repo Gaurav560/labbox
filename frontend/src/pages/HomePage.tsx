@@ -53,8 +53,8 @@ export default function HomePage() {
           <a href="#hero">AI labs</a>{/* jumps to the hero's AI labs (owner, 1 December; was the AI section, 27 November) */}
           <Link to="/leaderboard">Leaderboard</Link>{/* public, like Premium Reads (owner, 8 December) */}
           <Link to="/library">Premium Reads</Link>
-          {user && <Link to="/challenges">Challenges</Link>}{/* after login (owner, 8 December) */}
-          {user && <Link to="/quiz">Quiz battles</Link>}
+          <Link to="/challenges">Challenges</Link>{/* open to look at; playing needs a login (owner, 8 December) */}
+          <Link to="/quiz">Quiz battles</Link>
           <Link to="/pricing">Pricing</Link>
           {SHOW_UPCOMING && <a href="#soon">Coming soon</a>}
           <a href="#faq">FAQs</a>

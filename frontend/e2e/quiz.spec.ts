@@ -40,3 +40,17 @@ test("quick match waits for a second player", async ({ page, request }) => {
   await expect(page).toHaveURL(/\/quiz\/[A-Z2-9]{6}$/);
   await expect(page.locator(".qz-wait")).toContainText(/Waiting for a second player|Starting in/);
 });
+
+test("a visitor sees the quiz lobby and the challenges, and logs in to play", async ({ page }) => {
+  await page.goto("/quiz");
+  await expect(page.getByRole("heading", { name: "Quiz battles" })).toBeVisible();
+  await expect(page.getByLabel("Topic").locator("option").first()).toBeAttached(); // the topics load without a login
+  await expect(page.getByRole("button", { name: "Quick match" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Log in to play" })).toHaveAttribute("href", "/login?next=%2Fquiz");
+  await page.goto("/quiz/ABC123"); // a room still needs a login, and the login comes back to it
+  await expect(page).toHaveURL(/\/login\?next=%2Fquiz%2FABC123$/);
+  await page.goto("/challenges");
+  await expect(page.getByRole("region", { name: "Today's challenge" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Today's challenge" }).getByRole("link", { name: "Start the challenge" }))
+    .toHaveAttribute("href", /^\/login\?next=/);
+});
