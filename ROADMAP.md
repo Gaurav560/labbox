@@ -506,6 +506,11 @@ room and with people talking nearby.
     a 6-character code; 10 questions from the labs' self-contained predict questions (about 1,450); 15 seconds each,
     500 to 1000 points for a right answer (faster scores more), a 5-second reveal with the explanation; XP 10 a day for
     playing with others and 10 for winning. Timing follows the room's start time (no websocket; browsers ask each second).
+  - [x] Challenges (7 December): `/challenges`, a hidden lab `challenges` (14 Python problems: 10 daily of about 10
+    minutes, 4 weekly of 30 to 45; one chapter and one task each, checked on a real machine, valid strict, test-lab
+    green); today's daily and this week's weekly turn from 7 December; each has a board of the fastest correct solves,
+    timed from the first opening on a running machine; every challenge stays in the archive. Generator:
+    `.authoring-scratch/challenges/` (data.py, gen.py). More challenges: add them to data.py and run gen.py.
 - **Hidden for now (owner, 30 November):** `SHOW_UPCOMING = false` hides all of it; set it to true to show it again.
 
 ### 2h. AWS trial server (owner, 29 November: "deploy first to aws ... on and off ... for a week")

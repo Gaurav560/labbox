@@ -1,5 +1,23 @@
 # Changelog
 
+## 7 December: challenges, daily and weekly
+
+- **`/challenges`** (public page; opening one needs a login; linked from the dashboard and the profile menu; both designs
+  share one file): today's daily challenge and this week's weekly challenge, each with its board of the fastest correct
+  solves, and every challenge in an archive with a tick on the solved ones.
+- **The problems** live in a new hidden lab, `challenges` (`listed: false`, `reveal: all`, Python, no open internet,
+  PyPI through the proxy): 10 daily problems of about 10 minutes (run-length encoding, balanced brackets, Roman
+  numerals, the runner-up score, rows of seats, the most used words, PIN codes, an on-call rota, booked hours, IPv4
+  addresses) and 4 weekly ones of 30 to 45 minutes (a spare parts store class, the next train with wrap-around, a
+  shared ledger that reports bad lines, an LRU cache). Each is one chapter: a short story, the idea, a "Guess first",
+  the task, a recap; three hints; hidden checks with kind messages. Valid strict, cover from the Python logo, test-lab
+  green (every starter fails, every solution passes), on the test-lab list. Written by a generator,
+  `.authoring-scratch/challenges/` (data.py holds the problems; gen.py writes the lab).
+- **Schedule:** a new daily challenge every midnight and a new weekly one every Monday (India time), turning from
+  7 December. **Boards:** the time from first opening the challenge on a running machine to its first pass (the lab
+  page now records that opening for challenge chapters too). Task XP counts on every leaderboard.
+- Tests: 4 backend (the lab, the schedule, the board, the API), 1 browser (open, solve on a real machine, solved).
+
 ## 7 December: live quiz battles
 
 - **`/quiz`** (signed in; linked from the dashboard and the profile menu; both designs share one file): pick a name

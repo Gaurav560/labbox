@@ -74,6 +74,7 @@ export default function LabsPage() {
         <Logo to="/" />
         <span className="spacer" />
         <ThemeButton />
+        <Link className="btn btn-small btn-ghost" to="/challenges">Challenges</Link>
         <Link className="btn btn-small btn-ghost" to="/quiz">Quiz battles</Link>
         <Link className="btn btn-small btn-ghost" to="/leaderboard">Leaderboard</Link>
         <Link className="btn btn-small btn-ghost" to="/library">Premium Reads</Link>

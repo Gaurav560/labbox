@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
-from .. import activity, drills, engagement, leaderboard, leagues, slots, teams
+from .. import activity, challenges, drills, engagement, leaderboard, leagues, slots, teams
 from ..auth import get_current_user, optional_user
 from ..content import get_content
 from ..db import get_session
@@ -497,3 +497,12 @@ def get_teams_board(period: Literal["week", "month", "all"] = "week", viewer: Us
 @router.get("/leaderboard/tracks", response_model=list[teams.GroupRow])
 def get_tracks_board(session: Session = Depends(get_session)) -> list[teams.GroupRow]:
     return teams.tracks_board(session)
+
+
+# ---------- challenges (owner, 6 December; app/challenges.py) ----------
+
+
+@router.get("/challenges", response_model=challenges.Today)
+def get_challenges(viewer: User | None = Depends(optional_user), session: Session = Depends(get_session)) -> challenges.Today:
+    """Today's daily challenge, this week's weekly one (each with its board of fastest solves) and the archive."""
+    return challenges.today(session, viewer.id if viewer else None)

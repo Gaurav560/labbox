@@ -380,6 +380,12 @@ export const teams = {
   tracks: () => request<GroupRow[]>("GET", "/api/leaderboard/tracks"),
 };
 
+export interface ChallengeSolve { rank: number; name: string; me: boolean; seconds: number }
+export interface ChallengeInfo { chapter_id: string; title: string; kind: "daily" | "weekly"; minutes: number | null; xp: number;
+  solved: boolean; board: ChallengeSolve[]; my_solve: ChallengeSolve | null; solvers: number }
+export interface ChallengesToday { daily: ChallengeInfo; weekly: ChallengeInfo; day: string; archive: ChallengeInfo[] }
+export const challengesApi = { today: () => request<ChallengesToday>("GET", "/api/challenges") };
+
 export interface QuizTopic { id: string; title: string; kind: "mixed" | "track" | "lab"; questions: number }
 export interface QuizState { code: string; topic: string; public: boolean; host: boolean; phase: "waiting" | "question" | "reveal" | "done";
   starts_in: number | null; index: number; total: number; seconds_left: number; question: { text: string; options: string[]; course: string } | null;
