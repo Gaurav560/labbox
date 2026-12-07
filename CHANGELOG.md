@@ -1,5 +1,15 @@
 # Changelog
 
+## 7 December: a picture for link previews
+
+- Owner (a WhatsApp preview with no picture): "why isnt there an image ... add one". `frontend/public/og-image.jpg`
+  (1200 by 630, 135 KB, both designs): Hiroshige's plum garden (public domain, as on the Ukiyo login page), the LabBox
+  logo, "Learn AI by building it, not watching." (emphasis in the print's green: red stays for the main button), one
+  line on the machine in the browser, six course tags and the address. Drawn as HTML and screenshotted, no paid images.
+- `index.html` (both designs): `og:image` with its type, size and alt text, `og:url`, `og:site_name`, and
+  `twitter:card summary_large_image`. Messaging apps cache previews: a link already shared keeps its old preview for a
+  while; new shares show the picture.
+
 ## 7 December: everyone Pro while testing internally
 
 - Owner: "make everyone pro. whoever makes account for now. will revert once internally tested." Then "deploy".

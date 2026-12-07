@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 7 Dec: LINK PREVIEW PICTURE: og-image.jpg (1200x630, Hiroshige plum garden, logo, tagline) and og/twitter tags, both designs.
 - 7 Dec, 11:27: LIVE 51ac0c17 (release 3, quiz battles, challenges, everyone Pro; new-pro on). Copied labbox/python:v1 and labbox/challenges:v1 to the server first.
 - 7 Dec: EVERYONE PRO for internal testing (owner): new accounts start Pro while `new_accounts_pro` is on (scripts/labbox plans). REVERT later: plans new-pro off, plans all free.
 - 7 Dec: LIVE SETTING (owner: "open Jarvis limit for 1hr for each user for internal testing"): jarvis_daily_voice_minutes 20 -> 60 on labs.telusko.com (admins already 60). Unchanged: Pro-only talking, $1.50 a day and $40 a month site caps. Set back to 20 after testing (Admin, Jarvis).
