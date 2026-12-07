@@ -201,3 +201,22 @@ def test_link_email_and_invite_open_the_right_account(api, keys, monkeypatch):
     fake(monkeypatch, oauth.Identity("github", uid(), guest, "Guest", "guesthub"))
     got = sign_in(api, "github")
     assert got["new"] is False and got["user"]["username"].startswith("guest")
+
+
+def test_new_accounts_start_pro_while_the_switch_is_on():
+    """Owner, 7 December: everyone Pro during internal testing, revertible with one switch."""
+    import random
+
+    from sqlmodel import Session
+
+    from app import auth, plans
+    from app.db import engine, init_db
+
+    init_db()
+    with Session(engine) as s:
+        plans.set_new_accounts_pro(s, True)
+        try:
+            assert auth.create_user(s, f"pro{random.randint(0, 10**9)}x", "secret123").plan == "pro"
+        finally:
+            plans.set_new_accounts_pro(s, False)
+        assert auth.create_user(s, f"free{random.randint(0, 10**9)}x", "secret123").plan == "free"

@@ -1,5 +1,14 @@
 # Changelog
 
+## 7 December: everyone Pro while testing internally
+
+- Owner: "make everyone pro. whoever makes account for now. will revert once internally tested."
+- A site setting, `new_accounts_pro`, makes every new account (Google and GitHub sign-in, invites, password sign-up)
+  start Pro (`app/plans.py`). `scripts/labbox plans` shows it; `plans new-pro on|off` switches it; `plans all pro|free`
+  sets every existing account (Jarvis's guest visitors are left alone). To revert after testing:
+  `deploy/laptop/prod labbox plans new-pro off` and `... plans all free` on the server.
+- Also on the live site (owner, same day): Jarvis's voice limit is 60 minutes a day for everyone (was 20 for learners).
+
 ## 7 December: challenges, daily and weekly
 
 - **`/challenges`** (public page; opening one needs a login; linked from the dashboard and the profile menu; both designs

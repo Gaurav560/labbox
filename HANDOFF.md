@@ -7,6 +7,9 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **Everyone Pro for internal testing (owner, 7 December):** on the live site every account is Pro and new accounts
+  start Pro (`scripts/labbox plans`). Revert when testing ends: `deploy/laptop/prod labbox plans new-pro off`, then
+  `plans all free`.
 - **Live Jarvis limit raised for internal testing (owner, 7 December):** every account 60 minutes of voice a day (was 20
   for learners). Put it back to 20 after testing (Admin, Jarvis, or `jarvis.set_settings`). Release 3, quiz battles and
   challenges are pushed but not deployed (the owner's "do the first thing" was not taken as a deploy).

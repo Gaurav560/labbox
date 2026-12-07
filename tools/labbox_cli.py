@@ -1129,7 +1129,10 @@ def cmd_invite(args: argparse.Namespace) -> int:
             print(f"✓ {email} is already invited (account {found.username!r})")
             return 0
         name = oauth._free_username(s, args.username or email.split("@")[0])
-        s.add(User(username=name, password_hash=hash_password(secrets.token_urlsafe(32)), email=email))
+        from app.plans import new_account_plan
+
+        s.add(User(username=name, password_hash=hash_password(secrets.token_urlsafe(32)), email=email,
+                   plan=new_account_plan(s)))
         s.commit()
         print(f"✓ Invited {email} (account {name!r}): they sign in with Google or GitHub using that email")
     return 0
@@ -1156,6 +1159,39 @@ def cmd_lab_limit(args: argparse.Namespace) -> int:
         print(limit or "off")
     else:
         print("✓ Every lab is open (no limit)" if limit is None else f"✓ Each learner may have {limit} labs unlocked at a time")
+    return 0
+
+
+def cmd_plans(args: argparse.Namespace) -> int:
+    """Pro for everyone during internal testing (owner, 7 December): show the plans; new-pro on|off makes every new
+    account start Pro (or free again); all pro|free sets every existing account (not Jarvis's guest visitors)."""
+    from sqlmodel import Session, select
+
+    from app import plans
+    from app.db import engine, init_db
+    from app.models import User
+
+    init_db()
+    with Session(engine) as s:
+        if args.what == "new-pro":
+            if args.value not in ("on", "off"):
+                print("✗ new-pro on or off")
+                return 1
+            plans.set_new_accounts_pro(s, args.value == "on")
+        elif args.what == "all":
+            if args.value not in ("pro", "free"):
+                print("✗ all pro or free")
+                return 1
+            changed = 0
+            for u in s.exec(select(User)).all():
+                if not u.username.startswith("guest-") and u.plan != args.value:
+                    u.plan = args.value
+                    s.add(u)
+                    changed += 1
+            s.commit()
+            print(f"✓ {changed} account(s) set to {args.value}")
+        users = [u for u in s.exec(select(User)).all() if not u.username.startswith("guest-")]
+        print(f"✓ new accounts start {plans.new_account_plan(s)}; {sum(u.plan == 'pro' for u in users)} of {len(users)} accounts are pro")
     return 0
 
 
@@ -1264,6 +1300,11 @@ def main(argv: list[str] | None = None) -> int:
     ll.add_argument("value", nargs="?", help="a number from 1 to 100, or off (every lab open)")
     ll.add_argument("--plain", action="store_true", help="print only the value (a number or off)")
     ll.set_defaults(fn=cmd_lab_limit)
+
+    pl = sub.add_parser("plans", help="Pro for everyone while testing: show, new-pro on|off, all pro|free")
+    pl.add_argument("what", nargs="?", choices=["new-pro", "all"])
+    pl.add_argument("value", nargs="?")
+    pl.set_defaults(fn=cmd_plans)
 
     ta = sub.add_parser("test-accounts", help="browser-test accounts: max-id, or cleanup [--since-id N] [--dry-run]")
     ta.add_argument("action", choices=["max-id", "cleanup"])
