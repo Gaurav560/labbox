@@ -1,5 +1,23 @@
 # Changelog
 
+## 8 December, night: the leaderboard, challenges and quiz pages redesigned (not deployed yet)
+
+- The owner: "ui is pretty mid" for the three pages. They now share `components/Arena.tsx`: a strip linking Leaderboard,
+  Challenges and Quiz battles, and a header like the dashboard's (a small kicker, a big title, one line in colour, the
+  intro, live numbers such as "week ends in" and "new daily in", India time). On Ukiyo the header has a public domain
+  woodblock print: Hokusai's Fine Wind, Clear Morning (leaderboard), Hokusai's Great Wave (challenges), Hiroshige's A
+  Great Wave by the Coast (quiz), with credits on the print. The other design shows no picture.
+- Leaderboard: letter avatars coloured by name (a figure for hidden names), a numbered podium, a score bar under each
+  XP or accuracy, ruled rows and mono headings on Ukiyo.
+- Challenges: bigger cards with a "new in" countdown, chips for time, XP and solvers, the fastest-solves board under a
+  rule; every challenge in a numbered list grouped Daily and Weekly, like the dashboard's labs, solved ones struck
+  through on Ukiyo, today's and this week's tagged.
+- Quiz battles: a two-column lobby (how a battle works, and a play card), a room-code card with "Copy the invite link",
+  lettered answers, a seconds counter, a progress strip of the ten questions, avatars on the scores.
+- Same files on both designs; styles in `styles.css` (shared) and `ukiyo.css` (prints, paper, rules). Checked at 360 px
+  to 1440 px, light and dark, signed in and out; the leaderboard, leagues, teams, challenges, quiz and home browser
+  tests pass on both designs (16 and 18).
+
 ## 8 December: the GitHub Deploy button deploys to AWS
 
 - Item 4 of today's list. The Deploy workflow (Actions, Deploy, Run workflow) runs CI on the chosen commit, moves the

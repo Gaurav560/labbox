@@ -515,6 +515,10 @@ room and with people talking nearby.
     timed from the first opening on a running machine; every challenge stays in the archive. Generator:
     `.authoring-scratch/challenges/` (data.py, gen.py). More challenges: add them to data.py and run gen.py.
 - **Hidden for now (owner, 30 November):** `SHOW_UPCOMING = false` hides all of it; set it to true to show it again.
+  - [x] Redesign (8 December, owner: "ui is pretty mid"): the leaderboard, challenges and quiz pages share a header
+    (kicker, big title, a line in colour, live numbers; a woodblock print on Ukiyo), a strip linking the three, avatars,
+    score bars, a numbered podium, challenges grouped like the dashboard, a two-column quiz lobby, a room-code card.
+    Committed on both designs, NOT deployed yet: waiting for the owner's look and "deploy".
 
 ### 2h. AWS trial server (owner, 29 November: "deploy first to aws ... on and off ... for a week")
 

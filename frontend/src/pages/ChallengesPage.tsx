@@ -1,14 +1,17 @@
 /* Challenges (owner, 6 December; backend/app/challenges.py): today's daily challenge and this week's weekly one, each
-   with its board of the fastest correct solves, and every past challenge in the archive. A challenge opens in the lab
-   page (the hidden lab "challenges"), checked on a real machine like any task. Same file on both designs. */
+   with its board of the fastest correct solves, and every challenge in a list grouped like the dashboard's labs. A
+   challenge opens in the lab page (the hidden lab "challenges"), checked on a real machine like any task. Open to look
+   at; starting one needs a login (owner, 8 December). Same file on both designs. */
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { challengesApi, type ChallengeInfo, type ChallengesToday } from "../api";
 import { useAuth } from "../auth";
+import { ArenaHero, ArenaNav, Avatar, nextMidnightIST, nextMondayIST } from "../components/Arena";
 import Logo from "../components/Logo";
 import ProfileMenu from "../components/ProfileMenu";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
 import ThemeButton from "../components/ThemeButton";
+import { timeLeft } from "./LeaderboardPage";
 
 function clock(seconds: number): string {
   const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
@@ -19,27 +22,70 @@ function open(c: ChallengeInfo): string {
   return `/labs/challenges?chapter=${encodeURIComponent(c.chapter_id)}`;
 }
 
-function Card({ c, label }: { c: ChallengeInfo; label: string }) {
+function Card({ c, label, renews }: { c: ChallengeInfo; label: string; renews: string }) {
   const { user } = useAuth();
   const rows = c.my_solve && !c.board.some((r) => r.me) ? [...c.board, c.my_solve] : c.board;
   return (
-    <section className={`ch-card ch-${c.kind}`} aria-label={label}>
-      <p className="ch-kind">{label}</p>
+    <section className={`ch-card ch-${c.kind} ${c.solved ? "is-solved" : ""}`} aria-label={label}>
+      <div className="ch-card-top">
+        <p className="ch-kind">{label}</p>
+        <span className="ch-renew">new in {renews}</span>
+      </div>
       <h2 className="ch-title">{c.title}</h2>
-      <p className="muted small-text">About {c.minutes} minutes · ⭐ {c.xp} XP · {c.solvers} solved{c.solved ? " · you solved it ✓" : ""}</p>
-      <Link className="btn btn-primary" to={user ? open(c) : `/login?next=${encodeURIComponent(open(c))}`}>{c.solved ? "Open it again" : "Start the challenge"}</Link>
-      {rows.length > 0 && (
-        <ol className="lb-mini ch-board" aria-label="Fastest solves">
-          {rows.map((r) => (
-            <li key={`${r.rank}-${r.name}`} className={r.me ? "lb-me" : ""}>
-              <span className="lb-rank">{r.rank}</span>
-              <span className="lb-name">{r.me ? (r.name === "A learner" ? "You (name hidden)" : `${r.name} (you)`) : r.name}</span>
-              <span>{clock(r.seconds)}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-      {rows.length === 0 && <p className="muted small-text">No one has solved it yet. The clock starts when you open it.</p>}
+      <ul className="ch-meta" aria-label="About this challenge">
+        <li>About {c.minutes} min</li>
+        <li>{c.xp} XP</li>
+        <li>{c.solvers} solved</li>
+        {c.solved && <li className="ch-meta-done">You solved it ✓</li>}
+      </ul>
+      <Link className="btn btn-primary ch-go" to={user ? open(c) : `/login?next=${encodeURIComponent(open(c))}`}>
+        {c.solved ? "Open it again" : "Start the challenge"}
+      </Link>
+      <div className="ch-board-wrap">
+        <p className="ch-board-title">Fastest correct solves</p>
+        {rows.length > 0 ? (
+          <ol className="lb-mini ch-board" aria-label="Fastest solves">
+            {rows.map((r) => (
+              <li key={`${r.rank}-${r.name}`} className={r.me ? "lb-me" : ""}>
+                <span className="lb-rank">{r.rank}</span>
+                <span className="lb-name"><Avatar name={r.name} /> {r.me ? (r.name === "A learner" ? "You (name hidden)" : `${r.name} (you)`) : r.name}</span>
+                <span className="ch-time">{clock(r.seconds)}</span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="ch-board-empty">No one has solved it yet. The clock starts when you open it: be the first name here.</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Group({ title, items, now }: { title: string; items: ChallengeInfo[]; now: Set<string> }) {
+  const { user } = useAuth();
+  if (items.length === 0) return null;
+  const mins = items.map((c) => c.minutes ?? 0).filter(Boolean);
+  const lo = Math.min(...mins), hi = Math.max(...mins);
+  const note = mins.length === 0 ? "" : lo === hi ? ` · ${lo} min each` : ` · ${lo} to ${hi} min each`;
+  return (
+    <section className="ch-group" aria-label={title}>
+      <h2 className="ch-group-title"><span>{title}</span><span className="ch-group-count">{items.length}{note}</span></h2>
+      <ol className="ch-archive">
+        {items.map((c, i) => (
+          <li key={c.chapter_id} className={c.solved ? "is-solved" : ""}>
+            <Link className="ch-row" to={user ? open(c) : `/login?next=${encodeURIComponent(open(c))}`}>
+              <span className="ch-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+              <span className="ch-row-title">
+                {c.title}
+                {now.has(c.chapter_id) && <span className="ch-now">{c.kind === "daily" ? "Today" : "This week"}</span>}
+              </span>
+              <span className="ch-row-meta">{c.minutes} min · {c.xp} XP</span>
+              <span className="ch-row-state">{c.solved ? <span className="ch-done" aria-label="solved">✓ Solved</span> : null}</span>
+              <span className="ch-row-go" aria-hidden="true">→</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
@@ -52,6 +98,8 @@ export default function ChallengesPage() {
     document.title = "Challenges | LabBox by Telusko";
     challengesApi.today().then(setData).catch(() => setError("The challenges could not load."));
   }, []);
+  const solved = data ? data.archive.filter((c) => c.solved).length : 0;
+  const now = new Set(data ? [data.daily.chapter_id, data.weekly.chapter_id] : []);
   return (
     <div className="lb-page">
       <header className="topbar">
@@ -61,31 +109,29 @@ export default function ChallengesPage() {
         {user ? (<><Link className="btn btn-small btn-ghost" to="/labs">Labs</Link><ProfileMenu username={user.username} /></>)
           : <Link className="btn btn-small" to="/login">Log in</Link>}
       </header>
-      <main className="lb-main">
-        <h1 className="lb-title">Challenges</h1>
-        <p className="muted lb-intro">A short coding problem every day and a bigger one every week, in Python, checked on a real
-          machine like every LabBox task. The clock starts when you open a challenge; the fastest correct solves are on its board.
-          New daily challenge at midnight, new weekly one on Monday (India time).</p>
+      <main className="lb-main ar-main">
+        <ArenaNav page="challenges" />
+        <ArenaHero page="challenges" kicker="Daily · weekly · timed" title="Challenges"
+          tagline="One small problem a day, a bigger one every week."
+          intro={<>Real Python problems, checked on a real machine like every LabBox task. The clock starts when you open a
+            challenge; the fastest correct solves go on its board. New daily challenge at midnight, new weekly one on Monday
+            (India time).</>}
+          stats={[
+            { label: "Challenges", value: data ? data.archive.length : "..." },
+            { label: "New daily in", value: timeLeft(nextMidnightIST()) },
+            user
+              ? { label: "You solved", value: `${solved} of ${data?.archive.length ?? "..."}` }
+              : { label: "New weekly in", value: timeLeft(nextMondayIST()) },
+          ]} />
         {error && <p className="error">{error}</p>}
         {data && (
           <>
             <div className="ch-grid">
-              <Card c={data.daily} label="Today's challenge" />
-              <Card c={data.weekly} label="This week's challenge" />
+              <Card c={data.daily} label="Today's challenge" renews={timeLeft(nextMidnightIST())} />
+              <Card c={data.weekly} label="This week's challenge" renews={timeLeft(nextMondayIST())} />
             </div>
-            <h2 className="ch-sub">Every challenge</h2>
-            <ul className="ch-archive">
-              {data.archive.map((c) => (
-                <li key={c.chapter_id}>
-                  <Link to={user ? open(c) : `/login?next=${encodeURIComponent(open(c))}`}>
-                    <span className={`ch-dot ch-${c.kind}`} aria-hidden="true" />
-                    {c.title}
-                    <small className="muted"> · {c.kind} · {c.minutes} min</small>
-                    {c.solved && <span className="ch-done" aria-label="solved"> ✓</span>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <Group title="Daily challenges" items={data.archive.filter((c) => c.kind === "daily")} now={now} />
+            <Group title="Weekly challenges" items={data.archive.filter((c) => c.kind === "weekly")} now={now} />
           </>
         )}
       </main>

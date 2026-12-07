@@ -7,6 +7,10 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **8 December, night: the leaderboard, challenges and quiz pages redesigned** (owner: "ui is pretty mid", then went
+  to sleep). Committed and pushed on master and `design/ukiyo`, NOT deployed: the owner looks first, then says
+  "deploy" (Actions, Deploy, or `gh workflow run deploy --ref master -f ref=design/ukiyo`). Shared header:
+  `components/Arena.tsx`.
 - **8 December, LIVE a09c92e9 (deployed with the GitHub Deploy button; deploys no longer need SSH):** items 1 (security checklist) and 2 (VS Code files, Privacy policy) of the owner's
   no-credits list, and the home menu change (Leaderboard, Premium Reads, Challenges and Quiz battles open to look at,
   playing after login; greeting by the Google name). Left on that

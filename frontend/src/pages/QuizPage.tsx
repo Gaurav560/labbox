@@ -8,11 +8,13 @@ import { useAuth } from "../auth";
 import Logo from "../components/Logo";
 import ProfileMenu from "../components/ProfileMenu";
 import ThemeButton from "../components/ThemeButton";
+import { ArenaHero, ArenaNav, Avatar } from "../components/Arena";
+import { Copyright, SiteLinks } from "../components/SiteFooter";
 import LessonMarkdown from "../lesson/LessonMarkdown";
 
 const QUESTION_SECONDS = 15;
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, lobby }: { children: React.ReactNode; lobby?: boolean }) {
   const { user } = useAuth();
   return (
     <div className="lb-page">
@@ -20,11 +22,14 @@ function Shell({ children }: { children: React.ReactNode }) {
         <Logo to="/" />
         <span className="spacer" />
         <ThemeButton />
-        <Link className="btn btn-small btn-ghost" to="/leaderboard">Leaderboard</Link>
         {user ? (<><Link className="btn btn-small btn-ghost" to="/labs">Labs</Link><ProfileMenu username={user.username} /></>)
           : <Link className="btn btn-small" to="/login?next=%2Fquiz">Log in</Link>}
       </header>
-      <main className="lb-main qz-main">{children}</main>
+      <main className={`lb-main ar-main qz-main ${lobby ? "" : "qz-room-main"}`}>
+        <ArenaNav page="quiz" />
+        {children}
+      </main>
+      {lobby && <footer className="lib-footer"><SiteLinks /><Copyright /></footer>}
     </div>
   );
 }
@@ -50,11 +55,24 @@ function Lobby() {
   };
   const nick = nickname.trim() || undefined;
   return (
-    <Shell>
-      <h1 className="lb-title">Quiz battles</h1>
-      <p className="muted lb-intro">Ten questions from LabBox's courses, the same one for everyone at the same moment. 15 seconds each:
-        a right answer scores 500 to 1000 points, more the faster you are. Playing earns 10 XP a day, winning 10 more.</p>
-      <div className="qz-lobby">
+    <Shell lobby>
+      <ArenaHero page="quiz" live kicker="Live · real time · up to 20 players" title="Quiz battles"
+        tagline="Ten questions. Fifteen seconds each."
+        intro="Questions from LabBox's own courses, the same one for every player at the same moment. Play a stranger in a quick match, or make a room and send the code to friends."
+        stats={[
+          { label: "Questions", value: topics.length ? (topics.find((t) => t.id === "mixed")?.questions ?? "...") : "..." },
+          { label: "Topics", value: topics.length || "..." },
+          { label: "XP a day", value: "Up to 20" },
+        ]} />
+      <div className="qz-layout">
+      <ol className="qz-how" aria-label="How a battle works">
+        <li><strong>Pick a topic.</strong> Every course mixed, one track, or a single course you are taking.</li>
+        <li><strong>Same question, same moment.</strong> 15 seconds each. A right answer scores 500 to 1000 points: the faster, the more.</li>
+        <li><strong>Learn from every answer.</strong> After each question you see the right one, why, and how many got it.</li>
+        <li><strong>Earn XP.</strong> 10 XP a day for playing, 10 more for winning. It counts on the leaderboard.</li>
+      </ol>
+      <div className="qz-lobby qz-card">
+        <p className="ar-kicker">{user ? "Play now" : "Have a look, then play"}</p>
         {user && (
           <label className="qz-field">Your name in the battle
             <input value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={20} placeholder="Your display name" />
@@ -86,7 +104,17 @@ function Lobby() {
         </>)}
         {error && <p className="error">{error}</p>}
       </div>
+      </div>
     </Shell>
+  );
+}
+
+function CopyLink({ code }: { code: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button className="btn btn-small" onClick={() => {
+      void navigator.clipboard?.writeText(`${window.location.origin}/quiz/${code}`).then(() => { setDone(true); window.setTimeout(() => setDone(false), 2000); });
+    }}>{done ? "Copied ✓" : "Copy the invite link"}</button>
   );
 }
 
@@ -117,21 +145,33 @@ function Room({ code }: { code: string }) {
   };
   const board = (
     <ol className="qz-scores" aria-label="Scores">
-      {st.players.map((p, i) => <li key={i} className={p.me ? "lb-me" : ""}><span>{i + 1}. {p.nickname}{p.me ? " (you)" : ""}</span><strong>{p.score}</strong></li>)}
+      {st.players.map((p, i) => (
+        <li key={i} className={p.me ? "lb-me" : ""}>
+          <span className="qz-who"><span className="lb-rank">{i + 1}</span><Avatar name={p.nickname} />{p.nickname}{p.me ? " (you)" : ""}</span>
+          <strong>{p.score}</strong>
+        </li>
+      ))}
     </ol>
   );
   return (
     <Shell>
-      <h1 className="lb-title">Quiz battle <code className="tm-code">{st.code}</code></h1>
+      <h1 className="lb-title qz-room-title">Quiz battle{st.phase !== "waiting" && <> <code className="tm-code">{st.code}</code></>}</h1>
       {st.phase === "waiting" && (
         <section className="qz-wait">
+          <div className="qz-code-card">
+            <div>
+              <p className="ar-kicker">{st.public ? "Quick match" : "Room code"}</p>
+              <p className="qz-code">{st.code}</p>
+            </div>
+            {!st.public && <CopyLink code={st.code} />}
+          </div>
           {st.starts_in !== null && st.starts_in !== undefined
             ? <p className="qz-big">Starting in {Math.max(0, Math.ceil(st.starts_in))} s</p>
             : st.public
-              ? <p>Waiting for a second player. The battle starts 15 seconds after someone joins.</p>
-              : <p>Share the code <code className="tm-code">{st.code}</code> with your friends. {st.host ? "Start when everyone is in." : "The host starts the battle."}</p>}
+              ? <p className="qz-wait-line"><span className="ar-live" aria-hidden="true" /> Waiting for a second player. The battle starts 15 seconds after someone joins.</p>
+              : <p className="qz-wait-line">Share the code with your friends: they type it in Quiz battles, or open the invite link. {st.host ? "Start when everyone is in." : "The host starts the battle."}</p>}
           {st.host && !st.public && st.starts_in == null && (
-            <button className="btn btn-primary" onClick={() => quizApi.start(code).catch(() => {})}>Start the battle</button>
+            <button className="btn btn-primary qz-start" onClick={() => quizApi.start(code).catch(() => {})}>Start the battle</button>
           )}
           <h2 className="qz-sub">Players ({st.players.length})</h2>
           {board}
@@ -139,9 +179,15 @@ function Room({ code }: { code: string }) {
       )}
       {(st.phase === "question" || st.phase === "reveal") && st.question && (
         <section className="qz-play" aria-live="polite">
-          <p className="muted small-text">Question {st.index + 1} of {st.total} · {st.question.course}</p>
+          <div className="qz-head">
+            <p className="ar-kicker">Question {st.index + 1} of {st.total} · {st.question.course}</p>
+            {st.phase === "question" && <span className="qz-secs" aria-hidden="true">{Math.max(0, Math.ceil(st.seconds_left))}</span>}
+          </div>
+          <ol className="qz-dots" aria-hidden="true">
+            {Array.from({ length: st.total }, (_, i) => <li key={i} className={i < st.index ? "done" : i === st.index ? "now" : ""} />)}
+          </ol>
           {st.phase === "question" && (
-            <div className="qz-timer" aria-label={`${Math.ceil(st.seconds_left)} seconds left`}>
+            <div className={`qz-timer ${st.seconds_left <= 5 ? "is-low" : ""}`} aria-label={`${Math.ceil(st.seconds_left)} seconds left`}>
               <span style={{ width: `${Math.max(0, Math.min(100, (st.seconds_left / QUESTION_SECONDS) * 100))}%` }} />
             </div>
           )}
@@ -153,7 +199,8 @@ function Room({ code }: { code: string }) {
               return (
                 <button key={i} className={`predict-option ${right ? "is-right" : ""} ${wrong ? "is-wrong" : ""} ${picked === i ? "qz-picked" : ""}`}
                   disabled={st.phase !== "question" || picked !== null} onClick={() => choose(i)}>
-                  <LessonMarkdown markdown={o} />
+                  <span className="predict-mark" aria-hidden="true">{right ? "✓" : wrong ? "✗" : String.fromCharCode(65 + i)}</span>
+                  <LessonMarkdown markdown={o} inline />
                 </button>
               );
             })}
@@ -169,6 +216,7 @@ function Room({ code }: { code: string }) {
       )}
       {st.phase === "done" && (
         <section className="qz-done">
+          <p className="ar-kicker">The final scores</p>
           <p className="qz-big">{st.players[0]?.me && st.players.length > 1 ? "You won!" : "Battle over"}</p>
           {xp > 0 && <p className="lg-last">+{xp} XP</p>}
           {board}
