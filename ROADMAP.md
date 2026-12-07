@@ -228,8 +228,10 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
       5 December with every lab on the IDE address (a file opened in one lab stays there).
 - [x] Lab machines' internet (item 5, 5 December): every lab on its private network with no open internet; Python,
       JavaScript and Go labs reach only their package registry through a per-machine proxy (`workspace.packages`,
-      `images/egress`, plan in `specs/egress-allowlist.md`). Still to do from that item: walk the spec's security
-      checklist line by line.
+      `images/egress`, plan in `specs/egress-allowlist.md`). The spec's security checklist was walked line by line on
+      8 December (`specs/security-checklist.md`): 10 of 11 pass, with a Docker test that keeps them passing.
+- [ ] gVisor (`CONTAINER_RUNTIME=runsc`) on the server: the one checklist line not done. Plan first: install runsc,
+      test-lab every lab under it, measure the speed cost.
 - [ ] Put a real proxy (nginx or Traefik) in front of IDE and Preview websockets instead of the Python
       backend carrying every keystroke.
 - [ ] Before turning on Sentry (`SENTRY_DSN`): add it to the Privacy policy (a third party receives error

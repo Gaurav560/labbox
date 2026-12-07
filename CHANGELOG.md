@@ -1,5 +1,19 @@
 # Changelog
 
+## 8 December: the security checklist, line by line
+
+- Owner: "yes start" (the list of work that needs no OpenAI credits and nothing from him). Item 1 of 7.
+- The POC spec's 11-line security checklist checked on real containers, in the code and on the AWS server; written up
+  with its evidence in `specs/security-checklist.md`. **10 of 11 pass.** The one not done: gVisor on the server (the
+  server runs Docker's default runtime); it needs a plan and an OK (install `runsc`, test-lab every lab, measure).
+- A new Docker test, `tests/test_security_checklist_docker.py`, keeps them passing: it starts a learner's machines
+  (with a package proxy, a database and the AI relay) and checks every container Docker made (cap_drop ALL,
+  no-new-privileges, pids, memory and CPU limits, never privileged, no Docker socket, uid 1000), records a real Check's
+  container (no network, tests read-only), looks for hidden tests in the workspace, tries the cloud metadata address
+  from each machine, and opens every WebSocket without a login.
+- On the server (read only): the `DOCKER-USER` rule dropping 169.254.169.254 is there, and a container on Docker's
+  network cannot reach it.
+
 ## 7 December: a picture for link previews
 
 - Owner (a WhatsApp preview with no picture): "why isnt there an image ... add one". `frontend/public/og-image.jpg`
