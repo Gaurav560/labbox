@@ -2,7 +2,11 @@
 
 ## 7 December: everyone Pro while testing internally
 
-- Owner: "make everyone pro. whoever makes account for now. will revert once internally tested."
+- Owner: "make everyone pro. whoever makes account for now. will revert once internally tested." Then "deploy".
+- **Live 7 December, 11:27 IST** (release 51ac0c17, with leaderboard release 3, quiz battles and challenges): the 6
+  live accounts set to Pro, `plans new-pro on`; health green, /challenges, /quiz and the teams and tracks boards
+  answer. The first try stopped safely: the new challenges lab's image needs `labbox/python:v1` on the server, which
+  had only the lab images; both were copied from the laptop (`docker save | zstd | ssh ... docker load`, 12 seconds).
 - A site setting, `new_accounts_pro`, makes every new account (Google and GitHub sign-in, invites, password sign-up)
   start Pro (`app/plans.py`). `scripts/labbox plans` shows it; `plans new-pro on|off` switches it; `plans all pro|free`
   sets every existing account (Jarvis's guest visitors are left alone). To revert after testing:

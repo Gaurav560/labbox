@@ -12,7 +12,7 @@ update it at the end of every session. Earlier, longer versions of it are in git
   `plans all free`.
 - **Live Jarvis limit raised for internal testing (owner, 7 December):** every account 60 minutes of voice a day (was 20
   for learners). Put it back to 20 after testing (Admin, Jarvis, or `jarvis.set_settings`). Release 3, quiz battles and
-  challenges are pushed but not deployed (the owner's "do the first thing" was not taken as a deploy).
+  challenges are LIVE since 7 December 11:27 IST (release 51ac0c17).
 - **Coming-soon features, being built (owner, 6 December; ROADMAP 2g).** Leaderboard release 1 DONE (overall,
   accuracy, course boards; `app/leaderboard.py`, `pages/LeaderboardPage.tsx`), LIVE 0d25af6c; release 2 DONE
   (leagues, rivals, ticker; `app/leagues.py`, `components/LeagueCard.tsx`, worker job `leagues`), LIVE dc275242;

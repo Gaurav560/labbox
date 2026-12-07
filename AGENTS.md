@@ -187,6 +187,9 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   (blank lab page, no status label) come a little more often; rerun those singly as before.
 - Leaderboards leave out accounts named like browser-test accounts (letters then 6+ digits) unless they signed in with
   Google or GitHub; a browser test that must appear on a board uses a name like `lb_123` (and starts no machine).
+- A brand-new lab on the AWS server: release.sh builds its image, which needs the lab's base image (for example
+  `labbox/python:v1`); the server has only lab images, so copy the base once first:
+  `docker save labbox/python:v1 | zstd | deploy/aws/server ssh 'zstd -d | docker load'` (7 December, challenges).
 - Browser tests clean up after themselves (Playwright global teardown runs `scripts/labbox test-accounts cleanup
   --since-id N`); set `LABBOX_E2E_KEEP=1` to keep a run's machines when looking into a failure.
 - Lab limit (owner, 26 November): with a limit on, a fresh account's labs are locked (403 on lessons, machine,
