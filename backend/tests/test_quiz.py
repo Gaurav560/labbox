@@ -130,7 +130,8 @@ def test_the_api(client):
     r = client.post("/api/auth/signup", json={"username": f"qzapi{random.randint(0, 10**6)}x", "password": "secret123"})
     h = {"Authorization": f"Bearer {r.json()['token']}"}
     client.cookies.clear()
-    assert client.get("/api/quiz/topics").status_code == 401
+    assert client.get("/api/quiz/topics").status_code == 200  # visitors see the topics (owner, 8 December)
+    assert client.post("/api/quiz/rooms", json={"topic": "mixed"}).status_code == 401  # but cannot play
     assert any(t["id"] == "mixed" for t in client.get("/api/quiz/topics", headers=h).json())
     code = client.post("/api/quiz/rooms", headers=h, json={"topic": "mixed"}).json()["code"]
     st = client.get(f"/api/quiz/rooms/{code}", headers=h).json()

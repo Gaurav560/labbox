@@ -48,8 +48,10 @@ const AdminPage = lazyPage(() => import("./pages/AdminPage")); // only admins ev
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
+  const { pathname, search } = useLocation();
   if (loading) return <div className="center-screen">Loading...</div>;
-  if (!user) return <Navigate to="/login" replace />;
+  // Logged out: log in first, then come back here (as on Ukiyo; a shared quiz room link survives the login).
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}`} replace />;
   return <>{children}</>;
 }
 
@@ -98,8 +100,8 @@ export default function App() {
       <Route path="/labs" element={<RequireAuth><LabsPage /></RequireAuth>} />
       <Route path="/library" element={<LibraryPage />} />
       <Route path="/leaderboard" element={<LeaderboardPage />} />
-      <Route path="/challenges" element={<RequireAuth><ChallengesPage /></RequireAuth>} />
-      <Route path="/quiz" element={<RequireAuth><QuizPage /></RequireAuth>} />
+      <Route path="/challenges" element={<ChallengesPage />} />
+      <Route path="/quiz" element={<QuizPage />} />
       <Route path="/quiz/:code" element={<RequireAuth><QuizPage /></RequireAuth>} />
       {/* Certificates (owner, 27 November): a certificate's page is public; the address shared is /c/<id>. */}
       <Route path="/certificates" element={<RequireAuth><CertificatesPage /></RequireAuth>} />

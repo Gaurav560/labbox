@@ -21,8 +21,8 @@ function Shell({ children }: { children: React.ReactNode }) {
         <span className="spacer" />
         <ThemeButton />
         <Link className="btn btn-small btn-ghost" to="/leaderboard">Leaderboard</Link>
-        <Link className="btn btn-small btn-ghost" to="/labs">Labs</Link>
-        <ProfileMenu username={user?.username ?? ""} />
+        {user ? (<><Link className="btn btn-small btn-ghost" to="/labs">Labs</Link><ProfileMenu username={user.username} /></>)
+          : <Link className="btn btn-small" to="/login?next=%2Fquiz">Log in</Link>}
       </header>
       <main className="lb-main qz-main">{children}</main>
     </div>
@@ -30,6 +30,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 function Lobby() {
+  const { user } = useAuth(); // visitors see the lobby; playing needs a login (owner, 8 December)
   const nav = useNavigate();
   const [topics, setTopics] = useState<QuizTopic[]>([]);
   const [topic, setTopic] = useState("mixed");
@@ -54,9 +55,11 @@ function Lobby() {
       <p className="muted lb-intro">Ten questions from LabBox's courses, the same one for everyone at the same moment. 15 seconds each:
         a right answer scores 500 to 1000 points, more the faster you are. Playing earns 10 XP a day, winning 10 more.</p>
       <div className="qz-lobby">
-        <label className="qz-field">Your name in the battle
-          <input value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={20} placeholder="Your display name" />
-        </label>
+        {user && (
+          <label className="qz-field">Your name in the battle
+            <input value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={20} placeholder="Your display name" />
+          </label>
+        )}
         <label className="qz-field">Topic
           <select value={topic} onChange={(e) => setTopic(e.target.value)}>
             {topics.filter((t) => t.kind !== "lab").map((t) => <option key={t.id} value={t.id}>{t.title} ({t.questions} questions)</option>)}
@@ -65,6 +68,12 @@ function Lobby() {
             </optgroup>
           </select>
         </label>
+        {!user ? (
+          <div className="qz-actions">
+            <Link className="btn btn-primary" to="/login?next=%2Fquiz">Log in to play</Link>
+            <span className="muted small-text">Free with Google or GitHub. Then quick match, a room for friends, or a room code.</span>
+          </div>
+        ) : (<>
         <div className="qz-actions">
           <button className="btn btn-primary" disabled={busy} onClick={() => go(quizApi.quick(topic, nick))}>Quick match</button>
           <button className="btn" disabled={busy} onClick={() => go(quizApi.create(topic, nick))}>Make a room for friends</button>
@@ -74,6 +83,7 @@ function Lobby() {
           <input id="qz-code" placeholder="Have a room code? e.g. K7Q4M2" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} />
           <button className="btn btn-small" type="submit" disabled={busy || code.trim().length < 6}>Join</button>
         </form>
+        </>)}
         {error && <p className="error">{error}</p>}
       </div>
     </Shell>

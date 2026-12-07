@@ -8,8 +8,8 @@ update it at the end of every session. Earlier, longer versions of it are in git
 ## Resume here
 
 - **8 December, not yet deployed:** items 1 (security checklist) and 2 (VS Code files, Privacy policy) of the owner's
-  no-credits list, and the home menu change (Leaderboard and Premium Reads public, Challenges and Quiz battles after
-  login, greeting by the Google name). Pushed on master and `design/ukiyo`; deploy on the owner's "deploy". Left on that
+  no-credits list, and the home menu change (Leaderboard, Premium Reads, Challenges and Quiz battles open to look at,
+  playing after login; greeting by the Google name). Pushed on master and `design/ukiyo`; deploy on the owner's "deploy". Left on that
   list: 4 GitHub Deploy workflow to AWS, 5 Inspect AI out of the evals image, 6 phone lab theme switch, 7 VS Code
   upgrade routine, 3 more challenges.
 - **Everyone Pro for internal testing (owner, 7 December):** on the live site every account is Pro and new accounts
