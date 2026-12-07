@@ -1,5 +1,21 @@
 # Changelog
 
+## 7 December: live quiz battles
+
+- **`/quiz`** (signed in; linked from the dashboard and the profile menu; both designs share one file): pick a name
+  for the battle and a topic (Mixed, a track, or one course with at least 10 questions), then **Quick match** (joins a
+  public room that is filling up, which starts by itself 15 seconds after a second player joins) or **Make a room for
+  friends** (a 6-character code; the host starts it); or join with a code. Up to 20 players.
+- **Questions:** the labs' own "Quick check" and self-contained "Guess first" questions (1,456 usable, filtered so none
+  leans on the lesson around it), 10 a battle, chosen at random.
+- **The battle:** 15 seconds per question, then a 5-second reveal (the right answer, the explanation, how many got it).
+  A right answer scores 500 to 1000 points, more the faster. Scores move only at the reveal. At the end, the ranking;
+  10 XP for playing with others and 10 more for winning, each once a day (so battles cannot be farmed for XP).
+- **How it stays in step:** every question's window follows from the room's start time; each browser asks the server
+  once a second (`GET /api/quiz/rooms/<code>`), so all players see the same question at the same moment, whichever of
+  the backend's processes answers. Rooms, players and answers are in the database (migration 0029).
+- Tests: 5 backend (the pool, a full battle with scoring and XP, quick match, strangers and names, the API), 2 browser.
+
 ## 7 December: the leaderboard, release 3 (teams, tracks, seasons)
 
 - Owner: "finish this in which my need is not required for 4 to 5 hrs" (the features that need nothing from him:

@@ -35,12 +35,6 @@ export const UPCOMING: Upcoming[] = [
     icon: svg(<><path d="M8 3h8v5a4 4 0 0 1-8 0z" /><path d="M8 5H5a3 3 0 0 0 3 4M16 5h3a3 3 0 0 1-3 4" /><path d="M12 12v4M8.5 21h7M10 16h4l.5 5h-5z" /></>),
   },
   {
-    id: "quiz-battles", title: "Live quiz battles", ink: "#3fb950",
-    blurb: "Real-time quizzes against other learners: the same question at the same moment, points for right and fast.",
-    more: "Join a room, and everyone gets the same question at the same moment: SQL, Python, system design, AI. Right answers score, fast right answers score more, and the board updates after every question.",
-    icon: svg(<><circle cx="12" cy="13.5" r="7.5" /><path d="M12 9.5v4l2.5 2M10 2.5h4M12 2.5V6M18.5 6.5l1.5-1.5" /></>),
-  },
-  {
     id: "open-models", title: "Open models, your own API key", ink: "#39c5cf",
     blurb: "Open-source models running on LabBox's own servers, with an API key you can use in your own projects.",
     more: "Open-source models hosted on LabBox's own servers, reachable with your own API key: use them in your projects after a lab, for your side project or your portfolio, without signing up with a paid model provider.",

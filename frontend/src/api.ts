@@ -380,6 +380,22 @@ export const teams = {
   tracks: () => request<GroupRow[]>("GET", "/api/leaderboard/tracks"),
 };
 
+export interface QuizTopic { id: string; title: string; kind: "mixed" | "track" | "lab"; questions: number }
+export interface QuizState { code: string; topic: string; public: boolean; host: boolean; phase: "waiting" | "question" | "reveal" | "done";
+  starts_in: number | null; index: number; total: number; seconds_left: number; question: { text: string; options: string[]; course: string } | null;
+  my_choice: number | null; answer: number | null; explain: string; right_now: number;
+  players: { nickname: string; score: number; me: boolean; right: number }[]; xp: number }
+
+export const quizApi = {
+  topics: () => request<QuizTopic[]>("GET", "/api/quiz/topics"),
+  quick: (topic: string, nickname?: string) => request<{ code: string }>("POST", "/api/quiz/quick", { topic, nickname }),
+  create: (topic: string, nickname?: string) => request<{ code: string }>("POST", "/api/quiz/rooms", { topic, nickname }),
+  join: (code: string, nickname?: string) => request<{ code: string }>("POST", `/api/quiz/rooms/${q(code.trim())}/join`, { nickname }),
+  start: (code: string) => request<{ code: string }>("POST", `/api/quiz/rooms/${q(code)}/start`),
+  state: (code: string) => request<QuizState>("GET", `/api/quiz/rooms/${q(code)}`),
+  answer: (code: string, index: number, choice: number) => request<{ ok: boolean }>("POST", `/api/quiz/rooms/${q(code)}/answer`, { index, choice }),
+};
+
 export const boards = {
   myLeague: () => request<MyLeague>("GET", "/api/league/me"),
   feed: () => request<FeedItem[]>("GET", "/api/activity/feed"),

@@ -33,6 +33,7 @@ from .routers import (
     progress_routes,
     slot_routes,
     terminal_routes,
+    quiz_routes,
 )
 
 observability.setup_logging()  # LOG_FORMAT=json for one JSON object a line
@@ -68,6 +69,7 @@ app.add_middleware(
 app.add_middleware(ide_origin.HostSplit)  # VS Code and Preview on their own address, when IDE_ORIGIN is set
 app.add_middleware(observability.RequestMiddleware)  # request ids, metrics, slow and failed requests
 app.include_router(auth_routes.router)
+app.include_router(quiz_routes.router)
 app.include_router(lab_routes.router)
 app.include_router(lab_routes.public_router)
 app.include_router(file_routes.router)

@@ -12,8 +12,8 @@ from alembic import command
 
 from app.db import alembic_config, init_db
 
-NEW_TABLES = {"chapter_progress", "task_progress", "predict_answer", "user_profile", "xp_event", "drill_answer", "llm_request", "design_answer", "analytics_event", "library_item", "site_setting", "lab_slot", "certificate", "user_identity", "contact_message", "learner_activity", "league_week", "league_rival", "team", "team_member"}
-HEAD = "0028"
+NEW_TABLES = {"chapter_progress", "task_progress", "predict_answer", "user_profile", "xp_event", "drill_answer", "llm_request", "design_answer", "analytics_event", "library_item", "site_setting", "lab_slot", "certificate", "user_identity", "contact_message", "learner_activity", "league_week", "league_rival", "team", "team_member", "quiz_room", "quiz_player", "quiz_answer"}
+HEAD = "0029"
 
 # The schema exactly as the POC's SQLModel.metadata.create_all() made it.
 POC_SCHEMA = """

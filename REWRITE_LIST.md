@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 7 Dec: QUIZ BATTLES: /quiz, quick match or a room with a code, 10 questions from the labs (1,456), 15 s each, 500 to 1000 points, XP once a day (migration 0029).
 - 7 Dec: LEADERBOARD release 3: teams by code (one per learner, from 3 active members, top-5 average), tracks board, seasons (reset each three months, badges on the league tab and certificates); migration 0028. Owner: build what needs nothing from him for 4 to 5 hours.
 - 6 Dec, 23:53: LIVE dc275242 (leaderboard release 2); the worker's leagues job ran at start.
 - 6 Dec, night: LEADERBOARD release 2: weekly leagues (6, top 7 up, bottom 5 down), rivals, dashboard league card and activity ticker (migration 0027, worker job "leagues"). NOTED for the owner: the LangChain4j cover shows a parrot with a teacup (the no-drinks rule).
