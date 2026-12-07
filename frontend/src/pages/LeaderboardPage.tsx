@@ -9,6 +9,7 @@ import Logo from "../components/Logo";
 import ProfileMenu from "../components/ProfileMenu";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
 import ThemeButton from "../components/ThemeButton";
+import { ArenaHero, ArenaNav, Avatar, nextMondayIST, nextMonthIST } from "../components/Arena";
 
 type Kind = "overall" | "accuracy";
 type View = Kind | "league" | "teams" | "tracks";
@@ -94,6 +95,10 @@ function GroupsView({ which, period }: { which: "teams" | "tracks"; period: Boar
     </>
   );
 }
+const TAGLINES: Record<View, string> = {
+  overall: "Who is building the most.", accuracy: "Right the first time.", league: "Your group, this week.",
+  teams: "Your class, your office, your friends.", tracks: "Which track is busiest.",
+};
 const PERIODS: [BoardPeriod, string][] = [["week", "This week"], ["month", "This month"], ["all", "All time"]];
 const REFRESH_MS = 30_000;
 
@@ -113,18 +118,28 @@ function Podium({ rows, kind }: { rows: BoardRow[]; kind: Kind }) {
     <ol className="lb-podium" aria-label="Top three">
       {order.map((r) => (
         <li key={r.rank} className={`lb-step lb-step-${r.rank} ${r.me ? "lb-me" : ""}`}>
-          <Medal rank={r.rank} />
+          <span className="lb-step-who"><Avatar name={r.name} size="big" /><Medal rank={r.rank} /></span>
           <strong className="lb-step-name">{who(r)}</strong>
-          <span className="lb-step-score">{kind === "overall" ? `⭐ ${r.xp} XP` : `${r.accuracy}% first try`}</span>
-          <span className="lb-step-base" aria-hidden="true" />
+          <span className="lb-step-score">{kind === "overall" ? `${r.xp} XP` : `${r.accuracy}% first try`}</span>
+          <span className="lb-step-base" aria-hidden="true"><span className="lb-step-num">{r.rank}</span></span>
         </li>
       ))}
     </ol>
   );
 }
 
+function Score({ value, top, children }: { value: number; top: number; children: React.ReactNode }) {
+  return (
+    <span className="lb-score">
+      <span className="lb-score-num">{children}</span>
+      <span className="lb-bar" aria-hidden="true"><i style={{ width: `${top > 0 ? Math.max(3, Math.round((value / top) * 100)) : 0}%` }} /></span>
+    </span>
+  );
+}
+
 function Table({ board, kind, moved }: { board: Board; kind: Kind; moved: Set<string> }) {
   const rows = board.me ? [...board.rows, board.me] : board.rows;
+  const top = Math.max(0, ...board.rows.map((r) => (kind === "overall" ? r.xp : r.accuracy)));
   return (
     <table className="lb-table">
       <thead>
@@ -138,10 +153,10 @@ function Table({ board, kind, moved }: { board: Board; kind: Kind; moved: Set<st
         {rows.map((r, i) => (
           <tr key={`${r.rank}-${r.name}`} className={`${r.me ? "lb-me" : ""} ${board.me && i === rows.length - 1 ? "lb-gap" : ""} ${moved.has(`${r.rank}:${r.name}`) ? "lb-moved" : ""}`}>
             <td className="lb-rank">{r.rank}</td>
-            <td className="lb-name">{who(r)}</td>
+            <td className="lb-name"><span className="lb-who"><Avatar name={r.name} /><span>{who(r)}</span></span></td>
             {kind === "overall" ? (
               <>
-                <td>⭐ {r.xp}</td>
+                <td><Score value={r.xp} top={top}>{r.xp}</Score></td>
                 <td className="lb-wide">{r.tasks}</td>
                 <td className="lb-wide">{r.streak > 0 ? `🔥 ${r.streak}` : "-"}</td>
                 <td className="lb-wide">{r.labs}</td>
@@ -150,7 +165,7 @@ function Table({ board, kind, moved }: { board: Board; kind: Kind; moved: Set<st
               <>
                 <td>{r.first_try}</td>
                 <td className="lb-wide">{r.solved}</td>
-                <td>{r.accuracy}%</td>
+                <td><Score value={r.accuracy} top={top}>{r.accuracy}%</Score></td>
               </>
             )}
           </tr>
@@ -237,7 +252,7 @@ function LeagueView() {
               {league.group.map((r) => (
                 <tr key={`${r.rank}-${r.name}`} className={`lg-${r.zone} ${r.me ? "lb-me" : ""}`}>
                   <td className="lb-rank">{r.rank}</td>
-                  <td className="lb-name">{r.me ? (r.name === "A learner" ? "You (name hidden)" : `${r.name} (you)`) : r.name}
+                  <td className="lb-name"><Avatar name={r.name} /> {r.me ? (r.name === "A learner" ? "You (name hidden)" : `${r.name} (you)`) : r.name}
                     {r.zone === "up" && <span className="lg-tag lg-tag-up">moves up</span>}
                     {r.zone === "down" && <span className="lg-tag lg-tag-down">moves down</span>}
                   </td>
@@ -310,10 +325,11 @@ export default function LeaderboardPage() {
           <Link className="btn btn-small" to="/login">Log in</Link>
         )}
       </header>
-      <main className="lb-main">
-        <h1 className="lb-title">Leaderboard</h1>
-        <p className="muted lb-intro">
-          {view === "teams"
+      <main className="lb-main ar-main">
+        <ArenaNav page="leaderboard" />
+        <ArenaHero page="leaderboard" live kicker="Live · updates every 30 seconds" title="Leaderboard"
+          tagline={TAGLINES[view]}
+          intro={view === "teams"
             ? "Teams of any kind (a class, an office team, friends) made and joined with a code. A team's score is the average XP of its top 5 members, so a small team can win."
             : view === "tracks"
             ? "This week, everyone counts for the track they learned most in. A track's score is its learners' average XP."
@@ -322,7 +338,12 @@ export default function LeaderboardPage() {
             : kind === "overall"
             ? "XP from real work: tasks passed on a real machine, chapters and labs finished, the daily drill. Every reward is paid once, so re-running a check never adds points. The week starts on Monday, India time."
             : `Tasks solved on the first try: no hint used and no failed check while it was the task you were on. At least ${board?.min_solved ?? 5} solved to be ranked.`}
-        </p>
+          stats={[
+            ...(boardView ? [{ label: "Ranked", value: board ? board.total : "..." }] : []),
+            { label: period === "all" && boardView ? "Counting since" : period === "month" && (boardView || view === "teams") ? "Month ends in" : "Week ends in",
+              value: period === "all" && boardView ? "Day one" : timeLeft(period === "month" && (boardView || view === "teams") ? nextMonthIST() : nextMondayIST()) },
+            { label: "Leagues", value: "6 tiers" },
+          ]} />
         <div className="lb-controls">
           <div className="lb-tabs" role="tablist" aria-label="Board">
             {views.map(([k, label]) => (

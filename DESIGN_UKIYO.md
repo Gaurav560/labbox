@@ -71,6 +71,9 @@ Spacing: 4, 8, 12, 16, 20, 24, 32, 48, 72 px. Radius: `--radius: 6px`, buttons 4
   One Hundred Famous Views of Edo, 1856 to 1858); DevOps, the Monkey Bridge in Kai Province by moonlight (about
   1842). The drawn SVG prints stay as the fallback for categories without a picture (Cloud).
 - Hokusai's The Great Wave (about 1831, public domain, `public/ukiyo/great-wave.webp`) on the dashboard's All labs tile.
+- The arena pages (8 December), beside their header: Hokusai's Fine Wind, Clear Morning (`red-fuji.webp`, leaderboard),
+  the Great Wave (challenges), Hiroshige's A Great Wave by the Coast (`heroes/hiroshige-coast.webp`, quiz battles); all
+  public domain, credited on the print (`components/Arena.tsx`, `ukiyo.css`).
 - Home page: Hiroshige's Kinryuzan Temple at Asakusa in snow (hero, `public/ukiyo/heroes/kinryuzan.webp`) and
   Evening Snow on Mount Hira (closing panel, `public/ukiyo/hira-evening-snow.webp`). Red Fuji is kept but unused.
 - Every lab has its own real woodblock print (owner, 24 November: "classy unique images for each one of the lab"),
