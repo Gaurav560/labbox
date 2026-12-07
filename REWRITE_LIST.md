@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 8 Dec: SECURITY CHECKLIST walked (specs/security-checklist.md): 10 of 11 pass; gVisor not done (needs a plan). New Docker test test_security_checklist_docker.py.
 - 7 Dec, 11:37: LIVE 3589f511 (link preview picture; https://labs.telusko.com/og-image.jpg served, og:image in the page).
 - 7 Dec: LINK PREVIEW PICTURE: og-image.jpg (1200x630, Hiroshige plum garden, logo, tagline) and og/twitter tags, both designs.
 - 7 Dec, 11:27: LIVE 51ac0c17 (release 3, quiz battles, challenges, everyone Pro; new-pro on). Copied labbox/python:v1 and labbox/challenges:v1 to the server first.
