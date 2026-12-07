@@ -17,6 +17,10 @@
   7 December. **Boards:** the time from first opening the challenge on a running machine to its first pass (the lab
   page now records that opening for challenge chapters too). Task XP counts on every leaderboard.
 - Tests: 4 backend (the lab, the schedule, the board, the API), 1 browser (open, solve on a real machine, solved).
+- The full run then asked for two more things, now done: a `.dockerignore` (solutions and checks never go into the
+  image) and a sixth step in every challenge, "Try it as you go" (one example run in the terminal).
+- Full test round for leaderboard release 3, quiz battles and challenges: 563 backend tests on Postgres and Redis with
+  Docker (test-lab for every course), both browser suites (failures under load rerun singly and green).
 
 ## 7 December: live quiz battles
 

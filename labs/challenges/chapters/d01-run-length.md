@@ -30,6 +30,14 @@ The letter first, then how many times it repeats: `Z4`.
 :::
 :::
 
+:::step{type=try title="Try it as you go"}
+Run your code on an example in the terminal while you work (the Check runs many more cases):
+
+```bash run
+cd /workspace/d01-run-length && python3 -c 'from squeeze import squeeze; print(squeeze("AAAABBBCCD"))'
+```
+:::
+
 :::step{type=task task=squeeze title="Squeeze a telemetry line" file="d01-run-length/squeeze.py" line="1"}
 Write `squeeze(text)` in `d01-run-length/squeeze.py`: each run of a repeated character becomes the character and its count. `squeeze("AAAABBBCCD")` returns `"A4B3C2D1"`; an empty string returns `""`.
 :::

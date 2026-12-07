@@ -25,6 +25,14 @@ How is 1994 written?
 :::
 :::
 
+:::step{type=try title="Try it as you go"}
+Run your code on an example in the terminal while you work (the Check runs many more cases):
+
+```bash run
+cd /workspace/d03-roman && python3 -c 'from roman import to_roman; print(to_roman(1994))'
+```
+:::
+
 :::step{type=task task=to_roman title="Numbers on a clock tower" file="d03-roman/roman.py" line="1"}
 Write `to_roman(n)` in `d03-roman/roman.py` for 1 to 3999: `to_roman(1994)` returns `"MCMXCIV"`. Outside that range, raise `ValueError`.
 :::

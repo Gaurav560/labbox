@@ -29,6 +29,14 @@ A slice stops at the end of the list without an error: `[3]`.
 :::
 :::
 
+:::step{type=try title="Try it as you go"}
+Run your code on an example in the terminal while you work (the Check runs many more cases):
+
+```bash run
+cd /workspace/d05-chunks && python3 -c 'from rows import chunks; print(chunks([1, 2, 3, 4, 5], 2))'
+```
+:::
+
 :::step{type=task task=chunks title="Seats in rows" file="d05-chunks/rows.py" line="1"}
 Write `chunks(items, size)` in `d05-chunks/rows.py`: the list split into lists of `size`, the last one possibly shorter. `size` below 1 raises `ValueError`.
 :::

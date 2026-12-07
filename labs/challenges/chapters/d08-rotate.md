@@ -29,6 +29,14 @@ Rotating `[a, b, c]` right by 4 gives...
 :::
 :::
 
+:::step{type=try title="Try it as you go"}
+Run your code on an example in the terminal while you work (the Check runs many more cases):
+
+```bash run
+cd /workspace/d08-rotate && python3 -c 'from rota import rotate; print(rotate(["a", "b", "c", "d", "e"], 1))'
+```
+:::
+
 :::step{type=task task=rotate title="Whose turn on call?" file="d08-rotate/rota.py" line="1"}
 Write `rotate(items, k)` in `d08-rotate/rota.py`: a new list rotated right by `k` (any `k` of 0 or more). An empty list stays empty. Do not change the list passed in.
 :::

@@ -29,6 +29,14 @@ The two 90s tie for first; the next distinct score is 70.
 :::
 :::
 
+:::step{type=try title="Try it as you go"}
+Run your code on an example in the terminal while you work (the Check runs many more cases):
+
+```bash run
+cd /workspace/d04-second-best && python3 -c 'from scores import runner_up; print(runner_up([70, 90, 90]))'
+```
+:::
+
 :::step{type=task task=runner_up title="The runner-up score" file="d04-second-best/scores.py" line="1"}
 Write `runner_up(scores)` in `d04-second-best/scores.py`: the second largest distinct score, or `None` when there are fewer than two distinct scores.
 :::

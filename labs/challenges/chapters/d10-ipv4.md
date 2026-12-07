@@ -25,6 +25,14 @@ Is `10.0.0.01` valid here?
 :::
 :::
 
+:::step{type=try title="Try it as you go"}
+Run your code on an example in the terminal while you work (the Check runs many more cases):
+
+```bash run
+cd /workspace/d10-ipv4 && python3 -c 'from ip import valid_ipv4; print(valid_ipv4("192.168.1.10"))'
+```
+:::
+
 :::step{type=task task=valid_ipv4 title="A real IP address?" file="d10-ipv4/ip.py" line="1"}
 Write `valid_ipv4(text)` in `d10-ipv4/ip.py`: `True` for four dot-separated parts, each digits only, 0 to 255, without leading zeros (a single `0` is fine).
 :::
