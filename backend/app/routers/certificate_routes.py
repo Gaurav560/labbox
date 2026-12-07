@@ -5,7 +5,7 @@ from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
-from .. import certificates
+from .. import certificates, leagues
 from ..auth import get_current_user, optional_user
 from ..db import get_session
 from ..labs import get_lab
@@ -45,7 +45,10 @@ def my_certificates(user: User = Depends(get_current_user), session: Session = D
 
 @router.get("/api/certificates/{cert_id}", response_model=certificates.CertificateOut)
 def certificate(cert_id: str, me: User | None = Depends(viewer), session: Session = Depends(get_session)):
-    return certificates.to_out(certificates.public(session, cert_id, me), me)
+    cert = certificates.public(session, cert_id, me)
+    out = certificates.to_out(cert, me)
+    out.badges = [f"{b.label}: {b.tier_name} league" for b in leagues.badges(session, cert.user_id)]
+    return out
 
 
 @router.patch("/api/certificates/{cert_id}", response_model=certificates.CertificateOut)

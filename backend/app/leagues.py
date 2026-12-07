@@ -54,17 +54,64 @@ def moves(size: int) -> tuple[int, int]:
     return UP, (DOWN if size >= DOWN_MIN else 0)
 
 
+# ---------- seasons (release 3): three months each, from 1 December 2026 (Dec-Feb, Mar-May, Jun-Aug, Sep-Nov) ----------
+
+SEASON_ONE = date(2026, 12, 1)
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+          "November", "December"]
+
+
+def season_of(day: date) -> int:
+    """The season a league week belongs to (by its Monday)."""
+    return max(1, ((day.year - SEASON_ONE.year) * 12 + day.month - SEASON_ONE.month) // 3 + 1)
+
+
+def season_range(n: int) -> tuple[date, date]:
+    """(first day, last day) of season n."""
+    m = SEASON_ONE.month - 1 + (n - 1) * 3
+    start = date(SEASON_ONE.year + m // 12, m % 12 + 1, 1)
+    m2 = m + 3
+    end = date(SEASON_ONE.year + m2 // 12, m2 % 12 + 1, 1) - timedelta(days=1)
+    return start, end
+
+
+def season_label(n: int) -> str:
+    start, end = season_range(n)
+    return f"Season {n} ({MONTHS[start.month - 1][:3]} {start.year} to {MONTHS[end.month - 1][:3]} {end.year})"
+
+
 def tiers_for(session: Session, week: date, user_ids: list[int]) -> dict[int, int]:
-    """Each learner's league in this week: where their last finished week before it sent them, else Hello World."""
+    """Each learner's league in this week: where their last finished week before it sent them, else Hello World; and
+    Hello World again when a new season begins (the leagues reset every three months)."""
     if not user_ids:
         return {}
     out = {uid: 1 for uid in user_ids}
     q = (select(LeagueWeek.user_id, LeagueWeek.next_tier, LeagueWeek.week_start)
          .where(col(LeagueWeek.user_id).in_(user_ids), LeagueWeek.week_start < week)
          .order_by(col(LeagueWeek.week_start)))
-    for uid, nxt, _ in session.exec(q).all():
-        out[uid] = nxt  # later weeks overwrite earlier ones
+    season = season_of(week)
+    for uid, nxt, start in session.exec(q).all():
+        out[uid] = nxt if season_of(start) == season else 1  # later weeks overwrite earlier ones
     return out
+
+
+class Badge(BaseModel):
+    season: int
+    label: str  # "Season 1 (Dec 2026 to Feb 2027)"
+    tier: int
+    tier_name: str  # the highest league reached that season
+
+
+def badges(session: Session, user_id: int, now: datetime | None = None) -> list[Badge]:
+    """A permanent badge per finished season the learner played in: the highest league they reached."""
+    current = season_of(week_of(now))
+    best: dict[int, int] = {}
+    for start, tier, nxt in session.exec(select(LeagueWeek.week_start, LeagueWeek.tier, LeagueWeek.next_tier)
+                                         .where(LeagueWeek.user_id == user_id)).all():
+        n = season_of(start)
+        if n < current:
+            best[n] = max(best.get(n, 1), tier, nxt)
+    return [Badge(season=n, label=season_label(n), tier=t, tier_name=tier_name(t)) for n, t in sorted(best.items())]
 
 
 class Member(BaseModel):
@@ -179,6 +226,9 @@ class MyLeague(BaseModel):
     rival: Rival | None = None
     last_week: str | None = None  # "up" | "down" | "stay": how their last finished week ended
     last_tier: int | None = None
+    season: str = ""  # "Season 1 (Dec 2026 to Feb 2027)"
+    season_ends: date | None = None
+    badges: list["Badge"] = []
 
 
 def _rival(session: Session, user_id: int, week: date, group: list[Member]) -> int | None:
@@ -205,7 +255,11 @@ def my_league(session: Session, user_id: int, now: datetime | None = None) -> My
     last = session.exec(select(LeagueWeek).where(LeagueWeek.user_id == user_id, LeagueWeek.week_start < week)
                         .order_by(col(LeagueWeek.week_start).desc())).first()
     out = MyLeague(tier=tier, tier_name=tier_name(tier), tiers=TIERS, week_start=week, ends_at=week_end_utc(week),
-                   in_group=False, last_week=last.outcome if last else None, last_tier=last.tier if last else None)
+                   in_group=False, last_week=last.outcome if last else None, last_tier=last.tier if last else None,
+                   season=season_label(season_of(week)), season_ends=season_range(season_of(week))[1],
+                   badges=badges(session, user_id, now))
+    if last and season_of(last.week_start) != season_of(week):
+        out.last_week = "season"  # a new season began: everyone starts again in Hello World
     group = next((g for g in groups(session, week).values() if any(m.user_id == user_id for m in g)), None)
     if group is None:
         return out

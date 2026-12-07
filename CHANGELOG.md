@@ -1,5 +1,21 @@
 # Changelog
 
+## 7 December: the leaderboard, release 3 (teams, tracks, seasons)
+
+- Owner: "finish this in which my need is not required for 4 to 5 hrs" (the features that need nothing from him:
+  leaderboard release 3, Challenges, Quiz battles).
+- **Teams** (`app/teams.py`, migration 0028): any group (a class, an office team, friends) made with a name and joined
+  with an 8-character code (no 0, O, 1, I or L); one team per learner; two new teams a day at most. A team is on the
+  board once 3 members earn XP in the period, and its score is the average XP of its top 5, so three friends can beat
+  forty. The Teams tab: make or join a team, the code to share, the members with their XP this week, leave.
+- **Tracks board:** this week, each learner counts for the track they learned most in (AI engineers, language learners,
+  framework builders, database people, DevOps, system designers); a track's score is its learners' average XP.
+- **Seasons:** three months each from 1 December 2026 (Dec to Feb, Mar to May, Jun to Aug, Sep to Nov). When a season
+  ends, the leagues reset to Hello World, and every learner keeps a badge for the highest league they reached: shown on
+  the league tab and on their public certificate pages ("Season 1 (Dec 2026 to Feb 2027): Kernel league").
+- Routes: `GET /api/teams/me`, `POST /api/teams`, `POST /api/teams/join`, `POST /api/teams/leave`,
+  `GET /api/leaderboard/teams`, `GET /api/leaderboard/tracks`. Tests: 4 backend, 2 browser.
+
 ## 6 December, night: the leaderboard, release 2 (leagues, rivals, the ticker)
 
 - Owner: "yes" to the release 2 plan. **Live 6 December, 23:53 IST** (release dc275242, owner: "deploy"): migration 0027

@@ -3,7 +3,7 @@
    no failed check. Names are opt-in. Refreshes itself every 30 seconds. Same file on both designs; also a visitor's page. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { boards, type Board, type BoardPeriod, type BoardRow, type MyLeague } from "../api";
+import { ApiError, boards, teams, type Board, type BoardPeriod, type BoardRow, type GroupRow, type MyLeague, type TeamInfo } from "../api";
 import { useAuth } from "../auth";
 import Logo from "../components/Logo";
 import ProfileMenu from "../components/ProfileMenu";
@@ -11,7 +11,89 @@ import { Copyright, SiteLinks } from "../components/SiteFooter";
 import ThemeButton from "../components/ThemeButton";
 
 type Kind = "overall" | "accuracy";
-type View = Kind | "league";
+type View = Kind | "league" | "teams" | "tracks";
+const TRACKS: Record<string, string> = { ai: "AI engineers", languages: "Language learners", frameworks: "Framework builders",
+  databases: "Database people", devops: "DevOps", "system-design": "System designers" };
+
+function GroupTable({ rows, unit }: { rows: GroupRow[]; unit: string }) {
+  return (
+    <table className="lb-table">
+      <thead><tr><th>#</th><th>Name</th><th>Average XP</th><th>{unit}</th></tr></thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.name} className={r.mine ? "lb-me" : ""}>
+            <td className="lb-rank">{r.rank}</td>
+            <td className="lb-name">{TRACKS[r.name] ?? r.name}{r.mine ? " (your team)" : ""}</td>
+            <td>⭐ {r.score}</td>
+            <td>{r.active}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function MyTeamPanel({ onChange }: { onChange: () => void }) {
+  const [team, setTeam] = useState<TeamInfo | null | undefined>(undefined);
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [msg, setMsg] = useState("");
+  const load = () => teams.me().then(setTeam).catch(() => setTeam(null));
+  useEffect(() => { void load(); }, []);
+  const act = (p: Promise<unknown>) => p.then(() => { setMsg(""); void load(); onChange(); })
+    .catch((e) => setMsg(e instanceof ApiError ? e.message : "That did not work. Try again."));
+  if (team === undefined) return null;
+  if (team === null) {
+    return (
+      <div className="tm-panel">
+        <p><strong>You are not in a team.</strong> Make one for your class, your office or your friends, and share its code.</p>
+        <form className="tm-form" onSubmit={(e) => { e.preventDefault(); act(teams.create(name)); }}>
+          <label className="sr-only" htmlFor="tm-name">Team name</label>
+          <input id="tm-name" placeholder="Team name, e.g. Infosys Pune batch" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
+          <button className="btn btn-small" type="submit" disabled={name.trim().length < 3}>Make a team</button>
+        </form>
+        <form className="tm-form" onSubmit={(e) => { e.preventDefault(); act(teams.join(code)); }}>
+          <label className="sr-only" htmlFor="tm-code">Team code</label>
+          <input id="tm-code" placeholder="Have a code? e.g. K7Q4M2XA" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={16} />
+          <button className="btn btn-small" type="submit" disabled={code.trim().length < 4}>Join</button>
+        </form>
+        {msg && <p className="error">{msg}</p>}
+      </div>
+    );
+  }
+  return (
+    <div className="tm-panel">
+      <p><strong>{team.name}</strong> · invite code <code className="tm-code">{team.code}</code>
+        {" "}<button className="btn btn-small btn-ghost" onClick={() => navigator.clipboard?.writeText(team.code)}>Copy</button></p>
+      <p className="muted small-text">A team is on the board once 3 members earn XP in the period; its score is the average of its top 5.</p>
+      <ul className="tm-members">
+        {team.members.map((m, i) => <li key={i} className={m.me ? "lb-me" : ""}>{m.me ? "You" : m.name}<span>⭐ {m.xp_week} this week</span></li>)}
+      </ul>
+      <button className="btn btn-small btn-ghost" onClick={() => act(teams.leave())}>Leave the team</button>
+      {msg && <p className="error">{msg}</p>}
+    </div>
+  );
+}
+
+function GroupsView({ which, period }: { which: "teams" | "tracks"; period: BoardPeriod }) {
+  const { user } = useAuth();
+  const [rows, setRows] = useState<GroupRow[] | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const load = () => (which === "teams" ? teams.board(period) : teams.tracks()).then(setRows).catch(() => setRows([]));
+    void load();
+    const t = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, REFRESH_MS);
+    return () => window.clearInterval(t);
+  }, [which, period, tick]);
+  return (
+    <>
+      {which === "teams" && user && <MyTeamPanel onChange={() => setTick((n) => n + 1)} />}
+      {rows === null && <p className="muted">Loading...</p>}
+      {rows && rows.length === 0 && <p className="lb-empty">{which === "teams" ? "No team has 3 active members yet. Make one and bring two friends." : "No one has earned XP this week yet."}</p>}
+      {rows && rows.length > 0 && <GroupTable rows={rows} unit={which === "teams" ? "Active members" : "Learners"} />}
+    </>
+  );
+}
 const PERIODS: [BoardPeriod, string][] = [["week", "This week"], ["month", "This month"], ["all", "All time"]];
 const REFRESH_MS = 30_000;
 
@@ -114,7 +196,8 @@ function LeagueView() {
   }, []);
   if (error) return <p className="error">{error}</p>;
   if (!league) return <p className="muted">Loading your league...</p>;
-  const lastLine = league.last_week === "up" ? `Last week you moved up to ${league.tier_name}.`
+  const lastLine = league.last_week === "season" ? "A new season began: everyone starts again in Hello World."
+    : league.last_week === "up" ? `Last week you moved up to ${league.tier_name}.`
     : league.last_week === "down" ? `Last week you moved down to ${league.tier_name}.` : null;
   return (
     <section className="lg-view" aria-label="My league">
@@ -123,6 +206,12 @@ function LeagueView() {
           <li key={t} className={i + 1 === league.tier ? "on" : i + 1 < league.tier ? "past" : ""}>{t}</li>
         ))}
       </ol>
+      <p className="muted small-text lg-season">{league.season}{league.season_ends ? `: leagues reset after ${new Date(league.season_ends + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "long" })}, and you keep a badge for the highest league you reached` : ""}</p>
+      {league.badges.length > 0 && (
+        <ul className="lg-badges" aria-label="Your season badges">
+          {league.badges.map((b) => <li key={b.season}>🏅 {b.label}: {b.tier_name}</li>)}
+        </ul>
+      )}
       <p className="lg-head">
         <strong className="lg-tier">{league.tier_name} league</strong>
         <span className="muted"> · this week ends in {timeLeft(league.ends_at)} (Monday 00:00, India time)</span>
@@ -166,7 +255,8 @@ function LeagueView() {
 export default function LeaderboardPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const [view, setViewState] = useState<View>(params.get("tab") === "league" ? "league" : params.get("tab") === "accuracy" ? "accuracy" : "overall");
+  const asked = params.get("tab") as View | null;
+  const [view, setViewState] = useState<View>(asked && ["accuracy", "league", "teams", "tracks"].includes(asked) ? asked : "overall");
   const setView = (v: View) => { setViewState(v); setParams(v === "overall" ? {} : { tab: v }, { replace: true }); };
   const kind: Kind = view === "accuracy" ? "accuracy" : "overall";
   const [period, setPeriod] = useState<BoardPeriod>("week");
@@ -193,7 +283,7 @@ export default function LeaderboardPage() {
 
   useEffect(() => {
     document.title = "Leaderboard | LabBox by Telusko";
-    if (view === "league") return;
+    if (view === "league" || view === "teams" || view === "tracks") return;
     setBoard(null);
     last.current = new Map();
     load(true);
@@ -201,7 +291,9 @@ export default function LeaderboardPage() {
     return () => window.clearInterval(t);
   }, [load, view]);
 
-  const views: [View, string][] = [["overall", "Overall"], ["accuracy", "First-try accuracy"], ...(user ? [["league", "My league"] as [View, string]] : [])];
+  const views: [View, string][] = [["overall", "Overall"], ["accuracy", "First-try accuracy"],
+    ...(user ? [["league", "My league"] as [View, string]] : []), ["teams", "Teams"], ["tracks", "Tracks"]];
+  const boardView = view === "overall" || view === "accuracy";
 
   return (
     <div className="lb-page">
@@ -221,7 +313,11 @@ export default function LeaderboardPage() {
       <main className="lb-main">
         <h1 className="lb-title">Leaderboard</h1>
         <p className="muted lb-intro">
-          {view === "league"
+          {view === "teams"
+            ? "Teams of any kind (a class, an office team, friends) made and joined with a code. A team's score is the average XP of its top 5 members, so a small team can win."
+            : view === "tracks"
+            ? "This week, everyone counts for the track they learned most in. A track's score is its learners' average XP."
+            : view === "league"
             ? "Every week you play in a group of up to 30 learners in your league: Hello World, Script, Compiler, Kernel, Cluster, Mainframe. The top 7 move up, the bottom 5 move down (in groups of 15 or more). A week off never moves you down."
             : kind === "overall"
             ? "XP from real work: tasks passed on a real machine, chapters and labs finished, the daily drill. Every reward is paid once, so re-running a check never adds points. The week starts on Monday, India time."
@@ -233,7 +329,7 @@ export default function LeaderboardPage() {
               <button key={k} role="tab" aria-selected={view === k} className={`lb-tab ${view === k ? "on" : ""}`} onClick={() => setView(k)}>{label}</button>
             ))}
           </div>
-          {view !== "league" && <div className="lb-tabs" role="tablist" aria-label="Period">
+          {(boardView || view === "teams") && <div className="lb-tabs" role="tablist" aria-label="Period">
             {PERIODS.map(([p, label]) => (
               <button key={p} role="tab" aria-selected={period === p} className={`lb-tab ${period === p ? "on" : ""}`} onClick={() => setPeriod(p)}>{label}</button>
             ))}
@@ -241,12 +337,13 @@ export default function LeaderboardPage() {
         </div>
         {user && <NameSwitch />}
         {view === "league" && <LeagueView />}
-        {view !== "league" && error && <p className="error">{error}</p>}
-        {view !== "league" && !board && !error && <p className="muted">Loading the board...</p>}
-        {view !== "league" && board && board.rows.length === 0 && (
+        {(view === "teams" || view === "tracks") && <GroupsView which={view} period={period} />}
+        {boardView && error && <p className="error">{error}</p>}
+        {boardView && !board && !error && <p className="muted">Loading the board...</p>}
+        {boardView && board && board.rows.length === 0 && (
           <p className="lb-empty">No one is on this board yet. {user ? "Pass a task and you are first." : <Link to="/login?signup=1">Start free and be first.</Link>}</p>
         )}
-        {view !== "league" && board && board.rows.length > 0 && (
+        {boardView && board && board.rows.length > 0 && (
           <>
             <Podium rows={board.rows} kind={kind} />
             <Table board={board} kind={kind} moved={moved} />

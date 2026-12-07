@@ -47,6 +47,11 @@ export default function CertificatePage() {
           </section>
         )}
         {cert && <CertificateSheet cert={cert} />}
+        {cert && cert.badges && cert.badges.length > 0 && (
+          <ul className="cert-badges" aria-label="Season badges">
+            {cert.badges.map((b) => <li key={b}>🏅 {b}</li>)}
+          </ul>
+        )}
         {cert && !cert.hidden && <ShareBar cert={cert} />}
         {cert?.mine && <OwnerControls cert={cert} onChange={setCert} />}
         {cert && !cert.mine && (
