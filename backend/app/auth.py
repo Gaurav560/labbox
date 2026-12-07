@@ -155,7 +155,9 @@ def get_current_user(request: Request, session: Session = Depends(get_session)) 
 def create_user(session: Session, username: str, password: str) -> User:
     if session.exec(select(User).where(User.username == username)).first():
         raise HTTPException(status.HTTP_409_CONFLICT, "Username already taken")
-    user = User(username=username, password_hash=hash_password(password))
+    from .plans import new_account_plan
+
+    user = User(username=username, password_hash=hash_password(password), plan=new_account_plan(session))
     session.add(user)
     session.commit()
     session.refresh(user)

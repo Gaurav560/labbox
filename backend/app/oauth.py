@@ -27,6 +27,7 @@ from sqlmodel import Session, func, select
 
 from . import auth, shared
 from .config import get_settings
+from .plans import new_account_plan
 from .models import User, UserIdentity, UserProfile, utcnow
 
 Provider = Literal["google", "github"]
@@ -178,7 +179,8 @@ def account_for(session: Session, ident: Identity, ip_key: str) -> tuple[User, b
         from . import limits
 
         limits.too_many(ip_key, s.SIGNUPS_PER_IP_HOUR, 3600, "Too many new accounts from your network. Try again in an hour.")
-        user = User(username=_free_username(session, ident.login), password_hash=auth.hash_password(secrets.token_urlsafe(32)))
+        user = User(username=_free_username(session, ident.login), password_hash=auth.hash_password(secrets.token_urlsafe(32)),
+                    plan=new_account_plan(session))
         made = True
     if email and not user.email and session.exec(select(User).where(func.lower(User.email) == email)).first() is None:
         user.email, user.email_verified_at = email, now
