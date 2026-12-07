@@ -5,7 +5,7 @@ import { api, type LabDetail, type LabSummary, type NextStep, type Slots } from 
 import { chapterNumber } from "../components/StatusBar";
 import { InkProgress, LabPrint, Seal, TRACK_INK } from "../components/UkiyoArt";
 import { byCategory, Directory, TRACK_LABEL } from "../components/UkiyoDirectory";
-import { useAuth } from "../auth";
+import { useAuth, firstName } from "../auth";
 import DrillCard from "../components/DrillCard";
 import ProfileMenu from "../components/ProfileMenu";
 import { LeagueCard, Ticker } from "../components/LeagueCard";
@@ -65,7 +65,7 @@ export default function LabsPage() {
           <span className="u-vertical" aria-hidden="true">The lab index</span>
           <div>
             <p className="u-kicker">{greeting()}</p>
-            <h1 className="u-dash-title">{user?.username ? <>Welcome back, <em>{user.username}</em>.</> : "Your labs."}</h1>
+            <h1 className="u-dash-title">{firstName(user) ? <>Welcome back, <em>{firstName(user)}</em>.</> : user ? "Welcome back." : "Your labs."}</h1>
             {labs && <p className="u-dash-sub">{labs.length} labs in {withLabs.length} categories. Every one runs in a real machine; you learn by building.</p>}
           </div>
         </header>

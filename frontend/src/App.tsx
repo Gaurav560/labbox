@@ -104,7 +104,7 @@ export default function App() {
       <Route path="/labs" element={<RequireAuth><LabsPage /></RequireAuth>} />
       <Route path="/library" element={<LibraryPage />} />
       <Route path="/leaderboard" element={<LeaderboardPage />} />
-      <Route path="/challenges" element={<ChallengesPage />} />
+      <Route path="/challenges" element={<RequireAuth><ChallengesPage /></RequireAuth>} />
       <Route path="/quiz" element={<RequireAuth><QuizPage /></RequireAuth>} />
       <Route path="/quiz/:code" element={<RequireAuth><QuizPage /></RequireAuth>} />
       {/* Certificates (owner, 27 November): a certificate's page is public; the address shared is /c/<id>. */}

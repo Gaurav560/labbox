@@ -53,3 +53,12 @@ export function useAuth(): AuthState {
   if (!ctx) throw new Error("useAuth outside AuthProvider");
   return ctx;
 }
+
+/** What to call the learner on the page (owner, 8 December: "why is it showing 1809157 instead of my name"): the first
+ * word of their display name (Google or GitHub's name, or the one they set); else the username, unless it is only
+ * digits (a username made from an email like 1809157@college.ac.in); else nothing. */
+export function firstName(user: { username: string; display_name?: string | null } | null | undefined): string | null {
+  const shown = user?.display_name?.trim().split(/\s+/)[0];
+  if (shown) return shown;
+  return user && /[A-Za-z]/.test(user.username) ? user.username : null;
+}

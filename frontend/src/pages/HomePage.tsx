@@ -51,7 +51,10 @@ export default function HomePage() {
         <Logo to="/" />
         <nav aria-label="Main" className="home-nav">
           <a href="#hero">AI labs</a>{/* jumps to the hero's AI labs (owner, 1 December; was the AI section, 27 November) */}
+          <Link to="/leaderboard">Leaderboard</Link>{/* public, like Premium Reads (owner, 8 December) */}
           <Link to="/library">Premium Reads</Link>
+          {user && <Link to="/challenges">Challenges</Link>}{/* after login (owner, 8 December) */}
+          {user && <Link to="/quiz">Quiz battles</Link>}
           <Link to="/pricing">Pricing</Link>
           {SHOW_UPCOMING && <a href="#soon">Coming soon</a>}
           <a href="#faq">FAQs</a>

@@ -18,6 +18,12 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   // The logo, as a link home and as the favicon.
   await expect(page.locator(".home-header").getByRole("link", { name: "LabBox by Telusko home" })).toBeVisible();
   expect((await page.request.get("/favicon.svg")).headers()["content-type"]).toContain("svg");
+  // Leaderboard and Premium Reads are open to visitors; Challenges and Quiz battles come after login (owner, 8 December).
+  const nav = page.locator(".home-nav");
+  await expect(nav.getByRole("link", { name: "Leaderboard" })).toHaveAttribute("href", "/leaderboard");
+  await expect(nav.getByRole("link", { name: "Premium Reads" })).toHaveAttribute("href", "/library");
+  await expect(nav.getByRole("link", { name: "Challenges" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Quiz battles" })).toHaveCount(0);
   // The hero: the headline above a film strip of AI course cards (owner, 30 November; the coast print removed).
   await expect(page.locator(".uh-hero-print")).toHaveCount(0);
   await expect(page.locator(".uh-promise")).toHaveText("No tutorial hell. You learn by building.");
@@ -102,7 +108,10 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
 
   // An expired login does not lock visitors out of the home page (an old stored one, which the page tries to move into
   // the cookie and the server refuses).
+  // Leave the dashboard first: its requests, answered 401 once the cookie is gone, rightly send it to /login.
+  await page.goto("about:blank");
   await page.context().clearCookies();
+  await page.goto("/faq");
   await page.evaluate(() => localStorage.setItem("labbox.token", "expired-or-garbage"));
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
