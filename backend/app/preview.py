@@ -146,9 +146,11 @@ async def proxy_http(request: Request, lab_id: str, port: int, path: str, full_p
     await asyncio.to_thread(_touch, user, lab)
     if start_page and resp.status_code == 200 and "text/html" in resp.headers.get("content-type", ""):
         q = request.query_params  # lb_fs / lb_ts: the learner's editor and terminal text size (percent)
+        proto = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip()
         page = ide.inject_defaults(
             (await resp.aread()).decode("utf-8", errors="replace"),
             ide.text_scale(q.get("lb_fs")), ide.text_scale(q.get("lb_ts")),
+            origin=f"{proto}://{request.headers.get('host', request.url.netloc)}",
         )
         await resp.aclose()
         headers.pop("content-encoding", None)

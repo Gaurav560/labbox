@@ -130,6 +130,8 @@ async def ide_http(request: Request, lab_id: str, path: str = ""):
         raise HTTPException(404, "VS Code is not set up on this server")
     if not ide.for_lab(get_lab(lab_id)):
         raise HTTPException(404, "This lab has no VS Code; it uses the Lite editor")
+    if request.method == "GET" and (f := ide.static_file(path)) is not None:
+        return FileResponse(f, headers={"Cache-Control": "public, max-age=31536000"})  # VS Code's own files: no pass needed
     return await preview.proxy_http(request, lab_id, ide.PORT, path, full_path=True)
 
 

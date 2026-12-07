@@ -111,6 +111,9 @@ class Settings(BaseSettings):
     # The address needs its DNS record and a site in Caddy (deploy/aws/Caddyfile). Development: http://localhost:5175
     # (a second Vite on that port; see README).
     IDE_ORIGIN: str = ""
+    # Where VS Code's webviews (Markdown preview, extension panels) load from. Empty: Microsoft's vscode-cdn.net, VS Code's
+    # default. Self-hosting needs an address per webview: a wildcard name and certificate (see app/ide.py, ROADMAP).
+    IDE_WEBVIEW_ENDPOINT: str = ""
     AI_COMPLETION: bool = True  # ghost-text code completion in the editor (alias lab-code)
     LLM_COMPLETION_RPM: int = 30  # editor completions have their own limits
     LLM_COMPLETION_DAILY_TOKENS: int = 200_000
