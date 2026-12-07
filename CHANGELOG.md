@@ -1,5 +1,12 @@
 # Changelog
 
+## 8 December: the GitHub Deploy button deploys to AWS
+
+- Item 4 of today's list. The Deploy workflow (Actions, Deploy, Run workflow) runs CI on the chosen commit, moves the
+  `production` branch, and the AWS server's minute timer (`labbox-prod-deploy.timer`, `pull_deploy.sh`) puts it live.
+  Its last step waited on the old laptop address; it now waits on https://labs.telusko.com (`LIVE_URL` still overrides).
+  First used on 8 December, when SSH from a new home address was refused, so deploys no longer need SSH.
+
 ## 8 December: the home page links, the greeting by name, and Challenges and Quiz battles open to look at
 
 - The home page menu (both designs) now has Leaderboard, Premium Reads, Challenges and Quiz battles for everyone. A
