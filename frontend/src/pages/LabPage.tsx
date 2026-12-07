@@ -301,7 +301,8 @@ function LabWorkspace() {
     return () => { held.length = 0; };
   }, [steps]);
 
-  const needsSetup = !!chapterMeta && (chapterMeta.has_setup || !!steps?.some((s) => s.type === "incident"));
+  // Challenges (6 December) time a solve from the first opening on a running machine, which this call records.
+  const needsSetup = !!chapterMeta && (chapterMeta.has_setup || !!steps?.some((s) => s.type === "incident") || labId === "challenges");
   useEffect(() => {
     if (!needsSetup || status !== "running") return;
     let cancelled = false;

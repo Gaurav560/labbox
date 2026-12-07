@@ -11,7 +11,8 @@ update it at the end of every session. Earlier, longer versions of it are in git
   accuracy, course boards; `app/leaderboard.py`, `pages/LeaderboardPage.tsx`), LIVE 0d25af6c; release 2 DONE
   (leagues, rivals, ticker; `app/leagues.py`, `components/LeagueCard.tsx`, worker job `leagues`), LIVE dc275242;
   release 3 DONE 7 December (teams, tracks board, seasons; `app/teams.py`); Quiz battles DONE 7 December
-  (`app/quiz.py`, `pages/QuizPage.tsx`), then challenges, quiz battles, API keys (Token Factory:
+  (`app/quiz.py`, `pages/QuizPage.tsx`); Challenges DONE 7 December (`app/challenges.py`, lab `challenges`, generator
+  `.authoring-scratch/challenges/`), then challenges, quiz battles, API keys (Token Factory:
   ask the owner for its address, OpenAI-compatible or not, how per-learner keys are made, models, limits), custom labs
   (stronger model: ask which and a monthly cap). Hackathons: the owner decides later.
 - **Item 5, no open internet from lab machines: DONE (5 December, morning; owner "continue").** The nine labs on

@@ -94,7 +94,8 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   ticket, `IDE_ORIGIN` built (switched on once the DNS record `ide.labs` exists), a security review with framework
   upgrades and Caddy security headers, and no open internet from lab machines (`workspace.packages`). Left: disk quotas
   (needs an AWS disk: ask), nginx for VS Code and terminal websockets, the small items, the legal review.
-- Coming-soon features (owner, 6 December): being built, cheap ones first; leaderboard releases 1 to 3 and quiz battles done (ROADMAP 2g).
+- Coming-soon features (owner, 6 December): being built, cheap ones first; leaderboard releases 1 to 3, quiz battles and challenges done (ROADMAP 2g). 30 labs now (the hidden
+  `challenges` lab included).
 - Phase F (Docker/Kubernetes in labs via Sysbox) is skipped on this laptop and moves to the AWS server.
 - Examples (owner, 22 November): never chai, tea or any drink, never Dabba Express, and nothing that resembles the Chai aur Code
   platform (its themes or its usual tutorial projects). Pick distinctive running projects.
