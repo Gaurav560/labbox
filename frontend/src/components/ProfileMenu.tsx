@@ -79,6 +79,12 @@ export default function ProfileMenu({ username }: { username: string }) {
             </svg>
             Leaderboard
           </Link>
+          <Link className="profile-link" to="/quiz" onClick={() => setOpen(false)}>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
+            </svg>
+            Quiz battles
+          </Link>
           {user?.is_admin && <Link className="profile-link profile-phone-only" to="/admin" onClick={() => setOpen(false)}>Admin</Link>}
           <Link className="profile-link" to="/certificates" onClick={() => setOpen(false)}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

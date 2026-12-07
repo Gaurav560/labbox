@@ -502,6 +502,10 @@ room and with people talking nearby.
     active members, scored by the average of the top 5), the tracks board (each learner counts for the track they learned
     most in this week), seasons (three months from 1 December 2026; leagues reset to Hello World; a badge per season for
     the highest league reached, on the league tab and the public certificate page).
+  - [x] Quiz battles (7 December): `/quiz`, quick match by topic (mixed, a track or one course) or a private room with
+    a 6-character code; 10 questions from the labs' self-contained predict questions (about 1,450); 15 seconds each,
+    500 to 1000 points for a right answer (faster scores more), a 5-second reveal with the explanation; XP 10 a day for
+    playing with others and 10 for winning. Timing follows the room's start time (no websocket; browsers ask each second).
 - **Hidden for now (owner, 30 November):** `SHOW_UPCOMING = false` hides all of it; set it to true to show it again.
 
 ### 2h. AWS trial server (owner, 29 November: "deploy first to aws ... on and off ... for a week")

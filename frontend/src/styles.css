@@ -2946,3 +2946,22 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .lg-badges li, .cert-badges li { padding: 4px 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, #e3b341 60%, var(--border));
   background: color-mix(in srgb, #e3b341 12%, var(--card)); font-size: 0.9em; }
 .cert-badges { justify-content: center; margin-top: var(--space-4); }
+
+/* ---------- Quiz battles (6 December; pages/QuizPage.tsx). Same rules on both designs. ---------- */
+.qz-lobby { display: grid; gap: var(--space-3); max-width: 560px; }
+.qz-field { display: grid; gap: 6px; font-weight: 600; }
+.qz-field input, .qz-field select { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); font: inherit; font-weight: 400; }
+.qz-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.qz-big { font-size: 1.6rem; font-weight: 700; margin: var(--space-3) 0; }
+.qz-sub { font-size: 1rem; margin: var(--space-4) 0 var(--space-2); }
+.qz-timer { height: 8px; border-radius: 999px; background: var(--border); overflow: hidden; margin: 6px 0 var(--space-3); }
+.qz-timer span { display: block; height: 100%; background: var(--accent); transition: width 1s linear; }
+.qz-question { font-size: 1.1rem; margin-bottom: var(--space-3); }
+.qz-options { display: grid; gap: 10px; margin-bottom: var(--space-4); }
+.qz-options .predict-option { text-align: left; }
+.qz-picked { outline: 2px solid var(--accent); outline-offset: 1px; }
+.qz-reveal { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); margin-bottom: var(--space-4); }
+.qz-scores { list-style: none; padding: 0; margin: 0 0 var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.qz-scores li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.qz-scores li:last-child { border-bottom: 0; }
+.qz-done .btn { margin-top: var(--space-2); }

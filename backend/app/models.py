@@ -462,3 +462,43 @@ class TeamMember(SQLModel, table=True):
     user_id: int = Field(foreign_key="user.id", primary_key=True)
     team_id: int = Field(foreign_key="team.id", index=True)
     joined_at: datetime = Field(default_factory=utcnow)
+
+
+class QuizRoom(SQLModel, table=True):
+    """A live quiz battle (owner, 6 December; app/quiz.py). Every question's window follows from started_at, so all
+    players see the same question at the same moment, whichever server process answers them."""
+    __tablename__ = "quiz_room"
+
+    id: int | None = Field(default=None, primary_key=True)
+    code: str = Field(unique=True, index=True)
+    topic: str  # a lab id, a track, or "mixed"
+    public: bool = False  # quick match: strangers may join, it starts by itself
+    host_id: int = Field(foreign_key="user.id")
+    questions_json: str  # ["lab:chapter:step", ...]
+    started_at: datetime | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class QuizPlayer(SQLModel, table=True):
+    __tablename__ = "quiz_player"
+    __table_args__ = (UniqueConstraint("room_id", "user_id"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    room_id: int = Field(foreign_key="quiz_room.id", index=True)
+    user_id: int = Field(foreign_key="user.id")
+    nickname: str
+    joined_at: datetime = Field(default_factory=utcnow)
+
+
+class QuizAnswer(SQLModel, table=True):
+    __tablename__ = "quiz_answer"
+    __table_args__ = (UniqueConstraint("room_id", "user_id", "q_index"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    room_id: int = Field(foreign_key="quiz_room.id", index=True)
+    user_id: int = Field(foreign_key="user.id")
+    q_index: int
+    choice: int
+    correct: bool
+    points: int
+    at: datetime = Field(default_factory=utcnow)
