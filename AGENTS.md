@@ -53,7 +53,11 @@ Backend venv: `backend/.venv`. Frontend: `frontend/`. Playwright uses the system
   quick-start mode); run it only when a change touches the database, migrations or the no-Redis fallbacks;
   `.venv/bin/pytest -m "not docker"` for the fast set; `cd frontend && npm run test:e2e` (29 tests,
   needs backend, Vite and Docker running); `scripts/labbox validate --strict` (all labs must pass).
-- Last known state: green (5 December, night, after the security review and the FastAPI 0.164 / Starlette 1.10 / PyJWT
+- Last known state: green (7 December, after leaderboard release 3, quiz battles and challenges: 563 backend tests on
+  Postgres and Redis with Docker in 48 minutes (test-lab for every course and the challenges lab; three failures fixed or
+  rerun: the challenges lab's .dockerignore and its 6-step chapters, a Docker hiccup in mcp-production's test-lab),
+  browser suites green on both designs (63 and 67 tests; a few load failures rerun singly); 5 December, night, after the
+  security review and the FastAPI 0.164 / Starlette 1.10 / PyJWT
   upgrade: 528 backend tests on Postgres and Redis with Docker in 46 minutes (the one failure, an unseeded draw in the
   evals chapter 13 check, fixed and test-lab green twice), browser suites green on both designs with the IDE address
   on (network-change failures rerun singly); 5 December, after step 1 of the pre-launch security list (cookie login, terminal ticket, IDE

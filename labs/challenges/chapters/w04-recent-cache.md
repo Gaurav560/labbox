@@ -31,6 +31,14 @@ Getting a made it recent, so b was used longest ago and is evicted when c arrive
 :::
 :::
 
+:::step{type=try title="Try it as you go"}
+Run your code on an example in the terminal while you work (the Check runs many more cases):
+
+```bash run
+cd /workspace/w04-recent-cache && python3 -c 'from cache import *; c = RecentCache(2); c.put('"'"'a'"'"', 1); c.put('"'"'b'"'"', 2); c.get('"'"'a'"'"'); c.put('"'"'c'"'"', 3); print((c.get('"'"'b'"'"'), c.get('"'"'a'"'"'), c.get('"'"'c'"'"')))'
+```
+:::
+
 :::step{type=task task=recent_cache title="Remember the recent ones" file="w04-recent-cache/cache.py" line="1"}
 In `w04-recent-cache/cache.py`, finish `RecentCache(capacity)`: `get(key)` returns the value or `None` and marks the key as just used; `put(key, value)` stores it as just used and, when over capacity, drops the least recently used key; `len(cache)` is the number of entries. A capacity below 1 raises `ValueError`.
 :::

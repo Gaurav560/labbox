@@ -25,6 +25,14 @@ A store with -2 fuses is wrong data; refusing the whole request keeps the record
 :::
 :::
 
+:::step{type=try title="Try it as you go"}
+Run your code on an example in the terminal while you work (the Check runs many more cases):
+
+```bash run
+cd /workspace/w01-spares && python3 -c 'from store import *; s = Store(); s.add('"'"'fuse'"'"', 10); s.take('"'"'fuse'"'"', 4); print(s.count('"'"'fuse'"'"'))'
+```
+:::
+
 :::step{type=task task=spare_parts title="The spare parts store" file="w01-spares/store.py" line="1"}
 In `w01-spares/store.py`, finish `Store`: `add(part, qty)` adds (qty above 0, else `ValueError`); `take(part, qty)` removes, raising `ValueError` and changing nothing when there is not enough; `count(part)` returns the quantity (0 for unknown parts); `reorder(minimum)` returns the sorted names of parts below `minimum`.
 :::

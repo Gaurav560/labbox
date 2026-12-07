@@ -30,6 +30,14 @@ The minus sign puts high counts first; the name breaks ties alphabetically.
 :::
 :::
 
+:::step{type=try title="Try it as you go"}
+Run your code on an example in the terminal while you work (the Check runs many more cases):
+
+```bash run
+cd /workspace/d06-top-words && python3 -c 'from words import top_words; print(top_words("Refund refund delay app delay refund", 2))'
+```
+:::
+
 :::step{type=task task=top_words title="The words customers use most" file="d06-top-words/words.py" line="1"}
 Write `top_words(text, n)` in `d06-top-words/words.py`: the `n` most common words (lower case, split on spaces), most common first, ties in alphabetical order.
 :::

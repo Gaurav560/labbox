@@ -25,6 +25,14 @@ One bad line should not hide everyone else's balance; report it with its number 
 :::
 :::
 
+:::step{type=try title="Try it as you go"}
+Run your code on an example in the terminal while you work (the Check runs many more cases):
+
+```bash run
+cd /workspace/w03-ledger && python3 -c 'from ledger import balances; print(balances(["2026-12-01,Asha,-250", "2026-12-02,Ravi,400", "2026-12-03,Asha,100"]))'
+```
+:::
+
 :::step{type=task task=ledger title="The shared ledger" file="w03-ledger/ledger.py" line="1"}
 Write `balances(lines)` in `w03-ledger/ledger.py`: each line is `date,name,amount` (amount an integer, maybe negative). Return `(totals, bad)`: `totals` maps name to the sum of amounts; `bad` lists the line numbers (from 1) that do not have three parts, an empty name, or an amount that is not an integer. Blank lines are skipped, not bad.
 :::

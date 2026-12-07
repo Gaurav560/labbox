@@ -31,6 +31,14 @@ Counts are not enough. The `)` arrives while the most recent open bracket is `[`
 :::
 :::
 
+:::step{type=try title="Try it as you go"}
+Run your code on an example in the terminal while you work (the Check runs many more cases):
+
+```bash run
+cd /workspace/d02-balanced && python3 -c 'from brackets import balanced; print(balanced("{a: [1, (2)]}"))'
+```
+:::
+
 :::step{type=task task=balanced title="Are the brackets balanced?" file="d02-balanced/brackets.py" line="1"}
 Write `balanced(text)` in `d02-balanced/brackets.py`: `True` when every `()`, `[]` and `{}` is closed in the right order, `False` otherwise. Other characters are ignored.
 :::

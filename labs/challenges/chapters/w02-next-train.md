@@ -25,6 +25,14 @@ After the last train, the next one is the first train of the next day.
 :::
 :::
 
+:::step{type=try title="Try it as you go"}
+Run your code on an example in the terminal while you work (the Check runs many more cases):
+
+```bash run
+cd /workspace/w02-next-train && python3 -c 'from trains import next_departure; print(next_departure(["06:45", "09:10", "18:30"], "08:00"))'
+```
+:::
+
 :::step{type=task task=next_departure title="The next train" file="w02-next-train/trains.py" line="1"}
 Write `next_departure(timetable, now)` in `w02-next-train/trains.py`: `timetable` is a list of `"HH:MM"` strings in any order, `now` a `"HH:MM"`; return the first departure at or after `now`, or the earliest one when none is left today. An empty timetable returns `None`.
 :::

@@ -25,6 +25,14 @@ They touch at 3, so the machine is busy from 1 to 5 without a gap.
 :::
 :::
 
+:::step{type=try title="Try it as you go"}
+Run your code on an example in the terminal while you work (the Check runs many more cases):
+
+```bash run
+cd /workspace/d09-merge-ranges && python3 -c 'from hours import merge; print(merge([(9, 11), (10, 12), (14, 15)]))'
+```
+:::
+
 :::step{type=task task=merge title="Booked hours" file="d09-merge-ranges/hours.py" line="1"}
 Write `merge(slots)` in `d09-merge-ranges/hours.py`: overlapping or touching `(start, end)` pairs merged, sorted by start, as a list of tuples.
 :::
