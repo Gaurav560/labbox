@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session
 
 from .. import quiz
-from ..auth import get_current_user
+from ..auth import get_current_user, optional_user
 from ..db import get_session
 from ..models import User
 
@@ -30,7 +30,8 @@ class RoomRef(BaseModel):
 
 
 @router.get("/topics", response_model=list[quiz.Topic])
-def topics(user: User = Depends(get_current_user)) -> list[quiz.Topic]:
+def topics(viewer: User | None = Depends(optional_user)) -> list[quiz.Topic]:
+    """Public: visitors see the lobby and its topics; playing needs a login (owner, 8 December)."""
     return quiz.topics()
 
 

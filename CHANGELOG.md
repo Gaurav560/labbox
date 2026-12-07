@@ -1,5 +1,20 @@
 # Changelog
 
+## 8 December: the home page links, the greeting by name, and Challenges and Quiz battles open to look at
+
+- The home page menu (both designs) now has Leaderboard, Premium Reads, Challenges and Quiz battles for everyone. A
+  visitor can look at Challenges (today's, this week's, their boards, the archive) and the Quiz battles lobby (topics
+  from `GET /api/quiz/topics`, now public); starting a challenge or a battle asks for a login and comes back (owner:
+  "challenges and quizzes will show also without login but a user can only [play] after login"). A quiz room
+  (`/quiz/<code>`) still needs a login. Master's login wall now returns to the page asked for, as Ukiyo's did, so a
+  shared room link survives the login. Signed in, `/` is still the dashboard, which already links all four.
+- Ukiyo's dashboard greeted a Google account by its username, which Google sign-in makes from the email address (so a
+  college address like 1809157@... showed "1809157"). It now greets by the first word of the name Google gave
+  (`firstName` in `auth.tsx`), and says only "Welcome back." when there is no name and the username has no letters.
+- Browser test fix: the home test's "expired old login" step cleared the cookies while the dashboard was still loading;
+  the dashboard's next request then got 401 and rightly went to /login, racing the test. It now leaves the page first.
+  New checks: the visitor menu shows all four links; a visitor sees the quiz lobby and challenges and is asked to log in to play.
+
 ## 8 December: VS Code's files, its preview panels, and an honest Privacy policy
 
 - Item 2 of today's list (VS Code's helper files from our own server). Found: a normal VS Code session contacts no

@@ -49,6 +49,8 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 8 Dec: Challenges and Quiz battles open to visitors to look at (lobby topics public); playing needs a login; master's login wall returns to the page asked for.
+- 8 Dec: home menu gets Leaderboard and Premium Reads for everyone, Challenges and Quiz battles after login; `/challenges` behind the login; the Ukiyo greeting uses the Google name, not a number-only username; home browser test race fixed.
 - 8 Dec: VS CODE WEBVIEWS: self-hosting needs a wildcard address (tried, preview blank); IDE_WEBVIEW_ENDPOINT setting; VS Code static files from the install; FIXED extension host frame on the IDE address; Privacy policy brought up to date.
 - 8 Dec: SECURITY CHECKLIST walked (specs/security-checklist.md): 10 of 11 pass; gVisor not done (needs a plan). New Docker test test_security_checklist_docker.py.
 - 7 Dec, 11:37: LIVE 3589f511 (link preview picture; https://labs.telusko.com/og-image.jpg served, og:image in the page).
