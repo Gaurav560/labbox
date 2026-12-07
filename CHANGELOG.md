@@ -1,5 +1,17 @@
 # Changelog
 
+## 8 December: the home page links, the greeting by name, and Challenges behind the login
+
+- The home page menu (both designs) now has Leaderboard and Premium Reads for everyone (the board is live and public),
+  and Challenges and Quiz battles only when signed in. `/challenges` now asks for a login, like `/quiz` (owner: "challenges
+  and quiz battles will be after login"). Signed in, `/` is still the dashboard, which already links all four.
+- Ukiyo's dashboard greeted a Google account by its username, which Google sign-in makes from the email address (so a
+  college address like 1809157@... showed "1809157"). It now greets by the first word of the name Google gave
+  (`firstName` in `auth.tsx`), and says only "Welcome back." when there is no name and the username has no letters.
+- Browser test fix: the home test's "expired old login" step cleared the cookies while the dashboard was still loading;
+  the dashboard's next request then got 401 and rightly went to /login, racing the test. It now leaves the page first.
+  New checks: the visitor menu shows Leaderboard and Premium Reads, not Challenges or Quiz battles.
+
 ## 8 December: VS Code's files, its preview panels, and an honest Privacy policy
 
 - Item 2 of today's list (VS Code's helper files from our own server). Found: a normal VS Code session contacts no
