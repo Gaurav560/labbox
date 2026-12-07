@@ -59,6 +59,7 @@ class CertificateOut(BaseModel):
     hidden: bool = False
     name_corrected: bool = False
     mine: bool = False  # the viewer is the learner (shows the hide switch and the name correction)
+    badges: list[str] = []  # season badges of the learner: "Season 1 (Dec 2026 to Feb 2027): Kernel league"
 
 
 class LabCertificateStatus(BaseModel):

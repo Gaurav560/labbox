@@ -498,7 +498,10 @@ room and with people talking nearby.
     10; a week off keeps the league; results written by the worker after Monday 00:00 India time, or caught up on the
     next look), rivals (the group member nearest in all-time XP, fixed for the week), the dashboard's league card and
     activity ticker (opt-in names only).
-  - [ ] Release 3: teams by invite code and the tracks board, seasons every three months with a badge.
+  - [x] Release 3 (7 December): teams (made and joined with an 8-character code, one per learner, on the board from 3
+    active members, scored by the average of the top 5), the tracks board (each learner counts for the track they learned
+    most in this week), seasons (three months from 1 December 2026; leagues reset to Hello World; a badge per season for
+    the highest league reached, on the league tab and the public certificate page).
 - **Hidden for now (owner, 30 November):** `SHOW_UPCOMING = false` hides all of it; set it to true to show it again.
 
 ### 2h. AWS trial server (owner, 29 November: "deploy first to aws ... on and off ... for a week")

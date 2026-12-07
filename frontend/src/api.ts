@@ -158,6 +158,7 @@ export interface Certificate {
   hidden: boolean;
   name_corrected: boolean;
   mine: boolean;
+  badges?: string[]; // season badges, on the public certificate page
 }
 export interface LabCertificateStatus {
   eligible: boolean;
@@ -363,8 +364,21 @@ export interface CourseBoards { lab_id: string; month: Board; fastest: Board }
 export interface LeagueRow { rank: number; name: string; me: boolean; xp: number; zone: "up" | "down" | "stay" }
 export interface MyLeague { tier: number; tier_name: string; tiers: string[]; week_start: string; ends_at: string; in_group: boolean;
   rank: number | null; group: LeagueRow[]; up: number; down: number; rival: { name: string; xp: number; gap: number } | null;
-  last_week: "up" | "down" | "stay" | null; last_tier: number | null }
+  last_week: "up" | "down" | "stay" | "season" | null; last_tier: number | null; season: string; season_ends: string | null;
+  badges: { season: number; label: string; tier: number; tier_name: string }[] }
 export interface FeedItem { kind: "chapter" | "lab" | "incident" | "league" | "streak"; text: string; at: string }
+
+export interface TeamInfo { id: number; name: string; code: string; mine: boolean; members: { name: string; me: boolean; xp_week: number }[] }
+export interface GroupRow { rank: number; name: string; score: number; active: number; mine: boolean }
+
+export const teams = {
+  me: () => request<TeamInfo | null>("GET", "/api/teams/me"),
+  create: (name: string) => request<TeamInfo>("POST", "/api/teams", { name }),
+  join: (code: string) => request<TeamInfo>("POST", "/api/teams/join", { code }),
+  leave: () => request<{ ok: boolean }>("POST", "/api/teams/leave"),
+  board: (period: BoardPeriod) => request<GroupRow[]>("GET", `/api/leaderboard/teams?period=${period}`),
+  tracks: () => request<GroupRow[]>("GET", "/api/leaderboard/tracks"),
+};
 
 export const boards = {
   myLeague: () => request<MyLeague>("GET", "/api/league/me"),

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
-from .. import activity, drills, engagement, leaderboard, leagues, slots
+from .. import activity, drills, engagement, leaderboard, leagues, slots, teams
 from ..auth import get_current_user, optional_user
 from ..content import get_content
 from ..db import get_session
@@ -453,3 +453,47 @@ def get_my_league(user: User = Depends(get_current_user), session: Session = Dep
 def get_activity_feed(user: User = Depends(get_current_user), session: Session = Depends(get_session)) -> list[leagues.FeedItem]:
     """The dashboard's ticker: recent milestones of learners who show their name (cached briefly)."""
     return leaderboard._cached(("feed",), lambda: leagues.feed(session))
+
+
+# ---------- teams, the tracks board and seasons (release 3; app/teams.py, app/leagues.py) ----------
+
+
+class TeamName(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class TeamCode(BaseModel):
+    code: str = Field(min_length=4, max_length=16)
+
+
+@router.get("/teams/me", response_model=teams.MyTeam | None)
+def get_my_team(user: User = Depends(get_current_user), session: Session = Depends(get_session)) -> teams.MyTeam | None:
+    assert user.id is not None
+    return teams.my_team(session, user.id)
+
+
+@router.post("/teams", response_model=teams.MyTeam)
+def create_team(body: TeamName, user: User = Depends(get_current_user), session: Session = Depends(get_session)) -> teams.MyTeam:
+    return teams.create(session, user, body.name)
+
+
+@router.post("/teams/join", response_model=teams.MyTeam)
+def join_team(body: TeamCode, user: User = Depends(get_current_user), session: Session = Depends(get_session)) -> teams.MyTeam:
+    return teams.join(session, user, body.code)
+
+
+@router.post("/teams/leave", response_model=dict)
+def leave_team(user: User = Depends(get_current_user), session: Session = Depends(get_session)) -> dict:
+    teams.leave(session, user)
+    return {"ok": True}
+
+
+@router.get("/leaderboard/teams", response_model=list[teams.GroupRow])
+def get_teams_board(period: Literal["week", "month", "all"] = "week", viewer: User | None = Depends(optional_user),
+                    session: Session = Depends(get_session)) -> list[teams.GroupRow]:
+    return teams.teams_board(session, period, viewer.id if viewer else None)
+
+
+@router.get("/leaderboard/tracks", response_model=list[teams.GroupRow])
+def get_tracks_board(session: Session = Depends(get_session)) -> list[teams.GroupRow]:
+    return teams.tracks_board(session)

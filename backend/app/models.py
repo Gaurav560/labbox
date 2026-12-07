@@ -442,3 +442,23 @@ class LeagueRival(SQLModel, table=True):
     week_start: date
     rival_id: int = Field(foreign_key="user.id")
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class Team(SQLModel, table=True):
+    """A team on the leaderboards (owner, 6 December): any group (a class, an office team, friends) joined by its code."""
+    __tablename__ = "team"
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    code: str = Field(unique=True, index=True)  # 8 characters, shared to invite
+    created_by: int = Field(foreign_key="user.id")
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class TeamMember(SQLModel, table=True):
+    """One team per learner."""
+    __tablename__ = "team_member"
+
+    user_id: int = Field(foreign_key="user.id", primary_key=True)
+    team_id: int = Field(foreign_key="team.id", index=True)
+    joined_at: datetime = Field(default_factory=utcnow)
