@@ -74,7 +74,7 @@ def test_the_ide_address_serves_nothing_else(client, split):
     js = client.get("/api/ide/bridge.js", headers={"host": IDE})
     assert js.status_code == 200
     # Only the main site may show the IDE address in a frame.
-    assert js.headers["content-security-policy"].startswith("frame-ancestors http://testserver")
+    assert js.headers["content-security-policy"].startswith("frame-ancestors 'self' http://testserver")  # and VS Code's own frames
 
 
 def test_the_lab_page_gets_a_one_minute_sign_in_link_for_the_ide_address(client, split):

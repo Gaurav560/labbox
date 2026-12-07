@@ -89,6 +89,21 @@ def workspace_file(lab_id: str) -> str:
     return f"/home/learner/.labbox/{lab_id}.code-workspace"
 
 
+STATIC_PATH = re.compile(r"^[a-z]+-[0-9a-f]{40}/static/((?:out|node_modules|extensions)/[^?#]+)$")
+
+
+def static_file(path: str) -> Path | None:
+    """VS Code's own program files (`<quality>-<commit>/static/out/...`), served from the server's install instead of
+    through the learner's machine (8 December): the same for everyone, nothing private, and a webview's service worker
+    is fetched without our preview pass (the browser leaves that cookie off), so it must load without one."""
+    m = STATIC_PATH.match(path)
+    if not m:
+        return None
+    root = (get_settings().IDE_DIR / "current").resolve()
+    target = (root / m.group(1)).resolve()
+    return target if target.is_relative_to(root) and target.is_file() else None
+
+
 def mounts(lab: LabConfig) -> dict:
     return {str(get_settings().IDE_DIR): {"bind": MOUNT, "mode": "ro"}} if for_lab(lab) else {}
 
@@ -237,10 +252,21 @@ def sized_settings(editor_pct: int = 100, terminal_pct: int = 100) -> dict:
     }
 
 
-def inject_defaults(page: str, editor_pct: int = 100, terminal_pct: int = 100) -> str:
+_WORKBENCH_JS = re.compile(r'src="([^"]+)/out/vs/code/browser/workbench/workbench\.js"')
+
+
+def inject_defaults(page: str, editor_pct: int = 100, terminal_pct: int = 100, origin: str = "") -> str:
     """Add our SETTINGS as configurationDefaults to VS Code's start page. They are registered before
-    the workbench starts, early enough for settings like workspace trust (an extension is too late)."""
+    the workbench starts, early enough for settings like workspace trust (an extension is too late).
+
+    Webviews (Markdown preview, extension panels): IDE_WEBVIEW_ENDPOINT, when set, replaces Microsoft's
+    `https://{{uuid}}.vscode-cdn.net/...`. Each webview needs an address of its own ({{uuid}}), so serving them from VS
+    Code's single address does not work (tried 8 December: the preview stays blank); self-hosting needs a wildcard name
+    and certificate, e.g. `https://{{uuid}}.webview.labs.telusko.com/{{path}}` (ROADMAP)."""
     settings = sized_settings(editor_pct, terminal_pct)
+    template = get_settings().IDE_WEBVIEW_ENDPOINT
+    base = _WORKBENCH_JS.search(page)
+    endpoint = template.replace("{{origin}}", origin).replace("{{base}}", base.group(1) if base else "") if template else ""
 
     def add(m: re.Match) -> str:
         try:
@@ -248,6 +274,8 @@ def inject_defaults(page: str, editor_pct: int = 100, terminal_pct: int = 100) -
         except ValueError:
             return m.group(0)
         config["configurationDefaults"] = {**config.get("configurationDefaults", {}), **settings}
+        if endpoint:
+            config["webviewEndpoint"] = endpoint
         return m.group(1) + html.escape(json.dumps(config), quote=True) + m.group(3)
 
     page = _CONFIG.sub(add, page, count=1)

@@ -130,8 +130,11 @@ class HostSplit:
 
 
 def _with_frame_ancestors(send: Send) -> Send:
-    """Only the main site's pages may show the IDE address in a frame (another site cannot dress it up as its own)."""
-    value = ("frame-ancestors " + " ".join(app_origins())).encode() if app_origins() else b"frame-ancestors 'none'"
+    """Only the main site's pages, and the IDE address's own, may show it in a frame (another site cannot dress it up as
+    its own)."""
+    # 'self' too: VS Code frames its own pages (the extension host, webviews) from this same address (8 December: without
+    # it the extension host frame was refused with ERR_BLOCKED_BY_RESPONSE).
+    value = ("frame-ancestors 'self' " + " ".join(app_origins())).encode()
 
     async def wrapped(message: Message) -> None:
         if message["type"] == "http.response.start":

@@ -221,9 +221,10 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
 - [ ] Later (owner, 5 December: "after a month or so", so early January): move the IDE address to a domain of its own
       (as CodeSandbox does), so code there cannot even set cookies for telusko.com. Only a domain, its DNS record and
       `IDE_ORIGIN` change; no code.
-- [ ] Host VS Code's webview files ourselves: openvscode loads them from Microsoft's `vscode-cdn.net`,
-      which contradicts "no third party" in the Privacy policy (`webviewContentExternalBaseUrlTemplate`
-      in its product.json).
+- [ ] Host VS Code's webview files ourselves (preview panels load from Microsoft's `vscode-cdn.net`). Tried
+      8 December: each webview needs an address of its own (`{{uuid}}`), so serving them from VS Code's address leaves
+      the preview blank. Needs a wildcard name and certificate (`*.webview.labs.telusko.com`: a GoDaddy DNS record and
+      DNS-01 certificates), then `IDE_WEBVIEW_ENDPOINT`. Until then the Privacy policy says so (8 December).
 - [x] VS Code reopened the previous lab's tabs in the next lab: fixed by the per-lab workspace file; checked again on
       5 December with every lab on the IDE address (a file opened in one lab stays there).
 - [x] Lab machines' internet (item 5, 5 December): every lab on its private network with no open internet; Python,

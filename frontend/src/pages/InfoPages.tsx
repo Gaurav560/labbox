@@ -247,13 +247,16 @@ export function PrivacyPage() {
         <li><strong>Your certificates:</strong> when you claim a certificate for a lab you finished, the full name you type, the lab, the date and your task count appear on a public page that anyone with its link can open (that is what makes it shareable on LinkedIn or X). You can hide any certificate on its page at any time.</li>
         <li><strong>Your lab files:</strong> the files in your lab workspace and the output of what you run in your lab machine.</li>
         <li><strong>Technical data:</strong> our servers keep standard logs of requests, which include your IP address, the time and the page or action requested. We use them to keep the service running and secure.</li>
-        <li><strong>Your browser:</strong> we keep your login token and small preferences (theme, panel sizes) in your browser's local storage. The Preview tab uses one cookie that only works for previewing your own lab app.</li>
+        <li><strong>Your browser:</strong> we keep you signed in with a secure cookie that scripts on the page cannot read, and small preferences (theme, panel sizes) in your browser's local storage. The Preview tab and VS Code use one more cookie that only works for your own lab machine.</li>
+        <li><strong>Leaderboards and quiz battles:</strong> your XP, places and solves are ranked on the leaderboards; your name appears there only if you switch "Show my name" on, otherwise you are shown as "A learner". In a quiz battle, the other players see the name you choose for it and your score.</li>
       </ul>
 
       <h2>What we do not do</h2>
       <ul>
         <li>We do not sell your data or share it for advertising.</li>
         <li>The AI tutor, design reviews and the AI labs send your question and the code they need to OpenAI, through our own gateway, to get an answer. OpenAI receives no name or email address with it.</li>
+        <li>Jarvis, the voice assistant, sends what you say, and what he needs from your lab screen to help (secrets such as keys are hidden first), to OpenAI to understand and answer you, and his replies to Fish Audio to turn them into speech. Neither receives your email address.</li>
+        <li>VS Code in a lab loads its preview panels (for example a Markdown preview) from Microsoft's vscode-cdn.net when you open one, so Microsoft can see your IP address at that moment.</li>
         <li>We do not use third party analytics or tracking scripts. Fonts and images are served from our own servers.</li>
       </ul>
 
@@ -261,7 +264,7 @@ export function PrivacyPage() {
       <p>To run your labs, check your work, save your progress, show your XP and streaks, keep the service secure, and fix problems.</p>
 
       <h2>How we protect it</h2>
-      <p>Each lab runs in its own isolated container with limits on memory and processes, and without internet access unless a lab needs it. Passwords are hashed. Access to our servers is restricted.</p>
+      <p>Each lab runs in its own isolated container with limits on memory and processes, and without open internet access: a lab reaches only the package registry it needs (such as PyPI or npm) and our AI gateway. Passwords are hashed. Access to our servers is restricted.</p>
 
       <h2>How long we keep it</h2>
       <p>We keep your account, progress and lab files for as long as your account exists. Lab machines are stopped when you are away; your files are kept so you can carry on. Server logs are kept only as long as we need them to run and secure the service.</p>

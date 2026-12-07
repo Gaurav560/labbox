@@ -1,5 +1,22 @@
 # Changelog
 
+## 8 December: VS Code's files, its preview panels, and an honest Privacy policy
+
+- Item 2 of today's list (VS Code's helper files from our own server). Found: a normal VS Code session contacts no
+  third party; only preview panels (webviews: Markdown preview, some extension panels) load from Microsoft's
+  `vscode-cdn.net`, on a separate address for each panel. Serving them from VS Code's own address was tried and leaves
+  the preview blank (VS Code needs an address per panel), so the address is now a setting, `IDE_WEBVIEW_ENDPOINT`,
+  for when a wildcard name and certificate exist (`*.webview.labs.telusko.com`; ROADMAP). Until then, Microsoft's.
+- Kept from the work: VS Code's own program files (`<quality>-<commit>/static/...`) are served from the server's
+  install, not through the learner's machine: faster, and they need no preview pass (only `out/`, `node_modules/` and
+  `extensions/` of the install; no way out of it).
+- Fixed: with VS Code on its own address (`IDE_ORIGIN`, built, not switched on), VS Code's extension host frame was
+  refused (`ERR_BLOCKED_BY_RESPONSE`): the frame-ancestors rule now allows the IDE address itself.
+- **Privacy policy** (both designs, dated 8 December): the login is a secure cookie (no longer browser storage);
+  leaderboards and quiz battles (names only if switched on; a battle shows the name you choose); Jarvis (OpenAI to
+  understand and answer, Fish Audio for his voice, secrets hidden first); VS Code's preview panels and Microsoft; labs
+  reach only their package registry and the AI gateway.
+
 ## 8 December: the security checklist, line by line
 
 - Owner: "yes start" (the list of work that needs no OpenAI credits and nothing from him). Item 1 of 7.
