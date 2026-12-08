@@ -1,0 +1,7 @@
+[Unit]
+Description=LabBox: a hard disk limit for every learner folder (XFS project quota)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/labbox-volume-quota

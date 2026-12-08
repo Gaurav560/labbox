@@ -8,9 +8,8 @@ update it at the end of every session. Earlier, longer versions of it are in git
 ## Resume here
 
 - **9 December, launch plan (launch 12 December, paid from day one; memory `launch-12-dec-plan`).** Done: the Admin
-  OpenAI tab and the "AI is resting" message (not deployed). Next, in order: items 11 to 16 (Inspect AI out of the evals
-  image, theme switch on the phone lab page, more challenges, GitHub Actions off Node 20, React Router 7, VS Code upgrade
-  doc), the disk quota and S3 backups (owner said yes; name the AWS resources first), the new design on :5176 overnight,
+  OpenAI tab, the "AI is resting" message, items 11 to 16 (all pushed, not deployed), and on the server the 50 GB
+  learners' disk with 2 GB hard limits and backups to S3 (live, `deploy/aws/README.md`). Next: the new design on :5176 overnight,
   payments on the 10th (Pro Rs 4,999 + GST half-yearly, Rs 7,999 + GST yearly; first 5 steps of chapter 1 free),
   Sentry, full tests and deploy on the 11th, launch on the 12th (everyone-Pro off, live Razorpay keys).
 - **8 December: the arena pages made calmer** (owner: "too much vibe coded"). LIVE 8 December (release 77d74c2b).

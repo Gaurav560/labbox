@@ -1,0 +1,6 @@
+[Unit]
+Description=LabBox: copy the nightly database backups to S3
+
+[Service]
+Type=oneshot
+ExecStart=/srv/labbox/prod/src/deploy/aws/backup_to_s3.sh

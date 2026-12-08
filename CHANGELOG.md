@@ -1,5 +1,15 @@
 # Changelog
 
+## 9 December: items 11 to 16, a hard disk limit per learner, and backups in S3
+
+- AWS (owner: "go AWS", about $4.60 a month): a 50 GB encrypted gp3 disk for learners' files with a 2 GB hard limit per
+  learner (XFS project quotas, set every minute by a timer; a 2.5 GB file was refused in a test), and the nightly
+  database backups copied to a private S3 bucket that deletes them after 30 days, through an upload-only role. Details
+  and names: `deploy/aws/README.md`. The switch-over took about a minute with no machines running.
+- The evals lab image without Inspect AI (2.05 GB to 1.84 GB), GitHub Actions v7 (Node 24), a VS Code upgrade routine
+  (`deploy/VSCODE_UPGRADE.md`), 26 challenges (ten more daily, two more weekly), the theme switch on phones, React
+  Router 7.18.7 (two advisories fixed).
+
 ## 9 December: "The AI is resting" when OpenAI's credit runs out
 
 - The owner asked what happens if the OpenAI credit fails. Now (`app/ai_resting.py`): when OpenAI answers that the credit

@@ -1,0 +1,9 @@
+[Unit]
+Description=LabBox: give new learner folders their disk limit, every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+
+[Install]
+WantedBy=timers.target

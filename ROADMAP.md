@@ -209,9 +209,10 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
 - [x] Admin, OpenAI tab: the credit left and how long it lasts, spend by feature, day, learner and lab, learners now, the
       cost of 100 learners (9 December; not deployed yet).
 - [x] A friendly "AI is resting" message when OpenAI's credit or key fails (9 December; not deployed yet).
-- [ ] Inspect AI out of the evals lab image; a theme switch on the phone lab page; more challenges; GitHub Actions off
-      Node 20; React Router 7; a VS Code upgrade routine (items 11 to 16, owner said yes).
-- [ ] Disk quotas on a separate disk, and the nightly backups copied to S3 (owner said yes; name the AWS resources first).
+- [x] Inspect AI out of the evals lab image; a theme switch on the phone lab page; more challenges (26); GitHub Actions
+      v7; React Router 7; a VS Code upgrade routine (9 December; not deployed yet).
+- [x] Disk quotas on a separate disk (2 GB hard per learner), and the nightly backups copied to S3 (9 December, live on
+      the server; `deploy/aws/README.md`).
 - [ ] Payments with Razorpay (test account first): Pro for every lab, Rs 4,999 + GST for 6 months, Rs 7,999 + GST a year;
       the first 5 steps of chapter 1 of every lab free, then "buy Pro".
 - [ ] Sentry (the owner makes the account; a line in the Privacy policy first).

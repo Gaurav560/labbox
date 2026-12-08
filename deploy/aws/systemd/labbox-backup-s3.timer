@@ -1,0 +1,9 @@
+[Unit]
+Description=LabBox: copy backups to S3 every night, half an hour after the backup
+
+[Timer]
+OnCalendar=*-*-* 21:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
