@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
   admin, api, ApiError, library, libraryImage, type CatalogLab, type LibraryItem, type LibraryItemIn, type LibraryKind, type LibraryLevel,
-  type AdminError, type AdminLabReport, type AdminLabRow, type AdminLearner, type LabAccessInfo, type LimitException, type AdminMachine, type AdminSpend, type AdminWindow, type FunnelStep,
+  type AdminError, type AdminLabReport, type AdminLabRow, type AdminLearner, type LabAccessInfo, type LimitException, type AdminMachine, type AiUsage, type AdminWindow, type FunnelStep,
 } from "../api";
 import { useAuth } from "../auth";
 import Logo from "../components/Logo";
@@ -19,7 +19,7 @@ const TABS = [
   ["learners", "Learners"],
   ["access", "Lab access"],
   ["machines", "Machines"],
-  ["ai", "AI spend"],
+  ["ai", "OpenAI"],
   ["jarvis", "Jarvis"],
   ["errors", "Errors"],
   ["library", "Premium Reads"],
@@ -534,49 +534,110 @@ function MachinesTab() {
   );
 }
 
-function SpendTab() {
-  const [days, setDays] = useState(30);
-  const [s, error] = useLoad<AdminSpend>(() => admin.spend(days), [days]);
-  const most = s ? Math.max(...s.days.map((d) => d.tokens), 1) : 1;
-  const usd = (v: number) => (v === 0 ? "$0" : `$${v.toFixed(v < 1 ? 4 : 2)}`);
+/* OpenAI credit and usage (owner, 9 December): what is left, where it goes (feature, day, learner, lab), how many
+   learners there are now, and what 100 learners would cost. */
+const money = (v: number | null | undefined) => (v == null ? "?" : v === 0 ? "$0" : v < 0.01 ? `$${v.toFixed(4)}` : `$${v.toFixed(2)}`);
+
+function AiUsageTab() {
+  const [u, error, reload] = useLoad<AiUsage>(() => admin.aiUsage(), []);
+  const [data, setData] = useState<AiUsage | null>(null);
+  const r = data ?? u;
+  const [usd, setUsd] = useState("");
+  const [since, setSince] = useState(() => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })); // today, India time
+  const [saving, setSaving] = useState(false);
+  if (!r) return <Panel title="OpenAI"><Loading error={error} /></Panel>;
+  const most = Math.max(...r.days.map((d) => d.total_usd), 0.0001);
+  const low = r.credit.left_usd != null && r.credit.added_usd != null && r.credit.left_usd < r.credit.added_usd * 0.2;
+  const save = async () => {
+    const v = Number(usd);
+    if (!(v > 0)) return;
+    setSaving(true);
+    try { setData(await admin.setAiCredit(v, since)); setUsd(""); } finally { setSaving(false); }
+  };
   return (
-    <Panel
-      title="AI spend"
-      note="Every call through the LabBox gateway: labs, the tutor and code completion. Local Ollama models cost nothing."
-      actions={
-        <div className="adm-seg" role="group" aria-label="Days">
-          {[7, 30, 90].map((d) => <button key={d} aria-pressed={d === days} onClick={() => setDays(d)}>{d} days</button>)}
+    <>
+      <Panel title="OpenAI credit" note="Enter the balance after each top-up; what is left counts down from it as LabBox spends."
+        actions={<button className="btn btn-small" onClick={() => { setData(null); reload(); }}>Refresh</button>}>
+        <div className="adm-kpis">
+          <div className={low ? "is-low" : ""}><span>Left</span><strong>{money(r.credit.left_usd)}</strong>
+            <small>{r.credit.added_usd == null ? "enter a top-up below" : `of ${money(r.credit.added_usd)} since ${r.credit.since}`}</small></div>
+          <div><span>Lasts</span><strong>{r.credit.days_left == null ? "?" : `${Math.floor(r.credit.days_left)} days`}</strong><small>at the last 7 days' pace</small></div>
+          <div><span>Today</span><strong>{money(r.totals.today_usd)}</strong><small>India time</small></div>
+          <div><span>This week</span><strong>{money(r.totals.week_usd)}</strong><small>from Monday</small></div>
+          <div><span>This month</span><strong>{money(r.totals.month_usd)}</strong></div>
+          <div><span>All time</span><strong>{money(r.totals.total_usd)}</strong></div>
         </div>
-      }
-    >
-      {!s ? <Loading error={error} /> : s.days.length === 0 ? <p className="muted">No AI requests in this window.</p> : (
+        <form className="adm-credit" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+          <label>Balance after a top-up (USD) <input type="number" min="1" step="0.01" value={usd} onChange={(e) => setUsd(e.target.value)} placeholder="100" /></label>
+          <label>From <input type="date" value={since} onChange={(e) => setSince(e.target.value)} /></label>
+          <button className="btn btn-small" type="submit" disabled={saving || !(Number(usd) > 0)}>Save</button>
+        </form>
+      </Panel>
+
+      <Panel title="Learners now">
+        <div className="adm-kpis">
+          <div><span>Accounts</span><strong>{r.users.accounts}</strong><small>{r.users.pro} Pro</small></div>
+          <div><span>Active today</span><strong>{r.users.active_today}</strong></div>
+          <div><span>Active this week</span><strong>{r.users.active_week}</strong></div>
+          <div><span>Used AI today</span><strong>{r.users.ai_today}</strong></div>
+          <div><span>Used AI this week</span><strong>{r.users.ai_week}</strong></div>
+        </div>
+      </Panel>
+
+      <Panel title={`For ${r.projection.users} learners`} note="What the same number of active learners would cost, at today's habits and at every limit.">
+        <div className="adm-kpis">
+          <div><span>A day, as now</span><strong>{money(r.projection.day_usd)}</strong><small>{money(r.projection.per_active_user_day_usd)} per active learner a day</small></div>
+          <div><span>A week, as now</span><strong>{money(r.projection.week_usd)}</strong></div>
+          <div><span>A day, worst case</span><strong>{money(r.projection.worst_day_usd)}</strong></div>
+          <div><span>A week, worst case</span><strong>{money(r.projection.worst_week_usd)}</strong></div>
+        </div>
+      </Panel>
+
+      <Panel title="By feature" note="Calls and learners are for the last 30 days.">
+        <table className="adm-table">
+          <thead><tr><th>Feature</th><th>Today</th><th>This week</th><th>This month</th><th>All time</th><th>Calls</th><th>Learners</th></tr></thead>
+          <tbody>
+            {r.features.map((f) => (
+              <tr key={f.feature} className={f.total_usd === 0 ? "muted" : ""}>
+                <td>{f.feature}</td>
+                <td className="adm-num">{money(f.today_usd)}</td><td className="adm-num">{money(f.week_usd)}</td>
+                <td className="adm-num">{money(f.month_usd)}</td><td className="adm-num">{money(f.total_usd)}</td>
+                <td className="adm-num">{f.calls_30d}</td><td className="adm-num">{f.users_30d}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {r.fish_audio_30d_usd > 0 && <p className="muted small-text">Jarvis's voice (Fish Audio, billed separately): {money(r.fish_audio_30d_usd)} in 30 days.</p>}
+      </Panel>
+
+      <Panel title="Last 30 days">
         <div className="adm-grid">
           <table className="adm-table">
-            <thead><tr><th>Day</th><th>Tokens</th><th>Requests</th><th>Cost</th></tr></thead>
+            <thead><tr><th>Day</th><th>Spend</th><th>Learners</th><th>Mostly</th></tr></thead>
             <tbody>
-              {[...s.days].reverse().map((d) => (
-                <tr key={d.day}>
-                  <td>{d.day}</td>
-                  <td><span className="adm-inline"><Bar value={d.tokens} max={most} /><span className="adm-num">{d.tokens.toLocaleString()}</span></span></td>
-                  <td className="adm-num">{d.requests}</td>
-                  <td className="adm-num">{usd(d.cost_usd)}</td>
-                </tr>
-              ))}
+              {[...r.days].reverse().map((d) => {
+                const top = Object.entries(d.by_feature).sort((a, b) => b[1] - a[1])[0];
+                return (
+                  <tr key={d.day}>
+                    <td>{d.day}</td>
+                    <td><span className="adm-inline"><Bar value={d.total_usd} max={most} /><span className="adm-num">{money(d.total_usd)}</span></span></td>
+                    <td className="adm-num">{d.users}</td>
+                    <td className="muted">{top && top[1] > 0 ? top[0] : ""}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           <div>
-            <h3>By model</h3>
-            <table className="adm-table">
-              <tbody>{s.by_model.map((m) => <tr key={m.name}><td>{m.name}</td><td className="adm-num">{m.tokens.toLocaleString()}</td><td className="adm-num">{usd(m.cost_usd)}</td></tr>)}</tbody>
-            </table>
             <h3>Top learners</h3>
-            <table className="adm-table">
-              <tbody>{s.top_learners.map((m) => <tr key={m.name}><td>{m.name}</td><td className="adm-num">{m.tokens.toLocaleString()}</td><td className="adm-num">{usd(m.cost_usd)}</td></tr>)}</tbody>
-            </table>
+            <table className="adm-table"><tbody>{r.top_users.map((t) => <tr key={t.name}><td>{t.name}<div className="muted small-text">{t.main_feature}</div></td><td className="adm-num">{money(t.usd_30d)}</td></tr>)}</tbody></table>
+            <h3>Top labs</h3>
+            <table className="adm-table"><tbody>{r.top_labs.map((t) => <tr key={t.name}><td>{t.name}<div className="muted small-text">{t.main_feature}</div></td><td className="adm-num">{money(t.usd_30d)}</td></tr>)}</tbody></table>
           </div>
         </div>
-      )}
-    </Panel>
+        <ul className="muted small-text">{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+      </Panel>
+    </>
   );
 }
 
@@ -823,7 +884,7 @@ export default function AdminPage() {
         {tab === "learners" && <LearnersTab />}
         {tab === "access" && <AccessTab />}
         {tab === "machines" && <MachinesTab />}
-        {tab === "ai" && <SpendTab />}
+        {tab === "ai" && <AiUsageTab />}
         {tab === "jarvis" && <JarvisTab />}
         {tab === "errors" && <ErrorsTab />}
         {tab === "library" && <LibraryTab />}
