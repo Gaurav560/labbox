@@ -1,5 +1,14 @@
 # Changelog
 
+## 8 December: the arena pages, calmer
+
+- The owner, on the quiz lobby: "dont fill up too many data, this looks too much vibe coded". Each arena header is now
+  the title and one plain line (`ArenaHero({page, title, intro})`): no kicker, tagline, number tiles or side panel (the
+  leader card, the challenge clock and the quiz timer ring are gone). The quiz lobby is the play card alone, without the
+  four step tiles. Smaller plain titles (no gradient), no glows on cards, buttons, bars or avatars, a fainter backdrop,
+  sentence-case labels instead of spaced capitals. Their CSS was removed, not hidden. Both designs; the six related
+  browser suites pass (16 and 18).
+
 ## 8 December: the arena, a look of their own for the leaderboard, challenges and quiz battles
 
 - The owner: no Ukiyo prints on challenges, quizzes and hackathons, then "make it completely new": the Arena direction

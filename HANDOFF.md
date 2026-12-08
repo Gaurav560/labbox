@@ -7,6 +7,8 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
+- **8 December: the arena pages made calmer** (owner: "too much vibe coded"). Pushed on both branches, NOT deployed.
+  Keep them sparse: a title, one line, then the thing itself.
 - **8 December: the arena look** for the leaderboard, challenges and quiz (owner chose Arena, game-like, leaderboard too).
   LIVE 8 December (release 14ff79a8, GitHub Deploy workflow). A hackathons page should use `.arena` and `components/Arena.tsx`.
 - **Docker and Kubernetes lab (owner, 8 December: "full standard")**: plan sent 8 December, waiting for the owner's answers: Sysbox on the AWS server, a cap of 2 machines on 8 GB, a laptop-only privileged mode for testing, two courses (Docker from zero to ship, Kubernetes from zero) with Busboard.

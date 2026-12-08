@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 8 Dec: arena pages CALMER (owner: "too much vibe coded"): title + one line, no stat tiles, side panels or step tiles, no glows. Both designs, tests green, not deployed yet.
 - 8 Dec: ARENA look for leaderboard, challenges, quiz (owner: "make it completely new", game-like, leaderboard too): dark in both themes, accent per page, live panels (leader, ticking clocks, timer ring). Both designs, tests green, LIVE 8 Dec (14ff79a8).
 - 8 Dec: LIVE 98a74b4c (the arena pages redesign), through the GitHub Deploy button.
 - 8 Dec, night: REDESIGN of leaderboard, challenges and quiz pages (owner: "ui is pretty mid"): shared Arena header with prints on Ukiyo, podium, avatars, score bars, grouped challenge list, two-column quiz lobby. Both designs, tests green, NOT deployed.

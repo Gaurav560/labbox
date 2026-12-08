@@ -7,7 +7,7 @@ import { ApiError, quizApi, type QuizState, type QuizTopic } from "../api";
 import { useAuth } from "../auth";
 import Logo from "../components/Logo";
 import ProfileMenu from "../components/ProfileMenu";
-import { ArenaHero, ArenaNav, Avatar, useSecond } from "../components/Arena";
+import { ArenaHero, ArenaNav, Avatar } from "../components/Arena";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
 import LessonMarkdown from "../lesson/LessonMarkdown";
 
@@ -28,24 +28,6 @@ function Shell({ children, lobby }: { children: React.ReactNode; lobby?: boolean
         {children}
       </main>
       {lobby && <footer className="lib-footer"><SiteLinks /><Copyright /></footer>}
-    </div>
-  );
-}
-
-/** The lobby's live panel: a 15 second question clock running on a loop. */
-function TimerRing() {
-  const now = useSecond();
-  const left = QUESTION_SECONDS - (Math.floor(now / 1000) % (QUESTION_SECONDS + 1));
-  const r = 52, c = 2 * Math.PI * r;
-  return (
-    <div className="ar-spot qz-ring">
-      <p className="ar-spot-k">Every question</p>
-      <svg viewBox="0 0 120 120" width="150" height="150" aria-hidden="true">
-        <circle cx="60" cy="60" r={r} className="qz-ring-track" />
-        <circle cx="60" cy="60" r={r} className="qz-ring-run" strokeDasharray={c} strokeDashoffset={c * (1 - left / QUESTION_SECONDS)} />
-        <text x="60" y="70" textAnchor="middle" className="qz-ring-num">{left}</text>
-      </svg>
-      <p className="ar-spot-foot">seconds. The faster you answer, the more you score.</p>
     </div>
   );
 }
@@ -72,24 +54,9 @@ function Lobby() {
   const nick = nickname.trim() || undefined;
   return (
     <Shell lobby>
-      <ArenaHero page="quiz" live kicker="Live · real time · up to 20 players" title="Quiz battles"
-        tagline="Ten questions. Fifteen seconds each."
-        intro="Questions from LabBox's own courses, the same one for every player at the same moment. Play a stranger in a quick match, or make a room and send the code to friends."
-        stats={[
-          { label: "Questions", value: topics.length ? (topics.find((t) => t.id === "mixed")?.questions ?? "...") : "..." },
-          { label: "Topics", value: topics.length || "..." },
-          { label: "XP a day", value: "Up to 20" },
-        ]}
-        aside={<TimerRing />} />
-      <div className="qz-layout">
-      <ol className="qz-how" aria-label="How a battle works">
-        <li><strong>Pick a topic.</strong> Every course mixed, one track, or a single course you are taking.</li>
-        <li><strong>Same question, same moment.</strong> 15 seconds each. A right answer scores 500 to 1000 points: the faster, the more.</li>
-        <li><strong>Learn from every answer.</strong> After each question you see the right one, why, and how many got it.</li>
-        <li><strong>Earn XP.</strong> 10 XP a day for playing, 10 more for winning. It counts on the leaderboard.</li>
-      </ol>
+      <ArenaHero page="quiz" title="Quiz battles"
+        intro="Ten questions from LabBox's courses, fifteen seconds each. Play a stranger, or make a room for friends." />
       <div className="qz-lobby qz-card">
-        <p className="ar-kicker">{user ? "Play now" : "Have a look, then play"}</p>
         {user && (
           <label className="qz-field">Your name in the battle
             <input value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={20} placeholder="Your display name" />
@@ -120,7 +87,6 @@ function Lobby() {
         </form>
         </>)}
         {error && <p className="error">{error}</p>}
-      </div>
       </div>
     </Shell>
   );

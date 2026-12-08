@@ -1,7 +1,7 @@
 /* The arena pages (owner, 8 December): the leaderboard, challenges and quiz battles (hackathons later) share one look of
-   their own, game-like and dark in both themes, whatever the site's design. A strip links them; a header gives a kicker,
-   a big title, a line in the page's colour, the intro, scoreboard numbers and, on the right, one live thing (the week's
-   leader, a ticking clock, a timer ring). Styles: the "arena" block in styles.css. Same file on both designs. */
+   their own, game-like and dark in both themes, whatever the site's design. A strip links them; a header gives the title
+   and one line, nothing more (owner, 8 December: "dont fill up too many data"). Styles: the "arena" block in styles.css.
+   Same file on both designs. */
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -25,25 +25,11 @@ export function ArenaNav({ page }: { page: ArenaPage }) {
   );
 }
 
-export interface ArenaStat { label: string; value: ReactNode }
-
-export function ArenaHero({ page, kicker, title, tagline, intro, stats, live, aside }: {
-  page: ArenaPage; kicker: string; title: string; tagline: ReactNode; intro: ReactNode; stats: ArenaStat[]; live?: boolean; aside?: ReactNode;
-}) {
+export function ArenaHero({ page, title, intro }: { page: ArenaPage; title: string; intro: ReactNode }) {
   return (
     <header className={`ar-hero ar-${page}`}>
-      <div className="ar-hero-text">
-        <p className="ar-kicker">{live && <span className="ar-live" aria-hidden="true" />}{kicker}</p>
-        <h1 className="ar-title lb-title">{title}</h1>
-        <p className="ar-tagline">{tagline}</p>
-        <p className="muted lb-intro ar-intro">{intro}</p>
-        {stats.length > 0 && (
-          <dl className="ar-stats">
-            {stats.map((s) => <div key={s.label}><dt>{s.label}</dt><dd>{s.value}</dd></div>)}
-          </dl>
-        )}
-      </div>
-      {aside && <div className="ar-aside">{aside}</div>}
+      <h1 className="ar-title lb-title">{title}</h1>
+      <p className="muted lb-intro ar-intro">{intro}</p>
     </header>
   );
 }
@@ -80,12 +66,6 @@ export function nextMondayIST(now = Date.now()): string {
   const d = new Date(now + IST_MS);
   const days = ((8 - d.getUTCDay()) % 7) || 7;
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + days) - IST_MS).toISOString();
-}
-
-/** The first day of next month in India, as an ISO string. */
-export function nextMonthIST(now = Date.now()): string {
-  const d = new Date(now + IST_MS);
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - IST_MS).toISOString();
 }
 
 /** A round letter (or a figure for a hidden name), coloured from the name so a person keeps one colour. */
