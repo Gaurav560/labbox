@@ -32,7 +32,7 @@
   lettered answers, a seconds counter, a progress strip of the ten questions, avatars on the scores.
 - Same files on both designs; styles in `styles.css` (shared) and `ukiyo.css` (prints, paper, rules). Checked at 360 px
   to 1440 px, light and dark, signed in and out; the leaderboard, leagues, teams, challenges, quiz and home browser
-  tests pass on both designs (16 and 18). LIVE 8 December (release 14ff79a8).
+  tests pass on both designs (16 and 18).
 
 ## 8 December: the GitHub Deploy button deploys to AWS
 
