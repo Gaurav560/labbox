@@ -2620,7 +2620,7 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .profile-phone-only { display: none; }
 @media (max-width: 560px) {
   .topbar { min-width: 0; }
-  .topbar > .btn-ghost { display: none; }
+  .topbar > .btn-ghost:not([aria-label^="Switch to"]) { display: none; } /* the theme switch stays on phones (owner, 9 December) */
   .profile-phone-only { display: flex; }
 }
 .cert-sheet > * { min-width: 0; }
