@@ -12,7 +12,7 @@ tags:
 - python
 - challenges
 level: intermediate
-estimated_minutes: 263
+estimated_minutes: 446
 listed: false
 reveal: all
 before_you_start:
@@ -162,6 +162,126 @@ chapters:
     - Split on dots and check you have exactly four parts.
     - Each part must be digits only and at most 255.
     - A part longer than one character must not start with zero.
+- id: d11-mask-card
+  title: 'Daily: Hide the card number'
+  file: chapters/d11-mask-card.md
+  minutes: 10
+  tasks:
+  - id: mask_card
+    title: 'mask.py: hide the card number'
+    xp: 20
+    hints:
+    - Remove the spaces and dashes before counting digits.
+    - The visible part is the last four characters; the rest is as many stars as there are other digits.
+    - Short numbers (four digits or fewer) are returned as they are.
+- id: d12-anagram
+  title: 'Daily: Same letters, new word'
+  file: chapters/d12-anagram.md
+  minutes: 10
+  tasks:
+  - id: is_anagram
+    title: 'anagram.py: same letters, new word'
+    xp: 20
+    hints:
+    - Make both phrases lowercase and remove the spaces first.
+    - 'Then count each letter: two phrases match when their counts match.'
+    - Same letters but different counts (aab and abb) is not an anagram.
+- id: d13-luhn
+  title: 'Daily: A typo in the IMEI?'
+  file: chapters/d13-luhn.md
+  minutes: 12
+  tasks:
+  - id: luhn_ok
+    title: 'luhn.py: a typo in the imei?'
+    xp: 25
+    hints:
+    - 'Walk the digits from the right with enumerate(reversed(...)): positions 1, 3, 5 ... are the ones to double.'
+    - A doubled digit above 9 counts as that number minus 9.
+    - Valid when the sum is divisible by 10; reject letters and one-digit input first.
+- id: d14-camel
+  title: 'Daily: From snake to camel'
+  file: chapters/d14-camel.md
+  minutes: 10
+  tasks:
+  - id: to_camel
+    title: 'names.py: from snake to camel'
+    xp: 20
+    hints:
+    - Split on the underscore and keep only the non-empty pieces.
+    - The first piece is all lowercase; every later piece starts with a capital letter.
+    - An empty name, or only underscores, gives an empty string.
+- id: d15-missing-token
+  title: 'Daily: The missing token'
+  file: chapters/d15-missing-token.md
+  minutes: 10
+  tasks:
+  - id: missing_token
+    title: 'tokens.py: the missing token'
+    xp: 20
+    hints:
+    - If one token is missing, how many were printed? One more than you saw.
+    - Add up what 1 to n should total, with the formula or with sum(range(...)).
+    - The difference between what should be there and what is there is the answer.
+- id: d16-streak
+  title: 'Daily: The longest practice streak'
+  file: chapters/d16-streak.md
+  minutes: 12
+  tasks:
+  - id: longest_streak
+    title: 'streak.py: the longest practice streak'
+    xp: 25
+    hints:
+    - A set removes repeats and makes 'is this day there?' fast.
+    - 'Only start counting at a day whose day before is missing: that is the start of a run.'
+    - Count forward from each start and keep the longest.
+- id: d17-flatten
+  title: 'Daily: Boxes inside boxes'
+  file: chapters/d17-flatten.md
+  minutes: 10
+  tasks:
+  - id: flatten
+    title: 'flatten.py: boxes inside boxes'
+    xp: 20
+    hints:
+    - Check each entry with isinstance(entry, list).
+    - For a list entry, flatten it the same way and add all of its results.
+    - 'Strings are items: only real lists are opened.'
+- id: d18-sms-wrap
+  title: 'Daily: Fit it on the display'
+  file: chapters/d18-sms-wrap.md
+  minutes: 12
+  tasks:
+  - id: wrap
+    title: 'wrap.py: fit it on the display'
+    xp: 25
+    hints:
+    - Split the text into words with split(), which also ignores extra spaces.
+    - A word joins the current line if the line, a space and the word together still fit the width.
+    - When it does not fit, save the line and start a new one with that word; save the last line at the end.
+- id: d19-duration
+  title: 'Daily: How long did the build take?'
+  file: chapters/d19-duration.md
+  minutes: 10
+  tasks:
+  - id: human_time
+    title: 'duration.py: how long did the build take?'
+    xp: 20
+    hints:
+    - divmod(seconds, 3600) gives the hours and the seconds left over.
+    - Do the same with 60 on what is left for minutes and seconds.
+    - Keep only the parts that are not zero, and fall back to "0s".
+- id: d20-two-prices
+  title: 'Daily: Two items, exact budget'
+  file: chapters/d20-two-prices.md
+  minutes: 12
+  tasks:
+  - id: two_items
+    title: 'budget.py: two items, exact budget'
+    xp: 25
+    hints:
+    - Walk the list once, remembering each price and where you first saw it in a dict.
+    - 'For the current price, the partner you need is budget minus that price: is it already in the dict?'
+    - Look for the partner before you store the current price, so an item is never paired with itself.
 - id: w01-spares
   title: 'Weekly: The spare parts store'
   file: chapters/w01-spares.md
@@ -211,6 +331,30 @@ chapters:
     - 'A dict keeps insertion order: the first key is the one used longest ago, if every use moves its key to the end.'
     - To move a key to the end, pop it and put it back.
     - After a put, if there are more entries than capacity, delete the first key of the dict.
+- id: w05-token-counter
+  title: 'Weekly: The token counter'
+  file: chapters/w05-token-counter.md
+  minutes: 35
+  tasks:
+  - id: token_counter
+    title: 'counter.py: the token counter'
+    xp: 50
+    hints:
+    - Keep two deques, one per group, and one counter for token numbers that both share.
+    - call() takes from the left of the priority deque if it has anyone, else from the general one.
+    - Token numbers keep counting up even after visitors are called.
+- id: w06-sliding-limit
+  title: 'Weekly: Not too many OTPs'
+  file: chapters/w06-sliding-limit.md
+  minutes: 40
+  tasks:
+  - id: sliding_limit
+    title: 'limiter.py: not too many otps'
+    xp: 60
+    hints:
+    - Keep a deque of request times per key; a defaultdict(deque) makes one on first use.
+    - Before deciding, pop times from the left while they are at least a window old (time <= now - window).
+    - Allow and record only when fewer than limit times remain; a refused request is not recorded.
 cover: cover.svg
 cover_credit:
   by: 'Logos: python'

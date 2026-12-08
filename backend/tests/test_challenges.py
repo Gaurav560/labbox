@@ -22,10 +22,16 @@ def client() -> TestClient:
     return TestClient(app)
 
 
-def test_the_lab_holds_ten_daily_and_four_weekly_challenges(client):
+def counts() -> tuple[int, int]:
+    """Dailies and weeklies in the lab (14 on 6 December, 26 since 9 December: tests follow the lab)."""
+    ids = [c.id for c in get_lab("challenges").chapters]
+    return sum(i.startswith("d") for i in ids), sum(i.startswith("w") for i in ids)
+
+
+def test_the_lab_holds_daily_and_weekly_challenges(client):
     lab = get_lab("challenges")
-    ids = [c.id for c in lab.chapters]
-    assert sum(i.startswith("d") for i in ids) == 10 and sum(i.startswith("w") for i in ids) == 4
+    daily, weekly = counts()
+    assert daily >= 10 and weekly >= 4
     assert not lab.listed and lab.reveal == "all" and all(len(c.tasks) == 1 for c in lab.chapters)
 
 
@@ -35,7 +41,7 @@ def test_a_new_daily_each_day_and_a_new_weekly_each_week(client):
     d1, w1 = challenges.scheduled(monday + timedelta(days=1))
     assert d0 == "d01-run-length" and d1 == "d02-balanced" and w0 == w1 == "w01-spares"
     assert challenges.scheduled(monday + timedelta(days=7))[1] == "w02-next-train"
-    assert challenges.scheduled(monday + timedelta(days=10))[0] == "d01-run-length"  # ten dailies, then round again
+    assert challenges.scheduled(monday + timedelta(days=counts()[0]))[0] == "d01-run-length"  # every daily, then round again
     late = datetime(2026, 12, 7, 19, 0)  # 00:30 on Tuesday in India
     assert challenges.scheduled(late)[0] == "d02-balanced"
 
@@ -69,5 +75,5 @@ def test_the_board_ranks_the_fastest_solves_from_opening_the_challenge(client):
 
 def test_the_api(client):
     got = client.get("/api/challenges").json()
-    assert got["daily"]["kind"] == "daily" and got["weekly"]["kind"] == "weekly" and len(got["archive"]) == 14
+    assert got["daily"]["kind"] == "daily" and got["weekly"]["kind"] == "weekly" and len(got["archive"]) == sum(counts())
     assert got["daily"]["solved"] is False
