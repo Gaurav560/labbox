@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 8 Dec: LIVE 98a74b4c (the arena pages redesign), through the GitHub Deploy button.
 - 8 Dec, night: REDESIGN of leaderboard, challenges and quiz pages (owner: "ui is pretty mid"): shared Arena header with prints on Ukiyo, podium, avatars, score bars, grouped challenge list, two-column quiz lobby. Both designs, tests green, NOT deployed.
 - 8 Dec: LIVE a09c92e9 through the GitHub Deploy button (first time; SSH refused from a new home address): security checklist, VS Code files, Privacy policy, home menu, Challenges and Quiz battles open to look at, greeting by name.
 - 8 Dec: ITEM 4: the GitHub Deploy workflow's live check points at labs.telusko.com; deploys through GitHub (production branch, server timer), no SSH needed.

@@ -518,7 +518,7 @@ room and with people talking nearby.
   - [x] Redesign (8 December, owner: "ui is pretty mid"): the leaderboard, challenges and quiz pages share a header
     (kicker, big title, a line in colour, live numbers; a woodblock print on Ukiyo), a strip linking the three, avatars,
     score bars, a numbered podium, challenges grouped like the dashboard, a two-column quiz lobby, a room-code card.
-    Committed on both designs, NOT deployed yet: waiting for the owner's look and "deploy".
+    LIVE 8 December (release 98a74b4c).
 
 ### 2h. AWS trial server (owner, 29 November: "deploy first to aws ... on and off ... for a week")
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 8 December, night: the leaderboard, challenges and quiz pages redesigned (not deployed yet)
+## 8 December, night: the leaderboard, challenges and quiz pages redesigned (live, 98a74b4c)
 
 - The owner: "ui is pretty mid" for the three pages. They now share `components/Arena.tsx`: a strip linking Leaderboard,
   Challenges and Quiz battles, and a header like the dashboard's (a small kicker, a big title, one line in colour, the
