@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Direction B: Night shift</title>
+<style>
+@font-face { font-family: "Bricolage Grotesque"; src: url(/node_modules/@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-700-normal.woff2) format("woff2"); font-weight: 700; }
+@font-face { font-family: "Bricolage Grotesque"; src: url(/node_modules/@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-500-normal.woff2) format("woff2"); font-weight: 500; }
+@font-face { font-family: "Inter"; src: url(/node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2) format("woff2"); font-weight: 400; }
+@font-face { font-family: "Inter"; src: url(/node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2) format("woff2"); font-weight: 600; }
+@font-face { font-family: "JetBrains Mono"; src: url(/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+:root { --ground: #0d1014; --panel: #141920; --raise: #1b222b; --ink: #e8ebef; --muted: #98a2b0; --line: #26303b; --red: #f0544f;
+  --ai: #5b9dff; --lang: #34d399; --fw: #fbbf24; --db: #22d3ee; --ops: #f472b6; }
+* { box-sizing: border-box; } body { margin: 0; background: #000; font: 16px/1.55 Inter, system-ui, sans-serif; color: var(--ink); }
+.frame { width: 1440px; height: 900px; margin: 0 0 40px; background: var(--ground); position: relative; overflow: hidden; }
+.nav { height: 64px; display: flex; align-items: center; gap: 28px; padding: 0 64px; }
+.mark { display: flex; align-items: center; gap: 10px; font: 700 19px "Bricolage Grotesque"; } .mark i { width: 26px; height: 26px; border-radius: 7px; background: var(--ink); color: var(--ground); display: grid; place-items: center; font: 13px "JetBrains Mono"; font-style: normal; }
+.nav a { color: var(--muted); font-weight: 600; font-size: 15px; } .nav .sp { flex: 1; }
+.rail { height: 3px; display: flex; } .rail span { flex: 1; }
+.btn { display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 999px; font: 600 15px Inter; border: 1px solid var(--line); background: var(--raise); color: var(--ink); }
+.btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+.head { text-align: center; padding: 64px 0 0; }
+h1 { margin: 0 auto; max-width: 980px; font: 700 68px/1.0 "Bricolage Grotesque"; letter-spacing: -.035em; }
+h1 span { color: var(--lang); }
+.lede { margin: 20px auto 26px; max-width: 60ch; color: var(--muted); font-size: 19px; }
+.app { position: absolute; left: 120px; right: 120px; top: 440px; height: 520px; border: 1px solid var(--line); border-radius: 16px 16px 0 0; background: var(--panel); display: grid; grid-template-columns: 360px 1fr 360px; overflow: hidden; }
+.col { border-right: 1px solid var(--line); padding: 20px; font-size: 14px; } .col:last-child { border-right: 0; }
+.col h3 { margin: 6px 0 8px; font: 600 19px "Bricolage Grotesque"; }
+.tag { font-size: 12px; font-weight: 600; color: var(--ai); }
+.code { font: 13px/1.75 "JetBrains Mono"; color: #cdd3db; } .k { color: #ff8f6b; } .f { color: var(--ai); } .c { color: #6b7684; } .s { color: var(--lang); }
+.term { font: 13px/1.75 "JetBrains Mono"; color: #cdd3db; }
+.pass { margin-top: 14px; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 10px; background: rgba(52,211,153,.1); color: var(--lang); font-weight: 600; }
+.lab { display: grid; grid-template-columns: 460px 1fr; height: 833px; }
+.lab .lesson { padding: 32px 40px; background: var(--panel); border-right: 1px solid var(--line); }
+.lab h2 { font: 700 32px/1.12 "Bricolage Grotesque"; letter-spacing: -.02em; margin: 12px 0 14px; }
+.lab .lesson p { color: #c5ccd5; } .steps { display: flex; gap: 6px; } .steps i { width: 26px; height: 4px; border-radius: 2px; background: var(--line); } .steps i.on { background: var(--ai); }
+.box { margin-top: 20px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--raise); }
+.tabs { height: 42px; display: flex; align-items: center; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); } .tabs span { padding: 6px 12px; border-radius: 8px; } .tabs .on { background: var(--raise); color: var(--ink); }
+.ed { padding: 18px 22px; } .tm { position: absolute; left: 460px; right: 0; bottom: 0; height: 280px; background: #090b0e; border-top: 1px solid var(--line); padding: 16px 22px; }
+.foot { position: absolute; left: 0; bottom: 0; width: 460px; padding: 18px 40px; display: flex; border-top: 1px solid var(--line); background: var(--panel); }
+</style></head><body>
+<section class="frame" id="home">
+  <div class="rail"><span style="background:var(--ai)"></span><span style="background:var(--lang)"></span><span style="background:var(--fw)"></span><span style="background:var(--db)"></span><span style="background:var(--ops)"></span></div>
+  <nav class="nav"><span class="mark"><i>&gt;_</i>LabBox</span><a>Courses</a><a>AI labs</a><a>Leaderboard</a><a>Pricing</a><span class="sp"></span><a>Log in</a><span class="btn primary">Start free</span></nav>
+  <div class="head">
+    <h1>Build AI apps on a real machine, <span>checked</span> line by line.</h1>
+    <p class="lede">25 courses, 978 tasks. Each one runs in a Linux machine in your browser and is checked by real tests, so you know it works before you move on.</p>
+    <span class="btn primary">Start the first lesson free</span> &nbsp; <span class="btn">Browse the AI courses</span>
+  </div>
+  <div class="app">
+    <div class="col"><span class="tag">LangGraph · Chapter 6</span><h3>Route the complaint</h3>Harsh's water board gets 300 complaints a day. Send burst pipes to the repair crew and billing questions to accounts.<div class="pass">✓ 2 of 2 passed · first try</div></div>
+    <div class="col code"><span class="k">def</span> <span class="f">route</span>(state):<br>&nbsp;&nbsp;kind = state[<span class="s">"kind"</span>]<br>&nbsp;&nbsp;<span class="k">if</span> kind == <span class="s">"leak"</span>:<br>&nbsp;&nbsp;&nbsp;&nbsp;<span class="k">return</span> <span class="s">"repair_crew"</span><br>&nbsp;&nbsp;<span class="k">return</span> <span class="s">"accounts"</span><br><br>graph.add_conditional_edges(<br>&nbsp;&nbsp;<span class="s">"classify"</span>, route)</div>
+    <div class="col term">$ python run.py "pipe burst near ward 12"<br><span class="c">classify → leak</span><br><span class="c">route → repair_crew</span><br>Ticket R-2041 sent to the repair crew.<br>$ ▍</div>
+  </div>
+</section>
+<section class="frame" id="lab">
+  <nav class="nav" style="border-bottom:1px solid var(--line)"><span class="mark"><i>&gt;_</i>LabBox</span><a>← Labs</a><b style="font-size:15px">RAG and vector databases</b><span style="color:var(--muted);font-size:15px">Ch 4 · Chunking that keeps meaning</span><span class="sp"></span><span style="color:var(--lang);font-size:14px">● Running</span><span class="btn">Read</span></nav>
+  <div class="lab">
+    <div class="lesson"><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></div><h2>A chunk should hold one idea, not one page.</h2>
+      <p>Fieldbook's rangers ask "where was the tiger seen last week?" The answer sits in two sentences of a 14-page report. Cut every 800 characters and the two sentences land in different chunks.</p><p>Split on headings, then paragraphs: 300 to 600 characters with a 60-character overlap.</p>
+      <div class="box">recall@5: 0.62 → <b style="color:var(--lang)">0.86</b> &nbsp;·&nbsp; 41 → 58 chunks</div></div>
+    <div><div class="tabs"><span class="on">chunk.py</span><span>search.py</span><span>reports/</span></div>
+      <div class="ed code"><span class="k">def</span> <span class="f">chunk</span>(text: str) -&gt; list[str]:<br>&nbsp;&nbsp;parts = split_on_headings(text)<br>&nbsp;&nbsp;<span class="c"># TODO (task keep_meaning): paragraphs, 300 to 600 chars, 60 overlap</span><br>&nbsp;&nbsp;<span class="k">return</span> parts</div></div>
+  </div>
+  <div class="tm term">learner@fieldbook:~$ python eval.py<br>recall@5 = 0.62 (41 chunks)<br>learner@fieldbook:~$ ▍</div>
+  <div class="foot"><span class="btn">← Back</span><span style="flex:1"></span><span class="btn primary">Continue →</span></div>
+</section>
+</body></html>

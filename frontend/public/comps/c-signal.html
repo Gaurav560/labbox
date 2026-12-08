@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Direction C: Signal</title>
+<style>
+@font-face { font-family: "Schibsted Grotesk"; src: url(/node_modules/@fontsource/schibsted-grotesk/files/schibsted-grotesk-latin-400-normal.woff2) format("woff2"); font-weight: 400; }
+@font-face { font-family: "Schibsted Grotesk"; src: url(/node_modules/@fontsource/schibsted-grotesk/files/schibsted-grotesk-latin-600-normal.woff2) format("woff2"); font-weight: 600; }
+@font-face { font-family: "Schibsted Grotesk"; src: url(/node_modules/@fontsource/schibsted-grotesk/files/schibsted-grotesk-latin-800-normal.woff2) format("woff2"); font-weight: 800; }
+@font-face { font-family: "JetBrains Mono"; src: url(/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+:root { --ground: #ffffff; --ink: #0b0c0e; --muted: #5b616b; --line: #e6e7ea; --red: #e5484d;
+  --ai: #2457f5; --lang: #0f9d63; --fw: #f2a516; --db: #0aa5c2; --ops: #e2367f; }
+* { box-sizing: border-box; } body { margin: 0; background: #ccc; font: 16px/1.5 "Schibsted Grotesk", system-ui, sans-serif; color: var(--ink); }
+.frame { width: 1440px; height: 900px; margin: 0 0 40px; background: var(--ground); position: relative; overflow: hidden; }
+.nav { height: 64px; display: flex; align-items: center; gap: 28px; padding: 0 56px; border-bottom: 2px solid var(--ink); }
+.mark { font-weight: 800; font-size: 20px; letter-spacing: -.02em; } .mark i { font: 15px "JetBrains Mono"; font-style: normal; margin-right: 6px; }
+.nav a { font-weight: 600; font-size: 15px; } .nav .sp { flex: 1; }
+.btn { display: inline-flex; align-items: center; height: 46px; padding: 0 22px; border-radius: 4px; font: 600 15px "Schibsted Grotesk"; border: 2px solid var(--ink); background: #fff; }
+.btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+.top { display: grid; grid-template-columns: 1fr 470px; gap: 48px; padding: 56px 56px 0; }
+h1 { margin: 0; font-weight: 800; font-size: 82px; line-height: .95; letter-spacing: -.045em; }
+.lede { margin: 22px 0 26px; font-size: 20px; color: var(--muted); max-width: 44ch; }
+.mini { border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; align-self: start; }
+.mini .h { display: flex; justify-content: space-between; padding: 10px 14px; font-weight: 600; font-size: 14px; border-bottom: 2px solid var(--ink); }
+.mini .code { font: 13px/1.75 "JetBrains Mono"; padding: 14px; } .k { color: #c2410c; } .f { color: var(--ai); } .s { color: var(--lang); } .c { color: #9aa0a6; }
+.mini .t { background: var(--ink); color: #e5e7eb; font: 13px/1.75 "JetBrains Mono"; padding: 12px 14px; }
+.ok { display: flex; gap: 10px; padding: 12px 14px; background: #e9f8f0; color: var(--lang); font-weight: 600; border-top: 2px solid var(--ink); }
+.shelves { position: absolute; left: 0; right: 0; bottom: 0; height: 250px; display: grid; grid-template-columns: 2.2fr 1.3fr 1fr 1fr 1fr; }
+.shelf { padding: 22px 26px; color: #fff; display: flex; flex-direction: column; justify-content: space-between; }
+.shelf b { font-size: 30px; font-weight: 800; letter-spacing: -.03em; line-height: 1; } .shelf span { font-size: 15px; opacity: .92; } .shelf small { font-size: 14px; font-weight: 600; }
+.lab { display: grid; grid-template-columns: 460px 1fr; height: 834px; }
+.lab .lesson { padding: 34px 40px; border-right: 2px solid var(--ink); }
+.lab h2 { font: 800 36px/1.05 "Schibsted Grotesk"; letter-spacing: -.03em; margin: 14px 0 16px; }
+.kicker-free { display: flex; gap: 4px; } .kicker-free i { width: 30px; height: 6px; background: var(--line); } .kicker-free i.on { background: var(--db); }
+.box { margin-top: 20px; border: 2px solid var(--ink); padding: 14px; font-weight: 600; }
+.tabs { height: 44px; display: flex; border-bottom: 2px solid var(--ink); font-size: 14px; font-weight: 600; } .tabs span { padding: 12px 18px; border-right: 1px solid var(--line); } .tabs .on { background: var(--ink); color: #fff; }
+.ed { padding: 18px 22px; font: 13px/1.75 "JetBrains Mono"; }
+.tm { position: absolute; left: 460px; right: 0; bottom: 0; height: 280px; background: var(--ink); color: #e5e7eb; font: 13px/1.75 "JetBrains Mono"; padding: 16px 22px; }
+.foot { position: absolute; left: 0; bottom: 0; width: 458px; padding: 18px 40px; display: flex; border-top: 2px solid var(--ink); background: #fff; }
+</style></head><body>
+<section class="frame" id="home">
+  <nav class="nav"><span class="mark"><i>&gt;_</i>LabBox</span><a>Courses</a><a>AI labs</a><a>Leaderboard</a><a>Pricing</a><span class="sp"></span><a>Log in</a><span class="btn primary">Start free</span></nav>
+  <div class="top">
+    <div><h1>Learn to build with AI. On a real machine.</h1>
+      <p class="lede">Lessons beside an editor and a terminal on a Linux machine in your browser. Every task is checked by a real test: 978 of them across 25 courses.</p>
+      <span class="btn primary">Start the first lesson free</span> &nbsp; <span class="btn">How a lab works</span></div>
+    <div class="mini"><div class="h"><span>Spring AI · Chapter 9</span><span style="color:var(--lang)">● running</span></div>
+      <div class="code"><span class="k">@Tool</span>(description = <span class="s">"Opening hours of a gallery"</span>)<br>String <span class="f">hours</span>(String gallery) {<br>&nbsp;&nbsp;<span class="k">return</span> museum.hoursOf(gallery);<br>}</div>
+      <div class="t">$ ./mvnw -q test<br>Tests run: 2, Failures: 0</div>
+      <div class="ok">✓ Atlas answers "when does the bronze gallery open?" from the tool</div></div>
+  </div>
+  <div class="shelves">
+    <div class="shelf" style="background:var(--ai)"><small>AI engineering</small><b>11 courses</b><span>Agents, RAG, LangGraph, Spring AI, MCP, evals, agent security</span></div>
+    <div class="shelf" style="background:var(--lang)"><small>Languages</small><b>5 courses</b><span>Python, Java, JavaScript, Go, Rust</span></div>
+    <div class="shelf" style="background:var(--fw);color:var(--ink)"><small>Frameworks</small><b>3</b><span>Spring Boot, FastAPI, Express</span></div>
+    <div class="shelf" style="background:var(--db)"><small>Databases</small><b>3</b><span>SQL, Postgres, Redis</span></div>
+    <div class="shelf" style="background:var(--ops)"><small>DevOps and design</small><b>3</b><span>Linux, Git, a rate limiter</span></div>
+  </div>
+</section>
+<section class="frame" id="lab">
+  <nav class="nav"><span class="mark"><i>&gt;_</i>LabBox</span><a>← Labs</a><b>RAG and vector databases</b><span style="color:var(--muted)">Ch 4 · Chunking that keeps meaning</span><span class="sp"></span><span style="color:var(--lang);font-weight:600">● Running</span><span class="btn">Read</span></nav>
+  <div class="lab">
+    <div class="lesson"><div class="kicker-free"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></div><h2>A chunk should hold one idea, not one page.</h2>
+      Fieldbook's rangers ask "where was the tiger seen last week?" The answer sits in two sentences of a 14-page report. Cut every 800 characters and the two land in different chunks.<br><br>Split on headings, then paragraphs: 300 to 600 characters with a 60-character overlap.
+      <div class="box">recall@5 0.62 → <span style="color:var(--lang)">0.86</span> · 41 → 58 chunks</div></div>
+    <div><div class="tabs"><span class="on">chunk.py</span><span>search.py</span><span>reports/</span></div>
+      <div class="ed"><span class="k">def</span> <span class="f">chunk</span>(text: str) -&gt; list[str]:<br>&nbsp;&nbsp;parts = split_on_headings(text)<br>&nbsp;&nbsp;<span class="c"># TODO (task keep_meaning): paragraphs, 300 to 600 chars, 60 overlap</span><br>&nbsp;&nbsp;<span class="k">return</span> parts</div></div>
+  </div>
+  <div class="tm">learner@fieldbook:~$ python eval.py<br>recall@5 = 0.62 (41 chunks)<br>learner@fieldbook:~$ ▍</div>
+  <div class="foot"><span class="btn">← Back</span><span style="flex:1"></span><span class="btn primary">Continue →</span></div>
+</section>
+</body></html>

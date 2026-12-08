@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Direction A: Workbench</title>
+<style>
+@font-face { font-family: "Instrument Sans"; src: url(/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2) format("woff2"); font-weight: 400; }
+@font-face { font-family: "Instrument Sans"; src: url(/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2) format("woff2"); font-weight: 600; }
+@font-face { font-family: "Instrument Sans"; src: url(/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2) format("woff2"); font-weight: 700; }
+@font-face { font-family: "JetBrains Mono"; src: url(/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+:root { --ground: #f6f4ef; --panel: #fffefb; --ink: #17191e; --muted: #5d6370; --line: #e2ddd2; --red: #e5484d;
+  --ai: #2f6feb; --lang: #0e9f6e; --fw: #d97706; --db: #0891b2; --ops: #db2777; --ease: cubic-bezier(.23,1,.32,1); }
+* { box-sizing: border-box; } body { margin: 0; background: #ddd; font: 16px/1.55 "Instrument Sans", system-ui, sans-serif; color: var(--ink); }
+.frame { width: 1440px; height: 900px; margin: 0 0 40px; background: var(--ground); position: relative; overflow: hidden; }
+.nav { height: 64px; display: flex; align-items: center; gap: 28px; padding: 0 64px; border-bottom: 1px solid var(--line); }
+.mark { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; } .mark i { width: 26px; height: 26px; border-radius: 7px; background: var(--ink); display: grid; place-items: center; color: #fff; font: 13px "JetBrains Mono"; font-style: normal; }
+.nav a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 15px; } .nav .sp { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 10px; font: 600 15px "Instrument Sans"; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+.btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+.hero { display: grid; grid-template-columns: 520px 1fr; gap: 56px; padding: 72px 64px 0; }
+h1 { margin: 0; font-size: 64px; line-height: 1.02; letter-spacing: -.035em; font-weight: 700; }
+h1 em { font-style: normal; color: var(--ai); }
+.lede { margin: 22px 0 28px; font-size: 19px; color: var(--muted); max-width: 46ch; }
+.facts { display: flex; gap: 28px; margin-top: 34px; color: var(--muted); font-size: 15px; } .facts b { color: var(--ink); font-size: 22px; display: block; letter-spacing: -.02em; }
+.app { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: 0 30px 60px -30px rgba(40,30,10,.28), 0 2px 6px rgba(40,30,10,.05); overflow: hidden; height: 560px; display: grid; grid-template-rows: 40px 1fr; }
+.bar { display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); } .bar b { color: var(--ink); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lang); }
+.work { display: grid; grid-template-columns: 300px 1fr; }
+.lesson { padding: 20px; border-right: 1px solid var(--line); font-size: 14px; } .lesson h3 { margin: 6px 0 8px; font-size: 18px; letter-spacing: -.01em; }
+.chip { display: inline-block; font-size: 12px; font-weight: 600; color: var(--ai); background: #eaf1fe; border-radius: 6px; padding: 2px 8px; }
+.task { margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fbfaf6; }
+.code { font: 13px/1.7 "JetBrains Mono"; padding: 16px 18px; } .k { color: #c2410c; } .s { color: #0e7a55; } .c { color: #9aa0a6; } .f { color: var(--ai); }
+.term { position: absolute; left: 0; right: 0; bottom: 0; height: 170px; background: #14161a; color: #d6d9de; font: 13px/1.7 "JetBrains Mono"; padding: 14px 18px; }
+.editor { position: relative; } .ok { color: #4ade80; }
+.check { position: absolute; right: 16px; bottom: 186px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--panel); border: 1px solid #b7e4cf; border-radius: 10px; font-weight: 600; font-size: 14px; box-shadow: 0 10px 24px -12px rgba(14,159,110,.5); }
+.check i { width: 22px; height: 22px; border-radius: 50%; background: var(--lang); color: #fff; display: grid; place-items: center; font-style: normal; font-size: 13px; }
+.tracks { position: absolute; left: 64px; right: 64px; bottom: 40px; display: flex; gap: 10px; }
+.tracks span { flex: 1; height: 6px; border-radius: 3px; }
+/* lab page */
+.lab { display: grid; grid-template-columns: 440px 1fr; height: 836px; }
+.lab .lesson { font-size: 16px; padding: 32px 36px; background: var(--panel); } .lab .lesson h2 { font-size: 30px; letter-spacing: -.02em; margin: 10px 0 14px; line-height: 1.15; }
+.steps { display: flex; gap: 6px; margin-bottom: 18px; } .steps i { width: 26px; height: 4px; border-radius: 2px; background: var(--line); } .steps i.on { background: var(--ink); }
+.lab .editor { background: #fffefb; border-left: 1px solid var(--line); }
+.tabs { height: 40px; display: flex; align-items: end; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--line); font-size: 13px; } .tabs span { padding: 8px 14px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--ground); } .tabs span.on { background: #fffefb; font-weight: 600; }
+.foot { position: absolute; bottom: 0; left: 0; width: 440px; padding: 18px 36px; display: flex; gap: 10px; border-top: 1px solid var(--line); background: var(--panel); }
+</style></head><body>
+<section class="frame" id="home">
+  <nav class="nav"><span class="mark"><i>&gt;_</i>LabBox</span><a>Courses</a><a>AI labs</a><a>Leaderboard</a><a>Pricing</a><span class="sp"></span><a>Log in</a><span class="btn primary">Start free</span></nav>
+  <div class="hero">
+    <div>
+      <h1>Learn <em>AI engineering</em> and code on a real machine.</h1>
+      <p class="lede">Every lesson opens a Linux machine in your browser with an editor and a terminal. You write the code, press Check, and a real test tells you it works.</p>
+      <span class="btn primary">Start the first lesson free</span> &nbsp; <span class="btn">See the 11 AI courses</span>
+      <div class="facts"><span><b>25</b>courses</span><span><b>978</b>checked tasks</span><span><b>0</b>installs</span></div>
+    </div>
+    <div class="app">
+      <div class="bar"><span class="dot"></span><b>Build your own AI agent from scratch</b> · Chapter 3 of 8 · machine running</div>
+      <div class="work">
+        <div class="lesson"><span class="chip">Task 2 of 2</span><h3>Give the agent a tool</h3>Gearlog's agent must look up a piece of rescue kit before it answers. Add <code>find_item</code> to the tools list and call it when the model asks.
+          <div class="task">✓ Task 1 passed · first try<br><span style="color:var(--muted)">Task 2: call the tool and return its result</span></div></div>
+        <div class="editor"><div class="code"><span class="k">def</span> <span class="f">run_turn</span>(messages, tools):<br>&nbsp;&nbsp;reply = model.chat(messages, tools=tools)<br>&nbsp;&nbsp;<span class="k">for</span> call <span class="k">in</span> reply.tool_calls:<br>&nbsp;&nbsp;&nbsp;&nbsp;result = TOOLS[call.name](**call.args)<br>&nbsp;&nbsp;&nbsp;&nbsp;messages.append(tool_message(call, result))<br>&nbsp;&nbsp;<span class="k">return</span> reply<br><br><span class="c"># the model may ask for find_item("rope, 60 m")</span></div>
+          <div class="check"><i>✓</i> 2 of 2 checks passed</div>
+          <div class="term">learner@gearlog:~$ python agent.py "is the 60 m rope in?"<br><span class="c">→ tool find_item(name="rope, 60 m")</span><br>Yes: 2 in store B, last checked 3 Dec.<br>learner@gearlog:~$ <span class="ok">▍</span></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="tracks"><span style="background:var(--ai)"></span><span style="background:var(--lang)"></span><span style="background:var(--fw)"></span><span style="background:var(--db)"></span><span style="background:var(--ops)"></span></div>
+</section>
+<section class="frame" id="lab">
+  <nav class="nav"><span class="mark"><i>&gt;_</i>LabBox</span><a>← Labs</a><b style="font-size:15px">RAG and vector databases</b><span style="color:var(--muted);font-size:15px">Ch 4 · Chunking that keeps meaning</span><span class="sp"></span><span class="dot"></span><span style="font-size:14px;color:var(--muted)">Running</span><span class="btn">Read</span></nav>
+  <div class="lab">
+    <div class="lesson"><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></div><span class="chip">Concept</span><h2>A chunk should hold one idea, not one page.</h2>
+      Fieldbook's rangers ask "where was the tiger seen last week?" The answer sits in two sentences of a 14-page report. Cut the report every 800 characters and the two sentences land in different chunks, so neither scores well.<br><br>Split on headings first, then on paragraphs, and keep chunks between 300 and 600 characters with a 60-character overlap.
+      <div class="task" style="margin-top:22px">Before: 41 chunks, recall@5 = 0.62<br>After: 58 chunks, recall@5 = <b style="color:var(--lang)">0.86</b></div></div>
+    <div class="editor"><div class="tabs"><span class="on">chunk.py</span><span>search.py</span><span>reports/</span></div>
+      <div class="code"><span class="k">def</span> <span class="f">chunk</span>(text: str) -&gt; list[str]:<br>&nbsp;&nbsp;parts = split_on_headings(text)<br>&nbsp;&nbsp;<span class="c"># TODO (task keep_meaning): paragraphs, 300 to 600 chars, 60 overlap</span><br>&nbsp;&nbsp;<span class="k">return</span> parts</div>
+      <div class="term" style="height:260px">learner@fieldbook:~$ python eval.py<br>recall@5 = 0.62 &nbsp;(41 chunks)<br>learner@fieldbook:~$ <span class="ok">▍</span></div></div>
+  </div>
+  <div class="foot"><span class="btn">← Back</span><span class="sp" style="flex:1"></span><span class="btn primary">Continue →</span></div>
+</section>
+</body></html>
