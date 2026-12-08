@@ -96,7 +96,6 @@ export default function ChallengesPage() {
     document.title = "Challenges | LabBox by Telusko";
     challengesApi.today().then(setData).catch(() => setError("The challenges could not load."));
   }, []);
-  const solved = data ? data.archive.filter((c) => c.solved).length : 0;
   const now = new Set(data ? [data.daily.chapter_id, data.weekly.chapter_id] : []);
   return (
     <div className="lb-page arena arena-challenges">
@@ -108,24 +107,8 @@ export default function ChallengesPage() {
       </header>
       <main className="lb-main ar-main">
         <ArenaNav page="challenges" />
-        <ArenaHero page="challenges" kicker="Daily · weekly · timed" title="Challenges"
-          tagline="One small problem a day, a bigger one every week."
-          intro={<>Real Python problems, checked on a real machine like every LabBox task. The clock starts when you open a
-            challenge; the fastest correct solves go on its board. New daily challenge at midnight, new weekly one on Monday
-            (India time).</>}
-          stats={[
-            { label: "Challenges", value: data ? data.archive.length : "..." },
-            { label: "Daily", value: data ? `${data.daily.xp} XP` : "..." },
-            { label: "Weekly", value: data ? `${data.weekly.xp} XP` : "..." },
-            ...(user ? [{ label: "You solved", value: `${solved} of ${data?.archive.length ?? "..."}` }] : []),
-          ]}
-          aside={
-            <div className="ar-spot ar-spot-clock">
-              <p className="ar-spot-k">Next daily challenge in</p>
-              <Countdown until={nextMidnightIST()} className="ar-clock-big" />
-              <p className="ar-spot-foot">Next weekly in <Countdown until={nextMondayIST()} /></p>
-            </div>
-          } />
+        <ArenaHero page="challenges" title="Challenges"
+          intro="A small Python problem every day, a bigger one every week. The fastest correct solves go on the board." />
         {error && <p className="error">{error}</p>}
         {data && (
           <>

@@ -8,7 +8,7 @@ import { useAuth } from "../auth";
 import Logo from "../components/Logo";
 import ProfileMenu from "../components/ProfileMenu";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
-import { ArenaHero, ArenaNav, Avatar, Countdown, nextMondayIST, nextMonthIST } from "../components/Arena";
+import { ArenaHero, ArenaNav, Avatar } from "../components/Arena";
 
 type Kind = "overall" | "accuracy";
 type View = Kind | "league" | "teams" | "tracks";
@@ -94,30 +94,14 @@ function GroupsView({ which, period }: { which: "teams" | "tracks"; period: Boar
     </>
   );
 }
-const TAGLINES: Record<View, string> = {
-  overall: "Who is building the most.", accuracy: "Right the first time.", league: "Your group, this week.",
-  teams: "Your class, your office, your friends.", tracks: "Which track is busiest.",
+
+const INTROS: Record<View, string> = {
+  overall: "XP from real work: tasks passed, chapters and labs finished. The week starts on Monday, India time.",
+  accuracy: "Tasks solved on the first try, with no hint and no failed check.",
+  league: "A group of up to 30 learners each week. The top 7 move up a league, the bottom 5 move down.",
+  teams: "A team's score is the average XP of its top 5 members, so a small team can win.",
+  tracks: "Everyone counts for the track they learned most in this week.",
 };
-/** The header's live panel: who leads this board, and the clock to the end of the period. */
-function LeaderSpot({ board, kind, period }: { board: Board | null; kind: Kind; period: BoardPeriod }) {
-  const leader = board?.rows[0];
-  const until = period === "month" ? nextMonthIST() : nextMondayIST();
-  return (
-    <div className="ar-spot">
-      <p className="ar-spot-k">{period === "all" ? "Leading of all time" : period === "month" ? "Leading this month" : "Leading this week"}</p>
-      {leader ? (
-        <>
-          <span className="ar-spot-ava"><Avatar name={leader.name} size="huge" /></span>
-          <p className="ar-spot-name">{who(leader)}</p>
-          <p className="ar-spot-val">{kind === "overall" ? `${leader.xp} XP` : `${leader.accuracy}% first try`}</p>
-        </>
-      ) : (
-        <p className="ar-spot-name ar-spot-empty">{board ? "No one yet. Be first." : "Every week, a new race."}</p>
-      )}
-      {period !== "all" && <p className="ar-spot-foot">{period === "month" ? "Month" : "Week"} ends in <Countdown until={until} /></p>}
-    </div>
-  );
-}
 
 const PERIODS: [BoardPeriod, string][] = [["week", "This week"], ["month", "This month"], ["all", "All time"]];
 const REFRESH_MS = 30_000;
@@ -346,23 +330,7 @@ export default function LeaderboardPage() {
       </header>
       <main className="lb-main ar-main">
         <ArenaNav page="leaderboard" />
-        <ArenaHero page="leaderboard" live kicker="Live · updates every 30 seconds" title="Leaderboard"
-          tagline={TAGLINES[view]}
-          intro={view === "teams"
-            ? "Teams of any kind (a class, an office team, friends) made and joined with a code. A team's score is the average XP of its top 5 members, so a small team can win."
-            : view === "tracks"
-            ? "This week, everyone counts for the track they learned most in. A track's score is its learners' average XP."
-            : view === "league"
-            ? "Every week you play in a group of up to 30 learners in your league: Hello World, Script, Compiler, Kernel, Cluster, Mainframe. The top 7 move up, the bottom 5 move down (in groups of 15 or more). A week off never moves you down."
-            : kind === "overall"
-            ? "XP from real work: tasks passed on a real machine, chapters and labs finished, the daily drill. Every reward is paid once, so re-running a check never adds points. The week starts on Monday, India time."
-            : `Tasks solved on the first try: no hint used and no failed check while it was the task you were on. At least ${board?.min_solved ?? 5} solved to be ranked.`}
-          stats={[
-            { label: "Ranked", value: boardView ? (board ? board.total : "...") : "Live" },
-            { label: "Leagues", value: "6 tiers" },
-            { label: "Refresh", value: "30 s" },
-          ]}
-          aside={<LeaderSpot board={boardView ? board : null} kind={kind} period={period} />} />
+        <ArenaHero page="leaderboard" title="Leaderboard" intro={INTROS[view]} />
         <div className="lb-controls">
           <div className="lb-tabs" role="tablist" aria-label="Board">
             {views.map(([k, label]) => (
