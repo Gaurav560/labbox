@@ -8,8 +8,8 @@ update it at the end of every session. Earlier, longer versions of it are in git
 ## Resume here
 
 - **8 December: the arena look** for the leaderboard, challenges and quiz (owner chose Arena, game-like, leaderboard too).
-  Pushed on both branches, NOT deployed; the owner says "deploy". A hackathons page should use `.arena` and `components/Arena.tsx`.
-- **Docker and Kubernetes lab (owner, 8 December: "full standard")**: plan sent, waiting for an OK (needs a runtime choice on the server).
+  LIVE 8 December (release 14ff79a8, GitHub Deploy workflow). A hackathons page should use `.arena` and `components/Arena.tsx`.
+- **Docker and Kubernetes lab (owner, 8 December: "full standard")**: plan sent 8 December, waiting for the owner's answers: Sysbox on the AWS server, a cap of 2 machines on 8 GB, a laptop-only privileged mode for testing, two courses (Docker from zero to ship, Kubernetes from zero) with Busboard.
 - **8 December, night: the leaderboard, challenges and quiz pages redesigned** (owner: "ui is pretty mid", then went
   to sleep). LIVE 8 December, release 98a74b4c (deploys: Actions, Deploy, or
   `gh workflow run deploy --ref master -f ref=design/ukiyo`). Shared header:
