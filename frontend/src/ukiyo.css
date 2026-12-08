@@ -2492,68 +2492,10 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 /* "Coming soon" lives in the description note, small (owner, 1 December: "remove it from the vertical names") */
 .uh-slip-soon { display: block; font: 700 9.5px var(--font-code); letter-spacing: .18em; text-transform: uppercase; color: #b4432c; margin-bottom: 3px; }
 
-/* ---------- the arena pages (owner, 8 December: leaderboard, challenges, quiz battles): a print beside the header,
-   paper cards, ruled tables like the dashboard's directory ---------- */
-.ar-hero { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: stretch; }
-.ar-art { display: block; position: relative; min-height: 300px; overflow: hidden; border: 1px solid var(--rule); box-shadow: var(--shadow); background: var(--card); }
-.ar-art-img { transition: transform 1.2s ease; }
-.ar-hero:hover .ar-art-img { transform: scale(1.03); }
-.ar-art figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 12px 8px; font-size: 11px; color: #fff;
-  background: linear-gradient(transparent, #0009); }
-.ar-leaderboard .ar-art-img { background-image: url(/ukiyo/red-fuji.webp); background-position: 70% center; }
-.ar-challenges .ar-art-img { background-image: url(/ukiyo/great-wave.webp); background-position: 35% center; }
-.ar-quiz .ar-art-img { background-image: url(/ukiyo/heroes/hiroshige-coast.webp); background-position: 60% center; }
-@media (max-width: 760px) { .ar-hero { grid-template-columns: 1fr; gap: 20px; } .ar-art { min-height: 170px; order: -1; } }
-.ar-tagline { color: var(--vermilion); }
-.ar-nav { border-bottom-color: var(--rule); }
-.ar-nav-link { font: 600 11.5px var(--font-code); letter-spacing: .14em; text-transform: uppercase; padding: 12px 14px; }
-.ar-nav-link.on { border-bottom-color: var(--vermilion); }
-.ar-stats { border-top: 2px solid var(--text); }
-.ar-stats > div { border-right-color: var(--rule); }
-.ar-stats dd { font: 600 26px/1.1 var(--font-serif); }
-
-.lb-tabs { border-radius: 0; border-color: var(--rule); background: var(--card); }
-.lb-tab { border-radius: 0; font: 600 11.5px var(--font-code); letter-spacing: .08em; text-transform: uppercase; padding: 8px 14px; }
-.lb-tab.on { background: var(--text); color: var(--bg); }
-.lb-table { background: transparent; border: 0; border-radius: 0; border-top: 2px solid var(--text); }
-.lb-table th { font: 600 10.5px var(--font-code); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.lb-table th, .lb-table td { padding: 12px 10px; border-bottom-color: var(--rule); }
-.lb-table tbody tr { transition: background var(--t-soft); }
-.lb-table tbody tr:hover td { background: color-mix(in srgb, var(--text) 4%, transparent); }
+/* ---------- leaderboard pieces outside the arena (8 December): the course page's boards, the dashboard's league card
+   and ticker, in paper and rules. The arena pages themselves have their own look (styles.css, .arena). ---------- */
 .lb-rank { font: 600 18px var(--font-serif); color: var(--muted); }
-.lb-name { font-weight: 500; }
-.lb-me td, .lb-mini .lb-me { background: color-mix(in srgb, var(--vermilion) 9%, transparent); }
-.lb-bar i { background: var(--vermilion); }
-.lb-empty { border-color: var(--rule); border-radius: 0; background: var(--card); font-style: italic; }
-.lb-step-name { font: 600 18px var(--font-serif); }
-.lb-step-base { border-radius: 0; border-color: var(--rule); }
-.lb-step-1 .lb-step-base { background: color-mix(in srgb, var(--gold) 20%, var(--card)); }
-.lb-step-2 .lb-step-base { background: color-mix(in srgb, var(--slate) 14%, var(--card)); }
-.lb-step-3 .lb-step-base { background: color-mix(in srgb, var(--earth) 18%, var(--card)); }
+.lb-mini .lb-me { background: color-mix(in srgb, var(--vermilion) 9%, transparent); }
 .lb-mini { border-radius: 0; border-color: var(--rule); }
 .lb-mini li { border-bottom-color: var(--rule); }
-.tm-panel, .lg-rival, .lg-card, .tk { border-radius: 0; border-color: var(--rule); }
-.lg-ladder li { border-radius: 0; border-color: var(--rule); font: 600 11px var(--font-code); letter-spacing: .06em; }
-
-.ch-card { border-radius: 0; border-color: var(--rule); box-shadow: var(--shadow); }
-.ch-card.ch-daily { border-top: 4px solid var(--river); } .ch-card.ch-weekly { border-top: 4px solid var(--vermilion); }
-.ch-renew { border-radius: 0; border-color: var(--rule); }
-.ch-meta li { border-radius: 0; }
-.ch-board-wrap { border-top-color: var(--rule); }
-.ch-group-title span:first-child { font: 600 26px/1.1 var(--font-serif); letter-spacing: -0.015em; }
-.ch-archive li { border-bottom-color: var(--rule); }
-.ch-row:hover .ch-row-go { color: var(--vermilion); }
-.ch-row-title { font: 600 19px/1.2 var(--font-serif); letter-spacing: -0.01em; }
-.ch-now { border-radius: 0; background: var(--vermilion); }
-.ch-archive li.is-solved .ch-row-title { text-decoration: line-through; text-decoration-color: var(--vermilion); text-decoration-thickness: 2px; }
-
-.qz-how { border-top-color: var(--text); }
-.qz-how li { border-bottom-color: var(--rule); }
-.qz-how li::before { color: var(--vermilion); }
-.qz-lobby.qz-card { border-radius: 0; border-color: var(--rule); box-shadow: var(--shadow); }
-.qz-field input, .qz-field select, .tm-form input { border-radius: 0; border-color: var(--rule); }
-.qz-question { border-radius: 0; border-color: var(--rule); font: 600 1.3rem/1.35 var(--font-serif); }
-.qz-dots li { border-radius: 0; } .qz-dots li.now { background: var(--vermilion); }
-.qz-timer { border-radius: 0; } .qz-timer.is-low span { background: var(--vermilion); }
-.qz-scores, .qz-reveal { border-radius: 0; border-color: var(--rule); }
-.qz-code-card { border-radius: 0; border-color: var(--rule); box-shadow: var(--shadow); }
+.lg-card, .tk { border-radius: 0; border-color: var(--rule); }

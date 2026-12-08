@@ -8,8 +8,7 @@ import { useAuth } from "../auth";
 import Logo from "../components/Logo";
 import ProfileMenu from "../components/ProfileMenu";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
-import ThemeButton from "../components/ThemeButton";
-import { ArenaHero, ArenaNav, Avatar, nextMondayIST, nextMonthIST } from "../components/Arena";
+import { ArenaHero, ArenaNav, Avatar, Countdown, nextMondayIST, nextMonthIST } from "../components/Arena";
 
 type Kind = "overall" | "accuracy";
 type View = Kind | "league" | "teams" | "tracks";
@@ -99,6 +98,27 @@ const TAGLINES: Record<View, string> = {
   overall: "Who is building the most.", accuracy: "Right the first time.", league: "Your group, this week.",
   teams: "Your class, your office, your friends.", tracks: "Which track is busiest.",
 };
+/** The header's live panel: who leads this board, and the clock to the end of the period. */
+function LeaderSpot({ board, kind, period }: { board: Board | null; kind: Kind; period: BoardPeriod }) {
+  const leader = board?.rows[0];
+  const until = period === "month" ? nextMonthIST() : nextMondayIST();
+  return (
+    <div className="ar-spot">
+      <p className="ar-spot-k">{period === "all" ? "Leading of all time" : period === "month" ? "Leading this month" : "Leading this week"}</p>
+      {leader ? (
+        <>
+          <span className="ar-spot-ava"><Avatar name={leader.name} size="huge" /></span>
+          <p className="ar-spot-name">{who(leader)}</p>
+          <p className="ar-spot-val">{kind === "overall" ? `${leader.xp} XP` : `${leader.accuracy}% first try`}</p>
+        </>
+      ) : (
+        <p className="ar-spot-name ar-spot-empty">{board ? "No one yet. Be first." : "Every week, a new race."}</p>
+      )}
+      {period !== "all" && <p className="ar-spot-foot">{period === "month" ? "Month" : "Week"} ends in <Countdown until={until} /></p>}
+    </div>
+  );
+}
+
 const PERIODS: [BoardPeriod, string][] = [["week", "This week"], ["month", "This month"], ["all", "All time"]];
 const REFRESH_MS = 30_000;
 
@@ -311,11 +331,10 @@ export default function LeaderboardPage() {
   const boardView = view === "overall" || view === "accuracy";
 
   return (
-    <div className="lb-page">
+    <div className="lb-page arena arena-leaderboard">
       <header className="topbar">
         <Logo to="/" />
         <span className="spacer" />
-        <ThemeButton />
         {user ? (
           <>
             <Link className="btn btn-small btn-ghost" to="/labs">Labs</Link>
@@ -339,11 +358,11 @@ export default function LeaderboardPage() {
             ? "XP from real work: tasks passed on a real machine, chapters and labs finished, the daily drill. Every reward is paid once, so re-running a check never adds points. The week starts on Monday, India time."
             : `Tasks solved on the first try: no hint used and no failed check while it was the task you were on. At least ${board?.min_solved ?? 5} solved to be ranked.`}
           stats={[
-            ...(boardView ? [{ label: "Ranked", value: board ? board.total : "..." }] : []),
-            { label: period === "all" && boardView ? "Counting since" : period === "month" && (boardView || view === "teams") ? "Month ends in" : "Week ends in",
-              value: period === "all" && boardView ? "Day one" : timeLeft(period === "month" && (boardView || view === "teams") ? nextMonthIST() : nextMondayIST()) },
+            { label: "Ranked", value: boardView ? (board ? board.total : "...") : "Live" },
             { label: "Leagues", value: "6 tiers" },
-          ]} />
+            { label: "Refresh", value: "30 s" },
+          ]}
+          aside={<LeaderSpot board={boardView ? board : null} kind={kind} period={period} />} />
         <div className="lb-controls">
           <div className="lb-tabs" role="tablist" aria-label="Board">
             {views.map(([k, label]) => (

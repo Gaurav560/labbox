@@ -1,8 +1,8 @@
-/* The arena pages' shared parts (owner, 8 December: the leaderboard, challenges and quiz pages looked plain). A strip
-   that links the three pages, and a header like the dashboard's: a kicker, a big title, one line in colour, the intro,
-   live numbers, and a picture. Ukiyo puts a woodblock print in the picture (ukiyo.css); the other design a colour
-   panel. Same file on both designs. */
-import type { ReactNode } from "react";
+/* The arena pages (owner, 8 December): the leaderboard, challenges and quiz battles (hackathons later) share one look of
+   their own, game-like and dark in both themes, whatever the site's design. A strip links them; a header gives a kicker,
+   a big title, a line in the page's colour, the intro, scoreboard numbers and, on the right, one live thing (the week's
+   leader, a ticking clock, a timer ring). Styles: the "arena" block in styles.css. Same file on both designs. */
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 export type ArenaPage = "leaderboard" | "challenges" | "quiz";
@@ -13,18 +13,11 @@ const PAGES: [ArenaPage, string, string][] = [
   ["quiz", "/quiz", "Quiz battles"],
 ];
 
-/** Public domain prints (shown on Ukiyo only). */
-const CREDITS: Record<ArenaPage, string> = {
-  leaderboard: "Hokusai, Fine Wind, Clear Morning, about 1831",
-  challenges: "Hokusai, The Great Wave off Kanagawa, about 1831",
-  quiz: "Hiroshige, A Great Wave by the Coast, about 1835",
-};
-
 export function ArenaNav({ page }: { page: ArenaPage }) {
   return (
     <nav className="ar-nav" aria-label="Compete">
       {PAGES.map(([id, to, label]) => (
-        <Link key={id} to={to} className={`ar-nav-link ${id === page ? "on" : ""}`} aria-current={id === page ? "page" : undefined}>
+        <Link key={id} to={to} className={`ar-nav-link ar-nav-${id} ${id === page ? "on" : ""}`} aria-current={id === page ? "page" : undefined}>
           {label}
         </Link>
       ))}
@@ -34,8 +27,8 @@ export function ArenaNav({ page }: { page: ArenaPage }) {
 
 export interface ArenaStat { label: string; value: ReactNode }
 
-export function ArenaHero({ page, kicker, title, tagline, intro, stats, live }: {
-  page: ArenaPage; kicker: string; title: string; tagline: ReactNode; intro: ReactNode; stats: ArenaStat[]; live?: boolean;
+export function ArenaHero({ page, kicker, title, tagline, intro, stats, live, aside }: {
+  page: ArenaPage; kicker: string; title: string; tagline: ReactNode; intro: ReactNode; stats: ArenaStat[]; live?: boolean; aside?: ReactNode;
 }) {
   return (
     <header className={`ar-hero ar-${page}`}>
@@ -50,12 +43,28 @@ export function ArenaHero({ page, kicker, title, tagline, intro, stats, live }: 
           </dl>
         )}
       </div>
-      <figure className="ar-art" aria-hidden="true">
-        <span className="ar-art-img" />
-        <figcaption>{CREDITS[page]}</figcaption>
-      </figure>
+      {aside && <div className="ar-aside">{aside}</div>}
     </header>
   );
+}
+
+/** Re-renders every second while mounted (for ticking clocks). */
+export function useSecond(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  return now;
+}
+
+/** A ticking clock to a moment: "19:11:04", or "5d 19:11:04" past a day. */
+export function Countdown({ until, className }: { until: string; className?: string }) {
+  const now = useSecond();
+  const left = Math.max(0, Math.floor((new Date(until).getTime() - now) / 1000));
+  const d = Math.floor(left / 86400), h = Math.floor((left % 86400) / 3600), m = Math.floor((left % 3600) / 60), s = left % 60;
+  const hms = [h, m, s].map((n) => String(n).padStart(2, "0")).join(":");
+  return <span className={`ar-clock ${className ?? ""}`}>{d > 0 ? `${d}d ${hms}` : hms}</span>;
 }
 
 const IST_MS = 5.5 * 3600_000;
@@ -80,13 +89,13 @@ export function nextMonthIST(now = Date.now()): string {
 }
 
 /** A round letter (or a figure for a hidden name), coloured from the name so a person keeps one colour. */
-export function Avatar({ name, size }: { name: string; size?: "big" }) {
+export function Avatar({ name, size }: { name: string; size?: "big" | "huge" }) {
   const hidden = name === "A learner" || name === "You (name hidden)";
   const letter = name.replace(/[^A-Za-z0-9]/g, "").charAt(0).toUpperCase() || "?";
   let h = 0;
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return (
-    <span className={`ar-ava ar-ava-${h % 6} ${hidden ? "is-hidden" : ""} ${size === "big" ? "is-big" : ""}`} aria-hidden="true">
+    <span className={`ar-ava ar-ava-${h % 6} ${hidden ? "is-hidden" : ""} ${size ? `is-${size}` : ""}`} aria-hidden="true">
       {hidden ? (
         <svg viewBox="0 0 20 20" width="58%" height="58%"><circle cx="10" cy="6.5" r="3.6" fill="currentColor" /><path d="M3 18c.6-4 3.4-6 7-6s6.4 2 7 6z" fill="currentColor" /></svg>
       ) : letter}
