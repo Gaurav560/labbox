@@ -26,7 +26,7 @@ jobs:
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { ref: "${{ inputs.ref }}" }
       - id: sha
         run: |
@@ -47,7 +47,7 @@ jobs:
     permissions:
       contents: write  # only this job, only to move the production branch
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { ref: "${{ needs.resolve.outputs.sha }}", fetch-depth: 0 }
       - name: Move the production branch to this commit
         run: git push --force origin "${{ needs.resolve.outputs.sha }}:refs/heads/production"
