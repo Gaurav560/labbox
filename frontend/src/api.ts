@@ -326,7 +326,7 @@ export interface AdminLearner { id: number; username: string; joined: string; is
 export interface SpendRow { name: string; requests: number; tokens: number; cost_usd: number }
 export interface AdminSpend { days: { day: string; requests: number; tokens: number; cost_usd: number }[]; by_model: SpendRow[]; top_learners: SpendRow[] }
 /** OpenAI credit and usage (owner, 9 December): GET /api/admin/ai-usage. Money in US dollars; days in India time. */
-export interface AiCredit { added_usd: number | null; since: string | null; spent_since_usd: number; left_usd: number | null; days_left: number | null }
+export interface AiCredit { added_usd: number | null; since: string | null; spent_since_usd: number; left_usd: number | null; days_left: number | null; out_of_credit_at?: string | null }
 export interface AiFeatureRow { feature: string; today_usd: number; week_usd: number; month_usd: number; total_usd: number; calls_30d: number; users_30d: number }
 export interface AiDayRow { day: string; total_usd: number; by_feature: Record<string, number>; users: number }
 export interface AiTopRow { name: string; usd_30d: number; main_feature: string }

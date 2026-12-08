@@ -558,6 +558,10 @@ function AiUsageTab() {
     <>
       <Panel title="OpenAI credit" note="Enter the balance after each top-up; what is left counts down from it as LabBox spends."
         actions={<button className="btn btn-small" onClick={() => { setData(null); reload(); }}>Refresh</button>}>
+        {r.credit.out_of_credit_at && Date.now() - new Date(/Z|\+/.test(r.credit.out_of_credit_at) ? r.credit.out_of_credit_at : `${r.credit.out_of_credit_at}Z`).getTime() < 2 * 86_400_000 && (
+          <p className="error">OpenAI refused for want of credit (or its key) at {when(r.credit.out_of_credit_at)}. Learners see
+            "The AI is resting". Top up on platform.openai.com, then enter the new balance below.</p>
+        )}
         <div className="adm-kpis">
           <div className={low ? "is-low" : ""}><span>Left</span><strong>{money(r.credit.left_usd)}</strong>
             <small>{r.credit.added_usd == null ? "enter a top-up below" : `of ${money(r.credit.added_usd)} since ${r.credit.since}`}</small></div>
