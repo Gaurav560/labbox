@@ -208,7 +208,7 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
 
 - [x] Admin, OpenAI tab: the credit left and how long it lasts, spend by feature, day, learner and lab, learners now, the
       cost of 100 learners (9 December; not deployed yet).
-- [ ] A friendly "AI is resting" message when the OpenAI budget or credit runs out.
+- [x] A friendly "AI is resting" message when OpenAI's credit or key fails (9 December; not deployed yet).
 - [ ] Inspect AI out of the evals lab image; a theme switch on the phone lab page; more challenges; GitHub Actions off
       Node 20; React Router 7; a VS Code upgrade routine (items 11 to 16, owner said yes).
 - [ ] Disk quotas on a separate disk, and the nightly backups copied to S3 (owner said yes; name the AWS resources first).

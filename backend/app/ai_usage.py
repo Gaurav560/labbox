@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 from sqlmodel import Session, col, func, select
 
-from . import jarvis
+from . import ai_resting, jarvis
 from .config import get_settings
 from .jarvis_live.usage import GUEST_PREFIX
 from .models import JarvisSession, JarvisTurn, LearnerActivity, LlmRequest, SiteSetting, User, utcnow
@@ -67,6 +67,7 @@ class Credit(BaseModel):
     spent_since_usd: float
     left_usd: float | None
     days_left: float | None  # at the last 7 days' average; None when nothing was spent
+    out_of_credit_at: datetime | None = None  # when OpenAI last refused for want of credit or a key (ai_resting.py)
 
 
 class FeatureRow(BaseModel):
@@ -217,7 +218,8 @@ def report(session: Session, now: datetime | None = None) -> Report:
     per_day = last7 / 7
     left = round(added - spent_since, 2) if added is not None else None
     credit = Credit(added_usd=added, since=credit_since, spent_since_usd=round(spent_since, 4), left_usd=left,
-                    days_left=round(left / per_day, 1) if left is not None and per_day > 0 else None)
+                    days_left=round(left / per_day, 1) if left is not None and per_day > 0 else None,
+                    out_of_credit_at=ai_resting.last(session))
 
     d30 = today - timedelta(days=29)
     features = []

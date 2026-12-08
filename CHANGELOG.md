@@ -1,5 +1,16 @@
 # Changelog
 
+## 9 December: "The AI is resting" when OpenAI's credit runs out
+
+- The owner asked what happens if the OpenAI credit fails. Now (`app/ai_resting.py`): when OpenAI answers that the credit
+  is used up (429 insufficient_quota) or the key is wrong (401), labs and the tutor get one calm message ("The AI is
+  resting for a while: LabBox's AI credit has run out ... Everything else in the lab still works, and so do the
+  checks"), a 503 with the code `ai_resting`, instead of the provider's raw error; OpenAI's own rate limit gives "The AI
+  is busy right now ... wait a minute" (`upstream_busy`). Jarvis says he is resting and does not retry.
+- The time of the refusal is kept (site setting `openai_out_of_credit_at`); the Admin OpenAI tab shows a red line for two
+  days after it: top up, then enter the new balance.
+- A learner's own daily budget message is unchanged (lessons quote it). Tests: `tests/test_ai_resting.py`.
+
 ## 9 December: an OpenAI tab in Admin (credit, usage by feature, learners now)
 
 - The owner: "make a dashboard entirely for open ai credit usage on admin: where it is used, for which feature how much,

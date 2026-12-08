@@ -46,6 +46,7 @@ const ERRORS: Record<string, string> = {
   stt_unavailable: "Jarvis could not hear you just now. Try again in a moment.",
   stt_failed: "Jarvis did not catch that. Try saying it again.",
   thinking_unavailable: "Jarvis could not think of an answer just now. Try again.",
+  ai_resting: "Jarvis is resting for a while: LabBox's AI credit has run out. Your labs still work.",
 };
 
 const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.round(Math.max(0, s) % 60)).padStart(2, "0")}`;
