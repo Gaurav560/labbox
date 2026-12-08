@@ -1,5 +1,21 @@
 # Changelog
 
+## 8 December: the arena, a look of their own for the leaderboard, challenges and quiz battles
+
+- The owner: no Ukiyo prints on challenges, quizzes and hackathons, then "make it completely new": the Arena direction
+  (game-like), the leaderboard included. The three pages (and hackathons later) are dark in both themes and on both
+  designs: everything is scoped under `.arena` on the page's root, which redefines the colours. Bold Inter 800 titles
+  in a light gradient, a faint grid with colour glows, an accent per page (gold leaderboard, blue challenges, orange
+  quiz), pill tabs, scoreboard tiles in mono, no theme switch on these pages.
+- Each header has a live panel (`aside` in `components/Arena.tsx`): the week's leader with a glowing ring and a ticking
+  "week ends in" clock; a big ticking clock to the next daily challenge; a 15 second timer ring on the quiz lobby.
+- Leaderboard: gold, silver and bronze glowing pedestals, glowing bars, top three ranks in their colours. Challenges:
+  glowing cards (daily blue, weekly violet) with ticking "new in" chips and coloured Start buttons; every challenge as a
+  card row. Quiz: the how-it-works steps as tiles, a glowing play card; in the battle, answer tiles in four colours, a
+  big seconds counter, the right answer lit green.
+- Ukiyo's paper overrides for these pages were removed from `ukiyo.css` (its course boards, league card and ticker keep
+  theirs). Checked at 390 and 1440 px on both designs; the six related browser suites pass on both (16 and 18).
+
 ## 8 December, night: the leaderboard, challenges and quiz pages redesigned (live, 98a74b4c)
 
 - The owner: "ui is pretty mid" for the three pages. They now share `components/Arena.tsx`: a strip linking Leaderboard,

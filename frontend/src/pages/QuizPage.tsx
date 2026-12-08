@@ -7,8 +7,7 @@ import { ApiError, quizApi, type QuizState, type QuizTopic } from "../api";
 import { useAuth } from "../auth";
 import Logo from "../components/Logo";
 import ProfileMenu from "../components/ProfileMenu";
-import ThemeButton from "../components/ThemeButton";
-import { ArenaHero, ArenaNav, Avatar } from "../components/Arena";
+import { ArenaHero, ArenaNav, Avatar, useSecond } from "../components/Arena";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
 import LessonMarkdown from "../lesson/LessonMarkdown";
 
@@ -17,11 +16,10 @@ const QUESTION_SECONDS = 15;
 function Shell({ children, lobby }: { children: React.ReactNode; lobby?: boolean }) {
   const { user } = useAuth();
   return (
-    <div className="lb-page">
+    <div className="lb-page arena arena-quiz">
       <header className="topbar">
         <Logo to="/" />
         <span className="spacer" />
-        <ThemeButton />
         {user ? (<><Link className="btn btn-small btn-ghost" to="/labs">Labs</Link><ProfileMenu username={user.username} /></>)
           : <Link className="btn btn-small" to="/login?next=%2Fquiz">Log in</Link>}
       </header>
@@ -30,6 +28,24 @@ function Shell({ children, lobby }: { children: React.ReactNode; lobby?: boolean
         {children}
       </main>
       {lobby && <footer className="lib-footer"><SiteLinks /><Copyright /></footer>}
+    </div>
+  );
+}
+
+/** The lobby's live panel: a 15 second question clock running on a loop. */
+function TimerRing() {
+  const now = useSecond();
+  const left = QUESTION_SECONDS - (Math.floor(now / 1000) % (QUESTION_SECONDS + 1));
+  const r = 52, c = 2 * Math.PI * r;
+  return (
+    <div className="ar-spot qz-ring">
+      <p className="ar-spot-k">Every question</p>
+      <svg viewBox="0 0 120 120" width="150" height="150" aria-hidden="true">
+        <circle cx="60" cy="60" r={r} className="qz-ring-track" />
+        <circle cx="60" cy="60" r={r} className="qz-ring-run" strokeDasharray={c} strokeDashoffset={c * (1 - left / QUESTION_SECONDS)} />
+        <text x="60" y="70" textAnchor="middle" className="qz-ring-num">{left}</text>
+      </svg>
+      <p className="ar-spot-foot">seconds. The faster you answer, the more you score.</p>
     </div>
   );
 }
@@ -63,7 +79,8 @@ function Lobby() {
           { label: "Questions", value: topics.length ? (topics.find((t) => t.id === "mixed")?.questions ?? "...") : "..." },
           { label: "Topics", value: topics.length || "..." },
           { label: "XP a day", value: "Up to 20" },
-        ]} />
+        ]}
+        aside={<TimerRing />} />
       <div className="qz-layout">
       <ol className="qz-how" aria-label="How a battle works">
         <li><strong>Pick a topic.</strong> Every course mixed, one track, or a single course you are taking.</li>

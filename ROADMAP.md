@@ -519,6 +519,8 @@ room and with people talking nearby.
     (kicker, big title, a line in colour, live numbers; a woodblock print on Ukiyo), a strip linking the three, avatars,
     score bars, a numbered podium, challenges grouped like the dashboard, a two-column quiz lobby, a room-code card.
     LIVE 8 December (release 98a74b4c).
+  - [x] The arena (8 December, owner: "make it completely new"): game-like and dark on both designs, no prints; hackathons
+    will use it too. Not deployed yet.
 
 ### 2h. AWS trial server (owner, 29 November: "deploy first to aws ... on and off ... for a week")
 

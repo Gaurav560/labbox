@@ -6,12 +6,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { challengesApi, type ChallengeInfo, type ChallengesToday } from "../api";
 import { useAuth } from "../auth";
-import { ArenaHero, ArenaNav, Avatar, nextMidnightIST, nextMondayIST } from "../components/Arena";
+import { ArenaHero, ArenaNav, Avatar, Countdown, nextMidnightIST, nextMondayIST } from "../components/Arena";
 import Logo from "../components/Logo";
 import ProfileMenu from "../components/ProfileMenu";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
-import ThemeButton from "../components/ThemeButton";
-import { timeLeft } from "./LeaderboardPage";
 
 function clock(seconds: number): string {
   const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
@@ -22,14 +20,14 @@ function open(c: ChallengeInfo): string {
   return `/labs/challenges?chapter=${encodeURIComponent(c.chapter_id)}`;
 }
 
-function Card({ c, label, renews }: { c: ChallengeInfo; label: string; renews: string }) {
+function Card({ c, label, renews }: { c: ChallengeInfo; label: string; renews: string /* ISO time */ }) {
   const { user } = useAuth();
   const rows = c.my_solve && !c.board.some((r) => r.me) ? [...c.board, c.my_solve] : c.board;
   return (
     <section className={`ch-card ch-${c.kind} ${c.solved ? "is-solved" : ""}`} aria-label={label}>
       <div className="ch-card-top">
         <p className="ch-kind">{label}</p>
-        <span className="ch-renew">new in {renews}</span>
+        <span className="ch-renew">new in <Countdown until={renews} /></span>
       </div>
       <h2 className="ch-title">{c.title}</h2>
       <ul className="ch-meta" aria-label="About this challenge">
@@ -39,7 +37,7 @@ function Card({ c, label, renews }: { c: ChallengeInfo; label: string; renews: s
         {c.solved && <li className="ch-meta-done">You solved it ✓</li>}
       </ul>
       <Link className="btn btn-primary ch-go" to={user ? open(c) : `/login?next=${encodeURIComponent(open(c))}`}>
-        {c.solved ? "Open it again" : "Start the challenge"}
+        {c.solved ? "Open it again" : "Start the challenge"} <span aria-hidden="true">▶</span>
       </Link>
       <div className="ch-board-wrap">
         <p className="ch-board-title">Fastest correct solves</p>
@@ -61,14 +59,14 @@ function Card({ c, label, renews }: { c: ChallengeInfo; label: string; renews: s
   );
 }
 
-function Group({ title, items, now }: { title: string; items: ChallengeInfo[]; now: Set<string> }) {
+function Group({ title, kind, items, now }: { title: string; kind: "daily" | "weekly"; items: ChallengeInfo[]; now: Set<string> }) {
   const { user } = useAuth();
   if (items.length === 0) return null;
   const mins = items.map((c) => c.minutes ?? 0).filter(Boolean);
   const lo = Math.min(...mins), hi = Math.max(...mins);
   const note = mins.length === 0 ? "" : lo === hi ? ` · ${lo} min each` : ` · ${lo} to ${hi} min each`;
   return (
-    <section className="ch-group" aria-label={title}>
+    <section className={`ch-group ch-group-${kind}`} aria-label={title}>
       <h2 className="ch-group-title"><span>{title}</span><span className="ch-group-count">{items.length}{note}</span></h2>
       <ol className="ch-archive">
         {items.map((c, i) => (
@@ -101,11 +99,10 @@ export default function ChallengesPage() {
   const solved = data ? data.archive.filter((c) => c.solved).length : 0;
   const now = new Set(data ? [data.daily.chapter_id, data.weekly.chapter_id] : []);
   return (
-    <div className="lb-page">
+    <div className="lb-page arena arena-challenges">
       <header className="topbar">
         <Logo to="/" />
         <span className="spacer" />
-        <ThemeButton />
         {user ? (<><Link className="btn btn-small btn-ghost" to="/labs">Labs</Link><ProfileMenu username={user.username} /></>)
           : <Link className="btn btn-small" to="/login">Log in</Link>}
       </header>
@@ -118,20 +115,26 @@ export default function ChallengesPage() {
             (India time).</>}
           stats={[
             { label: "Challenges", value: data ? data.archive.length : "..." },
-            { label: "New daily in", value: timeLeft(nextMidnightIST()) },
-            user
-              ? { label: "You solved", value: `${solved} of ${data?.archive.length ?? "..."}` }
-              : { label: "New weekly in", value: timeLeft(nextMondayIST()) },
-          ]} />
+            { label: "Daily", value: data ? `${data.daily.xp} XP` : "..." },
+            { label: "Weekly", value: data ? `${data.weekly.xp} XP` : "..." },
+            ...(user ? [{ label: "You solved", value: `${solved} of ${data?.archive.length ?? "..."}` }] : []),
+          ]}
+          aside={
+            <div className="ar-spot ar-spot-clock">
+              <p className="ar-spot-k">Next daily challenge in</p>
+              <Countdown until={nextMidnightIST()} className="ar-clock-big" />
+              <p className="ar-spot-foot">Next weekly in <Countdown until={nextMondayIST()} /></p>
+            </div>
+          } />
         {error && <p className="error">{error}</p>}
         {data && (
           <>
             <div className="ch-grid">
-              <Card c={data.daily} label="Today's challenge" renews={timeLeft(nextMidnightIST())} />
-              <Card c={data.weekly} label="This week's challenge" renews={timeLeft(nextMondayIST())} />
+              <Card c={data.daily} label="Today's challenge" renews={nextMidnightIST()} />
+              <Card c={data.weekly} label="This week's challenge" renews={nextMondayIST()} />
             </div>
-            <Group title="Daily challenges" items={data.archive.filter((c) => c.kind === "daily")} now={now} />
-            <Group title="Weekly challenges" items={data.archive.filter((c) => c.kind === "weekly")} now={now} />
+            <Group title="Daily challenges" kind="daily" items={data.archive.filter((c) => c.kind === "daily")} now={now} />
+            <Group title="Weekly challenges" kind="weekly" items={data.archive.filter((c) => c.kind === "weekly")} now={now} />
           </>
         )}
       </main>
