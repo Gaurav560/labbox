@@ -325,6 +325,19 @@ export interface AdminLabReport { id: string; title: string; learners: number; c
 export interface AdminLearner { id: number; username: string; joined: string; is_admin: boolean; labs: number; xp: number; checks: number; last_active: string | null; lab_limit?: number | null; plan?: "free" | "pro"; active_today?: number; active_week?: number; active_total?: number }
 export interface SpendRow { name: string; requests: number; tokens: number; cost_usd: number }
 export interface AdminSpend { days: { day: string; requests: number; tokens: number; cost_usd: number }[]; by_model: SpendRow[]; top_learners: SpendRow[] }
+/** OpenAI credit and usage (owner, 9 December): GET /api/admin/ai-usage. Money in US dollars; days in India time. */
+export interface AiCredit { added_usd: number | null; since: string | null; spent_since_usd: number; left_usd: number | null; days_left: number | null }
+export interface AiFeatureRow { feature: string; today_usd: number; week_usd: number; month_usd: number; total_usd: number; calls_30d: number; users_30d: number }
+export interface AiDayRow { day: string; total_usd: number; by_feature: Record<string, number>; users: number }
+export interface AiTopRow { name: string; usd_30d: number; main_feature: string }
+export interface AiUsage {
+  now: string; credit: AiCredit;
+  totals: { today_usd: number; week_usd: number; month_usd: number; last_7_days_usd: number; last_30_days_usd: number; total_usd: number };
+  features: AiFeatureRow[]; days: AiDayRow[]; top_users: AiTopRow[]; top_labs: AiTopRow[];
+  users: { accounts: number; pro: number; active_today: number; active_week: number; ai_today: number; ai_week: number };
+  projection: { per_active_user_day_usd: number | null; users: number; day_usd: number | null; week_usd: number | null; worst_day_usd: number; worst_week_usd: number };
+  fish_audio_30d_usd: number; notes: string[];
+}
 export interface AdminMachine { container: string; user_id: number; username: string; lab_id: string; lab_title: string; started_at: string | null; files_mb: number }
 export interface LimitException { id: number; username: string; lab_limit: number }
 /** The site's lab limit (null: every lab open) and the learners with their own. */
@@ -337,6 +350,8 @@ export const admin = {
   lab: (labId: string) => request<AdminLabReport>("GET", `/api/admin/labs/${q(labId)}`),
   learners: (query: string) => request<AdminLearner[]>("GET", `/api/admin/learners?q=${q(query)}`),
   spend: (days: number) => request<AdminSpend>("GET", `/api/admin/ai-spend?days=${days}`),
+  aiUsage: () => request<AiUsage>("GET", "/api/admin/ai-usage"),
+  setAiCredit: (usd: number, since: string) => request<AiUsage>("PUT", "/api/admin/ai-usage/credit", { usd, since }),
   machines: () => request<AdminMachine[]>("GET", "/api/admin/machines"),
   machineAction: (container: string, action: "stop" | "kill") => request<{ ok: boolean }>("POST", `/api/admin/machines/${q(container)}`, { action }),
   errors: () => request<AdminError[]>("GET", "/api/admin/errors"),

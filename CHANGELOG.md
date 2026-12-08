@@ -1,5 +1,21 @@
 # Changelog
 
+## 9 December: an OpenAI tab in Admin (credit, usage by feature, learners now)
+
+- The owner: "make a dashboard entirely for open ai credit usage on admin: where it is used, for which feature how much,
+  daily, weekly, entirely, and no of users current". Admin's "AI spend" tab is now "OpenAI" (`GET /api/admin/ai-usage`,
+  `app/ai_usage.py`), read from what is already recorded (llm_request, jarvis_turn, jarvis_session; no migration):
+  - Credit: the owner enters the balance after a top-up (`PUT /api/admin/ai-usage/credit`, site setting
+    `openai_credit`); the tab shows what is left and how many days it lasts at the last 7 days' pace.
+  - Spend today, this week, this month and all time (India time), and the same per feature: AI labs chat and
+    embeddings, tutor, design grader, editor completion, Jarvis for learners, free trial and home page visitors. Only
+    OpenAI money: fake and Ollama rows are left out, and Fish Audio's part of Jarvis is shown on its own.
+  - The last 30 days (spend, learners, the main feature), the top 10 learners and labs.
+  - Learners now: accounts, Pro, active today and this week, using AI today and this week.
+  - For 100 learners: a day and a week at today's habits, and the worst case at every limit.
+- The old `/api/admin/ai-spend` route stays. Backend test `tests/test_ai_usage.py`; the admin browser test passes on both
+  designs.
+
 ## 8 December: the arena pages, calmer
 
 - The owner, on the quiz lobby: "dont fill up too many data, this looks too much vibe coded". Each arena header is now

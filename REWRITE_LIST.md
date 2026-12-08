@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 9 Dec: Admin OPENAI tab (owner): credit left and days it lasts, spend by feature today/week/month/all, 30 days, top learners and labs, learners now, cost for 100 learners. Both designs, tests green, not deployed yet.
 - 8 Dec: arena pages CALMER (owner: "too much vibe coded"): title + one line, no stat tiles, side panels or step tiles, no glows. Both designs, tests green, LIVE 8 Dec (77d74c2b).
 - 8 Dec: ARENA look for leaderboard, challenges, quiz (owner: "make it completely new", game-like, leaderboard too): dark in both themes, accent per page, live panels (leader, ticking clocks, timer ring). Both designs, tests green, LIVE 8 Dec (14ff79a8).
 - 8 Dec: LIVE 98a74b4c (the arena pages redesign), through the GitHub Deploy button.

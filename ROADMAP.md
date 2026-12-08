@@ -204,6 +204,20 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
 
 ### 1. Before going public
 
+**Launch on 12 December (owner, 9 December; paid from day one):**
+
+- [x] Admin, OpenAI tab: the credit left and how long it lasts, spend by feature, day, learner and lab, learners now, the
+      cost of 100 learners (9 December; not deployed yet).
+- [ ] A friendly "AI is resting" message when the OpenAI budget or credit runs out.
+- [ ] Inspect AI out of the evals lab image; a theme switch on the phone lab page; more challenges; GitHub Actions off
+      Node 20; React Router 7; a VS Code upgrade routine (items 11 to 16, owner said yes).
+- [ ] Disk quotas on a separate disk, and the nightly backups copied to S3 (owner said yes; name the AWS resources first).
+- [ ] Payments with Razorpay (test account first): Pro for every lab, Rs 4,999 + GST for 6 months, Rs 7,999 + GST a year;
+      the first 5 steps of chapter 1 of every lab free, then "buy Pro".
+- [ ] Sentry (the owner makes the account; a line in the Privacy policy first).
+- [ ] Full tests on Postgres and Redis, both browser suites, deploy (11 December).
+- [ ] Launch day: "everyone is Pro" off, live Razorpay keys. The legal review is "okay for now" (owner).
+
 - [ ] Have the Privacy policy and Terms reviewed by someone qualified. They are drafts and not legal
       advice, so this matters most before payments arrive.
 - [x] Decide whether the GitHub repository should be private: **public for a while** (owner, 27 November; GitHub
