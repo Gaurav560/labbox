@@ -27,7 +27,7 @@ test("a challenge: open it, solve it on a real machine, see it on the board", as
   await page.goto("/challenges");
   await expect(page.getByRole("region", { name: "Today's challenge" })).toBeVisible();
   await expect(page.getByRole("region", { name: "This week's challenge" })).toBeVisible();
-  await expect(page.locator(".ch-archive li")).toHaveCount(14);
+  await expect(page.locator(".ch-archive li")).toHaveCount(26); // 20 daily and 6 weekly since 9 December
 
   await page.goto("/labs/challenges?chapter=d01-run-length");
   await expect(page.locator(".status-label")).toHaveText("Running", { timeout: 90_000 });
