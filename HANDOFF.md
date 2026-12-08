@@ -7,7 +7,7 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
-- **8 December: the arena pages made calmer** (owner: "too much vibe coded"). Pushed on both branches, NOT deployed.
+- **8 December: the arena pages made calmer** (owner: "too much vibe coded"). LIVE 8 December (release 77d74c2b).
   Keep them sparse: a title, one line, then the thing itself.
 - **8 December: the arena look** for the leaderboard, challenges and quiz (owner chose Arena, game-like, leaderboard too).
   LIVE 8 December (release 14ff79a8, GitHub Deploy workflow). A hackathons page should use `.arena` and `components/Arena.tsx`.

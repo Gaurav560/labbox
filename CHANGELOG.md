@@ -7,7 +7,7 @@
   leader card, the challenge clock and the quiz timer ring are gone). The quiz lobby is the play card alone, without the
   four step tiles. Smaller plain titles (no gradient), no glows on cards, buttons, bars or avatars, a fainter backdrop,
   sentence-case labels instead of spaced capitals. Their CSS was removed, not hidden. Both designs; the six related
-  browser suites pass (16 and 18).
+  browser suites pass (16 and 18). LIVE 8 December (release 77d74c2b).
 
 ## 8 December: the arena, a look of their own for the leaderboard, challenges and quiz battles
 

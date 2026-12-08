@@ -521,7 +521,7 @@ room and with people talking nearby.
     LIVE 8 December (release 98a74b4c).
   - [x] The arena (8 December, owner: "make it completely new"): game-like and dark on both designs, no prints; hackathons
     will use it too. LIVE 8 December (release 14ff79a8).
-  - [x] Calmer arena (8 December, owner: "too much vibe coded"): title and one line, no tiles, panels or glows. Not deployed yet.
+  - [x] Calmer arena (8 December, owner: "too much vibe coded"): title and one line, no tiles, panels or glows. LIVE 8 December (release 77d74c2b).
 
 ### 2h. AWS trial server (owner, 29 November: "deploy first to aws ... on and off ... for a week")
 
