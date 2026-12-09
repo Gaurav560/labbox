@@ -501,3 +501,29 @@ chapters:
         examples:
           - call: docker inspect -f "{{.RestartCount}}" busboard-feed-1
             gives: "2 (after the leak)"
+  - id: logs
+    title: Logs you can use
+    file: chapters/16-logs.md
+    minutes: 45
+    folder: 16-logs
+    tasks:
+      - id: json_logs
+        title: JSON logs with a request id
+        xp: 15
+        hints:
+          - "The API still writes text logs: LOG_FORMAT is not json in its environment."
+          - "One environment variable under the api service switches the format; then docker compose up -d."
+          - "Give api an environment with LOG_FORMAT set to json, and send a request with an X-Request-ID header to see it."
+        examples:
+          - call: docker compose logs api --no-log-prefix | tail -1
+            gives: '{"level": "info", "msg": "request", "status": 200, "request_id": "stn-0002", ...}'
+      - id: log_rotation
+        title: a size limit on every log
+        xp: 15
+        hints:
+          - "A service still uses json-file, or has no max-size, so its log can grow until the disk is full."
+          - "Write one logging block under an x-logging key with an anchor, and merge it into each service."
+          - "The x-logging block (anchor &logging) holds logging with driver local, max-size 10m and max-file \"3\"; each service merges it with the <<: key."
+        examples:
+          - call: docker inspect -f "{{.HostConfig.LogConfig.Type}}" busboard-api-1
+            gives: local
