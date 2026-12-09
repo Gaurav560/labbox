@@ -12,7 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends gnupg iproute2 
        docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin \
     && rm -rf /var/lib/apt/lists/* \
     && usermod -aG docker learner
-# The inner Docker's networks stay clear of the lab networks (10.88.0.0/16) and of the host's 172.17.
+# The inner Docker's networks stay clear of the lab networks (10.88.0.0/16) and of the host's 172.17; it pulls through
+# the shared Docker Hub cache (http://mirror:5000, backend/app/services.py), straight from Docker Hub if that is down.
 COPY daemon.json /etc/docker/daemon.json
 COPY --chmod=755 labbox-machine /usr/local/bin/labbox-machine
 COPY --chmod=644 labbox-ready.sh /etc/profile.d/labbox-ready.sh

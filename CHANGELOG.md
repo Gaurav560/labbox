@@ -1,5 +1,16 @@
 # Changelog
 
+## 9 December, night: one shared Docker Hub cache for Sysbox machines
+
+- Docker Hub limits anonymous pulls per address, and every machine on the server shares one. Now one cache
+  (`labbox-docker-mirror`, the `registry:3` image in pull-through mode, its own volume, no capabilities, read-only root,
+  256 MB) joins each Sysbox lab's private network as `mirror`; the inner Docker lists `http://mirror:5000` as its
+  registry mirror and falls back to Docker Hub through the package proxy. A system image is fetched once for everyone.
+- Optional `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` in the backend's environment give the cache a Docker Hub account
+  (a higher limit); empty means anonymous.
+- The network clean-up job disconnects the cache before removing a lab network.
+- Tests: pulls land in the cache; the cache's lock-down; detaching it from a network.
+
 ## 9 December, night: Kubernetes inside a lab machine (`labbox/kube:v1`)
 
 - `labbox/kube:v1` = labbox/docker plus k3s v1.37.3, kubectl and Helm 4.3.3. k3s runs on the machine's own Docker

@@ -196,8 +196,8 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
 - **Phase F (Docker and Kubernetes in labs): Sysbox 0.7.2 works on kernel 7.0** (9 December, this laptop, after an
   AppArmor fix; `deploy/SYSBOX.md`): Docker and k3s inside an unprivileged machine. Machines with their own Docker are built
   (`runtime: sysbox`, `labbox/docker:v1`, `packages: [docker]`). Kubernetes too (`labbox/kube:v1`, k3s on the machine's Docker).
-  Next: a shared Docker Hub pull-through cache (Docker Hub limits anonymous pulls per server address; every machine on
-  the server shares one), the server install (a short downtime window from the owner), then the Docker and Kubernetes
+  A shared Docker Hub cache (`labbox-docker-mirror`, built 9
+  December) keeps pulls under Docker Hub's per-address limit. Next: the server install (a short downtime window from the owner), then the Docker and Kubernetes
   courses. Open: the inner Docker's images live
   in /var/lib/sysbox on the host, outside the 2 GB learner quota.
 - **How labs are written:** one at a time in chat, in batches of 6. No multi-agent workflow unless you

@@ -37,6 +37,12 @@ RELAY_IMAGE = "alpine/socat:1.8.0.3"
 EGRESS_IMAGE = "labbox/egress:v1"
 EGRESS_ALIAS = "packages"
 EGRESS_PORT = 8888
+# Sysbox machines (runtime: sysbox) pull Docker images through one shared pull-through cache of Docker Hub: Docker Hub
+# limits anonymous pulls per address, and every machine on the server shares one. The cache joins each such lab network
+# as http://mirror:5000 (the inner Docker's registry-mirrors, images/docker/daemon.json).
+MIRROR_ALIAS = "mirror"
+MIRROR_PORT = 5000
+MIRROR_IMAGE = "registry:3"
 
 ServiceState = Literal["running", "starting", "stopped", "missing"]
 
@@ -245,7 +251,7 @@ def proxy_env(lab: LabConfig) -> dict[str, str]:
     if not lab.workspace.packages:
         return {}
     url = f"http://{EGRESS_ALIAS}:{EGRESS_PORT}"
-    direct = ",".join(["localhost", "127.0.0.1", WORKSPACE_ALIAS, GATEWAY_ALIAS, *[s.name for s in lab.services]])
+    direct = ",".join(["localhost", "127.0.0.1", WORKSPACE_ALIAS, GATEWAY_ALIAS, MIRROR_ALIAS, *[s.name for s in lab.services]])
     return {"HTTP_PROXY": url, "HTTPS_PROXY": url, "http_proxy": url, "https_proxy": url,
             "NO_PROXY": direct, "no_proxy": direct}
 
@@ -280,12 +286,70 @@ def _ensure_egress(lab: LabConfig, ws: Workspace) -> None:
     log.info("Created package proxy %s (%s)", c.name, " ".join(lab.workspace.packages))
 
 
+def mirror_name() -> str:
+    from .containers import instance_tag
+
+    return f"labbox-{instance_tag()}docker-mirror"
+
+
+def _ensure_mirror() -> Container:
+    """The shared Docker Hub cache, created once (on Docker's network: its way out) and started when stopped."""
+    from . import shared
+    from .containers import instance_labels
+
+    with shared.lock("docker-mirror", wait=60):
+        c = _get(mirror_name())
+        if c is not None:
+            if c.status != "running":
+                c.start()
+            return c
+        s = get_settings()
+        env = {"REGISTRY_PROXY_REMOTEURL": "https://registry-1.docker.io", "REGISTRY_STORAGE_DELETE_ENABLED": "true",
+               "OTEL_TRACES_EXPORTER": "none"}
+        if s.DOCKERHUB_USERNAME and s.DOCKERHUB_TOKEN:  # a Docker Hub account raises the pull limit (optional)
+            env |= {"REGISTRY_PROXY_USERNAME": s.DOCKERHUB_USERNAME, "REGISTRY_PROXY_PASSWORD": s.DOCKERHUB_TOKEN}
+        c = _client().containers.run(
+            image=MIRROR_IMAGE,
+            name=mirror_name(),
+            detach=True,
+            labels={"labbox": "true", "labbox.kind": "mirror", **instance_labels()},
+            environment=env,
+            volumes={mirror_name(): {"bind": "/var/lib/registry", "mode": "rw"}},
+            restart_policy={"Name": "unless-stopped"},
+            cap_drop=["ALL"],
+            security_opt=["no-new-privileges:true"],
+            read_only=True,
+            tmpfs={"/tmp": "size=16m"},
+            nano_cpus=int(0.5e9),
+            mem_limit="256m",
+            memswap_limit="256m",
+            pids_limit=128,
+        )
+        log.info("Created the Docker Hub cache %s", c.name)
+        return c
+
+
+def _attach_mirror(lab: LabConfig, ws: Workspace) -> None:
+    if lab.runtime != "sysbox" or not lab.uses_lab_network:
+        return
+    attach(_ensure_mirror(), ws, MIRROR_ALIAS)
+
+
+def detach_mirror(net: Network) -> None:
+    """Before a lab network is removed: the shared cache leaves it (Docker refuses to remove a network in use)."""
+    try:
+        net.disconnect(mirror_name(), force=True)
+    except (NotFound, APIError):
+        pass
+
+
 def ensure_services(lab: LabConfig, ws: Workspace, upto: int | None = None) -> None:
     """Network up, every service created and running, and ready (call before the workspace starts). With upto (the
     furthest chapter the learner reached), a service with from_chapter waits until they reach that chapter."""
     ensure_network(lab, ws)
     _ensure_relay(lab, ws)
     _ensure_egress(lab, ws)
+    _attach_mirror(lab, ws)
     wanted = lab.services_upto(upto)
     for svc in wanted:
         c = _get(service_container_name(ws, svc))
