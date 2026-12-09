@@ -29,6 +29,7 @@ CHAPTERS = {
     "networking": ("ch10", "10-networking", ["wire_by_name", "publish_only_api"]),
     "compose": ("ch11", "11-compose", ["compose_up", "compose_tidy"]),
     "healthchecks": ("ch12", "12-healthchecks", ["healthchecks", "startup_order"]),
+    "postgres-redis": ("ch13", "13-postgres-redis", ["migrate_route", "redis_persist"]),
 }
 
 
