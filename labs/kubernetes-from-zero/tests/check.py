@@ -32,6 +32,7 @@ CHAPTERS = {
     "autoscaling": ("ch13", "13-autoscaling", ["api_hpa", "scale_under_load"]),
     "backups": ("ch14", "14-backups", ["cron_backup", "restore_drill"]),
     "gateway": ("ch15", "15-gateway", ["gateway_route", "canary_split"]),
+    "rbac": ("ch16", "16-rbac", ["deployer_role", "dispatcher_no_tokens"]),
 }
 
 
