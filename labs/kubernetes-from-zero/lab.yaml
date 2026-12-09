@@ -393,3 +393,29 @@ chapters:
         examples:
           - call: kubectl rollout history deployment/api -n busboard
             gives: "... hotfix: cache moved to cache-v2 ... 1.2.0: readiness needs only the cache"
+  - id: autoscaling
+    title: Autoscaling with the HorizontalPodAutoscaler
+    file: chapters/13-autoscaling.md
+    minutes: 45
+    folder: 13-autoscaling
+    tasks:
+      - id: api_hpa
+        title: an autoscaler for the API
+        xp: 15
+        hints:
+          - "Check wants a HorizontalPodAutoscaler api for the Deployment api, 2 to 4 copies, 60% CPU, a 30-second scale-down window, and a CPU reading in its status."
+          - "autoscaling/v2: spec has scaleTargetRef, minReplicas, maxReplicas, a metrics list (type Resource, resource cpu, target Utilization) and behavior.scaleDown."
+          - "scaleTargetRef apps/v1 Deployment api; minReplicas 2; maxReplicas 4; one Resource metric for cpu with averageUtilization 60; behavior.scaleDown.stabilizationWindowSeconds 30. Apply and wait a minute for metrics."
+        examples:
+          - call: kubectl get hpa api -n busboard
+            gives: "api   Deployment/api   cpu: 4%/60%   2   4   2"
+      - id: scale_under_load
+        title: more copies under a crowd
+        xp: 15
+        hints:
+          - "Press Check when the autoscaler reads CPU: the check makes its own crowd and watches the autoscaler ask for more copies."
+          - "If it never scales, look at kubectl describe hpa api -n busboard: the events say what it could not read."
+          - "The autoscaler needs CPU requests on the API's container (chapter 11) and metrics flowing; then a crowd pushes the average far above 60%."
+        examples:
+          - call: kubectl get hpa api -n busboard
+            gives: "api   Deployment/api   cpu: 758%/60%   2   4   4"

@@ -1,0 +1,3 @@
+# The API's autoscaler (chapter 13): between 2 and 4 copies, aiming at 60% of the CPU each copy requests.
+# TODO (task api_hpa): a HorizontalPodAutoscaler named api (autoscaling/v2) for the Deployment api: 2 to 4 replicas, a CPU
+# target of 60% average utilization, and a scale-down stabilization window of 30 seconds
