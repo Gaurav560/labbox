@@ -75,19 +75,31 @@ def pod_problem(pod: dict) -> str:
     return f"phase {st.get('phase')}"
 
 
-def probe(cmd: list[str], ns: str = NS, labels: dict | None = None, timeout: int = 60) -> tuple[int, str]:
-    """Run cmd in a throwaway busybox pod in ns (label labbox.check=1); its exit code and output."""
+def probe(cmd: list[str], ns: str = NS, labels: dict | None = None, timeout: int = 60, image: str = "busybox:1.37") -> tuple[int, str]:
+    """Run cmd in a throwaway pod in ns (label labbox.check=1), wait for it to finish, and return its exit code and
+    output. Not `kubectl run --rm -i`: that loses the output when the container exits before kubectl attaches."""
     name = f"labbox-check-{uuid.uuid4().hex[:6]}"
-    lab = {"labbox.check": "1", **(labels or {})}
-    overrides = {"apiVersion": "v1", "metadata": {"labels": lab}, "spec": {"containers": [{
-        "name": "probe", "image": "busybox:1.37", "command": cmd,
-        "securityContext": {"runAsNonRoot": True, "runAsUser": 65534, "allowPrivilegeEscalation": False,
-                            "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}},
-        "resources": {"requests": {"cpu": "10m", "memory": "16Mi"}, "limits": {"cpu": "100m", "memory": "32Mi"}}}]}}
-    r = kubectl("run", name, "-n", ns, "--image=busybox:1.37", "--restart=Never", "--rm", "-i", "--quiet",
-                f"--overrides={json.dumps(overrides)}", f"--pod-running-timeout={timeout}s", timeout=timeout + 30)
-    kubectl("delete", "pod", name, "-n", ns, "--ignore-not-found", "--wait=false")
-    return r.returncode, (r.stdout + r.stderr).strip()
+    pod = {"apiVersion": "v1", "kind": "Pod",
+           "metadata": {"name": name, "namespace": ns, "labels": {"labbox.check": "1", **(labels or {})}},
+           "spec": {"restartPolicy": "Never", "automountServiceAccountToken": False,
+                    "securityContext": {"runAsNonRoot": True, "runAsUser": 65534, "seccompProfile": {"type": "RuntimeDefault"}},
+                    "containers": [{"name": "probe", "image": image, "command": cmd,
+                                    "securityContext": {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}},
+                                    "resources": {"requests": {"cpu": "10m", "memory": "16Mi"},
+                                                  "limits": {"cpu": "200m", "memory": "64Mi"}}}]}}
+    kubectl("apply", "-f", "-", stdin=json.dumps(pod), check=True)
+    try:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            st = (get("pod", name, ns) or {}).get("status", {})
+            term = next((c["state"]["terminated"] for c in st.get("containerStatuses", []) if "terminated" in c.get("state", {})), None)
+            if term is not None:
+                out = kubectl("logs", name, "-n", ns).stdout.strip()
+                return term.get("exitCode", 1), out
+            time.sleep(0.5)
+        return 124, f"the check's probe pod did not finish within {timeout} s ({pod_problem(get('pod', name, ns) or {})})"
+    finally:
+        kubectl("delete", "pod", name, "-n", ns, "--ignore-not-found", "--wait=false")
 
 
 _NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))

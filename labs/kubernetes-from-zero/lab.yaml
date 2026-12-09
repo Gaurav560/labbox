@@ -152,3 +152,29 @@ chapters:
         examples:
           - call: kubectl rollout history deployment/api -n busboard
             gives: "1   two copies are enough until the database arrives"
+  - id: services-dns
+    title: "Services and DNS: finding each other"
+    file: chapters/04-services-dns.md
+    minutes: 50
+    folder: 04-services-dns
+    tasks:
+      - id: api_service
+        title: one name for the API
+        xp: 15
+        hints:
+          - "Check wants a Service api in busboard whose selector finds both API pods, answering on port 80."
+          - "A Service's spec has a selector (labels, like a Deployment's matchLabels but without the matchLabels level) and a list of ports, each with port and targetPort."
+          - "Under spec: a selector with the part-of and component labels of the API's pods, and one port entry named http with port 80 and targetPort 8080."
+        examples:
+          - call: kubectl get endpointslices -n busboard -l kubernetes.io/service-name=api
+            gives: "api-dn7gc   IPv4   8080   10.252.0.29,10.252.0.31"
+      - id: cache_and_preview
+        title: fix the cache's Service, open a node port
+        xp: 15
+        hints:
+          - "redis-cli -h cache ping is refused: the Service cache has no endpoints. Compare its selector with the labels of the cache pod."
+          - "kubectl describe svc cache shows the selector; kubectl get pods --show-labels shows the labels. One letter differs. api-preview is a Service of type NodePort."
+          - "Correct the misspelt component value in the cache Service's selector. In api-preview.yaml write a Service named api-preview, type NodePort, the API's two labels as its selector, port 80, targetPort 8080 and nodePort 30081."
+        examples:
+          - call: curl -s 127.0.0.1:30081/health
+            gives: '{"status":"ok"}'

@@ -1,0 +1,3 @@
+# The API reachable from this machine itself (chapter 4), on a fixed port of the node.
+# TODO (task cache_and_preview): a Service named api-preview of type NodePort: the API's pods, port 80 to their 8080,
+# on node port 30081
