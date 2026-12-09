@@ -223,3 +223,29 @@ chapters:
         examples:
           - call: docker run --rm busboard-api:0.1 ls -a /app
             gives: ". .. .dockerignore Dockerfile app requirements.txt"
+  - id: layer-cache
+    title: "The layer cache: order matters"
+    file: chapters/06-layer-cache.md
+    minutes: 45
+    folder: 06-layer-cache
+    tasks:
+      - id: cache_order
+        title: the slow step before the code
+        xp: 15
+        hints:
+          - "After a one-line change to app/main.py, the pip step still runs again: a COPY of the code comes before it."
+          - "The pip step should depend only on requirements.txt, so copy that file alone before it."
+          - "COPY requirements.txt first, then the pip RUN line, then COPY . . after it, with no other copy of the code above pip."
+        examples:
+          - call: docker build --progress=plain -t busboard-api:0.2 .
+            gives: "#8 [4/5] RUN pip install ... CACHED"
+      - id: cache_mount
+        title: a cache mount for pip
+        xp: 15
+        hints:
+          - "The pip RUN line has no cache mount yet, or still tells pip not to use a cache."
+          - "A cache mount goes on the RUN line itself: --mount=type=cache,target= and the folder pip keeps its downloads in."
+          - "The folder is /root/.cache/pip; take --no-cache-dir off that line, or the mount stays empty."
+        examples:
+          - call: docker build --progress=plain -t busboard-api:0.2 .
+            gives: "Using cached fastapi-0.166.0-py3-none-any.whl"
