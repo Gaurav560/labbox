@@ -421,7 +421,7 @@ handwritten notes (no AI images for now, owner 9 December); real, credited photo
 | | 18 DONE | 18-secrets | Secrets without leaks | recover_token, no_leak |
 | | 19 DONE | 19-supply-chain | Scanning and the supply chain | zero_high_cves, attestations |
 | 5 Shipping | 20 DONE | 20-registries | Registries, tags and digests | push_tags, prod_digests |
-| | 21 | 21-bake | Buildx, Bake and two CPU types | bake_targets, two_platforms |
+| | 21 DONE | 21-bake | Buildx, Bake and two CPU types | bake_targets, two_platforms |
 | | 22 | 22-prod-compose | The production Compose file | two_replicas, backup_restore |
 | | 23 | 23-ship | Conclusion: ship Busboard 1.0 | release_image, release_stack |
 
