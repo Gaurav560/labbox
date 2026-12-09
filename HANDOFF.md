@@ -408,7 +408,7 @@ handwritten notes (no AI images for now, owner 9 December); real, credited photo
 | | 6 DONE | 06-layer-cache | The layer cache: order matters | cache_order, cache_mount |
 | | 7 DONE | 07-pid1-signals | CMD, ENTRYPOINT, PID 1 and signals | clean_stop, no_zombies |
 | | 8 DONE | 08-configuration | Configuration: ENV, ARG, labels | env_config, version_label |
-| | 9 | 09-multi-stage | Multi-stage builds and small images | small_image, test_stage |
+| | 9 DONE | 09-multi-stage | Multi-stage builds and small images | small_image, test_stage |
 | 3 Many containers | 10 | 10-networking | Container networking | wire_by_name, publish_only_api |
 | | 11 | 11-compose | Compose: the whole Busboard in one file | compose_up, compose_tidy |
 | | 12 | 12-healthchecks | Running is not ready: healthchecks and startup order | healthchecks, startup_order |

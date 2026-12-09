@@ -1,5 +1,14 @@
 # Changelog
 
+## 9 December, night: Docker from zero to ship, Part 2 (chapters 5 to 9)
+
+- Busboard becomes a FastAPI image: the first Dockerfile and `.dockerignore` (a 126 MB context and a leaked token;
+  BuildKit sends only changes after the first build, so the check measures the context with a probe build), the layer
+  cache (9.5 s to 0.57 s by order; a pip cache mount), PID 1 and signals (10.13 s and exit 137 to 0.32 s and exit 0;
+  zombies that `docker top` cannot see under cgroup v2, removed with `--init`), configuration (ENV defaults, `-e`,
+  `--env-file`, ARG and OCI labels; an ARG only rebuilds from its first use), multi-stage builds (1.18 GB to 178 MB,
+  tests inside the build). test-lab green for chapters 0 to 9; one more credited photo.
+
 ## 9 December, night: Docker from zero to ship, Part 1 (chapters 0 to 4)
 
 - Chapters 1 to 4 written and checked on the learner's own Docker: namespaces and cgroups (an out-of-memory kill;
