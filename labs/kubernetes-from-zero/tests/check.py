@@ -30,6 +30,7 @@ CHAPTERS = {
     "resources": ("ch11", "11-resources", ["resources_everywhere", "hog_resize"]),
     "rolling-updates": ("ch12", "12-rolling-updates", ["zero_downtime_update", "bad_release_survived"]),
     "autoscaling": ("ch13", "13-autoscaling", ["api_hpa", "scale_under_load"]),
+    "backups": ("ch14", "14-backups", ["cron_backup", "restore_drill"]),
 }
 
 

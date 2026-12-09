@@ -419,3 +419,29 @@ chapters:
         examples:
           - call: kubectl get hpa api -n busboard
             gives: "api   Deployment/api   cpu: 758%/60%   2   4   4"
+  - id: backups
+    title: "Jobs and CronJobs: backups you have restored"
+    file: chapters/14-backups.md
+    minutes: 50
+    folder: 14-backups
+    tasks:
+      - id: cron_backup
+        title: a nightly backup
+        xp: 15
+        hints:
+          - "Check wants the CronJob db-backup with the schedule, time zone and limits asked for; it then runs it once and looks for a new, non-empty dump."
+          - "schedule, timeZone, concurrencyPolicy and the two history limits sit in the CronJob's spec; backoffLimit and activeDeadlineSeconds in jobTemplate.spec."
+          - "schedule 0 2 * * * (quoted), timeZone Asia/Kolkata, concurrencyPolicy Forbid, history limits 3 and 1, backoffLimit 2, activeDeadlineSeconds 300. Apply with the claim."
+        examples:
+          - call: kubectl get cronjob db-backup -n busboard
+            gives: "db-backup   0 2 * * *   Asia/Kolkata   False   0   <none>"
+      - id: restore_drill
+        title: the restore drill
+        xp: 15
+        hints:
+          - "Check wants the Job restore completed, and the same number of stops in busboard_restore as in the live database."
+          - "In the job's shell script: pick the newest file with ls -1t and head -1, then dropdb --if-exists, createdb, pg_restore -d into the new database, and psql to count."
+          - "Replace the TODO command with a sh -c script that finds the newest dump, recreates busboard_restore, restores into it with pg_restore --no-owner, and prints the stops count. Delete any old restore job, then apply."
+        examples:
+          - call: kubectl logs job/restore -n busboard
+            gives: "restoring /backups/busboard-...dump ... stops in busboard_restore: 6"

@@ -1,0 +1,53 @@
+# The restore drill (chapter 14): load the newest dump into a scratch database, busboard_restore, and count its rows.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: restore
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: backup
+spec:
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: busboard
+        app.kubernetes.io/component: backup
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: restore
+          image: postgres:19-alpine
+          command:
+            - sh
+            - -c
+            - |
+              f=$(ls -1t /backups/*.dump | head -1)
+              echo "restoring $f"
+              dropdb --if-exists busboard_restore
+              createdb busboard_restore
+              pg_restore --no-owner -d busboard_restore "$f"
+              echo "stops in busboard_restore: $(psql -d busboard_restore -tAc 'select count(*) from stops')"
+          env:
+            - name: PGHOST
+              value: db
+            - name: PGUSER
+              value: postgres
+            - name: PGPASSFILE
+              value: /etc/db/pgpass
+          volumeMounts:
+            - name: credentials
+              mountPath: /etc/db
+              readOnly: true
+            - name: backups
+              mountPath: /backups
+              readOnly: true
+      volumes:
+        - name: credentials
+          secret:
+            secretName: db-credentials
+            defaultMode: 0400
+        - name: backups
+          persistentVolumeClaim:
+            claimName: backups
