@@ -277,3 +277,33 @@ chapters:
         examples:
           - call: docker run --rm --pid container:feed busybox:1.37 ps -o pid,ppid,stat,args
             gives: "1 0 S /sbin/docker-init -- python feed.py"
+  - id: configuration
+    title: "Configuration: ENV, ARG, labels"
+    file: chapters/08-configuration.md
+    minutes: 45
+    folder: 08-configuration
+    tasks:
+      - id: env_config
+        title: defaults in the image, overrides per container
+        xp: 15
+        hints:
+          - "The image has no ENV defaults yet, so a container with no -e stops with KeyError: 'BOARD_REFRESH_S'."
+          - "One ENV instruction can set several variables, each written NAME=value, separated by spaces."
+          - "Set BOARD_CITY to Varunpur and BOARD_REFRESH_S to 5 on one ENV line where the TODO is, then rebuild."
+        examples:
+          - call: docker run -d -p 8080:8080 busboard-api:0.4 && curl -s localhost:8080/api/config
+            gives: '{"city":"Varunpur","refresh_s":5}'
+          - call: docker run -e BOARD_CITY=Testpur ...
+            gives: '{"city":"Testpur",...}'
+      - id: version_label
+        title: a version from a build argument
+        xp: 15
+        hints:
+          - "busboard-api:0.4 has no org.opencontainers.image.version label of 0.4.0, or /version does not report it."
+          - "Three lines after FROM: ARG with a default, a LABEL that uses $VERSION, and an ENV that copies it."
+          - "Declare the argument VERSION with the default dev, set the label and BUSBOARD_VERSION to $VERSION, and build with --build-arg VERSION=0.4.0."
+        examples:
+          - call: docker image inspect -f "{{json .Config.Labels}}" busboard-api:0.4
+            gives: '{"org.opencontainers.image.version":"0.4.0"}'
+          - call: curl -s localhost:8080/version
+            gives: '{"version":"0.4.0"}'

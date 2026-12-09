@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 9 Dec, night: docker-start-to-ship ch 8 (configuration): ENV defaults, -e, --env-file, ARG + OCI label; captured that an early ARG does NOT break the pip cache (BuildKit rebuilds from first use); test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 7 (pid1-signals): 10.13 s/137 to 0.32 s/0 with exec form; zombies invisible to docker top under cgroup v2, seen with --pid container: busybox; --init; test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 6 (layer-cache): 9.5 s rebuild to 0.57 s by order, pip cache mount (Using cached); checks build a copy twice; test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 5 (first-dockerfile): FastAPI image, 126 MB context + leaked .env; BuildKit sends only changes after the first build, so the check builds a probe image to measure the context; test-lab green.
