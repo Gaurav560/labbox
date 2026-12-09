@@ -1,5 +1,371 @@
 # Changelog
 
+## 10 December: Kubernetes from zero is complete and listed (25 chapters, 50 tasks, 24 photos)
+
+- Part 4, Exposed and protected (chapters 15 to 19): the Gateway API through Traefik with a canary by weight; RBAC (a
+  least-privilege deployer, a read-only dispatcher with a 24 h token, no service account tokens in pods); the
+  restricted Pod Security level on every workload and Busboard's own CEL guardrails (a ValidatingAdmissionPolicy
+  refusing `:latest` and missing memory limits); NetworkPolicy from default deny to the board's eight doors; disruption
+  budgets (a drain that stops at the database), spread, taints and a PriorityClass.
+- Part 5, Observe, package and ship (chapters 20 to 24): logs across pods, API 1.3.0 with Prometheus metrics, and an
+  alert proven by a drill (FeedStale fired 71 s after the feed stopped); Kustomize (one base, two overlays, a hashed
+  ConfigMap that rolls the API by itself); Busboard as a Helm chart, taken over from kubectl with Helm 4's
+  `--take-ownership --force-conflicts`, upgraded, rolled back and tested; a BusRoute CRD and a small operator in Python
+  (kopf); release day, with `release_check.py` (generated from the grader's own checks) and a drill, as the conclusion.
+- Fifteen more photos, 24 in all, each in a concept or history step beside the idea it eases (a thermostat for spec and
+  status, triage tags for debugging, a watertight door for network policy, a signal box lever frame for the operator,
+  and so on); public domain or Creative Commons, credited.
+- Listed: `listed: false` removed; the DevOps track's Kubernetes node is now five nodes, one per part (the last keeps
+  the id `kubernetes`); `test_test_lab` covers the lab and skips where Sysbox is missing.
+- Measured on the 2 GB machine: k3s about 766 MB, Prometheus 42 MiB, the operator about 90 MiB; the canary is retired
+  in chapter 20 to leave room.
+- test-lab green for all 25 chapters in one run on one Sysbox machine (about 20 minutes; every starter fails, every solution passes).
+- LIVE on labs.telusko.com, 10 December 01:15 IST (Ukiyo 661eda0e; the server rebuilt the lab image).
+
+## 10 December, early morning: Kubernetes from zero, chapters 0 to 14 (Parts 1 to 3, hidden)
+
+- New lab `kubernetes-from-zero` (owner: "yes build it, kubernetes-from-zero is fine"), `listed: false` while built:
+  Busboard continued from the Docker course on a one-node k3s cluster in a Sysbox machine, checks inside the machine.
+  Busboard 1.1.0's API starts without its database (Kubernetes has no depends_on); chapter 12 ships 1.2.0, whose
+  readiness needs only the cache.
+- `labbox/kube:v1` fixed after testing under Sysbox at 2 CPUs and 2 GB: the start script reserves the host's extra
+  memory and CPUs (allocatable 1.5 GiB and 2 CPUs instead of the host's 15 GiB and 16), socat for port-forward,
+  k3s's metrics-server on, k3s restarted if it dies, k3s's Traefik and Gateway API charts copied to /opt/labbox/charts
+  (helm installs them offline; tested). Guaranteed pods start (oom_score_adj -997 works under Sysbox), and k3s protects
+  itself (-999). Both bases copied to the AWS server.
+- Chapters: a first pod and the pause container; the API (HTTP, spec and status, apply, namespaces, labels); inside a
+  pod (CrashLoopBackOff, init containers, native sidecars); Deployments; Services and DNS (the real iptables rules);
+  ConfigMaps and Secrets; storage; Postgres as a StatefulSet and migrations as a Job; the whole board on a NodePort for
+  Preview (30080); probes (a liveness cascade on purpose, then an outage survived); debugging four planted faults;
+  requests, limits, OOMKilled, throttling and in-place resize; rolling updates (measured: 2 to 4 of 150 requests lost
+  per restart with the defaults, none with minReadySeconds 5) and a bad hotfix stalled and undone; the HPA scaled by
+  a crowd; a nightly backup CronJob proven by a restore. Every output captured on the lab image; nine photos.
+- test-lab green for chapters 0 to 14 (Sysbox machine on a lab network). Found and fixed on the way: a read-only
+  volume at /run/secrets blocks the service account token mount; kubectl run --rm -i loses fast output (the checks
+  start a pod and read its log instead); `kubectl get -o json` hides managedFields; docker cp cannot overwrite files
+  in a Sysbox machine; a namespace still being deleted refuses new pods (setups wait).
+
+## 10 December, early morning: Docker from zero to ship is listed (24 chapters, 48 tasks, 26 photos, 5 diagrams)
+
+- 18 more photos, 26 in all, each on the concept step whose idea it eases, with a lead sentence that makes the link
+  plain: electricity meters (cgroups), safe-deposit boxes (volumes), a railway semaphore (signals), a bus destination
+  blind (configuration), Saturn V stage separation (multi-stage builds), an orchestra score (Compose), a stethoscope
+  (healthchecks), Salvatore Sanfilippo (Redis), a pit stop (Compose Watch), a breaker panel (limits), a ship's log
+  (logs), the robbed Ocean National Bank vault (defence in depth), the Archimedes Palimpsest (deleted secrets), a
+  customs X-ray (scanning), a card catalogue (registries), break of gauge at Terowie (platforms), a tape library
+  (backups), a Mumbai bus depot (release day). All public domain or CC, credited with their Commons pages.
+- Five playing diagrams on photo-free steps: what `docker run` does (ch0), a rebuild after a one-line change (ch6),
+  the shell form's ten-second stop ending in 137 (ch7), Compose starting each service once its dependencies are healthy
+  (ch12), one pull through the shared Docker Hub cache (ch20). Both designs.
+- Docker Hub's pull limits in ch20 checked again: still 100 (anonymous) and 200 (signed in) every six hours.
+- The lab is listed (`listed: false` removed), 1,200 minutes; the DevOps track's Docker node became five nodes, one per
+  part (the last keeps the id `docker`, which Kubernetes requires). `test_test_lab` covers it and skips where Sysbox is
+  missing.
+- Deployed: release 3bcb3217 live on 9 December, 21:56 IST (GitHub Deploy, 6 min; lab image rebuilt on the server, 8.9 GB
+  disk free after).
+
+## 9 December, night: Docker course chapter 19 (Part 4 complete); Trivy in the lab image
+
+- Chapter 19, scanning and the supply chain: Trivy 0.77.0 (checked against its published SHA-256; the March 2026
+  compromise is in the lesson) with its vulnerability database baked into `labbox/docker-start-to-ship:v1` (lab
+  machines cannot reach its servers; the frozen database keeps checks stable). The lab image is now 3.15 GB, stored
+  once per server. The API's full base had 485 HIGH or CRITICAL findings (162 fixable); slim plus removing pip (which
+  vendors setuptools 70.3.0) gives zero. Syft writes a CycloneDX SBOM from a saved image, never the Docker socket.
+  test-lab green for chapters 0 to 19.
+
+## 9 December, night: Docker course chapters 15 to 18; root setups on Sysbox machines use HOME=/root
+
+- Chapters 15 (limits and restart policies, a replayed leak), 16 (JSON logs with a request id, log rotation), 17
+  (a locked-down API; the docker group is root) and 18 (a "deleted" token found behind a whiteout; build and run
+  secrets). test-lab green for chapters 0 to 18.
+- Fixed before learners met it: a chapter setup that runs as root in a Sysbox machine inherited the learner's HOME, so
+  its docker build left root-owned files in ~/.docker and the learner's next build failed with "permission denied".
+  Root setups there now run with HOME=/root (app/lab_setup.py).
+- Deployed release 99acc3d3 (chapters up to 16, hidden).
+
+## 9 December, night: Docker from zero to ship, Part 3 (chapters 10 to 14)
+
+- Many containers: user-defined networks and Docker's DNS (only the API published), Compose with five services (feed
+  worker 2.0 publishing live arrivals to Redis, an nginx web front; nginx exits on an unresolved upstream without
+  `depends_on`), healthchecks and `service_healthy` (`up --wait` in 10.7 s; the API turns unhealthy 15 s after the
+  database stops), init scripts against migrations (a `migrate` job; Redis loses a key on `kill -9` without AOF and
+  keeps it with AOF), and the development loop (Compose Watch live in 1.2 s, an override file, an included tools file
+  behind a profile). test-lab green for chapters 0 to 14. Chapter 5 now frees port 8080 from the chapter 0 prototype.
+
+## 9 December, night: deployed (release a02243be, live 03:56 UTC)
+
+- Live on labs.telusko.com: GST-inclusive prices and invoices, refunds and the refund policy, purchases, custom labs,
+  hackathons, the OpenAI tab, Sysbox machines (Docker and Kubernetes engine), the Docker course hidden (`listed:
+  false`). The first try failed: the server had no `labbox/docker:v1` base for the hidden Docker course, so release.sh
+  stopped; the base was copied from the laptop (`docker save | zstd | ssh ... docker load`, 21 s) and the release
+  built the lab image in 26 s. The stuck "wait until live" run was cancelled so the next could start. CI's
+  changed-labs job now skips Sysbox labs on runners without Sysbox.
+
+## 9 December, night: Docker from zero to ship, Part 2 (chapters 5 to 9)
+
+- Busboard becomes a FastAPI image: the first Dockerfile and `.dockerignore` (a 126 MB context and a leaked token;
+  BuildKit sends only changes after the first build, so the check measures the context with a probe build), the layer
+  cache (9.5 s to 0.57 s by order; a pip cache mount), PID 1 and signals (10.13 s and exit 137 to 0.32 s and exit 0;
+  zombies that `docker top` cannot see under cgroup v2, removed with `--init`), configuration (ENV defaults, `-e`,
+  `--env-file`, ARG and OCI labels; an ARG only rebuilds from its first use), multi-stage builds (1.18 GB to 178 MB,
+  tests inside the build). test-lab green for chapters 0 to 9; one more credited photo.
+
+## 9 December, night: Docker from zero to ship, Part 1 (chapters 0 to 4)
+
+- Chapters 1 to 4 written and checked on the learner's own Docker: namespaces and cgroups (an out-of-memory kill;
+  `--memory-swap` so it is the same on every machine), images as layers (docker save and tar, tags against digests,
+  the Bitnami move of August 2025), debugging (a chapter setup plants two broken boards; Docker 29 has no
+  `.NetworkSettings.IPAddress`), volumes (anonymous-volume orphans, Postgres 18+ keeps its data at
+  `/var/lib/postgresql` and refuses the old path, read-only with a tmpfs). Three more credited photos. test-lab green
+  for chapters 0 to 4. Chapter setups on Sysbox machines wait for the machine's Docker.
+
+## 9 December, night: Docker from zero to ship, chapter 0 (hidden while it is built)
+
+- New lab `docker-start-to-ship` (`listed: false` until all 24 chapters pass): image `labbox/docker-start-to-ship:v1`
+  (labbox/docker plus Python and jq for the checks), `runtime: sysbox`, `check.mode: machine`, Preview on 8080.
+  Chapter 0, "Why containers exist, and a first run": the problem, containers and VMs, the history from the Ideal X
+  (1956) and chroot (1979) to Docker (2013), four credited photos, the Busboard prototype in `python:3.15-slim`, tasks
+  run_board_proto and restart_and_edit. Every output captured on the lab image (8 s first run, 0.36 s second, a 10 s
+  `docker stop`). test-lab green.
+- Fixed before any learner met it: terminals, VS Code, setups and test-lab ran as `1000:1000`, which makes Docker drop
+  the learner's other groups, so a Sysbox machine's terminal could not use Docker. `containers.exec_user(lab)` gives the
+  plain uid there (other labs unchanged); a test drives a real terminal and runs docker in it.
+- Checks and test-lab wait for the machine's ready marker before using its Docker. `capture.sh` starts Sysbox labs.
+
+## 9 December, night: checks inside the learner's machine (`check.mode: machine`), builds reach PyPI
+
+- `check.mode: machine` (needs `runtime: sysbox`): the chapter's checks run as root inside the learner's own running
+  machine, against the containers and images they made with their own Docker. The tests are streamed in (tar over the
+  exec's stdin; Docker's put_archive is unreliable under Sysbox) to /check/tests (mode 700), the learner's folder is
+  the working directory, one check at a time per machine, removed afterwards. `labbox test-lab` tests such labs like
+  live ones (chapter by chapter, `solution/<folder>/apply.sh`). The task card uses the live wording on both designs.
+- Builds and containers inside a Sysbox machine get the package proxy through Docker's client config
+  (`~/.docker/config.json` for the learner and root, by address since a build cannot use the machine's DNS, rewritten
+  on every start); `LABBOX_NO_PROXY_EXTRA` in a lab's environment adds its own service names. `pip install` in a
+  `docker build` works.
+- Docker course plan approved (owner: "okay"): `docker-start-to-ship`, Busboard, 24 chapters, 48 tasks; the syllabus is
+  in HANDOFF.md. Research: `reports/Docker courses.md`.
+- Full backend run on Postgres and Redis with Docker (before this change): 618 passed, 1 sign-up-limit failure from
+  parallel runs, green when rerun. After it: fast set 529 passed, 9 Sysbox tests, live test-lab green.
+
+## 9 December, night: Sysbox on the AWS server
+
+- Installed at 01:57 IST (owner: downtime fine): database backup first, the package checked against the release's
+  sha256, Postgres and Redis recreated with their data (9 accounts), about 30 seconds down. Learners' stopped machines
+  were removed; their folders stay. A Sysbox machine there maps root to uid 165536.
+
+## 9 December, night: one shared Docker Hub cache for Sysbox machines
+
+- Docker Hub limits anonymous pulls per address, and every machine on the server shares one. Now one cache
+  (`labbox-docker-mirror`, the `registry:3` image in pull-through mode, its own volume, no capabilities, read-only root,
+  256 MB) joins each Sysbox lab's private network as `mirror`; the inner Docker lists `http://mirror:5000` as its
+  registry mirror and falls back to Docker Hub through the package proxy. A system image is fetched once for everyone.
+- Optional `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` in the backend's environment give the cache a Docker Hub account
+  (a higher limit); empty means anonymous.
+- The network clean-up job disconnects the cache before removing a lab network.
+- Tests: pulls land in the cache; the cache's lock-down; detaching it from a network.
+
+## 9 December, night: Kubernetes inside a lab machine (`labbox/kube:v1`)
+
+- `labbox/kube:v1` = labbox/docker plus k3s v1.37.3, kubectl and Helm 4.3.3. k3s runs on the machine's own Docker
+  (`docker: true`), so an image the learner builds with `docker build` runs in a pod with `--image-pull-policy=Never`,
+  no registry. No Traefik, metrics server or Helm controller; pods 10.252/16, services 10.253/16.
+- The start script (`labbox-machine`) writes /run/labbox-ready when Docker (and Kubernetes) are up; a terminal opened
+  earlier says "Starting this machine's Docker and Kubernetes..." and waits, so its first command works. On the internal
+  lab network it adds a link-local default route (k3s needs one to pick its node address; nothing can leave that
+  network). k3s starts without the proxy settings, and the daemons use HOME=/root, not the learner's home.
+- Measured: node Ready in 8 to 20 seconds; about 1.2 GB for a machine with the cluster up (page cache included);
+  about 140 MB of system images pulled from Docker Hub on its first start.
+- `tests/test_sysbox.py`: the learner's image runs in a pod and `kubectl logs` shows its output; cluster DNS comes up
+  through the proxy.
+
+## 9 December, night: lab machines with their own Docker (`runtime: sysbox`)
+
+- A lab with `runtime: sysbox` (the spec's field, refused until now) gets a machine under Sysbox from the new
+  `labbox/docker:v1` image (Docker Engine 29.10 with buildx and compose). Its start command runs dockerd as root inside
+  the machine, which Sysbox maps to an unprivileged host user; no-new-privileges stays on. Terminals and VS Code still
+  run as the learner, who is in the machine's docker group. The inner Docker's networks (10.250/10.251) stay clear of
+  the lab networks.
+- The package proxy has a new entry, `packages: [docker]`: Docker Hub only (registry, auth and its two download hosts),
+  so `docker pull` works and the rest of the internet stays closed.
+- release.sh never rebuilds every lab image because `images/docker` changed (like `images/egress`).
+- Tests: `tests/test_sysbox.py` (the machine's options; the learner builds an image; root inside is host uid 165536+;
+  `docker pull hello-world` works, example.com does not). `runtime: gvisor` is still refused.
+
+## 9 December, night: Sysbox works on kernel 7.0 (Phase F unblocked)
+
+- Sysbox CE 0.7.2 installed on this laptop (owner). Ubuntu 26.04's AppArmor profile for fusermount3 blocked sysbox-fs;
+  a local rule allows FUSE mounts only under /var/lib/sysboxfs (`deploy/sysbox-apparmor-fusermount3`). Then, without
+  --privileged: Docker inside a machine runs hello-world; k3s is Ready in 21 seconds and runs an nginx pod. The server
+  has the same kernel and containerd and no fusermount3 profile. Steps and results: `deploy/SYSBOX.md`.
+
+## 9 December, night: hackathons
+
+- The owner: timed, auto-checked, free to every account, XP and a badge. An admin makes an event with
+  `scripts/labbox hackathon create --slug --title --start "2026-12-20 18:00" --end ... --problems d02-balanced,...`
+  (India time; problems are chapters of a lab, by default the hidden challenges lab) or `POST /api/hackathons`.
+- `/hackathons` (live, coming up, past, your badges) and `/hackathons/<slug>` (countdown, join solo, make a team or join
+  one with its 6-character code, up to 3, the problems as links once live, standings refreshed every 30 seconds), in the
+  arena look with a green accent and a Hackathons tab on the arena strip. Problems stay hidden until the start.
+- Scoring from the check history, not task progress: a task counts when its first passing check falls inside the window
+  (an earlier solve does not help); 100 points a task, ties by total minutes; a team takes the union of its members'
+  solves. Entrants get the problems free while live, paywall or not. At the end the first request settles it once: 20 XP
+  to everyone who scored, 300, 200 and 100 XP to the top three; the places are the badges.
+- `app/hackathons.py`, `routers/hackathon_routes.py`, migration 0033 (hackathon, hackathon_team, hackathon_entry,
+  additive), `pages/HackathonsPage.tsx` (both designs). 6 tests.
+
+## 9 December, night: custom labs
+
+- The owner: Pro learners, 2 a month, a stronger model, and "ask user extensive questions before building a lab". A
+  learner answers nine questions on `/custom-labs` (topic, why, level, language, chapters, more about why, a project or
+  domain, what they know, include or avoid), gpt-4.1 asks three follow-up questions, then builds the lab in the
+  background: a JSON spec (story, concept, guess-first question, function tasks with starter, solution, cases and hints,
+  recap) that LabBox renders into a real lab (lessons in the step format, starter and solution, one check per task from a
+  fixed Python or JavaScript template), then checks like `labbox test-lab` on the base image (starter fails, solution
+  passes), sending failures back to the model up to 3 times. The lab is private to its owner (404 for others), never
+  listed, loaded on demand from CUSTOM_LABS_DIR in any backend process.
+- Spend: recorded as "Custom labs" in the Admin OpenAI tab; a site-wide daily cap (CUSTOM_LAB_DAILY_USD, $10); failed
+  builds do not count against the 2 a month; a build cut short by a restart is marked failed. OpenAI's free moderation
+  check runs on the answers. Two real builds cost $0.023 and $0.027 (far under the $0.70 estimate); the second, after a
+  prompt fix, teaches with a different example instead of showing the task's solution.
+- `app/custom_labs.py`, `routers/custom_lab_routes.py`, migration 0032 (custom_lab, additive), `pages/CustomLabsPage.tsx`
+  (both designs), profile menu: Custom labs. 8 tests (the Python and JavaScript builds checked in Docker).
+
+## 9 December, late: prices include GST; buyers outside India zero-rated
+
+- The owner: "keep the price inclusive of taxes for now". Pro is Rs 4,999 for 6 months and Rs 7,999 for 12, GST included
+  (what the buyer pays). The invoice splits it: taxable value = price / 1.18 in India, then CGST 9% + SGST 9% in
+  Maharashtra or IGST 18% in other states; outside India the supply is zero-rated (no GST, the whole price taxable).
+  Pricing page, Pro card, pricing questions and tests updated. Earlier entries below quote the first "+ GST" prices.
+- The owner keeps every account Pro until after the 12th (`labbox launch` waits for the owner's word).
+- Live: release de0e8228 put payments, the paywall, the OpenAI tab, the AI resting message and 26 challenges live
+  (9 December). Invoices, refunds and inclusive prices wait for the next deploy.
+
+## 9 December: GST invoices, refunds, the refund policy, and the launch command
+
+- Tax invoices in Telusko's format (owner's sample): seller Telusko Edutech Pvt Ltd, GSTIN 27AAHCT3749F1Z4, SAC 999299,
+  CGST + SGST 9% each for a buyer in Maharashtra, IGST 18% elsewhere (and outside India), the buyer's company and GSTIN
+  when given. LabBox's own series `LB/<financial year>/<5 digits>` (16 characters, consecutive, unique), apart from
+  Telusko's TE series. The Pro card asks for the name and state (GSTIN and company optional) before checkout.
+  `/purchases` (profile menu: Purchases and invoices) lists payments; `/invoice/<order>` prints or saves as PDF.
+- Refunds: Razorpay's `refund.processed` webhook marks the payment refunded and takes its months back from the Pro term;
+  a refunded payment never grants again. The owner adds the refund.processed event to the webhook in Razorpay.
+- `/refund-policy` in line with Telusko's published policy: refund on request within 7 days of purchase, 93% returned (7%
+  charge), 5 to 7 working days; nothing renews, so nothing to cancel. Linked from the footer, the Pro card, the pricing
+  questions (refunds and GST invoices added). The Token Factory line left the Ukiyo pricing card (not built yet).
+- `scripts/labbox launch [--keep names] [--dry-run]`: new accounts free, paywall on, Pro given by hand to free (paid Pro
+  untouched), Jarvis's daily voice minutes back to the default. Run on launch day.
+- Migration 0031 (additive). 22 billing and migration tests; 512 fast backend tests.
+
+## 9 December: payments, Pro and the paywall (Razorpay)
+
+- The owner: paid from launch (12 December). One Pro plan opens every lab: Rs 4,999 + 18% GST (Rs 5,898.82) for 6 months
+  or Rs 7,999 + GST (Rs 9,438.82) for 12 months, paid once through Razorpay (UPI, cards, net banking); nothing renews by
+  itself and a second purchase adds its months. Without Pro: the first 5 lesson steps of chapter 1 of every lab, with
+  their tasks, checks and machine.
+- Backend (`app/billing.py`, `routers/billing_routes.py`, migration 0030: `user.pro_until` and the `payment` table,
+  additive): plans, orders (Razorpay Orders API), signature verification (HMAC-SHA256 of order|payment with the key
+  secret) before anything is granted, a signed webhook (`/api/billing/webhook`, order.paid and payment.captured, amount
+  checked) as the backup, idempotent granting. Pro ends by itself (an ended term reads as free); Pro given by hand has no
+  end. The gate: the chapter, step-code, check, hint, tutor, review and chapter-progress routes answer 402 `pro_required`
+  past the free lessons; a free check in chapter 1 counts only the free tasks. `/api/me` sends the effective plan and
+  `pro_until`. Jarvis uses the same Pro test.
+- Switches: `PAYWALL` (config, default on; tests set it off) and the site setting `scripts/labbox paywall on|off` (browser
+  runs switch it off and put it back, like the lab limit). Keys in backend/.env: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET,
+  RAZORPAY_WEBHOOK_SECRET (the last one still to add, with the webhook URL in Razorpay's dashboard).
+- Frontend, both designs: the Pro card (`components/ProWall.tsx`) after the last free step and instead of a Pro chapter;
+  "(Pro)" in the chapter picker; Razorpay's checkout (`billing.ts`, its script loads only when paying); the pricing page
+  with real prices and a buy section; pricing questions and the Privacy policy (Razorpay) updated.
+- Checked: 13 billing tests; the fast backend suite (one order-dependent test fixed in test_ai_usage); browser tests on
+  master; a real Razorpay order opened the checkout window for Rs 9,438.82 (nothing paid).
+
+## 9 December: items 11 to 16, a hard disk limit per learner, and backups in S3
+
+- AWS (owner: "go AWS", about $4.60 a month): a 50 GB encrypted gp3 disk for learners' files with a 2 GB hard limit per
+  learner (XFS project quotas, set every minute by a timer; a 2.5 GB file was refused in a test), and the nightly
+  database backups copied to a private S3 bucket that deletes them after 30 days, through an upload-only role. Details
+  and names: `deploy/aws/README.md`. The switch-over took about a minute with no machines running.
+- The evals lab image without Inspect AI (2.05 GB to 1.84 GB), GitHub Actions v7 (Node 24), a VS Code upgrade routine
+  (`deploy/VSCODE_UPGRADE.md`), 26 challenges (ten more daily, two more weekly), the theme switch on phones, React
+  Router 7.18.7 (two advisories fixed).
+
+## 9 December: "The AI is resting" when OpenAI's credit runs out
+
+- The owner asked what happens if the OpenAI credit fails. Now (`app/ai_resting.py`): when OpenAI answers that the credit
+  is used up (429 insufficient_quota) or the key is wrong (401), labs and the tutor get one calm message ("The AI is
+  resting for a while: LabBox's AI credit has run out ... Everything else in the lab still works, and so do the
+  checks"), a 503 with the code `ai_resting`, instead of the provider's raw error; OpenAI's own rate limit gives "The AI
+  is busy right now ... wait a minute" (`upstream_busy`). Jarvis says he is resting and does not retry.
+- The time of the refusal is kept (site setting `openai_out_of_credit_at`); the Admin OpenAI tab shows a red line for two
+  days after it: top up, then enter the new balance.
+- A learner's own daily budget message is unchanged (lessons quote it). Tests: `tests/test_ai_resting.py`.
+
+## 9 December: an OpenAI tab in Admin (credit, usage by feature, learners now)
+
+- The owner: "make a dashboard entirely for open ai credit usage on admin: where it is used, for which feature how much,
+  daily, weekly, entirely, and no of users current". Admin's "AI spend" tab is now "OpenAI" (`GET /api/admin/ai-usage`,
+  `app/ai_usage.py`), read from what is already recorded (llm_request, jarvis_turn, jarvis_session; no migration):
+  - Credit: the owner enters the balance after a top-up (`PUT /api/admin/ai-usage/credit`, site setting
+    `openai_credit`); the tab shows what is left and how many days it lasts at the last 7 days' pace.
+  - Spend today, this week, this month and all time (India time), and the same per feature: AI labs chat and
+    embeddings, tutor, design grader, editor completion, Jarvis for learners, free trial and home page visitors. Only
+    OpenAI money: fake and Ollama rows are left out, and Fish Audio's part of Jarvis is shown on its own.
+  - The last 30 days (spend, learners, the main feature), the top 10 learners and labs.
+  - Learners now: accounts, Pro, active today and this week, using AI today and this week.
+  - For 100 learners: a day and a week at today's habits, and the worst case at every limit.
+- The old `/api/admin/ai-spend` route stays. Backend test `tests/test_ai_usage.py`; the admin browser test passes on both
+  designs.
+
+## 8 December: the arena pages, calmer
+
+- The owner, on the quiz lobby: "dont fill up too many data, this looks too much vibe coded". Each arena header is now
+  the title and one plain line (`ArenaHero({page, title, intro})`): no kicker, tagline, number tiles or side panel (the
+  leader card, the challenge clock and the quiz timer ring are gone). The quiz lobby is the play card alone, without the
+  four step tiles. Smaller plain titles (no gradient), no glows on cards, buttons, bars or avatars, a fainter backdrop,
+  sentence-case labels instead of spaced capitals. Their CSS was removed, not hidden. Both designs; the six related
+  browser suites pass (16 and 18). LIVE 8 December (release 77d74c2b).
+
+## 8 December: the arena, a look of their own for the leaderboard, challenges and quiz battles
+
+- The owner: no Ukiyo prints on challenges, quizzes and hackathons, then "make it completely new": the Arena direction
+  (game-like), the leaderboard included. The three pages (and hackathons later) are dark in both themes and on both
+  designs: everything is scoped under `.arena` on the page's root, which redefines the colours. Bold Inter 800 titles
+  in a light gradient, a faint grid with colour glows, an accent per page (gold leaderboard, blue challenges, orange
+  quiz), pill tabs, scoreboard tiles in mono, no theme switch on these pages.
+- Each header has a live panel (`aside` in `components/Arena.tsx`): the week's leader with a glowing ring and a ticking
+  "week ends in" clock; a big ticking clock to the next daily challenge; a 15 second timer ring on the quiz lobby.
+- Leaderboard: gold, silver and bronze glowing pedestals, glowing bars, top three ranks in their colours. Challenges:
+  glowing cards (daily blue, weekly violet) with ticking "new in" chips and coloured Start buttons; every challenge as a
+  card row. Quiz: the how-it-works steps as tiles, a glowing play card; in the battle, answer tiles in four colours, a
+  big seconds counter, the right answer lit green.
+- Ukiyo's paper overrides for these pages were removed from `ukiyo.css` (its course boards, league card and ticker keep
+  theirs). Checked at 390 and 1440 px on both designs; the six related browser suites pass on both (16 and 18). LIVE 8 December (release 14ff79a8).
+
+## 8 December, night: the leaderboard, challenges and quiz pages redesigned (live, 98a74b4c)
+
+- The owner: "ui is pretty mid" for the three pages. They now share `components/Arena.tsx`: a strip linking Leaderboard,
+  Challenges and Quiz battles, and a header like the dashboard's (a small kicker, a big title, one line in colour, the
+  intro, live numbers such as "week ends in" and "new daily in", India time). On Ukiyo the header has a public domain
+  woodblock print: Hokusai's Fine Wind, Clear Morning (leaderboard), Hokusai's Great Wave (challenges), Hiroshige's A
+  Great Wave by the Coast (quiz), with credits on the print. The other design shows no picture.
+- Leaderboard: letter avatars coloured by name (a figure for hidden names), a numbered podium, a score bar under each
+  XP or accuracy, ruled rows and mono headings on Ukiyo.
+- Challenges: bigger cards with a "new in" countdown, chips for time, XP and solvers, the fastest-solves board under a
+  rule; every challenge in a numbered list grouped Daily and Weekly, like the dashboard's labs, solved ones struck
+  through on Ukiyo, today's and this week's tagged.
+- Quiz battles: a two-column lobby (how a battle works, and a play card), a room-code card with "Copy the invite link",
+  lettered answers, a seconds counter, a progress strip of the ten questions, avatars on the scores.
+- Same files on both designs; styles in `styles.css` (shared) and `ukiyo.css` (prints, paper, rules). Checked at 360 px
+  to 1440 px, light and dark, signed in and out; the leaderboard, leagues, teams, challenges, quiz and home browser
+  tests pass on both designs (16 and 18).
+
+## 8 December: the GitHub Deploy button deploys to AWS
+
+- Item 4 of today's list. The Deploy workflow (Actions, Deploy, Run workflow) runs CI on the chosen commit, moves the
+  `production` branch, and the AWS server's minute timer (`labbox-prod-deploy.timer`, `pull_deploy.sh`) puts it live.
+  Its last step waited on the old laptop address; it now waits on https://labs.telusko.com (`LIVE_URL` still overrides).
+  First used on 8 December, when SSH from a new home address was refused, so deploys no longer need SSH.
+
 ## 8 December: the home page links, the greeting by name, and Challenges and Quiz battles open to look at
 
 - The home page menu (both designs) now has Leaderboard, Premium Reads, Challenges and Quiz battles for everyone. A
@@ -619,129 +985,11 @@
 - A home page visitor's two-minute Jarvis identity (`guest-...`) is no longer listed as a learner, counted in the
   funnel's sign-ups or in `labbox_learners_total`. The plan picker's "Free" is now "No plan" (nothing is called free).
 
-## 2 December: the dashboard leads with the Forward Deployed Engineer
+## 2 December: new learners start at the Forward Deployed Engineer
 
-- Owner: "FDE is not showing in the dashboard, I have to come through the hero section". A new learner's "Start here"
-  card is now the Forward Deployed Engineer course (it was Python from zero: onboarding is off, so no goal is set);
-  a goal picked in onboarding still wins. The dashboard's AI labs follow the home page's order (FDE, Spring AI,
-  LangChain, RAG, LangChain4j, then LangGraph), and the five AI labs still being written show under them as quiet
-  "Coming soon" rows that are not links. The home page's labs list uses the same order.
-
-## 1 December: Feedback and Support
-
-- Owner: "build feedback and support". `/support` (what it is about, what happened) and `/feedback` (a 1 to 5 rating and
-  a message), linked from every page's footer and the profile menu (which also passes the page they were on). A
-  signed-in learner's account is attached; a visitor gives an email. 10 messages an hour per address. There is no email
-  sending on the server, so messages are stored (table `contact_message`, migration 0023, additive) and read in Admin,
-  Messages: who sent it, a reply link to their email, the page, Close and Reopen.
-
-## 1 December: nothing free; Pro and Teams; the hero ready for everyone
-
-- Nothing is called free any more (owner: "remove free, I am not giving it for free, too costly"): "Start free" is
-  "Get started" (home, library) or "Start the course" (course pages); the FAQ answers "No, LabBox is a paid product";
-  open lab slots say "open"; Jarvis's trial says "trial".
-- Pricing is Pro and Teams only (owner: "it's Pro and Teams, that's it"). Pro, "price soon", for every learner: lessons,
-  tasks and checks, a lab machine, real models, an AI code assistant, Jarvis as a personal AI agent 24/7 (up to 20
-  minutes of voice a day), certificates, Premium Reads. Teams stays coming soon.
-- The poster screen is the hero for everyone (was 70/30 with the editorial cards; ?hero=cards still shows those). The
-  title slip says "Forward Deployed Engineer", stays vertical on laptops and desktops, flat on phones.
-- Course pages show the same print as their hero poster, with its credit.
-- "Explore more AI labs" is off the home page (owner: "remove this part").
-- Jarvis on the home page (owner: "add Jarvis to the homepage"): "Your personal AI agent. 24/7.", what he does, and his
-  panel playing a sample conversation with his orb (display only, no sound, nothing sent anywhere).
-- AI code completion is on in the lab editor (owner: "turn it on"): OpenAI gpt-4o-mini through the gateway, asked for the
-  text at the cursor, with the completion bucket's own limits (30 a minute, 200,000 tokens a day per learner) and the
-  same guard against writing a task's answer.
-- Home page "Built-in AI": code completion shown line by line (grey ghost text, Tab), and personal API keys for
-  open-source models on LabBox's token factory with a daily and weekly allowance (owner's words). Both are on the Pro
-  card too. The hero line is "No tutorial hell. You learn by building." and "Only for serious upskillers".
-- Home, more of the owner's edits: the lab machine right after the hero (its two halves aligned and steady, no "1/7
-  loaded" counter); no "5 live · 5 coming soon"; Built-in AI on a dark band (an editor with glowing line-by-line
-  completion, a Token Factory key card with daily and weekly gauges) under "AI in your editor. API keys we provide from
-  our own Token Factory."; the Labs section without counts, every lab listed (Forward Deployed Engineer first), "See
-  labs"; the menu's AI labs jumps to the hero.
-- The library browser test now always removes its test blog, even when it fails early (two were left in the local
-  database by failed runs; none on the live site).
-
-## 1 December: the hero's posters without pictures, three animated styles to compare (Ukiyo, not live)
-
-- Owner: "insert something cool instead of images". The poster screen (the 30% hero) can fill its posters with
-  `?fill=terminal` (each poster a terminal; the open one runs its lab's command and shows the result), `?fill=ascii`
-  (moving ASCII art in each lab's colour, the open one spells its short name) or `?fill=flow` (what the lab builds as a
-  live pipeline with pulses moving through it). No image files; still for reduced motion; fits at iPhone width.
-  Pictures stay the default until the owner picks one.
-- Five more (owner: "search more ... pinterest, canva, make 5 more"): `?fill=neural` (a drifting network of points
-  and links), `glass` (colour moving behind frosted glass with the lab's real logos), `hindi` (one Hindi word per lab
-  as big type on textured paper, after Canva's 2026 trends: tactile textures, Hindi typography), `chat` (an AI chat:
-  the question, the answer arriving word by word, its sources) and `machine` (the lab machine coming up: boot ring,
-  CPU line, memory, checks passing).
-- `?fill=logo` (owner: "try entire logo as its image with nice color glass color"): each poster is its lab's main logo,
-  big and white, on glass in the lab's colour with colour moving behind it and a slow sheen; on phones the rows carry
-  a small logo at their right end. New logos from Simple Icons 16.37.0 (CC0): MCP, Claude, OWASP, Qdrant, pytest.
-- Five more, entirely different (owner: "5 more entirely different designs"): `?fill=ticket` (a printed admission
-  ticket per lab: from Beginner to the lab, seat "your own machine", its size, a barcode), `neon` (its short name as a
-  flickering neon sign on a brick wall), `bauhaus` (bold circles, half moons, bars and a triangle in its colours,
-  breathing and sliding, never tilted), `globe` (a turning sphere of its key words, each upright) and `kinetic` (huge
-  lines of its words sliding across, solid and outlined in turn).
-- Five new ones again (owner: "na.. 5 new ones"): `?fill=keynote` (the lab's promise in giant type filled with moving
-  colour, on black; the slim posters show its short name), `syllabus` (the course's real first chapters dealt out as
-  lesson cards), `pixel` (the logo assembling from scattered pixels), `ridge` (stacked moving ridgelines) and
-  `halftone` (the logo as pulsing halftone dots on paper).
-- Five more (owner: "na, 5 more"): `?fill=flap` (a split-flap departure board whose letters flip and settle on the
-  lab's name, then "Boarding 22 ch"), `papercut` (layered paper hills in shades of its colour, with soft shadows),
-  `magazine` (each lab as an issue of a LabBox magazine; the slim posters are spines), `chrome` (its short name in
-  liquid chrome with a light sweep and a reflection) and `goo` (lava-lamp blobs rising and merging).
-- The split-flap family, premium and following the theme (owner liked `flap`: "variants ... more premium polished, light
-  in light and dark in dark"): `flap` (refined board), `solari` (every letter folds down as it settles), `departures` (a
-  timetable: time, destination and gate flaps, lit status, the lab on show "Boarding") and `flipclock` (big flip
-  cards: the lab's code and its chapters). Ivory cards in light, graphite in dark; the frame and text follow.
-- The owner's shortlist made premium and following the theme too: `logo` (one deep colour per lab instead of a rainbow:
-  dark glass with an ivory logo, or soft tinted glass with the logo in that colour), `keynote` (a short headline per
-  lab, its gradient within the lab's own colour), `neon` (the tube on a clean acrylic panel, on plaster (no screws, owner: "remove bolts");
-  glowing at night, lit in daylight), `ticket` (a luxury ticket: gold-foil hairlines, serif type, a stub; clean strips
-  on the slim posters) and `ascii` (sparse and calm, the lab's code written in 0s and 1s; ink on paper in light).
-- New poster pictures (owner: "find new pictures, very cool ones", then "go with set B"): public-domain Edo prints from the
-  Art Institute of Chicago (Hiroshige's Sudden Shower over Shin-Ohashi, Kanbara Evening Snow, Monkey Bridge, Fireworks at
-  Ryogoku, Snow at Akabane Bridge; Hokusai's Kintai Bridge, Choshi, Kirifuri Waterfall; Kuniyoshi's Genpei sea battle),
-  1100 px WebP in public/ukiyo/hero-new with CREDITS.txt.
-- Topic first, picture kept (owner: "these images take more focus than the topic itself", then of a solid panel and a
-  tinted print: "both take the beauty of the image"): `?tone=cinema` keeps each print in full colour and calms only the
-  lower left behind the words (a frosted, darkened fade), where the topic sits large: size, name, promise, logo, "Start
-  the lab". The strip under the screen is hidden there (the poster says it).
-- Five last variants, the print always whole (owner: "last time show me 5 variants"): `?tone=cartouche` (a vertical paper
-  title slip in the top right, like those on the prints, and a small paper note), `label` (a museum wall label on the
-  print), `mat` (the print framed in a cream mat, the words printed below it), `band` (the print above, a solid ink band
-  of words below) and `glass` (a small frosted card floating on the print).
-- The owner's pick, now the default: the cartouche, made lean (owner: "remove chapters and tasks, the logo and the start
-  button; try the lab name below, on top it kills the whole image; a little sharp and lean"): one sharp-cornered paper
-  slip at the foot of the print with the lab's name and its promise, nothing else.
-- Then (owner: "keep the title on right top, just lean; use the logo in the description box"): a slim vertical title
-  slip at the top right, and a lean note at the foot with the lab's logo and its promise.
-- Lab order in the hero (owner): Forward Deployed Engineer, AI security, Spring AI, Evals, LangChain, then RAG,
-  LangChain4j, Coding agents, MCP servers, Agents from scratch. New prints for two: Hiroshige's Satta Peak, a golden Fuji
-  over pines and blue sea (Forward Deployed Engineer, the owner's pick of five; the Great Wave and Fujimigahara were tried first) and
-  Hokusai's Mishima Pass (Agents from scratch), both public domain.
-- Forward Deployed Engineer stays 4 s before the next poster (the others 2.5 s).
-- Every screen (owner: "mobile, 13 inch, 27 and 32 inch, 2K, 4K"): checked at 12 sizes from iPhone SE to 4K, light and
-  dark: no sideways scroll, the slips never touch. On a narrow open poster (phones, iPad portrait) the title lies flat
-  across the top and the note spans the foot; from 1700 px wide the hero grows (to 1600, then 2000 px) with taller
-  posters, a larger headline and larger slips, and on wide screens the frame hugs its posters.
-- "Only for serious upskillers and learners": no box, plain sentence case instead of boxed capitals (owner: "remove this
-  box, write casually, plain").
-- "Learn to ride it.": indigo blue in light, red in dark, in both heroes (owner: "red for dark theme, blue for light").
-- Neon: no screws (owner: "remove bolts"); in dark, restrained (owner: "too colorful ... in light theme looks good"):
-  warm white tubes with a faint hint of each lab's colour, no coloured glow behind the posters, smoked acrylic.
-- Neon in dark, reworked (owner: "dark theme needs major rework"): a wall at night where only the open poster's sign
-  is lit; it switches on with a flicker, glows in its lab's colour and throws a soft pool of light on the wall. The
-  other signs are unlit glass tubes in one quiet grey (they brighten a little on hover). No backplate in the dark.
-- Neon in dark, again (owner: "make it something really cool, wow moment"): a brick wall at night, seen only where
-  the neon lights it. Every sign is lit: letters drawn as glowing glass tubes with a white-hot core and layered glow,
-  painting the bricks around them in their colour. The open sign is big and flickers on; the slim posters buzz now and
-  then. Light theme unchanged.
-- Neon in dark, final direction (owner: the night wall was "are we in a bar or what?"; light "looks good"): the light
-  design in dark materials (smoked-glass panels on a calm graphite wall, coloured tubes with a soft glow, no flicker,
-  no bricks). In both themes the line under the sign now says what the lab is ("AI lab · 13 chapters", "Coming soon")
-  instead of "real machines · open late".
+- Owner: the dashboard should lead with FDE. With no goal from onboarding (it is off), `/api/me/next` starts a new
+  learner at the Forward Deployed Engineer course instead of Python from zero. The Ukiyo dashboard also orders its AI
+  labs that way (design/ukiyo).
 
 ## 1 December, night: Jarvis short but warm
 
@@ -854,13 +1102,12 @@ From the owner's conversations at 12:46 and 1:03 am (read from the live database
 
 ## 30 November: the home page hero shows the AI courses (Ukiyo)
 
-- The hero is the headline above a film strip of AI course cards (owner, design 6 of eight on the development page
-  `/hero-lab`; the coast print removed): the centre card large, with its woodblock print, label, name and what it
-  teaches, the neighbours smaller. It moves on every 3 seconds, the Forward Deployed Engineer first, then RAG,
-  LangChain, LangGraph, LangChain4j and Spring AI (links to their course pages), then the five planned next, marked
-  "Coming soon": Evals and observability, Coding agents on a real machine, Build your own MCP servers, AI security
-  (hack and defend AI agents), Build your own AI agent from scratch. Five new public-domain prints (four Met CC0, one
-  MFA Boston) in `public/ukiyo/labs/`. Arrows, a pause while the pointer is over it, still for reduced motion.
+- The hero's picture is now a slideshow of the AI courses, one woodblock print each, changing every 3 seconds: the
+  Forward Deployed Engineer first, then RAG, LangChain, LangGraph, LangChain4j and Spring AI (links to their course
+  pages), then the five planned next, marked "Coming soon": Evals and observability, Coding agents on a real machine,
+  Build your own MCP servers, AI security (hack and defend AI agents), Build your own AI agent from scratch. Five new
+  public-domain prints (four Met CC0, one MFA Boston) in `public/ukiyo/labs/`. Dots to jump, a pause while the pointer
+  is over it, still for reduced motion. Ukiyo design only.
 
 ## 30 November: LabBox at labs.telusko.com, signing in with Telusko's apps
 
@@ -2406,16 +2653,6 @@ From the owner's conversations at 12:46 and 1:03 am (read from the live database
   survey claim now names its source (JetBrains' yearly developer survey); the name story is "usually explained".
 - The timeline picture gains Spring Boot 3.4 (2024, the version in this course). A new sketchnote notes page,
   checked word by word.
-## 28 November: Ukiyo home, Hiroshige's print back in the hero
-
-- The hero picture is Hiroshige's *A Great Wave by the Coast* again (owner: "I still like this image"), in the same
-  half text, half print layout, fading into the page in both themes. The wave rider stays in
-  `/ukiyo/heroes/wave-rider-real.webp`, one line to switch back.
-
-## 28 November: Ukiyo home, the light-theme hero back on paper
-
-- The ink band under the light-theme hero is gone again (owner: "revert it back, light for light, dark for dark"):
-  the picture fades into the cream page as before; the dark theme is unchanged.
 
 ## 28 November: top bars fit every screen, the light-theme hero on an ink band
 
@@ -2428,40 +2665,6 @@ From the owner's conversations at 12:46 and 1:03 am (read from the live database
 - Ukiyo: in the light theme the hero sits on the dark theme's ink band (owner: "dark theme looks supercool"; on cream
   the picture faded into a pale haze); the rest of the page stays paper.
 - ROADMAP B 2c and 2d: two future plans from the owner, custom labs and short videos for hard lessons.
-
-## 28 November: Ukiyo home, "Learn to ride it." in red
-
-- The hero's second line is red (the theme's vermilion) at the owner's request; the first line stays ink.
-
-## 28 November: Ukiyo home, the wave rider with a real wave
-
-- The hero's wave is now real water (owner: the dotted wave was "not looking real, too much animated"): the same
-  mirrored picture redrawn with gpt-image (edit, medium quality, 3 candidates, about $0.12), the owner picked A, the
-  wave made real (translucent water, light through the curl, real spray) and the rest still an illustration.
-  `/ukiyo/heroes/wave-rider-real.webp`, 1536 px.
-
-## 28 November: Ukiyo home, the wave rider in the hero, mirrored
-
-- The hero picture is the engineer riding the wave of light again (owner: "use this image in the hero section and
-  flip the wave and boy"), mirrored so he and the crest stand on the right and he looks toward the headline; the city
-  and Fuji fade under the text. Same half text, half picture layout as before (the picture fills the right side and
-  melts into the page). `/ukiyo/heroes/wave-rider.webp`; Hiroshige's print (`hiroshige-coast.webp`) stays in the
-  repo, one line to switch back.
-
-## 27 November: Ukiyo home, half text and half print in the hero
-
-- The hero is now half text, half print (owner picked option 7 of ten real prints): Hiroshige, *A Great Wave by the
-  Coast* (Shichiri Beach in Sagami), about 1835, public domain (Wikimedia Commons, the 3004 px scan). It fills the
-  right side out to the window's edge and fades into the page under the text, in both themes (a little darker in the
-  dark one). The print's title column is trimmed off so the headline sits on clean paper. On phones the print sits
-  above the text and fades downward. `/ukiyo/heroes/hiroshige-coast.webp`, 2000 px, 470 KB.
-- The home browser test checks the new print and that the page never scrolls sideways.
-
-## 27 November: Ukiyo home, the owner's wave photo in the hero
-
-- The hero picture is now the owner's photo of a breaking green wave (`/ukiyo/heroes/wave-photo.webp`, 1800 px,
-  250 KB), in place of the generated woodblock-style wave (still in `wave.webp`, to switch back). Plain picture, no
-  frame or filter in either theme. Ukiyo only.
 
 ## 27 November: chapter 1 shows chapter 1's folder, in both editors and for old workspaces
 
@@ -2476,12 +2679,6 @@ From the owner's conversations at 12:46 and 1:03 am (read from the live database
   learner's own work stays. New workspaces are marked when made, so the pass never runs on them.
 - Checked in the browser on Ukiyo with a learner who had opened chapter 5: chapter 1 shows `01-the-role` only in
   VS Code and in Lite; chapter 3 shows folders 1 to 3.
-
-## 27 November: Ukiyo home, a dark knob in the light theme too
-
-- The lab picker's knob on the home page is dark in the light theme as well (owner: the white knob "is not so good
-  looking" on paper, "in dark theme it looks good"). It now matches the ink terminal under it. Ukiyo only; master has
-  no knob.
 
 ## 27 November: chapter folders appear one chapter at a time (plan A)
 
@@ -2506,29 +2703,10 @@ From the owner's conversations at 12:46 and 1:03 am (read from the live database
 - FDE chapter 1's history has a Palantir photo (owner: "without copyrighted"): Alex Karp, Palantir's chief executive, at a
   working meeting with Ecuador's government in Davos, 21 January 2026 (public domain, Presidencia de la República del
   Ecuador), with a line on how Ecuador's customs service uses Palantir's platform.
-- The home page's lab picker is a knob: each lab's logo around a dial, the knob points at the picked one, its name and
-  "1 of 9 labs" beside it; click the knob to turn, click a logo to jump, or use the arrow keys. The "spin up another"
-  buttons never offer the lab that is already running.
 - The Forward Deployed Engineer lab's description opens with the market (owner: "write Palantir, OpenAI and other AI
   companies paying ... the hype"): Palantir invented the job, OpenAI and Anthropic are racing to fill it, total pay
   estimated at $350,000 to $550,000 a year (published estimates of salary plus equity; posted base bands are about
   $180,000 to $320,000), then what you build.
-- "Before you start" on Ukiyo course pages in two soft reds (owner: "two tone shallow red"): a pale red wash, a bar that
-  fades from red, light red check boxes with a red tick; its "Learn it in" links are ink with a soft red
-  underline (blue did not match).
-- Ukiyo's sign-in keeps its plain boxed buttons, a little taller (52 px); ruled rows were tried and dropped.
-- Once the home page's machine is running, it offers the next two labs to spin up ("Your LangChain machine is ready.
-  Spin up another:" with `docker run spring-ai` and `docker run rag` buttons), so visitors find the other labs by
-  playing (owner: "how do I show there are other labs to test via a Docker container").
-- Ukiyo's FDE spotlight shows a real print, not AI art (owner: "try this"): Utagawa Hiroshige, View toward Kasumigaseki
-  in Edo, about 1830 (public domain, Wikimedia Commons), wide so the whole print shows. The lab picker is a dock of logos.
-- The hero wave is the plain picture in both themes: no animation, no fade, no border (owner: "only the normal image").
-  (A two-layer animation was tried the same day and removed.)
-- Ukiyo's hero shows the wave (owner: "yes, build on Ukiyo"): "The AI wave is here. Learn to ride it." beside the engineer
-  riding a wave of light, large and wide, with no frame; its edges fade into the page (a short fade in the light
-  theme). The typing terminal is gone. The FDE spotlight now shows "Summit" (an engineer on a peak at dawn, lines of
-  light to the city). The start-a-lab heading is short: "One click. Your lab is ready." The note under the share
-  options is gone (both designs).
 - "Explore more AI labs" heads the rows under the FDE spotlight; the FDE tag line "The hottest job in AI." is red;
   the share options are one quiet line of coloured marks and names (owner: "try something else"); a little more space
   between the certificate's date, stamp and QR code.
@@ -2538,12 +2716,6 @@ From the owner's conversations at 12:46 and 1:03 am (read from the live database
 - Premium Reads: Tech blogs first, then Research papers, then Books; Tech blogs open by default (owner).
 - "Lab", not "course", in visitor-facing text (owner): the Premium Reads page ("behind every LabBox lab", "the books
   our labs are built on"), the home page's AI section ("Each AI lab", "New lab", "AI labs live") and master's hero pill.
-- The "start a lab" picker is a printed index under "Pick a lab to try": three ruled columns, each cell a logo on paper,
-  the lab's serif name and an arrow on hover; the picked one has a vermilion bar and a soft tint (owner: "some learners
-  will miss that these are real buttons"; round buttons "look out of this page"). The FDE "New" label is red again. The red line under the machine's lid shows
-  before Run too (owner: "keep it").
-- Ukiyo's "AI labs" menu link jumps to the home page's AI section (smooth scroll, below the sticky header) instead of
-  the AI labs list (owner, 27 November).
 - Pricing: the Teams plan is greyed out, and Pro's button reads "Join the waitlist" (owner, 27 November).
 - The certificate's share picture (LinkedIn, X, WhatsApp) has the same round stamp as the page, drawn in Pillow, between
   the date and the QR code, which moved to the corner; the lab's name on it is upright (owner: "yes, update the stamp").
@@ -2558,32 +2730,16 @@ From the owner's conversations at 12:46 and 1:03 am (read from the live database
   name on a Ukiyo certificate is upright, not italic.
 - The AI section's lead no longer counts the courses (owner: "remove 6"): "Each AI course is a real build on your own
   machine: model calls, RAG search, agents and evals, through the LabBox gateway."
-- Ukiyo's AI rows hover calmly (owner: "the colour i dont like"): no fill and no shift; the picture lifts a little,
-  the arrow moves and a thin gold line draws in under the row.
 - The claim email demo is off for now (owner: "remove this email animation for now"); the spotlight's big picture
   takes its place on the right, with no caption on it. Beside it only the tag line, the course name and the button
   remain (owner: the description and the chapters, tasks and hours line are gone too). The tag line
   reads "New · The hottest job in AI. Learn it by doing it." (picked by the owner), large and in the
   hero's voice, on two lines: the first in ink, the second in italic (Ukiyo: indigo; master: yellow), "New" as a gold
   label. Ukiyo's AI section uses gold and indigo instead of red (owner: "why do you always have to use red everywhere");
-  the one red button stays.
-- Ukiyo's hero, rewritten (owner: "fix this way of writing"; picked "ride the wave"): "The AI wave is here. *Learn to
-  ride it.*", then "Build real AI apps on your own machine: an editor, a terminal and real models, ready in about a
-  minute." and "No videos to sit through. *You learn by building.*" Ink and indigo; red only on the Start button.
-- No italic display type on the Ukiyo home page (owner: "the part i dont like is cursive", and the font size): the
-  emphasised half of every heading is upright, in indigo; the hero and the section headings are a size smaller.
-- The "start a lab" section: one line under its heading, "Nothing to install. You go straight to the challenge."
-  (owner: "keep it just" that), and the lab picker is a row of words, the picked one in ink with a vermilion
-  underline, instead of boxes (owner: "do something with these rectangle boxes", "keep red some parts").
-- Every main red button on Ukiyo (Start free, See the course and the rest) is a seal: a thin paper-white line just
-  inside its edge, like the machine's Open button (owner: "start free. white lines", "whichever suits best"). `ClaimDemo` stays in `HomeAiLabs.tsx`.
+  the one red button stays. `ClaimDemo` stays in `HomeAiLabs.tsx`.
 - The AI rows are compact (smaller pictures, type and spacing), and a course of 15 chapters or fewer is marked
   "Micro" (owner: "write micro in front of small courses"); today that is RAG and vector databases.
-- Ukiyo's art, made with OpenAI image generation in a woodblock style (four concepts for the spotlight, five row
-  pictures, about $0.36 in all): the spotlight shows "Arrival", an engineer at the prow of a small boat riding a great
-  wave of light points toward a modern city under a snow-capped mountain; each AI row shows a picture made for its
-  course (a museum's bronze horse, a hill train on a viaduct, a farmer in a wheat field, a canal that branches like a
-  graph, a ranger and a tiger). Files in `frontend/public/home/`.
+- On master the rows keep their small logos; the spotlight keeps its neon diorama.
 
 
 ## 27 November: public intro pages for the AI courses, a pricing page, new art for the FDE spotlight
@@ -2675,23 +2831,11 @@ From the owner's conversations at 12:46 and 1:03 am (read from the live database
 
 - **QR code to verify** a certificate: it opens `/verify/<id>`, which shows what the server's database holds for that id
   (verified with the name, lab, date and tasks; genuine but private; unknown; or the home page's sample), and takes a
-  typed id. The share image carries it too. The seal is a small stamp. The home section keeps LinkedIn, the QR and where
-  to share; the rest moved to the FAQ with a question on checking a certificate. Ukiyo: LangChain's certificate print is
-  Hiroshige's Lake Biwa and Ishiyama Temple, 1853 (San Diego Museum of Art, public domain).
-- Ukiyo home, the container: no more cardboard crates; each piece of the lab's stack is its logo alone, large, with a
-  shadow under it (owner: "try only logos, large logos inside the container"). Logos that would melt into the blue get
-  lighter colours of their own, the container unchanged (owner: "only change the logo colours"): LangChain's dark pill
-  turns pale; Python, Java, PostgreSQL and FastAPI brighten. The whale on the glass fades further while they load. The
-  logos sit closer, larger and brighter, and every piece has one: GNU Bash for the editor and terminal, Hugging Face for
-  the embedding models (Simple Icons 16.37.0, CC0, `public/logos/LICENSE-simple-icons`), a torii gate drawn for the model
-  gateway, the LabBox mark for its tutor, a small code window for the editor (OpenAI's logo is left out: Simple Icons
-  removed it and OpenAI limits its use). Laid out by count so they never overlap: up to 3 on the floor right of the
-  status plate, the rest in a row above that uses the whole width.
+  typed id. The share image carries it too (`segno`, `PUBLIC_URL`). The seal is a small stamp, never tilted. The home
+  section keeps LinkedIn, the QR and where to share; the rest moved to the FAQ, with a question on checking one.
 - **Home page: a Certificates section** ("Finish a lab. Share the proof."): a sample certificate drawn by the same
   component as the real page (`CertificateSheet`), its own link, what happens when a lab is finished, and where it can
   be shared (LinkedIn, X, WhatsApp, Facebook, email, a CV, any page). Both designs; checked in the home browser test.
-- Ukiyo home: the lab terminal is back over the Hiroshige print, typing its session on a loop, on thin see-through
-  glass so the print shows behind it (owner: "very shallow").
 - **Certificates** (owner: "a certificate automatically, with a URL shareable on LinkedIn, X and other social media,
   once a lab is passed and completed"). Earned at 80% of a lab's tasks; the first asks for the full name once
   (`user_profile.certificate_name`), later ones come by themselves with the check that finishes a lab (the check's
@@ -2729,13 +2873,6 @@ From the owner's conversations at 12:46 and 1:03 am (read from the live database
 - **The Deploy button** (`.github/workflows/deploy.yml`): Run workflow with a branch (default `design/ukiyo`), CI's
   checks on that commit (`labs.yml` is now also callable), the `production` branch moves, and the run waits until
   `/api/health` on the live site reports the commit. GitHub never runs anything on the laptop.
-
-## 26 November: Ukiyo home, the print without the terminal box
-
-- The Ukiyo home hero shows Hiroshige's Kinryuzan print on its own: the lab-terminal box laid over it is gone (owner:
-  "can you remove this?"). The home browser test now checks that the box is absent.
-- In the dark theme the print is one shade darker (`brightness(.82)`), so its pale snow does not glare; the light
-  theme shows it as it is.
 
 ## 26 November: the Lab access tab in Admin, and the lab limit on both designs
 
@@ -3600,10 +3737,6 @@ From the owner's conversations at 12:46 and 1:03 am (read from the live database
   Rs 1,50,000 from the saved fact (`remember` on Monday, only `search_rules` on Friday), and the Aadhaar message was
   saved masked and kept out of the store. Corrected: the history table no longer says chapter 24 covers prompt
   injection (no chapter does). A new notes page.
-## 25 November: Ukiyo logo, "by" in lowercase
-
-- The logo's byline reads "by TELUSKO": the company name stays in capitals, "by" is lowercase (owner's request).
-  Ukiyo only; master already writes "by Telusko".
 
 ## 25 November: LangChain chapter 26 rewritten (easy, a little detailed, checked)
 
@@ -3920,10 +4053,6 @@ From the owner's conversations at 12:46 and 1:03 am (read from the live database
   accounts that run signed up (`LABBOX_E2E_KEEP=1` keeps them for debugging). Unit test in `test_cli.py`.
 - One-time cleanup, approved by the owner: 356 stopped test machines and 2,704 test folders removed (volumes 66 GB to
   962 MB); the owner's 30 machines and folder untouched. A full browser run (31 passed) then left no test machine.
-## 25 November: Ukiyo home, the container's name plate no longer cut
-
-- The plate ("LOADING 3/5", "RUNNING") sat on the container's bottom edge, which hid the lower half of its letters. It
-  now sits 10 units higher, fully on the wall (checked at 390 and 1280 px wide).
 
 ## 25 November: RAG chapter 13 rewritten (easy, a little detailed, checked); the RAG lab rewrite is complete
 
@@ -4137,319 +4266,6 @@ From the owner's conversations at 12:46 and 1:03 am (read from the live database
     it divides by the lengths), with check-yourself lines; tasks list their steps and the usual slips;
   - a new notes page in six plain sentences ("An embedding turns any text into 384 numbers." ... "Embeddings barely
     notice the word not."), checked letter by letter.
-## 25 November (Ukiyo): a new picture for AI
-
-- Owner: "I don't like this image, change it" (the eagle). AI now shows Hiroshige's Asakusa Ricefields and Torinomachi
-  Festival (One Hundred Famous Views of Edo, 1857; public domain): a white cat on a windowsill gazing out at Fuji and
-  the rice fields under a sunset sky. Fireworks at Ryogoku was tried too but looked dull when the panel opens.
-
-## 25 November (Ukiyo): a public-domain print for AI
-
-- Owner: since the 1951 pagoda print may still be in copyright, "use an entirely cool, soothing image for AI". AI now
-  shows Hiroshige's Fukagawa Susaki and Jumantsubo (One Hundred Famous Views of Edo, 1857; public domain, Rijksmuseum):
-  an eagle gliding over a calm snowy bay under a deep blue sky. Every category picture is now public domain.
-
-## 25 November (Ukiyo): "No tutorial hell."
-
-- Owner chose "tutorial hell" over "video hell". The hero line is "No fluff. No tutorial hell. Only action."
-
-## 25 November (Ukiyo): "No fluff. No video hell. Only action." in the hero
-
-- Owner: "add No fluff No video hell only call to action". A serif line between the hero's lead and Start free:
-  "No fluff. No video hell. Only action." (the last in vermilion italic). The lead now says "a code editor" instead
-  of "VS Code" (owner: the editor may change).
-
-## 25 November (Ukiyo): the container run slower still
-
-- Owner: "still fast". 1.6 s per piece (was 1.15), and the flight, slide, doors, locks, sealing and starting stretched
-  to match. A LangChain run now takes about 14 s from first view to running.
-
-## 25 November (Ukiyo): the container run a little slower
-
-- Owner: "the animation is happening too fast, slow it just a little". Everything is about a quarter slower and moves
-  together: 1.15 s per piece instead of 0.9 s (one `PIECE_MS`), the flight, the crate's slide, the doors, the locks,
-  sealing and starting. A LangChain run takes about 10 s from first view to running, instead of about 8.
-
-## 25 November (Ukiyo): the first run plays by itself
-
-- Owner: "whenever someone visits the page, new or old user, the first animation should auto start". On every visit
-  the LangChain run starts by itself once the section is mostly in view (on desktop when you scroll to it, on phones
-  the same). After that, picking another lab waits for Run or a tap, and "Spin it up again" replays.
-
-## 25 November (Ukiyo): the run command's border in the theme's grey
-
-- Owner: "this green border is looking off the vibe with the whole page theme". The command's outline is the warm grey
-  of the page's rules, and the pulsing ring is a faint line in the page's ink (cream on dark, ink on light); green is
-  left only on the Run key and the $ prompt.
-
-## 25 November (Ukiyo): no tap badge; the plate says TAP TO START
-
-- Owner: "very bad placing" (the badge above the container), then left the choice to me. The badge is gone; the
-  "Try it: tap Run" command is the call to action, the container stays tappable anywhere, and its status plate
-  reads "▶ TAP TO START" in softly pulsing green until it runs.
-
-## 25 November (Ukiyo): "Tap to spin it up" above the container
-
-- Owner: "place this tap to spin it up somewhere else". It sits centred in the space above the container (where the
-  pieces appear once it starts), clear of the whale and the status plate; ink on light pages, cream on dark ones.
-
-## 25 November (Ukiyo): nine labs in the container section, AI first
-
-- Owner: "keep three AI labs, one Spring Boot, one Python, one DB, one Linux, FastAPI, Redis". The tabs are now
-  LangChain, Spring AI, RAG, Spring Boot, Python, Postgres, Linux, FastAPI and Redis (System design is out), and the
-  section opens on LangChain. The new stacks come from each lab's setup: Spring AI (Java 21, Spring Boot 4.2,
-  Spring AI 2.1, the model gateway), RAG (Python, two local embedding models, FAISS and Qdrant, the gateway), Python,
-  and Linux (a whole server with Bash and the classic tools), each with its real first challenge.
-
-## 25 November (Ukiyo): "One click, and a container spins up for you"
-
-- Owner: "remove we". The heading is now "One click, and a container spins up for you with everything the lab needs."
-
-## 25 November (Ukiyo): the whale leads, the crates step back
-
-- Owner: "the whale logo should be a little bit more dominant and the item boxes a little less". The whale stays on the
-  glass wall at half strength (it faded to almost nothing before) and is drawn in front of the crates; the crates are
-  about a fifth smaller and slightly softer in colour.
-
-## 25 November (Ukiyo): the pieces ride in as crates you can see
-
-- Owner: "these small item logos going inside the container don't do justice; show a more expressive, cool way of
-  items going inside the container and staying there". When loading starts the front wall turns to glass (the
-  corrugation, stencils and whale fade; the frame stays solid) and the inside shows: far wall, end wall, a plank
-  floor and a warm ceiling light. Each piece flies to the doors, then rides in as a cardboard crate (top, side, tape,
-  a label with its logo) and slides along the floor to its place, in stacks two high from the far end. The crates
-  stay there; when the container runs, the ceiling light turns green and a small LED lights on every crate. The
-  status plate moved to the bottom rail.
-
-## 25 November (Ukiyo): the run command, and how people know to press it
-
-- Owner picked the terminal design, then: "how will users know they have to click here? They mostly open it on a phone
-  first". The command (`$ docker run spring-boot`, short enough for a phone) types itself with a cursor when the page
-  opens; it ends in a solid green "Run ▶" key; a label above says "Try it: tap Run"; a green ring pulses around it.
-  The container itself is tappable too, with a "▶ Tap to spin it up" badge on it. The other five designs and the
-  `?buttons` switcher are removed.
-
-## 25 November (Ukiyo): six designs to try for Spin up (?buttons)
-
-- Owner: "I still don't like any colour and design for this". Instead of colours, six designs to try live at
-  `/?buttons`: 1 a terminal command (`$ docker run labbox/<lab> ↵`, the default), 2 Docker blue with the whale,
-  3 the site's red like Start free, 4 an ink outline, 5 a round power switch, 6 an underlined link. The colour
-  swatches are gone; the switcher goes once a design is picked.
-
-## 25 November (Ukiyo): the clock is back
-
-- Owner: "where has the timer gone when adding the labs to the container? add it". The lid counts up smoothly from
-  the click, "20 s · 4/7 loaded", "44 s · sealing", "50 s · starting", and turns green at "58 s · running".
-
-## 25 November (Ukiyo): pieces appear one by one, only after Spin up
-
-- Owner: the dock of chips "should not be present from the start; when I spin the container it should be present one
-  by one". Before the click only the empty container shows. After it, each piece appears on its own just above the
-  container, rises a little and flies into the open doors, where it stays stacked; then the next one comes.
-
-## 25 November (Ukiyo): no empty space under the prompt
-
-- Owner: "why is this space left below learner". The log no longer reserves room for every line and the Start row is
-  not laid out until the machine runs, so before the click the box ends under the `learner:~$` prompt; it grows as
-  the lines arrive.
-
-## 25 November (Ukiyo): Spin up moves out of the box
-
-- Owner: the Spin up button "could be placed somewhere else, it is ruining the entire show". It now sits in the left
-  column under the words, as the section's call to action (after a run, "Spin it up again" takes its place), so the
-  box shows only the dock, the container and the log. On phones it wraps to fit.
-
-## 25 November (Ukiyo): a proper container; the items go in, then it starts
-
-- Owner: "this Docker container could be way more cool looking ... show the items which are going in the container,
-  and after all the items go inside, start the container"; then "make the container a little big".
-- The container is redrawn: corrugated walls in two blues with ridge highlights, a corrugated roof, top and bottom
-  frame rails, corner posts and seven corner castings, stencilled "LABBOX / LBXU 240 017 3 · 22G1", a spec plate, the
-  Docker whale, a status plate on the wall, and end doors that stand open (one leaf folded back on the wall, one swung
-  out) showing the dark inside. It is drawn tight to its frame, so it fills the box's width.
-- The sequence: every piece waits on a loading dock above the container; after Spin up each one lifts off, travels
-  into the open doors and stays stacked inside (its dock place turns dashed, its log line appears, the container
-  bumps); then the doors swing shut and the bars' handles lock; `docker start labbox-<lab>` runs while the roof lamp
-  blinks amber ("STARTING"); then the lamp, a light strip along the bottom rail and the shadow glow green, the plate
-  reads "RUNNING", the container hums, the log says "running", and the tick and Start appear. Reduced motion skips
-  straight to running.
-
-## 25 November (Ukiyo): a real Docker-style shipping container
-
-- Owner: the rust box was "the most rubbish image"; "I need an original Docker container". The CSS box is gone. In
-  its place an SVG illustration in the Docker docs' hand-drawn style (`Container` in `components/UkiyoMachine.tsx`):
-  a light-blue corrugated container with the Docker whale logo on its side, a lighter roof, thick ink outlines and a
-  soft shadow. Its end doors stand open (dark) while it loads; each piece appears above the doors and drops in, the
-  container bumps as it lands and the log line appears; when full the ribbed doors close and the green tick lands.
-  The Spin up button sits below the container so the whale stays visible.
-
-## 25 November (Ukiyo): the machine box as a shipping container
-
-- Owner: "isn't it cool if the container looks like this instead of the plain one" (a Docker-style shipping container).
-  Drawn in the theme, not copied: a rust-red container shell (#9b4a34) framing the open front where the pieces load,
-  a roof edge in perspective, a ribbed side with two doors, four door bars and handles, dark corner castings, an ink
-  outline and a soft shadow underneath. CSS only (`ukiyo.css` section 15); the animation inside is unchanged.
-
-## 25 November (Ukiyo): try colours for the Spin up button (?colors)
-
-- Owner: "try another colour, see how many vibrant colours are in this image ... keep on trying one by one". Eight
-  colours from the home page prints, to try live: open `/?colors` and click a swatch under the box (1 Hiroshige
-  blue, now the default, 2 sea teal, 3 wisteria violet, 4 pine green, 5 ochre gold, 6 blossom pink, 7 dawn coral,
-  8 brick). The swatches are temporary and go once a colour is picked.
-
-## 25 November (Ukiyo): the earlier Spin up button, in a softer red
-
-- Owner: "that design was good, you just have to change the colour, shade, aesthetic". Back to the hanko-style
-  rectangle (inner cream line, cream play circle), now in a muted brick red (#a9533e on washi, #94493a on sumi)
-  with cream text and a gentler ring; no "pieces" line.
-
-## 25 November (Ukiyo): a calmer Spin up button
-
-- Owner: remove "5 pieces, 6 pieces" and "this red colour is too hard on the eyes". The button is now a cream pill
-  with ink text and a small vermilion play circle, a faint ink ring pulsing around it; the pieces line is gone.
-
-## 25 November (Ukiyo): the container spins up when you click
-
-- Owner: "better if the user clicks and sees the animation". The box now waits with its slots empty, a dim
-  `learner:~$` prompt and one red button, "▶ Spin up the Spring Boot machine" (with a soft pulsing ring). Clicking
-  it plays the packing; switching labs resets the box and waits for a new click; "↺ Spin it up again" replays.
-
-## 25 November (Ukiyo): "start a lab" on the home page
-
-- Owner: "it is ready, now you can integrate this on the main home page". The packing box is a component
-  (`components/UkiyoMachine.tsx`) and a home page section between the hero and "Pick a lab". Start opens the chosen
-  lab's course page (logged out: through login, `next=`). The review page `/ukiyo/machine`, the three directions not
-  picked and the screen recording are removed. `home.spec.ts` watches it pack Spring Boot and Redis.
-
-## 25 November (Ukiyo): Start with the hanko's white line; a vibrant green tick
-
-- Owner: the Start button should keep the inner white line the READY seal had; "this green colour of the tick
-  should be vibrant". Start has an inset cream line like a hanko; the tick's circle is a bright green (#16a34a).
-
-## 25 November (Ukiyo): a green tick instead of the READY seal
-
-- Owner: "instead of READY, a green tick mark will be much better". When the machine is ready, a jade green circle
-  with a white rim stamps onto the lid's corner and its tick draws itself in.
-
-## 25 November (Ukiyo): direction A's words
-
-- Owner: "write like: one click and we will spin a container for you with all the required ...". The heading is now
-  "One click, and we spin up a container for you with everything the lab needs." and the line under it: "Linux, the
-  language, the framework, the databases, an editor and terminal, and an AI code assistant: set up and running in
-  about a minute. Nothing to install. You go straight to the first challenge."
-
-## 25 November (Ukiyo): direction A in the theme's colours
-
-- Owner: "the design and colour of the animated box feel off the theme". Same animation, new dress: a paper card
-  ruled in ink instead of Docker blue; a sumi ink lid with a vermilion progress line; dashed ink slots that pulse
-  vermilion; tiles on washi with a fine rule; the log under a heavy ink rule with vermilion ticks; and when the
-  machine is ready, a red hanko seal "READY" stamps onto the lid's corner instead of the box turning green. The
-  terminal and AI icons use vermilion and indigo. Works in washi and sumi.
-
-## 25 November (Ukiyo): direction A refined, packed step by step
-
-- Owner liked "real logos in a box" but wanted a more refined animation, "Editor and terminal" instead of VS Code
-  (the editor may change if VS Code is too heavy), an "AI code assistant", and each step shown line by line. Now the
-  box shows empty slots; the next one pulses; each piece flies in, settles with a small bounce and a ring, and its
-  line appears in a log under the tiles ("✓ Java 21 the JDK the course uses"); a progress bar and a clock run in
-  the lid; when the last piece is in, the box turns green ("ready") and the first challenge with Start slides up.
-  It starts when scrolled into view, replays on a lab change, keeps its height, and stays still with reduced motion.
-
-## 25 November (Ukiyo): four new directions for "start a lab" at /ukiyo/machine
-
-- Owner did not like the first five ("tbh I didn't like any of it", then "show me all"). The review page now has
-  four different directions: A real logos flying into one Docker container that seals and lights up Start (six
-  labs' real stacks); B a real screen recording, made on this laptop, of pressing Start on the FastAPI course until
-  VS Code opens with the task (12 s, 185 KB, `public/ukiyo/demo/`); C one big sentence with the real logos; D a
-  before and after slider between a laptop full of install errors and the real lab.
-
-## 25 November (Ukiyo): five ways to show "start a lab" at /ukiyo/machine
-
-- Owner: show on the home page that starting a lab spins up a container with Linux, the language, the framework and
-  the databases, so there is no manual setup and you go straight to the challenges; "show me all, then I decide".
-  A review page (not linked from the app): 1 the machine builds itself (layers stack, a timer, the first
-  challenge), 2 the setup you skip (manual steps crossed out beside one Start), 3 the chest of drawers (a tansu,
-  one drawer per layer), 4 the boot log (a terminal, then the challenge card), 5 three moves. Options 1 to 4 switch
-  between FastAPI, Spring Boot, Redis, Postgres and LangChain, with each lab's real layers and first task.
-
-## 25 November (Ukiyo): "AI labs" opens the AI labs (after logging in); Mount Hira; FAQs without numbers
-
-- Owner: "when I click on AI labs in the navbar, it should open the AI labs if logged in; if not, log in and redirect
-  to the AI labs". The menu link goes to `/labs?category=ai`: the dashboard opens with only the AI category shown
-  and scrolls to it. Logged out, every page behind login now sends you to `/login?next=<that page>` and back there
-  after logging in or signing up (`next` must be a path on this site; anything else goes to the dashboard).
-  New browser test `e2e/ai-labs-link.spec.ts`.
-- Owner: another image for the closing panel. Hiroshige's Evening Snow on Mount Hira (Eight Views of Omi, about 1834,
-  public domain): soft snow on the mountains, a quiet village, a little blue water.
-- Owner: "remove numbers from FAQ". The 01 to 08 before each question are gone.
-
-## 25 November (Ukiyo): Autumn Moon at Ishiyama, and a shorter closing panel
-
-- Owner: "na, some other image, and keep the height a little less". The closing panel shows Hiroshige's Autumn
-  Moon at Ishiyama (a full moon over Lake Biwa in blues and greys, public domain), cropped to a wide strip; the
-  panel's padding and heading are smaller, so it is about 370 px tall instead of about 520 on a laptop screen.
-
-## 25 November (Ukiyo): a calmer print in the closing panel
-
-- Owner: "change this image to something eye soothing". The "Your machine is ready when you are." panel now shows
-  Hiroshige's Returning Sails at Yabase (Eight Views of Omi, about 1834, public domain): a golden sky over a still
-  blue lake with sailboats, instead of the busy Nihonbashi street scene.
-
-## 25 November (Ukiyo): calm Hiroshige prints for five categories
-
-- Owner: "now I need cool images that soothe the eyes for the rest 5". Languages, Frameworks, System design,
-  Databases and DevOps now show real public-domain Hiroshige prints instead of drawn ones, each keeping its motif:
-  cherry blossoms on the Tama River, the bamboo yards at Kyobashi by moonlight, the drum bridge under wisteria at
-  Kameido, a boat on the Sumida with Azuma Bridge and Fuji, the Monkey Bridge by moonlight. They fill the home
-  page's folding screen and the dashboard's category tiles. The brush-sun picture is no longer used.
-
-## 25 November (Ukiyo): "Learn to build AI apps, or get left behind."
-
-- Owner: change "Learn to build on it." to something like "Learn to build AI applications or get left behind", keeping
-  the fear of being left behind. The headline is now three lines: "The AI wave is here." / "Learn to build AI apps,"
-  (vermilion italic) / "or get left behind." (muted, the sting on its own line).
-
-## 25 November (Ukiyo): the new home hero
-
-- Owner picked from eight options: option 6's layout with option 7's picture, and new words. Two lines, each on
-  its own: "The AI wave is here." and, in vermilion italic, "Learn to build on it." Under them: "Open a lab and a
-  Linux machine starts for you in about a minute, with VS Code, a terminal and a model gateway." and Start free. On
-  the right, a real lab session (labbox start, an agent's answer, task passed) over Hiroshige's Kinryuzan Temple at
-  Asakusa in snow (1856, CC0). Red Fuji, the brush underline and the old headline are gone; `/ukiyo/heroes` and its
-  two unused prints are removed.
-
-## 25 November (Ukiyo): eight hero options to compare at /ukiyo/heroes
-
-- Owner: "this image and this text look off ... how many ways, new design, new images, new text, I want to see it".
-  A review page (not linked from the app) shows eight complete heroes, each with its own layout, picture and words:
-  1 type only, 2 tall print (Moon Pine), 3 full-bleed Great Wave, 4 triptych (three Hiroshige prints), 5 the seal,
-  6 terminal over rain (Sudden Shower), 7 magazine cover (Kinryuzan), 8 mosaic of the category prints. Three new
-  public-domain prints in `public/ukiyo/heroes/`. The owner picks one; the rest and the page then go.
-
-## 25 November (Ukiyo): folding screen panels without numbers
-
-- Owner: "remove 01 02 03 and so on". The red number tags are gone from the panels.
-
-## 25 November (Ukiyo): home page without the AI section, for now
-
-- Owner: "remove this for now, but keep in memory, might use later". The AI section (the pagoda picture, "AI labs ·
-  Launching", "24 labs, from your first model call to your own GPT.") is off the home page; to bring it back,
-  restore it from commit 3b89404 (`HomePage.tsx`, the `uh-ai` styles stay in `ukiyo.css`). The menu's "AI labs"
-  link now jumps to the labs, whose folding screen starts with AI.
-
-## 25 November (Ukiyo): the folding screen on the home page
-
-- Owner picked layout 2 of the eight ("done this"). The home page's categories are now a folding screen: six tall
-  panels, one per category, each with its print, a red number and its name written vertically; the panel under the
-  pointer opens wider and lists up to five of its labs. On phones the panels stack as rows. The review page
-  `/ukiyo/layouts` is removed.
-
-## 25 November (Ukiyo): eight category layouts to compare at /ukiyo/layouts
-
-- Owner: "in how many ways can you put this content? ... I want to see all one by one". A review page (not linked
-  from the app) shows the same live categories eight ways, numbered, with a jump menu and the theme switch: 1 card
-  grid (the home page now), 2 folding screen, 3 editorial index, 4 feature and list, 5 gallery wall, 6 hand scroll,
-  7 tabs, 8 uneven grid. The owner picks one for the home page; the page then goes.
 
 ## 25 November: a light and dark switch on the login page
 
@@ -4465,48 +4281,6 @@ From the owner's conversations at 12:46 and 1:03 am (read from the live database
   redrawn from the official draft PDF with its whole title block). The cover frame is 3:4 instead of 2:3, the shape
   of most real covers, so their edges are no longer cut. Same file names, so no migration.
 
-## 25 November (Ukiyo): Plum Garden on login; no numbers strip on the home page
-
-- Owner: the Great Wave "does not suit" the login page. It now shows Hiroshige's Plum Garden at Kameido (1857,
-  public domain): a calm vermilion sky, and a dark lower half where the words and the terminal sit.
-- Owner: "remove this data also". The four numbers under the home page hero are gone.
-
-## 25 November (Ukiyo): home page with one card per category; Red Fuji behind the hero; the Great Wave on login
-
-- Owner: "you have put all the labs on the home page ... remove most of them, find a different way". The home page
-  shows one card per category (its print, how many labs, three titles) and "See all 23 labs"; the full list stays
-  on the dashboard.
-- Owner: "maybe this image in hero section background". Red Fuji now fills the hero's width behind the headline and
-  fades into the paper on the left (and under the text on phones), with its credit in the corner.
-- Owner: "change this image on login page". The login and sign-up page shows the Great Wave instead of Red Fuji.
-
-## 25 November (Ukiyo): home page without "Inside a lab" and the AI stage ladder
-
-- Owner: "remove this portion" (the whole Inside a lab section: heading, screenshot, tour and features, so the hero's
-  "See inside a lab" link went too) and "this one also" (the four AI stages). The AI section keeps the pagoda
-  picture, the heading and one line.
-
-## 25 November (Ukiyo): home page without the logo strip
-
-- Owner: "remove this from home page" (the moving row of technology logos). The numbers now sit right under the hero,
-  between two fine rules.
-
-## 25 November (Ukiyo): the home page redesigned to match the inside
-
-- Owner: "redesign the home page. The inside part looks cool; the home page looks off". It mixed the old design's
-  pieces (yellow highlights, rounded cards, a pink gradient banner, cover-art lab cards) with the new colours.
-  Now: a framed Red Fuji (Hokusai, public domain) beside the headline with a vermilion brush underline; logos on
-  paper chips; the numbers between fine rules; the lab screenshot, then the tour beside six ruled features (no
-  icon bubbles); the AI track as a ladder of four stages under the pagoda picture, every planned lab listed; the
-  dashboard's own category tiles and lab rows (one shared component, `UkiyoDirectory.tsx`), replacing both "Pick
-  a lab" and "Also on LabBox"; a closing paper panel with Hiroshige's Nihonbashi ("Your machine is ready when you
-  are", no "first win" line); FAQs with a thin plus and minus. Fixed on the way: the home page's colour variables
-  referred to themselves, which hid the selected "All labs" label in dark mode.
-
-## 25 November (Ukiyo): AI shows the pagoda, Languages the brushed sun
-
-- Owner: "for ai use kathmandu image". The two category pictures swap: AI is the vermilion pagoda, Languages the
-  brushed red sun over an ink wave.
 ## 25 November: Premium Reads papers tell the history of language models
 
 - Owner: "add word2vec, GPT-1 + BERT, scaling laws + GPT-3, InstructGPT, chain of thought ... check if these exist,
@@ -4524,53 +4298,56 @@ From the owner's conversations at 12:46 and 1:03 am (read from the live database
 - Owner: "remove start here from this card". The first pick of each section (AI Engineering, Attention Is All You
   Need, Lil'Log) keeps its big card, without the "Start here" label. Done on master and `design/ukiyo`.
 
-## 25 November (Ukiyo): the owner's pictures for AI and Languages
+## 25 November: no Premium Reads in the footer; the lesson logo stands straight
 
-- Owner: "use this image for ai" and the pagoda saved as `~/Pictures/kathmandu.jpeg`. The AI tile shows the brushed
-  red sun over an ink wave; Languages shows the vermilion pagoda among snowy cedars. Cropped to the print shape and
-  stored in `public/ukiyo/tracks/`. Licences to confirm before launch (see DESIGN_UKIYO.md).
+- Owner: "remove premium reads from footer". The footer links are FAQs, Privacy policy and Terms of Service;
+  Premium Reads stays in the menu. `e2e/scroll.spec.ts` now opens Premium Reads from the menu and Privacy policy
+  from the footer, both from the bottom of the home page, and checks they start at their top.
+- Owner: "do not tilt it or any icon. keep it straight and fixed", "for all". The faint logo behind the lesson
+  was turned 10 degrees; it is straight now. Done on master and `design/ukiyo`.
 
-## 25 November (Ukiyo): new AI and Languages prints
+## 25 November: sign-up form without "Your first win is about three minutes away."
 
-- Owner: "this ai and language should get a more cool classy logo ... the red one ... is pretty awesome", with
-  reference images. Redrawn as original SVG in their style: AI is a brushed red sun over one sweep of sumi ink;
-  Languages is a vermilion pagoda among snow-laden cedars behind a stone wall. System design, which had the pagoda,
-  is now a red arched bridge over still water. The reference images are not used (stock, AI-made or in copyright).
+- Owner: "remove this line". The sign-up form goes straight from "Create your account" to the fields; the log-in
+  form keeps "Your machines are where you left them." Done on master and `design/ukiyo`.
 
-## 25 November (Ukiyo): real lab logos, straight icons, a classy profile panel
+## 25 November: pages open at their top
 
-- Owner: "use real logo of the respective labs". LangChain, LangChain4j, LangGraph and Rust showed a letter: their
-  credits say "Logo: LangChain4j" and `labBrand` only read "Logos: ...". It reads both now, and their logo files
-  (already in `tools/logos/`) are served from `public/logos/`. Logos sit on a paper chip in both themes, so dark
-  marks (Rust, LangGraph) read on sumi too.
-- Owner: "do not tilt it or any icon. keep it straight and fixed", "for all". The hanko seal and the logo stamp on
-  the course print stand straight.
-- Owner: "make this classy and same theme" (the profile panel). Paper card with a vermilion top rule, a hanko seal
-  for the initial (also the top bar button), "Level 2" as a small vermilion kicker, a fine ink progress line, serif
-  numbers for the streak and stars (no emoji), the streak note in italic serif, a quiet Exit row.
-
-## 25 November: pages open at their top; sign-up without the first-win line; footer without Premium Reads
-
-- Same changes as on master: `ScrollToTop` and no jump to "You are here"; the sign-up form's first-win line is gone;
-  the footer links are FAQs, Privacy policy and Terms of Service; the lesson's faint logo stands straight.
+- Owner: opening a course page jumped down to "You are here", and Premium Reads (signed out) opened scrolled down.
+  Two causes: the course map scrolled its current chapter into view, and an in-app link kept the old page's scroll
+  position. Now the map only marks "You are here", and a small `ScrollToTop` in `App.tsx` starts every new page at
+  its top (back and forward, #section links and ?tab= changes are left alone). New `e2e/scroll.spec.ts`.
 
 ## 25 November: home page menu: AI labs, Premium Reads, FAQs
 
 - Owner: "remove Inside a lab and Labs from the navbar. AI labs is good enough". The sections stay on the page
   ("See inside a lab" in the hero still jumps to the demo). Done on master and `design/ukiyo`.
 
-## 25 November (Ukiyo): a real woodblock print for every lab
-
-- Owner: "for every language, there is this same image, pick some classy unique images for each one of the lab. and
-  one common image for the dashboard". Each of the 23 labs now has its own print by Hokusai or Hiroshige (public
-  domain, mostly CC0 from the Metropolitan Museum of Art), chosen to echo its project, on the course page (with a
-  credit line) and on the dashboard's Continue feature. The category tiles keep one shared print per category;
-  "All labs" shows the Great Wave. Credits in DESIGN_UKIYO.md.
-
 ## 25 November: course page heading "Skill map"; no "Start free" next to "Log in"
 
-- Owner: "remove what you will learn and write title as Skill map", and "remove start free button as it also takes
-  me to login/signup page". Same change as on master.
+- Owner: "remove what you will learn and write title as Skill map". The course page's map section is now headed
+  "Skill map" (the old small "Skill map" label under it is gone).
+- Owner: "remove start free button as it also takes me to login/signup page". The header of the home page and Premium
+  Reads shows only "Log in"; the FAQ, privacy and terms pages show "Log in" instead of "Start free". The big
+  "Start free" button in the home page hero and at the end of Premium Reads stays. Done on master and `design/ukiyo`.
+
+## 25 November: Premium Reads tiles without the item count
+
+- Owner: remove "21 hand-picked", "17 hand-picked" and "39 hand-picked" from the section tiles. Each tile now shows
+  only its icon, name, line and the "Last updated" pill. Done on master and on `design/ukiyo`.
+
+## 24 November: a second design to compare, "Ukiyo" (branch design/ukiyo, http://localhost:5174)
+
+- Owner: "make two copies of the same website, just different UI, so that I can judge which UI to keep", with a brief
+  for Japanese Ukiyo-e and Swiss editorial minimalism. Built on the branch `design/ukiyo` in a git worktree
+  (`../labs_poc_ukiyo`), served on port 5174 next to the current design on 5173; one backend for both.
+- Six phases, one commit each on the branch: washi (light, now the default) and sumi (dark) tokens with Fraunces
+  headlines and a hanko seal mark; seven original SVG woodblock prints, one per category, plus the seal, brush-mark
+  levels and an ink progress line; the dashboard rewritten as an editorial index (feature for the next step, category
+  tiles, lab rows); course page, Premium Reads, home (the Great Wave faint behind the hero) and login (Red Fuji), both
+  public-domain Hokusai prints stored locally; the lab page frame (editor and terminal unchanged, the lesson watermark
+  off); polish and tests. `DESIGN_UKIYO.md` on the branch documents it.
+- Not paid for anything: no AI-generated art. Nothing on `master` changed except these notes.
 
 ## 24 November: the rule book after the owner's review, and Before you start on every lab
 
