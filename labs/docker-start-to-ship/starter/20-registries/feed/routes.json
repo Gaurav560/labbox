@@ -1,0 +1,10 @@
+{
+  "routes": [
+    {"route": "1", "name": "Railway Station to Old Fort", "every_min": 8, "offset_min": 0},
+    {"route": "4", "name": "Bus Stand to University Gate", "every_min": 12, "offset_min": 3},
+    {"route": "7", "name": "Lake Road to Textile Market", "every_min": 10, "offset_min": 5},
+    {"route": "9", "name": "Civil Hospital to Airport", "every_min": 20, "offset_min": 11},
+    {"route": "12", "name": "Sabzi Mandi to IT Park", "every_min": 15, "offset_min": 7},
+    {"route": "15", "name": "Ring Road circular", "every_min": 6, "offset_min": 2}
+  ]
+}
