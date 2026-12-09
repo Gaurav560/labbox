@@ -578,3 +578,31 @@ chapters:
         examples:
           - call: kubectl get pod db-0 -n busboard -o jsonpath='{.spec.priority}'
             gives: "1000000"
+  - id: observability
+    title: "Observability: logs, events and metrics"
+    file: chapters/20-observability.md
+    minutes: 55
+    folder: 20-observability
+    part: Observe, package and ship
+    tasks:
+      - id: prometheus_scraping
+        title: Prometheus scraping the API
+        xp: 15
+        hints:
+          - "Check wants API 1.3.0 with scrape annotations on its pods, and Prometheus in monitoring seeing two API targets up."
+          - "Pod annotations go under the pod template's metadata, next to its labels. The API's NetworkPolicy must also admit Prometheus, from the namespace monitoring."
+          - "Build busboard-api:1.3.0 from api-1.3.0; add the three prometheus.io annotations; add a from entry for namespace monitoring, pods app.kubernetes.io/name=prometheus; apply everything, then create prometheus-config from prometheus/."
+        examples:
+          - call: kubectl get pods -n monitoring
+            gives: "prometheus-...   1/1   Running   0   1m"
+      - id: alert_rules
+        title: two alerts, one proven
+        xp: 15
+        hints:
+          - "Check wants rules.yml accepted by promtool with both alerts loaded, then stops the feed and expects FeedStale to become pending."
+          - "Each rule has alert, expr, for, labels and annotations. FeedStale compares the largest busboard_arrivals_age_seconds with 30."
+          - "BusboardApiDown: sum of up for job busboard-api equals 0, or absent, for 1m. FeedStale: max of busboard_arrivals_age_seconds above 30, for 30s. Update the ConfigMap and restart Prometheus."
+        examples:
+          - call: kubectl exec -n monitoring deploy/prometheus -- promtool check rules /etc/...
+            gives: "SUCCESS: 2 rules found"
+            note: the file is /etc/prometheus/rules.yml

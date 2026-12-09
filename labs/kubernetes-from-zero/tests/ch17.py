@@ -1,6 +1,7 @@
 """Chapter 17: every Busboard workload meets the restricted Pod Security level, enforced on the namespace; and
 Busboard's own ValidatingAdmissionPolicy refuses unpinned images and missing memory limits."""
 import json
+import time
 
 from common import Fail, get, items, kubectl, need
 
@@ -45,7 +46,11 @@ def guardrails(here: str) -> str:
                    expected="policy and binding", actual=f"policy {'ok' if pol else 'missing'}, binding {'ok' if binding else 'missing'}")
     if binding["spec"].get("validationActions") != ["Deny"]:
         raise Fail("The binding should deny violations, not only warn or audit.", expected=["Deny"], actual=binding["spec"].get("validationActions"))
-    bad = kubectl("apply", "--dry-run=server", "-f", "-", stdin=json.dumps(_deployment("busybox:latest")))
+    for _ in range(10):  # a new policy takes a few seconds to reach the API server's admission chain
+        bad = kubectl("apply", "--dry-run=server", "-f", "-", stdin=json.dumps(_deployment("busybox:latest")))
+        if bad.returncode != 0 and "busboard-guardrails" in bad.stderr:
+            break
+        time.sleep(2)
     if bad.returncode == 0 or "busboard-guardrails" not in bad.stderr:
         raise Fail("A Deployment with the image busybox:latest was not refused by busboard-guardrails.",
                    expected="denied by busboard-guardrails", actual=(bad.stderr or bad.stdout).strip()[-200:])

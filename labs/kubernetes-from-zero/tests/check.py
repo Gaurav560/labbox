@@ -36,6 +36,7 @@ CHAPTERS = {
     "pod-security": ("ch17", "17-pod-security", ["restricted_namespace", "guardrails"]),
     "network-policy": ("ch18", "18-network-policy", ["policies_in_place", "connection_matrix"]),
     "disruptions": ("ch19", "19-disruptions", ["disruption_budgets", "scheduling"]),
+    "observability": ("ch20", "20-observability", ["prometheus_scraping", "alert_rules"]),
 }
 
 
