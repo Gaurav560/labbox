@@ -1,0 +1,53 @@
+# Busboard's API (chapter 9): Kubernetes now asks it whether it has started, is alive, and is ready for traffic.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: api
+  annotations:
+    kubernetes.io/change-cause: "probes"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: busboard
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: busboard
+        app.kubernetes.io/component: api
+    spec:
+      containers:
+        - name: api
+          image: busboard-api:1.1.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: busboard-config
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3

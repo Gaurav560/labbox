@@ -285,3 +285,29 @@ chapters:
         examples:
           - call: curl -s 127.0.0.1:30080/healthz
             gives: ok
+  - id: probes
+    title: Probes done right
+    file: chapters/09-probes.md
+    minutes: 50
+    folder: 09-probes
+    tasks:
+      - id: api_probes
+        title: started, ready, alive
+        xp: 15
+        hints:
+          - "Check wants three probes on the api container: startup, readiness on /health/ready, and a liveness probe that never touches the database."
+          - "Each probe is an httpGet with a path and port 8080, plus periodSeconds and failureThreshold. The API has a /health path that answers as long as the process runs."
+          - "Replace the copied liveness probe: startup on /health (period 2, 30 tries), readiness on /health/ready (period 5, timeout 4, 2 failures), liveness on /health (period 10, timeout 2, 3 failures). Apply and wait."
+        examples:
+          - call: kubectl describe deploy api -n busboard | grep -E "Liveness|Readiness"
+            gives: "Liveness: http-get http://:8080/health ... Readiness: .../health/ready"
+      - id: outage_drill
+        title: survive a database outage
+        xp: 15
+        hints:
+          - "Press Check when the probes are in place: it stops Postgres for a while, then starts it again, and counts API restarts."
+          - "If API pods restart while Postgres is down, the liveness probe still depends on the database."
+          - "Liveness on /health (the process), readiness on /health/ready (the dependencies): then the API goes NotReady during the outage and back to Ready after it, with zero restarts."
+        examples:
+          - call: kubectl get pods -n busboard -l app.kubernetes.io/component=api
+            gives: "0/1 Running 0 during the outage, 1/1 Running 0 after it"

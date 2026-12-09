@@ -25,6 +25,7 @@ CHAPTERS = {
     "storage": ("ch06", "06-storage", ["persistent_cache", "retain_class"]),
     "postgres": ("ch07", "07-postgres", ["db_statefulset", "migrate_job"]),
     "whole-board": ("ch08", "08-whole-board", ["whole_board", "web_config"]),
+    "probes": ("ch09", "09-probes", ["api_probes", "outage_drill"]),
 }
 
 
