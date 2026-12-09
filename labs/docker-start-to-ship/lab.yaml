@@ -106,3 +106,31 @@ chapters:
         examples:
           - call: docker inspect -f "{{.State.ExitCode}}" memhog
             gives: "137"
+  - id: images-are-layers
+    title: Images are layers of files
+    file: chapters/02-images-are-layers.md
+    minutes: 45
+    folder: 02-images-are-layers
+    tasks:
+      - id: pin_digest
+        title: pin python:3.15-slim by digest
+        xp: 15
+        hints:
+          - "pins.txt has no pin line yet, or it names something other than this machine's python:3.15-slim."
+          - "docker image inspect prints the digest with -f and the RepoDigests field; it starts with python@sha256:."
+          - "Write python:3.15-slim@ and then the sha256:... part of RepoDigests, all on the empty line."
+        examples:
+          - call: docker image inspect -f "{{index .RepoDigests 0}}" python:3.15-slim
+            gives: python@sha256:41ffdbb4...
+          - call: grep -v '^#' pins.txt
+            gives: python:3.15-slim@sha256:41ffdbb4...
+      - id: find_layer
+        title: find the layer that holds Python
+        xp: 15
+        hints:
+          - "layer.txt has no layer hash yet, or the one in it does not contain usr/local/bin/python3.15."
+          - "docker save the image into a tar, unpack it with tar -xf, and list each file in blobs/sha256 with tar -tf."
+          - "Loop over blobs/sha256/*, grep -qx for usr/local/bin/python3.15, and write the file name that matches."
+        examples:
+          - call: for l in blobs/sha256/*; do ... done
+            gives: found in blobs/sha256/44e3836e...

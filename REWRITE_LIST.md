@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 9 Dec, night: docker-start-to-ship ch 2 (images-are-layers): docker save + tar, tags vs digests, Bitnami 2025; answers computed per machine; test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 1 (namespaces-cgroups): captured OOM kill (needs --memory-swap for the same result everywhere), test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 0 (why-containers) written, captured, 4 photos, test-lab green; terminal docker-group bug fixed (exec_user).
 - 9 Dec, night: check.mode machine + PyPI in docker builds; Docker course plan approved (Busboard, 24 ch); full run 618 green (1 rerun).
