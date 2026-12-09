@@ -36,6 +36,11 @@ CHAPTERS = {
     "pod-security": ("ch17", "17-pod-security", ["restricted_namespace", "guardrails"]),
     "network-policy": ("ch18", "18-network-policy", ["policies_in_place", "connection_matrix"]),
     "disruptions": ("ch19", "19-disruptions", ["disruption_budgets", "scheduling"]),
+    "observability": ("ch20", "20-observability", ["prometheus_scraping", "alert_rules"]),
+    "kustomize": ("ch21", "21-kustomize", ["overlays_build", "apply_prod"]),
+    "helm": ("ch22", "22-helm", ["chart_quality", "release_lifecycle"]),
+    "operator": ("ch23", "23-operator", ["busroute_crd", "route_operator"]),
+    "ship": ("ch24", "24-ship", ["release_chart", "release_drill"]),
 }
 
 

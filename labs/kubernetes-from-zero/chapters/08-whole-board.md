@@ -13,6 +13,12 @@ board freeze when the feed stops, and move nginx's config out of its image into 
 :::
 
 :::step{type=concept title="From compose.yaml to Kubernetes"}
+This is what all of it is for: a display at a stop, showing the next buses on each route, minute by minute. Every object in this chapter's table exists so that a screen like this one is never wrong and never dark.
+
+:::photo{src="/lesson-images/kubernetes/arrivals-display.webp" alt="An electronic passenger information display at a stop on a pole, showing route numbers, destinations and departure times in amber letters" credit="Unknown author" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3APassenger_information_system_display_at_a_bus_stop_in_%C5%81%C3%B3d%C5%BA%2C_Poland.jpg"}
+A passenger information display at a stop in Łódź, Poland: the job Busboard does for Varunpur.
+:::
+
 Every line of the Docker course's `compose.yaml` has a Kubernetes counterpart by now. The translation:
 
 | In Compose | In Kubernetes | Chapter |

@@ -1,0 +1,17 @@
+# Busboard's settings for this chart (chapter 22). Override any of them with --set or -f my-values.yaml.
+board:
+  city: Varunpur
+  refreshSeconds: 3
+api:
+  image:
+    tag: 1.3.0
+  replicas: 2
+  resources:
+    requests: {cpu: 50m, memory: 96Mi}
+    limits: {memory: 192Mi}
+feed:
+  image:
+    tag: "2.2"
+web:
+  image:
+    tag: 1.1.0

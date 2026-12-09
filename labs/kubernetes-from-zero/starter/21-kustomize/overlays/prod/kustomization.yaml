@@ -1,0 +1,6 @@
+# Busboard in production (chapter 21): the base, with every image pinned and two API copies.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+# TODO (task overlays_build): pin the three Busboard images (api 1.3.0, feed 2.2, web 1.1.0) and run two API copies

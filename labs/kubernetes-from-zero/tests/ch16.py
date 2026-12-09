@@ -38,6 +38,8 @@ def dispatcher_no_tokens(here: str) -> str:
     for p in items("pods"):
         if p["status"].get("phase") != "Running" or p["metadata"].get("labels", {}).get("labbox.check") == "1":
             continue
+        if p["metadata"].get("deletionTimestamp"):  # on its way out after a restart
+            continue
         if any(v.get("name", "").startswith("kube-api-access") for v in p["spec"].get("volumes", [])):
             with_token.append(p["metadata"]["name"])
     if with_token:

@@ -1,0 +1,22 @@
+# Busboard for the transport office's tests (chapter 21): its own namespace, one API copy, its own city name. Built
+# here, never applied: this machine has room for one Busboard.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: busboard-staging
+resources:
+  - ../../base
+images:
+  - name: busboard-api
+    newTag: 1.3.0
+  - name: busboard-feed
+    newTag: "2.2"
+  - name: busboard-web
+    newTag: 1.1.0
+replicas:
+  - name: api
+    count: 1
+configMapGenerator:
+  - name: busboard-config
+    behavior: merge
+    literals:
+      - BOARD_CITY=Varunpur (staging)

@@ -204,6 +204,12 @@ kubectl get pod api-solo -n busboard -o jsonpath="{.spec.containers[0].image}  {
 busboard-api:1.1.0  docker://sha256:118e6cc4a4aa3097a1ba2219385550a043716000384abc0144961eb13cc944c5
 ```
 
+A thermostat is the oldest controller in most homes. You set a temperature (the spec); it measures the room (the status); when they differ, it switches the heating on or off, and then it measures again, for ever.
+
+:::photo{src="/lesson-images/kubernetes/thermostat-dial.webp" alt="A simple white wall thermostat with a round dial marked from 5 to 30 degrees Celsius" credit="M.Minderhoud" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File%3AThermostaat1.jpg"}
+A thermostat: a setting, a measurement, and a loop between them.
+:::
+
 That is the whole design of Kubernetes: **you write spec, controllers write status, and each controller loops for
 ever**: read the spec, look at the world, act to make the world match, write status, repeat. Engineers call it a
 **reconcile loop** (or a control loop, like a thermostat: the setting is the spec, the room's temperature is the

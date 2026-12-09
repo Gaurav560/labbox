@@ -1,0 +1,6 @@
+# Busboard's alerts (chapter 20). Prometheus evaluates them every 15 seconds.
+groups:
+  - name: busboard
+    rules:
+      # TODO (task alert_rules): BusboardApiDown: no busboard-api target is up (or there are none), for 1 minute
+      # TODO (task alert_rules): FeedStale: the largest busboard_arrivals_age_seconds is over 30, for 30 seconds

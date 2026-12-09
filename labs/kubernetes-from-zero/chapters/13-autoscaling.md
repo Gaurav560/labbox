@@ -15,6 +15,12 @@ autoscaler without CPU requests can measure nothing.
 :::
 
 :::step{type=concept title="How the HPA decides"}
+Mumbai's suburban railway runs extra trains at the peak and fewer at night: capacity follows the crowd, not the clock alone. An autoscaler does that for a Deployment, by measuring how hard each copy works.
+
+:::photo{src="/lesson-images/kubernetes/rush-hour-crowd.webp" alt="A dense crowd of commuters pouring down a staircase onto a railway platform in Mumbai, photographed in black and white" credit="Rajarshi MITRA from Mumbai, India" license="CC BY 2.0" source="https://commons.wikimedia.org/wiki/File%3AThe_flood_gates_have_opened%21_%2815152032129%29.jpg"}
+Rush hour at a Mumbai suburban station: capacity has to follow the crowd.
+:::
+
 Every 15 seconds the HPA controller asks metrics-server for the CPU use of each of the API's pods, and compares it
 with each pod's **CPU request**:
 

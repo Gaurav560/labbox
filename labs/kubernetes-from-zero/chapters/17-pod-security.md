@@ -18,6 +18,12 @@ memory limit.
 :::
 
 :::step{type=concept title="Three levels, one label"}
+Laboratories handle dangerous material through a **glovebox**: the work happens inside a sealed box, through gloves, so whatever goes wrong stays inside. A restricted pod is a glovebox for a program: it can do its job, and very little else.
+
+:::photo{src="/lesson-images/kubernetes/glovebox.webp" alt="An astronaut on the International Space Station working with his hands inside the gloves of a sealed glovebox experiment unit" credit="NASA" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3ANASA_astronaut_Jonny_Kim_works_inside_the_Microgravity_Science_Glovebox_%28iss073e0886402%29.jpg"}
+Working through a glovebox on the International Space Station: the work gets done, and nothing gets out.
+:::
+
 Kubernetes defines three **Pod Security Standards**:
 
 | Level | Allows | For |

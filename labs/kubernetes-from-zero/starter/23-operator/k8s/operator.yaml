@@ -1,0 +1,111 @@
+# Busboard's route operator (chapter 23): its own identity, exactly the rights it needs, a way to the API server, and
+# one copy of the program.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: busroute-operator
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+automountServiceAccountToken: true   # the one Busboard program that talks to the API
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: busroute-operator
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+# TODO (task route_operator): rules: get, list, watch and patch busroutes (group busboard.io); get, patch and update
+# busroutes/status; get, list, watch, create and update configmaps; create and patch events (groups "" and events.k8s.io)
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: busroute-operator
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+subjects:
+  - kind: ServiceAccount
+    name: busroute-operator
+    namespace: busboard
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: busroute-operator
+# TODO (task route_operator): when the operator's log says it cannot list two cluster-wide kinds, add a ClusterRole
+# busroute-operator-discovery for them (get, list, watch) and a ClusterRoleBinding to this ServiceAccount
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: operator
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: operator
+  policyTypes: ["Egress"]
+  egress:
+    - ports:   # the API server (kubernetes.default answers on 443 and forwards to the node's 6443)
+        - {protocol: TCP, port: 6443}
+        - {protocol: TCP, port: 443}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: busroute-operator
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: operator
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # never two operators at once
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: busboard
+      app.kubernetes.io/component: operator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: busboard
+        app.kubernetes.io/component: operator
+    spec:
+      serviceAccountName: busroute-operator
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10002
+        runAsGroup: 10002
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: operator
+          image: busroute-operator:1.0.0
+          imagePullPolicy: Never
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 160Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
