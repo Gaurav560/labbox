@@ -636,3 +636,29 @@ chapters:
         examples:
           - call: docker compose -f compose.yaml -f compose.prod.yaml config
             gives: "image: localhost:5000/busboard-api@sha256:63bcf1e0..."
+  - id: bake
+    title: Buildx, Bake and two kinds of CPU
+    file: chapters/21-bake.md
+    minutes: 50
+    folder: 21-bake
+    tasks:
+      - id: bake_targets
+        title: one command, three images
+        xp: 15
+        hints:
+          - "The Bake file has no default group with api, feed and web, a target lacks its tag, or bake fails."
+          - "A group block lists the targets; each target block has a context and a tags list using ${TAG}; feed also has a secret list."
+          - "Targets api (./api, args VERSION = TAG), feed (./feed, secret id=feed_token,src=secrets/feed_token.txt) and web (./web), tagged localhost:5000/busboard-NAME:${TAG}."
+        examples:
+          - call: docker buildx bake --print
+            gives: "{'default': {'targets': ['api', 'feed', 'web']}}"
+      - id: two_platforms
+        title: the web front for amd64 and arm64
+        xp: 15
+        hints:
+          - "The registry has no busboard-web:1.0, or it is a single image instead of an index for two CPUs."
+          - "A docker-container builder on the host network with buildkitd.toml, then a build for two platforms with --push."
+          - "Create the builder multi once, then build web for linux/amd64,linux/arm64 with --builder multi, the tag localhost:5000/busboard-web:1.0 and --push."
+        examples:
+          - call: docker buildx imagetools inspect localhost:5000/busboard-web:1.0
+            gives: "Platform: linux/amd64 ... Platform: linux/arm64"

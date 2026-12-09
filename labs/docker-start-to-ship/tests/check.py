@@ -37,6 +37,7 @@ CHAPTERS = {
     "secrets": ("ch18", "18-secrets", ["recover_token", "no_leak"]),
     "supply-chain": ("ch19", "19-supply-chain", ["zero_high_cves", "sbom"]),
     "registries": ("ch20", "20-registries", ["push_tags", "prod_digests"]),
+    "bake": ("ch21", "21-bake", ["bake_targets", "two_platforms"]),
 }
 
 

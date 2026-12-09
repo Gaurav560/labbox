@@ -1,0 +1,9 @@
+# Tools for people, not part of Busboard: started only with --profile tools.
+services:
+  adminer:
+    image: adminer:6.3.2
+    profiles: [tools]
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "8090:8080"

@@ -1,0 +1,8 @@
+# Settings for this machine's docker-container builder: pull Docker Hub images through the shared cache, and push to
+# the local registry over plain HTTP.
+[registry."docker.io"]
+  mirrors = ["mirror:5000"]
+[registry."mirror:5000"]
+  http = true
+[registry."localhost:5000"]
+  http = true
