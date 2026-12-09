@@ -573,6 +573,9 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
         containers.seed(lab, vol)
         services.ensure_services(lab, ws)
         containers._create(lab, ws)
+        if containers.sysbox(lab) and not containers.wait_machine_ready(ws.container_name):
+            print("    ✗ the machine's Docker did not start")
+            return False
         # Chapter by chapter: labs whose setups rebuild one shared system, and labs whose chapters each start their
         # own app (a solution/<folder>/apply.sh per chapter, like the rate limiter's run.sh per chapter).
         if lab.setup_scope == "lab" or any((folder / "solution" / (c.folder or c.id) / "apply.sh").is_file() for c in lab.chapters):
@@ -586,7 +589,7 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
                 workspace_files.chown_tree(vol)
                 if (vol / "apply.sh").is_file():
                     r = containers.client().containers.get(ws.container_name).exec_run(
-                        ["bash", f"{lab.workspace.mount_path}/apply.sh"], user=containers.LEARNER_USER)
+                        ["bash", f"{lab.workspace.mount_path}/apply.sh"], user=containers.exec_user(lab))
                     if r.exit_code != 0:
                         print(f"    ✗ solution/apply.sh failed: {r.output.decode(errors='replace')[-500:]}")
                         return False
@@ -623,7 +626,7 @@ def _test_live_by_chapter(lab: LabConfig, ws, folder: Path, vol: Path) -> bool:
             lab_setup.exec_setup(lab, ws, ch)
         sub = ch.folder or ch.id
         if (vol / sub / "run.sh").is_file():  # the chapter's own app: start the starter version, as a learner would
-            r = box.exec_run(["bash", "run.sh"], user=containers.LEARNER_USER, workdir=f"{lab.workspace.mount_path}/{sub}")
+            r = box.exec_run(["bash", "run.sh"], user=containers.exec_user(lab), workdir=f"{lab.workspace.mount_path}/{sub}")
             if r.exit_code != 0:
                 print(f"    ✗ starter/{sub}/run.sh failed: {r.output.decode(errors='replace')[-500:]}")
                 ok = False
@@ -638,7 +641,7 @@ def _test_live_by_chapter(lab: LabConfig, ws, folder: Path, vol: Path) -> bool:
             shutil.copytree(src, vol / sub, dirs_exist_ok=True)
             workspace_files.chown_tree(vol)
             if (src / "apply.sh").is_file():
-                r = box.exec_run(["bash", "apply.sh"], user=containers.LEARNER_USER,
+                r = box.exec_run(["bash", "apply.sh"], user=containers.exec_user(lab),
                                  workdir=f"{lab.workspace.mount_path}/{sub}")
                 if r.exit_code != 0:
                     print(f"    ✗ solution/{sub}/apply.sh failed: {r.output.decode(errors='replace')[-500:]}")

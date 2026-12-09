@@ -186,7 +186,7 @@ def show_chapter(lab: LabConfig, ws: Workspace, at: int) -> None:
             return
         wsf = workspace_file(ws.lab_id)
         c.exec_run(["sh", "-c", f"[ -f '{wsf}' ] && printf '%s' '{workspace_config(lab, at)}' > '{wsf}'"],
-                   user=containers.LEARNER_USER)
+                   user=containers.exec_user(lab))
     except Exception as e:  # the editor view is a nicety; never fail the lesson for it
         log.info("Could not update the VS Code workspace of %s: %s", ws.container_name, e)
 
@@ -206,7 +206,7 @@ def start(lab: LabConfig, ws: Workspace) -> None:
     if not for_lab(lab):
         return
     c = containers.client().containers.get(ws.container_name)
-    r = c.exec_run(_command(ws), user=containers.LEARNER_USER, environment={"HOME": "/home/learner"})
+    r = c.exec_run(_command(ws), user=containers.exec_user(lab), environment={"HOME": "/home/learner"})
     if r.exit_code != 0:
         log.warning("VS Code did not start in %s: %s", ws.container_name, r.output.decode(errors="replace")[-300:])
 

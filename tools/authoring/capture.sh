@@ -25,8 +25,16 @@ case "${1:-}" in
       env=(-e OPENAI_BASE_URL=http://172.17.0.1:9000/llm/v1 -e "OPENAI_API_KEY=$(cat "$token")"
            -e LABBOX_GATEWAY=http://172.17.0.1:9000)
     fi
-    docker run -d --name $NAME --network bridge --init --hostname "$lab" "${env[@]}" \
-      -v "$dir/ws:/workspace" "$image" sleep infinity >/dev/null
+    if grep -q '^runtime: sysbox' "$ROOT/labs/$lab/lab.yaml"; then
+      # A machine with its own Docker (Docker and Kubernetes labs): Sysbox, the image's own start command, and a wait
+      # until its Docker answers, as for a learner (it pulls from Docker Hub directly: no package proxy here).
+      docker run -d --name $NAME --runtime sysbox-runc --network bridge --init --hostname "$lab" --memory 2g \
+        "${env[@]}" -v "$dir/ws:/workspace" "$image" >/dev/null
+      for _ in $(seq 60); do docker exec $NAME test -e /run/labbox-ready && break; sleep 1; done
+    else
+      docker run -d --name $NAME --network bridge --init --hostname "$lab" "${env[@]}" \
+        -v "$dir/ws:/workspace" "$image" sleep infinity >/dev/null
+    fi
     echo "started $NAME from $image"
     ;;
   run)

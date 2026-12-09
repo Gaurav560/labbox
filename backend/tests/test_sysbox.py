@@ -45,6 +45,8 @@ def test_sysbox_machine_options():
     assert opts["user"] == "root"  # root inside the machine's own user namespace, to start dockerd
     assert "cap_drop" not in opts
     assert opts["security_opt"] == ["no-new-privileges:true"]
+    # Terminals and VS Code run as the plain uid there, so the learner keeps their docker group ("uid:gid" drops it).
+    assert containers.exec_user(sysbox_lab()) == "1000" and containers.exec_user(get_lab(LAB)) == containers.LEARNER_USER
     plain = containers.security_options(get_lab(LAB))
     assert plain["cap_drop"] == ["ALL"] and plain["user"] == containers.LEARNER_USER  # other labs unchanged
 
@@ -253,3 +255,26 @@ def test_builds_and_containers_reach_pypi_through_the_proxy(machine: str):
     assert out.stdout.strip().endswith("1.17.0") or out.stdout.strip().split("\n")[-1].count(".") == 2, out.stdout + out.stderr
     cfg = sh(machine, "cat ~/.docker/config.json").stdout
     assert '"httpsProxy": "http://' in cfg and ":8888" in cfg
+
+
+@pytest.mark.docker
+@needs_sysbox
+def test_the_learners_terminal_can_use_docker(machine: str):
+    """The terminal is the way a learner drives Docker: its shell must have the docker group."""
+    import time as _time
+
+    lab, ws = machine_fixture_state()
+    exec_id, raw, session_file = containers.open_shell(lab, ws)
+    try:
+        # The marker is computed by the shell, so the echo of the typed line cannot match it.
+        raw.sendall(b"docker info --format x >/dev/null && echo DOCKER_$((40+2)) || echo DENIED_$((40+2))\n")
+        raw.settimeout(1)
+        seen, deadline = b"", _time.time() + 60
+        while _time.time() < deadline and b"DOCKER_42" not in seen and b"DENIED_42" not in seen:
+            try:
+                seen += raw.recv(4096)
+            except TimeoutError:
+                pass
+        assert b"DOCKER_42" in seen, seen.decode(errors="replace")[-400:]
+    finally:
+        containers.close_shell(ws.container_name, raw, session_file)
