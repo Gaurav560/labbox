@@ -11,9 +11,7 @@ language: bash
 track: devops
 tags: [docker, containers, compose, devops]
 level: beginner
-estimated_minutes: 45
-# Hidden while the course is built (9 December); listed when all 24 chapters pass test-lab.
-listed: false
+estimated_minutes: 1200
 story:
   company: Busboard
   character: { name: Busboard, role: "The live arrivals board of Varunpur City Bus" }

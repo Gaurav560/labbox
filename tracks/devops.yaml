@@ -33,9 +33,26 @@ nodes:
     title: Working with others
     requires: [git-undo]
     chapters: [git-without-fear/remotes, git-without-fear/pull-request, git-without-fear/rebase, git-without-fear/inside-git, git-without-fear/good-habits, git-without-fear/capstone]
+  - id: docker-processes
+    title: Containers are processes
+    requires: [linux-disk]
+    chapters: [docker-start-to-ship/why-containers, docker-start-to-ship/namespaces-cgroups, docker-start-to-ship/images-are-layers, docker-start-to-ship/debugging, docker-start-to-ship/volumes]
+  - id: docker-images
+    title: Building images
+    requires: [docker-processes]
+    chapters: [docker-start-to-ship/first-dockerfile, docker-start-to-ship/layer-cache, docker-start-to-ship/pid1-signals, docker-start-to-ship/configuration, docker-start-to-ship/multi-stage]
+  - id: docker-compose
+    title: Many containers
+    requires: [docker-images]
+    chapters: [docker-start-to-ship/networking, docker-start-to-ship/compose, docker-start-to-ship/healthchecks, docker-start-to-ship/postgres-redis, docker-start-to-ship/dev-loop]
+  - id: docker-production
+    title: Running it like production
+    requires: [docker-compose]
+    chapters: [docker-start-to-ship/restarts-limits, docker-start-to-ship/logs, docker-start-to-ship/lock-down, docker-start-to-ship/secrets, docker-start-to-ship/supply-chain]
   - id: docker
-    title: Docker
-    requires: [linux-disk, git-basics]
+    title: Shipping
+    requires: [docker-production, git-basics]
+    chapters: [docker-start-to-ship/registries, docker-start-to-ship/bake, docker-start-to-ship/prod-compose, docker-start-to-ship/ship]
   - id: nginx
     title: Nginx and 502s
     requires: [linux-servers]
