@@ -108,3 +108,51 @@ def test_docker_pull_reaches_docker_hub_and_nothing_else(machine: str):
     out = sh(machine, "HTTPS_PROXY= https_proxy= curl -sS -m 10 -o /dev/null https://example.com/ && echo OPEN || echo BLOCKED")
     assert out.stdout.strip().endswith("BLOCKED")
 
+
+
+def _kube_ready() -> bool:
+    try:
+        import docker
+
+        return _sysbox_ready() and bool(docker.from_env().images.get("labbox/kube:v1"))
+    except Exception:
+        return False
+
+
+@pytest.fixture(scope="module")
+def kube_machine() -> Iterator[str]:
+    init_db()
+    uid = random.randint(10_000_000, 99_000_000)
+    lab = sysbox_lab(["docker"])
+    lab = lab.model_copy(update={"image": "labbox/kube:v1",
+                                 "resources": lab.resources.model_copy(update={"memory": "2g", "pids_limit": 2048})})
+    with Session(engine) as s:
+        user = User(id=uid, username=f"kube{random.randint(0, 10**9)}", password_hash="x")
+        s.add(user)
+        s.commit()
+        name = containers.ensure_workspace(s, user, lab).container_name
+    try:
+        yield name
+    finally:
+        with Session(engine) as s:
+            services.remove_services(lab, containers.get_workspace(s, s.get(User, uid), lab), wipe_data=True)
+        subprocess.run(["docker", "rm", "-f", name], capture_output=True)
+
+
+@pytest.mark.docker
+@pytest.mark.skipif(not _kube_ready(), reason="Sysbox or labbox/kube not available")
+def test_kubernetes_runs_the_learners_own_image(kube_machine: str):
+    """k3s on the machine's own Docker, on the private lab network with Docker Hub as the only way out: the node gets
+    Ready, and an image the learner builds runs in a pod without a registry."""
+    # A login shell (the learner's terminal) waits until the machine says it is ready, then kubectl just works.
+    out = subprocess.run(["docker", "exec", "-u", "1000", kube_machine, "bash", "-lc", "kubectl get node lab --no-headers"],
+                         capture_output=True, text=True, timeout=150)
+    assert " Ready " in out.stdout, out.stdout + out.stderr
+    assert "ready." in out.stdout or "Starting" not in out.stdout
+    out = sh(kube_machine, "cd /tmp && printf 'FROM busybox:1.37\\nCMD [\"sh\",\"-c\",\"echo hi from my image; sleep 600\"]\\n'"
+                           " > Dockerfile && docker build -q -t hello:1 . >/dev/null && kubectl run hello --image=hello:1"
+                           " --image-pull-policy=Never >/dev/null && kubectl wait --for=condition=Ready pod/hello"
+                           " --timeout=120s >/dev/null && sleep 1 && kubectl logs hello", timeout=240)
+    assert "hi from my image" in out.stdout, out.stdout + out.stderr
+    out = sh(kube_machine, "kubectl -n kube-system wait --for=condition=Ready pod -l k8s-app=kube-dns --timeout=120s", timeout=150)
+    assert out.returncode == 0, out.stdout + out.stderr  # cluster DNS came up (its image pulled through the proxy)

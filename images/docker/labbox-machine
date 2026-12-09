@@ -1,8 +1,17 @@
 #!/bin/sh
 # Start the machine's own Docker Engine, wait until it answers, then keep the machine running (or run a command,
-# for a check: `labbox-machine pytest ...` runs it once Docker is up). HTTP(S)_PROXY from the machine's environment
+# for a check: `labbox-machine pytest ...` runs it once Docker is up). With LABBOX_KUBE=1 (labbox/kube) it then starts
+# k3s on that Docker and waits until the node is Ready. HTTP(S)_PROXY from the machine's environment
 # (the per-machine package proxy) reaches dockerd, so `docker pull` works through it and nothing else does.
 set -u
+rm -f /run/labbox-ready
+export HOME=/root  # the machine's HOME is the learner's; the daemons must not write there as root
+# A machine on its private lab network has no default route (that network is internal: nothing leaves it). Kubernetes
+# picks its node address from the default route, so give it one on the machine's own interface: still no way out.
+if [ -z "$(ip route show default)" ]; then
+  dev="$(ip -o route show | awk '$2 == "dev" && $1 ~ /\// {print $3; exit}')"
+  [ -n "$dev" ] && ip route add default dev "$dev" 2>/dev/null
+fi
 dockerd >/var/log/dockerd.log 2>&1 &
 i=0
 until docker info >/dev/null 2>&1; do
@@ -10,5 +19,16 @@ until docker info >/dev/null 2>&1; do
   if [ "$i" -gt 60 ]; then echo "labbox-machine: Docker did not start, see /var/log/dockerd.log" >&2; tail -20 /var/log/dockerd.log >&2; break; fi
   sleep 0.5
 done
+if [ "${LABBOX_KUBE:-}" = 1 ]; then
+  # k3s needs no proxy (Docker pulls the images); with one, the API server would reach its own node through it.
+  env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy k3s server >/var/log/k3s.log 2>&1 &
+  i=0
+  until k3s kubectl get node lab 2>/dev/null | grep -q ' Ready'; do
+    i=$((i + 1))
+    if [ "$i" -gt 180 ]; then echo "labbox-machine: Kubernetes did not start, see /var/log/k3s.log" >&2; tail -20 /var/log/k3s.log >&2; break; fi
+    sleep 0.5
+  done
+fi
+touch /run/labbox-ready  # login shells wait for this (/etc/profile.d/labbox-ready.sh)
 if [ "$#" -gt 0 ]; then exec "$@"; fi
 exec sleep infinity

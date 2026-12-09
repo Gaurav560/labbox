@@ -1,0 +1,11 @@
+docker: true
+write-kubeconfig-mode: "0644"
+node-name: lab
+cluster-cidr: 10.252.0.0/16
+service-cidr: 10.253.0.0/16
+cluster-dns: 10.253.0.10
+disable:
+  - traefik
+  - metrics-server
+disable-cloud-controller: true
+disable-helm-controller: true
