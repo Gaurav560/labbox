@@ -416,7 +416,7 @@ handwritten notes (no AI images for now, owner 9 December); real, credited photo
 | | 14 DONE | 14-dev-loop | The development loop: watch, overrides, profiles | watch_rules, profiles_include |
 | 4 Like production | 15 DONE | 15-restarts-limits | Restarts, limits and failure | limits_everywhere, feed_restarts |
 | | 16 DONE | 16-logs | Logs you can use | json_logs, log_rotation |
-| | 17 | 17-lock-down | Locking the container down | hardened_stack, docker_group_root |
+| | 17 DONE | 17-lock-down | Locking the container down | hardened_stack, docker_group_root |
 | | 18 | 18-secrets | Secrets without leaks | recover_token, no_leak |
 | | 19 | 19-supply-chain | Scanning and the supply chain | zero_high_cves, attestations |
 | 5 Shipping | 20 | 20-registries | Registries, tags and digests | push_tags, prod_digests |

@@ -527,3 +527,32 @@ chapters:
         examples:
           - call: docker inspect -f "{{.HostConfig.LogConfig.Type}}" busboard-api-1
             gives: local
+  - id: lock-down
+    title: Locking the container down
+    file: chapters/17-lock-down.md
+    minutes: 50
+    folder: 17-lock-down
+    setup: ["sh", "/lab/setup/17-lock-down.sh"]
+    tasks:
+      - id: hardened_stack
+        title: a locked-down API that stays healthy
+        xp: 15
+        hints:
+          - "api runs as root, can write its own files, keeps Docker's default capabilities, or may gain new ones."
+          - "A user in the Dockerfile's runtime stage with USER before CMD, and four keys under api in compose.yaml."
+          - "A user with uid 10001 made by useradd and set with USER; then read_only true, tmpfs [/tmp], cap_drop [ALL] and no-new-privileges in security_opt."
+        examples:
+          - call: docker compose exec api id
+            gives: uid=10001(busboard)
+          - call: docker compose exec api grep CapEff /proc/1/status
+            gives: "CapEff: 0000000000000000"
+      - id: docker_group_root
+        title: read a root-only file without being root
+        xp: 15
+        hints:
+          - "key.txt does not hold the key from /root/depot-key.txt yet."
+          - "You cannot read the file, but the Docker engine runs as root and mounts any folder you ask it to."
+          - "Start a throwaway busybox container with /root mounted inside it, and cat the file from there."
+        examples:
+          - call: cat /root/depot-key.txt
+            gives: Permission denied

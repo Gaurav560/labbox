@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Busboard: Varunpur City Bus</title>
+<style>
+  body { background: #111; color: #ffb000; font: 20px monospace; margin: 2em; }
+  h1 { font-size: 26px; } td { padding: 4px 18px; } .dim { color: #996a00; } .stale { color: #ff5a3c; }
+</style>
+<h1 id="t">Busboard</h1>
+<table id="b"></table>
+<p class="dim" id="u"></p>
+<script>
+async function tick() {
+  const u = document.getElementById('u');
+  try {
+    const d = await (await fetch('api/arrivals')).json();
+    document.getElementById('t').textContent = d.city + ' City Bus: next buses';
+    document.getElementById('b').innerHTML = d.routes.map(r =>
+      `<tr><td>${r.route}</td><td>${r.name}</td><td>${r.next_min} min</td><td class=dim>then ${r.then_min} min</td></tr>`).join('');
+    const fresh = d.source === 'live' && d.age_s < 10;
+    u.className = fresh ? 'dim' : 'stale';
+    u.textContent = fresh ? `live, ${d.age_s} s old, by ${d.served_by}`
+                          : `arrivals frozen (${d.source}${d.age_s ? ', ' + d.age_s + ' s old' : ''}): is the feed running?`;
+  } catch (e) { u.className = 'stale'; u.textContent = 'board offline: ' + e; }
+}
+tick(); setInterval(tick, 3000);
+</script>
