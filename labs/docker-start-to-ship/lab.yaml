@@ -583,3 +583,29 @@ chapters:
         examples:
           - call: docker save busboard-feed:2.2 | grep -a -c vcb-live-feed-3f9a71c2
             gives: "0"
+  - id: supply-chain
+    title: Scanning and the supply chain
+    file: chapters/19-supply-chain.md
+    minutes: 55
+    folder: 19-supply-chain
+    tasks:
+      - id: zero_high_cves
+        title: zero fixable HIGH and CRITICAL findings
+        xp: 15
+        hints:
+          - "trivy image --severity CRITICAL,HIGH --ignore-unfixed busboard-api:1.0 still lists findings."
+          - "Most come from the full base image in the runtime stage; the last one comes from a tool the running API never uses."
+          - "Put the runtime stage on the slim Python image, and after the COPY from the builder, uninstall pip from the system Python and from /opt/venv."
+        examples:
+          - call: trivy image --severity CRITICAL,HIGH --ignore-unfixed busboard-api:1.0
+            gives: "Clean (no security findings detected)"
+      - id: sbom
+        title: a CycloneDX SBOM of the image
+        xp: 15
+        hints:
+          - "sbom.cdx.json is missing, not CycloneDX, or does not describe the current busboard-api:1.0."
+          - "docker save the image to a tar, then run anchore/syft:v1.57.2 on docker-archive:FILE with a CycloneDX JSON output."
+          - "Run Syft as your user with a tmpfs at /tmp and HOME=/tmp, the tar mounted read-only and this folder at /out."
+        examples:
+          - call: bash sbom.sh
+            gives: "sbom.cdx.json, CycloneDX 1.7, 2798 components"

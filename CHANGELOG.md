@@ -1,5 +1,14 @@
 # Changelog
 
+## 9 December, night: Docker course chapter 19 (Part 4 complete); Trivy in the lab image
+
+- Chapter 19, scanning and the supply chain: Trivy 0.77.0 (checked against its published SHA-256; the March 2026
+  compromise is in the lesson) with its vulnerability database baked into `labbox/docker-start-to-ship:v1` (lab
+  machines cannot reach its servers; the frozen database keeps checks stable). The lab image is now 3.15 GB, stored
+  once per server. The API's full base had 485 HIGH or CRITICAL findings (162 fixable); slim plus removing pip (which
+  vendors setuptools 70.3.0) gives zero. Syft writes a CycloneDX SBOM from a saved image, never the Docker socket.
+  test-lab green for chapters 0 to 19.
+
 ## 9 December, night: Docker course chapters 15 to 18; root setups on Sysbox machines use HOME=/root
 
 - Chapters 15 (limits and restart policies, a replayed leak), 16 (JSON logs with a request id, log rotation), 17

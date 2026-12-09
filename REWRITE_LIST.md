@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 9 Dec, night: docker-start-to-ship ch 19 (supply-chain): Trivy offline (DB baked, lab image 3.15 GB), full base 485 HIGH/CRIT (162 fixable) to 0 with slim + pip removed (pip vendors setuptools 70.3.0), Syft SBOM without the socket; Part 4 done, test-lab green ch 0-19.
 - 9 Dec, night: docker-start-to-ship ch 18 (secrets): leaky image with whiteout .wh.feed_token.txt, secret mount + compose secrets (0 copies); fixed root setups on Sysbox machines leaving root-owned ~/.docker (HOME=/root); test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 17 (lock-down): API as uid 10001, CapEff a80425fb to 0, read-only + tmpfs + no-new-privileges, healthy; setup plants /root/depot-key.txt read via docker -v; dev override dropped from ch 17 on; test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 16 (logs): API 0.9 JSON logs with request id via LOG_FORMAT, local driver via x-logging anchor; the lab daemon rotates json-file (stated honestly); check tolerates uvicorn reloader lines; test-lab green.

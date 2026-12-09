@@ -394,7 +394,8 @@ handwritten notes (no AI images for now, owner 9 December); real, credited photo
 - **Engine:** `runtime: sysbox`, image FROM `labbox/docker:v1`, `workspace.network: lab`, `packages: [pypi, docker]`,
   `check.mode: machine` (the checks run as root in the learner's own machine, with their own Docker), `memory: 2g`.
   test-lab runs chapter by chapter (`solution/<folder>/apply.sh` plays what the learner does in the terminal).
-- **Open engine items:** a Trivy DB snapshot in the image (chapter 19, its DB hosts are unreachable), pre-warm the
+- **Engine items:** DONE Trivy 0.77.0 (sha256-checked) + its 1.9 GB DB baked into the lab image (3.15 GB image; the AWS
+  server builds it on the next deploy: watch the disk, about 9 GB free on 9 December); pre-warm the
   Docker Hub cache with the course images, containerd image store or a docker-container builder for chapters 19 and 21.
 
 | Part | Ch | id / folder | Title | Tasks |
@@ -418,7 +419,7 @@ handwritten notes (no AI images for now, owner 9 December); real, credited photo
 | | 16 DONE | 16-logs | Logs you can use | json_logs, log_rotation |
 | | 17 DONE | 17-lock-down | Locking the container down | hardened_stack, docker_group_root |
 | | 18 DONE | 18-secrets | Secrets without leaks | recover_token, no_leak |
-| | 19 | 19-supply-chain | Scanning and the supply chain | zero_high_cves, attestations |
+| | 19 DONE | 19-supply-chain | Scanning and the supply chain | zero_high_cves, attestations |
 | 5 Shipping | 20 | 20-registries | Registries, tags and digests | push_tags, prod_digests |
 | | 21 | 21-bake | Buildx, Bake and two CPU types | bake_targets, two_platforms |
 | | 22 | 22-prod-compose | The production Compose file | two_replicas, backup_restore |
