@@ -38,6 +38,7 @@ CHAPTERS = {
     "supply-chain": ("ch19", "19-supply-chain", ["zero_high_cves", "sbom"]),
     "registries": ("ch20", "20-registries", ["push_tags", "prod_digests"]),
     "bake": ("ch21", "21-bake", ["bake_targets", "two_platforms"]),
+    "prod-compose": ("ch22", "22-prod-compose", ["two_replicas", "backup_restore"]),
 }
 
 
