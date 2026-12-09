@@ -229,7 +229,36 @@ def _run_container(lab: LabConfig, user_id: int, tmp: Path, live_ws: Workspace |
     return logs, timed_out
 
 
-def _grade(lab: LabConfig, chapter_id: str, user_id: int, folder: Path | None = None, live_ws: Workspace | None = None) -> CheckResponse:
+def _run_in_machine(lab: LabConfig, tmp: Path, ws: Workspace, chapter_id: str) -> tuple[str, bool]:
+    """machine mode: run the check command as root inside the learner's own running machine (its own Docker), with the
+    tests at /check/tests (root only) and the learner's folder as the working directory. One check at a time per
+    machine; the tests are removed afterwards."""
+    import io
+    import tarfile
+
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as tar:
+        tar.add(tmp / "tests", arcname="tests")
+    c = containers.client().containers.get(ws.container_name)
+    limit = lab.check.timeout_seconds
+    env = {"HOME": "/root", "PYTHONDONTWRITEBYTECODE": "1", "LABBOX_CHAPTER": chapter_id,
+           "LABBOX_TASKS": ",".join(t.id for t in lab.chapter(chapter_id).tasks)}
+    with shared.lock(f"check-{ws.container_name}", wait=limit + 30):
+        # Streamed into tar inside the machine (not put_archive: under Sysbox its files can land where the machine does
+        # not see them, owned by an unmapped host uid); tar running as root there makes them root's, mode 700 dir.
+        code, out = containers.exec_with_input(
+            ws.container_name, ["sh", "-c", "rm -rf /check && mkdir -m 700 /check && tar -x --no-same-owner -C /check"],
+            buf.getvalue())
+        if code != 0:
+            return f"Could not copy the checks into your machine: {out[-300:]}", False
+        r = c.exec_run(["timeout", "-k", "5", str(limit), *lab.check.command], user="root",
+                       workdir=lab.workspace.mount_path, environment=env)
+        c.exec_run(["rm", "-rf", "/check"], user="root")
+    return r.output.decode("utf-8", errors="replace"), r.exit_code in (124, 137)
+
+
+def _grade(lab: LabConfig, chapter_id: str, user_id: int, folder: Path | None = None, live_ws: Workspace | None = None,
+           machine_ws: Workspace | None = None) -> CheckResponse:
     chapter = lab.chapter(chapter_id)  # 404 if unknown
     tmp = get_settings().CHECKS_DIR / uuid.uuid4().hex
     started = time.monotonic()
@@ -238,13 +267,16 @@ def _grade(lab: LabConfig, chapter_id: str, user_id: int, folder: Path | None = 
             copy_workspace(folder, tmp / "workspace")
         shutil.copytree(lab.tests_dir, tmp / "tests", symlinks=True)
         workspace_files.chown_tree(tmp)
-        logs, timed_out = _run_container(lab, user_id, tmp, live_ws, chapter_id)
+        if machine_ws is not None:
+            logs, timed_out = _run_in_machine(lab, tmp, machine_ws, chapter_id)
+        else:
+            logs, timed_out = _run_container(lab, user_id, tmp, live_ws, chapter_id)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     duration_ms = int((time.monotonic() - started) * 1000)
 
     if timed_out:
-        msg = f"Timed out after {lab.check.timeout_seconds} seconds" + ("" if live_ws else " (infinite loop?)")
+        msg = f"Timed out after {lab.check.timeout_seconds} seconds" + ("" if live_ws or machine_ws else " (infinite loop?)")
         results = [TaskResult(task=t.id, title=t.title, passed=False, message=msg) for t in chapter.tasks]
     else:
         results = parse_results(logs, lab, chapter_id)
@@ -273,14 +305,24 @@ def check_live(lab: LabConfig, chapter_id: str, ws: Workspace) -> CheckResponse:
     return _grade(lab, chapter_id, ws.user_id, live_ws=ws)
 
 
+def check_machine(lab: LabConfig, chapter_id: str, ws: Workspace) -> CheckResponse:
+    """machine mode: the chapter's checks run inside the learner's own running machine (runtime: sysbox)."""
+    return _grade(lab, chapter_id, ws.user_id, machine_ws=ws)
+
+
+def check_running(lab: LabConfig, chapter_id: str, ws: Workspace) -> CheckResponse:
+    """A check on the running system: live (a checker container beside it) or machine (inside it)."""
+    return check_machine(lab, chapter_id, ws) if lab.check.mode == "machine" else check_live(lab, chapter_id, ws)
+
+
 def run_check(session: Session, user: User, lab: LabConfig, chapter_id: str, only: set[str] | None = None) -> CheckResponse:
     """only: the tasks this learner may do (a free learner in chapter 1, app/billing.py); the others are left out."""
     assert user.id is not None
     lab.chapter(chapter_id)  # 404 if unknown
-    if lab.check.mode == "live":
+    if lab.check.mode in ("live", "machine"):
         containers.get_workspace(session, user, lab, chapter_id)  # this chapter's starter folder is in (plan A)
         ws = containers.ensure_workspace(session, user, lab, chapter_id)  # the system must be running to be checked
-        res = check_live(lab, chapter_id, ws)
+        res = check_running(lab, chapter_id, ws)
     else:
         ws = containers.get_workspace(session, user, lab, chapter_id)
         containers.touch(session, ws)

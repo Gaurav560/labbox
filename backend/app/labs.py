@@ -74,7 +74,10 @@ class CheckConfig(_Strict):
     network: Literal["none"] = "none"  # never the internet
     # fresh: tests run on a copy of the learner's files. live: a checker container inspects the
     # running system on the lab network, and never runs the learner's code.
-    mode: Literal["fresh", "live"] = "fresh"
+    # machine (Docker and Kubernetes labs, runtime: sysbox): the command runs as root inside the learner's own running
+    # machine, against its own Docker; the tests are copied to /check/tests for the run and the learner's folder is
+    # the working directory.
+    mode: Literal["fresh", "live", "machine"] = "fresh"
     image: str | None = None  # live mode: checker image (default labbox/checker:v1)
     mount_workspace: Literal["ro"] | None = None  # live mode: also mount the learner's files read-only
 
@@ -296,6 +299,8 @@ class LabConfig(_Strict):
             raise ValueError("duplicate service names")
         if self.check.mode == "live" and not self.uses_lab_network:
             raise ValueError("check.mode: live needs services or workspace.network: lab")
+        if self.check.mode == "machine" and self.runtime != "sysbox":
+            raise ValueError("check.mode: machine needs runtime: sysbox")
         if self.check.mount_workspace and self.check.mode != "live":
             raise ValueError("check.mount_workspace is only for check.mode: live")
         if self.workspace.network_egress and self.workspace.network != "lab":

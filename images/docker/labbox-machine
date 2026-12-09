@@ -12,6 +12,26 @@ if [ -z "$(ip route show default)" ]; then
   dev="$(ip -o route show | awk '$2 == "dev" && $1 ~ /\// {print $3; exit}')"
   [ -n "$dev" ] && ip route add default dev "$dev" 2>/dev/null
 fi
+# Builds and containers inside get the package proxy through Docker's client config (written for the learner and for
+# root, who runs the checks). By address, not name: a build cannot use this machine's DNS. Rewritten on every start
+# (the proxy's address may change); LABBOX_NO_PROXY_EXTRA (lab.yaml workspace.env) adds the lab's own service names.
+proxy_config() {  # $1 = home folder, $2 = owner
+  cfg="$1/.docker/config.json"
+  mkdir -p "$1/.docker"
+  if [ -f "$cfg" ] && grep -q '"proxies"' "$cfg"; then
+    sed -i -E "s#http://[0-9.]+:8888#http://$ip:8888#g" "$cfg"
+  else
+    printf '{\n  "proxies": {\n    "default": {\n      "httpProxy": "http://%s:8888",\n      "httpsProxy": "http://%s:8888",\n      "noProxy": "%s"\n    }\n  }\n}\n' \
+      "$ip" "$ip" "localhost,127.0.0.1,mirror${LABBOX_NO_PROXY_EXTRA:+,$LABBOX_NO_PROXY_EXTRA}" > "$cfg"
+  fi
+  chown -R "$2" "$1/.docker"
+}
+case "${HTTPS_PROXY:-}" in
+  http://*:8888)
+    host="${HTTPS_PROXY#http://}"; host="${host%:8888}"
+    ip="$(getent hosts "$host" | awk '{print $1; exit}')"
+    if [ -n "$ip" ]; then proxy_config /home/learner learner:learner; proxy_config /root root:root; fi ;;
+esac
 dockerd >/var/log/dockerd.log 2>&1 &
 i=0
 until docker info >/dev/null 2>&1; do

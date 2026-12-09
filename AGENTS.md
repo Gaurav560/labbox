@@ -53,7 +53,7 @@ Backend venv: `backend/.venv`. Frontend: `frontend/`. Playwright uses the system
   quick-start mode); run it only when a change touches the database, migrations or the no-Redis fallbacks;
   `.venv/bin/pytest -m "not docker"` for the fast set; `cd frontend && npm run test:e2e` (29 tests,
   needs backend, Vite and Docker running); `scripts/labbox validate --strict` (all labs must pass).
-- Last known state: green (7 December, after leaderboard release 3, quiz battles and challenges: 563 backend tests on
+- Last known state: green (9 December, night, before the Docker course: 618 backend tests on Postgres and Redis with Docker in 49 minutes (one sign-up-limit failure from parallel runs, green rerun), then 529 fast and 9 Sysbox tests after check.mode machine; 7 December, after leaderboard release 3, quiz battles and challenges: 563 backend tests on
   Postgres and Redis with Docker in 48 minutes (test-lab for every course and the challenges lab; three failures fixed or
   rerun: the challenges lab's .dockerignore and its 6-step chapters, a Docker hiccup in mcp-production's test-lab),
   browser suites green on both designs (63 and 67 tests; a few load failures rerun singly); 5 December, night, after the
@@ -102,7 +102,8 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   `challenges` lab included).
 - Phase F (Docker/Kubernetes in labs via Sysbox): Sysbox 0.7.2 runs on this laptop since 9 December (AppArmor rule,
   deploy/SYSBOX.md). `runtime: sysbox` + `labbox/docker:v1` give a machine its own Docker; the AWS server has it
-  too (9 December). Tests: tests/test_sysbox.py (skipped where Sysbox is missing).
+  too (9 December). Checks for such labs: `check.mode: machine` (inside the
+  learner's machine). Tests: tests/test_sysbox.py (skipped where Sysbox is missing).
 - Examples (owner, 22 November): never chai, tea or any drink, never Dabba Express, and nothing that resembles the Chai aur Code
   platform (its themes or its usual tutorial projects). Pick distinctive running projects.
 - Positioning: LabBox is marketed as **AI labs** (20 to 25 AI labs); other tracks are additional.

@@ -592,8 +592,8 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
                         return False
             want = label == "solution"
             for ch in lab.chapters:
-                res = checker.check_live(lab, ch.id, ws)
-                print(f"  {ch.id} {label:8} {res.passed_count}/{res.total_count} passed ({res.duration_ms} ms, live)")
+                res = checker.check_running(lab, ch.id, ws)
+                print(f"  {ch.id} {label:8} {res.passed_count}/{res.total_count} passed ({res.duration_ms} ms, {lab.check.mode})")
                 for r in res.results:
                     if r.passed != want:
                         ok = False
@@ -627,8 +627,8 @@ def _test_live_by_chapter(lab: LabConfig, ws, folder: Path, vol: Path) -> bool:
             if r.exit_code != 0:
                 print(f"    ✗ starter/{sub}/run.sh failed: {r.output.decode(errors='replace')[-500:]}")
                 ok = False
-        res = checker.check_live(lab, ch.id, ws)
-        print(f"  {ch.id} starter  {res.passed_count}/{res.total_count} passed ({res.duration_ms} ms, live)")
+        res = checker.check_running(lab, ch.id, ws)
+        print(f"  {ch.id} starter  {res.passed_count}/{res.total_count} passed ({res.duration_ms} ms, {lab.check.mode})")
         for r in res.results:
             if r.passed:
                 ok = False
@@ -644,8 +644,8 @@ def _test_live_by_chapter(lab: LabConfig, ws, folder: Path, vol: Path) -> bool:
                     print(f"    ✗ solution/{sub}/apply.sh failed: {r.output.decode(errors='replace')[-500:]}")
                     ok = False
                     continue
-        res = checker.check_live(lab, ch.id, ws)
-        print(f"  {ch.id} solution {res.passed_count}/{res.total_count} passed ({res.duration_ms} ms, live)")
+        res = checker.check_running(lab, ch.id, ws)
+        print(f"  {ch.id} solution {res.passed_count}/{res.total_count} passed ({res.duration_ms} ms, {lab.check.mode})")
         for r in res.results:
             if not r.passed:
                 ok = False
@@ -668,7 +668,7 @@ def cmd_test_lab(args: argparse.Namespace) -> int:
         return 1
     get_settings().CHECKS_DIR.mkdir(parents=True, exist_ok=True)
 
-    if lab.check.mode == "live":
+    if lab.check.mode in ("live", "machine"):  # machine: the same flow, the checks run inside the machine
         ok = _test_live(lab, folder)
         print(f"✓ {lab.id}: starter fails every task, solution passes every task" if ok else f"✗ {lab.id}")
         return 0 if ok else 1
