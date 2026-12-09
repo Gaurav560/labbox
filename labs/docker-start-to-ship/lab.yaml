@@ -47,7 +47,7 @@ preview:
 check:
   mode: machine
   command: ["python3", "/check/tests/check.py"]
-  timeout_seconds: 180
+  timeout_seconds: 300
 chapters:
   - id: why-containers
     title: Why containers exist, and a first run
@@ -688,3 +688,29 @@ chapters:
         examples:
           - call: bash restore.sh
             gives: "live: 6 stops / restored: 6 stops"
+  - id: ship
+    title: "Conclusion: ship Busboard 1.0"
+    file: chapters/23-ship.md
+    minutes: 55
+    folder: 23-ship
+    tasks:
+      - id: release_image
+        title: a releasable image
+        xp: 20
+        hints:
+          - "python3 release_check.py lists the image items that fail: labels, pinned bases or another."
+          - "Pin each FROM with @sha256 from docker image inspect's RepoDigests; declare ARG SOURCE and ARG REVISION and label them."
+          - "Pass SOURCE and REVISION as build args under api in compose.yaml, rebuild busboard-api:1.0.0, and run the checklist again."
+        examples:
+          - call: python3 release_check.py | head -12
+            gives: "ten [PASS] lines for the image"
+      - id: release_stack
+        title: a releasable stack, 31 of 31
+        xp: 20
+        hints:
+          - "python3 release_check.py lists the stack items that fail: restart policies, the production digest or another."
+          - "Every long-running service needs a restart policy; push 1.0.0 to localhost:5000 and name it by digest in compose.prod.yaml."
+          - "Add restart unless-stopped to db, cache, api and web, set api's image by digest with build reset in compose.prod.yaml, and up with both files."
+        examples:
+          - call: python3 release_check.py
+            gives: "31 of 31 pass: ship it."

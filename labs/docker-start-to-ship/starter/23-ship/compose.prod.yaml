@@ -1,0 +1,5 @@
+# Production: the exact images that were tested, by digest, never rebuilt on the server.
+# Use: docker compose -f compose.yaml -f compose.prod.yaml up -d --wait
+services:
+  api:
+    # TODO (task release_stack): busboard-api 1.0.0 from the registry, by digest, and no build.
