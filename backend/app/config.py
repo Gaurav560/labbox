@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     BACKUP_HOUR_UTC: int = 21  # 21:00 UTC is 02:30 in India, the quietest hour
     # Safety limits (Phase H5, app/limits.py). 0 turns a limit off.
     DISK_QUOTA_MB: int = 500  # a learner's own files, all labs together
+    # Payments (owner, 9 December; app/billing.py). Keys in backend/.env; RAZORPAY_FAKE never calls Razorpay (tests).
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+    RAZORPAY_WEBHOOK_SECRET: str = ""
+    RAZORPAY_FAKE: bool = False
+    FREE_STEPS: int = 5  # without Pro: the first 5 lesson steps of chapter 1 of every lab
+    PAYWALL: bool = True  # false: every lab open to every account (tests; a local dev server if wanted)
     SERVICE_DATA_MAX_MB: int = 1024  # one lab's databases (seeded data included)
     MAX_RUNNING_LABS: int = 2  # per learner; starting a third stops the least recently used one
     # Server busy (owner, 2 December): no new lab machine starts while the server has less free memory than this

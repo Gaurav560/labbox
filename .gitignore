@@ -27,3 +27,4 @@ frontend/playwright-report/
 
 # Cover photo candidates (labbox cover)
 tools/.covers/
+.claude/settings.local.json

@@ -213,8 +213,8 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
       v7; React Router 7; a VS Code upgrade routine (9 December; not deployed yet).
 - [x] Disk quotas on a separate disk (2 GB hard per learner), and the nightly backups copied to S3 (9 December, live on
       the server; `deploy/aws/README.md`).
-- [ ] Payments with Razorpay (test account first): Pro for every lab, Rs 4,999 + GST for 6 months, Rs 7,999 + GST a year;
-      the first 5 steps of chapter 1 of every lab free, then "buy Pro".
+- [x] Payments with Razorpay: Pro for every lab, Rs 4,999 + GST for 6 months, Rs 7,999 + GST a year; the first 5 steps
+      of chapter 1 of every lab free (9 December; not deployed). Left: the webhook secret and URL in Razorpay's dashboard.
 - [ ] Sentry (the owner makes the account; a line in the Privacy policy first).
 - [ ] Full tests on Postgres and Redis, both browser suites, deploy (11 December).
 - [ ] Launch day: "everyone is Pro" off, live Razorpay keys. The legal review is "okay for now" (owner).

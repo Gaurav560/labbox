@@ -11,7 +11,7 @@ import json
 import time
 from pathlib import Path
 
-from .. import containers, ide, limits, progress, services, slots
+from .. import billing, containers, ide, limits, progress, services, slots
 from ..focus import chapter_focus, step_file, task_focus
 from ..auth import get_current_user
 from ..checker import task_states
@@ -93,6 +93,7 @@ class ChapterOut(BaseModel):
     topics: list[TopicOut] = []  # the lesson's concept steps (the skill map lists them under the chapter)
     has_setup: bool = False  # the lab page calls .../setup when the chapter opens
     folder: str | None = None  # the chapter's own top-level folder; the Files panel hides those of later chapters
+    locked: bool = False  # past the free lessons for this learner (app/billing.py): the chapter needs Pro
 
 
 class LabDetail(LabInfo):
@@ -115,6 +116,10 @@ class ChapterContent(BaseModel):
     title: str
     markdown: str  # predict answers redacted
     steps: list[PublicStep]
+    # A free learner in chapter 1 (app/billing.py): only the first free steps are sent, and locked_from says how many
+    # steps the chapter really has from there on, so the page can show the Pro card where the lesson goes on.
+    locked_from: int | None = None
+    total_steps: int | None = None
 
 
 class OutlineStep(BaseModel):
@@ -208,6 +213,7 @@ def lab_detail(lab_id: str, user: User = Depends(get_current_user), session: Ses
                 topics=chapter_topics(lab, c.id),
                 has_setup=bool(c.setup),
                 folder=lab.chapter_folder(c),
+                locked=billing.chapter_access(user, lab, c.id) == "locked",
                 tasks=[
                     TaskOut(
                         id=t.id,
@@ -232,11 +238,16 @@ def lab_detail(lab_id: str, user: User = Depends(get_current_user), session: Ses
 def chapter(lab_id: str, chapter_id: str, user: User = Depends(get_current_user)) -> ChapterContent:
     lab = get_lab(lab_id)
     ch = lab.chapter(chapter_id)
+    steps = [public_step(s) for s in lab.chapter_steps(chapter_id)]
+    if billing.require_chapter(user, lab, chapter_id) == "preview" and len(steps) > billing.free_steps():
+        free = steps[: billing.free_steps()]
+        return ChapterContent(id=ch.id, title=ch.title, markdown="\n\n".join(st.markdown for st in free), steps=free,
+                              locked_from=len(free), total_steps=len(steps))
     return ChapterContent(
         id=ch.id,
         title=ch.title,
         markdown=redact_markdown(lab.chapter_markdown(chapter_id)),
-        steps=[public_step(s) for s in lab.chapter_steps(chapter_id)],
+        steps=steps,
     )
 
 
@@ -313,6 +324,7 @@ async def step_code_route(
     """The lines a step talks about (file= and line= in the lesson, or a task's TODO), read from the learner's own
     files without a running machine: Read mode shows them under the step. Only paths from the lab's content."""
     lab = get_lab(lab_id)
+    billing.require_step(user, lab, chapter_id, step)
     ch = lab.chapter(chapter_id)
     steps = lab.chapter_steps(ch.id)
     if not 0 <= step < len(steps):

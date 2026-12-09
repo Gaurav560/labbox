@@ -273,7 +273,8 @@ def check_live(lab: LabConfig, chapter_id: str, ws: Workspace) -> CheckResponse:
     return _grade(lab, chapter_id, ws.user_id, live_ws=ws)
 
 
-def run_check(session: Session, user: User, lab: LabConfig, chapter_id: str) -> CheckResponse:
+def run_check(session: Session, user: User, lab: LabConfig, chapter_id: str, only: set[str] | None = None) -> CheckResponse:
+    """only: the tasks this learner may do (a free learner in chapter 1, app/billing.py); the others are left out."""
     assert user.id is not None
     lab.chapter(chapter_id)  # 404 if unknown
     if lab.check.mode == "live":
@@ -284,6 +285,9 @@ def run_check(session: Session, user: User, lab: LabConfig, chapter_id: str) -> 
         ws = containers.get_workspace(session, user, lab, chapter_id)
         containers.touch(session, ws)
         res = check_folder(lab, chapter_id, Path(ws.volume_path), user.id)
+    if only is not None:
+        res.results = [r for r in res.results if r.task in only]
+        res.passed_count, res.total_count = sum(r.passed for r in res.results), len(res.results)
 
     session.add(
         CheckRun(

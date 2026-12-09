@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app import ai_usage
 from app.db import engine
@@ -87,10 +87,19 @@ def test_spend_is_split_by_feature_and_only_openai_counts(api, admin):
         visitor = JarvisSession(user_id=guest.id, kind="pro")
         s.add_all([live, old, visitor])
         s.commit()
+        guest_id, visitor_id = guest.id, visitor.id
         s.add(JarvisTurn(session_id=live.id, user_id=uid, turn_id="t1", role="jarvis", cost_usd=0.004))
-        s.add(JarvisTurn(session_id=visitor.id, user_id=guest.id, turn_id="t2", role="jarvis", cost_usd=0.001))
+        s.add(JarvisTurn(session_id=visitor_id, user_id=guest_id, turn_id="t2", role="jarvis", cost_usd=0.001))
         s.commit()
     after = api.get("/api/admin/ai-usage", headers=admin).json()
+    with Session(engine) as s:  # the visitor account must not linger: Jarvis's tests count visitors per day
+        for t in s.exec(select(JarvisTurn).where(JarvisTurn.user_id == guest_id)).all():
+            s.delete(t)
+        s.commit()
+        s.delete(s.get(JarvisSession, visitor_id))
+        s.commit()
+        s.delete(s.get(User, guest_id))
+        s.commit()
     delta = {k: round(v - by_feature(before)[k], 6) for k, v in by_feature(after).items()}
     assert delta["AI labs: chat"] == pytest.approx(0.01, abs=1e-6)  # the fake model's 5 dollars are not OpenAI money
     assert delta["AI labs: embeddings"] == pytest.approx(0.002, abs=1e-6)

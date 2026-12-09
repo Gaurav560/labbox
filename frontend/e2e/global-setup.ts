@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const LIMIT_FILE = join(tmpdir(), "labbox-e2e-lab-limit");
+export const PAYWALL_FILE = join(tmpdir(), "labbox-e2e-paywall");
 
 export default function globalSetup() {
   const cli = fileURLToPath(new URL("../../scripts/labbox", import.meta.url));
@@ -27,5 +28,16 @@ export default function globalSetup() {
     if (saved !== "off") execFileSync(cli, ["lab-limit", "off"], { encoding: "utf8" });
   } catch (e) {
     console.warn("labbox lab-limit failed; tests may find their labs locked:", e);
+  }
+  try {
+    // The Pro paywall (owner, 9 December): fresh test accounts are free, so the run switches it off and puts it back.
+    const saved = existsSync(PAYWALL_FILE)
+      ? readFileSync(PAYWALL_FILE, "utf8").trim()
+      : execFileSync(cli, ["paywall", "--plain"], { encoding: "utf8" }).trim();
+    writeFileSync(PAYWALL_FILE, saved);
+    process.env.LABBOX_E2E_PAYWALL = saved;
+    if (saved !== "off") execFileSync(cli, ["paywall", "off"], { encoding: "utf8" });
+  } catch (e) {
+    console.warn("labbox paywall failed; tests may find chapters locked:", e);
   }
 }

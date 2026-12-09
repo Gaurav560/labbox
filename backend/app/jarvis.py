@@ -145,7 +145,9 @@ def set_settings(session: Session, values: dict[str, float], admin_id: int | Non
 
 
 def is_pro(user: User) -> bool:
-    return user.is_admin or user.plan == "pro"
+    from . import billing  # a paid Pro term ends (billing.py); Pro given by hand has no end
+
+    return billing.is_pro(user)
 
 
 def _day_start(now: datetime) -> datetime:

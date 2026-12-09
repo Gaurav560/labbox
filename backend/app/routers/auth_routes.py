@@ -1,8 +1,9 @@
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
-from .. import auth, limits, metrics, shared
+from .. import auth, billing, limits, metrics, shared
 from ..config import get_settings
 from ..db import get_session
 from ..models import User, UserProfile
@@ -19,7 +20,8 @@ class UserOut(BaseModel):
     id: int
     username: str
     is_admin: bool = False  # Phase J: shows the Admin link
-    plan: str = "free"  # "free" or "pro" (owner, 28 November: Jarvis's voice is for Pro)
+    plan: str = "free"  # "free" or "pro" (owner, 28 November: Jarvis's voice is for Pro); an ended paid term reads "free"
+    pro_until: datetime | None = None  # the end of a paid Pro term (app/billing.py); none for Pro with no end
     display_name: str | None = None  # shown in the profile panel instead of the username when set (owner, 30 November)
 
 
@@ -32,7 +34,7 @@ def _token_out(user: User, request: Request | None = None, response: Response | 
     """A new login. With the request and response, the browser also gets the HttpOnly login cookie (the page uses that;
     the token in the body stays for tests and scripts)."""
     assert user.id is not None
-    out = TokenOut(token=auth.create_token(user), user=UserOut(id=user.id, username=user.username, is_admin=user.is_admin, plan=user.plan))
+    out = TokenOut(token=auth.create_token(user), user=UserOut(id=user.id, username=user.username, is_admin=user.is_admin, plan="pro" if billing.is_pro(user) else "free", pro_until=user.pro_until))
     if request is not None and response is not None:
         auth.set_login(response, request, out.token)
     return out
@@ -116,5 +118,5 @@ def logout(request: Request, response: Response) -> dict:
 def me(user: User = Depends(auth.get_current_user), session: Session = Depends(get_session)) -> UserOut:
     assert user.id is not None
     profile = session.get(UserProfile, user.id)
-    return UserOut(id=user.id, username=user.username, is_admin=user.is_admin, plan=user.plan,
+    return UserOut(id=user.id, username=user.username, is_admin=user.is_admin, plan="pro" if billing.is_pro(user) else "free", pro_until=user.pro_until,
                    display_name=(profile.display_name or None) if profile else None)

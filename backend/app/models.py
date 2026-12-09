@@ -23,6 +23,8 @@ class User(SQLModel, table=True):
     email_verified_at: datetime | None = None
     # "free" or "pro" (owner, 28 November). Set by an admin by hand until payments exist; Jarvis's voice is for Pro.
     plan: str = "free"
+    # The end of a paid Pro term (owner, 9 December: payments). None with plan "pro": Pro with no end (given by hand).
+    pro_until: datetime | None = None
     # Jarvis, as this learner set him (owner, 28 November, step 4): "tap" (he offers, a tap starts the talk), "first" (Pro:
     # he starts talking himself when he has something to say, if the browser allows it), or "off" (no offers, no orb).
     jarvis_mode: str = "tap"
@@ -502,3 +504,22 @@ class QuizAnswer(SQLModel, table=True):
     correct: bool
     points: int
     at: datetime = Field(default_factory=utcnow)
+
+
+class Payment(SQLModel, table=True):
+    """One Pro purchase through Razorpay (owner, 9 December; app/billing.py): the order the server created, and once its
+    signature or webhook is verified, the payment that paid it. status: created, paid or failed."""
+    __tablename__ = "payment"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    plan: str  # pro_6m or pro_12m
+    amount_paise: int  # GST included
+    currency: str = "INR"
+    razorpay_order_id: str = Field(unique=True, index=True)
+    razorpay_payment_id: str | None = None
+    receipt: str = ""
+    status: str = "created"
+    paid_via: str | None = None  # checkout or webhook
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+    paid_at: datetime | None = None

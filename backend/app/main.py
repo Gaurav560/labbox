@@ -16,6 +16,7 @@ from .content import init_content
 from .labs import init_labs
 from .reaper import reaper_loop
 from .routers import (
+    billing_routes,
     admin_routes,
     ai_routes,
     auth_routes,
@@ -90,6 +91,7 @@ app.include_router(contact_routes.admin_router)
 app.include_router(jarvis_routes.router)
 app.include_router(jarvis_live_routes.router)
 app.include_router(jarvis_routes.admin_router)
+app.include_router(billing_routes.router)
 
 
 class Health(BaseModel):

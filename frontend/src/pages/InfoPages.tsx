@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
+import ProWall from "../components/ProWall";
 import Logo from "../components/Logo";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
 import { UpcomingCards } from "../components/Upcoming";
@@ -136,9 +137,9 @@ export function PricingPage() {
   const { user } = useAuth();
   const plans: Plan[] = [
     {
-      id: "free", name: "Free", price: "₹0", note: "Every account, today",
+      id: "free", name: "Free", price: "₹0", note: "Every account",
       lines: [
-        "Every lab's lessons, tasks and instant checks",
+        "The first five lessons of chapter 1 in every course, with their tasks and checks",
         "A Linux lab machine in your browser, with an editor and a terminal",
         "Real models through the LabBox gateway, with a daily allowance",
         "A certificate with its own link for every lab you finish",
@@ -147,7 +148,7 @@ export function PricingPage() {
       cta: user ? <Link className="btn btn-primary" to="/labs">Your labs →</Link> : <Link className="btn btn-primary" to="/login?signup=1">Start free →</Link>,
     },
     {
-      id: "pro", name: "Pro", price: "Coming soon", note: "For learners who want more", soon: true,
+      id: "pro", name: "Pro", price: "₹4,999 + GST", note: "6 months, or ₹7,999 + GST for 12 months",
       lines: [
         "Everything in Free",
         "Jarvis, your personal voice guide: he knows your labs, your code and where you are stuck, and you talk with him out loud, every day",
@@ -155,7 +156,7 @@ export function PricingPage() {
         "A larger daily allowance for the tutor and the model gateway",
         "Every Premium Read",
       ],
-      cta: <a className="btn" href={`mailto:${SITE.contactEmail}?subject=${encodeURIComponent("LabBox Pro waitlist")}`}>Join the waitlist →</a>,
+      cta: <a className="btn btn-primary" href="#get-pro">Get Pro →</a>,
     },
     {
       id: "teams", name: "Teams", price: "Coming soon", note: "For colleges and companies", soon: true, off: true, // greyed out (owner, 27 November)
@@ -169,7 +170,7 @@ export function PricingPage() {
     },
   ];
   return (
-    <InfoLayout wide title="Pricing" intro={<p>{SITE.product} is free while Pro and Teams are being built. Prices are not set yet; nothing here asks for payment.</p>}>
+    <InfoLayout wide title="Pricing" intro={<p>The first five lessons of chapter 1 in every course are free. Pro opens everything. Prices include 18% GST at checkout.</p>}>
       <div className="pricing">
         {plans.map((p) => (
           <section key={p.id} className={`plan ${p.soon ? "is-soon" : "is-now"} ${p.off ? "is-off" : ""}`} aria-labelledby={`plan-${p.id}`}>
@@ -183,6 +184,7 @@ export function PricingPage() {
           </section>
         ))}
       </div>
+      <div id="get-pro"><ProWall title="Get LabBox Pro">Pro opens every course: all chapters, tasks, checks and the tutor, on your own lab machine. Pay once for 6 or 12 months; nothing renews by itself.</ProWall></div>
       <h2>Questions</h2>
       <div className="faq-list">
         {PRICING_FAQS.map((f) => (
@@ -210,10 +212,10 @@ export function ComingSoonPage() {
 }
 
 const PRICING_FAQS: { q: string; a: ReactNode }[] = [
-  { q: "Is LabBox free right now?", a: <p>Yes. Every account is on Free, with every lab, a lab machine in the browser, real models within a daily allowance, and certificates.</p> },
-  { q: "What happens to my progress when Pro launches?", a: <p>Nothing changes. Your labs, tasks, streak and certificates stay with your account on any plan.</p> },
-  { q: "How much will Pro cost?", a: <p>The price is not set yet. When it is, it will be on this page before anything is charged.</p> },
-  { q: "Can my college or company use LabBox?", a: <p>Yes, on Free today. For a class or a team with progress reports and one bill, write to {mail}.</p> },
+  { q: "Is LabBox free?", a: <p>The first five lessons of chapter 1 in every course are free, with their tasks and checks, so you can try any course. Everything else is in Pro.</p> },
+  { q: "What happens when my Pro ends?", a: <p>Your labs, tasks, streak and certificates stay with your account. Chapters past the free lessons lock again until you buy Pro again; nothing renews or charges by itself.</p> },
+  { q: "How much does Pro cost?", a: <p>₹4,999 + 18% GST (₹5,898.82) for 6 months, or ₹7,999 + GST (₹9,438.82) for 12 months. You pay once through Razorpay (UPI, cards, net banking); nothing renews by itself, and buying again adds the months to what you have left.</p> },
+  { q: "Can my college or company use LabBox?", a: <p>Yes. For a class or a team with progress reports and one bill, write to {mail}.</p> },
 ];
 
 export function PrivacyPage() {
@@ -239,6 +241,7 @@ export function PrivacyPage() {
         <li>The AI tutor, design reviews and the AI labs send your question and the code they need to OpenAI, through our own gateway, to get an answer. OpenAI receives no name or email address with it.</li>
         <li>Jarvis, the voice assistant, sends what you say, and what he needs from your lab screen to help (secrets such as keys are hidden first), to OpenAI to understand and answer you, and his replies to Fish Audio to turn them into speech. Neither receives your email address.</li>
         <li>VS Code in a lab loads its preview panels (for example a Markdown preview) from Microsoft's vscode-cdn.net when you open one, so Microsoft can see your IP address at that moment.</li>
+        <li>Payments for Pro go through Razorpay: you enter your UPI, card or bank details in Razorpay's own window, and we never see or store them. We keep the plan, the amount, the date and Razorpay's order and payment ids, to show you your purchases and for our accounts and taxes.</li>
         <li>We do not use third party analytics or tracking scripts. Fonts and images are served from our own servers.</li>
       </ul>
 

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 from sqlmodel import Session
 
-from .. import certificates, checker, limits, metrics, shared
+from .. import billing, certificates, checker, limits, metrics, shared
 from ..config import get_settings
 from ..slots import lab_open
 from ..auth import get_current_user
@@ -30,10 +30,12 @@ async def check(
     shared.hit(key)
     lab = get_lab(lab_id)
     lab.chapter(body.chapter_id)  # 404 before taking the slot
+    access = billing.require_chapter(user, lab, body.chapter_id)  # 402 past the free lessons
+    only = billing.free_tasks(lab, body.chapter_id) if access == "preview" else None
     async with checker.check_slot(user.id):
         started = time.monotonic()
         try:
-            out = await asyncio.to_thread(checker.run_check, session, user, lab, body.chapter_id)
+            out = await asyncio.to_thread(checker.run_check, session, user, lab, body.chapter_id, only)
         except Exception:
             metrics.count("labbox_checks_total", result="error")
             raise

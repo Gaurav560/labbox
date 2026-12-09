@@ -3250,3 +3250,19 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .adm-credit { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 14px; }
 .adm-credit label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 .adm-credit input { min-width: 0; width: 160px; }
+
+/* ---------- The Pro card (owner, 9 December; components/ProWall.tsx): where the free lessons end */
+.prowall { margin: var(--space-6) 0; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+.prowall h3 { margin: 0 0 6px; font-size: 20px; letter-spacing: -.01em; }
+.prowall-lead { margin: 0 0 var(--space-4); color: var(--muted); max-width: 60ch; }
+.prowall-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); }
+.prowall-plan { display: flex; flex-direction: column; gap: 4px; padding: var(--space-4); border: 1px solid var(--border); border-radius: calc(var(--radius) - 2px); background: var(--card); }
+.prowall-plan.is-year { border-color: color-mix(in srgb, var(--brand-red) 55%, var(--border)); }
+.prowall-term { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.prowall-price { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.prowall-price span { font-size: 14px; font-weight: 500; color: var(--muted); }
+.prowall-total { margin: 0 0 var(--space-3); font-size: 13px; color: var(--muted); }
+.prowall-plan .btn { margin-top: auto; justify-content: center; min-height: 44px; }
+.prowall-fine { margin: var(--space-4) 0 0; font-size: 13px; color: var(--muted); }
+.prowall.is-done { border-color: color-mix(in srgb, var(--success) 50%, var(--border)); background: var(--tint-success); }
+.chapter-lock { margin-left: 6px; font-size: 12px; color: var(--muted); }

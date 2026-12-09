@@ -42,7 +42,7 @@ export default function StatusBar(p: Props) {
       <label className="sr-only" htmlFor="chapter-select">Chapter</label>
       <select id="chapter-select" className="chapter-select" value={p.chapterId} onChange={(e) => p.onChapter(e.target.value)}>
         {p.chapters.map((c, i) => (
-          <option key={c.id} value={c.id}>Ch {chapterNumber(p.chapters, i)} · {c.title}</option>
+          <option key={c.id} value={c.id}>Ch {chapterNumber(p.chapters, i)} · {c.title}{c.locked ? " (Pro)" : ""}</option>
         ))}
       </select>
       {p.progress && (

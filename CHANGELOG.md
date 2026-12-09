@@ -1,5 +1,27 @@
 # Changelog
 
+## 9 December: payments, Pro and the paywall (Razorpay)
+
+- The owner: paid from launch (12 December). One Pro plan opens every lab: Rs 4,999 + 18% GST (Rs 5,898.82) for 6 months
+  or Rs 7,999 + GST (Rs 9,438.82) for 12 months, paid once through Razorpay (UPI, cards, net banking); nothing renews by
+  itself and a second purchase adds its months. Without Pro: the first 5 lesson steps of chapter 1 of every lab, with
+  their tasks, checks and machine.
+- Backend (`app/billing.py`, `routers/billing_routes.py`, migration 0030: `user.pro_until` and the `payment` table,
+  additive): plans, orders (Razorpay Orders API), signature verification (HMAC-SHA256 of order|payment with the key
+  secret) before anything is granted, a signed webhook (`/api/billing/webhook`, order.paid and payment.captured, amount
+  checked) as the backup, idempotent granting. Pro ends by itself (an ended term reads as free); Pro given by hand has no
+  end. The gate: the chapter, step-code, check, hint, tutor, review and chapter-progress routes answer 402 `pro_required`
+  past the free lessons; a free check in chapter 1 counts only the free tasks. `/api/me` sends the effective plan and
+  `pro_until`. Jarvis uses the same Pro test.
+- Switches: `PAYWALL` (config, default on; tests set it off) and the site setting `scripts/labbox paywall on|off` (browser
+  runs switch it off and put it back, like the lab limit). Keys in backend/.env: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET,
+  RAZORPAY_WEBHOOK_SECRET (the last one still to add, with the webhook URL in Razorpay's dashboard).
+- Frontend, both designs: the Pro card (`components/ProWall.tsx`) after the last free step and instead of a Pro chapter;
+  "(Pro)" in the chapter picker; Razorpay's checkout (`billing.ts`, its script loads only when paying); the pricing page
+  with real prices and a buy section; pricing questions and the Privacy policy (Razorpay) updated.
+- Checked: 13 billing tests; the fast backend suite (one order-dependent test fixed in test_ai_usage); browser tests on
+  master; a real Razorpay order opened the checkout window for Rs 9,438.82 (nothing paid).
+
 ## 9 December: items 11 to 16, a hard disk limit per learner, and backups in S3
 
 - AWS (owner: "go AWS", about $4.60 a month): a 50 GB encrypted gp3 disk for learners' files with a 2 GB hard limit per

@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 9 Dec: PAYMENTS (Razorpay): Pro 6m/12m with GST, paywall after 5 steps of ch.1, signed verify + webhook, migration 0030; both designs. 5176 design paused till after launch (owner).
 - 9 Dec: items 11-16 done (evals image -210 MB, Actions v7, VS Code routine, 26 challenges, phone theme, React Router 7); AWS: 50 GB disk with 2 GB hard limit per learner, backups to S3 (live on the server).
 - 9 Dec: "AI is resting" message when OpenAI's credit or key fails (labs, tutor, Jarvis) + red line in Admin OpenAI. Tests green, not deployed yet.
 - 9 Dec: Admin OPENAI tab (owner): credit left and days it lasts, spend by feature today/week/month/all, 30 days, top learners and labs, learners now, cost for 100 learners. Both designs, tests green, not deployed yet.
