@@ -30,6 +30,8 @@ def exec_setup(lab: LabConfig, ws: Workspace, chapter: Chapter) -> None:
     if chapter.setup_target != "workspace":
         svc = next(s for s in lab.services if s.name == chapter.setup_target)
         name = services.service_container_name(ws, svc)
+    if chapter.setup_target == "workspace" and containers.sysbox(lab) and not containers.wait_machine_ready(name):
+        raise HTTPException(503, "Your machine's Docker is still starting. Try again in a moment.")
     try:
         user = containers.exec_user(lab) if chapter.setup_user == "learner" else "0"
         result = containers.client().containers.get(name).exec_run(chapter.setup, user=user)

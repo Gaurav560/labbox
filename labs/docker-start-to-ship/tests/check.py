@@ -19,6 +19,7 @@ CHAPTERS = {
     "why-containers": ("ch00", "00-why-containers", ["run_board_proto", "restart_and_edit"]),
     "namespaces-cgroups": ("ch01", "01-namespaces-cgroups", ["boxed_limits", "oom_answer"]),
     "images-are-layers": ("ch02", "02-images-are-layers", ["pin_digest", "find_layer"]),
+    "debugging": ("ch03", "03-debugging", ["fix_entrypoint", "fix_bind_address"]),
 }
 
 
