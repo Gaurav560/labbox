@@ -402,7 +402,7 @@ handwritten notes (no AI images for now, owner 9 December); real, credited photo
 | 1 Containers are processes | 0 DONE | 00-why-containers | Why containers exist, and a first run | run_board_proto, restart_and_edit |
 | | 1 DONE | 01-namespaces-cgroups | Inside the box: namespaces and cgroups | boxed_limits, oom_answer |
 | | 2 DONE | 02-images-are-layers | Images are layers of files | pin_digest, find_layer |
-| | 3 | 03-debugging | Debugging a container that will not work | fix_entrypoint, fix_bind_address |
+| | 3 DONE | 03-debugging | Debugging a container that will not work | fix_entrypoint, fix_bind_address |
 | | 4 | 04-volumes | Data that survives: volumes, bind mounts, tmpfs | postgres_volume, read_only_proto |
 | 2 Building images | 5 | 05-first-dockerfile | Your first Dockerfile | build_api, dockerignore |
 | | 6 | 06-layer-cache | The layer cache: order matters | cache_order, cache_mount |

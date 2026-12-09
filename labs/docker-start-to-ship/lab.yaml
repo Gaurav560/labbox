@@ -134,3 +134,33 @@ chapters:
         examples:
           - call: for l in blobs/sha256/*; do ... done
             gives: found in blobs/sha256/44e3836e...
+  - id: debugging
+    title: Debugging a container that will not work
+    file: chapters/03-debugging.md
+    minutes: 45
+    folder: 03-debugging
+    setup: ["sh", "/lab/setup/03-debugging.sh"]
+    setup_user: learner
+    tasks:
+      - id: fix_entrypoint
+        title: fix board-broken-1
+        xp: 15
+        hints:
+          - "board-broken-1 exited with 127: its command was not found. docker logs board-broken-1 shows the word."
+          - "A container's command cannot be changed: remove the container, then run a new one with the same name, port and folder."
+          - "In fix1.sh: force-remove the old container first, then docker run -d with its name, -p 8081:8080, the folder at /app, -w /app, python:3.15-slim and python board.py."
+        examples:
+          - call: docker logs board-broken-1
+            gives: "sh: 1: pyhton: not found"
+          - call: curl -s localhost:8081/health
+            gives: ok
+      - id: fix_bind_address
+        title: fix board-broken-2 and say why
+        xp: 15
+        hints:
+          - "board-broken-2 runs but nothing outside can reach it: docker logs shows the address it listens on."
+          - "board.py takes its address from the BIND environment variable; inside a container, 127.0.0.1 is the container itself."
+          - "Recreate it in fix2.sh without BIND (or with BIND=0.0.0.0), keep -p 8082:8080, and write in cause.txt that it listened only on 127.0.0.1."
+        examples:
+          - call: docker run --rm --network container:board-broken-2 busybox:1.37 netstat -tln
+            gives: "tcp 0 0 127.0.0.1:8080 0.0.0.0:* LISTEN"
