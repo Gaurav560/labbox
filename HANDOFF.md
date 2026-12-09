@@ -11,8 +11,9 @@ update it at the end of every session. Earlier, longer versions of it are in git
   backend, labs, tools, scripts and deploy changes made on master must be copied to design/ukiyo before a deploy
   (`git checkout master -- backend labs tools scripts deploy .github` in ../labs_poc_ukiyo). The new design on 5176 is
   paused until after launch (owner). Razorpay: the key in backend/.env is a live key (the owner calls the account a test
-  account); never complete a payment in tests. Still to do for payments: RAZORPAY_WEBHOOK_SECRET and the webhook URL
-  https://labs.telusko.com/api/billing/webhook in Razorpay's dashboard (owner), and the server's .env keys.
+  account); never complete a payment in tests. Payments setup done 9 December: the webhook (https://labs.telusko.com/api/billing/webhook, order.paid and
+  payment.captured, Live mode) in Razorpay's dashboard by the owner; the three RAZORPAY_* lines in backend/.env and in the
+  server's /srv/labbox/prod/shared/.env (backup .env.before-razorpay-20261209). They take effect with the next deploy.
 - **9 December, launch plan (launch 12 December, paid from day one; memory `launch-12-dec-plan`).** Done: the Admin
   OpenAI tab, the "AI is resting" message, items 11 to 16 (all pushed, not deployed), and on the server the 50 GB
   learners' disk with 2 GB hard limits and backups to S3 (live, `deploy/aws/README.md`). Next: the new design on :5176 overnight,
