@@ -1,0 +1,11 @@
+# Busboard's front door (chapter 15): a Gateway of its own, served by Traefik (GatewayClass traefik).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: busboard
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+spec:
+  gatewayClassName: traefik
+  # TODO (task gateway_route): one HTTP listener named http, on Traefik's web entry point (port 8000)

@@ -1,0 +1,16 @@
+# Busboard's routes (chapter 15): requests for board.varunpur.local through the Gateway busboard.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: board
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+spec:
+  parentRefs:
+    - name: busboard
+  hostnames:
+    - board.varunpur.local
+  rules:
+    # TODO (task gateway_route): /api straight to the Service api (port 80), everything else to web (port 8080)
+    # TODO (task canary_split): later, split /api: 90 to api, 10 to api-canary

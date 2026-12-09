@@ -445,3 +445,31 @@ chapters:
         examples:
           - call: kubectl logs job/restore -n busboard
             gives: "restoring /backups/busboard-...dump ... stops in busboard_restore: 6"
+  - id: gateway
+    title: "Traffic in: the Gateway API (and why not Ingress NGINX)"
+    file: chapters/15-gateway.md
+    minutes: 55
+    folder: 15-gateway
+    part: Exposed and protected
+    setup: ["sh", "/lab/setup/15-gateway.sh"]
+    tasks:
+      - id: gateway_route
+        title: a Gateway and a route
+        xp: 15
+        hints:
+          - "Check wants the Gateway busboard Programmed, the route board Accepted with its references resolved, and board.varunpur.local answering through port 80."
+          - "A Gateway lists listeners (name, protocol, port); Traefik serves them on its entry points, and its web entry point is port 8000. An HTTPRoute lists rules, each with matches and backend references."
+          - "Gateway: one listener named http, protocol HTTP, port 8000. Route: a rule matching the path prefix /api that sends to api port 80, and a rule for / that sends to web port 8080."
+        examples:
+          - call: 'curl -s -H "Host: board.varunpur.local" 127.0.0.1/api/arrivals'
+            gives: '{"city": "Varunpur", ...}'
+      - id: canary_split
+        title: a 90/10 canary
+        xp: 15
+        hints:
+          - "Check wants the /api rule split by weight between api (90) and api-canary (10), the canary running, and about one request in ten reaching it."
+          - "A backend reference takes a weight; two references in one rule share its traffic in proportion."
+          - "Apply api-canary.yaml, then give the /api rule two backend references: api port 80 weight 90, and api-canary port 80 weight 10. Apply the route."
+        examples:
+          - call: kubectl get httproute board -n busboard
+            gives: "board   [\"board.varunpur.local\"]"
