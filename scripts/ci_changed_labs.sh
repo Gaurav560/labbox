@@ -18,6 +18,11 @@ grep -hE '^\s+image:' $(printf 'labs/%s/lab.yaml ' $labs) 2>/dev/null | awk '{pr
 status=0
 for lab in $labs; do
   [ -f "labs/$lab/lab.yaml" ] || continue  # deleted
+  # Docker and Kubernetes labs need Sysbox, which CI runners do not have: they are tested on the laptop (test-lab).
+  if grep -q '^runtime: sysbox' "labs/$lab/lab.yaml" && ! docker info --format '{{json .Runtimes}}' | grep -q sysbox-runc; then
+    echo "==> $lab: skipped (needs Sysbox; tested with scripts/labbox test-lab on a machine that has it)"
+    continue
+  fi
   echo "==> $lab"
   "$PY" tools/labbox_cli.py test-lab "$lab" || status=1
 done
