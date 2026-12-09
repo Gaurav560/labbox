@@ -24,6 +24,7 @@ CHAPTERS = {
     "first-dockerfile": ("ch05", "05-first-dockerfile", ["build_api", "dockerignore"]),
     "layer-cache": ("ch06", "06-layer-cache", ["cache_order", "cache_mount"]),
     "pid1-signals": ("ch07", "07-pid1-signals", ["clean_stop", "no_zombies"]),
+    "configuration": ("ch08", "08-configuration", ["env_config", "version_label"]),
 }
 
 

@@ -1,0 +1,6 @@
+# Never sent to the build: big data, secrets, Python's cache, git.
+recordings/
+.env
+__pycache__/
+*.pyc
+.git
