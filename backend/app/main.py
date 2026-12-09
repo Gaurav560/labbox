@@ -18,6 +18,7 @@ from .reaper import reaper_loop
 from .routers import (
     billing_routes,
     custom_lab_routes,
+    hackathon_routes,
     admin_routes,
     ai_routes,
     auth_routes,
@@ -97,6 +98,7 @@ app.include_router(jarvis_live_routes.router)
 app.include_router(jarvis_routes.admin_router)
 app.include_router(billing_routes.router)
 app.include_router(custom_lab_routes.router)
+app.include_router(hackathon_routes.router)
 
 
 class Health(BaseModel):

@@ -219,6 +219,7 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
 - [ ] Full tests on Postgres and Redis, both browser suites, deploy (11 December).
 - [x] GST invoices, refunds through the webhook, the refund and cancellation policy page (9 December).
 - [x] Custom labs (9 December): Pro, 2 a month, gpt-4.1, interview with follow-ups, checked builds, private. Not deployed.
+- [x] Hackathons (9 December): timed, auto-checked, free, teams of 3, XP and badges; `labbox hackathon create`. Not deployed.
 - [ ] Launch day: `scripts/labbox launch` on the server (asks the owner which accounts keep Pro). The legal review is "okay for now" (owner).
 
 - [ ] Have the Privacy policy and Terms reviewed by someone qualified. They are drafts and not legal

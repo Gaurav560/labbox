@@ -3319,3 +3319,23 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .cl-item { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
 .cl-progress { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; color: var(--muted); font-size: 14px; }
 .cl-failed { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+
+/* ---------- Hackathons (owner, 9 December; pages/HackathonsPage.tsx), in the arena look */
+.lb-page.arena-hackathons { --a-accent: var(--a-green); }
+.arena .hk-group { margin-top: 32px; }
+.arena .hk-group h2 { font-size: 22px; margin: 0 0 12px; }
+.arena .hk-list, .arena .hk-problems, .arena .hk-badges { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.arena .hk-card { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); color: var(--text); text-decoration: none; transition: border-color .15s, transform .15s; }
+@media (hover: hover) { .arena .hk-card:hover { border-color: color-mix(in srgb, var(--a-accent) 55%, var(--border)); transform: translateY(-2px); } }
+.arena .hk-card.is-live { border-color: color-mix(in srgb, var(--a-accent) 60%, var(--border)); }
+.arena .hk-title { font-weight: 700; font-size: 18px; }
+.arena .hk-meta, .arena .hk-empty { color: var(--muted); font-size: 14px; }
+.arena .hk-when { font-size: 16px; }
+.arena .hk-clock { font-weight: 700; color: var(--a-accent); }
+.arena .hk-join { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
+.arena .hk-join form { display: flex; gap: 8px; }
+.arena .hk-join input { min-width: 0; width: 160px; }
+.arena .hk-in code { color: var(--a-accent); }
+.arena .hk-problems { counter-reset: p; }
+.arena .hk-problems li { padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+.arena .hk-badges li { padding: 10px 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); width: fit-content; }

@@ -1,5 +1,20 @@
 # Changelog
 
+## 9 December, night: hackathons
+
+- The owner: timed, auto-checked, free to every account, XP and a badge. An admin makes an event with
+  `scripts/labbox hackathon create --slug --title --start "2026-12-20 18:00" --end ... --problems d02-balanced,...`
+  (India time; problems are chapters of a lab, by default the hidden challenges lab) or `POST /api/hackathons`.
+- `/hackathons` (live, coming up, past, your badges) and `/hackathons/<slug>` (countdown, join solo, make a team or join
+  one with its 6-character code, up to 3, the problems as links once live, standings refreshed every 30 seconds), in the
+  arena look with a green accent and a Hackathons tab on the arena strip. Problems stay hidden until the start.
+- Scoring from the check history, not task progress: a task counts when its first passing check falls inside the window
+  (an earlier solve does not help); 100 points a task, ties by total minutes; a team takes the union of its members'
+  solves. Entrants get the problems free while live, paywall or not. At the end the first request settles it once: 20 XP
+  to everyone who scored, 300, 200 and 100 XP to the top three; the places are the badges.
+- `app/hackathons.py`, `routers/hackathon_routes.py`, migration 0033 (hackathon, hackathon_team, hackathon_entry,
+  additive), `pages/HackathonsPage.tsx` (both designs). 6 tests.
+
 ## 9 December, night: custom labs
 
 - The owner: Pro learners, 2 a month, a stronger model, and "ask user extensive questions before building a lab". A

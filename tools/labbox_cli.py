@@ -1185,6 +1185,39 @@ def cmd_paywall(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_hackathon(args: argparse.Namespace) -> int:
+    """Hackathons (owner, 9 December; app/hackathons.py): list them, or make one. Times are India time, like
+    "2026-12-20 18:00"; problems are chapter ids of the lab (default: the hidden challenges lab)."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from sqlmodel import Session, select
+
+    from app import hackathons
+    from app.db import engine, init_db
+    from app.labs import init_labs
+    from app.config import get_settings
+    from app.models import Hackathon, User
+
+    init_db()
+    init_labs(get_settings().LABS_DIR)
+    with Session(engine) as s:
+        if args.action == "create":
+            admin = s.exec(select(User).where(User.username == args.by)).first()
+            if admin is None or not admin.is_admin:
+                print(f"✗ {args.by} is not an admin")
+                return 1
+            ist = ZoneInfo("Asia/Kolkata")
+            start = datetime.strptime(args.start, "%Y-%m-%d %H:%M").replace(tzinfo=ist)
+            end = datetime.strptime(args.end, "%Y-%m-%d %H:%M").replace(tzinfo=ist)
+            h = hackathons.create(s, admin, args.slug, args.title, args.lab, [c.strip() for c in args.problems.split(",") if c.strip()],
+                                  start, end, args.description or "", args.team_max)
+            print(f"✓ {h.slug}: {h.title}, {args.start} to {args.end} India time, {len(hackathons.chapters(h))} problems")
+        for h in s.exec(select(Hackathon).order_by(Hackathon.starts_at.desc())).all():
+            print(f"  {h.slug:24} {hackathons.state(h):8} {h.title}  ({h.lab_id}: {', '.join(hackathons.chapters(h))})")
+    return 0
+
+
 def cmd_launch(args: argparse.Namespace) -> int:
     """Launch day (owner, 9 December: paid from 12 December). New accounts start free; the paywall is on; accounts that
     got Pro by hand while testing (plan pro with no end date, not admins) become free, except the names in --keep; Jarvis's
@@ -1363,6 +1396,19 @@ def main(argv: list[str] | None = None) -> int:
     pw.add_argument("value", nargs="?", help="on or off")
     pw.add_argument("--plain", action="store_true", help="print only on or off")
     pw.set_defaults(fn=cmd_paywall)
+
+    hk = sub.add_parser("hackathon", help="hackathons: list, or create --slug --title --start --end --problems [--lab] --by")
+    hk.add_argument("action", nargs="?", choices=["list", "create"], default="list")
+    hk.add_argument("--slug")
+    hk.add_argument("--title")
+    hk.add_argument("--description")
+    hk.add_argument("--lab", default="challenges")
+    hk.add_argument("--problems", help="comma-separated chapter ids")
+    hk.add_argument("--start", help='India time, "2026-12-20 18:00"')
+    hk.add_argument("--end", help='India time, "2026-12-21 18:00"')
+    hk.add_argument("--team-max", type=int, default=3)
+    hk.add_argument("--by", default="gaurav", help="the admin making it")
+    hk.set_defaults(fn=cmd_hackathon)
 
     la = sub.add_parser("launch", help="launch day: new accounts free, paywall on, hand-given Pro to free (--keep names), Jarvis voice default")
     la.add_argument("--keep", help="comma-separated usernames that keep Pro with no end")

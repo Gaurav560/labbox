@@ -5,6 +5,7 @@ import HomePage from "./pages/HomePage";
 import { ComingSoonPage, FaqPage, PricingPage, PrivacyPage, RefundPage, TermsPage } from "./pages/InfoPages";
 import { InvoicePage, PurchasesPage } from "./pages/BillingPages";
 import CustomLabsPage from "./pages/CustomLabsPage";
+import { HackathonPage, HackathonsPage } from "./pages/HackathonsPage";
 import CertificatePage from "./pages/CertificatePage";
 import CertificatesPage from "./pages/CertificatesPage";
 import LabsPage from "./pages/LabsPage";
@@ -108,6 +109,8 @@ export default function App() {
       <Route path="/leaderboard" element={<LeaderboardPage />} />
       <Route path="/challenges" element={<ChallengesPage />} />
       <Route path="/quiz" element={<QuizPage />} />
+      <Route path="/hackathons" element={<HackathonsPage />} />
+      <Route path="/hackathons/:slug" element={<HackathonPage />} />
       <Route path="/quiz/:code" element={<RequireAuth><QuizPage /></RequireAuth>} />
       {/* Certificates (owner, 27 November): a certificate's page is public; the address shared is /c/<id>. */}
       <Route path="/certificates" element={<RequireAuth><CertificatesPage /></RequireAuth>} />

@@ -789,3 +789,9 @@ on|off` switches the paywall for the whole site; `PAYWALL=false` in the environm
 Pro learners build up to 2 a month at `/custom-labs`. Settings: `CUSTOM_LABS_DIR` (default /srv/labbox/custom-labs),
 `CUSTOM_LAB_MODEL` (gpt-4.1), `CUSTOM_LAB_MONTHLY`, `CUSTOM_LAB_DAILY_USD`, `CUSTOM_LAB_FIX_ROUNDS`. Tests use
 `CUSTOM_LAB_PROVIDER=fake` and `CUSTOM_LAB_INLINE=true` (conftest).
+
+## Hackathons
+
+`scripts/labbox hackathon` lists events; `scripts/labbox hackathon create --slug dec-sprint --title "December sprint"
+--start "2026-12-20 18:00" --end "2026-12-20 20:00" --problems d02-balanced,d09-merge-ranges [--lab challenges] [--by gaurav]`
+makes one (India time). Pages: /hackathons and /hackathons/<slug>.

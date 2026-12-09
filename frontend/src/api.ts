@@ -121,6 +121,16 @@ export const customLabsApi = {
   begin: (answers: Record<string, string | number>) => request<CustomLab>("POST", "/api/custom-labs", answers),
   build: (id: number, answers: string[]) => request<CustomLab>("POST", `/api/custom-labs/${id}/build`, { answers }),
 };
+/** Hackathons (owner, 9 December; backend app/hackathons.py). */
+export interface HackathonRow { rank: number; name: string; team: boolean; members: number; points: number; minutes: number; solved: string[]; me: boolean }
+export interface HackathonEvent { slug: string; title: string; description: string; state: "upcoming" | "live" | "ended"; starts_at: string; ends_at: string; team_max: number; entrants: number; problems: { chapter_id: string; title: string; tasks: number; link: string | null }[]; joined: boolean; team_name?: string | null; team_code?: string | null; standings: HackathonRow[] }
+export interface HackathonBadge { slug: string; title: string; place: number | null; ended: string }
+export const hackathonsApi = {
+  list: () => request<HackathonEvent[]>("GET", "/api/hackathons"),
+  get: (slug: string) => request<HackathonEvent>("GET", `/api/hackathons/${encodeURIComponent(slug)}`),
+  join: (slug: string, body: { team_name?: string; team_code?: string }) => request<HackathonEvent>("POST", `/api/hackathons/${encodeURIComponent(slug)}/join`, body),
+  badges: () => request<HackathonBadge[]>("GET", "/api/hackathons/badges/me"),
+};
 export const billingApi = {
   plans: () => request<ProPlan[]>("GET", "/api/billing/plans"),
   me: () => request<BillingMe>("GET", "/api/billing/me"),

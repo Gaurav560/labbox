@@ -552,3 +552,43 @@ class CustomLab(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow, index=True)
     updated_at: datetime = Field(default_factory=utcnow)
     ready_at: datetime | None = None
+
+
+class Hackathon(SQLModel, table=True):
+    """A timed event (owner, 9 December; app/hackathons.py): problems are chapters of a lab, solved on real machines
+    between starts_at and ends_at, scored by checks. Free to every account; XP and a badge at the end."""
+    __tablename__ = "hackathon"
+
+    id: int | None = Field(default=None, primary_key=True)
+    slug: str = Field(unique=True, index=True)
+    title: str
+    description: str = ""
+    lab_id: str
+    chapters_json: str  # the chapter ids that are the problems, in order
+    starts_at: datetime = Field(index=True)
+    ends_at: datetime
+    team_max: int = 3
+    created_by: int = Field(foreign_key="user.id")
+    created_at: datetime = Field(default_factory=utcnow)
+    settled_at: datetime | None = None  # XP paid out (once)
+
+
+class HackathonTeam(SQLModel, table=True):
+    __tablename__ = "hackathon_team"
+
+    id: int | None = Field(default=None, primary_key=True)
+    hackathon_id: int = Field(foreign_key="hackathon.id", index=True)
+    name: str
+    code: str = Field(unique=True, index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class HackathonEntry(SQLModel, table=True):
+    __tablename__ = "hackathon_entry"
+    __table_args__ = (UniqueConstraint("hackathon_id", "user_id"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    hackathon_id: int = Field(foreign_key="hackathon.id", index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    team_id: int | None = Field(default=None, foreign_key="hackathon_team.id")
+    joined_at: datetime = Field(default_factory=utcnow)

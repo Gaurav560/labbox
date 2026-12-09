@@ -7,8 +7,7 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
-- **9 December, night: custom labs built** (not deployed). Next in the owner's order: hackathons (timed, auto-checked, free, XP +
-  badges), then Docker + Kubernetes (check Sysbox on kernel 7.0 first), then the nginx proxy. The server needs
+- **9 December, night: custom labs built** (not deployed). Hackathons built too (not deployed). Next in the owner's order: Docker + Kubernetes (check Sysbox on kernel 7.0 first), then the nginx proxy. The server needs
   /srv/labbox/custom-labs (created on first use, owned by the backend user).
 - **9 December, night:** invoices, refunds, refund policy and `labbox launch` built (not deployed). Do NOT run `labbox launch` on the 12th: the owner keeps
   every account Pro until after the 12th and will say when (then `--dry-run` first, and ask for `--keep`). Owner: add refund.processed to the Razorpay webhook.

@@ -5,12 +5,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-export type ArenaPage = "leaderboard" | "challenges" | "quiz";
+export type ArenaPage = "leaderboard" | "challenges" | "quiz" | "hackathons";
 
 const PAGES: [ArenaPage, string, string][] = [
   ["leaderboard", "/leaderboard", "Leaderboard"],
   ["challenges", "/challenges", "Challenges"],
   ["quiz", "/quiz", "Quiz battles"],
+  ["hackathons", "/hackathons", "Hackathons"],
 ];
 
 export function ArenaNav({ page }: { page: ArenaPage }) {
