@@ -192,3 +192,34 @@ chapters:
         examples:
           - call: docker inspect -f "{{.HostConfig.ReadonlyRootfs}} {{json .HostConfig.Tmpfs}}" board-ro
             gives: 'true {"/tmp":"size=16m"}'
+  - id: first-dockerfile
+    title: Your first Dockerfile
+    file: chapters/05-first-dockerfile.md
+    minutes: 50
+    folder: 05-first-dockerfile
+    part: Building images
+    setup: ["sh", "/lab/setup/05-first-dockerfile.sh"]
+    setup_user: learner
+    tasks:
+      - id: build_api
+        title: build and run busboard-api:0.1
+        xp: 15
+        hints:
+          - "There is no image busboard-api:0.1 yet, or a container from it does not answer on port 8080."
+          - "Six instructions: FROM, WORKDIR, COPY, RUN, EXPOSE and CMD, then docker build -t with the name and tag and the folder."
+          - "Start from python:3.15-slim, work in /app, copy the whole context there, run pip with --no-cache-dir on requirements.txt, expose 8080, and put the uvicorn line in CMD."
+        examples:
+          - call: docker build -t busboard-api:0.1 .
+            gives: "#9 naming to docker.io/library/busboard-api:0.1 done"
+          - call: curl -s localhost:8080/health
+            gives: '{"status":"ok"}'
+      - id: dockerignore
+        title: keep the recordings and the token out
+        xp: 15
+        hints:
+          - ".dockerignore has no rules yet, or the image was built before them and still holds .env or recordings."
+          - "One pattern per line, like .gitignore: a folder ends with a slash."
+          - "One rule each for the recordings folder, the .env file, Python's cache folder and compiled files, then build busboard-api:0.1 again."
+        examples:
+          - call: docker run --rm busboard-api:0.1 ls -a /app
+            gives: ". .. .dockerignore Dockerfile app requirements.txt"

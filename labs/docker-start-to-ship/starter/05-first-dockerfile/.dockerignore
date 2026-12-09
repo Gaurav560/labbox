@@ -1,0 +1,2 @@
+# TODO (task dockerignore): list what must never be sent to the build: the GPS recordings, the .env file,
+#   Python's cache folders.
