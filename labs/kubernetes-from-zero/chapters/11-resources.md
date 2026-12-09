@@ -31,6 +31,12 @@ CPU limit at all on latency-sensitive services (so they can use idle CPU), keepi
 Units: CPU in **cores** or **millicores** (`250m` is a quarter of a core), memory in bytes with binary suffixes
 (`64Mi` is 64 x 2^20 bytes; `64M` would be 64 x 10^6, slightly less).
 
+A request works like a berth on an Indian train. The reservation chart pasted on each coach lists every berth that is taken; the berth is held for its passenger whether or not anyone sits in it yet, and a train is full when its berths are reserved, not when its seats are occupied. The scheduler fills a node the same way.
+
+:::photo{src="/lesson-images/kubernetes/railway-reservation-chart.webp" alt="A long printed reservation chart pasted on the side of a blue Indian Railways coach, under a sign reading Reservation in Hindi and English" credit="Balablitz" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File%3AReservation_Chart_IR.jpg"}
+The reservation chart of the Chozhan Express: every berth listed, taken or not.
+:::
+
 From requests and limits, each pod gets a **QoS class**, which decides who goes first when a node runs short of
 memory:
 

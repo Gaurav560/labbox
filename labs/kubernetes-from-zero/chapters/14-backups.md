@@ -182,6 +182,12 @@ mismatch, and the failure emails were being rejected. They recovered from a stag
 hours old, live-streamed the recovery, and published a frank account. "Test your restores" became an industry
 reflex largely because of that write-up.
 
+Schools run fire drills for the reason teams run restore drills: to find out that the exits work, and how long it takes, on a day when nothing is burning.
+
+:::photo{src="/lesson-images/kubernetes/fire-drill.webp" alt="Children walking back in a long line to a red brick school building after a fire drill" credit="John H. White" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3AYOUNGSTERS_RETURNING_TO_CLASS_FOLLOWING_A_FIRE_DRILL_IN_A_CHICAGO_ELEMENTARY_SCHOOL._FIRE_DRILLS_ASSUME_A_GREATER..._-_NARA_-_556265.jpg"}
+Returning to class after a fire drill at a Chicago elementary school, 1973.
+:::
+
 CronJobs reached Kubernetes as alpha **ScheduledJobs** in 1.4 (2016), were renamed CronJob in 1.5, and became stable
 in **1.21** (2021). The `timeZone` field, stable in **1.27** (2023), ended years of teams converting every schedule
 to UTC by hand.

@@ -25,6 +25,12 @@ single restart.
 | **readiness** | can this copy serve requests **right now**? | removes the pod from its Services' endpoints (no traffic), **does not restart** it; adds it back when the probe passes again | `/health/ready`: are Postgres and Redis reachable? |
 | **liveness** | is this program **broken beyond repair** without a restart? | **restarts** the container | `/health`: does the process answer at all? |
 
+Railways once checked trains the same way. A wheel tapper walked the length of a train and struck each wheel with a long hammer: a sound wheel rang clear, a cracked one sounded dull. A small question, asked again and again, that tells healthy from broken without taking anything apart. That is a probe.
+
+:::photo{src="/lesson-images/kubernetes/wheel-tapper.webp" alt="A railway worker in blue overalls walking beside a long passenger train at a station, checking along the wheels" credit="Monkeypuzzle" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File%3AWheel_tapper.jpg"}
+A wheel tapper at work beside a train in Bulgaria.
+:::
+
 A probe can make an HTTP request (`httpGet`, a status from 200 to 399 passes), open a TCP connection (`tcpSocket`),
 run a command in the container (`exec`, exit code 0 passes), or call the standard gRPC health check (`grpc`). Its
 timing fields:

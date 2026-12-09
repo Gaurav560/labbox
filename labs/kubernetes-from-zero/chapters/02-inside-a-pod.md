@@ -101,6 +101,12 @@ A pod's spec can have three kinds of container:
 | **sidecar** | `initContainers`, with `restartPolicy: Always` | in its place in that order, but the next one starts as soon as it is **started**, not finished | for the whole life of the pod, beside the app; stopped **after** the app |
 | **app container** | `containers` | after every init container and sidecar | for the life of the pod |
 
+The word comes from motorcycles. A sidecar is bolted to the side of the machine, goes wherever it goes, and carries what the rider needs: this one carried a patrolman's tools and spare parts. A sidecar container lives and travels with the app's container in the same way.
+
+:::photo{src="/lesson-images/kubernetes/motorcycle-sidecar.webp" alt="A yellow vintage motorcycle with a matching sidecar marked AA, a man in an old uniform and cap opening the sidecar's lid" credit="Walter Baxter" license="CC BY-SA 2.0" source="https://commons.wikimedia.org/wiki/File%3AA_vintage_AA_Patrol_motorcycle_and_sidecar_-_geograph.org.uk_-_3673248.jpg"}
+A vintage AA patrol motorcycle and sidecar: the sidecar carried the patrolman's kit.
+:::
+
 An **init container** prepares something the app needs: writes a config file, waits for a database, fixes
 permissions on a folder. Because it is a separate image, it can hold tools (a shell, curl) the app's image does not.
 

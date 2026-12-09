@@ -15,6 +15,12 @@ choose between `create` and `apply`, and give Busboard its own namespace with la
 :::
 
 :::step{type=concept title="kubectl is an HTTP client"}
+A manual telephone exchange worked the same way: no telephone was wired to another, every call went through the switchboard, and the operator connected it. The API server is the cluster's switchboard.
+
+:::photo{src="/lesson-images/kubernetes/switchboard-operators.webp" alt="Two women in uniform at a large telephone switchboard, one kneeling to connect a cable, both holding telephone handsets, rows of jacks and cords above them" credit="U.S. Army Signal Corps (National Archives)" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3APFC_Gladys_Bellon%2C_Basile%2C_Louisiana%2C_one_of_the_27_WAC_switchboard_operators_flown_from_Paris_for_the_Potsdam..._-_NARA_-_199010.jpg"}
+Switchboard operators of the Women's Army Corps in France, 1944: every call went through the board.
+:::
+
 Ask for the pod again, with `-v=6`, which makes kubectl print the requests it sends:
 
 ```bash run

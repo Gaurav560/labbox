@@ -214,6 +214,12 @@ type: Opaque
 vcb-live-feed-3f9a71c2
 ```
 
+An encoding is just another way of writing the same thing. The Rosetta Stone carries one decree in three scripts, and once one of them could be read, the others could be worked out; nothing on it was secret. base64 is the same kind of thing, and no key is needed to read it.
+
+:::photo{src="/lesson-images/kubernetes/rosetta-stone.webp" alt="The dark grey Rosetta Stone in a glass case at the British Museum, its face covered in rows of carved writing" credit="APK" license="CC BY 4.0" source="https://commons.wikimedia.org/wiki/File%3ARosetta_Stone%2C_British_Museum.jpg"}
+The Rosetta Stone, British Museum: the same text in three scripts.
+:::
+
 **base64 is not encryption.** It is an encoding (so that binary data, like a certificate, fits in YAML), and anyone
 can reverse it with one command, as you just did. So what does a Secret really protect?
 

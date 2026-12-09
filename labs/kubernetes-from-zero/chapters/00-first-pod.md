@@ -310,6 +310,12 @@ program for small machines; it is what runs here. In **May 2022**, Kubernetes 1.
 way of talking to Docker, so most clusters moved to **containerd** (which Docker itself uses underneath). k3s still
 offers Docker through a separate adapter, **cri-dockerd**, which is how this cluster's pods appear in `docker ps`.
 
+A helmsman holds a course by small, constant corrections: look at the compass, turn the wheel a little, look again. Kubernetes' controllers steer the same way, for ever comparing what is with what should be, which is why the name fits so well.
+
+:::photo{src="/lesson-images/kubernetes/helmsman-at-the-wheel.webp" alt="An engraving of a sailor in a heavy coat at a large ship's wheel, steering at night with a full moon behind him" credit="Internet Archive Book Images" license="No known copyright restrictions" source="https://commons.wikimedia.org/wiki/File%3ABallads_of_bravery_%281877%29_%2814598377468%29.jpg"}
+At the wheel: from Ballads of Bravery, 1877.
+:::
+
 The name is Greek, κυβερνήτης (kybernḗtēs): the helmsman who steers a ship, which is why the logo is a ship's wheel.
 It has seven spokes, a nod to the project's internal code name, "Project Seven", after a Star Trek character who was
 once part of the Borg. "K8s" is the name with its eight middle letters counted instead of written.
