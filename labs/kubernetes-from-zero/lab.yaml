@@ -500,3 +500,29 @@ chapters:
         examples:
           - call: kubectl --kubeconfig dispatcher.kubeconfig get secrets
             gives: "Error from server (Forbidden): secrets is forbidden: ..."
+  - id: pod-security
+    title: Pod security and admission policies
+    file: chapters/17-pod-security.md
+    minutes: 55
+    folder: 17-pod-security
+    tasks:
+      - id: restricted_namespace
+        title: a restricted namespace
+        xp: 15
+        hints:
+          - "Check wants the namespace busboard enforcing restricted, no pod there that restricted would refuse (finished Jobs too), and every workload ready."
+          - "A pod's securityContext holds the user and the seccomp profile; a container's holds privilege escalation, the read-only root file system and capabilities. The other manifests in k8s/ show the shape."
+          - "Fill api.yaml and feed.yaml like web.yaml (uid 10001), label the namespace via namespace.yaml, delete the Jobs migrate and restore, then apply the folder and wait for every rollout."
+        examples:
+          - call: kubectl get ns busboard --show-labels
+            gives: "... pod-security.kubernetes.io/enforce=restricted"
+      - id: guardrails
+        title: Busboard's own rules
+        xp: 15
+        hints:
+          - "Check sends server dry runs: a Deployment with an image tagged latest and one with no memory limit must be denied by busboard-guardrails; a good one must pass."
+          - "A ValidatingAdmissionPolicy has matchConstraints and a list of validations, each a CEL expression with a message; a binding names the policy, the actions and the namespaces."
+          - "Validations: containers.all(c, the image contains a colon and does not end with :latest) and containers.all(c, has(c.resources.limits) and memory in it). Binding: validationActions Deny, namespaceSelector on part-of=busboard."
+        examples:
+          - call: kubectl create deployment t -n busboard --image=busybox:latest --dry-run=server
+            gives: "... denied request: every image needs a fixed version tag ..."

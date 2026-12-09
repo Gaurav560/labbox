@@ -33,6 +33,7 @@ CHAPTERS = {
     "backups": ("ch14", "14-backups", ["cron_backup", "restore_drill"]),
     "gateway": ("ch15", "15-gateway", ["gateway_route", "canary_split"]),
     "rbac": ("ch16", "16-rbac", ["deployer_role", "dispatcher_no_tokens"]),
+    "pod-security": ("ch17", "17-pod-security", ["restricted_namespace", "guardrails"]),
 }
 
 

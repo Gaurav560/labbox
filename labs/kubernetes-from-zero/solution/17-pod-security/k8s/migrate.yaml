@@ -1,0 +1,61 @@
+# Busboard's migrations (chapter 17): psql as uid 70, never root. Delete the old Job, then apply this one.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: migrate
+spec:
+  backoffLimit: 4
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: busboard
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: postgres:19-alpine
+          command:
+            - sh
+            - -c
+            - install -m 600 /etc/db/pgpass /tmp/pgpass; for f in /migrations/*.sql; do echo "applying $f"; psql -v ON_ERROR_STOP=1 -q -f "$f" || exit 1; done
+          env:
+            - name: PGHOST
+              value: db
+            - name: PGUSER
+              value: postgres
+            - name: PGPASSFILE
+              value: /tmp/pgpass
+          volumeMounts:
+            - name: credentials
+              mountPath: /etc/db
+              readOnly: true
+            - name: migrations
+              mountPath: /migrations
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+      volumes:
+        - name: credentials
+          secret:
+            secretName: db-credentials
+            defaultMode: 0440
+        - name: migrations
+          configMap:
+            name: migrations
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
