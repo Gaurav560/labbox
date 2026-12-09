@@ -1,0 +1,72 @@
+# Varunpur City Bus's six routes as BusRoute objects (chapter 23).
+apiVersion: busboard.io/v1
+kind: BusRoute
+metadata:
+  name: route-1
+  namespace: busboard
+spec:
+  number: "1"
+  name: Railway Station to Old Fort
+  everyMinutes: 8
+  offsetMinutes: 0
+  stops: ["Railway Station", "Clock Tower", "Old Fort"]
+---
+apiVersion: busboard.io/v1
+kind: BusRoute
+metadata:
+  name: route-4
+  namespace: busboard
+spec:
+  number: "4"
+  name: Bus Stand to University Gate
+  everyMinutes: 12
+  offsetMinutes: 3
+  stops: ["Bus Stand", "Collectorate", "University Gate"]
+---
+apiVersion: busboard.io/v1
+kind: BusRoute
+metadata:
+  name: route-7
+  namespace: busboard
+spec:
+  number: "7"
+  name: Lake Road to Textile Market
+  everyMinutes: 10
+  offsetMinutes: 5
+  stops: ["Lake Road", "Fish Market", "Textile Market"]
+---
+apiVersion: busboard.io/v1
+kind: BusRoute
+metadata:
+  name: route-9
+  namespace: busboard
+spec:
+  number: "9"
+  name: Civil Hospital to Airport
+  everyMinutes: 20
+  offsetMinutes: 11
+  stops: ["Civil Hospital", "Court Road", "Airport"]
+---
+apiVersion: busboard.io/v1
+kind: BusRoute
+metadata:
+  name: route-12
+  namespace: busboard
+spec:
+  number: "12"
+  name: Sabzi Mandi to IT Park
+  everyMinutes: 15
+  offsetMinutes: 7
+  stops: ["Sabzi Mandi", "Station Road", "IT Park"]
+---
+apiVersion: busboard.io/v1
+kind: BusRoute
+metadata:
+  name: route-15
+  namespace: busboard
+spec:
+  number: "15"
+  name: Ring Road circular
+  everyMinutes: 6
+  offsetMinutes: 2
+  stops: ["Gandhi Chowk", "Stadium", "Lake Road", "Gandhi Chowk"]

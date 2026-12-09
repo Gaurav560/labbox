@@ -39,6 +39,7 @@ CHAPTERS = {
     "observability": ("ch20", "20-observability", ["prometheus_scraping", "alert_rules"]),
     "kustomize": ("ch21", "21-kustomize", ["overlays_build", "apply_prod"]),
     "helm": ("ch22", "22-helm", ["chart_quality", "release_lifecycle"]),
+    "operator": ("ch23", "23-operator", ["busroute_crd", "route_operator"]),
 }
 
 

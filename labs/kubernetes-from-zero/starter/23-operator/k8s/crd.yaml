@@ -1,0 +1,47 @@
+# A new kind of object for the cluster (chapter 23): BusRoute, one per route Varunpur City Bus runs.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: busroutes.busboard.io
+  labels:
+    app.kubernetes.io/part-of: busboard
+spec:
+  group: busboard.io
+  scope: Namespaced
+  names:
+    kind: BusRoute
+    plural: busroutes
+    singular: busroute
+    shortNames: [br]
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - {name: Number, type: string, jsonPath: .spec.number}
+        - {name: Name, type: string, jsonPath: .spec.name}
+        - {name: Every, type: integer, jsonPath: .spec.everyMinutes}
+        - {name: Phase, type: string, jsonPath: .status.phase}
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required: [number, name, stops, everyMinutes]
+              properties:
+                # TODO (task busroute_crd): number is a string of one to three digits (a pattern); name a string of at
+                # least 3 characters; stops an array of at least 2 strings; everyMinutes a whole number from 3 to 60
+                offsetMinutes:
+                  type: integer
+                  minimum: 0
+                  default: 0
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                configMap:
+                  type: string
