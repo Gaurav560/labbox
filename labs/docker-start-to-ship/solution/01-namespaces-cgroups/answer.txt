@@ -1,0 +1,3 @@
+# TODO (task oom_answer): run memhog.py in a container named memhog with 64 MB of memory and no swap
+#   (--memory 64m --memory-swap 64m), then write below, in one word, the flag docker inspect shows as true.
+OOMKilled
