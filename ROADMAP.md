@@ -200,7 +200,8 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
   A shared Docker Hub cache (`labbox-docker-mirror`, built 9
   December) keeps pulls under Docker Hub's per-address limit. Sysbox is on the AWS server too (9 December). Checks inside the learner's machine
   (`check.mode: machine`) and PyPI in builds work. Done: the Docker course `docker-start-to-ship` (Busboard, 24 chapters,
-  48 tasks, 26 photos, 5 diagrams; listed 10 December). Next: Kubernetes (research, then a plan for the owner's OK). Open: the inner Docker's images live
+  48 tasks, 26 photos, 5 diagrams; listed 10 December). Now: the Kubernetes course
+  `kubernetes-from-zero` (approved 9 December; chapters 0 to 14 done and test-lab green, hidden; 15 to 24 next). Open: the inner Docker's images live
   in /var/lib/sysbox on the host, outside the 2 GB learner quota.
 - **How labs are written:** one at a time in chat, in batches of 6. No multi-agent workflow unless you
   say "use a workflow".

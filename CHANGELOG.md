@@ -1,5 +1,28 @@
 # Changelog
 
+## 10 December, early morning: Kubernetes from zero, chapters 0 to 14 (Parts 1 to 3, hidden)
+
+- New lab `kubernetes-from-zero` (owner: "yes build it, kubernetes-from-zero is fine"), `listed: false` while built:
+  Busboard continued from the Docker course on a one-node k3s cluster in a Sysbox machine, checks inside the machine.
+  Busboard 1.1.0's API starts without its database (Kubernetes has no depends_on); chapter 12 ships 1.2.0, whose
+  readiness needs only the cache.
+- `labbox/kube:v1` fixed after testing under Sysbox at 2 CPUs and 2 GB: the start script reserves the host's extra
+  memory and CPUs (allocatable 1.5 GiB and 2 CPUs instead of the host's 15 GiB and 16), socat for port-forward,
+  k3s's metrics-server on, k3s restarted if it dies, k3s's Traefik and Gateway API charts copied to /opt/labbox/charts
+  (helm installs them offline; tested). Guaranteed pods start (oom_score_adj -997 works under Sysbox), and k3s protects
+  itself (-999). Both bases copied to the AWS server.
+- Chapters: a first pod and the pause container; the API (HTTP, spec and status, apply, namespaces, labels); inside a
+  pod (CrashLoopBackOff, init containers, native sidecars); Deployments; Services and DNS (the real iptables rules);
+  ConfigMaps and Secrets; storage; Postgres as a StatefulSet and migrations as a Job; the whole board on a NodePort for
+  Preview (30080); probes (a liveness cascade on purpose, then an outage survived); debugging four planted faults;
+  requests, limits, OOMKilled, throttling and in-place resize; rolling updates (measured: 2 to 4 of 150 requests lost
+  per restart with the defaults, none with minReadySeconds 5) and a bad hotfix stalled and undone; the HPA scaled by
+  a crowd; a nightly backup CronJob proven by a restore. Every output captured on the lab image; nine photos.
+- test-lab green for chapters 0 to 14 (Sysbox machine on a lab network). Found and fixed on the way: a read-only
+  volume at /run/secrets blocks the service account token mount; kubectl run --rm -i loses fast output (the checks
+  start a pod and read its log instead); `kubectl get -o json` hides managedFields; docker cp cannot overwrite files
+  in a Sysbox machine; a namespace still being deleted refuses new pods (setups wait).
+
 ## 10 December, early morning: Docker from zero to ship is listed (24 chapters, 48 tasks, 26 photos, 5 diagrams)
 
 - 18 more photos, 26 in all, each on the concept step whose idea it eases, with a lead sentence that makes the link
