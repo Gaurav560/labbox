@@ -84,8 +84,25 @@ def megabytes(size: str) -> int:
     return int(float(v[:-1]) * 1024) if v.endswith("g") else int(float(v.rstrip("m")))
 
 
+def sysbox(lab: LabConfig) -> bool:
+    return lab.runtime == "sysbox"
+
+
 def security_options(lab: LabConfig) -> dict:
-    """Limits shared by workspace and check containers."""
+    """Limits shared by workspace and check containers.
+
+    A Sysbox machine (Docker and Kubernetes labs) starts as root so its start command can run dockerd: Sysbox maps
+    that root to an unprivileged host user (user namespaces), so it keeps its capabilities inside the machine only.
+    Terminals, VS Code and every exec still run as the learner (who is in the machine's docker group)."""
+    if sysbox(lab):
+        return dict(
+            user="root",
+            nano_cpus=int(lab.resources.cpus * 1e9),
+            mem_limit=lab.resources.memory,
+            memswap_limit=lab.resources.memory,
+            security_opt=["no-new-privileges:true"],
+            runtime=get_settings().SYSBOX_RUNTIME,
+        )
     return dict(
         user=LEARNER_USER,
         nano_cpus=int(lab.resources.cpus * 1e9),
@@ -377,7 +394,7 @@ def _create(lab: LabConfig, ws: Workspace) -> Container:
         **_network_args(lab, ws),
         tty=True,
         stdin_open=True,
-        command=["sleep", "infinity"],
+        command=None if sysbox(lab) else ["sleep", "infinity"],  # a Sysbox image starts its own Docker first
         init=True,  # tini as PID 1: stops in milliseconds (sleep ignores SIGTERM as PID 1) and reaps zombies
         environment={**lab.workspace.env, **llm_env(lab, ws), **services.proxy_env(lab), "HOME": "/home/learner",
                      "TERM": "xterm-256color"},

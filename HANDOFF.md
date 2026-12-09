@@ -7,9 +7,9 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
-- **Sysbox works on kernel 7.0** (laptop, 9 December; deploy/SYSBOX.md). Next for Docker + Kubernetes: (1) backend support for
-  `runtime: sysbox` machines (no cap_drop ALL there; dockerd started in the machine; registry access through the egress
-  proxy), (2) the labbox/docker-lab image, (3) the server install in a window the owner picks, (4) the two courses.
+- **Sysbox works on kernel 7.0** (laptop, 9 December; deploy/SYSBOX.md). DONE: (1) `runtime: sysbox` machines (containers.security_options:
+  root inside, no cap_drop, no-new-privileges kept), (2) `images/docker` (labbox/docker:v1, start script labbox-machine),
+  `packages: [docker]` in the proxy, tests/test_sysbox.py. NEXT: a k3s image (labbox/kube:v1), (3) the server install in a window the owner picks, (4) the two courses.
 - **9 December, night: custom labs built** (not deployed). Hackathons built too (not deployed). Next in the owner's order: Docker + Kubernetes (check Sysbox on kernel 7.0 first), then the nginx proxy. The server needs
   /srv/labbox/custom-labs (created on first use, owned by the backend user).
 - **9 December, night:** invoices, refunds, refund policy and `labbox launch` built (not deployed). Do NOT run `labbox launch` on the 12th: the owner keeps

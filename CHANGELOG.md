@@ -1,5 +1,18 @@
 # Changelog
 
+## 9 December, night: lab machines with their own Docker (`runtime: sysbox`)
+
+- A lab with `runtime: sysbox` (the spec's field, refused until now) gets a machine under Sysbox from the new
+  `labbox/docker:v1` image (Docker Engine 29.10 with buildx and compose). Its start command runs dockerd as root inside
+  the machine, which Sysbox maps to an unprivileged host user; no-new-privileges stays on. Terminals and VS Code still
+  run as the learner, who is in the machine's docker group. The inner Docker's networks (10.250/10.251) stay clear of
+  the lab networks.
+- The package proxy has a new entry, `packages: [docker]`: Docker Hub only (registry, auth and its two download hosts),
+  so `docker pull` works and the rest of the internet stays closed.
+- release.sh never rebuilds every lab image because `images/docker` changed (like `images/egress`).
+- Tests: `tests/test_sysbox.py` (the machine's options; the learner builds an image; root inside is host uid 165536+;
+  `docker pull hello-world` works, example.com does not). `runtime: gvisor` is still refused.
+
 ## 9 December, night: Sysbox works on kernel 7.0 (Phase F unblocked)
 
 - Sysbox CE 0.7.2 installed on this laptop (owner). Ubuntu 26.04's AppArmor profile for fusermount3 blocked sysbox-fs;

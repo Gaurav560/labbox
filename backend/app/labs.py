@@ -63,7 +63,7 @@ class WorkspaceConfig(_Strict):
     network_egress: bool = False  # with network: lab, also allow the internet
     # With network: lab, the package registries this machine may reach (and nothing else), through its own small proxy
     # (item 5, 5 December): pypi (pip), npm, go (go get). Empty: no internet at all.
-    packages: list[Literal["pypi", "npm", "go"]] = []
+    packages: list[Literal["pypi", "npm", "go", "docker"]] = []  # docker: Docker Hub, for docker pull (runtime: sysbox)
     env: dict[str, str] = {}  # extra environment for the workspace (e.g. PGHOST=db)
     sudo: bool = False  # v2, Phase F
 
@@ -246,6 +246,9 @@ class LabConfig(_Strict):
     cover: str | None = None  # optional cover image in the lab folder; otherwise the UI draws one
     cover_credit: CoverCredit | None = None
     cover_scene: str | None = None  # what the generated cover shows (labbox cover --generate)
+    # sysbox (Phase F, built 9 December): the machine runs its own Docker Engine (and k3s) under Sysbox, root inside
+    # being an unprivileged user on the host (deploy/SYSBOX.md). Needs an image whose start command starts dockerd
+    # (labbox/docker:v1). gvisor: not built.
     runtime: Literal["default", "gvisor", "sysbox"] = "default"
     services: list[Service] = []
     preview: list[PreviewPort] = []
@@ -427,7 +430,7 @@ def unsupported_features(lab: LabConfig) -> list[str]:
         found.append(("resources.disk_mb", "H"))
     if lab.workspace.sudo:
         found.append(("workspace.sudo", "F"))
-    if lab.runtime != "default":
+    if lab.runtime == "gvisor":
         found.append((f"runtime: {lab.runtime}", "F"))
     return [f"{name} needs Phase {phase} (not built yet)" for name, phase in found]
 

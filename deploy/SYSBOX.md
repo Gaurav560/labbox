@@ -12,6 +12,15 @@ Sysbox CE 0.7.2 (released 23 November 2026):
 - `rancher/k3s:latest` under sysbox-runc: the node is Ready in 21 seconds (spec target: 90), a pod runs nginx and
   serves its page. About 310 MB for k3s, 26 MB for an idle inner Docker.
 
+## In LabBox
+
+`runtime: sysbox` in a lab.yaml, with `image:` built on `labbox/docker:v1` (images/docker). The machine starts as root
+(Sysbox root: host uid 165536 and up) so `labbox-machine` can start dockerd; every terminal, VS Code and exec runs as
+the learner, who is in the docker group. `workspace.network: lab` with `packages: [docker]` lets `docker pull` reach
+Docker Hub through the machine's proxy and nothing else. A check container for such a lab also runs under Sysbox as
+root; a check that needs Docker starts it with `labbox-machine <command>`. The inner Docker's layers live in
+/var/lib/sysbox on the host (not counted in the learner's 2 GB folder quota yet).
+
 ## Installing on a machine
 
 The installer restarts Docker and refuses while any container exists (running or stopped). Data in named volumes

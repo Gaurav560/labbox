@@ -94,7 +94,7 @@ def test_bad_track(lab_copy: Path):
 @pytest.mark.parametrize(
     "change, phase",
     [
-        (lambda d: d.update(runtime="sysbox"), "runtime: sysbox needs Phase F"),
+        (lambda d: d.update(runtime="gvisor"), "runtime: gvisor needs Phase F"),
         (lambda d: d["resources"].update(disk_mb=1024), "disk_mb needs Phase H"),
         (lambda d: d["workspace"].update(sudo=True), "sudo needs Phase F"),
     ],

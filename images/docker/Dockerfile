@@ -1,0 +1,20 @@
+# labbox/docker: a lab machine with its own Docker Engine, for the Docker and Kubernetes courses. It only runs under
+# Sysbox (workspace.runtime: sysbox), where root inside is an unprivileged user on the host (deploy/SYSBOX.md).
+# The learner is in the docker group: `docker` works without sudo, inside this machine only.
+FROM labbox/base:v1
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends gnupg iptables \
+    && install -m 0755 -d /etc/apt/keyrings \
+    && curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc \
+    && echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu noble stable" \
+       > /etc/apt/sources.list.d/docker.list \
+    && apt-get update && apt-get install -y --no-install-recommends \
+       docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin \
+    && rm -rf /var/lib/apt/lists/* \
+    && usermod -aG docker learner
+# The inner Docker's networks stay clear of the lab networks (10.88.0.0/16) and of the host's 172.17.
+COPY daemon.json /etc/docker/daemon.json
+COPY --chmod=755 labbox-machine /usr/local/bin/labbox-machine
+# PID 1 runs as root (inside the user namespace) to start dockerd; terminals and VS Code run as learner.
+USER root
+CMD ["/usr/local/bin/labbox-machine"]

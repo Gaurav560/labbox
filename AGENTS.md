@@ -100,7 +100,9 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   (needs an AWS disk: ask), nginx for VS Code and terminal websockets, the small items, the legal review.
 - Coming-soon features (owner, 6 December): being built, cheap ones first; leaderboard releases 1 to 3, quiz battles and challenges done (ROADMAP 2g). 30 labs now (the hidden
   `challenges` lab included).
-- Phase F (Docker/Kubernetes in labs via Sysbox) is skipped on this laptop and moves to the AWS server.
+- Phase F (Docker/Kubernetes in labs via Sysbox): Sysbox 0.7.2 runs on this laptop since 9 December (AppArmor rule,
+  deploy/SYSBOX.md). `runtime: sysbox` + `labbox/docker:v1` give a machine its own Docker; the AWS server still needs
+  the install (downtime window from the owner). Tests: tests/test_sysbox.py (skipped where Sysbox is missing).
 - Examples (owner, 22 November): never chai, tea or any drink, never Dabba Express, and nothing that resembles the Chai aur Code
   platform (its themes or its usual tutorial projects). Pick distinctive running projects.
 - Positioning: LabBox is marketed as **AI labs** (20 to 25 AI labs); other tracks are additional.

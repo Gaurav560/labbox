@@ -61,8 +61,8 @@ def test_task_without_step(labs_dir: Path):
 
 def test_schema_errors_are_reported(labs_dir: Path):
     path = labs_dir / "python-basics" / "lab.yaml"
-    path.write_text(path.read_text() + "runtime: sysbox\n")
-    assert any("runtime: sysbox needs Phase F" in e for e in errors(labs_dir / "python-basics"))
+    path.write_text(path.read_text() + "runtime: gvisor\n")
+    assert any("runtime: gvisor needs Phase F" in e for e in errors(labs_dir / "python-basics"))
     assert cli.main(["--labs-dir", str(labs_dir), "validate", "--no-docker"]) == 1
 
 
