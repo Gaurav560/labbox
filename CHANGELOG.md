@@ -1,5 +1,15 @@
 # Changelog
 
+## 9 December, late: prices include GST; buyers outside India zero-rated
+
+- The owner: "keep the price inclusive of taxes for now". Pro is Rs 4,999 for 6 months and Rs 7,999 for 12, GST included
+  (what the buyer pays). The invoice splits it: taxable value = price / 1.18 in India, then CGST 9% + SGST 9% in
+  Maharashtra or IGST 18% in other states; outside India the supply is zero-rated (no GST, the whole price taxable).
+  Pricing page, Pro card, pricing questions and tests updated. Earlier entries below quote the first "+ GST" prices.
+- The owner keeps every account Pro until after the 12th (`labbox launch` waits for the owner's word).
+- Live: release de0e8228 put payments, the paywall, the OpenAI tab, the AI resting message and 26 challenges live
+  (9 December). Invoices, refunds and inclusive prices wait for the next deploy.
+
 ## 9 December: GST invoices, refunds, the refund policy, and the launch command
 
 - Tax invoices in Telusko's format (owner's sample): seller Telusko Edutech Pvt Ltd, GSTIN 27AAHCT3749F1Z4, SAC 999299,

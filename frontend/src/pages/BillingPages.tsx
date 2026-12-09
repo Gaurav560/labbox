@@ -103,7 +103,9 @@ export function InvoicePage() {
         <table className="invoice-totals">
           <tbody>
             <tr><th>Taxable value</th><td className="num">{amt(inv.taxable_paise)}</td></tr>
-            {inv.igst_paise > 0
+            {inv.zero_rated
+              ? <tr><th>GST: zero-rated export of services</th><td className="num">0.00</td></tr>
+              : inv.igst_paise > 0
               ? <tr><th>IGST 18%</th><td className="num">{amt(inv.igst_paise)}</td></tr>
               : <><tr><th>CGST 9%</th><td className="num">{amt(inv.cgst_paise)}</td></tr><tr><th>SGST 9%</th><td className="num">{amt(inv.sgst_paise)}</td></tr></>}
             <tr className="invoice-total"><th>Total (INR)</th><td className="num">{amt(inv.total_paise)}</td></tr>

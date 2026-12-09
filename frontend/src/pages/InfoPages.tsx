@@ -148,7 +148,7 @@ export function PricingPage() {
       cta: user ? <Link className="btn btn-primary" to="/labs">Your labs →</Link> : <Link className="btn btn-primary" to="/login?signup=1">Start free →</Link>,
     },
     {
-      id: "pro", name: "Pro", price: "₹4,999 + GST", note: "6 months, or ₹7,999 + GST for 12 months",
+      id: "pro", name: "Pro", price: "₹4,999", note: "6 months, GST included; or ₹7,999 for 12 months",
       lines: [
         "Everything in Free",
         "Jarvis, your personal voice guide: he knows your labs, your code and where you are stuck, and you talk with him out loud, every day",
@@ -170,7 +170,7 @@ export function PricingPage() {
     },
   ];
   return (
-    <InfoLayout wide title="Pricing" intro={<p>The first five lessons of chapter 1 in every course are free. Pro opens everything. Prices include 18% GST at checkout.</p>}>
+    <InfoLayout wide title="Pricing" intro={<p>The first five lessons of chapter 1 in every course are free. Pro opens everything. Prices include GST.</p>}>
       <div className="pricing">
         {plans.map((p) => (
           <section key={p.id} className={`plan ${p.soon ? "is-soon" : "is-now"} ${p.off ? "is-off" : ""}`} aria-labelledby={`plan-${p.id}`}>
@@ -214,7 +214,7 @@ export function ComingSoonPage() {
 const PRICING_FAQS: { q: string; a: ReactNode }[] = [
   { q: "Is LabBox free?", a: <p>The first five lessons of chapter 1 in every course are free, with their tasks and checks, so you can try any course. Everything else is in Pro.</p> },
   { q: "What happens when my Pro ends?", a: <p>Your labs, tasks, streak and certificates stay with your account. Chapters past the free lessons lock again until you buy Pro again; nothing renews or charges by itself.</p> },
-  { q: "How much does Pro cost?", a: <p>₹4,999 + 18% GST (₹5,898.82) for 6 months, or ₹7,999 + GST (₹9,438.82) for 12 months. You pay once through Razorpay (UPI, cards, net banking); nothing renews by itself, and buying again adds the months to what you have left.</p> },
+  { q: "How much does Pro cost?", a: <p>₹4,999 for 6 months or ₹7,999 for 12 months, GST included. You pay once through Razorpay (UPI, cards, net banking); nothing renews by itself, and buying again adds the months to what you have left.</p> },
   { q: "Can I get a refund?", a: <p>Yes, within 7 days of the purchase date: 93% of what you paid comes back in 5 to 7 working days. See the <Link to="/refund-policy">refund and cancellation policy</Link>.</p> },
   { q: "Do I get a GST invoice?", a: <p>Yes. Every purchase has a tax invoice from {SITE.company} (GSTIN 27AAHCT3749F1Z4) under Purchases in your profile menu; add your GSTIN at checkout to claim input tax credit.</p> },
   { q: "Can my college or company use LabBox?", a: <p>Yes. For a class or a team with progress reports and one bill, write to {mail}.</p> },

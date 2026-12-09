@@ -7,8 +7,8 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
-- **9 December, night:** invoices, refunds, refund policy and `labbox launch` built (not deployed). On the 12th, on the server:
-  `deploy/laptop/prod labbox launch --dry-run`, ask the owner for `--keep`, then run it. Owner: add refund.processed to the Razorpay webhook.
+- **9 December, night:** invoices, refunds, refund policy and `labbox launch` built (not deployed). Do NOT run `labbox launch` on the 12th: the owner keeps
+  every account Pro until after the 12th and will say when (then `--dry-run` first, and ask for `--keep`). Owner: add refund.processed to the Razorpay webhook.
 - **9 December, evening: payments built** (app/billing.py; both designs). IMPORTANT: production deploys the Ukiyo branch;
   backend, labs, tools, scripts and deploy changes made on master must be copied to design/ukiyo before a deploy
   (`git checkout master -- backend labs tools scripts deploy .github` in ../labs_poc_ukiyo). The new design on 5176 is

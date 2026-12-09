@@ -1,8 +1,12 @@
 """Pro and payments (owner, 9 December: paid from launch on 12 December 2026).
 
-What is sold: one Pro plan that opens every lab. Two terms, prices before GST (18%) set by the owner:
-  pro_6m   Rs 4,999 + GST = Rs 5,898.82  (6 months)
-  pro_12m  Rs 7,999 + GST = Rs 9,438.82  (12 months)
+What is sold: one Pro plan that opens every lab. Two terms, prices INCLUSIVE of GST (owner, 9 December, "keep the price
+inclusive of taxes for now"):
+  pro_6m   Rs 4,999  (6 months)
+  pro_12m  Rs 7,999  (12 months)
+On the invoice, a buyer in India pays 18% GST inside that price (taxable value = price / 1.18): CGST 9% + SGST 9% in
+Maharashtra (the seller's state), IGST 18% elsewhere. A buyer outside India is zero-rated (export of services): the whole
+price is the taxable value and no GST is charged.
 What is free: in every lab, the first FREE_STEPS (5) lesson steps of chapter 1, with their tasks, checks and machine.
 Everything else (later steps, other chapters, their checks and the tutor on them) answers 402 "pro_required".
 
@@ -39,8 +43,8 @@ log = logging.getLogger("labbox.billing")
 
 GST_RATE = 0.18
 PLANS: dict[str, dict] = {
-    "pro_6m": {"label": "Pro, 6 months", "months": 6, "base_paise": 499_900},
-    "pro_12m": {"label": "Pro, 12 months", "months": 12, "base_paise": 799_900},
+    "pro_6m": {"label": "Pro, 6 months", "months": 6, "price_paise": 499_900},
+    "pro_12m": {"label": "Pro, 12 months", "months": 12, "price_paise": 799_900},
 }
 PRO_REQUIRED = "pro_required"
 
@@ -60,7 +64,13 @@ GSTIN_RE = __import__("re").compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-
 
 
 def total_paise(plan_id: str) -> int:
-    return round(PLANS[plan_id]["base_paise"] * (1 + GST_RATE))
+    """What the buyer pays: the price, GST included."""
+    return PLANS[plan_id]["price_paise"]
+
+
+def taxable_paise(total: int, state: str) -> int:
+    """The value before GST inside an inclusive price: total / 1.18 in India; the whole price outside India (zero-rated)."""
+    return total if state == "Outside India" else round(total / (1 + GST_RATE))
 
 
 class PlanOut(BaseModel):
@@ -76,8 +86,9 @@ def plans() -> list[PlanOut]:
     out = []
     for pid, p in PLANS.items():
         total = total_paise(pid)
-        out.append(PlanOut(id=pid, label=p["label"], months=p["months"], base_paise=p["base_paise"],
-                           gst_paise=total - p["base_paise"], total_paise=total))
+        base = taxable_paise(total, "")  # in India; GST is inside the price
+        out.append(PlanOut(id=pid, label=p["label"], months=p["months"], base_paise=base, gst_paise=total - base,
+                           total_paise=total))
     return out
 
 
@@ -410,6 +421,7 @@ class InvoiceOut(BaseModel):
     cgst_paise: int
     sgst_paise: int
     igst_paise: int
+    zero_rated: bool = False
     total_paise: int
     payment_id: str | None
     order_id: str
@@ -420,8 +432,8 @@ def invoice(session: Session, user: User, order_id: str) -> InvoiceOut:
     payment = session.exec(select(Payment).where(Payment.razorpay_order_id == order_id)).first()
     if payment is None or (payment.user_id != user.id and not user.is_admin) or not payment.invoice_no:
         raise HTTPException(404, "No invoice for this order.")
-    base = PLANS[payment.plan]["base_paise"]
-    tax = payment.amount_paise - base
+    base = taxable_paise(payment.amount_paise, payment.buyer_state)
+    tax = payment.amount_paise - base  # 0 outside India (zero-rated export of services)
     same_state = payment.buyer_state == SELLER["state"]
     cgst = tax // 2 if same_state else 0
     sgst = tax - cgst if same_state else 0
@@ -433,5 +445,6 @@ def invoice(session: Session, user: User, order_id: str) -> InvoiceOut:
         lines=[InvoiceLine(sac=SAC, product=f"LabBox {PLANS[payment.plan]['label']}", kind="Full payment", qty=1,
                            rate_paise=base, amount_paise=base)],
         taxable_paise=base, cgst_paise=cgst, sgst_paise=sgst, igst_paise=0 if same_state else tax,
+        zero_rated=payment.buyer_state == "Outside India",
         total_paise=payment.amount_paise, payment_id=payment.razorpay_payment_id, order_id=payment.razorpay_order_id,
         refunded_at=payment.refunded_at)
