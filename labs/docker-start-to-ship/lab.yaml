@@ -249,3 +249,31 @@ chapters:
         examples:
           - call: docker build --progress=plain -t busboard-api:0.2 .
             gives: "Using cached fastapi-0.166.0-py3-none-any.whl"
+  - id: pid1-signals
+    title: CMD, ENTRYPOINT, PID 1 and signals
+    file: chapters/07-pid1-signals.md
+    minutes: 50
+    folder: 07-pid1-signals
+    tasks:
+      - id: clean_stop
+        title: the API stops in a fraction of a second
+        xp: 15
+        hints:
+          - "The CMD in api/Dockerfile is in shell form, so /bin/sh is process 1 and never passes SIGTERM on."
+          - "The exec form is a JSON list: square brackets, every word in double quotes, separated by commas."
+          - "Write the uvicorn command as a JSON list of its six words, and docker build --check says no warnings."
+        examples:
+          - call: time docker stop api-exec
+            gives: real 0m0.323s
+          - call: docker inspect -f "{{.State.ExitCode}}" api-exec
+            gives: "0"
+      - id: no_zombies
+        title: an init process for the feed worker
+        xp: 15
+        hints:
+          - "feed is missing, does not run busboard-feed:0.1, or runs without an init, so orphaned fetches become zombies."
+          - "Docker has a built-in init: one option on docker run, before the image name."
+          - "In run-feed.sh: force-remove the old feed, then run busboard-feed:0.1 in the background named feed, with --init before the image name."
+        examples:
+          - call: docker run --rm --pid container:feed busybox:1.37 ps -o pid,ppid,stat,args
+            gives: "1 0 S /sbin/docker-init -- python feed.py"

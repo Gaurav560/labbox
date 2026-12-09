@@ -406,7 +406,7 @@ handwritten notes (no AI images for now, owner 9 December); real, credited photo
 | | 4 DONE | 04-volumes | Data that survives: volumes, bind mounts, tmpfs | postgres_volume, read_only_proto |
 | 2 Building images | 5 DONE | 05-first-dockerfile | Your first Dockerfile | build_api, dockerignore |
 | | 6 DONE | 06-layer-cache | The layer cache: order matters | cache_order, cache_mount |
-| | 7 | 07-pid1-signals | CMD, ENTRYPOINT, PID 1 and signals | clean_stop, no_zombies |
+| | 7 DONE | 07-pid1-signals | CMD, ENTRYPOINT, PID 1 and signals | clean_stop, no_zombies |
 | | 8 | 08-configuration | Configuration: ENV, ARG, labels | env_config, version_label |
 | | 9 | 09-multi-stage | Multi-stage builds and small images | small_image, test_stage |
 | 3 Many containers | 10 | 10-networking | Container networking | wire_by_name, publish_only_api |

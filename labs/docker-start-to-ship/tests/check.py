@@ -23,6 +23,7 @@ CHAPTERS = {
     "volumes": ("ch04", "04-volumes", ["postgres_volume", "read_only_proto"]),
     "first-dockerfile": ("ch05", "05-first-dockerfile", ["build_api", "dockerignore"]),
     "layer-cache": ("ch06", "06-layer-cache", ["cache_order", "cache_mount"]),
+    "pid1-signals": ("ch07", "07-pid1-signals", ["clean_stop", "no_zombies"]),
 }
 
 
