@@ -1,5 +1,14 @@
 # Changelog
 
+## 9 December, night: deployed (release a02243be, live 03:56 UTC)
+
+- Live on labs.telusko.com: GST-inclusive prices and invoices, refunds and the refund policy, purchases, custom labs,
+  hackathons, the OpenAI tab, Sysbox machines (Docker and Kubernetes engine), the Docker course hidden (`listed:
+  false`). The first try failed: the server had no `labbox/docker:v1` base for the hidden Docker course, so release.sh
+  stopped; the base was copied from the laptop (`docker save | zstd | ssh ... docker load`, 21 s) and the release
+  built the lab image in 26 s. The stuck "wait until live" run was cancelled so the next could start. CI's
+  changed-labs job now skips Sysbox labs on runners without Sysbox.
+
 ## 9 December, night: Docker from zero to ship, Part 2 (chapters 5 to 9)
 
 - Busboard becomes a FastAPI image: the first Dockerfile and `.dockerignore` (a 126 MB context and a leaked token;

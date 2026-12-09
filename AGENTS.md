@@ -193,6 +193,9 @@ standard; the slow checkout and the three short labs folded into bigger courses 
 - A brand-new lab on the AWS server: release.sh builds its image, which needs the lab's base image (for example
   `labbox/python:v1`); the server has only lab images, so copy the base once first:
   `docker save labbox/python:v1 | zstd | deploy/aws/server ssh 'zstd -d | docker load'` (7 December, challenges).
+- A Sysbox lab (runtime: sysbox) on the AWS server needs `labbox/docker:v1` (or `labbox/kube:v1`) there before the
+  first release that contains the lab, even a hidden one: copy it like any base (`docker save labbox/docker:v1 | zstd
+  | deploy/aws/server ssh 'zstd -d | docker load'`); without it release.sh stops at the lab's image (9 December).
 - Payments (9 December, app/billing.py): without Pro a learner gets the first 5 steps of chapter 1 of every lab; the rest
   answers 402. Backend tests run with PAYWALL=false (conftest; test_billing.py switches it on); browser runs switch the
   site setting off (`scripts/labbox paywall`) and put it back. Never complete a Razorpay payment from a test.
