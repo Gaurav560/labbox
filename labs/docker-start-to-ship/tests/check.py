@@ -26,6 +26,7 @@ CHAPTERS = {
     "pid1-signals": ("ch07", "07-pid1-signals", ["clean_stop", "no_zombies"]),
     "configuration": ("ch08", "08-configuration", ["env_config", "version_label"]),
     "multi-stage": ("ch09", "09-multi-stage", ["small_image", "test_stage"]),
+    "networking": ("ch10", "10-networking", ["wire_by_name", "publish_only_api"]),
 }
 
 
