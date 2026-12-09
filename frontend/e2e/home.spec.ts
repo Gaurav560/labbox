@@ -153,20 +153,20 @@ test("the AI courses' intro pages open for visitors; other courses ask them to l
 });
 
 test("pricing: Pro with its prices and a buy section, Teams soon; linked from the home menu and the footer", async ({ page }) => {
-  // Owner, 27 November: a pricing page; 1 December: Pro and Teams only; 9 December: paid from launch, Pro Rs 4,999 + GST
-  // (6 months) or Rs 7,999 + GST (12 months).
+  // Owner, 27 November: a pricing page; 1 December: Pro and Teams only; 9 December: paid from launch, Pro Rs 4,999
+  // (6 months) or Rs 7,999 (12 months), GST included.
   await page.goto("/");
   await page.locator(".home-nav").getByRole("link", { name: "Pricing" }).click();
   await expect(page).toHaveURL(/\/pricing$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pricing");
   await expect(page.locator(".plan")).toHaveCount(2);
   await expect(page.locator(".plan.is-now h2")).toHaveText("Pro");
-  await expect(page.locator(".plan.is-now .plan-price")).toHaveText("₹4,999 + GST");
+  await expect(page.locator(".plan.is-now .plan-price")).toHaveText("₹4,999");
   await expect(page.locator(".plan.is-soon .plan-price")).toHaveText(["Coming soon"]);
   const buy = page.locator("#get-pro .prowall-plan");
   await expect(buy).toHaveCount(2);
-  await expect(buy.first()).toContainText("₹5,898.82");
-  await expect(buy.nth(1)).toContainText("₹9,438.82");
+  await expect(buy.first()).toContainText("₹4,999");
+  await expect(buy.nth(1)).toContainText("₹7,999");
   await expect(page.locator("#get-pro").getByRole("link", { name: "Log in to get Pro" }).first()).toHaveAttribute("href", /\/login\?next=/);
   await expect(page.locator(".info-footer").getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "/pricing");
 });

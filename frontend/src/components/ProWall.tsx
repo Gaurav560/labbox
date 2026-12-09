@@ -80,8 +80,8 @@ export default function ProWall({ title, children, onUnlocked }: { title?: strin
         {plans.map((p) => (
           <div key={p.id} className={`prowall-plan ${p.months === 12 ? "is-year" : ""}`}>
             <p className="prowall-term">{p.months === 12 ? "12 months" : "6 months"}</p>
-            <p className="prowall-price">{rupees(p.base_paise)} <span>+ GST</span></p>
-            <p className="prowall-total">{rupees(p.total_paise)} with 18% GST{p.months === 12 ? `, ${rupees(Math.round(p.total_paise / 12))} a month` : ""}</p>
+            <p className="prowall-price">{rupees(p.total_paise)} <span>GST included</span></p>
+            <p className="prowall-total">{p.months === 12 ? `${rupees(Math.round(p.total_paise / 12))} a month, billed once` : "Billed once for 6 months"}</p>
             {user ? (
               <button className={`btn ${p.months === 12 ? "btn-primary" : ""}`} disabled={busy !== null} onClick={() => void buy(p.id)}>
                 {busy === p.id ? "Opening the payment window..." : `Get Pro for ${p.months} months`}
@@ -93,7 +93,7 @@ export default function ProWall({ title, children, onUnlocked }: { title?: strin
         ))}
       </div>
       {error && <p className="error">{error}</p>}
-      <p className="prowall-fine">Paid securely through Razorpay (UPI, cards, net banking). Prices include 18% GST; your invoice is under Purchases. <Link to="/pricing">What Pro includes</Link> · <Link to="/refund-policy">Refunds</Link></p>
+      <p className="prowall-fine">Paid securely through Razorpay (UPI, cards, net banking). Prices include GST; your invoice is under Purchases. <Link to="/pricing">What Pro includes</Link> · <Link to="/refund-policy">Refunds</Link></p>
     </section>
   );
 }

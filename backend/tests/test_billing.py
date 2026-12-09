@@ -61,8 +61,9 @@ def buy(api: TestClient, h: dict, plan: str = "pro_6m") -> dict:
 
 def test_prices_include_gst(api):
     plans = {p["id"]: p for p in api.get("/api/billing/plans").json()}
-    assert plans["pro_6m"]["total_paise"] == 589_882 and plans["pro_6m"]["base_paise"] == 499_900
-    assert plans["pro_12m"]["total_paise"] == 943_882 and plans["pro_12m"]["gst_paise"] == 143_982
+    # Prices include GST (owner, 9 December): Rs 4,999 and Rs 7,999 are what the buyer pays.
+    assert plans["pro_6m"]["total_paise"] == 499_900 and plans["pro_6m"]["base_paise"] == 423_644
+    assert plans["pro_12m"]["total_paise"] == 799_900 and plans["pro_12m"]["gst_paise"] == 122_019
 
 
 def test_a_free_learner_gets_the_first_five_steps_of_chapter_one(api):
@@ -104,7 +105,7 @@ def test_paying_opens_everything_for_six_months(api):
         days = (u.pro_until - utcnow().replace(tzinfo=None) if u.pro_until.tzinfo is None else u.pro_until - utcnow()).days
         assert 180 <= days <= 185
         p = s.exec(select(Payment).where(Payment.razorpay_order_id == got["order"]["order_id"])).one()
-        assert p.status == "paid" and p.amount_paise == 589_882 and p.paid_via == "checkout"
+        assert p.status == "paid" and p.amount_paise == 499_900 and p.paid_via == "checkout"
 
 
 def test_a_second_purchase_adds_its_months(api):
@@ -153,7 +154,7 @@ def hook(api: TestClient, payload: dict, secret: str = "test-hook-secret"):
 def test_the_webhook_grants_a_payment_the_page_never_reported(api):
     h, uid = signup(api)
     order = api.post("/api/billing/order", headers=h, json={"plan": "pro_12m"}).json()
-    event = {"event": "payment.captured", "payload": {"payment": {"entity": {"id": "pay_hook1", "order_id": order["order_id"], "amount": 943_882}}}}
+    event = {"event": "payment.captured", "payload": {"payment": {"entity": {"id": "pay_hook1", "order_id": order["order_id"], "amount": 799_900}}}}
     assert hook(api, event, "wrong").status_code == 400
     assert hook(api, event).json() == {"result": "granted"}
     assert hook(api, event).json() == {"result": "granted"}  # idempotent
@@ -216,7 +217,8 @@ def test_an_invoice_in_maharashtra_splits_cgst_and_sgst(api):
     inv = api.get(f"/api/billing/invoices/{order['order_id']}", headers=h).json()
     assert inv["invoice_no"].startswith("LB/") and len(inv["invoice_no"]) == 16
     assert inv["seller"]["gstin"] == "27AAHCT3749F1Z4" and inv["lines"][0]["sac"] == "999299"
-    assert inv["taxable_paise"] == 499_900 and inv["cgst_paise"] + inv["sgst_paise"] == 89_982 and inv["igst_paise"] == 0
+    assert inv["taxable_paise"] == 423_644 and inv["cgst_paise"] + inv["sgst_paise"] == 76_256 and inv["igst_paise"] == 0
+    assert inv["cgst_paise"] == 38_128 and inv["total_paise"] == 499_900
     assert inv["buyer"]["gstin"] == "27AAHCT3749F1Z4" and inv["place_of_supply"] == "Maharashtra"
 
 
@@ -228,7 +230,7 @@ def test_an_invoice_elsewhere_charges_igst_and_numbers_run_on(api):
     pay(api, h, o2)
     i1 = api.get(f"/api/billing/invoices/{o1['order_id']}", headers=h).json()
     i2 = api.get(f"/api/billing/invoices/{o2['order_id']}", headers=h).json()
-    assert i1["igst_paise"] == 143_982 and i1["cgst_paise"] == 0
+    assert i1["igst_paise"] == 122_019 and i1["cgst_paise"] == 0 and i1["total_paise"] == 799_900
     assert int(i2["invoice_no"].rsplit("/", 1)[1]) == int(i1["invoice_no"].rsplit("/", 1)[1]) + 1
     other, _ = signup(api)
     assert api.get(f"/api/billing/invoices/{o1['order_id']}", headers=other).status_code == 404
@@ -250,8 +252,17 @@ def test_a_refund_takes_its_months_back(api):
     assert hook(api, event).json() == {"result": "refunded"}
     assert hook(api, event).json() == {"result": "refunded"}  # idempotent
     assert api.get("/api/me", headers=h).json()["plan"] == "free"
-    again = {"event": "order.paid", "payload": {"payment": {"entity": {"id": pay_id, "order_id": order["order_id"], "amount": 589_882}}}}
+    again = {"event": "order.paid", "payload": {"payment": {"entity": {"id": pay_id, "order_id": order["order_id"], "amount": 499_900}}}}
     assert hook(api, again).json() == {"result": "granted"}  # reported again: it must not give the Pro back
     assert api.get("/api/me", headers=h).json()["plan"] == "free"
     me = api.get("/api/billing/me", headers=h).json()
     assert me["payments"][0]["refunded_at"] is not None
+
+
+def test_outside_india_is_zero_rated(api):
+    h, _ = signup(api)
+    order = order_for(api, h, "pro_6m", "Outside India").json()
+    pay(api, h, order)
+    inv = api.get(f"/api/billing/invoices/{order['order_id']}", headers=h).json()
+    assert inv["zero_rated"] is True and inv["taxable_paise"] == 499_900 == inv["total_paise"]
+    assert inv["cgst_paise"] == inv["sgst_paise"] == inv["igst_paise"] == 0
