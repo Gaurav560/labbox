@@ -423,7 +423,7 @@ handwritten notes (no AI images for now, owner 9 December); real, credited photo
 | 5 Shipping | 20 DONE | 20-registries | Registries, tags and digests | push_tags, prod_digests |
 | | 21 DONE | 21-bake | Buildx, Bake and two CPU types | bake_targets, two_platforms |
 | | 22 DONE | 22-prod-compose | The production Compose file | two_replicas, backup_restore |
-| | 23 | 23-ship | Conclusion: ship Busboard 1.0 | release_image, release_stack |
+| | 23 DONE | 23-ship | Conclusion: ship Busboard 1.0 | release_image, release_stack |
 
 ## Syllabus: Evals and observability (new lab `evals-and-observability`, owner 4 December)
 

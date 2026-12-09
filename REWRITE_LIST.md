@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 9 Dec, night: docker-start-to-ship ch 23 (ship): release_check.py (31 items, the grader's own copy in tests); docker kill counts as a manual stop, so the crash test kills Postgres via a --pid=host container; ALL 24 chapters test-lab green in 6 min 48 s. Still hidden: more photos and a few playing diagrams before listing.
 - 9 Dec, night: docker-start-to-ship ch 22 (prod-compose): 2 API replicas behind nginx (200 requests: 100/100; 20 requests 18/2 because of per-worker round robin, explained), backup job as uid 1000 + restore.sh proven; test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 21 (bake): Bake file for api/feed/web, docker-container builder (network=host, buildkitd.toml: Hub via mirror, localhost:5000 http) pushes a 2-platform index from inside Sysbox; BuildKit's bundled QEMU runs arm64 RUN steps 7 to 14x slower (measured); test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 20 (registries): local registry:3, tags 1.0.0 + 1.0 one digest, manifest via curl, compose.prod.yaml by digest with build: !reset null; daemon.json now lists localhost:5000 as insecure (push failed with HTTPS before); test-lab green.

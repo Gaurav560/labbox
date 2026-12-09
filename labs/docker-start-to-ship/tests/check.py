@@ -39,6 +39,7 @@ CHAPTERS = {
     "registries": ("ch20", "20-registries", ["push_tags", "prod_digests"]),
     "bake": ("ch21", "21-bake", ["bake_targets", "two_platforms"]),
     "prod-compose": ("ch22", "22-prod-compose", ["two_replicas", "backup_restore"]),
+    "ship": ("ch23", "23-ship", ["release_image", "release_stack"]),
 }
 
 
