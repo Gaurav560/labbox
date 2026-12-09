@@ -34,6 +34,7 @@ CHAPTERS = {
     "restarts-limits": ("ch15", "15-restarts-limits", ["limits_everywhere", "feed_restarts"]),
     "logs": ("ch16", "16-logs", ["json_logs", "log_rotation"]),
     "lock-down": ("ch17", "17-lock-down", ["hardened_stack", "docker_group_root"]),
+    "secrets": ("ch18", "18-secrets", ["recover_token", "no_leak"]),
 }
 
 

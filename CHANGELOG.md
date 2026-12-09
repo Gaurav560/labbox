@@ -1,5 +1,15 @@
 # Changelog
 
+## 9 December, night: Docker course chapters 15 to 18; root setups on Sysbox machines use HOME=/root
+
+- Chapters 15 (limits and restart policies, a replayed leak), 16 (JSON logs with a request id, log rotation), 17
+  (a locked-down API; the docker group is root) and 18 (a "deleted" token found behind a whiteout; build and run
+  secrets). test-lab green for chapters 0 to 18.
+- Fixed before learners met it: a chapter setup that runs as root in a Sysbox machine inherited the learner's HOME, so
+  its docker build left root-owned files in ~/.docker and the learner's next build failed with "permission denied".
+  Root setups there now run with HOME=/root (app/lab_setup.py).
+- Deployed release 99acc3d3 (chapters up to 16, hidden).
+
 ## 9 December, night: Docker from zero to ship, Part 3 (chapters 10 to 14)
 
 - Many containers: user-defined networks and Docker's DNS (only the API published), Compose with five services (feed
