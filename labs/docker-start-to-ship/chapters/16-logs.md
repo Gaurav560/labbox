@@ -188,6 +188,12 @@ Press **Check**.
 :::
 
 :::step{type=history title="From syslog to log streams"}
+The word itself comes from ships. Every watch, an officer wrote the time, the wind, the course and what happened into the ship's log, a record of events in order that nobody could argue with later. Here, a gale hour by hour.
+
+:::photo{src="/lesson-images/docker/ship-log-hms-nimrod.webp" alt="A page of a ship's log printed in small type: entries by the hour about strong gales, sails reefed and a heavy sea" credit="Samuel Sparshott (died 1851)" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3ALog_of_HMS_Nimrod_13-15_January_1827_%281%29.JPG"}
+From the log of HMS Nimrod, a Royal Navy ship of the early 1800s: events in order, with their times.
+:::
+
 In the early 1980s, Eric Allman at the University of California, Berkeley, wrote **syslog** as part of the Sendmail
 mail server: programs sent short messages with a severity level ("err", "warning", "info") to one daemon that decided
 where to keep them. The levels you see today, `info` and `error` among them, come from there.

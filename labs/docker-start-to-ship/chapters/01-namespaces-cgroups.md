@@ -169,6 +169,12 @@ use. Docker did not invent either: it made them one command away.
 :::
 
 :::step{type=concept title="Cgroups: how much a container may use"}
+In many city buildings in India, every flat has its own electricity meter, all on one wall and all fed by the same supply: the building shares the power, and each household's use is measured, and capped by its own fuse. Cgroups do the same for containers sharing one kernel.
+
+:::photo{src="/lesson-images/docker/electricity-meters-kolkata.webp" alt="A wall of electricity meters and fuse boxes, one per household, in an old building in Kolkata, with a boy standing beside them" credit="Jorge Royan" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File%3AIndia_-_Kolkata_electricity_meters_-_3832.jpg"}
+Electricity meters of a Kolkata building: one supply, a meter and a fuse for every home.
+:::
+
 A **control group** (cgroup) is a group of processes with limits that the kernel enforces. Every container is one
 cgroup. Inside a container, the limits are plain files in `/sys/fs/cgroup`. With no limits:
 

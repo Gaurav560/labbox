@@ -2,6 +2,12 @@
 Twenty-three chapters ago, Busboard was one Python file in someone else's image, started with a long `docker run`,
 taking ten seconds to stop, running as root, with its data in a container's own layer.
 
+Release day is like the first run of the morning at a bus depot: everything has been checked, and the buses leave on time because the checks were done the night before.
+
+:::photo{src="/lesson-images/docker/bus-depot-mumbai.webp" alt="A bus depot in Mumbai on a grey morning, red city buses parked in a row under trees, apartment buildings behind" credit="AroundTheGlobe" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File%3ATardeo_Bus_Depot%2C_Mumbai.jpg"}
+Tardeo bus depot, Mumbai.
+:::
+
 Today it ships as release 1.0 to the depot's server. Before a release, a platform team goes down a checklist. Not
 because they distrust the developers, but because a checklist catches the one thing everyone forgot. Busboard's is in
 `23-ship/release_check.py`: the same items this course's own checks use, every one of them something you learned to do.

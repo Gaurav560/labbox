@@ -20,6 +20,12 @@ the zombie processes in the feed worker and get rid of them with an init process
 :::
 
 :::step{type=concept title="How docker stop works"}
+A signal to a program is like a railway signal to a train driver: a message the driver must be watching for. A train whose driver ignores the signal keeps going until something stronger stops it, which is exactly what happens to a container that ignores `docker stop`.
+
+:::photo{src="/lesson-images/docker/semaphore-signal-mettupalayam.webp" alt="A tall railway semaphore signal with a red and white arm beside tracks at a small Indian station with a long platform building" credit="David Brossard" license="CC BY-SA 2.0" source="https://commons.wikimedia.org/wiki/File%3ASemaphore_Signal_in_the_Mettupalayam_Railway_Station_%2815382871336%29.jpg"}
+A semaphore signal at Mettupalayam railway station, Tamil Nadu.
+:::
+
 Programs on Linux are told things with **signals**: small numbered messages the kernel delivers to a process. Two
 matter here:
 

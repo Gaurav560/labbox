@@ -125,6 +125,12 @@ For Postgres, the safest backup of a running database is its own dump tool, `pg_
 database, taken while it keeps working (copying the data files of a running database can give a broken copy). With
 `-Fc` it writes a compressed archive that `pg_restore` can read.
 
+Large organisations still keep backups on tape, in robotic libraries like this one: a copy on another kind of storage, often in another building, survives what destroys the original.
+
+:::photo{src="/lesson-images/docker/tape-library-robot.webp" alt="A narrow aisle inside a tape library, walls of tape cartridges on both sides and a robotic arm on a column between them" credit="D Coetzee" license="CC0" source="https://commons.wikimedia.org/wiki/File%3ARobotic_arm_in_StorageTek_tape_library_at_NERSC.jpg"}
+Inside a StorageTek tape library at NERSC: a robot fetches backup tapes from walls of cartridges.
+:::
+
 In Compose, a backup is one more one-off job, kept out of normal starts with a profile (chapter 14):
 
 ```yaml

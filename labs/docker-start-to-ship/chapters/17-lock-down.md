@@ -41,6 +41,12 @@ web API that needs none of them.
 :::
 
 :::step{type=concept title="Four settings"}
+Strong walls alone have never been enough. This vault door of the Ocean National Bank in New York looked impregnable, and burglars still got in, in 1869. Real security comes in layers, each catching what the one before misses.
+
+:::photo{src="/lesson-images/docker/ocean-national-bank-vault.webp" alt="An engraving of a heavy, ornate bank vault door standing open, with an inner barred gate behind it" credit="Unknown author" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3AOcean_National_Bank_vault_door.png"}
+The vault of the Ocean National Bank, New York, drawn at the time of its robbery in 1869.
+:::
+
 Linux splits root's power into about forty **capabilities**, and Docker gives a container a fixed subset. Four
 settings take away what Busboard's API does not need:
 

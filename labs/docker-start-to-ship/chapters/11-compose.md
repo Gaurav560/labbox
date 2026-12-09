@@ -50,6 +50,12 @@ services:
 | `depends_on:` | start these services first | starting them in order by hand |
 | `init: true` | Docker's init as process 1 | `--init` |
 
+A conductor's full score puts every instrument's part on one page, and the whole orchestra plays from it together. `compose.yaml` is that score for Busboard: every service, in one file, started together.
+
+:::photo{src="/lesson-images/docker/orchestra-score.webp" alt="An open orchestral score on a stand, its page showing many lines of music, one for each instrument" credit="Gerarus" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File%3ANabucco%2C_score%2C_2014.jpg"}
+The score of Verdi's Nabucco at the Bolshoi Theatre: every part of the orchestra on one page.
+:::
+
 Two things Compose does without being asked:
 
 - It creates a **network for the project**, `busboard_default`, and puts every service on it. The service names
