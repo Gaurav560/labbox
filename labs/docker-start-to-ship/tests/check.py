@@ -30,6 +30,7 @@ CHAPTERS = {
     "compose": ("ch11", "11-compose", ["compose_up", "compose_tidy"]),
     "healthchecks": ("ch12", "12-healthchecks", ["healthchecks", "startup_order"]),
     "postgres-redis": ("ch13", "13-postgres-redis", ["migrate_route", "redis_persist"]),
+    "dev-loop": ("ch14", "14-dev-loop", ["watch_rules", "profiles_include"]),
 }
 
 

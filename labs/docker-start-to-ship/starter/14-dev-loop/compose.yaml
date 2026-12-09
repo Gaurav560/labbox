@@ -1,0 +1,65 @@
+# Busboard, the whole thing. Start: docker compose up -d --build --wait   Stop: docker compose down
+# compose.override.yaml (development settings) is merged in automatically when it is next to this file.
+name: busboard
+
+# TODO (task profiles_include): include tools.yaml, which you will write: an adminer service behind the profile tools.
+
+services:
+  db:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_PASSWORD: busboard
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 15
+
+  cache:
+    image: redis:8.6-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - cache-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 15
+
+  migrate:
+    image: postgres:19-alpine
+    command: ["sh", "-c", "for f in /migrations/*.sql; do echo \"applying $$f\"; psql -q -h db -U postgres -v ON_ERROR_STOP=1 -f $$f || exit 1; done"]
+    environment:
+      PGPASSWORD: busboard
+    volumes:
+      - ./migrations:/migrations:ro
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: ./api
+    image: busboard-api:0.8
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      cache: { condition: service_healthy }
+
+  feed:
+    build: ./feed
+    image: busboard-feed:2.0
+    init: true
+    depends_on:
+      cache: { condition: service_healthy }
+
+  web:
+    image: nginxinc/nginx-unprivileged:1.30-alpine
+    volumes:
+      - ./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./web/html:/usr/share/nginx/html:ro
+    ports:
+      - "8080:8080"
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  db-data:
+  cache-data:
