@@ -335,3 +335,34 @@ chapters:
         examples:
           - call: docker build --target test .
             gives: "#13 0.777 3 passed, 1 warning in 0.16s"
+  - id: networking
+    title: Container networking
+    file: chapters/10-networking.md
+    minutes: 50
+    folder: 10-networking
+    part: Many containers
+    tasks:
+      - id: wire_by_name
+        title: a network where names work
+        xp: 15
+        hints:
+          - "busnet is missing, or db, cache or api is not on it, so the API cannot find the others by name."
+          - "docker network create, then --network busnet on all three docker run lines."
+          - "Create busnet safely (2>/dev/null || true), run db with its password and the busnet-db volume, cache, and api with -p 8080:8080, all with --network busnet; then load stops.sql."
+        examples:
+          - call: curl -s localhost:8080/api/deps
+            gives: '{"db":"ok","cache":"ok"}'
+          - call: curl -s localhost:8080/api/stops
+            gives: '[{"route":"1","name":"Railway Station"},...]'
+      - id: publish_only_api
+        title: publish only the API
+        xp: 15
+        hints:
+          - "db or cache still publishes a port, or api publishes none."
+          - "Containers on the same network need no published ports to reach each other."
+          - "No -p on the db and cache lines; keep -p 8080:8080 on the api line, then run the script again."
+        examples:
+          - call: docker port db
+            gives: (nothing)
+          - call: docker port api
+            gives: 8080/tcp -> 0.0.0.0:8080

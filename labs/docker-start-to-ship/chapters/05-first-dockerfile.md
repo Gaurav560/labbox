@@ -110,7 +110,15 @@ cd /workspace/05-first-dockerfile
 time docker build -t busboard-api:0.1 .
 ```
 
-Leave `.dockerignore` as it is for now. Then run the image you made, with nothing but its name:
+Leave `.dockerignore` as it is for now. Before running it, retire the prototype: `board-proto` from chapter 0 still
+holds port 8080 (its restart policy even brings it back when the machine restarts), and two containers cannot publish
+the same port. The API takes over the board from now on:
+
+```bash run
+docker rm -f board-proto
+```
+
+Then run the image you made, with nothing but its name:
 
 ```bash run
 docker run -d --name api-try -p 8080:8080 busboard-api:0.1 >/dev/null
@@ -140,6 +148,8 @@ The usual slips:
   the context did not contain it. Run it from `05-first-dockerfile`, or give the folder as the last argument.
 - **`--host 127.0.0.1`** (or no `--host`, which means the same for uvicorn): the container runs but nobody outside
   can reach it, exactly board-broken-2 from chapter 3.
+- **`Bind for 0.0.0.0:8080 failed: port is already allocated`**: another container (the old `board-proto`) still
+  publishes 8080. `docker ps` shows which; remove it.
 
 Press **Check**.
 :::
