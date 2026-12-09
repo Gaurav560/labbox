@@ -474,3 +474,30 @@ chapters:
         examples:
           - call: docker compose --profile tools config --services
             gives: "... adminer"
+  - id: restarts-limits
+    title: Restarts, limits and failure
+    file: chapters/15-restarts-limits.md
+    minutes: 50
+    folder: 15-restarts-limits
+    part: Running it like production
+    tasks:
+      - id: limits_everywhere
+        title: a ceiling for every service
+        xp: 15
+        hints:
+          - "One of db, cache, api, feed or web has no memory, CPU or process limit."
+          - "Three keys on each service: mem_limit with a unit, cpus, and pids_limit."
+          - "db and api 256m, cache and feed 64m, web 32m; cpus 0.5 and pids_limit 200 on all five; then docker compose up -d."
+        examples:
+          - call: docker stats --no-stream
+            gives: "busboard-feed-1 26.66MiB / 64MiB"
+      - id: feed_restarts
+        title: the worker comes back by itself
+        xp: 15
+        hints:
+          - "feed has no restart policy, so after a crash it stays down."
+          - "One key under feed: restart, with the policy that restarts after any exit unless you stopped it yourself."
+          - "The policy is unless-stopped; then docker compose up -d so the container is recreated with it."
+        examples:
+          - call: docker inspect -f "{{.RestartCount}}" busboard-feed-1
+            gives: "2 (after the leak)"
