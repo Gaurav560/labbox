@@ -1,0 +1,4 @@
+# Rules for the whole namespace busboard (chapter 11): defaults for containers that state no resources, and a cap on
+# what all of Busboard's pods may reserve together.
+# TODO (task resources_everywhere): a LimitRange busboard-defaults (default request 50m and 64Mi, default memory limit
+# 128Mi) and a ResourceQuota busboard-quota (requests.cpu 1, requests.memory 1Gi, limits.memory 1500Mi, pods 20)

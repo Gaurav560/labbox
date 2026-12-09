@@ -339,3 +339,30 @@ chapters:
         examples:
           - call: kubectl get endpointslices -n ch10-staging
             gives: "api-...   IPv4   8080   10.252.0.95"
+  - id: resources
+    title: Requests, limits, OOMKilled and in-place resize
+    file: chapters/11-resources.md
+    minutes: 55
+    folder: 11-resources
+    setup: ["sh", "/lab/setup/11-resources.sh"]
+    tasks:
+      - id: resources_everywhere
+        title: resources for every container
+        xp: 15
+        hints:
+          - "Check wants CPU and memory requests and a memory limit on every running container in busboard, db-0 Guaranteed, and the namespace's LimitRange and ResourceQuota."
+          - "resources sits in each container, next to image and ports, with requests and limits inside. Guaranteed means requests equal to limits for both CPU and memory."
+          - "Fill the TODO in each of the five manifests with the values it names, write limits.yaml (a LimitRange and a ResourceQuota, separated by ---), apply the folder and wait for every rollout."
+        examples:
+          - call: kubectl describe resourcequota busboard-quota -n busboard
+            gives: "requests.memory   544Mi   1Gi"
+      - id: hog_resize
+        title: resize the hog in place
+        xp: 15
+        hints:
+          - "Check wants the same hog pod the setup made, with a memory limit of 256Mi applied, and OOMKilled as its last end."
+          - "A running pod's resources change through its resize subresource: kubectl patch pod ... --subresource resize, with a patch naming the container."
+          - "kubectl patch pod hog -n ch11 --subresource resize --patch with containers, name hog, resources requests and limits memory 256Mi. Do not delete the pod."
+        examples:
+          - call: kubectl exec hog -n ch11 -- cat /sys/fs/cgroup/memory.max
+            gives: "268435456"

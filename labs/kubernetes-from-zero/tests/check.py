@@ -27,6 +27,7 @@ CHAPTERS = {
     "whole-board": ("ch08", "08-whole-board", ["whole_board", "web_config"]),
     "probes": ("ch09", "09-probes", ["api_probes", "outage_drill"]),
     "debugging": ("ch10", "10-debugging", ["fix_two", "fix_other_two"]),
+    "resources": ("ch11", "11-resources", ["resources_everywhere", "hog_resize"]),
 }
 
 
