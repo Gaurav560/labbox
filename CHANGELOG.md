@@ -1,5 +1,18 @@
 # Changelog
 
+## 10 December: CI tests every lab the way the server runs it (go-basics and 20 more labs failed only on CI)
+
+- go-basics: its check script copied the hidden test file into the learner's chapter folder and ignored a failed copy.
+  It now tests a scratch copy (go.mod and the chapter's folder in /tmp/ws), whoever owns the learner's files.
+- The cause on CI: the runner's user is uid 1001, the learner's uid 1000. The backend hands workspace and service files
+  to uid 1000 and quietly skips that when it may not, so checks, chapter setups (git-without-fear, linux-on-call),
+  Postgres (express-api, sql-from-zero, both Postgres courses) and Redis could not write their files. The live server
+  is not affected (its backend runs as `ubuntu`, uid 1000). `scripts/ci_changed_labs.sh` now runs test-lab as root,
+  so the hand-over works as on the server.
+- CI also builds every base (rust and ai-python were missing) and, first, the lab images other labs start from
+  (forward-deployed-engineer for three AI labs, langchain for langgraph, redis-in-practice for rate-limiter, spring-ai
+  then mcp-servers for mcp-production). A change to the CI script now tests every lab.
+
 ## 10 December: Kubernetes from zero is complete and listed (25 chapters, 50 tasks, 24 photos)
 
 - Part 4, Exposed and protected (chapters 15 to 19): the Gateway API through Traefik with a canary by weight; RBAC (a
