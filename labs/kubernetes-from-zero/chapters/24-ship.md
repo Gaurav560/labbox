@@ -126,6 +126,12 @@ Press **Check**. It runs the same drill.
 :::
 
 :::step{type=concept title="What you built, and what one node does not teach"}
+Ships are launched once, with ceremony, after every system on board has been checked; the hard work is all in the yard before. Busboard's launch was the same: a checklist and a drill, after twenty-four chapters of work.
+
+:::photo{src="/lesson-images/kubernetes/ship-launch.webp" alt="A grey naval ship sliding down a slipway at its launch ceremony, with streamers and coloured smoke, and officers in white uniforms watching" credit="Ministry of Defence, India" license="Government Open Data License (India)" source="https://commons.wikimedia.org/wiki/File%3ALaunch_ceremony_of_Anjadip%2C_3rd_of_eight_ships_of_ASW_Shallow_Water_Craft_Project.jpg"}
+The launch of INS Anjadip, an Indian Navy anti-submarine craft: a ceremony after the work is done.
+:::
+
 In five parts, from one pod to a release:
 
 | Part | Chapters | Busboard ended with |
@@ -149,6 +155,12 @@ Those are the next things to practise, on a multi-node playground or a cloud acc
 :::
 
 :::step{type=concept title="Next steps: the two certifications"}
+For the parts this course could not teach on one node, the best-known next step is **Kubernetes the Hard Way**, a free guide by Kelsey Hightower, one of Kubernetes' best-known teachers: it builds a cluster by hand, machine by machine, with no installer, so you see every part this cluster hid from you.
+
+:::photo{src="/lesson-images/kubernetes/kelsey-hightower.webp" alt="Kelsey Hightower, a man with a shaved head and a short beard, in a grey hooded jacket, sitting in an interview" credit="GitLab" license="CC BY 3.0" source="https://commons.wikimedia.org/wiki/File%3AKelsey_Hightower_%28cropped%2C_brightened%29.png"}
+Kelsey Hightower, author of Kubernetes the Hard Way.
+:::
+
 The Linux Foundation's two practical exams fit this course well. Both are taken in a browser with a real terminal, on
 real clusters, with two hours of tasks, on Kubernetes 1.37, at USD 445 each (one retake included, valid two years):
 

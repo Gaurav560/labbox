@@ -91,6 +91,12 @@ Press **Check**. It tries two bad routes with server dry runs.
 :::
 
 :::step{type=concept title="An operator: a reconcile loop you write"}
+Before computers, a railway signal box had a person at a frame of levers, watching the trains on the line and setting signals and points to match: the job of keeping the world in step with the timetable. An operator is that signalman, as a program.
+
+:::photo{src="/lesson-images/kubernetes/signal-box-lever-frame.webp" alt="A row of tall red, blue and white levers in a railway signal box, with a wooden floor and windows behind" credit="Roger Jones" license="CC BY-SA 2.0" source="https://commons.wikimedia.org/wiki/File%3ASignal_box_lever_frame_-_geograph.org.uk_-_2998668.jpg"}
+The lever frame of a signal box: a person kept the line in step with the timetable.
+:::
+
 An **operator** is a controller for your own kind: a program that watches BusRoutes and makes the world match them.
 `23-operator/operator/operator.py` uses **kopf** (Kubernetes Operator Pythonic Framework), which turns Python functions
 into handlers:

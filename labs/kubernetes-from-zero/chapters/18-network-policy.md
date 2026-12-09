@@ -15,6 +15,12 @@ exactly the connections the board uses, and prove it with a matrix of eight conn
 :::
 
 :::step{type=concept title="Policies select pods, and add up"}
+Ships are divided into compartments by **watertight doors**. A hole in the hull floods one compartment, and the doors keep the water out of the rest. Network policies divide a cluster the same way: a breach in one pod should stay in that pod.
+
+:::photo{src="/lesson-images/kubernetes/watertight-door.webp" alt="A heavy grey watertight door, standing open, in the engine room of a ship, with machinery on either side" credit="Hervé Cozanet" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File%3AWatertight_door_Abeille_Bourbon.jpg"}
+A watertight door on the salvage tug Abeille Bourbon: one compartment can flood, the rest stay dry.
+:::
+
 A NetworkPolicy has three parts:
 
 | Part | Means |

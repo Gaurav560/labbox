@@ -16,6 +16,12 @@ and change a setting that rolls the API out by itself.
 :::
 
 :::step{type=concept title="A base and its overlays"}
+A tailor does not cut a new shirt for every customer from scratch; he takes a good pattern and alters it: longer sleeves here, a narrower collar there. A base and its overlays are a pattern and its alterations.
+
+:::photo{src="/lesson-images/kubernetes/tailor.webp" alt="A tailor in a white kurta working at an old black treadle sewing machine on a wooden table, cloth spread around him" credit="Jorge Royan" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File%3AIndia_-_Varanasi_tailor_sewing_machine_-_1096.jpg"}
+A tailor at his sewing machine in Varanasi: one pattern, altered for each customer.
+:::
+
 `21-kustomize/` holds:
 
 ```text

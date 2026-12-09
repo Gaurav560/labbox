@@ -16,6 +16,12 @@ Ingress, and split the API's traffic 90/10 with a canary, using nothing but two 
 :::
 
 :::step{type=concept title="Three objects, three owners"}
+For a century, people arriving in Bombay by sea came ashore through one arch, the Gateway of India, and went on into the city from there. A cluster's gateway is that arch: one front door, through which every outside request enters and is sent on its way.
+
+:::photo{src="/lesson-images/kubernetes/gateway-of-india.webp" alt="The Gateway of India in Mumbai, a large basalt arch with four turrets, with a crowd of visitors on the plaza in front of it under a blue sky" credit="A.Savin" license="Free Art License" source="https://commons.wikimedia.org/wiki/File%3AMumbai_03-2016_30_Gateway_of_India.jpg"}
+The Gateway of India, Mumbai: one front door for everyone arriving.
+:::
+
 The Gateway API splits the old Ingress into three kinds of object, because three different people own them:
 
 | Object | Owned by | Says |

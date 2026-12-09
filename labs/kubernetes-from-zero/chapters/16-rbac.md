@@ -25,6 +25,12 @@ the control room a read-only kubeconfig, and take the unused tokens away from Bu
 :::
 
 :::step{type=concept title="Who, then what"}
+A building's keys are handed out by job: the cleaner's ring opens the corridors and the store room, not the safe. RBAC hands out rights to the API the same way, and the rule is the same as for keys: nobody gets one they do not need.
+
+:::photo{src="/lesson-images/kubernetes/key-ring.webp" alt="A ring of several metal keys of different shapes, with a small red pocket knife hanging from it" credit="Basile Morin" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File%3AKey_ring.jpg"}
+A ring of keys: each one opens some doors, and no others.
+:::
+
 Every request to the API server passes three gates, in order:
 
 | Gate | Asks | Here |

@@ -15,6 +15,12 @@ application, then upgrade it, roll it back, and test it with Helm's own test pod
 :::
 
 :::step{type=concept title="Charts, values, releases"}
+Helm takes its words from the sea: a helm steers a ship, and a **chart** is the map a navigator plans with. A Helm chart is a plan for an application, and values are the course you set on it.
+
+:::photo{src="/lesson-images/kubernetes/nautical-chart.webp" alt="A detailed nautical chart of Puget Sound with coastlines, depth soundings, channels and compass roses" credit="National Oceanic and Atmospheric Administration" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3APuget_Sound_Nautical_Chart_NOAA_%28April_2017%29.jpg"}
+A NOAA nautical chart of Puget Sound: the map a navigator works from.
+:::
+
 `22-helm/charts/busboard/` is a chart:
 
 | File | Holds |

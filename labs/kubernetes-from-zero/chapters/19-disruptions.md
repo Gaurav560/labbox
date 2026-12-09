@@ -17,6 +17,12 @@ the highest priority in Busboard.
 :::
 
 :::step{type=concept title="Evictions and budgets"}
+Railways do their planned work at night, in blocks agreed in advance, and never on a line that has no other way round. A disruption budget is that agreement, written down for each application.
+
+:::photo{src="/lesson-images/kubernetes/night-track-maintenance.webp" alt="Railway workers in orange vests doing maintenance on tracks at night under floodlights at a station" credit="Tbatb" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File%3AMaintenance_of_Tracks_in_TRA_Hsinchu_Station.jpg"}
+Planned work at night on the tracks of Hsinchu station: disruption, by agreement.
+:::
+
 Two kinds of disruption:
 
 | Kind | Examples | Can Kubernetes negotiate? |

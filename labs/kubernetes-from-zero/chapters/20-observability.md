@@ -58,6 +58,12 @@ node. The JSON shape is what makes those stores useful: you search fields, not t
 :::
 
 :::step{type=concept title="Metrics, Prometheus and four golden signals"}
+An air traffic controller does not wait for a pilot to call with a problem: the radar shows every aircraft, all the time, and an alarm sounds when two come too close. Metrics and alerts give a service the same kind of screen.
+
+:::photo{src="/lesson-images/kubernetes/radar-scope.webp" alt="A round radar display in a dark control room, with aircraft positions and lines drawn on a dark blue background" credit="Lance Cpl. Donald Dugger, U.S. Marine Corps" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3AAir_Traffic_Control_Plays_a_Key_Role_at_MCAS_Iwakuni_%289602424%29.jpg"}
+An air traffic control radar screen: everything at once, all the time.
+:::
+
 A log line describes one event; a **metric** is a number sampled over time: requests so far, the 95th percentile
 latency, the age of the arrivals. **Prometheus**, the CNCF's second project after Kubernetes, works by **scraping**:
 every 15 seconds it asks each target's `/metrics` for its current numbers and stores them as time series. You ask it

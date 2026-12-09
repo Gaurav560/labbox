@@ -15,6 +15,12 @@ container and port-forward along the way.
 :::
 
 :::step{type=concept title="A routine, in order"}
+Emergency teams facing many casualties do not treat the first person they reach first. They **triage**: a quick look at each, and a coloured tag that sorts them into a few families, each with its own next step. A pod's STATUS column does the same job for faults.
+
+:::photo{src="/lesson-images/kubernetes/triage-tags.webp" alt="Three white triage tags with Japanese writing, each with a tear-off strip of black, red, yellow and green at the bottom" credit="Genppy" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3ATriage_tags_%28Tokyo_Fire_Department%29.jpg"}
+Triage tags of the Tokyo Fire Department: one look, one family, one next step.
+:::
+
 Search in the order a request travels backwards, cheapest checks first:
 
 1. **Pods.** `kubectl get pods`: is each one `Running` and `READY 1/1`? If not, its STATUS says which family of
