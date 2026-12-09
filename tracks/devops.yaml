@@ -56,6 +56,23 @@ nodes:
   - id: nginx
     title: Nginx and 502s
     requires: [linux-servers]
-  - id: kubernetes
-    title: Kubernetes
+  - id: k8s-objects
+    title: Pods and the API
     requires: [docker]
+    chapters: [kubernetes-from-zero/first-pod, kubernetes-from-zero/api-objects, kubernetes-from-zero/inside-a-pod, kubernetes-from-zero/deployments, kubernetes-from-zero/services-dns]
+  - id: k8s-busboard
+    title: An app on Kubernetes
+    requires: [k8s-objects]
+    chapters: [kubernetes-from-zero/config-secrets, kubernetes-from-zero/storage, kubernetes-from-zero/postgres, kubernetes-from-zero/whole-board, kubernetes-from-zero/probes]
+  - id: k8s-day2
+    title: Day-2 operations
+    requires: [k8s-busboard]
+    chapters: [kubernetes-from-zero/debugging, kubernetes-from-zero/resources, kubernetes-from-zero/rolling-updates, kubernetes-from-zero/autoscaling, kubernetes-from-zero/backups]
+  - id: k8s-secure
+    title: Exposed and protected
+    requires: [k8s-day2]
+    chapters: [kubernetes-from-zero/gateway, kubernetes-from-zero/rbac, kubernetes-from-zero/pod-security, kubernetes-from-zero/network-policy, kubernetes-from-zero/disruptions]
+  - id: kubernetes
+    title: Observe, package and ship
+    requires: [k8s-secure]
+    chapters: [kubernetes-from-zero/observability, kubernetes-from-zero/kustomize, kubernetes-from-zero/helm, kubernetes-from-zero/operator, kubernetes-from-zero/ship]

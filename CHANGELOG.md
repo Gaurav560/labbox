@@ -1,5 +1,26 @@
 # Changelog
 
+## 10 December: Kubernetes from zero is complete and listed (25 chapters, 50 tasks, 24 photos)
+
+- Part 4, Exposed and protected (chapters 15 to 19): the Gateway API through Traefik with a canary by weight; RBAC (a
+  least-privilege deployer, a read-only dispatcher with a 24 h token, no service account tokens in pods); the
+  restricted Pod Security level on every workload and Busboard's own CEL guardrails (a ValidatingAdmissionPolicy
+  refusing `:latest` and missing memory limits); NetworkPolicy from default deny to the board's eight doors; disruption
+  budgets (a drain that stops at the database), spread, taints and a PriorityClass.
+- Part 5, Observe, package and ship (chapters 20 to 24): logs across pods, API 1.3.0 with Prometheus metrics, and an
+  alert proven by a drill (FeedStale fired 71 s after the feed stopped); Kustomize (one base, two overlays, a hashed
+  ConfigMap that rolls the API by itself); Busboard as a Helm chart, taken over from kubectl with Helm 4's
+  `--take-ownership --force-conflicts`, upgraded, rolled back and tested; a BusRoute CRD and a small operator in Python
+  (kopf); release day, with `release_check.py` (generated from the grader's own checks) and a drill, as the conclusion.
+- Fifteen more photos, 24 in all, each in a concept or history step beside the idea it eases (a thermostat for spec and
+  status, triage tags for debugging, a watertight door for network policy, a signal box lever frame for the operator,
+  and so on); public domain or Creative Commons, credited.
+- Listed: `listed: false` removed; the DevOps track's Kubernetes node is now five nodes, one per part (the last keeps
+  the id `kubernetes`); `test_test_lab` covers the lab and skips where Sysbox is missing.
+- Measured on the 2 GB machine: k3s about 766 MB, Prometheus 42 MiB, the operator about 90 MiB; the canary is retired
+  in chapter 20 to leave room.
+- test-lab green for all 25 chapters in one run on one Sysbox machine (about 20 minutes; every starter fails, every solution passes).
+
 ## 10 December, early morning: Kubernetes from zero, chapters 0 to 14 (Parts 1 to 3, hidden)
 
 - New lab `kubernetes-from-zero` (owner: "yes build it, kubernetes-from-zero is fine"), `listed: false` while built:

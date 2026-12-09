@@ -592,7 +592,7 @@ Add `docker` to `workspace.packages` so builds can pull through the machine's pr
 the shared cache `labbox-docker-mirror` (`mirror:5000`). Checks run inside the learner's own machine with
 `check.mode: machine`, because a throwaway check container has no engine. `test-lab` handles such labs chapter by
 chapter (`solution/<folder>/apply.sh`), and `test_test_lab` skips them where Sysbox is missing. Host setup:
-`deploy/SYSBOX.md`. The first such course is `docker-start-to-ship`.
+`deploy/SYSBOX.md`. The first such courses are `docker-start-to-ship` and `kubernetes-from-zero` (on `labbox/kube:v1`).
 
 ### AI labs and the LLM gateway (Phase E)
 

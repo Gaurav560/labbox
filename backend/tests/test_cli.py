@@ -88,14 +88,14 @@ def test_new_lab_refuses(tmp_path: Path):
 
 
 @pytest.mark.docker
-@pytest.mark.parametrize("lab", ["python-basics", "java-basics", "fastapi-first-api", "spring-boot-first-api", "postgres-indexing-incident", "javascript-inside-out", "go-basics", "sql-from-zero", "express-api", "redis-in-practice", "linux-on-call", "git-without-fear", "postgres-transactions-and-locks", "rate-limiter", "javascript-basics", "spring-ai", "langchain4j", "langchain", "langgraph", "rust-basics", "rag-vector-databases", "forward-deployed-engineer", "agent-security", "mcp-servers", "mcp-production", "evals-and-observability", "agent-from-scratch", "challenges", "docker-start-to-ship"])  # one or more per template
+@pytest.mark.parametrize("lab", ["python-basics", "java-basics", "fastapi-first-api", "spring-boot-first-api", "postgres-indexing-incident", "javascript-inside-out", "go-basics", "sql-from-zero", "express-api", "redis-in-practice", "linux-on-call", "git-without-fear", "postgres-transactions-and-locks", "rate-limiter", "javascript-basics", "spring-ai", "langchain4j", "langchain", "langgraph", "rust-basics", "rag-vector-databases", "forward-deployed-engineer", "agent-security", "mcp-servers", "mcp-production", "evals-and-observability", "agent-from-scratch", "challenges", "docker-start-to-ship", "kubernetes-from-zero"])  # one or more per template
 def test_test_lab(lab: str, capsys):
     """Starter fails every task, solution passes every task (image must be built)."""
     from tests.test_e2e_docker import _docker_ready
 
     if not _docker_ready():
         pytest.skip("Docker or lab images not available")
-    if lab == "docker-start-to-ship":
+    if lab in ("docker-start-to-ship", "kubernetes-from-zero"):
         from tests.test_sysbox import _sysbox_ready
 
         if not _sysbox_ready():

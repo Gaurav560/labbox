@@ -1,4 +1,4 @@
-# Handoff: where the work stands (5 December 2026)
+# Handoff: where the work stands (10 December 2026)
 
 Read this first when a session starts. `AGENTS.md` has the rules and how to run and test, `ROADMAP.md`
 the status of every lab and phase, `CHANGELOG.md` the history (newest first), `CONTENT_STANDARD.md` what a
@@ -13,11 +13,10 @@ update it at the end of every session. Earlier, longer versions of it are in git
   DONE too: the shared Docker Hub cache (services._ensure_mirror, alias mirror:5000, registry:3).
   DONE too: Sysbox on the AWS server (9 December, 01:57, backup first). DONE too: `check.mode: machine` and the proxy
   in Docker's client config. DONE too (10 December, early morning): the Docker course, all 24 chapters test-lab green,
-  26 photos, 5 diagrams, listed, LIVE (release 3bcb3217). NOW: Kubernetes, APPROVED by the owner (9 December, night: "yes build it,
-  kubernetes-from-zero is fine"): lab `kubernetes-from-zero`, 25 chapters (0 to 24), 50 tasks, Busboard continued, the
-  syllabus in `reports/Kubernetes courses.md` section 7. DONE: chapters 0 to 14 (Parts 1 to 3), test-lab green, nine
-  photos, labbox/docker and labbox/kube bases copied to the server. NEXT: Part 4 (15 Gateway API, 16 RBAC, 17 pod
-  security and admission, 18 NetworkPolicy, 19 disruptions and scheduling), then Part 5 (20 to 24), then list it.
+  26 photos, 5 diagrams, listed, LIVE (release 3bcb3217). DONE too (10 December): the Kubernetes course `kubernetes-from-zero` (owner: "yes build it, kubernetes-from-zero is
+  fine"): Busboard continued on k3s in a Sysbox machine, 25 chapters (0 to 24), 50 tasks, 24 photos, all 25 chapters test-lab green,
+  listed (DevOps track: five nodes, one per part). DEPLOY_HANDOFF. Open: go-basics fails on a fresh CI build (seen in a
+  deploy run, not caused by this work; look into it); Docker Hub credentials still to come from the owner.
   Capture machine: `tools/authoring/capture.sh start kubernetes-from-zero <dir>`, copy chapter folders into <dir>/ws,
   stream tests in with `tar ... | docker exec -i labcap tar -C /checkN/tests -x` (docker cp cannot overwrite).
 - **9 December, night: custom labs built** (not deployed). Hackathons built too (not deployed). Next in the owner's order: Docker + Kubernetes (check Sysbox on kernel 7.0 first), then the nginx proxy. The server needs
