@@ -231,3 +231,29 @@ chapters:
         examples:
           - call: kubectl get storageclass busboard-retain
             gives: "busboard-retain   rancher.io/local-path   Retain   WaitForFirstConsumer   false"
+  - id: postgres
+    title: Postgres as a StatefulSet, migrations as a Job
+    file: chapters/07-postgres.md
+    minutes: 50
+    folder: 07-postgres
+    tasks:
+      - id: db_statefulset
+        title: Postgres as a StatefulSet
+        xp: 15
+        hints:
+          - "Check wants the StatefulSet db naming its headless Service, with a claim template data on busboard-retain, and Postgres answering in db-0."
+          - "serviceName sits directly under the StatefulSet's spec; volumeClaimTemplates is a list of claims, each with metadata.name and a claim spec, also directly under spec."
+          - "Add serviceName db, and a volumeClaimTemplates entry named data with accessModes ReadWriteOnce, storageClassName busboard-retain and a 512Mi request. Create the Secret db-credentials first (see the lesson), then apply."
+        examples:
+          - call: kubectl get pvc -n busboard data-db-0
+            gives: "data-db-0   Bound   pvc-...   512Mi   RWO   busboard-retain"
+      - id: migrate_job
+        title: the schema by a Job
+        xp: 15
+        hints:
+          - "Check wants a ConfigMap migrations with the two SQL files, and a Job migrate that completed, with its retry limit and clean-up time set."
+          - "backoffLimit and ttlSecondsAfterFinished are fields of the Job's spec, beside template. The migrations volume is a configMap volume, like Secret volumes in chapter 5."
+          - "Create the ConfigMap from the folder ../busboard/migrations, set backoffLimit 4 and ttlSecondsAfterFinished 86400, add a volume named migrations from the ConfigMap migrations, apply, and wait for the job to complete."
+        examples:
+          - call: kubectl logs job/migrate -n busboard
+            gives: "applying /migrations/001_stops.sql ... applying /migrations/002_route_7.sql"

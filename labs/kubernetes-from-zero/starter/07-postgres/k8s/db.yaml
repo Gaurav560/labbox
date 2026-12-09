@@ -1,0 +1,62 @@
+# Busboard's database (chapter 7): Postgres 19 as a StatefulSet, one copy with a stable name (db-0) and a disk of
+# its own on the Retain class, plus the headless Service that gives db-0 its DNS name.
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: db
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: db
+  ports:
+    - name: postgres
+      port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: db
+spec:
+  # TODO (task db_statefulset): the headless Service that names this set's pods
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: busboard
+      app.kubernetes.io/component: db
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: busboard
+        app.kubernetes.io/component: db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:19-alpine
+          # Small on purpose: this whole cluster has 2 GB.
+          args: ["-c", "shared_buffers=32MB", "-c", "max_connections=40"]
+          env:
+            - name: POSTGRES_PASSWORD_FILE
+              value: /etc/db/password
+          ports:
+            - containerPort: 5432
+          volumeMounts:
+            - name: credentials
+              mountPath: /etc/db
+              readOnly: true
+            - name: data
+              mountPath: /var/lib/postgresql
+      volumes:
+        - name: credentials
+          secret:
+            secretName: db-credentials
+            defaultMode: 0400
+  # TODO (task db_statefulset): a claim template named data: ReadWriteOnce, 512Mi, on busboard-retain
