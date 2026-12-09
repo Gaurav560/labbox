@@ -1,0 +1,3 @@
+# How much of Busboard may be taken down on purpose (chapter 19): drains, upgrades and evictions respect these.
+# TODO (task disruption_budgets): a PodDisruptionBudget api (at least 1 API pod always available) and a
+# PodDisruptionBudget db (no database pod may ever be evicted on purpose: at most 0 unavailable)

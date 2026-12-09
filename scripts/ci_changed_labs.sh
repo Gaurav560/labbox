@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # CI: build the base images and every lab changed since $BASE (default origin/main), then test-lab each.
-# A change under images/ or tools/templates/ tests every lab.
+# A change under images/ or tools/templates/ tests every lab, except images/docker, images/kube and images/egress: the
+# first two serve only Sysbox labs (which CI runners cannot run) and the egress proxy is not a lab base.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BASE="${BASE:-origin/main}"
 PY="${PYTHON:-python}"
 cd "$ROOT"
-changed="$(git diff --name-only "$BASE"...HEAD || true)"
+changed="$(git diff --name-only "$BASE"...HEAD | grep -vE '^images/(docker|kube|egress)/' || true)"
 if echo "$changed" | grep -qE '^(images/|tools/templates/|backend/app/(checker|containers|services|labs)\.py)'; then
   labs="$(ls -d labs/*/ | xargs -n1 basename)"
 else

@@ -37,7 +37,7 @@ def zero_downtime_update(here: str) -> str:
     loop = ("ok=0; bad=0; for i in $(seq 150); do if wget -q -O /dev/null -T 2 http://api/health/ready; then ok=$((ok+1)); "
             "else bad=$((bad+1)); fi; sleep 0.2; done; echo ok=$ok failed=$bad")
     pod = {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": name, "namespace": "busboard", "labels": {"labbox.check": "1"}},
-           "spec": {"restartPolicy": "Never", "containers": [{"name": "poll", "image": "busybox:1.37", "command": ["sh", "-c", loop],
+           "spec": {"restartPolicy": "Never", "automountServiceAccountToken": False, "securityContext": {"runAsNonRoot": True, "runAsUser": 65534, "seccompProfile": {"type": "RuntimeDefault"}}, "containers": [{"securityContext": {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}}, "name": "poll", "image": "busybox:1.37", "command": ["sh", "-c", loop],
                     "resources": {"requests": {"cpu": "10m", "memory": "16Mi"}, "limits": {"memory": "32Mi"}}}]}}
     kubectl("apply", "-f", "-", stdin=json.dumps(pod), check=True)
     try:

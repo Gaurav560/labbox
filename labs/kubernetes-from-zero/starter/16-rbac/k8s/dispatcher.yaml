@@ -1,0 +1,10 @@
+# The dispatcher (chapter 16): the depot's control room may look at everything Busboard runs, and change nothing.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dispatcher
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+# TODO (task dispatcher_no_tokens): a RoleBinding dispatcher-view giving the built-in ClusterRole view to the
+# ServiceAccount dispatcher, in busboard only

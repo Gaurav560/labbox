@@ -41,7 +41,7 @@ def scale_under_load(here: str) -> str:
     job = {"apiVersion": "batch/v1", "kind": "Job", "metadata": {"name": name, "namespace": "busboard", "labels": {"labbox.check": "1"}},
            "spec": {"parallelism": 2, "completions": 2, "backoffLimit": 0, "activeDeadlineSeconds": 150, "template": {
                "metadata": {"labels": {"labbox.check": "1"}},
-               "spec": {"restartPolicy": "Never", "containers": [{"name": "crowd", "image": "busybox:1.37", "command": ["sh", "-c", loop],
+               "spec": {"restartPolicy": "Never", "automountServiceAccountToken": False, "securityContext": {"runAsNonRoot": True, "runAsUser": 65534, "seccompProfile": {"type": "RuntimeDefault"}}, "containers": [{"securityContext": {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}}, "name": "crowd", "image": "busybox:1.37", "command": ["sh", "-c", loop],
                         "resources": {"requests": {"cpu": "50m", "memory": "16Mi"}, "limits": {"memory": "16Mi"}}}]}}}}
     kubectl("apply", "-f", "-", stdin=json.dumps(job), check=True)
     seen = 2

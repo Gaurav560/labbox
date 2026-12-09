@@ -1,0 +1,5 @@
+# Busboard's own rules (chapter 17), checked by the API server before any Deployment or StatefulSet is stored.
+# TODO (task guardrails): a ValidatingAdmissionPolicy busboard-guardrails for Deployments and StatefulSets (apps/v1,
+# CREATE and UPDATE) with two CEL validations: every container's image has a tag that is not latest, and every container
+# has a memory limit. Then a ValidatingAdmissionPolicyBinding busboard-guardrails with validationActions [Deny], for
+# namespaces labelled app.kubernetes.io/part-of=busboard.

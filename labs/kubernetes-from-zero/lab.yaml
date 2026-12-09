@@ -445,3 +445,136 @@ chapters:
         examples:
           - call: kubectl logs job/restore -n busboard
             gives: "restoring /backups/busboard-...dump ... stops in busboard_restore: 6"
+  - id: gateway
+    title: "Traffic in: the Gateway API (and why not Ingress NGINX)"
+    file: chapters/15-gateway.md
+    minutes: 55
+    folder: 15-gateway
+    part: Exposed and protected
+    setup: ["sh", "/lab/setup/15-gateway.sh"]
+    tasks:
+      - id: gateway_route
+        title: a Gateway and a route
+        xp: 15
+        hints:
+          - "Check wants the Gateway busboard Programmed, the route board Accepted with its references resolved, and board.varunpur.local answering through port 80."
+          - "A Gateway lists listeners (name, protocol, port); Traefik serves them on its entry points, and its web entry point is port 8000. An HTTPRoute lists rules, each with matches and backend references."
+          - "Gateway: one listener named http, protocol HTTP, port 8000. Route: a rule matching the path prefix /api that sends to api port 80, and a rule for / that sends to web port 8080."
+        examples:
+          - call: 'curl -s -H "Host: board.varunpur.local" 127.0.0.1/api/arrivals'
+            gives: '{"city": "Varunpur", ...}'
+      - id: canary_split
+        title: a 90/10 canary
+        xp: 15
+        hints:
+          - "Check wants the /api rule split by weight between api (90) and api-canary (10), the canary running, and about one request in ten reaching it."
+          - "A backend reference takes a weight; two references in one rule share its traffic in proportion."
+          - "Apply api-canary.yaml, then give the /api rule two backend references: api port 80 weight 90, and api-canary port 80 weight 10. Apply the route."
+        examples:
+          - call: kubectl get httproute board -n busboard
+            gives: "board   [\"board.varunpur.local\"]"
+  - id: rbac
+    title: RBAC and ServiceAccounts
+    file: chapters/16-rbac.md
+    minutes: 50
+    folder: 16-rbac
+    tasks:
+      - id: deployer_role
+        title: a deployment robot, least privilege
+        xp: 15
+        hints:
+          - "Check asks the API server what the ServiceAccount deployer may do: patch Deployments and read pods, and nothing more."
+          - "A Role is a list of rules (apiGroups, resources, verbs); a RoleBinding names subjects and a roleRef. Deployments are in the group apps, pods in the core group (an empty string)."
+          - "Rules: apps deployments with get, list, watch, patch; core pods with get, list. Then a RoleBinding deployer with the subject ServiceAccount deployer in busboard and a roleRef to the Role deployer."
+        examples:
+          - call: kubectl auth can-i get secrets -n busboard --as=$D
+            gives: "no"
+            note: D is system:serviceaccount:busboard:deployer
+      - id: dispatcher_no_tokens
+        title: a read-only dispatcher, and no tokens in pods
+        xp: 15
+        hints:
+          - "Check wants the dispatcher's kubeconfig to list pods but not Secrets, and no running Busboard pod to carry an API token."
+          - "The built-in ClusterRole view reads everything but Secrets; a RoleBinding can grant a ClusterRole in one namespace. A ServiceAccount can switch off token mounting for every pod that uses it."
+          - "RoleBinding dispatcher-view: subject the ServiceAccount dispatcher, roleRef ClusterRole view. Default ServiceAccount: automountServiceAccountToken false. Apply, restart every Deployment and the StatefulSet, run make-kubeconfig.sh."
+        examples:
+          - call: kubectl --kubeconfig dispatcher.kubeconfig get secrets
+            gives: "Error from server (Forbidden): secrets is forbidden: ..."
+  - id: pod-security
+    title: Pod security and admission policies
+    file: chapters/17-pod-security.md
+    minutes: 55
+    folder: 17-pod-security
+    tasks:
+      - id: restricted_namespace
+        title: a restricted namespace
+        xp: 15
+        hints:
+          - "Check wants the namespace busboard enforcing restricted, no pod there that restricted would refuse (finished Jobs too), and every workload ready."
+          - "A pod's securityContext holds the user and the seccomp profile; a container's holds privilege escalation, the read-only root file system and capabilities. The other manifests in k8s/ show the shape."
+          - "Fill api.yaml and feed.yaml like web.yaml (uid 10001), label the namespace via namespace.yaml, delete the Jobs migrate and restore, then apply the folder and wait for every rollout."
+        examples:
+          - call: kubectl get ns busboard --show-labels
+            gives: "... pod-security.kubernetes.io/enforce=restricted"
+      - id: guardrails
+        title: Busboard's own rules
+        xp: 15
+        hints:
+          - "Check sends server dry runs: a Deployment with an image tagged latest and one with no memory limit must be denied by busboard-guardrails; a good one must pass."
+          - "A ValidatingAdmissionPolicy has matchConstraints and a list of validations, each a CEL expression with a message; a binding names the policy, the actions and the namespaces."
+          - "Validations: containers.all(c, the image contains a colon and does not end with :latest) and containers.all(c, has(c.resources.limits) and memory in it). Binding: validationActions Deny, namespaceSelector on part-of=busboard."
+        examples:
+          - call: kubectl create deployment t -n busboard --image=busybox:latest --dry-run=server
+            gives: "... denied request: every image needs a fixed version tag ..."
+  - id: network-policy
+    title: "NetworkPolicy: who may talk to whom"
+    file: chapters/18-network-policy.md
+    minutes: 55
+    folder: 18-network-policy
+    tasks:
+      - id: policies_in_place
+        title: deny by default, and still work
+        xp: 15
+        hints:
+          - "Check wants a policy that denies everything in busboard, a policy that allows DNS, and the board still live through the Gateway."
+          - "An empty podSelector selects every pod; policyTypes with no rules allows nothing. DNS is egress to the kube-dns pods in kube-system on port 53."
+          - "Fill 00-default-deny.yaml (podSelector {} and both policy types) and 01-dns.yaml (egress to namespace kube-system, pods k8s-app=kube-dns, UDP and TCP 53), then apply the whole folder."
+        examples:
+          - call: kubectl get networkpolicy -n busboard
+            gives: "default-deny   <none> ... allow-dns   <none> ..."
+      - id: connection_matrix
+        title: the connection matrix
+        xp: 15
+        hints:
+          - "Check opens eight connections from pods wearing component labels: the board's four must work, four others must be blocked."
+          - "The database and Redis policies are ingress rules: from pods whose component is one of a list, on one port. matchExpressions with the operator In takes a list."
+          - "db: podSelector component db, ingress from components api, api-canary, migrate, backup on TCP 5432. cache: podSelector component cache, ingress from api, api-canary, feed on TCP 6379."
+        examples:
+          - call: bash try-edge.sh web db 5432
+            gives: "web    -> db     5432  blocked"
+  - id: disruptions
+    title: Disruptions, shutdown and scheduling
+    file: chapters/19-disruptions.md
+    minutes: 50
+    folder: 19-disruptions
+    tasks:
+      - id: disruption_budgets
+        title: budgets for planned disruptions
+        xp: 15
+        hints:
+          - "Check wants a budget keeping at least one API pod and allowing no database eviction, a dry-run eviction of db-0 refused, and the API's 20-second grace period."
+          - "A PodDisruptionBudget has a selector and either minAvailable or maxUnavailable. terminationGracePeriodSeconds sits in the pod spec, beside containers."
+          - "pdb.yaml: api with minAvailable 1 on component api; db with maxUnavailable 0 on component db. api.yaml: terminationGracePeriodSeconds 20. Apply both."
+        examples:
+          - call: kubectl get pdb -n busboard
+            gives: "api   1   N/A   1 ... db   N/A   0   0"
+      - id: scheduling
+        title: spread, priority, and a message read
+        xp: 15
+        hints:
+          - "Check wants preferred (not required) anti-affinity on the API with two ready pods, db-0 running with the PriorityClass busboard-critical, and the scheduler's message in answers.txt."
+          - "affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution is a list of weighted terms; priorityClassName sits in the pod spec. A pod's priority is fixed when it is created."
+          - "Weight 100, a labelSelector on component api, topologyKey kubernetes.io/hostname; a PriorityClass busboard-critical with value 1000000; priorityClassName in db.yaml; paste the FailedScheduling line you saw."
+        examples:
+          - call: kubectl get pod db-0 -n busboard -o jsonpath='{.spec.priority}'
+            gives: "1000000"

@@ -1,0 +1,78 @@
+# Busboard's API (chapter 17): runs as uid 10001, never root, on a read-only file system with a writable /tmp.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: api
+  annotations:
+    kubernetes.io/change-cause: restricted pod security
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  minReadySeconds: 5
+  progressDeadlineSeconds: 60
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: busboard
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: busboard
+        app.kubernetes.io/component: api
+    spec:
+      containers:
+        - name: api
+          image: busboard-api:1.2.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 192Mi
+          envFrom:
+            - configMapRef:
+                name: busboard-config
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # TODO (task restricted_namespace): container: no privilege escalation, a read-only root file system, drop ALL capabilities
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      # TODO (task restricted_namespace): pod: never root (uid 10001, group 10001, fsGroup 10001), seccomp RuntimeDefault
+      volumes:
+        - name: tmp
+          emptyDir: {}
