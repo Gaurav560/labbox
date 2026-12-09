@@ -662,3 +662,29 @@ chapters:
         examples:
           - call: docker buildx imagetools inspect localhost:5000/busboard-web:1.0
             gives: "Platform: linux/amd64 ... Platform: linux/arm64"
+  - id: prod-compose
+    title: The production Compose file
+    file: chapters/22-prod-compose.md
+    minutes: 50
+    folder: 22-prod-compose
+    tasks:
+      - id: two_replicas
+        title: two copies of the API
+        xp: 15
+        hints:
+          - "The api service runs one container, or all requests through the web front reach the same one."
+          - "deploy: with replicas under the api service; nginx finds both copies by the name api when it starts."
+          - "Set replicas to 2 under api's deploy key, docker compose up -d, and recreate web if it was already running."
+        examples:
+          - call: docker compose ps
+            gives: "busboard-api-1 and busboard-api-2, both healthy"
+      - id: backup_restore
+        title: a backup proven by a restore
+        xp: 15
+        hints:
+          - "backups/ has no dump yet, the newest dump does not restore with the live stops, or restore.sh fails."
+          - "A backup service in the ops profile runs pg_dump -Fc into ./backups as user 1000; restore.sh restores the newest into a scratch Postgres."
+          - "Run the job with docker compose --profile ops run and the remove-after flag, then write restore.sh from the lesson's script and run it."
+        examples:
+          - call: bash restore.sh
+            gives: "live: 6 stops / restored: 6 stops"
