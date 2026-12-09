@@ -282,7 +282,7 @@ REVISION  CHANGE-CAUSE
 ```
 
 Still revision 1: changing the number of copies is not a new version of the pod template, so no new ReplicaSet was
-made. Chapter 12 makes revision 2.
+made. The next change to the template (chapter 5) makes revision 2.
 
 Check deletes one of your pods, and expects two ready pods again within 45 seconds.
 

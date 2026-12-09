@@ -21,6 +21,7 @@ CHAPTERS = {
     "inside-a-pod": ("ch02", "02-inside-a-pod", ["feed_pod", "sidecar_job"]),
     "deployments": ("ch03", "03-deployments", ["api_deployment", "scale_declarative"]),
     "services-dns": ("ch04", "04-services-dns", ["api_service", "cache_and_preview"]),
+    "config-secrets": ("ch05", "05-config-secrets", ["api_config", "feed_secret"]),
 }
 
 

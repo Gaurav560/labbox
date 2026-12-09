@@ -178,3 +178,30 @@ chapters:
         examples:
           - call: curl -s 127.0.0.1:30081/health
             gives: '{"status":"ok"}'
+  - id: config-secrets
+    title: "Configuration: ConfigMaps and Secrets"
+    file: chapters/05-config-secrets.md
+    minutes: 50
+    folder: 05-config-secrets
+    part: Busboard on Kubernetes
+    tasks:
+      - id: api_config
+        title: the API's settings from a ConfigMap
+        xp: 15
+        hints:
+          - "Check wants the api container to take its environment from busboard-config, and a running api pod that sees LOG_FORMAT=json."
+          - "envFrom sits in the container, next to image and ports; each entry names a configMapRef."
+          - "Under the api container add envFrom with one configMapRef whose name is busboard-config, apply config.yaml and api.yaml, and wait for the rollout."
+        examples:
+          - call: kubectl exec -n busboard deploy/api -- printenv LOG_FORMAT
+            gives: json
+      - id: feed_secret
+        title: the feed's token from a Secret
+        xp: 15
+        hints:
+          - "Check wants a Secret feed-token made from busboard/secrets/feed_token.txt, and the feed Deployment reading it as a file at /etc/feed."
+          - "kubectl create secret generic takes --from-file=KEY=PATH. In the pod, a volume of type secret names the Secret; the container mounts the volume."
+          - "Create the Secret with the key feed_token from ../busboard/secrets/feed_token.txt; in feed.yaml add a secret volume for feed-token with defaultMode 0400 and mount it read-only at /etc/feed; apply, then delete the pod feed-proto."
+        examples:
+          - call: kubectl exec -n busboard deploy/feed -- ls -lL /etc/feed/feed_token
+            gives: "-r-------- 1 root root 23 ... /etc/feed/feed_token"
