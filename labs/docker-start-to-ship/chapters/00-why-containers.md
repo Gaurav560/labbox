@@ -102,6 +102,10 @@ The output explains itself, and it is worth reading line by line, because these 
 4. **`Hello from Docker!`** is printed by the program inside the container. When the program ended, the container
    stopped.
 
+:::diagram{name="docker-run"}
+The same steps, in order, behind every docker run.
+:::
+
 The download came from Docker Hub through this machine's shared image cache, so the next learner who asks for
 `hello-world` gets it at once. Chapter 20 shows how that cache works.
 :::

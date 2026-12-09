@@ -68,6 +68,10 @@ api exited
 The database is back; the API stays dead. Nothing will start it again. On a fast machine the race at a normal
 start-up is usually won by Postgres, and that is the trap: it works every day, until the morning the server is a little
 slower.
+
+:::diagram{name="docker-start-order"}
+What this chapter builds: each service starts only when the ones it needs are healthy.
+:::
 :::
 
 :::step{type=concept title="Healthchecks"}

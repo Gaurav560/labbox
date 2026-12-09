@@ -130,6 +130,10 @@ and uses it to shut down gracefully: stop taking new requests, finish the ones i
 | shell form | `CMD uvicorn app.main:app` | `/bin/sh` | no (10 s, then killed) |
 | exec form | `CMD ["uvicorn", "app.main:app"]` | uvicorn | yes |
 
+:::diagram{name="docker-stop"}
+Why the shell form takes ten seconds to stop and ends with exit code 137.
+:::
+
 The same holds for `ENTRYPOINT` (the deep dive below explains how it differs from `CMD`). In the exec form, nothing
 expands `$VARIABLES` (there is no shell to do it); the program must read its environment itself, as uvicorn and
 FastAPI do.

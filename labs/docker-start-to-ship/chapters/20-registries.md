@@ -60,6 +60,10 @@ lab machine on the server. It fetches an image from Docker Hub once and serves i
 because Docker Hub limits pulls: 100 every six hours for an anonymous address, 200 for a signed-in free account. A
 server full of learners, all behind one address, would hit that in minutes without the cache. Companies solve the
 same problem the same way: a pull-through cache (often the same `registry` program) in front of Docker Hub.
+
+:::diagram{name="docker-pull"}
+One pull on this machine, through the shared cache.
+:::
 :::
 
 :::step{type=task task=push_tags title="Your turn: your own registry" file="20-registries/push.sh" line="1-4"}
