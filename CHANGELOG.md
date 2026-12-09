@@ -1,5 +1,22 @@
 # Changelog
 
+## 10 December, early morning: Docker from zero to ship is listed (24 chapters, 48 tasks, 26 photos, 5 diagrams)
+
+- 18 more photos, 26 in all, each on the concept step whose idea it eases, with a lead sentence that makes the link
+  plain: electricity meters (cgroups), safe-deposit boxes (volumes), a railway semaphore (signals), a bus destination
+  blind (configuration), Saturn V stage separation (multi-stage builds), an orchestra score (Compose), a stethoscope
+  (healthchecks), Salvatore Sanfilippo (Redis), a pit stop (Compose Watch), a breaker panel (limits), a ship's log
+  (logs), the robbed Ocean National Bank vault (defence in depth), the Archimedes Palimpsest (deleted secrets), a
+  customs X-ray (scanning), a card catalogue (registries), break of gauge at Terowie (platforms), a tape library
+  (backups), a Mumbai bus depot (release day). All public domain or CC, credited with their Commons pages.
+- Five playing diagrams on photo-free steps: what `docker run` does (ch0), a rebuild after a one-line change (ch6),
+  the shell form's ten-second stop ending in 137 (ch7), Compose starting each service once its dependencies are healthy
+  (ch12), one pull through the shared Docker Hub cache (ch20). Both designs.
+- Docker Hub's pull limits in ch20 checked again: still 100 (anonymous) and 200 (signed in) every six hours.
+- The lab is listed (`listed: false` removed), 1,200 minutes; the DevOps track's Docker node became five nodes, one per
+  part (the last keeps the id `docker`, which Kubernetes requires). `test_test_lab` covers it and skips where Sysbox is
+  missing.
+
 ## 9 December, night: Docker course chapter 19 (Part 4 complete); Trivy in the lab image
 
 - Chapter 19, scanning and the supply chain: Trivy 0.77.0 (checked against its published SHA-256; the March 2026

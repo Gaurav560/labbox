@@ -12,7 +12,9 @@ update it at the end of every session. Earlier, longer versions of it are in git
   `packages: [docker]` in the proxy, tests/test_sysbox.py. DONE too: labbox/kube:v1 (k3s v1.37.3 on the inner Docker, kubectl, Helm 4.3.3; ready marker /run/labbox-ready).
   DONE too: the shared Docker Hub cache (services._ensure_mirror, alias mirror:5000, registry:3).
   DONE too: Sysbox on the AWS server (9 December, 01:57, backup first). DONE too: `check.mode: machine` and the proxy
-  in Docker's client config. NOW: the Docker course (syllabus below), then Kubernetes.
+  in Docker's client config. DONE too (10 December, early morning): the Docker course, all 24 chapters test-lab green,
+  26 photos, 5 diagrams, listed. NOW: Kubernetes (research agent writing `reports/Kubernetes courses.md`; send the
+  owner a chapter plan and wait for OK before building).
 - **9 December, night: custom labs built** (not deployed). Hackathons built too (not deployed). Next in the owner's order: Docker + Kubernetes (check Sysbox on kernel 7.0 first), then the nginx proxy. The server needs
   /srv/labbox/custom-labs (created on first use, owned by the backend user).
 - **9 December, night:** invoices, refunds, refund policy and `labbox launch` built (not deployed). Do NOT run `labbox launch` on the 12th: the owner keeps

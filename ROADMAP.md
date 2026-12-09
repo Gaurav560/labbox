@@ -82,6 +82,7 @@ tasks a chapter. Photos count real photos only (not the notes pages).
 | go-basics | Go from zero | languages | 18 | 36 | 13.5 | Parcel, a parcel tracker | 11 | full (22 Nov); rewritten and fact-checked 29 Nov (notes pages are still the old ones: no new images, owner) |
 | redis-in-practice | Redis in practice | databases | 17 | 39 | 13 | Basket, 10-minute grocery delivery in Pune | 15 | full (22 Nov); rewritten and fact-checked 29 Nov (notes pages are still the old ones: no new images, owner) |
 | sql-from-zero | SQL from zero | databases | 14 | 28 | 10.5 | Safar, bus ticket booking | 9 | full (22 Nov); rewritten and fact-checked 29 Nov (notes pages are still the old ones: no new images, owner) |
+| docker-start-to-ship | Docker from zero to ship | devops | 24 | 48 | 20 | Busboard, a city bus service's live arrivals board (Docker in a Sysbox machine: Compose, Postgres, Redis, nginx, Trivy, Bake, a local registry) | 26 | full (10 Dec; 5 diagrams, no notes pages) |
 | linux-on-call | Linux on call | devops | 15 | 31 | 11.3 | Tara, a radio telescope observatory | 17 | full (23 Nov); rewritten and fact-checked 29 Nov (notes pages are still the old ones: no new images, owner) |
 | git-without-fear | Git without fear | devops | 14 | 28 | 10 | Trails, a trekking website | 10 | full (22 Nov); rewritten and fact-checked 29 Nov (notes pages are still the old ones: no new images, owner) |
 | python-collections | Python collections | languages | 2 | 4 | 0.5 | | 0 | folded into Python from zero, chapter 12 (Counting and grouping); unlisted (3 Dec) |
@@ -198,8 +199,8 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
   (`runtime: sysbox`, `labbox/docker:v1`, `packages: [docker]`). Kubernetes too (`labbox/kube:v1`, k3s on the machine's Docker).
   A shared Docker Hub cache (`labbox-docker-mirror`, built 9
   December) keeps pulls under Docker Hub's per-address limit. Sysbox is on the AWS server too (9 December). Checks inside the learner's machine
-  (`check.mode: machine`) and PyPI in builds work. Now: the Docker course `docker-start-to-ship` (Busboard, 24 chapters,
-  approved 9 December, syllabus in HANDOFF.md), then Kubernetes. Open: the inner Docker's images live
+  (`check.mode: machine`) and PyPI in builds work. Done: the Docker course `docker-start-to-ship` (Busboard, 24 chapters,
+  48 tasks, 26 photos, 5 diagrams; listed 10 December). Next: Kubernetes (research, then a plan for the owner's OK). Open: the inner Docker's images live
   in /var/lib/sysbox on the host, outside the 2 GB learner quota.
 - **How labs are written:** one at a time in chat, in batches of 6. No multi-agent workflow unless you
   say "use a workflow".
@@ -604,7 +605,7 @@ room and with people talking nearby.
 - postgres-in-depth
 - rag-from-zero
 - build-your-own-gpt
-- docker-start-to-ship
+- ~~docker-start-to-ship~~ (done 10 December)
 
 **Every lab becomes a full course, one by one** (owner, 20 to 22 November). Done: the ten in the labs table
 (part A). Left: the eight short labs, each after a syllabus and your OK. Ideas recorded for later: "Python in

@@ -584,6 +584,16 @@ chapters:
 `images/python` (Python 3.12, pytest), `images/java` (Temurin 21, Maven), `images/checker` and
 `images/ai-python` (OpenAI and Anthropic SDKs), then every lab. The base image has the `lab` helper. Lab Dockerfiles start `FROM labbox/python:v1` or `FROM labbox/java:v1` and add a few lines.
 
+### Labs with their own Docker (Sysbox)
+
+`runtime: sysbox` in `lab.yaml` gives each learner's machine its own Docker engine (base image `labbox/docker:v1`,
+or `labbox/kube:v1` for k3s), without a privileged container: root inside is an unprivileged user on the host.
+Add `docker` to `workspace.packages` so builds can pull through the machine's proxy; Docker Hub pulls go through
+the shared cache `labbox-docker-mirror` (`mirror:5000`). Checks run inside the learner's own machine with
+`check.mode: machine`, because a throwaway check container has no engine. `test-lab` handles such labs chapter by
+chapter (`solution/<folder>/apply.sh`), and `test_test_lab` skips them where Sysbox is missing. Host setup:
+`deploy/SYSBOX.md`. The first such course is `docker-start-to-ship`.
+
 ### AI labs and the LLM gateway (Phase E)
 
 The backend also serves the LLM gateway on port 9000, bound to the Docker bridge address.

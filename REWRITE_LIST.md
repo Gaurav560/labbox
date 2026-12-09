@@ -41,6 +41,7 @@ notes images, at the owner's request: their 106 notes pages are still the old on
 | 26 | mcp-production | MCP in production (Opsdesk, after course 25) | 11 | done (11 of 11), orientation + conclusion, no notes pages | 4 Dec |
 | 27 | evals-and-observability | Evals and observability (new course: Ledgerline; researched first, `reports/LLM evals and observability courses.md`) | 26 | done (26 of 26), conclusion in 26 release-review, no notes pages | 4 Dec |
 | 28 | agent-from-scratch | Build your own AI agent from scratch (micro course: Gearlog) | 8 | done (8 of 8), conclusion in 08 gearlog, no notes pages | 4 Dec |
+| 29 | docker-start-to-ship | Docker from zero to ship (new course: Busboard; researched first, `reports/Docker courses.md`) | 24 | done (24 of 24), conclusion in 23 ship, 26 photos, 5 diagrams, no notes pages | 10 Dec |
 
 The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs); the owner picks the next lab.
 
@@ -49,6 +50,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 10 Dec, early morning: docker-start-to-ship listed: 18 more photos (26 in all, owner: at least 24, each easing an idea), 5 playing diagrams on photo-free steps, DevOps track nodes per part, test_test_lab entry (skips without Sysbox). Ship's log caption year dropped (Commons title and description disagree); Saturn V burn time corrected.
 - 9 Dec, night: docker-start-to-ship ch 23 (ship): release_check.py (31 items, the grader's own copy in tests); docker kill counts as a manual stop, so the crash test kills Postgres via a --pid=host container; ALL 24 chapters test-lab green in 6 min 48 s. Still hidden: more photos and a few playing diagrams before listing.
 - 9 Dec, night: docker-start-to-ship ch 22 (prod-compose): 2 API replicas behind nginx (200 requests: 100/100; 20 requests 18/2 because of per-worker round robin, explained), backup job as uid 1000 + restore.sh proven; test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 21 (bake): Bake file for api/feed/web, docker-container builder (network=host, buildkitd.toml: Hub via mirror, localhost:5000 http) pushes a 2-platform index from inside Sysbox; BuildKit's bundled QEMU runs arm64 RUN steps 7 to 14x slower (measured); test-lab green.
