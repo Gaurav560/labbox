@@ -58,6 +58,12 @@ The same image, now pretending to be Testpur. Its version is `unknown`: nothing 
 :::
 
 :::step{type=concept title="Where a container's environment comes from"}
+A city bus works this way too. The same bus runs different routes on different days: the driver only turns the destination blind to the route number and stops. The bus is the image; the blind is its configuration.
+
+:::photo{src="/lesson-images/docker/bus-destination-blind-mumbai.webp" alt="A red bus destination display stand showing the route BKC 3 and two lit destination blinds with stop names in Marathi and English" credit="Rasik Tirodkar" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File%3ABus_destination_blind_display_-_BEST_Museum%2C_Mumbai.jpg"}
+A bus destination blind at the BEST Museum, Mumbai: one bus, set to whichever route it runs.
+:::
+
 A container's environment is built from three sources, later ones winning:
 
 | Source | Set by | Example |

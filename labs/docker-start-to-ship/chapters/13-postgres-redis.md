@@ -153,6 +153,12 @@ that ordinary databases could not keep up with the writes. He wrote his own in-m
 (REmote DIctionary Server). Keeping everything in memory is what makes it fast; it also means that, by itself, a
 crash loses whatever was in memory.
 
+Salvatore Sanfilippo, known online as antirez, who wrote Redis and looked after it for more than a decade.
+
+:::photo{src="/lesson-images/docker/salvatore-sanfilippo.webp" alt="Salvatore Sanfilippo, a man with curly hair, glasses and a beard, in a checked shirt, speaking on a stage" credit="dotconferences" license="CC BY 3.0" source="https://commons.wikimedia.org/wiki/File%3ASalvatore_Sanfilippo.png"}
+Salvatore Sanfilippo speaking at dotScale.
+:::
+
 So Redis can write to disk in two ways:
 
 | Persistence | What it writes | Loses on a crash |

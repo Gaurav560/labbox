@@ -67,6 +67,12 @@ COPY --from=builder /opt/venv /opt/venv
 The image you get is **the last stage**. Everything else (the full Python image, the compiler, pip's work) stays
 behind in the builder stage and is never shipped. Only what you copy across arrives.
 
+Rockets have worked this way since the 1960s. A Saturn V's huge first stage burned for less than three minutes, did its job, and fell away; only what sat on top went on to the Moon. The builder stage is your first stage.
+
+:::photo{src="/lesson-images/docker/saturn-v-stage-separation.webp" alt="A Saturn V rocket high in a dark blue sky, its upper stages flying on with a bright flame while the spent first stage falls away below" credit="NASA" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3AApollo_11_first_stage_separation.jpg"}
+Apollo 11's Saturn V dropping its first stage, 16 July 1969, filmed from an aircraft.
+:::
+
 What to copy across: a **virtual environment** (`python -m venv /opt/venv`) is a folder with its own `python` and
 `site-packages`, holding exactly the installed packages. Put `/opt/venv/bin` first on the `PATH` (`ENV
 PATH=/opt/venv/bin:$PATH`) and `pip install` fills it; copy the folder and the packages come with it. Both stages use

@@ -149,6 +149,12 @@ the manifest, then fetches only the blobs the machine does not have, and checks 
 why the same digest means the same bytes on every machine in the world, and why a damaged download is always
 caught.
 
+A library's card catalogue lets you find any book by its entry, without walking every shelf; the card says exactly where the book is. A registry's manifests do the same for layers: each entry names a blob by its hash.
+
+:::photo{src="/lesson-images/docker/library-card-catalog.webp" alt="Rows of small wooden drawers of a library card catalogue, each with a brass handle and a label holder" credit="MarkBuckawicki" license="CC0" source="https://commons.wikimedia.org/wiki/File%3AWooden_Card_Catalog_Furniture.jpg"}
+A library card catalogue: find the item by its entry, then fetch exactly that.
+:::
+
 Docker now remembers where the image lives:
 
 ```bash run

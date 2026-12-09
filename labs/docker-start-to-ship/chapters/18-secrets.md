@@ -49,6 +49,12 @@ Read it bottom up: copy the token, use it, remove it. Each line is a layer. What
 :::
 
 :::step{type=concept title="Deleting is a new layer"}
+Parchment was expensive, so medieval scribes scraped old writing off and wrote new text over it. In the 2000s, imaging brought the scraped text back: lost works of Archimedes, under a prayer book. A deleted file in an image is the same: hidden, not gone.
+
+:::photo{src="/lesson-images/docker/archimedes-palimpsest.webp" alt="A page of old parchment covered in faded lines of handwriting, with fainter older writing visible underneath" credit="The Walters Museum" license="CC BY 3.0" source="https://commons.wikimedia.org/wiki/File%3AArPalimTypPage.jpg"}
+A page of the Archimedes Palimpsest: the old text was scraped off and written over, and still recovered.
+:::
+
 Layers are only ever added (chapter 2). So how does a layer "delete" a file that lives in a layer below it, which it
 cannot change? It adds a **whiteout**: an empty marker file named `.wh.` plus the file's name. When the layers are
 stacked, the union file system sees the marker and hides the file. Unpack the leaky image and look in every layer

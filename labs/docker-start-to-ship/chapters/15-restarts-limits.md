@@ -18,6 +18,12 @@ it and Docker bring the worker back while the board keeps running.
 :::
 
 :::step{type=concept title="Limits in Compose"}
+Every home's circuit breaker panel does for wires what limits do for containers: a fault on one circuit trips only that circuit's breaker, and the rest of the house keeps its power.
+
+:::photo{src="/lesson-images/docker/circuit-breaker-panel.webp" alt="An open grey electrical panel with two columns of black circuit breakers, each labelled" credit="BrokenSphere" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File%3AEaton_circuit_breaker_panel_open.JPG"}
+A circuit breaker panel: a fault trips one breaker, not the whole house.
+:::
+
 Chapter 1 set limits with `docker run`. In Compose they are keys on each service:
 
 | Compose key | `docker run` option | Kernel file |

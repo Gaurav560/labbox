@@ -49,6 +49,12 @@ in your workspace. Something has to carry them across.
 :::
 
 :::step{type=concept title="Compose Watch"}
+A Formula One pit crew changes all four tyres in a few seconds, with the car still in the race: nobody builds a new car. Compose Watch changes the files inside a running container the same way, instead of rebuilding the image.
+
+:::photo{src="/lesson-images/docker/formula-one-pit-stop.webp" alt="A Formula One car stopped in the pit lane, surrounded by about twenty mechanics in red overalls changing its tyres" credit="eskandar" license="CC BY 2.0" source="https://commons.wikimedia.org/wiki/File%3APit_stop_raikkonen.jpg"}
+A pit stop at the Malaysian Grand Prix, 2009: the car stays in the race.
+:::
+
 **Compose Watch** watches files in your workspace and, when they change, does one of three things to a service:
 
 | Action | Does | For |

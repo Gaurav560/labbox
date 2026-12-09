@@ -24,6 +24,12 @@ A **vulnerability scanner** reads an image's contents (the Debian packages list,
 versions of binaries) and compares every package and version with a database of known vulnerabilities: the national
 CVE databases, Debian's own security tracker, GitHub's advisories for Python packages, and others.
 
+Customs at a port checks shipping containers without opening every box: an X-ray unit looks through the whole container for what should not be there. A scanner looks through an image the same way, against a list of known dangers.
+
+:::photo{src="/lesson-images/docker/customs-container-xray.webp" alt="A large white customs truck with an X-ray inspection unit parked on a container port, cranes and stacked containers behind it" credit="Ingolfson" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3ACustoms_New_Zealand_Container.jpg"}
+A container X-ray inspection unit of New Zealand Customs at the Ports of Auckland.
+:::
+
 **Trivy**, from Aqua Security, is the most used open-source one, and it is installed on this machine (version 0.77.0).
 It normally downloads its database (1.9 GB on disk) from the internet before each scan. This machine cannot reach
 that server, so a copy was downloaded when the machine's image was built, and Trivy is set to use it as it is. A

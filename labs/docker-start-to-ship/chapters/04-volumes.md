@@ -104,6 +104,12 @@ add `-a`.
 :::
 
 :::step{type=concept title="Three places to keep files"}
+A named volume works like a bank's safe-deposit box: you can move out of the rented room (the container), and what you keep in the box stays there, waiting for whoever comes with the right key (the next container that mounts it).
+
+:::photo{src="/lesson-images/docker/safe-deposit-boxes.webp" alt="A bank's safe-deposit room: walls of small numbered steel boxes from floor to ceiling, with a trolley in the middle" credit="Asanagi" license="CC0" source="https://commons.wikimedia.org/wiki/File%3ASafe_deposit_boxes_in_Japan_2024-12-19.jpg"}
+Safe-deposit boxes in a bank in Japan, 2024.
+:::
+
 A container can be given storage from outside its own layer in three ways:
 
 | Kind | Option | What it is | Use it for |

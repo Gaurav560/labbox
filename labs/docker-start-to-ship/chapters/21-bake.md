@@ -96,6 +96,12 @@ A program compiled for one kind of processor cannot run on another: an amd64 (x8
 ARM (arm64) chip. Python itself, and every compiled library inside an image (`pydantic-core`, `psycopg`), is such a
 binary. So an image is built **for a platform**: `linux/amd64`, `linux/arm64`, and others.
 
+Railways met the same wall. Where lines of different track widths (gauges) met, nothing could roll on: every load had to be moved by hand from one train to the other. Here, sheep being moved from narrow-gauge to broad-gauge wagons at Terowie, South Australia, in 1921.
+
+:::photo{src="/lesson-images/docker/break-of-gauge-terowie.webp" alt="A black and white photograph of sheep walking over a wooden ramp from small narrow-gauge wagons to larger broad-gauge wagons, a railwayman watching" credit="Unknown author" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3ATrans-shipping_sheep_from_narrow_to_broad_gauge_at_Terowie%2C_1921_%28SLSA_B_48875%2C_H_Reed%29.jpg"}
+Break of gauge at Terowie, 1921: the same sheep, moved by hand from one gauge to the other.
+:::
+
 You have already used images that serve several platforms under one name. `python:3.15-slim` is an **image index**
 (also called a manifest list): one digest that lists one image per platform, and every machine pulls the entry that
 fits it. You can build the same for Busboard:

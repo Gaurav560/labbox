@@ -71,6 +71,12 @@ slower.
 :::
 
 :::step{type=concept title="Healthchecks"}
+A doctor does not stop at "is the patient alive?": at every check-up they listen to whether the heart and lungs are working. A healthcheck asks a container the same question, every few seconds.
+
+:::photo{src="/lesson-images/docker/doctor-stethoscope.webp" alt="A doctor in a white coat listening with a stethoscope to the chest of a smiling young girl sitting on an examination table" credit="Unknown author" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3ADoctor_uses_a_stethoscope_to_examine_a_young_patient.JPEG"}
+A regular check-up: listening to how things work, not just whether they are there.
+:::
+
 A **healthcheck** is a command Docker runs inside the container, again and again. Exit code 0 means healthy, anything
 else means unhealthy. It can be set in the image (`HEALTHCHECK` in a Dockerfile) or in the Compose file
 (`healthcheck:`), with four timings:
