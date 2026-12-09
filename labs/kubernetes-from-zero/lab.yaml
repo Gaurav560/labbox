@@ -552,3 +552,29 @@ chapters:
         examples:
           - call: bash try-edge.sh web db 5432
             gives: "web    -> db     5432  blocked"
+  - id: disruptions
+    title: Disruptions, shutdown and scheduling
+    file: chapters/19-disruptions.md
+    minutes: 50
+    folder: 19-disruptions
+    tasks:
+      - id: disruption_budgets
+        title: budgets for planned disruptions
+        xp: 15
+        hints:
+          - "Check wants a budget keeping at least one API pod and allowing no database eviction, a dry-run eviction of db-0 refused, and the API's 20-second grace period."
+          - "A PodDisruptionBudget has a selector and either minAvailable or maxUnavailable. terminationGracePeriodSeconds sits in the pod spec, beside containers."
+          - "pdb.yaml: api with minAvailable 1 on component api; db with maxUnavailable 0 on component db. api.yaml: terminationGracePeriodSeconds 20. Apply both."
+        examples:
+          - call: kubectl get pdb -n busboard
+            gives: "api   1   N/A   1 ... db   N/A   0   0"
+      - id: scheduling
+        title: spread, priority, and a message read
+        xp: 15
+        hints:
+          - "Check wants preferred (not required) anti-affinity on the API with two ready pods, db-0 running with the PriorityClass busboard-critical, and the scheduler's message in answers.txt."
+          - "affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution is a list of weighted terms; priorityClassName sits in the pod spec. A pod's priority is fixed when it is created."
+          - "Weight 100, a labelSelector on component api, topologyKey kubernetes.io/hostname; a PriorityClass busboard-critical with value 1000000; priorityClassName in db.yaml; paste the FailedScheduling line you saw."
+        examples:
+          - call: kubectl get pod db-0 -n busboard -o jsonpath='{.spec.priority}'
+            gives: "1000000"
