@@ -78,3 +78,31 @@ chapters:
             gives: unless-stopped
           - call: curl -s localhost:8080/api/arrivals
             gives: 7 routes, the last one yours
+  - id: namespaces-cgroups
+    title: "Inside the box: namespaces and cgroups"
+    file: chapters/01-namespaces-cgroups.md
+    minutes: 45
+    folder: 01-namespaces-cgroups
+    tasks:
+      - id: boxed_limits
+        title: a box with limits
+        xp: 15
+        hints:
+          - "There is no container named boxed yet, or it lacks one of the four settings."
+          - "Four options before the image name: --hostname, --memory, --cpus and --pids-limit."
+          - "--hostname depot-7 --memory 64m --cpus 0.5 --pids-limit 50, then busybox:1.37 sleep 3600; start run.sh with docker rm -f boxed."
+        examples:
+          - call: docker inspect -f "{{.Config.Hostname}} {{.HostConfig.Memory}}" boxed
+            gives: depot-7 67108864
+          - call: docker exec boxed cat /sys/fs/cgroup/memory.max
+            gives: "67108864"
+      - id: oom_answer
+        title: why did memhog die?
+        xp: 15
+        hints:
+          - "memhog has to exist as a stopped container, killed at its limit."
+          - "Run it without --rm, with --memory 64m --memory-swap 64m, then look under State in docker inspect memhog."
+          - "One flag under State is true when the kernel's out-of-memory killer ended a container; its name goes in answer.txt."
+        examples:
+          - call: docker inspect -f "{{.State.ExitCode}}" memhog
+            gives: "137"
