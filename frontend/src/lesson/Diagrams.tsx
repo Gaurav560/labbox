@@ -5860,7 +5860,103 @@ function ImageExfilSteps() {
   );
 }
 
+function DockerRun() {
+  return (
+    <SketchSteps
+      title="What docker run does, every time"
+      intro="Press Play to follow one docker run."
+      label="docker run"
+      steps={[
+        { label: "You type", says: "docker run hello-world. The docker command sends the request to the engine through /var/run/docker.sock." },
+        { label: "Name", says: "No tag given, so the engine reads it as hello-world:latest and looks for it among the images it already has." },
+        { label: "Pull", says: "Not there: it asks the registry (Docker Hub, through this machine's cache) for the image's manifest, then downloads each layer it lacks." },
+        { label: "Check", says: "Every layer is checked against its sha256 hash, so a damaged download is caught." },
+        { label: "Create", says: "A container is made from the image: its layers, read-only, plus one thin writable layer of its own." },
+        { label: "Start", says: "The process starts in its own namespaces and cgroup, and your terminal shows its output." },
+        { label: "Exit", says: "The program ends, so the container stops. It stays listed in docker ps -a until you remove it." },
+      ]}
+    />
+  );
+}
+
+function DockerCache() {
+  return (
+    <SketchSteps
+      title="How the cache decides, step by step"
+      intro="Press Play to rebuild after a one-line code change."
+      label="build"
+      steps={[
+        { label: "FROM", says: "Same base image digest as last time: cache hit, reused." },
+        { label: "COPY requirements.txt", says: "The file's contents have not changed: cache hit." },
+        { label: "RUN pip install", says: "Same command text, same step before it: cache hit. No downloads." },
+        { label: "COPY . .", says: "One file in the context changed, so this key is new: rebuilt." },
+        { label: "CMD", says: "Its key includes the step before, which was rebuilt: rebuilt too (in no time)." },
+        { label: "Result", says: "Only the last two steps ran. With COPY . . above pip, the install would have run again." },
+      ]}
+    />
+  );
+}
+
+function DockerStop() {
+  return (
+    <SketchSteps
+      title="docker stop with a shell as process 1"
+      intro="Press Play to stop a container started with the shell form of CMD."
+      label="docker stop"
+      steps={[
+        { label: "Stop", says: "docker stop sends SIGTERM to process 1 of the container, and only to process 1." },
+        { label: "Process 1", says: "Here that is /bin/sh. It has no handler for SIGTERM, and the kernel ignores the default action for process 1." },
+        { label: "Child", says: "uvicorn, the shell's child, never hears a thing and keeps serving." },
+        { label: "Wait", says: "Docker waits 10 seconds for process 1 to exit." },
+        { label: "Kill", says: "Time is up: SIGKILL. The kernel removes every process at once, mid-request." },
+        { label: "Exit 137", says: "128 + 9. With the exec form, uvicorn is process 1, handles SIGTERM and exits 0 in a fraction of a second." },
+      ]}
+    />
+  );
+}
+
+function DockerStartOrder() {
+  return (
+    <SketchSteps
+      title="Starting in the right order"
+      intro="Press Play to start Busboard with condition: service_healthy."
+      label="compose up"
+      steps={[
+        { label: "db starts", says: "Postgres's container is running, but the server inside is still preparing its files." },
+        { label: "Short depends_on", says: "With only depends_on: [db], api would start now, connect too early and exit. That is the race." },
+        { label: "Checks", says: "Every 2 seconds Docker runs pg_isready in db. Failures in the start period do not count." },
+        { label: "db healthy", says: "pg_isready exits 0: db is healthy. cache passes redis-cli ping the same way." },
+        { label: "api starts", says: "Now api starts, finds its database, and its own check on /health/ready turns it healthy." },
+        { label: "web starts", says: "web waited for a healthy api, so its first request already has somewhere to go." },
+      ]}
+    />
+  );
+}
+
+function DockerPull() {
+  return (
+    <SketchSteps
+      title="One pull through the shared cache"
+      intro="Press Play to pull an image on this machine."
+      label="docker pull"
+      steps={[
+        { label: "Ask", says: "docker pull busybox:1.37. The engine is set to try mirror:5000 before Docker Hub." },
+        { label: "Cache miss", says: "First time anyone asks: the cache fetches the manifest and layers from Docker Hub, one pull counted." },
+        { label: "Keep", says: "The cache stores those blobs, each named by its hash." },
+        { label: "Serve", says: "Your engine receives the manifest, then only the layers it does not already have." },
+        { label: "Verify", says: "Each layer is checked against its hash before it is used." },
+        { label: "Next learner", says: "Same image: the cache serves its stored layers at once. It only checks with Docker Hub that the tag has not moved, a quick request that does not count as a pull." },
+      ]}
+    />
+  );
+}
+
 const DIAGRAMS: Record<string, () => JSX.Element> = {
+  "docker-run": DockerRun,
+  "docker-cache": DockerCache,
+  "docker-stop": DockerStop,
+  "docker-start-order": DockerStartOrder,
+  "docker-pull": DockerPull,
   "image-exfil-steps": ImageExfilSteps,
   "closure-steps": ClosureSteps,
   "merge-steps": MergeSteps,

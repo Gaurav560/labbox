@@ -87,6 +87,10 @@ Two rules follow:
 2. **Once a step is rebuilt, every step after it is rebuilt**, because its key includes the result of the step before.
    The cache is a chain, and a change breaks every link below it.
 
+:::diagram{name="docker-cache"}
+A one-line code change, with pip's step ordered before the code: only the last steps run again.
+:::
+
 `RUN` keys only on the command's text, not on what the command does. `RUN pip install -r requirements.txt` does not
 know whether `requirements.txt` changed. That is decided by the `COPY` that put the file there. So the fix is to make
 pip's step depend **only** on `requirements.txt`:
