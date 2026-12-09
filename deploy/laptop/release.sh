@@ -71,9 +71,9 @@ images() {
     say "Image labbox/egress:v1"
     docker build -q -t labbox/egress:v1 "$DIR/images/egress" >/dev/null
   fi
-  # images/docker (Sysbox machines, Phase F) is a base only for the Docker and Kubernetes labs: like any base, it is
+  # images/docker and images/kube (Sysbox machines, Phase F) are bases only for the Docker and Kubernetes labs: like any base, each is
   # copied from the laptop when a lab on it first ships (the loop below says so), and never rebuilds every lab image.
-  changed="$(grep -v -e '^images/egress/' -e '^images/docker/' <<<"$changed" || true)"
+  changed="$(grep -v -e '^images/egress/' -e '^images/docker/' -e '^images/kube/' <<<"$changed" || true)"
   if grep -q '^images/' <<<"$changed"; then
     say "Base images changed: building every image"
     "$DIR/scripts/build_lab_images.sh"

@@ -1,5 +1,19 @@
 # Changelog
 
+## 9 December, night: Kubernetes inside a lab machine (`labbox/kube:v1`)
+
+- `labbox/kube:v1` = labbox/docker plus k3s v1.37.3, kubectl and Helm 4.3.3. k3s runs on the machine's own Docker
+  (`docker: true`), so an image the learner builds with `docker build` runs in a pod with `--image-pull-policy=Never`,
+  no registry. No Traefik, metrics server or Helm controller; pods 10.252/16, services 10.253/16.
+- The start script (`labbox-machine`) writes /run/labbox-ready when Docker (and Kubernetes) are up; a terminal opened
+  earlier says "Starting this machine's Docker and Kubernetes..." and waits, so its first command works. On the internal
+  lab network it adds a link-local default route (k3s needs one to pick its node address; nothing can leave that
+  network). k3s starts without the proxy settings, and the daemons use HOME=/root, not the learner's home.
+- Measured: node Ready in 8 to 20 seconds; about 1.2 GB for a machine with the cluster up (page cache included);
+  about 140 MB of system images pulled from Docker Hub on its first start.
+- `tests/test_sysbox.py`: the learner's image runs in a pod and `kubectl logs` shows its output; cluster DNS comes up
+  through the proxy.
+
 ## 9 December, night: lab machines with their own Docker (`runtime: sysbox`)
 
 - A lab with `runtime: sysbox` (the spec's field, refused until now) gets a machine under Sysbox from the new

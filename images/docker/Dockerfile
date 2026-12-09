@@ -3,7 +3,7 @@
 # The learner is in the docker group: `docker` works without sudo, inside this machine only.
 FROM labbox/base:v1
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends gnupg iptables \
+RUN apt-get update && apt-get install -y --no-install-recommends gnupg iproute2 iptables \
     && install -m 0755 -d /etc/apt/keyrings \
     && curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc \
     && echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu noble stable" \
@@ -15,6 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends gnupg iptables 
 # The inner Docker's networks stay clear of the lab networks (10.88.0.0/16) and of the host's 172.17.
 COPY daemon.json /etc/docker/daemon.json
 COPY --chmod=755 labbox-machine /usr/local/bin/labbox-machine
+COPY --chmod=644 labbox-ready.sh /etc/profile.d/labbox-ready.sh
 # PID 1 runs as root (inside the user namespace) to start dockerd; terminals and VS Code run as learner.
 USER root
 CMD ["/usr/local/bin/labbox-machine"]

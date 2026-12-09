@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 9 Dec, night: labbox/kube:v1 (k3s on the inner Docker): learner's image runs in a pod; 5 Sysbox tests green. Next: Docker Hub pull-through cache.
 - 9 Dec, night: `runtime: sysbox` machines built (labbox/docker:v1, packages: [docker]); tests/test_sysbox.py green; k3s image next.
 - 9 Dec: HACKATHONS built (events from labbox hackathon create, solo/teams of 3, scoring from check history in the window, XP + badges at the end). Next: Docker + Kubernetes.
 - 9 Dec: CUSTOM LABS built (interview + 3 follow-ups, gpt-4.1 spec rendered + test-lab checked, private, 2/month Pro, ~$0.03 a lab). Next: hackathons.

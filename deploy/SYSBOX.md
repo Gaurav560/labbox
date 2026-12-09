@@ -21,6 +21,14 @@ Docker Hub through the machine's proxy and nothing else. A check container for s
 root; a check that needs Docker starts it with `labbox-machine <command>`. The inner Docker's layers live in
 /var/lib/sysbox on the host (not counted in the learner's 2 GB folder quota yet).
 
+Kubernetes: `image:` built on `labbox/kube:v1` (images/kube): k3s on the machine's own Docker, so `docker build`
+images run in pods without a registry. kubectl and helm for the learner; KUBECONFIG=/etc/rancher/k3s/k3s.yaml.
+Node Ready in 8 to 20 seconds; give the lab `resources.memory: 2g`.
+
+Open before the courses ship: Docker Hub limits anonymous pulls per IP address, and all machines on the server share
+one. Plan: one pull-through cache (the `registry` image in proxy mode) on the lab networks, set as each inner Docker's
+`registry-mirrors`, so a system image is fetched from Docker Hub once for every learner.
+
 ## Installing on a machine
 
 The installer restarts Docker and refuses while any container exists (running or stopped). Data in named volumes

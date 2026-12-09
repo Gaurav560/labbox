@@ -195,8 +195,10 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
   with the IDE (about 1.5 GB for Java and Spring labs): one 128 GB server or two 64 GB servers.
 - **Phase F (Docker and Kubernetes in labs): Sysbox 0.7.2 works on kernel 7.0** (9 December, this laptop, after an
   AppArmor fix; `deploy/SYSBOX.md`): Docker and k3s inside an unprivileged machine. Machines with their own Docker are built
-  (`runtime: sysbox`, `labbox/docker:v1`, `packages: [docker]`). Next: a k3s image for Kubernetes, the server install (a
-  short downtime window from the owner), then the Docker and Kubernetes courses. Open: the inner Docker's images live
+  (`runtime: sysbox`, `labbox/docker:v1`, `packages: [docker]`). Kubernetes too (`labbox/kube:v1`, k3s on the machine's Docker).
+  Next: a shared Docker Hub pull-through cache (Docker Hub limits anonymous pulls per server address; every machine on
+  the server shares one), the server install (a short downtime window from the owner), then the Docker and Kubernetes
+  courses. Open: the inner Docker's images live
   in /var/lib/sysbox on the host, outside the 2 GB learner quota.
 - **How labs are written:** one at a time in chat, in batches of 6. No multi-agent workflow unless you
   say "use a workflow".
