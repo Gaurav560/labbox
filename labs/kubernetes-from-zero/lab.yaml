@@ -366,3 +366,30 @@ chapters:
         examples:
           - call: kubectl exec hog -n ch11 -- cat /sys/fs/cgroup/memory.max
             gives: "268435456"
+  - id: rolling-updates
+    title: Rolling updates and rollback
+    file: chapters/12-rolling-updates.md
+    minutes: 55
+    folder: 12-rolling-updates
+    setup: ["sh", "/lab/setup/12-rolling-updates.sh"]
+    tasks:
+      - id: zero_downtime_update
+        title: 1.2.0 with no request lost
+        xp: 15
+        hints:
+          - "Check wants api on busboard-api:1.2.0 with the rollout settings and the preStop pause, then restarts it while asking it 5 times a second: no request may fail."
+          - "minReadySeconds and progressDeadlineSeconds sit directly under the Deployment's spec; strategy.rollingUpdate holds maxSurge and maxUnavailable; lifecycle.preStop sits in the container."
+          - "Build busboard-api:1.2.0 from api-1.2.0, then set maxSurge 1, maxUnavailable 0, minReadySeconds 5, progressDeadlineSeconds 60, a preStop sleep of 5 seconds, the 1.2.0 image and a change-cause mentioning 1.2. Apply."
+        examples:
+          - call: curl -s 127.0.0.1:30081/version
+            gives: '{"version":"1.2.0"}'
+      - id: bad_release_survived
+        title: a bad hotfix, stalled and rolled back
+        xp: 15
+        hints:
+          - "Check looks for a ReplicaSet of api that pointed at cache-v2 (the bad hotfix was tried), with no pods left, and api Available again on 1.2.0."
+          - "Try the hotfix with kubectl set env as the lesson shows, wait for rollout status to report the progress deadline, then roll back."
+          - "Run the two hotfix commands from the step A bad hotfix (set env, then annotate), wait about a minute for the progress deadline, then undo the rollout of api in busboard."
+        examples:
+          - call: kubectl rollout history deployment/api -n busboard
+            gives: "... hotfix: cache moved to cache-v2 ... 1.2.0: readiness needs only the cache"

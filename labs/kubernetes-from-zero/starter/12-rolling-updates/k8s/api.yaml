@@ -1,0 +1,63 @@
+# Busboard's API (chapter 12): updates roll out one pod at a time, with no request lost.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: api
+  annotations:
+    kubernetes.io/change-cause: "requests and limits"  # TODO (task zero_downtime_update): say why 1.2.0
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  # TODO (task zero_downtime_update): add one pod at a time, never remove one first, count a pod as available only
+  # after 5 s ready, and call a rollout stuck after 60 s
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: busboard
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: busboard
+        app.kubernetes.io/component: api
+    spec:
+      containers:
+        - name: api
+          # TODO (task zero_downtime_update): version 1.2.0
+          image: busboard-api:1.1.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          # TODO (task zero_downtime_update): before stopping, pause 5 seconds (a preStop sleep)
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 192Mi
+          envFrom:
+            - configMapRef:
+                name: busboard-config
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
