@@ -12,7 +12,7 @@ language: bash
 track: devops
 tags: [kubernetes, k8s, containers, devops]
 level: intermediate
-estimated_minutes: 45
+estimated_minutes: 1260
 # Hidden while the course is built (9 December); listed when all 25 chapters pass test-lab.
 listed: false
 story:
@@ -684,3 +684,30 @@ chapters:
         examples:
           - call: kubectl get configmaps -n busboard -l app.kubernetes.io/managed-by=busroute-operator
             gives: "busroute-1 ... busroute-15 ... busroute-7"
+  - id: ship
+    title: "Conclusion: Busboard 1.0 on Kubernetes"
+    file: chapters/24-ship.md
+    minutes: 50
+    folder: 24-ship
+    setup: ["sh", "/lab/setup/24-ship.sh"]
+    tasks:
+      - id: release_chart
+        title: the release checklist
+        xp: 20
+        hints:
+          - "Run the release checklist script in 24-ship with python3: every FAIL line says what drifted and which chapter set it up."
+          - "Three things changed during the week (a namespace label, a disruption budget, a suspended CronJob), and the chart is not yet version 1.0.0."
+          - "Label busboard with the restricted enforce level again, apply 19-disruptions/k8s/pdb.yaml, patch db-backup's suspend to false, set version 1.0.0 in charts/busboard/Chart.yaml, and helm upgrade busboard from this folder's chart."
+        examples:
+          - call: python3 release_check.py
+            gives: "9 of 9 pass; add --drill for the drill"
+      - id: release_drill
+        title: the drill
+        xp: 20
+        hints:
+          - "Check runs the drill: the board through the Gateway, Prometheus, a deleted db-0, a refused eviction, a backup run, the board again."
+          - "The checklist script with --drill runs the same drill and says which step failed."
+          - "If the release checklist passes, the drill usually does too; a failure names the item, such as a route not accepted or Prometheus seeing too few API pods."
+        examples:
+          - call: python3 release_check.py --drill
+            gives: "15 of 15 pass"

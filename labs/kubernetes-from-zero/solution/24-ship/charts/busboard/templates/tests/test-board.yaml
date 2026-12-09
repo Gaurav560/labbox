@@ -1,0 +1,30 @@
+# helm test busboard: a pod that asks the board for arrivals through the web front, as a passenger's screen would.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: busboard-test-board
+  labels:
+    {{- include "busboard.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: board
+      image: busybox:1.37
+      command: ["sh", "-c", "wget -qO- -T 5 http://api/api/arrivals | grep -q '\"routes\"' && echo board ok"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {memory: 32Mi}
