@@ -24,6 +24,7 @@ CHAPTERS = {
     "config-secrets": ("ch05", "05-config-secrets", ["api_config", "feed_secret"]),
     "storage": ("ch06", "06-storage", ["persistent_cache", "retain_class"]),
     "postgres": ("ch07", "07-postgres", ["db_statefulset", "migrate_job"]),
+    "whole-board": ("ch08", "08-whole-board", ["whole_board", "web_config"]),
 }
 
 

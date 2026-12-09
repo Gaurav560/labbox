@@ -42,6 +42,8 @@ workspace:
   shell: /bin/bash
   network: lab
   packages: [pypi, docker]
+preview:
+  - { name: "Busboard", port: 30080, path: "/" }
 check:
   mode: machine
   command: ["python3", "/check/tests/check.py"]
@@ -257,3 +259,29 @@ chapters:
         examples:
           - call: kubectl logs job/migrate -n busboard
             gives: "applying /migrations/001_stops.sql ... applying /migrations/002_route_7.sql"
+  - id: whole-board
+    title: "The whole board: web, api, feed, cache and db"
+    file: chapters/08-whole-board.md
+    minutes: 45
+    folder: 08-whole-board
+    tasks:
+      - id: whole_board
+        title: Busboard whole, in the Preview tab
+        xp: 15
+        hints:
+          - "Check wants every part of Busboard ready and the board answering on this machine's port 30080."
+          - "web.yaml has the Deployment; add two Services after it, separated by --- lines: one plain, one of type NodePort."
+          - "Service web: the web pods' two labels, port and targetPort 8080. Service web-preview: the same, type NodePort, nodePort 30080. Apply the file."
+        examples:
+          - call: curl -s 127.0.0.1:30080/api/arrivals
+            gives: '{"city": "Varunpur", ..., "source": "live", ...}'
+      - id: web_config
+        title: nginx's config from a ConfigMap
+        xp: 15
+        hints:
+          - "Check wants a ConfigMap web-config whose default.conf has a /healthz location, mounted into web, and /healthz answering just ok."
+          - "An exact-match location (location = /healthz) can answer by itself with return 200 and a text. The ConfigMap is made from the file; the Deployment mounts it like the Secret volumes of chapter 5."
+          - "Add a location = /healthz to default.conf that returns 200 with ok, create web-config from default.conf, mount a configMap volume of web-config at /etc/nginx/conf.d, apply, and restart web."
+        examples:
+          - call: curl -s 127.0.0.1:30080/healthz
+            gives: ok

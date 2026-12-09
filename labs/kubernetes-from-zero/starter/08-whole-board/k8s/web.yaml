@@ -1,0 +1,31 @@
+# Busboard's web front (chapter 8): nginx with the board page, passing /api on to the api Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: busboard
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: busboard
+        app.kubernetes.io/component: web
+    spec:
+      containers:
+        - name: nginx
+          image: busboard-web:1.1.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          # TODO (task web_config): mount the ConfigMap web-config over /etc/nginx/conf.d
+      # TODO (task web_config): a volume named config from the ConfigMap web-config
+# TODO (task whole_board): two Services for web: web (ClusterIP, port 8080), and web-preview (NodePort 30080) for the
+# Preview tab
