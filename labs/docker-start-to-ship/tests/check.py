@@ -33,6 +33,7 @@ CHAPTERS = {
     "dev-loop": ("ch14", "14-dev-loop", ["watch_rules", "profiles_include"]),
     "restarts-limits": ("ch15", "15-restarts-limits", ["limits_everywhere", "feed_restarts"]),
     "logs": ("ch16", "16-logs", ["json_logs", "log_rotation"]),
+    "lock-down": ("ch17", "17-lock-down", ["hardened_stack", "docker_group_root"]),
 }
 
 
