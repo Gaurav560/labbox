@@ -1,0 +1,4 @@
+# Sysbox (LabBox Docker and Kubernetes labs, 9 December 2026): let sysbox-fs mount its FUSE file system for each
+# Sysbox container, only under /var/lib/sysboxfs.
+mount fstype=@{fuse_types} options=(nosuid,nodev) options in (ro,rw,noatime,dirsync,nodiratime,noexec,sync) -> /var/lib/sysboxfs/**/,
+umount /var/lib/sysboxfs/**/,
