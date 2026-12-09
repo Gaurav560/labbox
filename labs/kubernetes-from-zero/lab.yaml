@@ -311,3 +311,31 @@ chapters:
         examples:
           - call: kubectl get pods -n busboard -l app.kubernetes.io/component=api
             gives: "0/1 Running 0 during the outage, 1/1 Running 0 after it"
+  - id: debugging
+    title: Debugging a broken cluster
+    file: chapters/10-debugging.md
+    minutes: 50
+    folder: 10-debugging
+    part: Day-2 operations
+    setup: ["sh", "/lab/setup/10-debugging.sh"]
+    tasks:
+      - id: fix_two
+        title: the API and the feed
+        xp: 15
+        hints:
+          - "Check wants api and feed in ch10-staging ready, and answers.txt naming each cause with one of the listed words."
+          - "kubectl events -n ch10-staging --types=Warning, then describe the pod and read its logs. A tag of latest changes the pull policy; a Secret's keys become file names."
+          - "The API's image tag does not exist here: use the tag build.sh made and the pull policy Never. The feed's Secret stores the token under the key token; recreate it with the key feed_token, then restart feed."
+        examples:
+          - call: kubectl get pods -n ch10-staging
+            gives: "api-...   1/1   Running ...   feed-...   1/1   Running ..."
+      - id: fix_other_two
+        title: the report and the Service
+        xp: 15
+        hints:
+          - "Check wants no Pending pod in ch10-staging, and the Service api reaching its pod."
+          - "describe on the Pending pod ends with the scheduler's reason; describe on the Service shows its TargetPort, to compare with the container's port name."
+          - "Lower the report's memory request well under the node's 1.5 GiB (16Mi is plenty), and set the Service's targetPort to the container port's real name, http. Apply staging.yaml."
+        examples:
+          - call: kubectl get endpointslices -n ch10-staging
+            gives: "api-...   IPv4   8080   10.252.0.95"
