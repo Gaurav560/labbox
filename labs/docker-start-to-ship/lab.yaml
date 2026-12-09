@@ -307,3 +307,31 @@ chapters:
             gives: '{"org.opencontainers.image.version":"0.4.0"}'
           - call: curl -s localhost:8080/version
             gives: '{"version":"0.4.0"}'
+  - id: multi-stage
+    title: Multi-stage builds and small images
+    file: chapters/09-multi-stage.md
+    minutes: 55
+    folder: 09-multi-stage
+    tasks:
+      - id: small_image
+        title: a builder and a slim runtime
+        xp: 15
+        hints:
+          - "busboard-api:0.5 is missing, too big, or still carries a compiler or pytest: its last stage is not the slim one."
+          - "Two FROM lines: the full python:3.15 named builder, then python:3.15-slim; the second takes /opt/venv from the first with COPY --from."
+          - "In the builder, python -m venv /opt/venv and put /opt/venv/bin first on PATH before pip; in the runtime, copy /opt/venv and set the same PATH, then copy only app/."
+        examples:
+          - call: docker images busboard-api:0.5
+            gives: 178MB
+          - call: docker run --rm busboard-api:0.5 sh -c "command -v gcc || echo no gcc"
+            gives: no gcc
+      - id: test_stage
+        title: tests inside the build
+        xp: 15
+        hints:
+          - "docker build --target test fails or cannot find a stage named test, or it passes even with a route missing."
+          - "A stage named test starts FROM builder, installs requirements-dev.txt, copies the whole folder and runs pytest."
+          - "The app needs BOARD_REFRESH_S to import, so give the test stage that variable (5) before the RUN line that calls pytest."
+        examples:
+          - call: docker build --target test .
+            gives: "#13 0.777 3 passed, 1 warning in 0.16s"
