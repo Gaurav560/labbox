@@ -100,7 +100,9 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   (needs an AWS disk: ask), nginx for VS Code and terminal websockets, the small items, the legal review.
 - Coming-soon features (owner, 6 December): being built, cheap ones first; leaderboard releases 1 to 3, quiz battles and challenges done (ROADMAP 2g). 30 labs now (the hidden
   `challenges` lab included).
-- Phase F (Docker/Kubernetes in labs via Sysbox) is skipped on this laptop and moves to the AWS server.
+- Phase F (Docker/Kubernetes in labs via Sysbox): Sysbox 0.7.2 runs on this laptop since 9 December (AppArmor rule,
+  deploy/SYSBOX.md). `runtime: sysbox` + `labbox/docker:v1` give a machine its own Docker; the AWS server still needs
+  the install (downtime window from the owner). Tests: tests/test_sysbox.py (skipped where Sysbox is missing).
 - Examples (owner, 22 November): never chai, tea or any drink, never Dabba Express, and nothing that resembles the Chai aur Code
   platform (its themes or its usual tutorial projects). Pick distinctive running projects.
 - Positioning: LabBox is marketed as **AI labs** (20 to 25 AI labs); other tracks are additional.
@@ -190,6 +192,11 @@ standard; the slow checkout and the three short labs folded into bigger courses 
 - A brand-new lab on the AWS server: release.sh builds its image, which needs the lab's base image (for example
   `labbox/python:v1`); the server has only lab images, so copy the base once first:
   `docker save labbox/python:v1 | zstd | deploy/aws/server ssh 'zstd -d | docker load'` (7 December, challenges).
+- Payments (9 December, app/billing.py): without Pro a learner gets the first 5 steps of chapter 1 of every lab; the rest
+  answers 402. Backend tests run with PAYWALL=false (conftest; test_billing.py switches it on); browser runs switch the
+  site setting off (`scripts/labbox paywall`) and put it back. Never complete a Razorpay payment from a test.
+- Production deploys the Ukiyo branch: copy backend, labs, tools, scripts and deploy changes from master into
+  ../labs_poc_ukiyo before every deploy (they are the same there apart from the frontend and the design docs).
 - Browser tests clean up after themselves (Playwright global teardown runs `scripts/labbox test-accounts cleanup
   --since-id N`); set `LABBOX_E2E_KEEP=1` to keep a run's machines when looking into a failure.
 - Lab limit (owner, 26 November): with a limit on, a fresh account's labs are locked (403 on lessons, machine,

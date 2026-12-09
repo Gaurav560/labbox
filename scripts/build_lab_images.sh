@@ -4,7 +4,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # egress: the package proxy that runs next to labs with workspace.packages (not a base of any lab).
-for base in base python java node go rust checker ai-python egress; do
+# docker: machines with their own Docker Engine (workspace.runtime: sysbox; needs Sysbox on the host).
+for base in base python java node go rust checker ai-python egress docker; do
   echo "==> Building labbox/$base:v1"
   if [ "$base" = ai-python ]; then  # shares images/base/lab, so it builds from images/
     docker build -t "labbox/$base:v1" -f "$ROOT/images/$base/Dockerfile" "$ROOT/images"

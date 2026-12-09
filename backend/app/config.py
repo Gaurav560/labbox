@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     SENTRY_DSN: str = ""  # error reports to Sentry; empty: off (nothing is sent anywhere)
     SENTRY_ENVIRONMENT: str = "development"
     CONTAINER_RUNTIME: str = ""
+    # Lab machines with workspace.runtime: sysbox (Docker and Kubernetes inside; deploy/SYSBOX.md)
+    SYSBOX_RUNTIME: str = "sysbox-runc"
     # A second LabBox on the same Docker (the live site on the owner's laptop, 27 November) sets its own name, e.g.
     # "prod": its lab machines, check containers and lab networks are then named lab-prod-u1-..., carry the label
     # labbox.instance=prod, and each instance's cleanup touches only its own. Empty (the default): the names and
