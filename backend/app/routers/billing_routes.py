@@ -24,11 +24,22 @@ def me(user: User = Depends(get_current_user), session: Session = Depends(get_se
 
 class OrderIn(BaseModel):
     plan: str
+    buyer: billing.BuyerIn | None = None  # for the tax invoice: name, state, optional GSTIN and company
+
+
+@router.get("/states", response_model=list[str])
+def states() -> list[str]:
+    return billing.STATES
 
 
 @router.post("/order", response_model=billing.OrderOut)
 def order(body: OrderIn, user: User = Depends(get_current_user), session: Session = Depends(get_session)) -> billing.OrderOut:
-    return billing.create_order(session, user, body.plan)
+    return billing.create_order(session, user, body.plan, body.buyer)
+
+
+@router.get("/invoices/{order_id}", response_model=billing.InvoiceOut)
+def invoice(order_id: str, user: User = Depends(get_current_user), session: Session = Depends(get_session)) -> billing.InvoiceOut:
+    return billing.invoice(session, user, order_id)
 
 
 class VerifyIn(BaseModel):

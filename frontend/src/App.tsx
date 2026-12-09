@@ -2,7 +2,8 @@ import { lazy, Suspense, useLayoutEffect, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigationType, useParams } from "react-router-dom";
 import { useAuth } from "./auth";
 import HomePage from "./pages/HomePage";
-import { ComingSoonPage, FaqPage, PricingPage, PrivacyPage, TermsPage } from "./pages/InfoPages";
+import { ComingSoonPage, FaqPage, PricingPage, PrivacyPage, RefundPage, TermsPage } from "./pages/InfoPages";
+import { InvoicePage, PurchasesPage } from "./pages/BillingPages";
 import CertificatePage from "./pages/CertificatePage";
 import CertificatesPage from "./pages/CertificatesPage";
 import LabsPage from "./pages/LabsPage";
@@ -97,6 +98,9 @@ export default function App() {
       <Route path="/coming-soon" element={SHOW_UPCOMING ? <ComingSoonPage /> : <Navigate to="/" replace />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms" element={<TermsPage />} />
+      <Route path="/refund-policy" element={<RefundPage />} />
+      <Route path="/purchases" element={<RequireAuth><PurchasesPage /></RequireAuth>} />
+      <Route path="/invoice/:orderId" element={<RequireAuth><InvoicePage /></RequireAuth>} />
       <Route path="/labs" element={<RequireAuth><LabsPage /></RequireAuth>} />
       <Route path="/library" element={<LibraryPage />} />
       <Route path="/leaderboard" element={<LeaderboardPage />} />

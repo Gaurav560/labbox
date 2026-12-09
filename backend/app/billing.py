@@ -44,6 +44,20 @@ PLANS: dict[str, dict] = {
 }
 PRO_REQUIRED = "pro_required"
 
+# The seller on every tax invoice (owner, 9 December: Telusko's own invoice format). SAC 999299: other education and
+# training services. LabBox invoices run in their own series, LB/<financial year>/<5 digits>, apart from Telusko's TE series.
+SELLER = {"name": "Telusko Edutech Pvt Ltd", "gstin": "27AAHCT3749F1Z4", "address": "Mumbai, Maharashtra, India",
+          "state": "Maharashtra", "state_code": "27"}
+SAC = "999299"
+STATES = [
+    "Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chandigarh", "Chhattisgarh",
+    "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir",
+    "Jharkhand", "Karnataka", "Kerala", "Ladakh", "Lakshadweep", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya",
+    "Mizoram", "Nagaland", "Odisha", "Puducherry", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
+    "Uttar Pradesh", "Uttarakhand", "West Bengal", "Outside India",
+]
+GSTIN_RE = __import__("re").compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
+
 
 def total_paise(plan_id: str) -> int:
     return round(PLANS[plan_id]["base_paise"] * (1 + GST_RATE))
@@ -184,10 +198,31 @@ def _keys() -> tuple[str, str]:
     return s.RAZORPAY_KEY_ID, s.RAZORPAY_KEY_SECRET
 
 
-def create_order(session: Session, user: User, plan_id: str) -> OrderOut:
+class BuyerIn(BaseModel):
+    name: str
+    state: str
+    gstin: str | None = None
+    company: str | None = None
+
+
+def clean_buyer(b: BuyerIn) -> BuyerIn:
+    name = b.name.strip()[:120]
+    if not name:
+        raise HTTPException(400, "Enter the name for the invoice.")
+    if b.state not in STATES:
+        raise HTTPException(400, "Choose your state (or Outside India) for the invoice.")
+    gstin = (b.gstin or "").strip().upper() or None
+    if gstin and not GSTIN_RE.match(gstin):
+        raise HTTPException(400, "That GSTIN does not look right: 15 characters, like 27AAHCT3749F1Z4.")
+    company = (b.company or "").strip()[:160] or None
+    return BuyerIn(name=name, state=b.state, gstin=gstin, company=company)
+
+
+def create_order(session: Session, user: User, plan_id: str, buyer: BuyerIn | None = None) -> OrderOut:
     if plan_id not in PLANS:
         raise HTTPException(400, f"Unknown plan {plan_id!r}")
     assert user.id is not None
+    buyer = clean_buyer(buyer or BuyerIn(name=user.username, state="Outside India"))
     amount = total_paise(plan_id)
     receipt = f"u{user.id}-{plan_id}-{secrets.token_hex(4)}"
     s = get_settings()
@@ -207,7 +242,8 @@ def create_order(session: Session, user: User, plan_id: str) -> OrderOut:
             raise HTTPException(502, "The payment provider refused the order. Try again, or write to us.")
         order_id = r.json()["id"]
     session.add(Payment(user_id=user.id, plan=plan_id, amount_paise=amount, currency="INR",
-                        razorpay_order_id=order_id, receipt=receipt, status="created"))
+                        razorpay_order_id=order_id, receipt=receipt, status="created", buyer_name=buyer.name,
+                        buyer_email=user.email, buyer_state=buyer.state, buyer_gstin=buyer.gstin, buyer_company=buyer.company))
     session.commit()
     return OrderOut(key_id=key_id, order_id=order_id, amount_paise=amount, currency="INR", plan=plan_id,
                     label=PLANS[plan_id]["label"], name=user.username, email=user.email)
@@ -223,17 +259,35 @@ def _secret() -> str:
     return "fake-secret" if s.RAZORPAY_FAKE else _keys()[1]
 
 
+def financial_year(at: datetime) -> str:
+    """The Indian financial year (April to March) of a moment, in India time: 2026-27."""
+    from zoneinfo import ZoneInfo
+
+    d = _aware(at).astimezone(ZoneInfo("Asia/Kolkata"))
+    start = d.year if d.month >= 4 else d.year - 1
+    return f"{start}-{str(start + 1)[2:]}"
+
+
+def next_invoice_no(session: Session, at: datetime) -> str:
+    """The next number in this financial year's series: consecutive, unique (an index guards it), 16 characters."""
+    prefix = f"LB/{financial_year(at)}/"
+    taken = session.exec(select(Payment.invoice_no).where(Payment.invoice_no.startswith(prefix))).all()  # type: ignore[union-attr]
+    last = max((int(n.rsplit("/", 1)[1]) for n in taken if n), default=0)
+    return f"{prefix}{last + 1:05d}"
+
+
 def grant(session: Session, payment: Payment, payment_id: str, via: str) -> User:
     """Mark the payment paid and extend the learner's Pro by its months. Idempotent per payment."""
     user = session.get(User, payment.user_id)
     assert user is not None
-    if payment.status == "paid":
-        return user
+    if payment.status in ("paid", "refunded"):
+        return user  # granted once; a refunded payment never grants again
     now = utcnow()
     start = user.pro_until if (user.plan == "pro" and user.pro_until and _aware(user.pro_until) > _aware(now)) else now
     if user.plan == "pro" and user.pro_until is None and not user.is_admin:
         start = now  # Pro with no end (given by hand) becomes a paid term from today
     payment.status, payment.razorpay_payment_id, payment.paid_at, payment.paid_via = "paid", payment_id, now, via
+    payment.invoice_no = payment.invoice_no or next_invoice_no(session, now)
     user.plan = "pro"
     user.pro_until = add_months(start, PLANS[payment.plan]["months"])
     session.add(payment)
@@ -266,6 +320,9 @@ def webhook(session: Session, body: bytes, signature: str) -> str:
         raise HTTPException(400, "Bad signature")
     event = json.loads(body)
     kind = event.get("event", "")
+    if kind == "refund.processed":
+        refund = (event.get("payload", {}).get("refund") or {}).get("entity") or {}
+        return refund_payment(session, refund.get("payment_id") or "", int(refund.get("amount") or 0))
     if kind not in ("order.paid", "payment.captured"):
         return "ignored"
     entity = (event.get("payload", {}).get("payment") or {}).get("entity") or {}
@@ -280,6 +337,29 @@ def webhook(session: Session, body: bytes, signature: str) -> str:
     return "granted"
 
 
+def refund_payment(session: Session, payment_id: str, amount: int) -> str:
+    """A refund made in Razorpay's dashboard (refund.processed): the payment is marked refunded and the Pro months it
+    bought are taken back from the learner's term (never before now). Idempotent."""
+    payment = session.exec(select(Payment).where(Payment.razorpay_payment_id == payment_id)).first() if payment_id else None
+    if payment is None:
+        return "unknown payment"
+    if payment.refunded_at is not None:
+        return "refunded"
+    now = utcnow()
+    payment.refunded_at, payment.refund_paise, payment.status = now, amount, "refunded"
+    user = session.get(User, payment.user_id)
+    if user is not None and user.pro_until is not None:
+        months = PLANS.get(payment.plan, {}).get("months", 0)
+        back = add_months(_aware(user.pro_until), -months)
+        user.pro_until = max(back, _aware(now))
+        session.add(user)
+    session.add(payment)
+    session.commit()
+    log.info("payment %s refunded (%d paise); Pro of user %s now until %s", payment_id, amount, payment.user_id,
+             user.pro_until if user else None)
+    return "refunded"
+
+
 class PaymentOut(BaseModel):
     plan: str
     label: str
@@ -289,6 +369,8 @@ class PaymentOut(BaseModel):
     payment_id: str | None
     created_at: datetime
     paid_at: datetime | None
+    invoice_no: str | None = None
+    refunded_at: datetime | None = None
 
 
 class BillingMe(BaseModel):
@@ -303,5 +385,53 @@ def me(session: Session, user: User) -> BillingMe:
     rows = session.exec(select(Payment).where(Payment.user_id == user.id).order_by(Payment.created_at.desc())).all()
     return BillingMe(pro=is_pro(user), plan=user.plan, pro_until=user.pro_until, free_steps=free_steps(), payments=[
         PaymentOut(plan=p.plan, label=PLANS.get(p.plan, {}).get("label", p.plan), amount_paise=p.amount_paise, status=p.status,
-                   order_id=p.razorpay_order_id, payment_id=p.razorpay_payment_id, created_at=p.created_at, paid_at=p.paid_at)
+                   order_id=p.razorpay_order_id, payment_id=p.razorpay_payment_id, created_at=p.created_at, paid_at=p.paid_at,
+                   invoice_no=p.invoice_no, refunded_at=p.refunded_at)
         for p in rows if p.status != "created"])
+
+
+class InvoiceLine(BaseModel):
+    sac: str
+    product: str
+    kind: str
+    qty: int
+    rate_paise: int
+    amount_paise: int
+
+
+class InvoiceOut(BaseModel):
+    invoice_no: str
+    date: datetime
+    seller: dict
+    buyer: dict
+    place_of_supply: str
+    lines: list[InvoiceLine]
+    taxable_paise: int
+    cgst_paise: int
+    sgst_paise: int
+    igst_paise: int
+    total_paise: int
+    payment_id: str | None
+    order_id: str
+    refunded_at: datetime | None
+
+
+def invoice(session: Session, user: User, order_id: str) -> InvoiceOut:
+    payment = session.exec(select(Payment).where(Payment.razorpay_order_id == order_id)).first()
+    if payment is None or (payment.user_id != user.id and not user.is_admin) or not payment.invoice_no:
+        raise HTTPException(404, "No invoice for this order.")
+    base = PLANS[payment.plan]["base_paise"]
+    tax = payment.amount_paise - base
+    same_state = payment.buyer_state == SELLER["state"]
+    cgst = tax // 2 if same_state else 0
+    sgst = tax - cgst if same_state else 0
+    return InvoiceOut(
+        invoice_no=payment.invoice_no, date=payment.paid_at or payment.created_at, seller=SELLER,
+        buyer={"name": payment.buyer_name, "company": payment.buyer_company, "gstin": payment.buyer_gstin,
+               "email": payment.buyer_email, "state": payment.buyer_state},
+        place_of_supply=payment.buyer_state or SELLER["state"],
+        lines=[InvoiceLine(sac=SAC, product=f"LabBox {PLANS[payment.plan]['label']}", kind="Full payment", qty=1,
+                           rate_paise=base, amount_paise=base)],
+        taxable_paise=base, cgst_paise=cgst, sgst_paise=sgst, igst_paise=0 if same_state else tax,
+        total_paise=payment.amount_paise, payment_id=payment.razorpay_payment_id, order_id=payment.razorpay_order_id,
+        refunded_at=payment.refunded_at)

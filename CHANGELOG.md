@@ -1,5 +1,21 @@
 # Changelog
 
+## 9 December: GST invoices, refunds, the refund policy, and the launch command
+
+- Tax invoices in Telusko's format (owner's sample): seller Telusko Edutech Pvt Ltd, GSTIN 27AAHCT3749F1Z4, SAC 999299,
+  CGST + SGST 9% each for a buyer in Maharashtra, IGST 18% elsewhere (and outside India), the buyer's company and GSTIN
+  when given. LabBox's own series `LB/<financial year>/<5 digits>` (16 characters, consecutive, unique), apart from
+  Telusko's TE series. The Pro card asks for the name and state (GSTIN and company optional) before checkout.
+  `/purchases` (profile menu: Purchases and invoices) lists payments; `/invoice/<order>` prints or saves as PDF.
+- Refunds: Razorpay's `refund.processed` webhook marks the payment refunded and takes its months back from the Pro term;
+  a refunded payment never grants again. The owner adds the refund.processed event to the webhook in Razorpay.
+- `/refund-policy` in line with Telusko's published policy: refund on request within 7 days of purchase, 93% returned (7%
+  charge), 5 to 7 working days; nothing renews, so nothing to cancel. Linked from the footer, the Pro card, the pricing
+  questions (refunds and GST invoices added). The Token Factory line left the Ukiyo pricing card (not built yet).
+- `scripts/labbox launch [--keep names] [--dry-run]`: new accounts free, paywall on, Pro given by hand to free (paid Pro
+  untouched), Jarvis's daily voice minutes back to the default. Run on launch day.
+- Migration 0031 (additive). 22 billing and migration tests; 512 fast backend tests.
+
 ## 9 December: payments, Pro and the paywall (Razorpay)
 
 - The owner: paid from launch (12 December). One Pro plan opens every lab: Rs 4,999 + 18% GST (Rs 5,898.82) for 6 months

@@ -523,3 +523,12 @@ class Payment(SQLModel, table=True):
     paid_via: str | None = None  # checkout or webhook
     created_at: datetime = Field(default_factory=utcnow, index=True)
     paid_at: datetime | None = None
+    # The buyer, for the tax invoice (owner, 9 December): GST depends on the buyer's state (place of supply).
+    buyer_name: str = ""
+    buyer_email: str | None = None
+    buyer_state: str = ""  # an Indian state or union territory, or "Outside India"
+    buyer_gstin: str | None = None
+    buyer_company: str | None = None
+    invoice_no: str | None = Field(default=None, unique=True, index=True)  # LB/2026-27/00001, given when paid
+    refunded_at: datetime | None = None
+    refund_paise: int = 0

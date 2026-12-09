@@ -195,3 +195,63 @@ def test_add_months_keeps_the_day_or_the_months_end():
     from datetime import datetime
     assert billing.add_months(datetime(2026, 8, 31), 6) == datetime(2027, 2, 28)
     assert billing.add_months(datetime(2026, 12, 12), 12) == datetime(2027, 12, 12)
+
+
+def order_for(api: TestClient, h: dict, plan: str, state: str, gstin: str | None = None):
+    return api.post("/api/billing/order", headers=h, json={"plan": plan, "buyer": {"name": "Asha Rao", "state": state, "gstin": gstin, "company": "Rao Labs" if gstin else None}})
+
+
+def pay(api: TestClient, h: dict, order: dict) -> str:
+    pay_id = f"pay_{random.randint(0, 10**9)}"
+    r = api.post("/api/billing/verify", headers=h, json={"razorpay_order_id": order["order_id"], "razorpay_payment_id": pay_id,
+                                                          "razorpay_signature": sign(order["order_id"], pay_id)})
+    assert r.status_code == 200, r.text
+    return pay_id
+
+
+def test_an_invoice_in_maharashtra_splits_cgst_and_sgst(api):
+    h, _ = signup(api)
+    order = order_for(api, h, "pro_6m", "Maharashtra", "27AAHCT3749F1Z4").json()
+    pay(api, h, order)
+    inv = api.get(f"/api/billing/invoices/{order['order_id']}", headers=h).json()
+    assert inv["invoice_no"].startswith("LB/") and len(inv["invoice_no"]) == 16
+    assert inv["seller"]["gstin"] == "27AAHCT3749F1Z4" and inv["lines"][0]["sac"] == "999299"
+    assert inv["taxable_paise"] == 499_900 and inv["cgst_paise"] + inv["sgst_paise"] == 89_982 and inv["igst_paise"] == 0
+    assert inv["buyer"]["gstin"] == "27AAHCT3749F1Z4" and inv["place_of_supply"] == "Maharashtra"
+
+
+def test_an_invoice_elsewhere_charges_igst_and_numbers_run_on(api):
+    h, _ = signup(api)
+    o1 = order_for(api, h, "pro_12m", "Karnataka").json()
+    pay(api, h, o1)
+    o2 = order_for(api, h, "pro_6m", "Karnataka").json()
+    pay(api, h, o2)
+    i1 = api.get(f"/api/billing/invoices/{o1['order_id']}", headers=h).json()
+    i2 = api.get(f"/api/billing/invoices/{o2['order_id']}", headers=h).json()
+    assert i1["igst_paise"] == 143_982 and i1["cgst_paise"] == 0
+    assert int(i2["invoice_no"].rsplit("/", 1)[1]) == int(i1["invoice_no"].rsplit("/", 1)[1]) + 1
+    other, _ = signup(api)
+    assert api.get(f"/api/billing/invoices/{o1['order_id']}", headers=other).status_code == 404
+
+
+def test_buyer_details_are_checked(api):
+    h, _ = signup(api)
+    assert order_for(api, h, "pro_6m", "Atlantis").status_code == 400
+    assert order_for(api, h, "pro_6m", "Kerala", "NOTAGSTIN").status_code == 400
+    assert api.post("/api/billing/order", headers=h, json={"plan": "pro_6m", "buyer": {"name": " ", "state": "Kerala"}}).status_code == 400
+    assert "Outside India" in api.get("/api/billing/states").json()
+
+
+def test_a_refund_takes_its_months_back(api):
+    h, uid = signup(api)
+    order = order_for(api, h, "pro_6m", "Goa").json()
+    pay_id = pay(api, h, order)
+    event = {"event": "refund.processed", "payload": {"refund": {"entity": {"id": "rfnd_1", "payment_id": pay_id, "amount": 548_590}}}}
+    assert hook(api, event).json() == {"result": "refunded"}
+    assert hook(api, event).json() == {"result": "refunded"}  # idempotent
+    assert api.get("/api/me", headers=h).json()["plan"] == "free"
+    again = {"event": "order.paid", "payload": {"payment": {"entity": {"id": pay_id, "order_id": order["order_id"], "amount": 589_882}}}}
+    assert hook(api, again).json() == {"result": "granted"}  # reported again: it must not give the Pro back
+    assert api.get("/api/me", headers=h).json()["plan"] == "free"
+    me = api.get("/api/billing/me", headers=h).json()
+    assert me["payments"][0]["refunded_at"] is not None

@@ -217,7 +217,8 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
       of chapter 1 of every lab free (9 December; not deployed). Webhook and server keys set up (9 December).
 - [ ] Sentry (the owner makes the account; a line in the Privacy policy first).
 - [ ] Full tests on Postgres and Redis, both browser suites, deploy (11 December).
-- [ ] Launch day: "everyone is Pro" off, live Razorpay keys. The legal review is "okay for now" (owner).
+- [x] GST invoices, refunds through the webhook, the refund and cancellation policy page (9 December).
+- [ ] Launch day: `scripts/labbox launch` on the server (asks the owner which accounts keep Pro). The legal review is "okay for now" (owner).
 
 - [ ] Have the Privacy policy and Terms reviewed by someone qualified. They are drafts and not legal
       advice, so this matters most before payments arrive.
