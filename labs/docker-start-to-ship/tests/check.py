@@ -35,6 +35,7 @@ CHAPTERS = {
     "logs": ("ch16", "16-logs", ["json_logs", "log_rotation"]),
     "lock-down": ("ch17", "17-lock-down", ["hardened_stack", "docker_group_root"]),
     "secrets": ("ch18", "18-secrets", ["recover_token", "no_leak"]),
+    "supply-chain": ("ch19", "19-supply-chain", ["zero_high_cves", "sbom"]),
 }
 
 
