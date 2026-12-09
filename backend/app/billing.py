@@ -153,6 +153,14 @@ def chapter_access(user: User, lab: LabConfig, chapter_id: str) -> str:
     """"full" (Pro), "preview" (a free learner in chapter 1: the first free_steps() steps) or "locked"."""
     if not paywall_on() or is_pro(user) or (lab.owner_user_id is not None and lab.owner_user_id == user.id):
         return "full"
+    from sqlmodel import Session as _Session
+
+    from . import hackathons
+    from .db import engine
+
+    with _Session(engine) as session:  # a live hackathon opens its problems to its entrants, free (owner, 9 December)
+        if hackathons.opens(session, user, lab, chapter_id):
+            return "full"
     return "preview" if lab.chapters and lab.chapters[0].id == chapter_id else "locked"
 
 
