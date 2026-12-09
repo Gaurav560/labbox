@@ -632,3 +632,29 @@ chapters:
         examples:
           - call: 'curl -s -H "Host: board.varunpur.local" 127.0.0.1/api/config'
             gives: '{"city":"Varunpur","refresh_s":3}'
+  - id: helm
+    title: "Helm: Busboard as a chart"
+    file: chapters/22-helm.md
+    minutes: 55
+    folder: 22-helm
+    tasks:
+      - id: chart_quality
+        title: a chart that lints, labels and refuses
+        xp: 15
+        hints:
+          - "Check runs helm lint and helm template: five workloads with the chart's labels, and --set api.replicas=two refused by the schema."
+          - "A define block in _helpers.tpl writes the labels, one per line, using .Release and .Chart. In values.schema.json, a property's type and its minimum and maximum."
+          - "In busboard.labels: part-of busboard, managed-by from .Release.Service, instance from .Release.Name, helm.sh/chart from .Chart.Name and .Chart.Version. Schema: replicas of type integer, minimum 1, maximum 4."
+        examples:
+          - call: helm template busboard charts/busboard --set api.replicas=two
+            gives: "- at '/api/replicas': got string, want integer"
+      - id: release_lifecycle
+        title: install, upgrade, roll back, test
+        xp: 15
+        hints:
+          - "Check wants a deployed release busboard at revision 3 or more, a rollback in its history, and helm test passing."
+          - "Taking over objects made by kubectl needs two install flags; Helm 4 explains which in its error messages."
+          - "helm upgrade --install busboard charts/busboard -n busboard with --take-ownership and --force-conflicts; then an upgrade with --set board.refreshSeconds=10; helm rollback busboard 1; helm test busboard."
+        examples:
+          - call: helm history busboard -n busboard
+            gives: "... 3   deployed   busboard-0.9.0   1.3.0   Rollback to 1"
