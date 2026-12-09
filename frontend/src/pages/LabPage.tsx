@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { api, ApiError, type CheckCertificate, type CheckResponse, type FileNode, type LabDetail, type DesignAttempt, type PredictState, type ServiceStatus, type Step } from "../api";
 import { useAuth } from "../auth";
 import { usePhone, useViewportWidth } from "../usePhone";
+import ProWall from "../components/ProWall";
 import ChapterPanel from "../components/ChapterPanel";
 import CheckDrawer from "../components/CheckDrawer";
 import IdePane from "../components/IdePane";
@@ -84,6 +85,8 @@ function LabWorkspace() {
   const phone = usePhone();
   const [markdown, setMarkdown] = useState<string | null>(null);
   const [steps, setSteps] = useState<Step[] | null>(null);
+  const [lockedFrom, setLockedFrom] = useState<number | null>(null);
+  const [proLocked, setProLocked] = useState(false);
   const [stepsFor, setStepsFor] = useState(""); // the chapter whose steps are loaded
   const [step, setStep] = useState(0);
   // Where the learner is, for the live Jarvis (JarvisLive.tsx). Off phones the older Jarvis panel says it; phones do not
@@ -257,6 +260,8 @@ function LabWorkspace() {
     setMarkdown(null);
     setSteps(null);
     setResult(null);
+    setLockedFrom(null);
+    setProLocked(false);
     setDrawerOpen(false);
     setPredicts({});
     Promise.all([api.chapter(labId, chapterId), api.chapterProgress(labId, chapterId)])
@@ -267,6 +272,7 @@ function LabWorkspace() {
         const at = Math.min(jump ?? p.current_step, c.steps.length - 1);
         setMarkdown(c.markdown);
         setSteps(c.steps);
+        setLockedFrom(c.locked_from ?? null);
         setStepsFor(chapterId); // these steps are this chapter's (the note to Jarvis waits for them)
         setStep(at);
         setVisited(Math.max(at, Math.min(p.current_step, c.steps.length - 1)));  // a jump back keeps later steps open
@@ -275,7 +281,7 @@ function LabWorkspace() {
         setPredicts(Object.fromEntries(Object.entries(p.predicts).map(([k, v]) => [Number(k), v])));
         setDesigns(Object.fromEntries(Object.entries(p.designs ?? {}).map(([k, v]) => [Number(k), v])));
       })
-      .catch((e) => toast(errMsg(e)));
+      .catch((e) => { if (e instanceof ApiError && e.status === 402) setProLocked(true); else toast(errMsg(e)); });
   }, [labId, chapterId, toast]);
 
   // Chapter setup: seed data or an injected incident, once per learner. Also starts the incident timer.
@@ -992,7 +998,12 @@ function LabWorkspace() {
                 />
               )}
               {reading && hasOwnFile(current) && <ReadCode labId={labId} chapterId={chapterId} step={step} />}
+              {lockedFrom != null && step === steps.length - 1 && <ProWall onUnlocked={() => window.location.reload()} />}
             </LessonPanel>
+          ) : proLocked ? (
+            <ProWall title="This chapter is in LabBox Pro" onUnlocked={() => window.location.reload()}>
+              The first lessons of chapter 1 are free in every course. Pro opens this chapter and every other one, with its tasks, checks and tutor.
+            </ProWall>
           ) : (
             <ChapterPanel markdown={markdown === null ? null : ""} />
           )}

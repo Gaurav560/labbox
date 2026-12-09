@@ -57,7 +57,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const detail = data?.detail;
-    const message = typeof detail === "string" ? detail : Array.isArray(detail) ? detail.map((d) => d.msg).join(", ") : res.statusText;
+    const message = typeof detail === "string" ? detail : Array.isArray(detail) ? detail.map((d) => d.msg).join(", ")
+      : typeof detail?.message === "string" ? detail.message : res.statusText;
     throw new ApiError(res.status, message || `Request failed (${res.status})`);
   }
   return data as T;
@@ -67,7 +68,7 @@ const q = encodeURIComponent;
 
 // ---------- types ----------
 
-export interface User { id: number; username: string; is_admin?: boolean; plan?: "free" | "pro"; display_name?: string | null }
+export interface User { id: number; username: string; is_admin?: boolean; plan?: "free" | "pro"; display_name?: string | null; pro_until?: string | null }
 export interface AuthResponse { token: string; user: User }
 export interface Progress { passed_tasks: number; total_tasks: number }
 export interface LabInfo {
@@ -87,7 +88,7 @@ export interface LabSummary extends LabInfo { id: string; title: string; descrip
 export interface NextStep { kind: "continue" | "start"; lab_id: string; lab_title: string; chapter_id: string; chapter_title: string; chapter_number: number; chapters: number; step: number; steps: number; reason: string | null; track?: string; step_title?: string | null; code?: string[] }
 export interface TaskExample { call: string; gives: string; note: string | null }
 export interface Task { id: string; title: string; passed: boolean | null; xp: number; hint_count: number; hints_used: number; examples?: TaskExample[] }
-export interface Chapter { id: string; title: string; tasks: Task[]; minutes: number | null; part?: string | null; topics?: { title: string; step: number }[]; has_setup: boolean; folder?: string | null }
+export interface Chapter { id: string; title: string; tasks: Task[]; minutes: number | null; part?: string | null; topics?: { title: string; step: number }[]; has_setup: boolean; folder?: string | null; locked?: boolean }
 export interface PreviewPort { name: string; port: number; path: string }
 export interface Need { know: string; why: string; lab: string | null; lab_title: string | null; where: string }
 export interface BeforeYouStart { summary: string; needs: Need[] }
@@ -103,7 +104,19 @@ export interface DesignQuestionResult { id: string; score: number; max: number; 
 export interface DesignResult { score: number; max: number; questions: DesignQuestionResult[]; xp_awarded?: XpAward[]; created_at: string }
 export interface DesignAttempt { answers: Record<string, string>; result: DesignResult }
 export interface Step { type: StepType; title: string | null; task: string | null; minutes: number | null; markdown: string; predict: Predict | null; questions?: DesignQuestion[]; file?: string | null; line?: number | null; end_line?: number | null }
-export interface ChapterContent { id: string; title: string; markdown: string; steps: Step[] }
+export interface ChapterContent { id: string; title: string; markdown: string; steps: Step[]; locked_from?: number | null; total_steps?: number | null }
+
+/** Pro and payments (owner, 9 December; backend app/billing.py). Money in paise, GST included in total_paise. */
+export interface ProPlan { id: "pro_6m" | "pro_12m"; label: string; months: number; base_paise: number; gst_paise: number; total_paise: number }
+export interface ProOrder { key_id: string; order_id: string; amount_paise: number; currency: string; plan: string; label: string; name: string; email?: string | null }
+export interface ProPayment { plan: string; label: string; amount_paise: number; status: string; order_id: string; payment_id: string | null; created_at: string; paid_at: string | null }
+export interface BillingMe { pro: boolean; plan: string; pro_until: string | null; free_steps: number; payments: ProPayment[] }
+export const billingApi = {
+  plans: () => request<ProPlan[]>("GET", "/api/billing/plans"),
+  me: () => request<BillingMe>("GET", "/api/billing/me"),
+  order: (plan: string) => request<ProOrder>("POST", "/api/billing/order", { plan }),
+  verify: (body: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => request<BillingMe>("POST", "/api/billing/verify", body),
+};
 export interface ChapterProgress {
   current_step: number;
   step_count: number;

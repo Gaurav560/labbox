@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { LIMIT_FILE } from "./global-setup";
+import { LIMIT_FILE, PAYWALL_FILE } from "./global-setup";
 
 export default function globalTeardown() {
   const cli = fileURLToPath(new URL("../../scripts/labbox", import.meta.url));
@@ -15,6 +15,15 @@ export default function globalTeardown() {
       rmSync(LIMIT_FILE, { force: true });
     } catch (e) {
       console.warn(`labbox lab-limit ${limit} failed; set it back by hand:`, e);
+    }
+  }
+  const paywall = process.env.LABBOX_E2E_PAYWALL;
+  if (paywall) {
+    try {
+      console.log(execFileSync(cli, ["paywall", paywall], { encoding: "utf8" }).trim());
+      rmSync(PAYWALL_FILE, { force: true });
+    } catch (e) {
+      console.warn(`labbox paywall ${paywall} failed; set it back by hand:`, e);
     }
   }
   const since = process.env.LABBOX_E2E_SINCE_ID;

@@ -9,6 +9,7 @@ interface AuthState {
   /** Take a login made elsewhere (Google or GitHub sign-in). */
   adopt: (res: AuthResponse) => void;
   logout: () => Promise<void>;
+  refresh: () => Promise<void>; // reads /api/me again (after a payment, the plan changed)
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -45,7 +46,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await api.logout().catch(() => {});
   }, []);
 
-  return <AuthContext.Provider value={{ user, loading, login, signup, adopt, logout }}>{children}</AuthContext.Provider>;
+  const refresh = useCallback(async () => { await api.me().then(setUser).catch(() => {}); }, []);
+
+  return <AuthContext.Provider value={{ user, loading, login, signup, adopt, logout, refresh }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthState {
