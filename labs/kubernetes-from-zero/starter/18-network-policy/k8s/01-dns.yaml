@@ -1,0 +1,3 @@
+# Every pod may ask the cluster's DNS (CoreDNS in kube-system) to resolve names.
+# TODO (task policies_in_place): a NetworkPolicy allow-dns: every pod may send to the pods labelled k8s-app=kube-dns in the
+# TODO (task policies_in_place): namespace kube-system (kubernetes.io/metadata.name=kube-system), on port 53, UDP and TCP

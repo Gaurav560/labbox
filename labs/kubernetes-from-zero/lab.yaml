@@ -526,3 +526,29 @@ chapters:
         examples:
           - call: kubectl create deployment t -n busboard --image=busybox:latest --dry-run=server
             gives: "... denied request: every image needs a fixed version tag ..."
+  - id: network-policy
+    title: "NetworkPolicy: who may talk to whom"
+    file: chapters/18-network-policy.md
+    minutes: 55
+    folder: 18-network-policy
+    tasks:
+      - id: policies_in_place
+        title: deny by default, and still work
+        xp: 15
+        hints:
+          - "Check wants a policy that denies everything in busboard, a policy that allows DNS, and the board still live through the Gateway."
+          - "An empty podSelector selects every pod; policyTypes with no rules allows nothing. DNS is egress to the kube-dns pods in kube-system on port 53."
+          - "Fill 00-default-deny.yaml (podSelector {} and both policy types) and 01-dns.yaml (egress to namespace kube-system, pods k8s-app=kube-dns, UDP and TCP 53), then apply the whole folder."
+        examples:
+          - call: kubectl get networkpolicy -n busboard
+            gives: "default-deny   <none> ... allow-dns   <none> ..."
+      - id: connection_matrix
+        title: the connection matrix
+        xp: 15
+        hints:
+          - "Check opens eight connections from pods wearing component labels: the board's four must work, four others must be blocked."
+          - "The database and Redis policies are ingress rules: from pods whose component is one of a list, on one port. matchExpressions with the operator In takes a list."
+          - "db: podSelector component db, ingress from components api, api-canary, migrate, backup on TCP 5432. cache: podSelector component cache, ingress from api, api-canary, feed on TCP 6379."
+        examples:
+          - call: bash try-edge.sh web db 5432
+            gives: "web    -> db     5432  blocked"

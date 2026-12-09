@@ -34,6 +34,7 @@ CHAPTERS = {
     "gateway": ("ch15", "15-gateway", ["gateway_route", "canary_split"]),
     "rbac": ("ch16", "16-rbac", ["deployer_role", "dispatcher_no_tokens"]),
     "pod-security": ("ch17", "17-pod-security", ["restricted_namespace", "guardrails"]),
+    "network-policy": ("ch18", "18-network-policy", ["policies_in_place", "connection_matrix"]),
 }
 
 

@@ -1,0 +1,3 @@
+# Postgres: reached by the API, the migrations and the backup and restore jobs, on 5432 only.
+# TODO (task connection_matrix): a NetworkPolicy db for the pods with component db: ingress on TCP 5432 only from pods whose
+# TODO (task connection_matrix): component is api, api-canary, migrate or backup

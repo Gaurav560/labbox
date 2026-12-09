@@ -1,0 +1,3 @@
+# Nothing in busboard may send or receive anything, unless another policy allows it (chapter 18).
+# TODO (task policies_in_place): a NetworkPolicy default-deny that selects every pod in busboard (an empty podSelector)
+# TODO (task policies_in_place): and lists both policy types, Ingress and Egress, with no rules: nothing allowed

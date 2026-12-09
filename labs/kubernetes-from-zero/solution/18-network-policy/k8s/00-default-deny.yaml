@@ -1,0 +1,11 @@
+# Nothing in busboard may send or receive anything, unless another policy allows it (chapter 18).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
