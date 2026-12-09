@@ -25,9 +25,10 @@ Kubernetes: `image:` built on `labbox/kube:v1` (images/kube): k3s on the machine
 images run in pods without a registry. kubectl and helm for the learner; KUBECONFIG=/etc/rancher/k3s/k3s.yaml.
 Node Ready in 8 to 20 seconds; give the lab `resources.memory: 2g`.
 
-Open before the courses ship: Docker Hub limits anonymous pulls per IP address, and all machines on the server share
-one. Plan: one pull-through cache (the `registry` image in proxy mode) on the lab networks, set as each inner Docker's
-`registry-mirrors`, so a system image is fetched from Docker Hub once for every learner.
+Docker Hub limits anonymous pulls per IP address, and all machines on the server share one, so the backend runs one
+pull-through cache, `labbox-docker-mirror` (`registry:3`, volume of the same name), and joins it to every Sysbox lab
+network as `mirror`. Each inner Docker lists `http://mirror:5000` as its registry mirror. `DOCKERHUB_USERNAME` and
+`DOCKERHUB_TOKEN` (optional, backend environment) give it a Docker Hub account.
 
 ## Installing on a machine
 

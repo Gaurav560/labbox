@@ -156,3 +156,38 @@ def test_kubernetes_runs_the_learners_own_image(kube_machine: str):
     assert "hi from my image" in out.stdout, out.stdout + out.stderr
     out = sh(kube_machine, "kubectl -n kube-system wait --for=condition=Ready pod -l k8s-app=kube-dns --timeout=120s", timeout=150)
     assert out.returncode == 0, out.stdout + out.stderr  # cluster DNS came up (its image pulled through the proxy)
+
+
+@pytest.mark.docker
+@needs_sysbox
+def test_pulls_go_through_the_shared_docker_hub_cache(machine: str):
+    """One cache for every Sysbox machine: Docker Hub counts anonymous pulls per address, and the server has one."""
+    import docker
+
+    sh(machine, "docker pull -q busybox:1.37", timeout=180)
+    cache = docker.from_env().containers.get(services.mirror_name())
+    hc = cache.attrs["HostConfig"]
+    assert hc["CapDrop"] == ["ALL"] and hc["ReadonlyRootfs"] is True and hc["Memory"] == 256 * 1024 * 1024
+    nets = cache.attrs["NetworkSettings"]["Networks"]
+    lab_net = next(n for n in nets if n.startswith("labnet-"))
+    assert "mirror" in (nets[lab_net].get("Aliases") or [])
+    out = sh(machine, "curl -s http://mirror:5000/v2/_catalog")
+    assert "library/busybox" in out.stdout, out.stdout + out.stderr  # the image came through the cache
+
+
+@pytest.mark.docker
+@needs_sysbox
+def test_the_network_job_detaches_the_cache():
+    import docker
+
+
+    client = docker.from_env()
+    cache = services._ensure_mirror()
+    net = client.networks.create(f"labnet-u{random.randint(10_000_000, 99_000_000)}-gone", labels={"labbox": "true"})
+    try:
+        net.connect(cache, aliases=["mirror"])
+        services.detach_mirror(net)
+        net.reload()
+        assert not net.attrs.get("Containers")
+    finally:
+        net.remove()

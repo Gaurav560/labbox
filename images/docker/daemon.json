@@ -1,6 +1,8 @@
 {
   "bip": "10.250.0.1/24",
   "default-address-pools": [{"base": "10.251.0.0/16", "size": 24}],
+  "registry-mirrors": ["http://mirror:5000"],
+  "insecure-registries": ["mirror:5000"],
   "log-driver": "json-file",
   "log-opts": {"max-size": "5m", "max-file": "2"},
   "features": {"containerd-snapshotter": false}

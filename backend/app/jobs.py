@@ -151,6 +151,7 @@ def networks_job(min_age: float = NETWORK_MIN_AGE_SECONDS) -> tuple[bool, str]:
                 continue
             try:
                 net.reload()
+                services.detach_mirror(net)  # the shared Docker Hub cache (Sysbox labs) is no machine of theirs
                 net.remove()
                 removed.append(net.name)
             except (NotFound, APIError) as e:

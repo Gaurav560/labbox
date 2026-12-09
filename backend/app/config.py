@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     CONTAINER_RUNTIME: str = ""
     # Lab machines with workspace.runtime: sysbox (Docker and Kubernetes inside; deploy/SYSBOX.md)
     SYSBOX_RUNTIME: str = "sysbox-runc"
+    # Optional Docker Hub account for the shared pull-through cache (raises the pull limit); empty: anonymous
+    DOCKERHUB_USERNAME: str = ""
+    DOCKERHUB_TOKEN: str = ""
     # A second LabBox on the same Docker (the live site on the owner's laptop, 27 November) sets its own name, e.g.
     # "prod": its lab machines, check containers and lab networks are then named lab-prod-u1-..., carry the label
     # labbox.instance=prod, and each instance's cleanup touches only its own. Empty (the default): the names and
