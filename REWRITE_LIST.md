@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 9 Dec, night: docker-start-to-ship ch 13 (postgres-redis): initdb skipped on existing data (and on a fresh volume it ran before the table existed and stopped Postgres), migrate job with $$f, Redis loses a key on kill -9 without AOF and keeps it with AOF; test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 12 (healthchecks): API 0.8 prepares its table at start-up; the start-up race never lost on the laptop, so the lesson shows the API dying with db stopped (deterministic); up --wait 10.7 s; unhealthy 15 s after db stops; test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 11 (compose): 5 services (api 0.7, feed 2.0 to Redis with 90 s TTL, nginx web), live board; captured nginx exiting on an unresolved upstream without depends_on; test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 10 (networking): API 0.6 with Postgres + Redis, names fail on the default bridge, busnet DNS 127.0.0.11, only the API published; ch 5 now retires board-proto before using port 8080; test-lab green.

@@ -420,3 +420,31 @@ chapters:
         examples:
           - call: docker compose up -d --wait
             gives: "Container busboard-db-1 Healthy ... Container busboard-api-1 Started"
+  - id: postgres-redis
+    title: Postgres and Redis as real dependencies
+    file: chapters/13-postgres-redis.md
+    minutes: 55
+    folder: 13-postgres-redis
+    tasks:
+      - id: migrate_route
+        title: route 7 by migration
+        xp: 15
+        hints:
+          - "There is no migrate service, api does not wait for it to complete, or route 7's stops are not in the database."
+          - "A one-off service on the postgres image whose command applies every file in /migrations with psql against db."
+          - "Write the shell loop with $$f (two dollars) so Compose leaves it alone, and give api the condition service_completed_successfully on migrate."
+        examples:
+          - call: docker compose logs migrate
+            gives: "applying /migrations/002_route_7.sql"
+          - call: psql -tAc "SELECT route, count(*) FROM stops GROUP BY route"
+            gives: "1|3 and 7|3"
+      - id: redis_persist
+        title: a cache that survives kill -9
+        xp: 15
+        hints:
+          - "cache has no named volume at /data, or runs without the append-only file, so a key written just before a crash is lost."
+          - "Override the command to start redis-server with the AOF switch, and mount a named volume where the image keeps its data."
+          - "The switch is --appendonly yes; the volume is cache-data at /data, declared under the top-level volumes: too."
+        examples:
+          - call: docker compose exec cache redis-cli config get appendonly
+            gives: appendonly yes
