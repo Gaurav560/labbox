@@ -113,6 +113,14 @@ export interface ProPayment { plan: string; label: string; amount_paise: number;
 export interface ProBuyer { name: string; state: string; gstin?: string | null; company?: string | null }
 export interface ProInvoice { invoice_no: string; date: string; seller: { name: string; gstin: string; address: string; state: string }; buyer: { name: string; company?: string | null; gstin?: string | null; email?: string | null; state: string }; place_of_supply: string; lines: { sac: string; product: string; kind: string; qty: number; rate_paise: number; amount_paise: number }[]; taxable_paise: number; cgst_paise: number; sgst_paise: number; igst_paise: number; zero_rated?: boolean; total_paise: number; payment_id: string | null; order_id: string; refunded_at: string | null }
 export interface BillingMe { pro: boolean; plan: string; pro_until: string | null; free_steps: number; payments: ProPayment[] }
+/** Custom labs (owner, 9 December; backend app/custom_labs.py). */
+export interface CustomLab { id: number; lab_id: string; status: "interview" | "queued" | "generating" | "testing" | "ready" | "failed"; progress: string; title: string; topic: string; language: string; error: string | null; created_at: string; followups: string[] }
+export interface CustomLabsMine { pro: boolean; monthly: number; used: number; labs: CustomLab[]; languages: Record<string, string>; levels: Record<string, string>; goals: Record<string, string> }
+export const customLabsApi = {
+  mine: () => request<CustomLabsMine>("GET", "/api/custom-labs"),
+  begin: (answers: Record<string, string | number>) => request<CustomLab>("POST", "/api/custom-labs", answers),
+  build: (id: number, answers: string[]) => request<CustomLab>("POST", `/api/custom-labs/${id}/build`, { answers }),
+};
 export const billingApi = {
   plans: () => request<ProPlan[]>("GET", "/api/billing/plans"),
   me: () => request<BillingMe>("GET", "/api/billing/me"),

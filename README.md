@@ -783,3 +783,9 @@ Add `https://labs.example.com` to `CORS_ORIGINS`. The frontend switches to `wss:
 Razorpay keys go in `backend/.env`: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and, for the webhook
 (`/api/billing/webhook`, events order.paid and payment.captured), `RAZORPAY_WEBHOOK_SECRET`. `scripts/labbox paywall
 on|off` switches the paywall for the whole site; `PAYWALL=false` in the environment switches it off for one backend.
+
+## Custom labs
+
+Pro learners build up to 2 a month at `/custom-labs`. Settings: `CUSTOM_LABS_DIR` (default /srv/labbox/custom-labs),
+`CUSTOM_LAB_MODEL` (gpt-4.1), `CUSTOM_LAB_MONTHLY`, `CUSTOM_LAB_DAILY_USD`, `CUSTOM_LAB_FIX_ROUNDS`. Tests use
+`CUSTOM_LAB_PROVIDER=fake` and `CUSTOM_LAB_INLINE=true` (conftest).

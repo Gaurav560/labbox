@@ -3308,3 +3308,14 @@ a.metro-topic:hover { text-decoration: none; color: var(--text); background: col
 .prowall-buyer details { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
 .prowall-buyer details[open] { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); }
 .prowall-buyer summary { grid-column: 1 / -1; cursor: pointer; }
+
+/* ---------- Custom labs (owner, 9 December; pages/CustomLabsPage.tsx) */
+.cl-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4); margin: var(--space-4) 0 var(--space-8); }
+.cl-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 14px; }
+.cl-form input, .cl-form select, .cl-form textarea { min-width: 0; width: 100%; font-weight: 400; }
+.cl-wide { grid-column: 1 / -1; }
+.cl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.cl-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.cl-item { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+.cl-progress { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.cl-failed { margin: 6px 0 0; color: var(--muted); font-size: 14px; }

@@ -17,6 +17,7 @@ from .labs import init_labs
 from .reaper import reaper_loop
 from .routers import (
     billing_routes,
+    custom_lab_routes,
     admin_routes,
     ai_routes,
     auth_routes,
@@ -48,6 +49,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     init_labs(settings.LABS_DIR)  # raises (and stops startup) if any lab is invalid
     init_content(settings.LABS_DIR.parent)  # skill maps, drills, onboarding next to labs/; same rule
     init_db()
+    from . import custom_labs
+
+    custom_labs.recover()  # custom-lab builds cut short by a restart are marked failed (after the migrations)
     settings.VOLUMES_DIR.mkdir(parents=True, exist_ok=True)
     settings.CHECKS_DIR.mkdir(parents=True, exist_ok=True)
     reaper = asyncio.create_task(reaper_loop())
@@ -92,6 +96,7 @@ app.include_router(jarvis_routes.router)
 app.include_router(jarvis_live_routes.router)
 app.include_router(jarvis_routes.admin_router)
 app.include_router(billing_routes.router)
+app.include_router(custom_lab_routes.router)
 
 
 class Health(BaseModel):

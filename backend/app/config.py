@@ -34,6 +34,16 @@ class Settings(BaseSettings):
     RAZORPAY_FAKE: bool = False
     FREE_STEPS: int = 5  # without Pro: the first 5 lesson steps of chapter 1 of every lab
     PAYWALL: bool = True  # false: every lab open to every account (tests; a local dev server if wanted)
+    # Custom labs (owner, 9 December; app/custom_labs.py): Pro learners, 2 a month, a stronger model, a daily spend cap.
+    CUSTOM_LABS_DIR: Path = Path("/srv/labbox/custom-labs")
+    CUSTOM_LAB_MODEL: str = "gpt-4.1"
+    CUSTOM_LAB_PRICE_IN: float = 2.0  # USD per million tokens (gpt-4.1)
+    CUSTOM_LAB_PRICE_OUT: float = 8.0
+    CUSTOM_LAB_MONTHLY: int = 2
+    CUSTOM_LAB_DAILY_USD: float = 10.0  # the whole site, per India day
+    CUSTOM_LAB_FIX_ROUNDS: int = 3
+    CUSTOM_LAB_PROVIDER: str = "openai"  # fake in tests: a canned spec, no OpenAI
+    CUSTOM_LAB_INLINE: bool = False  # build in the request (tests) instead of a background thread
     SERVICE_DATA_MAX_MB: int = 1024  # one lab's databases (seeded data included)
     MAX_RUNNING_LABS: int = 2  # per learner; starting a third stops the least recently used one
     # Server busy (owner, 2 December): no new lab machine starts while the server has less free memory than this

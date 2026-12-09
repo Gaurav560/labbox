@@ -1,5 +1,22 @@
 # Changelog
 
+## 9 December, night: custom labs
+
+- The owner: Pro learners, 2 a month, a stronger model, and "ask user extensive questions before building a lab". A
+  learner answers nine questions on `/custom-labs` (topic, why, level, language, chapters, more about why, a project or
+  domain, what they know, include or avoid), gpt-4.1 asks three follow-up questions, then builds the lab in the
+  background: a JSON spec (story, concept, guess-first question, function tasks with starter, solution, cases and hints,
+  recap) that LabBox renders into a real lab (lessons in the step format, starter and solution, one check per task from a
+  fixed Python or JavaScript template), then checks like `labbox test-lab` on the base image (starter fails, solution
+  passes), sending failures back to the model up to 3 times. The lab is private to its owner (404 for others), never
+  listed, loaded on demand from CUSTOM_LABS_DIR in any backend process.
+- Spend: recorded as "Custom labs" in the Admin OpenAI tab; a site-wide daily cap (CUSTOM_LAB_DAILY_USD, $10); failed
+  builds do not count against the 2 a month; a build cut short by a restart is marked failed. OpenAI's free moderation
+  check runs on the answers. Two real builds cost $0.023 and $0.027 (far under the $0.70 estimate); the second, after a
+  prompt fix, teaches with a different example instead of showing the task's solution.
+- `app/custom_labs.py`, `routers/custom_lab_routes.py`, migration 0032 (custom_lab, additive), `pages/CustomLabsPage.tsx`
+  (both designs), profile menu: Custom labs. 8 tests (the Python and JavaScript builds checked in Docker).
+
 ## 9 December, late: prices include GST; buyers outside India zero-rated
 
 - The owner: "keep the price inclusive of taxes for now". Pro is Rs 4,999 for 6 months and Rs 7,999 for 12, GST included

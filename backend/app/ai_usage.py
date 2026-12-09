@@ -31,7 +31,7 @@ PLANNING_USERS = 100  # the launch size the owner plans for (9 December)
 
 # Feature names, in the order the page shows them.
 FEATURES = [
-    "AI labs: chat", "AI labs: embeddings", "Tutor", "Design grader", "Editor completion",
+    "AI labs: chat", "AI labs: embeddings", "Tutor", "Design grader", "Editor completion", "Custom labs",
     "Jarvis: learners", "Jarvis: free trial", "Jarvis: home page visitors",
 ]
 
@@ -41,6 +41,8 @@ def feature_of_request(endpoint: str, alias: str) -> str:
         return "Tutor"
     if endpoint == "review":
         return "Design grader"
+    if endpoint == "custom_lab":
+        return "Custom labs"
     if alias == "lab-code":
         return "Editor completion"
     if endpoint == "embeddings":

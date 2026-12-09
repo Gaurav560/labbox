@@ -4,6 +4,7 @@ import { useAuth } from "./auth";
 import HomePage from "./pages/HomePage";
 import { ComingSoonPage, FaqPage, PricingPage, PrivacyPage, RefundPage, TermsPage } from "./pages/InfoPages";
 import { InvoicePage, PurchasesPage } from "./pages/BillingPages";
+import CustomLabsPage from "./pages/CustomLabsPage";
 import CertificatePage from "./pages/CertificatePage";
 import CertificatesPage from "./pages/CertificatesPage";
 import LabsPage from "./pages/LabsPage";
@@ -100,6 +101,7 @@ export default function App() {
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/refund-policy" element={<RefundPage />} />
       <Route path="/purchases" element={<RequireAuth><PurchasesPage /></RequireAuth>} />
+      <Route path="/custom-labs" element={<RequireAuth><CustomLabsPage /></RequireAuth>} />
       <Route path="/invoice/:orderId" element={<RequireAuth><InvoicePage /></RequireAuth>} />
       <Route path="/labs" element={<RequireAuth><LabsPage /></RequireAuth>} />
       <Route path="/library" element={<LibraryPage />} />
