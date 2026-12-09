@@ -267,6 +267,12 @@ and Flagger automate canaries from metrics, and the Gateway API's weighted route
 between two Services by percentage.
 :::
 
+The canary's name comes from coal mines, where miners carried a caged canary underground: the small bird felt bad air long before the men did, and its distress was their warning. A canary release sends a small share of traffic to the new version first, for the same reason.
+
+:::photo{src="/lesson-images/kubernetes/canary-in-coal-mine.webp" alt="A miner in a cap with a breathing apparatus holding up a small cage with a canary inside" credit="George McCaa, U.S. Bureau of Mines" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3ACanary_coal_mine.jpg"}
+A mining foreman shows the canary used to test for carbon monoxide, 1928.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 A new version's pods never become ready. With `maxSurge: 1`, `maxUnavailable: 0`, what do users see?

@@ -14,6 +14,12 @@ find out why Redis cannot be reached, and open a port on the machine itself.
 :::
 
 :::step{type=concept title="A Service: a name, an address, a selector"}
+A post office box is a good picture of a Service. Mail goes to a box number that never changes, whoever works the counter that day and wherever the box's owner lives now.
+
+:::photo{src="/lesson-images/kubernetes/post-office-boxes.webp" alt="A post office lobby with long walls of small numbered metal post boxes, a counter window between them" credit="Historic American Buildings Survey (Library of Congress)" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3AGROUND_STORY%2C_POST_OFFICE_LOBBY_DETAIL_OF_POST_OFFICE_BOXES_ALONG_WEST_WALL_OF_LEXINGTON_AVENUE_ARM_-_Grand_Central_Post_Office_Annex%2C_Forty-fifth_Street_and_Lexington_Avenue%2C_HABS_NY%2C31-NEYO%2C169-19.tif"}
+Post office boxes in New York's Grand Central post office: one fixed number, whoever is behind it.
+:::
+
 A Service has three parts:
 
 | Part | Example | Means |
