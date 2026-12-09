@@ -1,0 +1,2 @@
+# Chapter 0, task kill_and_pause. The image of api-solo's pause container, as `docker ps` shows it.
+pause_image:

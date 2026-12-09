@@ -1,0 +1,12 @@
+# The API as a pod with imagePullPolicy: Always (chapter 0, "A pod that cannot start"). Expect it to fail.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api-solo
+spec:
+  containers:
+    - name: api
+      image: busboard-api:1.1.0
+      imagePullPolicy: Always
+      ports:
+        - containerPort: 8080

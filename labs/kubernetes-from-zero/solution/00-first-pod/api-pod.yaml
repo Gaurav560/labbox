@@ -1,0 +1,14 @@
+# Busboard's API as one pod (chapter 0). Apply it with: kubectl apply -f api-pod.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api-solo
+spec:
+  containers:
+    - name: api
+      # TODO (task api_pod): the API image you built with ../busboard/build.sh: its name and its tag
+      image: busboard-api:1.1.0
+      # TODO (task api_pod): the image exists only on this machine; Kubernetes must never try to download it
+      imagePullPolicy: Never
+      ports:
+        - containerPort: 8080

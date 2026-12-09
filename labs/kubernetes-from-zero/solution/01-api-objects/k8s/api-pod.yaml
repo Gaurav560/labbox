@@ -1,0 +1,16 @@
+# Busboard's API as one pod again (chapter 1), now in Busboard's namespace and labelled.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api-solo
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: api
+spec:
+  containers:
+    - name: api
+      image: busboard-api:1.1.0
+      imagePullPolicy: Never
+      ports:
+        - containerPort: 8080

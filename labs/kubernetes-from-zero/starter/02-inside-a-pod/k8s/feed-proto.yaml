@@ -1,0 +1,39 @@
+# A prototype of the feed worker in one pod (chapter 2): an init container that writes its token file, then Redis as a
+# sidecar next to the feed. The token is in plain text here; chapter 5 moves it into a Secret.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: feed-proto
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: feed
+spec:
+  volumes:
+    - name: secrets
+      emptyDir: {}
+  initContainers:
+    - name: render-config
+      image: busybox:1.37
+      command: ["sh", "-c", "printf %s \"$GPS_TOKEN\" > /secrets/feed_token && echo token written"]
+      env:
+        - name: GPS_TOKEN
+          value: vcb-live-feed-3f9a71c2
+      volumeMounts:
+        - name: secrets
+          mountPath: /secrets
+    # TODO (task feed_pod): Redis 8.6 (redis:8.6-alpine) as a sidecar named cache: it must start before the feed and
+    # keep running next to it
+  containers:
+    - name: feed
+      image: busboard-feed:2.2
+      imagePullPolicy: Never
+      env:
+        - name: REDIS_URL
+          value: redis://127.0.0.1:6379/0
+        - name: FEED_TOKEN_FILE
+          value: /etc/feed/feed_token
+      volumeMounts:
+        - name: secrets
+          mountPath: /etc/feed
+          readOnly: true

@@ -1,0 +1,21 @@
+# A one-off job (chapter 2): load the board's city name into a Redis that runs next to it, as a sidecar.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed-once
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: cache
+          image: redis:8.6-alpine
+          restartPolicy: Always
+      containers:
+        - name: seed
+          image: redis:8.6-alpine
+          command: ["sh", "-c", "until redis-cli -h 127.0.0.1 ping >/dev/null 2>&1; do sleep 0.2; done; redis-cli -h 127.0.0.1 set board:city Varunpur"]

@@ -1,0 +1,27 @@
+# Busboard's API as a Deployment (chapter 3): Kubernetes keeps the copies running, whatever happens to them.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: api
+  # TODO (task scale_declarative): a kubernetes.io/change-cause annotation that says why the copies changed
+spec:
+  # TODO (task api_deployment): three copies, and keep the last five versions for rollbacks
+  selector:
+    matchLabels:
+      # TODO (task api_deployment): the labels that pick this Deployment's pods (the same two as the pods below)
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: busboard
+        app.kubernetes.io/component: api
+    spec:
+      containers:
+        - name: api
+          image: busboard-api:1.1.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080

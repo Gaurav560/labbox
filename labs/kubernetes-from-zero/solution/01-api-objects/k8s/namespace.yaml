@@ -1,0 +1,7 @@
+# Busboard's own namespace (chapter 1). Every Busboard object lives in it from now on.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard

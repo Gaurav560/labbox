@@ -1,0 +1,46 @@
+# Busboard's Redis (chapter 6): one copy, with a disk that outlives its pod, and its Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cache
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: cache
+spec:
+  replicas: 1
+  # TODO (task persistent_cache): stop the old pod before starting a new one: two Redis must never share one disk
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: busboard
+      app.kubernetes.io/component: cache
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: busboard
+        app.kubernetes.io/component: cache
+    spec:
+      containers:
+        - name: redis
+          image: redis:8.6-alpine
+          # TODO (task persistent_cache): write every change to the append-only file in /data
+          ports:
+            - containerPort: 6379
+          # TODO (task persistent_cache): mount the claim cache-data at /data
+      # TODO (task persistent_cache): a volume from the claim cache-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cache
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: cache
+spec:
+  selector:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: cache
+  ports:
+    - port: 6379
+      targetPort: 6379

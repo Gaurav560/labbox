@@ -1,0 +1,4 @@
+# Chapter 10, task fix_two. For each part, the cause you found, as one of these words:
+#   image-tag   missing-secret   wrong-secret-key   wrong-port-name   too-much-memory   selector-typo   bad-command
+api_fault: image-tag
+feed_fault: wrong-secret-key

@@ -1,0 +1,58 @@
+# Busboard's Redis (chapter 11, with its resources): one copy, with a disk that outlives its pod, and its Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cache
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: cache
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: busboard
+      app.kubernetes.io/component: cache
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: busboard
+        app.kubernetes.io/component: cache
+    spec:
+      containers:
+        - name: redis
+          image: redis:8.6-alpine
+          args: ["redis-server", "--appendonly", "yes"]
+          ports:
+            - containerPort: 6379
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: cache-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cache
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: cache
+spec:
+  selector:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: cache
+  ports:
+    - port: 6379
+      targetPort: 6379

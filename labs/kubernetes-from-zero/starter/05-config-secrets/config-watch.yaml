@@ -1,0 +1,22 @@
+# A small pod that reads busboard-config both ways (chapter 5, "What changes, and when"): as environment variables and
+# as files in /config. Delete it when done: kubectl delete pod config-watch -n busboard
+apiVersion: v1
+kind: Pod
+metadata:
+  name: config-watch
+  namespace: busboard
+spec:
+  containers:
+    - name: watch
+      image: busybox:1.37
+      command: ["sleep", "3600"]
+      envFrom:
+        - configMapRef:
+            name: busboard-config
+      volumeMounts:
+        - name: config
+          mountPath: /config
+  volumes:
+    - name: config
+      configMap:
+        name: busboard-config

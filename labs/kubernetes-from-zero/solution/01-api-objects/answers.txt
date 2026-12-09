@@ -1,0 +1,5 @@
+# Chapter 1, task cluster_facts. Read each answer from the live cluster (the lesson shows where).
+pod_cidr: 10.252.0.0/24
+dns_ip: 10.253.0.10
+deployment_api: apps/v1
+cgroup_driver: cgroupfs

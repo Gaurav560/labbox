@@ -1,0 +1,26 @@
+# A crowd at the bus stops (chapter 13): two pods asking the API for arrivals as fast as they can, for two minutes.
+# Start it: kubectl apply -f load.yaml     Stop it early: kubectl delete job load -n busboard
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: load
+  namespace: busboard
+spec:
+  parallelism: 2
+  completions: 2
+  backoffLimit: 0
+  activeDeadlineSeconds: 150
+  ttlSecondsAfterFinished: 60
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: crowd
+          image: busybox:1.37
+          command: ["sh", "-c", "end=$(( $(date +%s) + 120 )); while [ $(date +%s) -lt $end ]; do wget -q -O /dev/null http://api/api/arrivals; done"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 16Mi
+            limits:
+              memory: 16Mi

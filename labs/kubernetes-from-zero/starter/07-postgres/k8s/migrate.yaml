@@ -1,0 +1,43 @@
+# Busboard's migrations (chapter 7): a Job that applies every file of the ConfigMap migrations to the database, in
+# name order, then stops. Safe to run again: each migration only adds what is missing.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: migrate
+spec:
+  # TODO (task migrate_job): try at most four times, and delete the finished job after a day (86400 seconds)
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: busboard
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: postgres:19-alpine
+          command: ["sh", "-c", "for f in /migrations/*.sql; do echo \"applying $f\"; psql -v ON_ERROR_STOP=1 -q -f \"$f\" || exit 1; done"]
+          env:
+            - name: PGHOST
+              value: db
+            - name: PGUSER
+              value: postgres
+            - name: PGPASSFILE
+              value: /etc/db/pgpass
+          volumeMounts:
+            - name: credentials
+              mountPath: /etc/db
+              readOnly: true
+            - name: migrations
+              mountPath: /migrations
+              readOnly: true
+      volumes:
+        - name: credentials
+          secret:
+            secretName: db-credentials
+            defaultMode: 0400
+        # TODO (task migrate_job): a volume named migrations from the ConfigMap migrations

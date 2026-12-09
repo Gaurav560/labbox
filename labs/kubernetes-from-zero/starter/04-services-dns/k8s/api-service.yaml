@@ -1,0 +1,11 @@
+# One stable name and address for the API's pods (chapter 4): api.busboard.svc.cluster.local, port 80.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: api
+spec:
+  # TODO (task api_service): pick the API's pods by their two labels, and send port 80 to the pods' port 8080

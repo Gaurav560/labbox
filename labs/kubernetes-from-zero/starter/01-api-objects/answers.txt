@@ -1,0 +1,5 @@
+# Chapter 1, task cluster_facts. Read each answer from the live cluster (the lesson shows where).
+pod_cidr:
+dns_ip:
+deployment_api:
+cgroup_driver:

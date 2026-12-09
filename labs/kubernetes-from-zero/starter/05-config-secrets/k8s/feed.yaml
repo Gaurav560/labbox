@@ -1,0 +1,32 @@
+# Busboard's feed worker as a Deployment (chapter 5): one copy, writing to the cache Service, its token from a Secret.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: feed
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: feed
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: busboard
+      app.kubernetes.io/component: feed
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: busboard
+        app.kubernetes.io/component: feed
+    spec:
+      # TODO (task feed_secret): a volume from the Secret feed-token, its file readable by the owner only (0400)
+      containers:
+        - name: feed
+          image: busboard-feed:2.2
+          imagePullPolicy: Never
+          env:
+            - name: REDIS_URL
+              value: redis://cache:6379/0
+            - name: FEED_TOKEN_FILE
+              value: /etc/feed/feed_token
+          # TODO (task feed_secret): mount that volume read-only at /etc/feed

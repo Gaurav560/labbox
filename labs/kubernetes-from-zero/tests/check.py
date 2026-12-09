@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Hidden checks for Kubernetes from zero. They run as root inside the learner's own machine (check.mode: machine),
+against the learner's own one-node cluster (kubectl, KUBECONFIG=/etc/rancher/k3s/k3s.yaml), from /workspace.
+
+Each chapter's tasks are functions in tests/chNN.py named after the task ids. A function returns a short "why it
+matters" message when the task passes and raises common.Fail(message, expected, actual) when it does not. One
+@@RESULT line per task; LABBOX_CHAPTER limits the run to that chapter. The run never fails as a whole."""
+import importlib
+import json
+import os
+import sys
+import traceback
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import Fail  # noqa: E402
+
+# chapter id -> (module, the chapter's folder, its tasks)
+CHAPTERS = {
+    "first-pod": ("ch00", "00-first-pod", ["api_pod", "kill_and_pause"]),
+    "api-objects": ("ch01", "01-api-objects", ["namespace_and_pod", "cluster_facts"]),
+    "inside-a-pod": ("ch02", "02-inside-a-pod", ["feed_pod", "sidecar_job"]),
+    "deployments": ("ch03", "03-deployments", ["api_deployment", "scale_declarative"]),
+    "services-dns": ("ch04", "04-services-dns", ["api_service", "cache_and_preview"]),
+    "config-secrets": ("ch05", "05-config-secrets", ["api_config", "feed_secret"]),
+    "storage": ("ch06", "06-storage", ["persistent_cache", "retain_class"]),
+    "postgres": ("ch07", "07-postgres", ["db_statefulset", "migrate_job"]),
+    "whole-board": ("ch08", "08-whole-board", ["whole_board", "web_config"]),
+    "probes": ("ch09", "09-probes", ["api_probes", "outage_drill"]),
+    "debugging": ("ch10", "10-debugging", ["fix_two", "fix_other_two"]),
+    "resources": ("ch11", "11-resources", ["resources_everywhere", "hog_resize"]),
+    "rolling-updates": ("ch12", "12-rolling-updates", ["zero_downtime_update", "bad_release_survived"]),
+    "autoscaling": ("ch13", "13-autoscaling", ["api_hpa", "scale_under_load"]),
+    "backups": ("ch14", "14-backups", ["cron_backup", "restore_drill"]),
+}
+
+
+def emit(task: str, passed: bool, message: str, expected=None, actual=None) -> None:
+    r = {"task": task, "passed": passed, "message": message}
+    if expected is not None:
+        r["expected"] = str(expected)
+    if actual is not None:
+        r["actual"] = str(actual)
+    print("@@RESULT " + json.dumps(r), flush=True)
+
+
+def main() -> None:
+    only = os.environ.get("LABBOX_CHAPTER") or None
+    for chapter, (module, folder, tasks) in CHAPTERS.items():
+        if only and chapter != only:
+            continue
+        here = os.path.join(os.getcwd(), folder)
+        try:
+            mod = importlib.import_module(module)
+        except Exception as e:  # a broken check file is our bug, not the learner's
+            for t in tasks:
+                emit(t, False, f"The checks for this chapter could not load ({e}). Please tell us.")
+            continue
+        for t in tasks:
+            try:
+                msg = getattr(mod, t)(here)
+                emit(t, True, msg)
+            except Fail as f:
+                emit(t, False, f.message, f.expected, f.actual)
+            except Exception as e:
+                traceback.print_exc()
+                emit(t, False, f"The check stopped with an error it did not expect: {type(e).__name__}: {e}")
+
+
+if __name__ == "__main__":
+    main()
