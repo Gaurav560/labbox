@@ -1,6 +1,0 @@
-# Production: the exact images that were tested, by digest, never rebuilt on the server.
-# Use: docker compose -f compose.yaml -f compose.prod.yaml up -d
-services:
-  api:
-    # TODO (task prod_digests): the image from the registry, by its digest (localhost:5000/busboard-api@sha256:...),
-    #   and no build (build: !reset null).
