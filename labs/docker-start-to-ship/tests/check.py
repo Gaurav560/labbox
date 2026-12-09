@@ -36,6 +36,7 @@ CHAPTERS = {
     "lock-down": ("ch17", "17-lock-down", ["hardened_stack", "docker_group_root"]),
     "secrets": ("ch18", "18-secrets", ["recover_token", "no_leak"]),
     "supply-chain": ("ch19", "19-supply-chain", ["zero_high_cves", "sbom"]),
+    "registries": ("ch20", "20-registries", ["push_tags", "prod_digests"]),
 }
 
 

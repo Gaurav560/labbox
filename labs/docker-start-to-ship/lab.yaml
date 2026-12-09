@@ -609,3 +609,30 @@ chapters:
         examples:
           - call: bash sbom.sh
             gives: "sbom.cdx.json, CycloneDX 1.7, 2798 components"
+  - id: registries
+    title: Registries, tags and digests
+    file: chapters/20-registries.md
+    minutes: 50
+    folder: 20-registries
+    part: Shipping
+    tasks:
+      - id: push_tags
+        title: push to your own registry
+        xp: 15
+        hints:
+          - "Nothing answers on port 5000, or the registry has no busboard-api tags 1.0.0 and 1.0 for the same image."
+          - "registry:3 in a container on port 5000, then docker tag with names that start with localhost:5000, then docker push."
+          - "Tag busboard-api:1.0 as localhost:5000/busboard-api:1.0.0 and as localhost:5000/busboard-api:1.0, and push both names."
+        examples:
+          - call: curl -s localhost:5000/v2/busboard-api/tags/list
+            gives: '{"name":"busboard-api","tags":["1.0","1.0.0"]}'
+      - id: prod_digests
+        title: production by digest
+        xp: 15
+        hints:
+          - "compose.prod.yaml does not give api an image by digest yet, or the digest is not the registry's for 1.0.0."
+          - "The digest is in the push output and in docker image inspect's RepoDigests; the !reset tag on build removes it."
+          - "api's image is localhost:5000/busboard-api@sha256 followed by that digest's hex, plus the build reset line."
+        examples:
+          - call: docker compose -f compose.yaml -f compose.prod.yaml config
+            gives: "image: localhost:5000/busboard-api@sha256:63bcf1e0..."
