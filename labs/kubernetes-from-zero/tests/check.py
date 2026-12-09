@@ -18,6 +18,7 @@ from common import Fail  # noqa: E402
 CHAPTERS = {
     "first-pod": ("ch00", "00-first-pod", ["api_pod", "kill_and_pause"]),
     "api-objects": ("ch01", "01-api-objects", ["namespace_and_pod", "cluster_facts"]),
+    "inside-a-pod": ("ch02", "02-inside-a-pod", ["feed_pod", "sidecar_job"]),
 }
 
 

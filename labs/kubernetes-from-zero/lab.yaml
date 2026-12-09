@@ -100,3 +100,29 @@ chapters:
         examples:
           - call: kubectl get svc -n kube-system kube-dns -o jsonpath='{.spec.clusterIP}'
             gives: "10.253.0.10"
+  - id: inside-a-pod
+    title: "Inside a pod: init containers, sidecars and restarts"
+    file: chapters/02-inside-a-pod.md
+    minutes: 45
+    folder: 02-inside-a-pod
+    tasks:
+      - id: feed_pod
+        title: the feed with its own Redis sidecar
+        xp: 15
+        hints:
+          - "feed-proto needs a container named cache that starts before the feed and keeps running beside it."
+          - "Containers listed under initContainers start one by one, in order; one whose own restart policy is Always is a sidecar and stays up."
+          - "Add a second entry to the initContainers list (name cache, image redis:8.6-alpine, restartPolicy Always). Delete the old pod first (most of a pod cannot be changed), then apply."
+        examples:
+          - call: kubectl get pod feed-proto -n busboard
+            gives: "feed-proto   2/2   Running   0   20s"
+      - id: sidecar_job
+        title: a job that finishes
+        xp: 15
+        hints:
+          - "seed-once never completes: its Redis is an ordinary container, and a job waits for all of them."
+          - "Move Redis to initContainers and mark it as a sidecar; Kubernetes then stops it when seed is done."
+          - "Delete the job (its template cannot change), move the cache entry under a new initContainers list with restartPolicy Always, apply, and wait for the job to complete."
+        examples:
+          - call: kubectl get job seed-once -n busboard
+            gives: "seed-once   Complete   1/1   4s   4s"
