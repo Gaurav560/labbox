@@ -13,6 +13,7 @@ export function SiteLinks({ className = "", faq = true }: { className?: string; 
       {SHOW_UPCOMING && <Link to="/coming-soon">Coming soon</Link>}
       <Link to="/privacy">Privacy policy</Link>
       <Link to="/terms">Terms of Service</Link>
+      <Link to="/refund-policy">Refund policy</Link>
     </nav>
   );
 }

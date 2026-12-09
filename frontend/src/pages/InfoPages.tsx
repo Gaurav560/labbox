@@ -11,7 +11,7 @@ import { useTheme } from "../theme";
 
 // FAQs, Pricing, Privacy policy and Terms of Service: public pages in one simple reading layout.
 
-function InfoLayout({ title, intro, wide, children }: { title: string; intro?: ReactNode; wide?: boolean; children: ReactNode }) {
+export function InfoLayout({ title, intro, wide, children }: { title: string; intro?: ReactNode; wide?: boolean; children: ReactNode }) {
   const { user } = useAuth();
   const { theme, toggle } = useTheme();
   useEffect(() => {
@@ -169,7 +169,6 @@ export function PricingPage() {
         "Jarvis, your own personal voice agent, 24/7: talk out loud, and he knows your code and where you are stuck. Up to 20 minutes a day.",
         "Real AI models on tap inside every lab: no API key, no card, a generous daily allowance",
         "AI code completion line by line, plus an AI assistant that explains, reviews and unblocks you",
-        "Token Factory: your own API key for open-source models, with daily and weekly allowances, for your own projects too",
         "A shareable certificate for every lab you finish, verifiable by anyone",
         "Every Premium Read",
       ],
@@ -232,8 +231,34 @@ const PRICING_FAQS: { q: string; a: ReactNode }[] = [
   { q: "Is LabBox free?", a: <p>The first five lessons of chapter 1 in every course are free, with their tasks and checks, so you can try any course. Everything else is in Pro: real machines and real models cost money to run.</p> },
   { q: "What happens when my Pro ends?", a: <p>Your labs, tasks, streak and certificates stay with your account. Chapters past the free lessons lock again until you buy Pro again; nothing renews or charges by itself.</p> },
   { q: "How much does Pro cost?", a: <p>₹4,999 + 18% GST (₹5,898.82) for 6 months, or ₹7,999 + GST (₹9,438.82) for 12 months. You pay once through Razorpay (UPI, cards, net banking); nothing renews by itself, and buying again adds the months to what you have left.</p> },
+  { q: "Can I get a refund?", a: <p>Yes, within 7 days of the purchase date: 93% of what you paid comes back in 5 to 7 working days. See the <Link to="/refund-policy">refund and cancellation policy</Link>.</p> },
+  { q: "Do I get a GST invoice?", a: <p>Yes. Every purchase has a tax invoice from {SITE.company} (GSTIN 27AAHCT3749F1Z4) under Purchases in your profile menu; add your GSTIN at checkout to claim input tax credit.</p> },
   { q: "Can my college or company use LabBox?", a: <p>Yes. For a class or a team with progress reports and one bill, write to {mail}.</p> },
 ];
+
+/** Refund and cancellation (owner, 9 December: in line with Telusko's own policy at telusko.com/refund-policy). */
+export function RefundPage() {
+  return (
+    <InfoLayout title="Refund and cancellation policy" intro={<p className="muted">Last updated {SITE.legalUpdated}</p>}>
+      <p>{SITE.product} is a product of {SITE.company}. We want you to be happy with Pro; if it is not right for you, here is how refunds and cancellations work.</p>
+      <h2>Refunds</h2>
+      <ul>
+        <li>You can ask for a refund within 7 days of the purchase date. Write to {mail} from the email on your account, with your invoice number.</li>
+        <li>A refund returns 93% of the amount you paid; a 7% refund charge covers payment and processing costs, the same as on Telusko's other courses.</li>
+        <li>Refunds reach your bank account, card or UPI in 5 to 7 working days after we approve them.</li>
+        <li>After 7 days from the purchase date, Pro cannot be refunded.</li>
+        <li>When a refund is made, the Pro months it paid for end, and chapters past the free lessons lock again. Your progress, XP and certificates stay with your account.</li>
+      </ul>
+      <h2>Cancellation</h2>
+      <ul>
+        <li>Pro is paid once for 6 or 12 months. It never renews or charges you by itself, so there is nothing to cancel: it simply ends on its date.</li>
+        <li>You can delete your account at any time by writing to {mail}. Deleting an account does not by itself refund a payment; ask for a refund within the 7 days if you want one.</li>
+      </ul>
+      <h2>Problems with a payment</h2>
+      <p>If money left your account but Pro did not open, write to {mail} with the Razorpay payment id from your bank or UPI app. We will check it and open Pro or refund the full amount.</p>
+    </InfoLayout>
+  );
+}
 
 export function PrivacyPage() {
   return (

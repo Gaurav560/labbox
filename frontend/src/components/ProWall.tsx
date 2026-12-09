@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { billingApi, type ProPlan } from "../api";
-import { useAuth } from "../auth";
+import { firstName, useAuth } from "../auth";
 import { buyPro, rupees } from "../billing";
 
 export default function ProWall({ title, children, onUnlocked }: { title?: string; children?: React.ReactNode; onUnlocked?: () => void }) {
@@ -13,13 +13,27 @@ export default function ProWall({ title, children, onUnlocked }: { title?: strin
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState<string | null>(null);
-  useEffect(() => { billingApi.plans().then(setPlans).catch(() => setPlans([])); }, []);
+  // Invoice details (owner, 9 December): GST depends on the buyer's state; a GSTIN lets a business claim the tax.
+  const [states, setStates] = useState<string[]>([]);
+  const [name, setName] = useState(() => user?.display_name || firstName(user) || "");
+  const [state, setState] = useState("");
+  const [gstin, setGstin] = useState("");
+  const [company, setCompany] = useState("");
+  useEffect(() => { if (!name && user) setName(user.display_name || firstName(user) || ""); }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    billingApi.plans().then(setPlans).catch(() => setPlans([]));
+    billingApi.states().then(setStates).catch(() => setStates([]));
+  }, []);
 
   const buy = async (id: string) => {
     setBusy(id);
     setError("");
     try {
-      const me = await buyPro(id);
+      if (!name.trim() || !state) {
+        setError("Add the name and state for your GST invoice first.");
+        return;
+      }
+      const me = await buyPro(id, { name: name.trim(), state, gstin: gstin.trim() || null, company: company.trim() || null });
       if (me?.pro) {
         await refresh();
         setDone(me.pro_until ? new Date(me.pro_until).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "");
@@ -45,6 +59,23 @@ export default function ProWall({ title, children, onUnlocked }: { title?: strin
     <section className="prowall" aria-label="LabBox Pro">
       <h3>{title ?? "The free lessons end here"}</h3>
       <p className="prowall-lead">{children ?? <>Pro opens every lab: all chapters, tasks, checks and the tutor, on a real machine. One plan, every course.</>}</p>
+      {user && (
+        <fieldset className="prowall-buyer">
+          <legend>For your GST invoice</legend>
+          <label>Name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="name" /></label>
+          <label>State
+            <select value={state} onChange={(e) => setState(e.target.value)}>
+              <option value="">Choose your state</option>
+              {states.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </label>
+          <details>
+            <summary>Buying for a business? Add your GSTIN</summary>
+            <label>Company<input value={company} onChange={(e) => setCompany(e.target.value)} maxLength={160} autoComplete="organization" /></label>
+            <label>GSTIN<input value={gstin} onChange={(e) => setGstin(e.target.value.toUpperCase())} maxLength={15} placeholder="27AAHCT3749F1Z4" /></label>
+          </details>
+        </fieldset>
+      )}
       <div className="prowall-plans">
         {plans.map((p) => (
           <div key={p.id} className={`prowall-plan ${p.months === 12 ? "is-year" : ""}`}>
@@ -62,7 +93,7 @@ export default function ProWall({ title, children, onUnlocked }: { title?: strin
         ))}
       </div>
       {error && <p className="error">{error}</p>}
-      <p className="prowall-fine">Paid securely through Razorpay (UPI, cards, net banking). Prices include 18% GST. <Link to="/pricing">What Pro includes</Link></p>
+      <p className="prowall-fine">Paid securely through Razorpay (UPI, cards, net banking). Prices include 18% GST; your invoice is under Purchases. <Link to="/pricing">What Pro includes</Link> · <Link to="/refund-policy">Refunds</Link></p>
     </section>
   );
 }

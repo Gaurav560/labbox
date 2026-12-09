@@ -1,7 +1,7 @@
 /* Buying Pro (owner, 9 December; backend app/billing.py). The server creates a Razorpay order for the plan; Razorpay's
    own checkout window takes the payment; the server verifies Razorpay's signature before the account becomes Pro. The
    checkout script loads from Razorpay only when a learner starts paying. Same file on both designs. */
-import { billingApi, type BillingMe } from "./api";
+import { billingApi, type BillingMe, type ProBuyer } from "./api";
 
 declare global {
   interface Window { Razorpay?: new (options: Record<string, unknown>) => { open: () => void; on: (event: string, fn: (r: unknown) => void) => void } }
@@ -26,8 +26,8 @@ export const rupees = (paise: number) =>
 
 /** Opens Razorpay's checkout for a plan. Resolves with the new Pro status once the server verified the payment, or
  *  null when the learner closed the window without paying. */
-export async function buyPro(plan: string): Promise<BillingMe | null> {
-  const order = await billingApi.order(plan);
+export async function buyPro(plan: string, buyer: ProBuyer): Promise<BillingMe | null> {
+  const order = await billingApi.order(plan, buyer);
   await loadCheckout();
   if (!window.Razorpay) throw new Error("The payment window could not load.");
   return new Promise<BillingMe | null>((resolve, reject) => {

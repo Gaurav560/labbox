@@ -1185,6 +1185,41 @@ def cmd_paywall(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_launch(args: argparse.Namespace) -> int:
+    """Launch day (owner, 9 December: paid from 12 December). New accounts start free; the paywall is on; accounts that
+    got Pro by hand while testing (plan pro with no end date, not admins) become free, except the names in --keep; Jarvis's
+    daily voice minutes go back to the default (20). Paid Pro (with an end date) is never touched. --dry-run only shows."""
+    from sqlmodel import Session, select
+
+    from app import billing, plans
+    from app.db import engine, init_db
+    from app.models import SiteSetting, User
+
+    init_db()
+    keep = {n.strip() for n in (args.keep or "").split(",") if n.strip()}
+    with Session(engine) as s:
+        hand = [u for u in s.exec(select(User).where(User.plan == "pro")).all()
+                if u.pro_until is None and not u.is_admin and not u.username.startswith("guest-")]
+        moving = [u for u in hand if u.username not in keep]
+        voice = s.get(SiteSetting, "jarvis_daily_voice_minutes")
+        print(f"new accounts now start: {plans.new_account_plan(s)}; paywall: {'on' if billing.paywall_on() else 'off'}")
+        print(f"Pro given by hand: {len(hand)}; to move to free: {len(moving)}; kept: {sorted(keep & {u.username for u in hand})}")
+        print(f"Jarvis daily voice minutes setting: {voice.value if voice else 'default (20)'}")
+        if args.dry_run:
+            print("(dry run: nothing changed)")
+            return 0
+        plans.set_new_accounts_pro(s, False)
+        billing.set_paywall(s, True)
+        for u in moving:
+            u.plan = "free"
+            s.add(u)
+        if voice is not None:
+            s.delete(voice)
+        s.commit()
+        print(f"✓ launched: new accounts start free, paywall on, {len(moving)} account(s) moved to free, Jarvis voice at the default")
+    return 0
+
+
 def cmd_plans(args: argparse.Namespace) -> int:
     """Pro for everyone during internal testing (owner, 7 December): show the plans; new-pro on|off makes every new
     account start Pro (or free again); all pro|free sets every existing account (not Jarvis's guest visitors)."""
@@ -1328,6 +1363,11 @@ def main(argv: list[str] | None = None) -> int:
     pw.add_argument("value", nargs="?", help="on or off")
     pw.add_argument("--plain", action="store_true", help="print only on or off")
     pw.set_defaults(fn=cmd_paywall)
+
+    la = sub.add_parser("launch", help="launch day: new accounts free, paywall on, hand-given Pro to free (--keep names), Jarvis voice default")
+    la.add_argument("--keep", help="comma-separated usernames that keep Pro with no end")
+    la.add_argument("--dry-run", action="store_true", help="show what would change, change nothing")
+    la.set_defaults(fn=cmd_launch)
 
     pl = sub.add_parser("plans", help="Pro for everyone while testing: show, new-pro on|off, all pro|free")
     pl.add_argument("what", nargs="?", choices=["new-pro", "all"])
