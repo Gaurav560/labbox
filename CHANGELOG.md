@@ -16,6 +16,8 @@
 - The lab is listed (`listed: false` removed), 1,200 minutes; the DevOps track's Docker node became five nodes, one per
   part (the last keeps the id `docker`, which Kubernetes requires). `test_test_lab` covers it and skips where Sysbox is
   missing.
+- Deployed: release 3bcb3217 live on 9 December, 21:56 IST (GitHub Deploy, 6 min; lab image rebuilt on the server, 8.9 GB
+  disk free after).
 
 ## 9 December, night: Docker course chapter 19 (Part 4 complete); Trivy in the lab image
 
