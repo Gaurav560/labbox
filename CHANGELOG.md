@@ -1,5 +1,12 @@
 # Changelog
 
+## 9 December, night: Sysbox works on kernel 7.0 (Phase F unblocked)
+
+- Sysbox CE 0.7.2 installed on this laptop (owner). Ubuntu 26.04's AppArmor profile for fusermount3 blocked sysbox-fs;
+  a local rule allows FUSE mounts only under /var/lib/sysboxfs (`deploy/sysbox-apparmor-fusermount3`). Then, without
+  --privileged: Docker inside a machine runs hello-world; k3s is Ready in 21 seconds and runs an nginx pod. The server
+  has the same kernel and containerd and no fusermount3 profile. Steps and results: `deploy/SYSBOX.md`.
+
 ## 9 December, night: hackathons
 
 - The owner: timed, auto-checked, free to every account, XP and a badge. An admin makes an event with

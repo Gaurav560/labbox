@@ -193,8 +193,9 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
   daily budgets on. Editor ghost-text completion is off until you pick a fill-in-the-middle model.
 - **Capacity target:** at most about 100 learners at once. Plan about 1 GB of RAM per running machine
   with the IDE (about 1.5 GB for Java and Spring labs): one 128 GB server or two 64 GB servers.
-- **Phase F (Docker and Kubernetes in labs) is skipped on this laptop** (its kernel 7.0 is newer than
-  Sysbox supports) and moves to the AWS server in Phase K.
+- **Phase F (Docker and Kubernetes in labs): Sysbox 0.7.2 works on kernel 7.0** (9 December, this laptop, after an
+  AppArmor fix; `deploy/SYSBOX.md`): Docker and k3s inside an unprivileged machine. Next: the server install (a short
+  downtime window from the owner), the lab-machine support in the backend, then the Docker and Kubernetes courses.
 - **How labs are written:** one at a time in chat, in batches of 6. No multi-agent workflow unless you
   say "use a workflow".
 
