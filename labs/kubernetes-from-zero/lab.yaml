@@ -126,3 +126,29 @@ chapters:
         examples:
           - call: kubectl get job seed-once -n busboard
             gives: "seed-once   Complete   1/1   4s   4s"
+  - id: deployments
+    title: "Deployments: desired state and self-healing"
+    file: chapters/03-deployments.md
+    minutes: 45
+    folder: 03-deployments
+    tasks:
+      - id: api_deployment
+        title: the API as a Deployment
+        xp: 15
+        hints:
+          - "Check wants a Deployment api in busboard whose pods are all ready, and no bare api-solo pod left beside it."
+          - "The selector's matchLabels must list exactly the labels the pod template carries; replicas and revisionHistoryLimit sit directly under spec."
+          - "Fill the TODOs under spec: three replicas, a history limit of 5, and matchLabels with the part-of and component labels from the template. Delete the bare pod api-solo, then apply."
+        examples:
+          - call: kubectl get deploy api -n busboard
+            gives: "api   3/3   3   3   20s"
+      - id: scale_declarative
+        title: two copies, and why
+        xp: 15
+        hints:
+          - "Check wants two copies set in the file, with an annotation saying why."
+          - "kubectl scale changes the cluster, not the file; the next apply puts the file's number back."
+          - "Set replicas to 2 in k8s/api.yaml, add an annotations block under metadata with kubernetes.io/change-cause and a short reason, and apply."
+        examples:
+          - call: kubectl rollout history deployment/api -n busboard
+            gives: "1   two copies are enough until the database arrives"
