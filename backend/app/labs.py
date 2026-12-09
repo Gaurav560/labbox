@@ -264,6 +264,8 @@ class LabConfig(_Strict):
     # false: no VS Code in this lab, only the Lite editor (owner, 2 December: "remove vs code from the programming
     # language labs"). The machine gets no VS Code mount and no extra memory for it (about 140 MB saved per learner).
     ide: bool = True
+    # A custom lab (owner, 9 December; app/custom_labs.py) belongs to one learner: others get 404.
+    owner_user_id: int | None = None
 
     # Set by the loader, not read from YAML.
     root: Path = Field(default=Path("."), exclude=True)
@@ -504,6 +506,10 @@ def all_labs() -> list[LabConfig]:
 
 def get_lab(lab_id: str) -> LabConfig:
     lab = _registry.get(lab_id)
+    if lab is None and lab_id.startswith("custom-"):
+        from . import custom_labs  # a learner's own lab, loaded from CUSTOM_LABS_DIR on demand
+
+        lab = custom_labs.load(lab_id)
     if lab is None:
         raise HTTPException(404, f"Lab {lab_id!r} not found")
     return lab

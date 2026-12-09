@@ -136,7 +136,16 @@ def access(session: Session, user: User, lab: LabConfig) -> Access:
     return _access(lab, user_limit(session, user), _active(session, user.id), _passed_by_lab(session, user.id))
 
 
+def require_owner(user: User, lab: LabConfig) -> None:
+    """A custom lab (app/custom_labs.py) is its owner's alone: everyone else is told it does not exist."""
+    if lab.owner_user_id is not None and lab.owner_user_id != user.id and not user.is_admin:
+        raise HTTPException(404, f"Lab {lab.id!r} not found")
+
+
 def require_open(session: Session, user: User, lab: LabConfig) -> None:
+    require_owner(user, lab)
+    if lab.owner_user_id is not None:
+        return  # a learner's own lab never takes a slot
     if access(session, user, lab) == "locked":
         raise HTTPException(403, LOCKED, headers={"X-Labbox-Locked": "1"})
 

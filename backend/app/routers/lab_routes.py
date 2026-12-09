@@ -191,6 +191,7 @@ def _before_you_start(lab: LabConfig) -> dict | None:
 def lab_detail(lab_id: str, user: User = Depends(get_current_user), session: Session = Depends(get_session)) -> LabDetail:
     assert user.id is not None
     lab = get_lab(lab_id)
+    slots.require_owner(user, lab)
     states = task_states(session, user.id, lab)
     used = progress.hints_used(session, user.id, lab.id)
     return LabDetail(

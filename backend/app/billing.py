@@ -151,7 +151,7 @@ def free_steps() -> int:
 
 def chapter_access(user: User, lab: LabConfig, chapter_id: str) -> str:
     """"full" (Pro), "preview" (a free learner in chapter 1: the first free_steps() steps) or "locked"."""
-    if not paywall_on() or is_pro(user):
+    if not paywall_on() or is_pro(user) or (lab.owner_user_id is not None and lab.owner_user_id == user.id):
         return "full"
     return "preview" if lab.chapters and lab.chapters[0].id == chapter_id else "locked"
 

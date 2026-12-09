@@ -101,6 +101,12 @@ export default function ProfileMenu({ username }: { username: string }) {
             </svg>
             My certificates
           </Link>
+          <Link className="profile-link" to="/custom-labs" onClick={() => setOpen(false)}>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 3v4M12 17v4M3 12h4M17 12h4" /><circle cx="12" cy="12" r="4" />
+            </svg>
+            Custom labs
+          </Link>
           <Link className="profile-link" to="/purchases" onClick={() => setOpen(false)}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" />

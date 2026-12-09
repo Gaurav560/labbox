@@ -532,3 +532,23 @@ class Payment(SQLModel, table=True):
     invoice_no: str | None = Field(default=None, unique=True, index=True)  # LB/2026-27/00001, given when paid
     refunded_at: datetime | None = None
     refund_paise: int = 0
+
+
+class CustomLab(SQLModel, table=True):
+    """A learner's custom lab (owner, 9 December; app/custom_labs.py): their answers, the model's follow-up questions,
+    and the build's state: interview, queued, generating, testing, ready or failed. The lab itself lives in
+    CUSTOM_LABS_DIR/<lab_id>/ once ready."""
+    __tablename__ = "custom_lab"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    lab_id: str = Field(unique=True, index=True)  # custom-u<user>-<n>
+    status: str = "interview"
+    progress: str = ""
+    title: str = ""
+    answers_json: str = ""
+    followups_json: str = ""
+    error: str | None = None
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+    updated_at: datetime = Field(default_factory=utcnow)
+    ready_at: datetime | None = None
