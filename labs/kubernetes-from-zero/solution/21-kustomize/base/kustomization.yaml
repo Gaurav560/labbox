@@ -1,0 +1,23 @@
+# Busboard's base (chapter 21): every workload once, with no environment in it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: busboard
+labels:
+  - pairs:
+      app.kubernetes.io/managed-by: kustomize
+resources:
+  - api.yaml
+  - api-service.yaml
+  - feed.yaml
+  - web.yaml
+  - cache.yaml
+  - db.yaml
+configMapGenerator:
+  - name: busboard-config
+    literals:
+      - BOARD_CITY=Varunpur
+      - BOARD_REFRESH_S=3
+      - LOG_FORMAT=json
+  - name: web-config
+    files:
+      - default.conf

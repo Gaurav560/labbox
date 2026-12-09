@@ -606,3 +606,29 @@ chapters:
           - call: kubectl exec -n monitoring deploy/prometheus -- promtool check rules /etc/...
             gives: "SUCCESS: 2 rules found"
             note: the file is /etc/prometheus/rules.yml
+  - id: kustomize
+    title: "Kustomize: one base, many environments"
+    file: chapters/21-kustomize.md
+    minutes: 50
+    folder: 21-kustomize
+    tasks:
+      - id: overlays_build
+        title: one base, two overlays
+        xp: 15
+        hints:
+          - "Check renders both overlays: production must give five workloads with pinned images, two API copies and busboard-config with a hash suffix."
+          - "configMapGenerator lists ConfigMaps by name, each from literals or files; an overlay's images list sets a newTag per image name, and replicas a count per Deployment."
+          - "In base/kustomization.yaml generate busboard-config from three literals and web-config from default.conf; in overlays/prod pin busboard-api 1.3.0, busboard-feed 2.2 (quoted), busboard-web 1.1.0, and replicas 2 for api."
+        examples:
+          - call: 'kubectl kustomize overlays/prod | grep -E "image:|busboard-config"'
+            gives: "name: busboard-config-g97g2bb497 ... image: busboard-api:1.3.0"
+      - id: apply_prod
+        title: a setting that rolls out by itself
+        xp: 15
+        hints:
+          - "Check wants the running API to use a generated busboard-config-<hash> holding BOARD_REFRESH_S 3, and the API answering with it."
+          - "kubectl apply -k applies an overlay. A changed literal gives the ConfigMap a new name, which changes the Deployment, which rolls out."
+          - "Apply overlays/prod, change BOARD_REFRESH_S to 3 in the base's generator, apply overlays/prod again, and wait for the API's rollout."
+        examples:
+          - call: 'curl -s -H "Host: board.varunpur.local" 127.0.0.1/api/config'
+            gives: '{"city":"Varunpur","refresh_s":3}'
