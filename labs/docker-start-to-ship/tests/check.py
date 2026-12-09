@@ -22,6 +22,7 @@ CHAPTERS = {
     "debugging": ("ch03", "03-debugging", ["fix_entrypoint", "fix_bind_address"]),
     "volumes": ("ch04", "04-volumes", ["postgres_volume", "read_only_proto"]),
     "first-dockerfile": ("ch05", "05-first-dockerfile", ["build_api", "dockerignore"]),
+    "layer-cache": ("ch06", "06-layer-cache", ["cache_order", "cache_mount"]),
 }
 
 

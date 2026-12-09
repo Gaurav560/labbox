@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 9 Dec, night: docker-start-to-ship ch 6 (layer-cache): 9.5 s rebuild to 0.57 s by order, pip cache mount (Using cached); checks build a copy twice; test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 5 (first-dockerfile): FastAPI image, 126 MB context + leaked .env; BuildKit sends only changes after the first build, so the check builds a probe image to measure the context; test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 4 (volumes): anonymous-volume orphans, Postgres 18+ path /var/lib/postgresql (old path refused), read-only + tmpfs; Part 1 done, test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 3 (debugging): setup plants two broken boards (127, 127.0.0.1 bind); Docker 29 has no .NetworkSettings.IPAddress; test-lab green.
