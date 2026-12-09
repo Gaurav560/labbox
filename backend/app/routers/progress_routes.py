@@ -4,14 +4,19 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
-from .. import containers, design, engagement, lab_setup, progress, tutor
+from .. import billing, containers, design, engagement, lab_setup, progress, tutor
 from ..slots import lab_open
 from ..auth import get_current_user
 from ..db import get_session
 from ..labs import LabConfig, get_lab
 from ..models import User
 
-router = APIRouter(prefix="/api/labs/{lab_id}/chapters/{chapter_id}", tags=["progress"], dependencies=[Depends(lab_open)])
+def chapter_gate(lab_id: str, chapter_id: str, user: User = Depends(get_current_user)) -> None:
+    """402 when the chapter is past the free lessons for this learner (app/billing.py)."""
+    billing.require_chapter(user, get_lab(lab_id), chapter_id)
+
+
+router = APIRouter(prefix="/api/labs/{lab_id}/chapters/{chapter_id}", tags=["progress"], dependencies=[Depends(lab_open), Depends(chapter_gate)])
 
 
 class ChapterProgressOut(BaseModel):
@@ -95,6 +100,7 @@ def hint(
     assert user.id is not None
     lab = get_lab(lab_id)
     task = lab.task(chapter_id, task_id)
+    billing.require_task(user, lab, chapter_id, task_id)
     row = progress.reveal_hint(session, user.id, lab, chapter_id, task_id)
     return HintOut(
         task=task.id,
@@ -137,6 +143,7 @@ async def ask_tutor(
     assert user.id is not None
     lab = get_lab(lab_id)
     lab.task(chapter_id, task_id)  # 404 if unknown
+    billing.require_task(user, lab, chapter_id, task_id)
     ws = containers.get_workspace(session, user, lab, chapter_id)
     return await tutor.ask(session, user.id, lab, chapter_id, task_id, body.question, ws)
 
@@ -149,6 +156,7 @@ async def review_code(
     assert user.id is not None
     lab = get_lab(lab_id)
     lab.task(chapter_id, task_id)
+    billing.require_task(user, lab, chapter_id, task_id)
     ws = containers.get_workspace(session, user, lab, chapter_id)
     return await tutor.review(session, user.id, lab, chapter_id, task_id, ws)
 

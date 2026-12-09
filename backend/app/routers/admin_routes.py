@@ -3,7 +3,7 @@ Every route needs an account with is_admin (`scripts/labbox admin grant <name>`)
 Actions on machines are logged with the admin's name."""
 import asyncio
 import logging
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from docker.errors import NotFound
@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
-from .. import analytics, containers, limits, observability, services, shared, slots
+from .. import ai_usage, analytics, containers, limits, observability, services, shared, slots
 from ..auth import get_current_user
 from ..db import get_session
 from ..labs import get_lab
@@ -54,6 +54,25 @@ def learners(q: str = Query("", max_length=40), session: Session = Depends(get_s
 @router.get("/ai-spend", response_model=analytics.Spend)
 def ai_spend(days: int = Query(30, ge=1, le=365), session: Session = Depends(get_session)) -> analytics.Spend:
     return analytics.ai_spend(session, days)
+
+
+@router.get("/ai-usage", response_model=ai_usage.Report)
+def ai_usage_report(session: Session = Depends(get_session)) -> ai_usage.Report:
+    """OpenAI spend by feature, day, learner and lab, the credit left and the learners now (owner, 9 December)."""
+    return ai_usage.report(session)
+
+
+class CreditIn(BaseModel):
+    usd: float = Field(gt=0, le=100_000)
+    since: date
+
+
+@router.put("/ai-usage/credit", response_model=ai_usage.Report)
+def set_ai_credit(body: CreditIn, admin: User = Depends(require_admin), session: Session = Depends(get_session)) -> ai_usage.Report:
+    """The OpenAI credit available from a day on (the balance after a top-up); what is left is counted from it."""
+    ai_usage.set_credit(session, body.usd, body.since)
+    log.info("admin %s set the OpenAI credit to $%.2f from %s", admin.username, body.usd, body.since)
+    return ai_usage.report(session)
 
 
 @router.get("/errors")

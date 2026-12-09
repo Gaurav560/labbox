@@ -26,7 +26,7 @@ from jwt import PyJWTError as JWTError
 from sqlalchemy import func
 from sqlmodel import Session, col, select
 
-from . import shared
+from . import ai_resting, shared
 from .config import get_settings
 from .db import engine
 from .models import LlmRequest, User, utcnow
@@ -241,6 +241,7 @@ async def upstream_post(provider: str, model: str, path: str, body: dict[str, An
         hint = " Is Ollama running? Start it with scripts/ollama.sh." if provider == "ollama" else ""
         raise GatewayError(502, f"Could not reach the model provider ({type(e).__name__}).{hint}", "upstream_unreachable", "server_error")
     if r.status_code >= 400:
+        _resting_or_busy(provider, r.status_code, r.text)
         try:
             msg = r.json().get("error", {})
             msg = msg.get("message") if isinstance(msg, dict) else msg
@@ -248,6 +249,18 @@ async def upstream_post(provider: str, model: str, path: str, body: dict[str, An
             msg = r.text[:300]
         raise GatewayError(502 if r.status_code >= 500 else 400, f"The model provider said: {msg}", "upstream_error", "api_error")
     return r.json()
+
+
+def _resting_or_busy(provider: str, status: int, text: str) -> None:
+    """OpenAI out of credit (or its key gone), or rate limiting us: one calm message for the learner (ai_resting.py)."""
+    if provider != "openai":
+        return
+    kind = ai_resting.kind_of(status, text)
+    if kind == "resting":
+        ai_resting.mark()
+        raise GatewayError(503, ai_resting.MESSAGE, "ai_resting", "server_error")
+    if kind == "busy":
+        raise GatewayError(503, ai_resting.BUSY, "upstream_busy", "server_error")
 
 
 async def upstream_stream(provider: str, model: str, body: dict[str, Any]) -> AsyncIterator[bytes]:
@@ -266,7 +279,9 @@ async def upstream_stream(provider: str, model: str, body: dict[str, Any]) -> As
     async with httpx.AsyncClient(timeout=get_settings().LLM_TIMEOUT_SECONDS) as client:
         async with client.stream("POST", base_url + "/chat/completions", json=payload, headers={"Authorization": f"Bearer {key}"}) as r:
             if r.status_code >= 400:
-                raise GatewayError(502, f"The model provider said: {(await r.aread()).decode(errors='replace')[:300]}", "upstream_error", "api_error")
+                text = (await r.aread()).decode(errors="replace")
+                _resting_or_busy(provider, r.status_code, text)
+                raise GatewayError(502, f"The model provider said: {text[:300]}", "upstream_error", "api_error")
             async for chunk in r.aiter_bytes():
                 yield chunk
 

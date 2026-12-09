@@ -70,3 +70,24 @@ temporary image, and the first server, its security group and the image were del
 its own VPC, containers cannot reach the metadata service, and the OpenAI budgets stay on. Before announcing it widely:
 gVisor for lab machines (`CONTAINER_RUNTIME=runsc`, more memory per lab) and the memory savings in ROADMAP (a t3.medium
 fits only a handful of learners at once).
+
+## Learners' disk and backups in S3 (9 December, owner: "go AWS")
+
+New AWS resources, all tagged `project=labbox` (about $4.60 a month together):
+
+| Resource | What | Cost |
+|---|---|---|
+| EBS volume `vol-03ce647efbb147456` (Name `labbox-volumes`) | gp3, 50 GiB, encrypted, ap-south-1b, attached to `labbox` as /dev/sdf | $4.56 a month |
+| S3 bucket `labbox-backups-e7ec0133` | private (public access blocked), AES256, HTTPS only, objects deleted after 30 days | under 1 cent a month |
+| IAM role and instance profile `labbox-backup` | attached to `labbox`; may only add files to that bucket (PutObject, ListBucket) | free |
+
+On the server:
+- The volume is XFS (label `labboxvols`) mounted with `prjquota` at `/srv/labbox/prod/volumes` (fstab, `nofail`). The old
+  folder is kept as `/srv/labbox/prod/volumes.old-20261209` (ask the owner before deleting it).
+- `labbox-volume-quota.timer` (root, every minute) runs `/usr/local/sbin/labbox-volume-quota` (`deploy/aws/volume_quota.sh`):
+  every learner folder `u<id>` becomes XFS project `<id>` with a 2 GB hard limit (the app's own 500 MB message answers
+  first). Report: `sudo xfs_quota -x -c "report -p -h" /srv/labbox/prod/volumes`.
+- `labbox-backup-s3.timer` (user ubuntu, 21:30 UTC, after the 21:00 backup) runs `/usr/local/bin/labbox-backup-s3`
+  (`deploy/aws/backup_to_s3.sh`) with the AWS CLI snap: `aws s3 sync` of the `.dump` files, never deleting in S3.
+  List: `aws s3 ls s3://labbox-backups-e7ec0133/db/ --region ap-south-1`. Restore: `aws s3 cp` the dump down (from the
+  laptop's AWS login; the server's role cannot read), then `pg_restore` as in the backup notes.

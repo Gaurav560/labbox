@@ -59,6 +59,9 @@ os.environ["IDE_ENABLED"] = "false"
 # The server-busy check reads this laptop's real free memory; tests that start machines must not depend on it.
 os.environ["MIN_FREE_MEMORY_MB"] = "0"
 os.environ["JARVIS_PROVIDER"] = "fake"  # Jarvis never calls OpenAI in tests
+os.environ["RAZORPAY_FAKE"] = "true"  # payments never call Razorpay in tests
+os.environ["RAZORPAY_WEBHOOK_SECRET"] = "test-hook-secret"
+os.environ["PAYWALL"] = "false"  # the paywall is on only in tests/test_billing.py
 os.environ["LLM_MODELS"] = "lab-chat=fake/chat-small,lab-chat-smart=fake/chat-big,lab-embed=fake/embed,lab-code=fake/code,ai-chat=fake/chat-small,ai-embed=fake/embed"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 

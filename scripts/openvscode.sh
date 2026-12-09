@@ -3,7 +3,7 @@
 # read-only into every lab machine at /opt/openvscode, and adds the free Python extensions from
 # Open VSX. Safe to run again: it skips what is there.
 set -euo pipefail
-VERSION=v1.109.5
+VERSION="${OPENVSCODE_VERSION:-v1.109.5}"  # the pinned release; try another with OPENVSCODE_VERSION=vX.Y.Z (deploy/VSCODE_UPGRADE.md)
 DIR="${IDE_DIR:-/srv/labbox/openvscode}"
 NAME="openvscode-server-$VERSION-linux-x64"
 if [ ! -x "$DIR/$NAME/bin/openvscode-server" ]; then

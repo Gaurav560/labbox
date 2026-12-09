@@ -18,12 +18,13 @@ COPY --from=collector /out/otelcol-labbox /usr/local/bin/otelcol-labbox
 RUN curl -fsSL https://github.com/prometheus/prometheus/releases/download/v3.8.0/prometheus-3.8.0.linux-amd64.tar.gz \
     | tar -xz -C /tmp prometheus-3.8.0.linux-amd64/promtool && mv /tmp/prometheus-3.8.0.linux-amd64/promtool /usr/local/bin/ \
     && rm -rf /tmp/prometheus-3.8.0.linux-amd64
-# Inspect counts tokens with tiktoken, which downloads its tables on first use: fetch them now, for offline use.
+# Ragas counts tokens with tiktoken, which downloads its tables on first use: fetch them now, for offline use. (Inspect AI
+# was here until 9 December; no chapter used it, so it left the image.)
 ENV TIKTOKEN_CACHE_DIR=/opt/tiktoken
 RUN mkdir -p /opt/tiktoken && python3 -c "import tiktoken; [tiktoken.get_encoding(e) for e in ('o200k_base', 'cl100k_base')]" \
     && chmod -R a+rX /opt/tiktoken
 # No telemetry from the eval libraries.
-ENV RAGAS_DO_NOT_TRACK=true DEEPEVAL_TELEMETRY_OPT_OUT=1 INSPECT_LOG_DIR=/tmp/inspect-logs
+ENV RAGAS_DO_NOT_TRACK=true DEEPEVAL_TELEMETRY_OPT_OUT=1
 # Ledgerline's replay server, its recorded corpus, the expert labels and the reference verdicts, read-only.
 COPY warm/opt/ /opt/ledgerline/
 COPY --chmod=755 warm/bin/ledgerline-replay warm/bin/phoenix-ui /usr/local/bin/

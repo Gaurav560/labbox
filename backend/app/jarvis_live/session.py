@@ -55,6 +55,7 @@ import random
 
 from . import context, greeting, history, initiative, memory, navigate, pointing, screen, usage
 from .brain import BrainError, RealtimeBrain
+from .. import ai_resting
 from .llm import OpenAiText
 from .persona import PERSONA
 from .speech_chunks import SentenceChunker
@@ -225,6 +226,15 @@ def redeem_ticket(ticket: str) -> tuple[int, str] | None:
 
 # ---------------------------------------------------------------- providers
 
+
+
+def _brain_error(e: Exception) -> dict:
+    """The error event for a failed reply: OpenAI out of credit (or its key gone) gets one calm line and no retry
+    (owner, 9 December); anything else keeps its own text and may be retried."""
+    if ai_resting.kind_of(0, str(e)) == "resting":
+        ai_resting.mark()
+        return {"code": "ai_resting", "message": "Jarvis is resting for a while: LabBox's AI credit has run out. Your labs still work.", "retry": False}
+    return {"code": "thinking_unavailable", "message": str(e)[:200], "retry": True}
 
 class PlaceWait:
     """Waits until the page reports the place Jarvis opened (its own "page" message)."""
@@ -668,7 +678,7 @@ class LiveSession:
             await self.brain.open(self._instructions(), tools, self.history)
         except BrainError as e:
             self.brain = None
-            await self.event("error", code="thinking_unavailable", message=str(e)[:200], retry=True)
+            await self.event("error", **_brain_error(e))
             return False
         self.brain_task = asyncio.create_task(self._brain_loop(self.brain))
         return True
@@ -1240,7 +1250,7 @@ class LiveSession:
         try:
             await self.brain.respond(instructions)
         except BrainError as e:
-            await self.event("error", code="thinking_unavailable", message=str(e)[:200], retry=True)
+            await self.event("error", **_brain_error(e))
 
     def _begin_turn(self, response: dict) -> None:
         self.busy_retries = 0

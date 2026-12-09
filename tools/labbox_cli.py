@@ -1162,6 +1162,29 @@ def cmd_lab_limit(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_paywall(args: argparse.Namespace) -> int:
+    """The Pro paywall (owner, 9 December; app/billing.py): show it, or switch it on or off for the whole site. --plain
+    prints only on or off (browser-test runs save it, switch it off while they run, and put it back)."""
+    from sqlmodel import Session
+
+    from app import billing
+    from app.db import engine, init_db
+
+    init_db()
+    with Session(engine) as s:
+        if args.value is not None:
+            if args.value not in ("on", "off"):
+                print("✗ on or off")
+                return 1
+            billing.set_paywall(s, args.value == "on")
+    on = billing.paywall_on()
+    if args.plain:
+        print("on" if on else "off")
+    else:
+        print("✓ Paywall on: without Pro, the first lessons of chapter 1 only" if on else "✓ Paywall off: every lab open to every account")
+    return 0
+
+
 def cmd_plans(args: argparse.Namespace) -> int:
     """Pro for everyone during internal testing (owner, 7 December): show the plans; new-pro on|off makes every new
     account start Pro (or free again); all pro|free sets every existing account (not Jarvis's guest visitors)."""
@@ -1300,6 +1323,11 @@ def main(argv: list[str] | None = None) -> int:
     ll.add_argument("value", nargs="?", help="a number from 1 to 100, or off (every lab open)")
     ll.add_argument("--plain", action="store_true", help="print only the value (a number or off)")
     ll.set_defaults(fn=cmd_lab_limit)
+
+    pw = sub.add_parser("paywall", help="the Pro paywall for the whole site: show, on or off")
+    pw.add_argument("value", nargs="?", help="on or off")
+    pw.add_argument("--plain", action="store_true", help="print only on or off")
+    pw.set_defaults(fn=cmd_paywall)
 
     pl = sub.add_parser("plans", help="Pro for everyone while testing: show, new-pro on|off, all pro|free")
     pl.add_argument("what", nargs="?", choices=["new-pro", "all"])
