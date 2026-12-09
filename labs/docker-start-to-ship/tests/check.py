@@ -20,6 +20,7 @@ CHAPTERS = {
     "namespaces-cgroups": ("ch01", "01-namespaces-cgroups", ["boxed_limits", "oom_answer"]),
     "images-are-layers": ("ch02", "02-images-are-layers", ["pin_digest", "find_layer"]),
     "debugging": ("ch03", "03-debugging", ["fix_entrypoint", "fix_bind_address"]),
+    "volumes": ("ch04", "04-volumes", ["postgres_volume", "read_only_proto"]),
 }
 
 

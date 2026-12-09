@@ -164,3 +164,31 @@ chapters:
         examples:
           - call: docker run --rm --network container:board-broken-2 busybox:1.37 netstat -tln
             gives: "tcp 0 0 127.0.0.1:8080 0.0.0.0:* LISTEN"
+  - id: volumes
+    title: "Data that survives: volumes, bind mounts, tmpfs"
+    file: chapters/04-volumes.md
+    minutes: 50
+    folder: 04-volumes
+    tasks:
+      - id: postgres_volume
+        title: a database that survives its container
+        xp: 15
+        hints:
+          - "busdb is missing, has no named volume busdb-data, or its stops table is not loaded yet."
+          - "Mount the named volume with -v busdb-data: followed by the folder the image declares (docker image inspect shows it)."
+          - "From Postgres 18 that folder is /var/lib/postgresql; load the stops with docker exec -i busdb psql -U postgres reading stops.sql."
+        examples:
+          - call: docker inspect -f "{{range .Mounts}}{{.Name}} -> {{.Destination}}{{end}}" busdb
+            gives: busdb-data -> /var/lib/postgresql
+          - call: docker rm -f busdb && bash run.sh
+            gives: the same 3 stops in a new container
+      - id: read_only_proto
+        title: read-only, with a tmpfs for the cache
+        xp: 15
+        hints:
+          - "board-ro is missing, can still write its whole file system, or has nowhere to write its cache."
+          - "--read-only locks the file system; --tmpfs gives one folder in memory."
+          - "Use --read-only and --tmpfs /tmp:size=16m, publish -p 8084:8080, and mount the folder with :ro at the end."
+        examples:
+          - call: docker inspect -f "{{.HostConfig.ReadonlyRootfs}} {{json .HostConfig.Tmpfs}}" board-ro
+            gives: 'true {"/tmp":"size=16m"}'

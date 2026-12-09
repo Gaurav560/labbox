@@ -1,5 +1,14 @@
 # Changelog
 
+## 9 December, night: Docker from zero to ship, Part 1 (chapters 0 to 4)
+
+- Chapters 1 to 4 written and checked on the learner's own Docker: namespaces and cgroups (an out-of-memory kill;
+  `--memory-swap` so it is the same on every machine), images as layers (docker save and tar, tags against digests,
+  the Bitnami move of August 2025), debugging (a chapter setup plants two broken boards; Docker 29 has no
+  `.NetworkSettings.IPAddress`), volumes (anonymous-volume orphans, Postgres 18+ keeps its data at
+  `/var/lib/postgresql` and refuses the old path, read-only with a tmpfs). Three more credited photos. test-lab green
+  for chapters 0 to 4. Chapter setups on Sysbox machines wait for the machine's Docker.
+
 ## 9 December, night: Docker from zero to ship, chapter 0 (hidden while it is built)
 
 - New lab `docker-start-to-ship` (`listed: false` until all 24 chapters pass): image `labbox/docker-start-to-ship:v1`
