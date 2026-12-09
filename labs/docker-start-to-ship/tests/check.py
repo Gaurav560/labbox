@@ -28,6 +28,7 @@ CHAPTERS = {
     "multi-stage": ("ch09", "09-multi-stage", ["small_image", "test_stage"]),
     "networking": ("ch10", "10-networking", ["wire_by_name", "publish_only_api"]),
     "compose": ("ch11", "11-compose", ["compose_up", "compose_tidy"]),
+    "healthchecks": ("ch12", "12-healthchecks", ["healthchecks", "startup_order"]),
 }
 
 
