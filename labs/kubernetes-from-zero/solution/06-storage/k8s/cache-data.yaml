@@ -1,0 +1,15 @@
+# The claim for Redis' data (chapter 6): 256 MiB from the cluster's default storage class.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cache-data
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: cache
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 256Mi

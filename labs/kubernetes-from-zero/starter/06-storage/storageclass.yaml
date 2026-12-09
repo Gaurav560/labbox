@@ -1,0 +1,4 @@
+# A storage class for Busboard's database (chapter 6, used in chapter 7): same provisioner as local-path, but a
+# deleted claim leaves its data behind. A StorageClass belongs to the whole cluster (no namespace).
+# TODO (task retain_class): a StorageClass named busboard-retain: provisioner rancher.io/local-path, reclaim policy
+# Retain, volumes bound only when the first pod uses them

@@ -1,0 +1,11 @@
+# A storage class for Busboard's database (chapter 6, used in chapter 7): same provisioner as local-path, but a
+# deleted claim leaves its data behind. A StorageClass belongs to the whole cluster (no namespace).
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: busboard-retain
+  labels:
+    app.kubernetes.io/part-of: busboard
+provisioner: rancher.io/local-path
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer

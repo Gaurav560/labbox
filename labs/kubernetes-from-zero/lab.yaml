@@ -205,3 +205,29 @@ chapters:
         examples:
           - call: kubectl exec -n busboard deploy/feed -- ls -lL /etc/feed/feed_token
             gives: "-r-------- 1 root root 23 ... /etc/feed/feed_token"
+  - id: storage
+    title: "Storage: volumes, claims and a Redis that remembers"
+    file: chapters/06-storage.md
+    minutes: 50
+    folder: 06-storage
+    tasks:
+      - id: persistent_cache
+        title: a Redis that survives its pod
+        xp: 15
+        hints:
+          - "Check wants a claim cache-data on local-path, and the cache Deployment using it at /data, with append-only on and the Recreate strategy."
+          - "A PersistentVolumeClaim names access modes, a storage class and a size under resources.requests.storage. In the pod, a volume of type persistentVolumeClaim names the claim."
+          - "Write the claim (ReadWriteOnce, local-path, 256Mi); in cache.yaml set strategy type Recreate, args redis-server --appendonly yes, a persistentVolumeClaim volume for cache-data and its mount at /data; apply both."
+        examples:
+          - call: kubectl get pvc -n busboard
+            gives: "cache-data   Bound   pvc-...   256Mi   RWO   local-path"
+      - id: retain_class
+        title: a storage class that keeps data
+        xp: 15
+        hints:
+          - "Check wants a StorageClass busboard-retain like local-path, except that a deleted claim keeps its data."
+          - "A StorageClass has no spec: provisioner, reclaimPolicy and volumeBindingMode sit at the top level, next to metadata."
+          - "apiVersion storage.k8s.io/v1, kind StorageClass, name busboard-retain, provisioner rancher.io/local-path, reclaimPolicy Retain, volumeBindingMode WaitForFirstConsumer."
+        examples:
+          - call: kubectl get storageclass busboard-retain
+            gives: "busboard-retain   rancher.io/local-path   Retain   WaitForFirstConsumer   false"

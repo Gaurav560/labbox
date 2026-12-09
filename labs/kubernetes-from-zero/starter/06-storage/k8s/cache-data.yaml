@@ -1,0 +1,2 @@
+# The claim for Redis' data (chapter 6): 256 MiB from the cluster's default storage class.
+# TODO (task persistent_cache): a PersistentVolumeClaim named cache-data in busboard, ReadWriteOnce, 256Mi, on local-path
