@@ -413,7 +413,7 @@ handwritten notes (no AI images for now, owner 9 December); real, credited photo
 | | 11 DONE | 11-compose | Compose: the whole Busboard in one file | compose_up, compose_tidy |
 | | 12 DONE | 12-healthchecks | Running is not ready: healthchecks and startup order | healthchecks, startup_order |
 | | 13 DONE | 13-postgres-redis | Postgres and Redis as real dependencies | migrate_route, redis_persist |
-| | 14 | 14-dev-loop | The development loop: watch, overrides, profiles | watch_rules, profiles_include |
+| | 14 DONE | 14-dev-loop | The development loop: watch, overrides, profiles | watch_rules, profiles_include |
 | 4 Like production | 15 | 15-restarts-limits | Restarts, limits and failure | limits_everywhere, feed_restarts |
 | | 16 | 16-logs | Logs you can use | json_logs, log_rotation |
 | | 17 | 17-lock-down | Locking the container down | hardened_stack, docker_group_root |

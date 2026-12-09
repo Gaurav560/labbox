@@ -1,5 +1,14 @@
 # Changelog
 
+## 9 December, night: Docker from zero to ship, Part 3 (chapters 10 to 14)
+
+- Many containers: user-defined networks and Docker's DNS (only the API published), Compose with five services (feed
+  worker 2.0 publishing live arrivals to Redis, an nginx web front; nginx exits on an unresolved upstream without
+  `depends_on`), healthchecks and `service_healthy` (`up --wait` in 10.7 s; the API turns unhealthy 15 s after the
+  database stops), init scripts against migrations (a `migrate` job; Redis loses a key on `kill -9` without AOF and
+  keeps it with AOF), and the development loop (Compose Watch live in 1.2 s, an override file, an included tools file
+  behind a profile). test-lab green for chapters 0 to 14. Chapter 5 now frees port 8080 from the chapter 0 prototype.
+
 ## 9 December, night: deployed (release a02243be, live 03:56 UTC)
 
 - Live on labs.telusko.com: GST-inclusive prices and invoices, refunds and the refund policy, purchases, custom labs,

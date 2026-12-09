@@ -448,3 +448,29 @@ chapters:
         examples:
           - call: docker compose exec cache redis-cli config get appendonly
             gives: appendonly yes
+  - id: dev-loop
+    title: "The development loop: watch, overrides, profiles"
+    file: chapters/14-dev-loop.md
+    minutes: 50
+    folder: 14-dev-loop
+    tasks:
+      - id: watch_rules
+        title: an edit live in a second
+        xp: 15
+        hints:
+          - "api has no develop.watch rules in compose.override.yaml, or a synced file never reaches the container."
+          - "Two rules under develop.watch: a sync from the code folder into the container, and a rebuild for the requirements."
+          - "sync path ./api/app with target /app/app (where the image keeps the code), and rebuild path ./api/requirements.txt."
+        examples:
+          - call: docker compose watch --no-up
+            gives: Syncing service "api" after 2 changes were detected
+      - id: profiles_include
+        title: tools behind a profile
+        xp: 15
+        hints:
+          - "compose.yaml does not include tools.yaml, tools.yaml has no adminer, or adminer starts without the profile."
+          - "include: at the top level of compose.yaml lists other Compose files; profiles: on a service lists its profiles."
+          - "tools.yaml: adminer with image adminer:6.3.2, profiles [tools], ADMINER_DEFAULT_SERVER db and port 8090:8080."
+        examples:
+          - call: docker compose --profile tools config --services
+            gives: "... adminer"
