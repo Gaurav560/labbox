@@ -34,7 +34,10 @@ def exec_setup(lab: LabConfig, ws: Workspace, chapter: Chapter) -> None:
         raise HTTPException(503, "Your machine's Docker is still starting. Try again in a moment.")
     try:
         user = containers.exec_user(lab) if chapter.setup_user == "learner" else "0"
-        result = containers.client().containers.get(name).exec_run(chapter.setup, user=user)
+        # A root setup in a Sysbox machine must not use the learner's HOME: docker run as root there would leave
+        # root-owned files in ~/.docker (buildx state), and the learner's own builds would then be refused.
+        env = {"HOME": "/root"} if user == "0" and containers.sysbox(lab) else None
+        result = containers.client().containers.get(name).exec_run(chapter.setup, user=user, environment=env)
     except APIError as e:
         raise HTTPException(500, f"Could not run the chapter setup: {e.explanation or e}")
     if result.exit_code != 0:

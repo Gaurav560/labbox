@@ -556,3 +556,30 @@ chapters:
         examples:
           - call: cat /root/depot-key.txt
             gives: Permission denied
+  - id: secrets
+    title: Secrets without leaks
+    file: chapters/18-secrets.md
+    minutes: 55
+    folder: 18-secrets
+    setup: ["sh", "/lab/setup/18-secrets.sh"]
+    tasks:
+      - id: recover_token
+        title: recover the deleted token
+        xp: 15
+        hints:
+          - "token.txt does not hold the token from busboard-feed:leaky yet; the top layer has no token file."
+          - "docker save the image into /tmp, unpack it, and list each layer for feed_token.txt."
+          - "One layer has only the .wh. whiteout; the other has the real file: print it with tar -xOf and that layer's name."
+        examples:
+          - call: tar -tvf LAYER | grep feed_token
+            gives: "feed/.wh.feed_token.txt (0 bytes) and feed/feed_token.txt (26 bytes)"
+      - id: no_leak
+        title: a secret used, never stored
+        xp: 15
+        hints:
+          - "The token is still in busboard-feed:2.2, still in the build folder, or the running feed has no /run/secrets/feed_token."
+          - "A secret mount on the RUN step replaces the COPY; Compose passes the secret under build: and to the service."
+          - "RUN --mount=type=secret,id=feed_token, delete feed/feed_token.txt, secrets [feed_token] in both places, and a top-level secrets key with file ./secrets/feed_token.txt."
+        examples:
+          - call: docker save busboard-feed:2.2 | grep -a -c vcb-live-feed-3f9a71c2
+            gives: "0"
