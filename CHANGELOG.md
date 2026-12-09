@@ -20,6 +20,7 @@
 - Measured on the 2 GB machine: k3s about 766 MB, Prometheus 42 MiB, the operator about 90 MiB; the canary is retired
   in chapter 20 to leave room.
 - test-lab green for all 25 chapters in one run on one Sysbox machine (about 20 minutes; every starter fails, every solution passes).
+- LIVE on labs.telusko.com, 10 December 01:15 IST (Ukiyo 661eda0e; the server rebuilt the lab image).
 
 ## 10 December, early morning: Kubernetes from zero, chapters 0 to 14 (Parts 1 to 3, hidden)
 

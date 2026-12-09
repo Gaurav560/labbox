@@ -15,7 +15,7 @@ update it at the end of every session. Earlier, longer versions of it are in git
   in Docker's client config. DONE too (10 December, early morning): the Docker course, all 24 chapters test-lab green,
   26 photos, 5 diagrams, listed, LIVE (release 3bcb3217). DONE too (10 December): the Kubernetes course `kubernetes-from-zero` (owner: "yes build it, kubernetes-from-zero is
   fine"): Busboard continued on k3s in a Sysbox machine, 25 chapters (0 to 24), 50 tasks, 24 photos, all 25 chapters test-lab green,
-  listed (DevOps track: five nodes, one per part). DEPLOY_HANDOFF. Open: go-basics fails on a fresh CI build (seen in a
+  listed (DevOps track: five nodes, one per part). LIVE 10 December 01:15 IST (Ukiyo 661eda0e, deploy run 48385952940). Open: go-basics fails on a fresh CI build (seen in a
   deploy run, not caused by this work; look into it); Docker Hub credentials still to come from the owner.
   Capture machine: `tools/authoring/capture.sh start kubernetes-from-zero <dir>`, copy chapter folders into <dir>/ws,
   stream tests in with `tar ... | docker exec -i labcap tar -C /checkN/tests -x` (docker cp cannot overwrite).
