@@ -394,3 +394,29 @@ chapters:
         examples:
           - call: docker compose config --services
             gives: "api cache db feed web (and no warning)"
+  - id: healthchecks
+    title: "Running is not ready: healthchecks and startup order"
+    file: chapters/12-healthchecks.md
+    minutes: 55
+    folder: 12-healthchecks
+    tasks:
+      - id: healthchecks
+        title: healthchecks for db, cache and api
+        xp: 15
+        hints:
+          - "db or cache has no healthcheck in compose.yaml, the API image has no HEALTHCHECK asking /health/ready, or a service is not healthy."
+          - "In Compose, a healthcheck key with a test list that starts with CMD; in the Dockerfile, HEALTHCHECK with the four timings and an exec-form CMD."
+          - "pg_isready -U postgres for db, redis-cli ping for cache, and Python's urllib opening /health/ready for the API; start with up -d --build --wait."
+        examples:
+          - call: docker compose ps
+            gives: "api Up 6 seconds (healthy)"
+      - id: startup_order
+        title: start only when dependencies are healthy
+        xp: 15
+        hints:
+          - "A depends_on is still the short list, so Compose starts services in order but does not wait for health."
+          - "The long form maps each dependency to a condition."
+          - "api waits for db and cache, feed for cache, web for api, each with condition service_healthy."
+        examples:
+          - call: docker compose up -d --wait
+            gives: "Container busboard-db-1 Healthy ... Container busboard-api-1 Started"
