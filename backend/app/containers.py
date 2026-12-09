@@ -89,6 +89,12 @@ def sysbox(lab: LabConfig) -> bool:
     return lab.runtime == "sysbox"
 
 
+def exec_user(lab: LabConfig) -> str:
+    """Who terminals, VS Code, setups and test-lab run as. "1000:1000" names the group, and then Docker drops the
+    user's other groups; a Sysbox machine's learner needs theirs (docker), so there it is the plain uid."""
+    return str(workspace_files.LEARNER_UID) if sysbox(lab) else LEARNER_USER
+
+
 def security_options(lab: LabConfig) -> dict:
     """Limits shared by workspace and check containers.
 
@@ -606,6 +612,20 @@ def remove_old_check_containers(max_age_seconds: float) -> list[str]:
     return removed
 
 
+def wait_machine_ready(container: str, timeout: float = 120) -> bool:
+    """A Sysbox machine starts its own Docker (and Kubernetes) first and then writes /run/labbox-ready (labbox-machine).
+    Wait for it before anything uses that Docker; False if it never came."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            if client().containers.get(container).exec_run(["test", "-e", "/run/labbox-ready"]).exit_code == 0:
+                return True
+        except (APIError, NotFound):
+            pass
+        time.sleep(0.5)
+    return False
+
+
 def exec_with_input(container: str, cmd: list[str], data: bytes, user: str = "root") -> tuple[int, str]:
     """Run cmd in the container with `data` on its stdin (for example a tar of check files); returns (exit code,
     output). Used instead of put_archive for Sysbox machines."""
@@ -652,7 +672,7 @@ def open_shell(lab: LabConfig, ws: Workspace) -> tuple[str, socket.socket, str]:
         stdout=True,
         stderr=True,
         tty=True,
-        user=LEARNER_USER,
+        user=exec_user(lab),
         workdir=lab.workspace.mount_path,
         environment={"TERM": "xterm-256color", "HOME": "/home/learner"},
     )["Id"]

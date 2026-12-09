@@ -1,5 +1,18 @@
 # Changelog
 
+## 9 December, night: Docker from zero to ship, chapter 0 (hidden while it is built)
+
+- New lab `docker-start-to-ship` (`listed: false` until all 24 chapters pass): image `labbox/docker-start-to-ship:v1`
+  (labbox/docker plus Python and jq for the checks), `runtime: sysbox`, `check.mode: machine`, Preview on 8080.
+  Chapter 0, "Why containers exist, and a first run": the problem, containers and VMs, the history from the Ideal X
+  (1956) and chroot (1979) to Docker (2013), four credited photos, the Busboard prototype in `python:3.15-slim`, tasks
+  run_board_proto and restart_and_edit. Every output captured on the lab image (8 s first run, 0.36 s second, a 10 s
+  `docker stop`). test-lab green.
+- Fixed before any learner met it: terminals, VS Code, setups and test-lab ran as `1000:1000`, which makes Docker drop
+  the learner's other groups, so a Sysbox machine's terminal could not use Docker. `containers.exec_user(lab)` gives the
+  plain uid there (other labs unchanged); a test drives a real terminal and runs docker in it.
+- Checks and test-lab wait for the machine's ready marker before using its Docker. `capture.sh` starts Sysbox labs.
+
 ## 9 December, night: checks inside the learner's machine (`check.mode: machine`), builds reach PyPI
 
 - `check.mode: machine` (needs `runtime: sysbox`): the chapter's checks run as root inside the learner's own running

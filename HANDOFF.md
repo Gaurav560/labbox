@@ -399,7 +399,7 @@ handwritten notes (no AI images for now, owner 9 December); real, credited photo
 
 | Part | Ch | id / folder | Title | Tasks |
 |---|---|---|---|---|
-| 1 Containers are processes | 0 | 00-why-containers | Why containers exist, and a first run | run_board_proto, restart_and_edit |
+| 1 Containers are processes | 0 DONE | 00-why-containers | Why containers exist, and a first run | run_board_proto, restart_and_edit |
 | | 1 | 01-namespaces-cgroups | Inside the box: namespaces and cgroups | boxed_limits, oom_answer |
 | | 2 | 02-images-are-layers | Images are layers of files | pin_digest, find_layer |
 | | 3 | 03-debugging | Debugging a container that will not work | fix_entrypoint, fix_bind_address |

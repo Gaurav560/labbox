@@ -31,7 +31,7 @@ def exec_setup(lab: LabConfig, ws: Workspace, chapter: Chapter) -> None:
         svc = next(s for s in lab.services if s.name == chapter.setup_target)
         name = services.service_container_name(ws, svc)
     try:
-        user = containers.LEARNER_USER if chapter.setup_user == "learner" else "0"
+        user = containers.exec_user(lab) if chapter.setup_user == "learner" else "0"
         result = containers.client().containers.get(name).exec_run(chapter.setup, user=user)
     except APIError as e:
         raise HTTPException(500, f"Could not run the chapter setup: {e.explanation or e}")

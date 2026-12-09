@@ -243,6 +243,8 @@ def _run_in_machine(lab: LabConfig, tmp: Path, ws: Workspace, chapter_id: str) -
     limit = lab.check.timeout_seconds
     env = {"HOME": "/root", "PYTHONDONTWRITEBYTECODE": "1", "LABBOX_CHAPTER": chapter_id,
            "LABBOX_TASKS": ",".join(t.id for t in lab.chapter(chapter_id).tasks)}
+    if not containers.wait_machine_ready(ws.container_name):
+        return "Your machine's Docker did not start in time. Restart the machine and press Check again.", False
     with shared.lock(f"check-{ws.container_name}", wait=limit + 30):
         # Streamed into tar inside the machine (not put_archive: under Sysbox its files can land where the machine does
         # not see them, owned by an unmapped host uid); tar running as root there makes them root's, mode 700 dir.

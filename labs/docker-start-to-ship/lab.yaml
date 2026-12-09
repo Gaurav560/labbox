@@ -1,0 +1,80 @@
+id: docker-start-to-ship
+version: 1
+title: "Docker from zero to ship"
+subtitle: Put Busboard, the live arrivals board of a city's buses, into containers, from your first docker run to a hardened, scanned release.
+description: 'Learn Docker on a real machine with its own Docker Engine 29: what a container really is (namespaces,
+  cgroups, layers), debugging, volumes, Dockerfiles, the layer cache, PID 1 and signals, multi-stage builds,
+  networking, Compose with healthchecks and a fast development loop, limits and restarts, logs, locking containers
+  down, secrets, scanning and the supply chain, registries, Bake and a production Compose file. One running project,
+  Busboard, the live arrivals board of Varunpur City Bus, grows from one Python file to five services.'
+language: bash
+track: devops
+tags: [docker, containers, compose, devops]
+level: beginner
+estimated_minutes: 45
+# Hidden while the course is built (9 December); listed when all 24 chapters pass test-lab.
+listed: false
+story:
+  company: Busboard
+  character: { name: Busboard, role: "The live arrivals board of Varunpur City Bus" }
+  pitch: "Six routes, forty buses, one question at every stop: when is the next bus? Busboard answers it, in containers."
+cover_scene: "A city bus stop at dusk with an amber LED arrivals board, stacked shipping containers glowing behind it."
+before_you_start:
+  summary: The Linux command line and a little Python. You type every Docker command yourself in a terminal, and
+    Busboard is a small Python program you read but never have to write from scratch. Docker itself is taught from
+    the start.
+  needs:
+  - know: Moving around in a terminal, files, processes and ports
+    why: Docker is driven from the terminal, and a container is a process with its own files and ports.
+    lab: linux-on-call
+    where: chapters 1 to 4
+  - know: Reading a small Python program
+    why: Busboard is Python; you change a line here and there and read what it does.
+    lab: python-basics
+    where: chapters 1 to 6
+cover: cover.svg
+cover_credit: { by: "Logos: docker", source: "devicon (MIT)" }
+image: labbox/docker-start-to-ship:v1
+runtime: sysbox
+resources: { cpus: 2, memory: 2g, pids_limit: 2048 }
+workspace:
+  mount_path: /workspace
+  shell: /bin/bash
+  network: lab
+  packages: [pypi, docker]
+preview:
+  - { name: "Busboard", port: 8080, path: "/" }
+check:
+  mode: machine
+  command: ["python3", "/check/tests/check.py"]
+  timeout_seconds: 180
+chapters:
+  - id: why-containers
+    title: Why containers exist, and a first run
+    file: chapters/00-why-containers.md
+    minutes: 45
+    folder: 00-why-containers
+    part: Containers are processes
+    tasks:
+      - id: run_board_proto
+        title: run the board in a container
+        xp: 15
+        hints:
+          - "Nothing named board-proto is running yet: `docker ps` shows what runs."
+          - "One docker run does it all: -d to run in the background, --name, -p for the port, -v for the folder, -w for the working folder, then the image and the command."
+          - "Mount this folder with -v \"$PWD\":/app, set the working folder to /app, and run python board.py in the python:3.15-slim image."
+        examples:
+          - call: bash run.sh && curl -s localhost:8080/api/arrivals
+            gives: '{"city": "Varunpur", "updated": "...", "served_by": "...", "routes": [...]}'
+      - id: restart_and_edit
+        title: a restart policy and a seventh route
+        xp: 15
+        hints:
+          - "A container's restart policy is set when it is created, so this one has to be made again."
+          - "docker rm -f board-proto, then the same docker run with --restart unless-stopped added before the image name."
+          - "Add one more line to the routes list in routes.json (mind the comma after the line before it), then reload the board."
+        examples:
+          - call: docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' board-proto
+            gives: unless-stopped
+          - call: curl -s localhost:8080/api/arrivals
+            gives: 7 routes, the last one yours
