@@ -1,0 +1,5 @@
+# Replays the feed worker's old memory leak (chapter 15). Use: docker compose -f compose.yaml -f compose.override.yaml -f leak.yaml up -d feed
+services:
+  feed:
+    environment:
+      LEAK_MB_PER_ROUND: "8"

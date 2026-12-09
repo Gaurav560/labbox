@@ -31,6 +31,7 @@ CHAPTERS = {
     "healthchecks": ("ch12", "12-healthchecks", ["healthchecks", "startup_order"]),
     "postgres-redis": ("ch13", "13-postgres-redis", ["migrate_route", "redis_persist"]),
     "dev-loop": ("ch14", "14-dev-loop", ["watch_rules", "profiles_include"]),
+    "restarts-limits": ("ch15", "15-restarts-limits", ["limits_everywhere", "feed_restarts"]),
 }
 
 

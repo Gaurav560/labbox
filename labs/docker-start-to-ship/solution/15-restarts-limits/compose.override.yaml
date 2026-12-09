@@ -1,0 +1,12 @@
+# Development settings, merged over compose.yaml by docker compose (it looks for this file by name).
+services:
+  api:
+    # uvicorn restarts itself when a Python file changes: only for development.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--reload"]
+    develop:
+      watch:
+        - action: sync
+          path: ./api/app
+          target: /app/app
+        - action: rebuild
+          path: ./api/requirements.txt
