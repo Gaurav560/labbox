@@ -11,7 +11,7 @@ update it at the end of every session. Earlier, longer versions of it are in git
   root inside, no cap_drop, no-new-privileges kept), (2) `images/docker` (labbox/docker:v1, start script labbox-machine),
   `packages: [docker]` in the proxy, tests/test_sysbox.py. DONE too: labbox/kube:v1 (k3s v1.37.3 on the inner Docker, kubectl, Helm 4.3.3; ready marker /run/labbox-ready).
   DONE too: the shared Docker Hub cache (services._ensure_mirror, alias mirror:5000, registry:3).
-  NEXT: (3) the server install in a window the owner picks, (4) the two courses.
+  DONE too: Sysbox on the AWS server (9 December, 01:57, backup first). NEXT: the Docker course, then Kubernetes.
 - **9 December, night: custom labs built** (not deployed). Hackathons built too (not deployed). Next in the owner's order: Docker + Kubernetes (check Sysbox on kernel 7.0 first), then the nginx proxy. The server needs
   /srv/labbox/custom-labs (created on first use, owned by the backend user).
 - **9 December, night:** invoices, refunds, refund policy and `labbox launch` built (not deployed). Do NOT run `labbox launch` on the 12th: the owner keeps

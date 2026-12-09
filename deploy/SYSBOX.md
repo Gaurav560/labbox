@@ -51,7 +51,13 @@ sudo cp deploy/sysbox-apparmor-fusermount3 /etc/apparmor.d/local/fusermount3
 sudo apparmor_parser -r /etc/apparmor.d/fusermount3
 ```
 
-## The AWS server (not done yet: needs the owner's time window)
+## The AWS server (installed 9 December, 01:57 IST: about 30 seconds of downtime)
+
+Done with a fresh database backup first (`backups/labbox-pre-sysbox-20261209-015731.dump`), the deb checked against the
+release's sha256, then Postgres and Redis recreated by `scripts/devdb.sh` (9 accounts, data intact). The learners'
+stopped machines were removed (their workspace folders stay; machines are rebuilt on the next visit).
+
+What it was before:
 
 Ubuntu 24.04.5, kernel 7.0.0-1018-aws, containerd 2.4.2, Docker 29.10.1: the same kernel and containerd as the tested
 laptop, and no fusermount3 AppArmor profile (no fix needed). The install means a few minutes of downtime: stop the

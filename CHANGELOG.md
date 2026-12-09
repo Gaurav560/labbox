@@ -1,5 +1,11 @@
 # Changelog
 
+## 9 December, night: Sysbox on the AWS server
+
+- Installed at 01:57 IST (owner: downtime fine): database backup first, the package checked against the release's
+  sha256, Postgres and Redis recreated with their data (9 accounts), about 30 seconds down. Learners' stopped machines
+  were removed; their folders stay. A Sysbox machine there maps root to uid 165536.
+
 ## 9 December, night: one shared Docker Hub cache for Sysbox machines
 
 - Docker Hub limits anonymous pulls per address, and every machine on the server shares one. Now one cache
