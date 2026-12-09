@@ -155,12 +155,6 @@ Those are the next things to practise, on a multi-node playground or a cloud acc
 :::
 
 :::step{type=concept title="Next steps: the two certifications"}
-For the parts this course could not teach on one node, the best-known next step is **Kubernetes the Hard Way**, a free guide by Kelsey Hightower, one of Kubernetes' best-known teachers: it builds a cluster by hand, machine by machine, with no installer, so you see every part this cluster hid from you.
-
-:::photo{src="/lesson-images/kubernetes/kelsey-hightower.webp" alt="Kelsey Hightower, a man with a shaved head and a short beard, in a grey hooded jacket, sitting in an interview" credit="GitLab" license="CC BY 3.0" source="https://commons.wikimedia.org/wiki/File%3AKelsey_Hightower_%28cropped%2C_brightened%29.png"}
-Kelsey Hightower, author of Kubernetes the Hard Way.
-:::
-
 The Linux Foundation's two practical exams fit this course well. Both are taken in a browser with a real terminal, on
 real clusters, with two hours of tasks, on Kubernetes 1.37, at USD 445 each (one retake included, valid two years):
 
@@ -171,6 +165,14 @@ real clusters, with two hours of tasks, on Kubernetes 1.37, at USD 445 each (one
 
 Take the CKAD first: this course is its syllabus. For the CKA, add `kubeadm` on two or three machines, an etcd backup
 and restore, and a cluster upgrade.
+
+For that part, the best-known guide is **Kubernetes the Hard Way**, free, by Kelsey Hightower, one of Kubernetes'
+best-known teachers: it builds a cluster by hand, machine by machine, with no installer, so you meet every piece this
+course's cluster set up for you.
+
+:::photo{src="/lesson-images/kubernetes/kelsey-hightower.webp" alt="Kelsey Hightower, a man with a shaved head and a short beard, in a grey hooded jacket, sitting in an interview" credit="GitLab" license="CC BY 3.0" source="https://commons.wikimedia.org/wiki/File%3AKelsey_Hightower_%28cropped%2C_brightened%29.png"}
+Kelsey Hightower, author of Kubernetes the Hard Way.
+:::
 
 The habits matter more than the certificates: read the status before the logs; change files, not clusters; measure
 before you size; drill before you trust. Kubernetes turned ten in 2024 with more than 88,000 contributors, and in a

@@ -13,8 +13,6 @@ track: devops
 tags: [kubernetes, k8s, containers, devops]
 level: intermediate
 estimated_minutes: 1260
-# Hidden while the course is built (9 December); listed when all 25 chapters pass test-lab.
-listed: false
 story:
   company: Busboard
   character: { name: Busboard, role: "The live arrivals board of Varunpur City Bus" }
