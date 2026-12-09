@@ -1,0 +1,13 @@
+# Busboard's API as one pod again (chapter 1), now in Busboard's namespace and labelled.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api-solo
+  # TODO (task namespace_and_pod): Busboard's namespace, and the two labels: part of busboard, component api
+spec:
+  containers:
+    - name: api
+      image: busboard-api:1.1.0
+      imagePullPolicy: Never
+      ports:
+        - containerPort: 8080

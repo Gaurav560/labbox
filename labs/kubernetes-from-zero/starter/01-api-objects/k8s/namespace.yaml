@@ -1,0 +1,6 @@
+# Busboard's own namespace (chapter 1). Every Busboard object lives in it from now on.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: busboard
+  # TODO (task namespace_and_pod): the label that marks this namespace as part of Busboard

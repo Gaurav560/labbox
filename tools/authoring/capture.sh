@@ -28,7 +28,7 @@ case "${1:-}" in
     if grep -q '^runtime: sysbox' "$ROOT/labs/$lab/lab.yaml"; then
       # A machine with its own Docker (Docker and Kubernetes labs): Sysbox, the image's own start command, and a wait
       # until its Docker answers, as for a learner (it pulls from Docker Hub directly: no package proxy here).
-      docker run -d --name $NAME --runtime sysbox-runc --network bridge --init --hostname "$lab" --memory 2g \
+      docker run -d --name $NAME --runtime sysbox-runc --network bridge --init --hostname "$lab" --memory 2g --cpus 2 \
         "${env[@]}" -v "$dir/ws:/workspace" "$image" >/dev/null
       for _ in $(seq 60); do docker exec $NAME test -e /run/labbox-ready && break; sleep 1; done
     else

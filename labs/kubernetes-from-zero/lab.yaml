@@ -1,0 +1,102 @@
+id: kubernetes-from-zero
+version: 1
+title: "Kubernetes from zero"
+subtitle: Move Busboard, the live arrivals board of a city's buses, from Compose onto a real Kubernetes cluster and run it there like production.
+description: 'Learn Kubernetes 1.37 on your own one-node cluster (k3s, on the machine''s own Docker): pods, the API and
+  kubectl, init containers and sidecars, Deployments, Services and DNS, ConfigMaps and Secrets, storage, Postgres as a
+  StatefulSet, probes, debugging a broken cluster, requests and limits, rolling updates, autoscaling, Jobs and
+  CronJobs, the Gateway API, RBAC, pod security and admission policies, NetworkPolicy, disruptions and scheduling,
+  observability, Kustomize, Helm and your own operator. One running project, Busboard, the live arrivals board of
+  Varunpur City Bus, moves from Compose to a checked release on Kubernetes.'
+language: bash
+track: devops
+tags: [kubernetes, k8s, containers, devops]
+level: intermediate
+estimated_minutes: 45
+# Hidden while the course is built (9 December); listed when all 25 chapters pass test-lab.
+listed: false
+story:
+  company: Busboard
+  character: { name: Busboard, role: "The live arrivals board of Varunpur City Bus" }
+  pitch: "Busboard shipped on one server with Compose. Now the city wants it on a cluster that heals itself."
+cover_scene: "A city bus stop at night with an amber LED arrivals board, a ship's wheel glowing faintly behind it."
+before_you_start:
+  summary: Docker, and Busboard as the Docker course left it. You build images, read Dockerfiles and Compose files,
+    and know what a container, a port and a volume are. Kubernetes itself is taught from the start.
+  needs:
+  - know: Images, containers, ports, volumes and Compose
+    why: Kubernetes runs the same containers; every chapter compares what it does with what Compose did.
+    lab: docker-start-to-ship
+    where: chapters 0 to 13
+  - know: Moving around in a terminal, files, processes and ports
+    why: kubectl is a terminal program, and a pod is a group of processes with its own address.
+    lab: linux-on-call
+    where: chapters 1 to 4
+cover: cover.svg
+cover_credit: { by: "Logos: kubernetes", source: "devicon (MIT)" }
+image: labbox/kubernetes-from-zero:v1
+runtime: sysbox
+resources: { cpus: 2, memory: 2g, pids_limit: 2048 }
+workspace:
+  mount_path: /workspace
+  shell: /bin/bash
+  network: lab
+  packages: [pypi, docker]
+check:
+  mode: machine
+  command: ["python3", "/check/tests/check.py"]
+  timeout_seconds: 300
+chapters:
+  - id: first-pod
+    title: Why orchestration exists, and a first pod
+    file: chapters/00-first-pod.md
+    minutes: 45
+    folder: 00-first-pod
+    part: From Compose to the cluster
+    tasks:
+      - id: api_pod
+        title: Busboard's API as a pod
+        xp: 15
+        hints:
+          - "There is no pod named api-solo yet, or it is not Running: `kubectl get pods` shows what there is."
+          - "The image must be on this machine's Docker first (build.sh), and the pod must never try to pull it."
+          - "Fill the two TODO lines in api-pod.yaml (the image's name and tag, and the pull policy that never pulls), then apply the file with kubectl from the chapter's folder."
+        examples:
+          - call: kubectl get pod api-solo
+            gives: "api-solo   1/1   Running   0   20s"
+      - id: kill_and_pause
+        title: kill its container, name the pause image
+        xp: 15
+        hints:
+          - "The pod has not restarted yet: its restart count is still 0."
+          - "docker ps lists the pod's two containers by name (k8s_...api-solo...); docker kill the one that is not the pause container."
+          - "The pause container's IMAGE column holds the answer; put it after pause_image: in answers.txt."
+        examples:
+          - call: kubectl get pod api-solo -o jsonpath='{.status.containerStatuses[0].restartCount}'
+            gives: "1"
+  - id: api-objects
+    title: "The API is the product: objects, YAML and kubectl"
+    file: chapters/01-api-objects.md
+    minutes: 45
+    folder: 01-api-objects
+    tasks:
+      - id: namespace_and_pod
+        title: Busboard's namespace, and the API pod in it
+        xp: 15
+        hints:
+          - "Check looks for a namespace busboard with Busboard's label, and a labelled api-solo inside it, applied with kubectl apply."
+          - "Labels go under metadata.labels as key: value lines; the namespace of an object goes under metadata.namespace."
+          - "The namespace gets the part-of label with the value busboard; the pod gets that one plus the component label with the value api. Apply both files, then delete the pod api-solo in the default namespace."
+        examples:
+          - call: kubectl get pods -A -l app.kubernetes.io/part-of=busboard
+            gives: "busboard   api-solo   1/1   Running   0   1m"
+      - id: cluster_facts
+        title: four facts from the live cluster
+        xp: 15
+        hints:
+          - "Each value in answers.txt must match what this cluster says right now."
+          - "The pod range is in the node's spec, the DNS address is a Service's clusterIP in kube-system, the API version is in api-resources, the cgroup driver is in the kubelet's configz."
+          - "kubectl get node lab -o jsonpath='{.spec.podCIDR}', kubectl get svc -n kube-system kube-dns, kubectl api-resources | grep deployments, kubectl get --raw /api/v1/nodes/lab/proxy/configz | jq .kubeletconfig.cgroupDriver."
+        examples:
+          - call: kubectl get svc -n kube-system kube-dns -o jsonpath='{.spec.clusterIP}'
+            gives: "10.253.0.10"
