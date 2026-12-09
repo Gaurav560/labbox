@@ -27,6 +27,7 @@ CHAPTERS = {
     "configuration": ("ch08", "08-configuration", ["env_config", "version_label"]),
     "multi-stage": ("ch09", "09-multi-stage", ["small_image", "test_stage"]),
     "networking": ("ch10", "10-networking", ["wire_by_name", "publish_only_api"]),
+    "compose": ("ch11", "11-compose", ["compose_up", "compose_tidy"]),
 }
 
 

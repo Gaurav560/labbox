@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 9 Dec, night: docker-start-to-ship ch 11 (compose): 5 services (api 0.7, feed 2.0 to Redis with 90 s TTL, nginx web), live board; captured nginx exiting on an unresolved upstream without depends_on; test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 10 (networking): API 0.6 with Postgres + Redis, names fail on the default bridge, busnet DNS 127.0.0.11, only the API published; ch 5 now retires board-proto before using port 8080; test-lab green.
 - 9 Dec, night: docker-start-to-ship ch 9 (multi-stage): 1.18 GB to 178 MB, test stage fails the build on a planted bug, BuildKit skips unused stages; Part 2 done, test-lab green for ch 0-9.
 - 9 Dec, night: docker-start-to-ship ch 8 (configuration): ENV defaults, -e, --env-file, ARG + OCI label; captured that an early ARG does NOT break the pip cache (BuildKit rebuilds from first use); test-lab green.

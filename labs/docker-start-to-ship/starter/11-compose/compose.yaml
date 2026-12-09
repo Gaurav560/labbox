@@ -1,0 +1,21 @@
+# Busboard, the whole thing, in one file. Start: docker compose up -d --build   Stop: docker compose down
+version: "3.8"
+name: busboard
+
+services:
+  db:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_PASSWORD: busboard
+    ports:
+      - "5432:5432"
+
+  cache:
+    image: redis:8.6-alpine
+
+  # TODO (task compose_up): add three services: api (built from ./api), feed (built from ./feed, with init: true)
+  #   and web (nginxinc/nginx-unprivileged:1.30-alpine, with web/nginx.conf and web/html mounted read-only, and
+  #   port 8080 published).
+
+# TODO (task compose_tidy): remove the version line (Compose ignores it now and warns), publish no database port,
+#   and keep the database's data in a named volume db-data at /var/lib/postgresql.

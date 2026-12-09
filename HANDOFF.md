@@ -410,7 +410,7 @@ handwritten notes (no AI images for now, owner 9 December); real, credited photo
 | | 8 DONE | 08-configuration | Configuration: ENV, ARG, labels | env_config, version_label |
 | | 9 DONE | 09-multi-stage | Multi-stage builds and small images | small_image, test_stage |
 | 3 Many containers | 10 DONE | 10-networking | Container networking | wire_by_name, publish_only_api |
-| | 11 | 11-compose | Compose: the whole Busboard in one file | compose_up, compose_tidy |
+| | 11 DONE | 11-compose | Compose: the whole Busboard in one file | compose_up, compose_tidy |
 | | 12 | 12-healthchecks | Running is not ready: healthchecks and startup order | healthchecks, startup_order |
 | | 13 | 13-postgres-redis | Postgres and Redis as real dependencies | migrate_route, redis_persist |
 | | 14 | 14-dev-loop | The development loop: watch, overrides, profiles | watch_rules, profiles_include |

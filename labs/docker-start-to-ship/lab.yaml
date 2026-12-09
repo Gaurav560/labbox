@@ -366,3 +366,31 @@ chapters:
             gives: (nothing)
           - call: docker port api
             gives: 8080/tcp -> 0.0.0.0:8080
+  - id: compose
+    title: "Compose: the whole Busboard in one file"
+    file: chapters/11-compose.md
+    minutes: 55
+    folder: 11-compose
+    tasks:
+      - id: compose_up
+        title: all five services in one file
+        xp: 15
+        hints:
+          - "The busboard project lacks api, feed or web, one of them is not running, or the board through port 8080 is not live."
+          - "Each new service sits under services:, indented like db: build or image, then its own keys; web needs two bind mounts and the published port."
+          - "web must start after api (depends_on), or nginx may start before the name api exists; feed needs Docker's init; then docker compose up -d --build."
+        examples:
+          - call: docker compose ps
+            gives: api cache db feed web, all running
+          - call: curl -s localhost:8080/api/arrivals
+            gives: '{"source": "live", "age_s": 1.5, ...}'
+      - id: compose_tidy
+        title: a tidy compose.yaml
+        xp: 15
+        hints:
+          - "Compose still warns about version, db still publishes a port, or db's data is not in the named volume db-data."
+          - "Delete the version line and db's ports; give db a volumes: entry and declare the volume at the end of the file."
+          - "db gets db-data:/var/lib/postgresql, and a top-level volumes: key lists db-data: with nothing after it."
+        examples:
+          - call: docker compose config --services
+            gives: "api cache db feed web (and no warning)"
