@@ -40,14 +40,36 @@ until docker info >/dev/null 2>&1; do
   sleep 0.5
 done
 if [ "${LABBOX_KUBE:-}" = 1 ]; then
-  # k3s needs no proxy (Docker pulls the images); with one, the API server would reach its own node through it.
-  env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy k3s server >/var/log/k3s.log 2>&1 &
+  # The kubelet reads the host's memory and CPUs (/proc/meminfo, nproc), not this machine's limits, so the scheduler would
+  # believe in 15 GiB. Reserve the difference (plus 512 MiB for k3s itself) so allocatable matches the machine.
+  mem_max="$(cat /sys/fs/cgroup/memory.max 2>/dev/null)"; cpu_max="$(cut -d' ' -f1,2 /sys/fs/cgroup/cpu.max 2>/dev/null)"
+  host_mi=$(( $(awk '/^MemTotal:/ {print $2}' /proc/meminfo) / 1024 )); reserve=""
+  case "$mem_max" in ''|max) ;; *) reserve="memory=$(( host_mi - mem_max / 1048576 + 512 ))Mi" ;; esac
+  case "$cpu_max" in ''|max*) ;; *)
+    cpu_m=$(( $(nproc) * 1000 - ${cpu_max%% *} * 1000 / ${cpu_max##* } ))
+    [ "$cpu_m" -gt 0 ] && reserve="${reserve:+$reserve,}cpu=${cpu_m}m" ;;
+  esac
+  mkdir -p /etc/rancher/k3s/config.yaml.d
+  if [ -n "$reserve" ]; then
+    printf 'kubelet-arg:\n  - "system-reserved=%s"\n' "$reserve" > /etc/rancher/k3s/config.yaml.d/10-labbox-size.yaml
+  else
+    rm -f /etc/rancher/k3s/config.yaml.d/10-labbox-size.yaml
+  fi
+  # k3s needs no proxy (Docker pulls the images); with one, the API server would reach its own node through it. If k3s
+  # ever dies (out of memory at 2 GiB), start it again: the pods keep running meanwhile, they are Docker containers.
+  ( while :; do
+      env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy k3s server >>/var/log/k3s.log 2>&1
+      echo "labbox-machine: k3s stopped (exit $?), starting it again" >>/var/log/k3s.log; sleep 2
+    done ) &
   i=0
   until k3s kubectl get node lab 2>/dev/null | grep -q ' Ready'; do
     i=$((i + 1))
     if [ "$i" -gt 180 ]; then echo "labbox-machine: Kubernetes did not start, see /var/log/k3s.log" >&2; tail -20 /var/log/k3s.log >&2; break; fi
     sleep 0.5
   done
+  # k3s's own charts (Traefik, the Gateway API CRDs) sit in a root-only folder; Helm installs them offline from here.
+  mkdir -p /opt/labbox/charts && cp /var/lib/rancher/k3s/server/static/charts/*.tgz /opt/labbox/charts/ 2>/dev/null
+  chmod -R a+rX /opt/labbox 2>/dev/null
 fi
 touch /run/labbox-ready  # login shells wait for this (/etc/profile.d/labbox-ready.sh)
 if [ "$#" -gt 0 ]; then exec "$@"; fi
