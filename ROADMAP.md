@@ -197,7 +197,9 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
   AppArmor fix; `deploy/SYSBOX.md`): Docker and k3s inside an unprivileged machine. Machines with their own Docker are built
   (`runtime: sysbox`, `labbox/docker:v1`, `packages: [docker]`). Kubernetes too (`labbox/kube:v1`, k3s on the machine's Docker).
   A shared Docker Hub cache (`labbox-docker-mirror`, built 9
-  December) keeps pulls under Docker Hub's per-address limit. Sysbox is on the AWS server too (9 December). Next: the Docker and Kubernetes courses. Open: the inner Docker's images live
+  December) keeps pulls under Docker Hub's per-address limit. Sysbox is on the AWS server too (9 December). Checks inside the learner's machine
+  (`check.mode: machine`) and PyPI in builds work. Now: the Docker course `docker-start-to-ship` (Busboard, 24 chapters,
+  approved 9 December, syllabus in HANDOFF.md), then Kubernetes. Open: the inner Docker's images live
   in /var/lib/sysbox on the host, outside the 2 GB learner quota.
 - **How labs are written:** one at a time in chat, in batches of 6. No multi-agent workflow unless you
   say "use a workflow".

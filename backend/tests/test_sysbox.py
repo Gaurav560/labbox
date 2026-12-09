@@ -14,6 +14,14 @@ from app.config import get_settings
 from app.labs import load_lab
 from app.models import User
 
+
+def machine_fixture_state():
+    from tests.test_sysbox import machine as fixture  # noqa: F401
+    return _STATE["lab"], _STATE["ws"]
+
+
+_STATE: dict = {}
+
 LAB = "python-basics"
 
 
@@ -21,10 +29,14 @@ def get_lab(lab_id: str):
     return load_lab(get_settings().LABS_DIR / lab_id)
 
 
-def sysbox_lab(packages: list[str] | None = None):
+def sysbox_lab(packages: list[str] | None = None, root=None):
     lab = get_lab(LAB)
     ws = lab.workspace.model_copy(update={"network": "lab", "packages": packages or []})
-    return lab.model_copy(update={"runtime": "sysbox", "image": "labbox/docker:v1", "workspace": ws, "ide": False})
+    update = {"runtime": "sysbox", "image": "labbox/docker:v1", "workspace": ws, "ide": False}
+    if root is not None:  # a machine-mode lab whose tests are in `root`/tests
+        update |= {"root": root, "check": lab.check.model_copy(update={"mode": "machine", "command": ["sh", "/check/tests/run.sh"],
+                                                                         "timeout_seconds": 60})}
+    return lab.model_copy(update=update)
 
 
 def test_sysbox_machine_options():
@@ -56,17 +68,38 @@ def sh(name: str, script: str, timeout: int = 120) -> subprocess.CompletedProces
                           capture_output=True, text=True, timeout=timeout)
 
 
+CHECK = r"""
+# a machine-mode check: runs as root in the learner's machine, with their own Docker
+task=$(echo "$LABBOX_TASKS" | cut -d, -f1)
+where="$(pwd) $(id -un) $(stat -c %a /check)"
+if [ "$(docker inspect -f '{{.State.Running}}' hello-box 2>/dev/null)" = true ]; then
+  echo "@@RESULT {\"task\": \"$task\", \"passed\": true, \"message\": \"hello-box runs ($where)\"}"
+else
+  echo "@@RESULT {\"task\": \"$task\", \"passed\": false, \"message\": \"No running container named hello-box ($where)\"}"
+fi
+"""
+
+
 @pytest.fixture(scope="module")
-def machine() -> Iterator[str]:
+def check_root(tmp_path_factory):
+    root = tmp_path_factory.mktemp("machine-lab")
+    (root / "tests").mkdir()
+    (root / "tests" / "run.sh").write_text(CHECK)
+    return root
+
+
+@pytest.fixture(scope="module")
+def machine(check_root) -> Iterator[str]:
     init_db()
     uid = random.randint(10_000_000, 99_000_000)
-    lab = sysbox_lab(["docker"])
+    lab = sysbox_lab(["pypi", "docker"], root=check_root)
     with Session(engine) as s:
         user = User(id=uid, username=f"sysbox{random.randint(0, 10**9)}", password_hash="x")
         s.add(user)
         s.commit()
         ws = containers.ensure_workspace(s, user, lab)
         name = ws.container_name
+    _STATE.update(lab=lab, ws=ws)
     try:
         yield name
     finally:
@@ -191,3 +224,32 @@ def test_the_network_job_detaches_the_cache():
         assert not net.attrs.get("Containers")
     finally:
         net.remove()
+
+
+@pytest.mark.docker
+@needs_sysbox
+def test_a_machine_check_sees_the_learners_own_containers(machine: str):
+    from app import checker
+
+    lab, ws = machine_fixture_state()
+    chapter = lab.chapters[0].id
+    res = checker.check_machine(lab, chapter, ws)
+    assert res.results[0].passed is False and "No running container named hello-box" in res.results[0].message
+    assert "/workspace root 700" in res.results[0].message  # the learner's folder, as root, tests root-only
+    out = sh(machine, "docker run -d --name hello-box busybox:1.37 sleep 300")
+    assert out.returncode == 0, out.stderr
+    res = checker.check_machine(lab, chapter, ws)
+    assert res.results[0].passed is True, res.output
+    gone = subprocess.run(["docker", "exec", machine, "test", "-e", "/check"], capture_output=True)
+    assert gone.returncode != 0  # the tests are removed after the check
+
+
+@pytest.mark.docker
+@needs_sysbox
+def test_builds_and_containers_reach_pypi_through_the_proxy(machine: str):
+    out = sh(machine, "mkdir -p /tmp/pb && cd /tmp/pb && printf 'FROM python:3.14-slim\\nRUN pip install -q --no-cache-dir six\\n'"
+                      " > Dockerfile && docker build -q -t pb . && docker run --rm pb python -c 'import six; print(six.__version__)'",
+             timeout=300)
+    assert out.stdout.strip().endswith("1.17.0") or out.stdout.strip().split("\n")[-1].count(".") == 2, out.stdout + out.stderr
+    cfg = sh(machine, "cat ~/.docker/config.json").stdout
+    assert '"httpsProxy": "http://' in cfg and ":8888" in cfg

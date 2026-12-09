@@ -42,7 +42,7 @@ interface Props {
   hasNextChapter: boolean;
   chapterXp: number;
   startedAt: string | null; // when the chapter was first opened; incident timers count from here
-  checkMode: "fresh" | "live";
+  checkMode: "fresh" | "live" | "machine";
   onPredict: (option: number) => void;
   onHint: (taskId: string) => void;
   onRun?: (command: string) => void; // missing on phones (no terminal): no Run buttons
@@ -103,7 +103,7 @@ export default function StepCard(p: Props) {
       )}
 
       {(step.type === "task" || step.type === "incident") && p.task && (
-        <TaskBox labId={p.labId} chapterId={p.chapterId} task={p.task} hints={p.hints} hintBusy={p.hintBusy} checking={p.checking} live={p.checkMode === "live"} reading={!p.onRun} onHint={p.onHint} onCheck={p.onCheck} />
+        <TaskBox labId={p.labId} chapterId={p.chapterId} task={p.task} hints={p.hints} hintBusy={p.hintBusy} checking={p.checking} live={p.checkMode !== "fresh"} reading={!p.onRun} onHint={p.onHint} onCheck={p.onCheck} />
       )}
 
       {step.type === "recap" && (

@@ -11,7 +11,8 @@ update it at the end of every session. Earlier, longer versions of it are in git
   root inside, no cap_drop, no-new-privileges kept), (2) `images/docker` (labbox/docker:v1, start script labbox-machine),
   `packages: [docker]` in the proxy, tests/test_sysbox.py. DONE too: labbox/kube:v1 (k3s v1.37.3 on the inner Docker, kubectl, Helm 4.3.3; ready marker /run/labbox-ready).
   DONE too: the shared Docker Hub cache (services._ensure_mirror, alias mirror:5000, registry:3).
-  DONE too: Sysbox on the AWS server (9 December, 01:57, backup first). NEXT: the Docker course, then Kubernetes.
+  DONE too: Sysbox on the AWS server (9 December, 01:57, backup first). DONE too: `check.mode: machine` and the proxy
+  in Docker's client config. NOW: the Docker course (syllabus below), then Kubernetes.
 - **9 December, night: custom labs built** (not deployed). Hackathons built too (not deployed). Next in the owner's order: Docker + Kubernetes (check Sysbox on kernel 7.0 first), then the nginx proxy. The server needs
   /srv/labbox/custom-labs (created on first use, owned by the backend user).
 - **9 December, night:** invoices, refunds, refund policy and `labbox launch` built (not deployed). Do NOT run `labbox launch` on the 12th: the owner keeps
@@ -378,6 +379,50 @@ update it at the end of every session. Earlier, longer versions of it are in git
 - **Working files:** the session scratchpad was lost when the laptop restarted (23 November, 19:16; /tmp is RAM), so
   the generator drafts are gone; the committed folders are the record. Part 5 is written straight into the lab.
   Captures need a new gateway token for the author account `navin-author` (tools/authoring/author_token.py).
+
+## Syllabus: Docker from zero to ship (new lab `docker-start-to-ship`, owner 9 December)
+
+Owner, 9 December: "switch to courses plan and full standard course", then "okay" to the plan below. Research first:
+`reports/Docker courses.md`. Plain course (learners new to Docker), one running project, full standard except the
+handwritten notes (no AI images for now, owner 9 December); real, credited photos only.
+
+- **Running project: Busboard**, the live arrivals board of a fictional city bus service (6 routes, 40 buses): `api`
+  (Python, FastAPI + uvicorn), `feed` (a worker that moves the buses and writes positions), `db` (Postgres 18), `cache`
+  (Redis 8, live positions with a 90 s TTL), `web` (unprivileged nginx with the board page, proxying /api). Shown in
+  Preview; a broken service shows on the board. Inside services talk to Postgres and Redis, never over HTTP to each
+  other (the proxy env reaches inner containers; LABBOX_NO_PROXY_EXTRA lists api,web if needed).
+- **Engine:** `runtime: sysbox`, image FROM `labbox/docker:v1`, `workspace.network: lab`, `packages: [pypi, docker]`,
+  `check.mode: machine` (the checks run as root in the learner's own machine, with their own Docker), `memory: 2g`.
+  test-lab runs chapter by chapter (`solution/<folder>/apply.sh` plays what the learner does in the terminal).
+- **Open engine items:** a Trivy DB snapshot in the image (chapter 19, its DB hosts are unreachable), pre-warm the
+  Docker Hub cache with the course images, containerd image store or a docker-container builder for chapters 19 and 21.
+
+| Part | Ch | id / folder | Title | Tasks |
+|---|---|---|---|---|
+| 1 Containers are processes | 0 | 00-why-containers | Why containers exist, and a first run | run_board_proto, restart_and_edit |
+| | 1 | 01-namespaces-cgroups | Inside the box: namespaces and cgroups | boxed_limits, oom_answer |
+| | 2 | 02-images-are-layers | Images are layers of files | pin_digest, find_layer |
+| | 3 | 03-debugging | Debugging a container that will not work | fix_entrypoint, fix_bind_address |
+| | 4 | 04-volumes | Data that survives: volumes, bind mounts, tmpfs | postgres_volume, read_only_proto |
+| 2 Building images | 5 | 05-first-dockerfile | Your first Dockerfile | build_api, dockerignore |
+| | 6 | 06-layer-cache | The layer cache: order matters | cache_order, cache_mount |
+| | 7 | 07-pid1-signals | CMD, ENTRYPOINT, PID 1 and signals | clean_stop, no_zombies |
+| | 8 | 08-configuration | Configuration: ENV, ARG, labels | env_config, version_label |
+| | 9 | 09-multi-stage | Multi-stage builds and small images | small_image, test_stage |
+| 3 Many containers | 10 | 10-networking | Container networking | wire_by_name, publish_only_api |
+| | 11 | 11-compose | Compose: the whole Busboard in one file | compose_up, compose_tidy |
+| | 12 | 12-healthchecks | Running is not ready: healthchecks and startup order | healthchecks, startup_order |
+| | 13 | 13-postgres-redis | Postgres and Redis as real dependencies | migrate_route, redis_persist |
+| | 14 | 14-dev-loop | The development loop: watch, overrides, profiles | watch_rules, profiles_include |
+| 4 Like production | 15 | 15-restarts-limits | Restarts, limits and failure | limits_everywhere, feed_restarts |
+| | 16 | 16-logs | Logs you can use | json_logs, log_rotation |
+| | 17 | 17-lock-down | Locking the container down | hardened_stack, docker_group_root |
+| | 18 | 18-secrets | Secrets without leaks | recover_token, no_leak |
+| | 19 | 19-supply-chain | Scanning and the supply chain | zero_high_cves, attestations |
+| 5 Shipping | 20 | 20-registries | Registries, tags and digests | push_tags, prod_digests |
+| | 21 | 21-bake | Buildx, Bake and two CPU types | bake_targets, two_platforms |
+| | 22 | 22-prod-compose | The production Compose file | two_replicas, backup_restore |
+| | 23 | 23-ship | Conclusion: ship Busboard 1.0 | release_image, release_stack |
 
 ## Syllabus: Evals and observability (new lab `evals-and-observability`, owner 4 December)
 

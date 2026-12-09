@@ -92,7 +92,7 @@ export interface Chapter { id: string; title: string; tasks: Task[]; minutes: nu
 export interface PreviewPort { name: string; port: number; path: string }
 export interface Need { know: string; why: string; lab: string | null; lab_title: string | null; where: string }
 export interface BeforeYouStart { summary: string; needs: Need[] }
-export interface LabDetail extends LabInfo { before_you_start?: BeforeYouStart | null; preview: PreviewPort[]; services: string[]; check_mode: "fresh" | "live"; id: string; title: string; description: string; language: string; chapters: Chapter[]; progress: Progress; access?: LabAccess; ide?: boolean /* false: no VS Code, only the Lite editor */ }
+export interface LabDetail extends LabInfo { before_you_start?: BeforeYouStart | null; preview: PreviewPort[]; services: string[]; check_mode: "fresh" | "live" | "machine"; id: string; title: string; description: string; language: string; chapters: Chapter[]; progress: Progress; access?: LabAccess; ide?: boolean /* false: no VS Code, only the Lite editor */ }
 export type StepType = "story" | "concept" | "example" | "predict" | "try" | "task" | "incident" | "recap" | "deep-dive" | "design" | "history";
 // The answer and explanation are not sent with the chapter; they come back once answered correctly.
 export interface Predict { question: string; options: { text: string }[] }

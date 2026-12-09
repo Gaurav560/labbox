@@ -49,6 +49,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 9 Dec, night: check.mode machine + PyPI in docker builds; Docker course plan approved (Busboard, 24 ch); full run 618 green (1 rerun).
 - 9 Dec, night: shared Docker Hub cache (labbox-docker-mirror) for Sysbox machines; 7 Sysbox tests green.
 - 9 Dec, night: labbox/kube:v1 (k3s on the inner Docker): learner's image runs in a pod; 5 Sysbox tests green. Next: Docker Hub pull-through cache.
 - 9 Dec, night: `runtime: sysbox` machines built (labbox/docker:v1, packages: [docker]); tests/test_sysbox.py green; k3s image next.

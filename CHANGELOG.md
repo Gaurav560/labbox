@@ -1,5 +1,21 @@
 # Changelog
 
+## 9 December, night: checks inside the learner's machine (`check.mode: machine`), builds reach PyPI
+
+- `check.mode: machine` (needs `runtime: sysbox`): the chapter's checks run as root inside the learner's own running
+  machine, against the containers and images they made with their own Docker. The tests are streamed in (tar over the
+  exec's stdin; Docker's put_archive is unreliable under Sysbox) to /check/tests (mode 700), the learner's folder is
+  the working directory, one check at a time per machine, removed afterwards. `labbox test-lab` tests such labs like
+  live ones (chapter by chapter, `solution/<folder>/apply.sh`). The task card uses the live wording on both designs.
+- Builds and containers inside a Sysbox machine get the package proxy through Docker's client config
+  (`~/.docker/config.json` for the learner and root, by address since a build cannot use the machine's DNS, rewritten
+  on every start); `LABBOX_NO_PROXY_EXTRA` in a lab's environment adds its own service names. `pip install` in a
+  `docker build` works.
+- Docker course plan approved (owner: "okay"): `docker-start-to-ship`, Busboard, 24 chapters, 48 tasks; the syllabus is
+  in HANDOFF.md. Research: `reports/Docker courses.md`.
+- Full backend run on Postgres and Redis with Docker (before this change): 618 passed, 1 sign-up-limit failure from
+  parallel runs, green when rerun. After it: fast set 529 passed, 9 Sysbox tests, live test-lab green.
+
 ## 9 December, night: Sysbox on the AWS server
 
 - Installed at 01:57 IST (owner: downtime fine): database backup first, the package checked against the release's

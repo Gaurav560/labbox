@@ -5,6 +5,7 @@ import logging
 import shutil
 import shlex
 import socket
+import time
 import uuid
 from datetime import datetime
 from functools import lru_cache
@@ -603,6 +604,33 @@ def remove_old_check_containers(max_age_seconds: float) -> list[str]:
             c.remove(force=True)
             removed.append(c.name)
     return removed
+
+
+def exec_with_input(container: str, cmd: list[str], data: bytes, user: str = "root") -> tuple[int, str]:
+    """Run cmd in the container with `data` on its stdin (for example a tar of check files); returns (exit code,
+    output). Used instead of put_archive for Sysbox machines."""
+    api = client().api
+    exec_id = api.exec_create(container, cmd, stdin=True, stdout=True, stderr=True, user=user)["Id"]
+    sock = api.exec_start(exec_id, socket=True)
+    raw: socket.socket = sock._sock
+    raw.setblocking(True)
+    try:
+        raw.sendall(data)
+        raw.shutdown(socket.SHUT_WR)
+        chunks = []
+        while True:
+            b = raw.recv(65536)
+            if not b:
+                break
+            chunks.append(b)
+    finally:
+        raw.close()
+    for _ in range(50):  # the exit code is set a moment after the stream closes
+        info = api.exec_inspect(exec_id)
+        if not info.get("Running"):
+            break
+        time.sleep(0.1)
+    return int(info.get("ExitCode") or 0), b"".join(chunks).decode("utf-8", errors="replace")
 
 
 # ---------- interactive shell (used by terminal.py) ----------
