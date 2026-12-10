@@ -44,13 +44,19 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tests tasks; do
     continue
   fi
   if [ "$tests" = "." ]; then src=/check/tests/labbox_check_test.go; else src=/check/tests/$tests/labbox_check_test.go; fi
-  cp "$src" "$dir/labbox_check_test.go"
-  if ! go vet "./$dir" > /tmp/vet.log 2>&1; then
+  # Test a scratch copy of the module (go.mod and this chapter's folder), never the learner's own folder: the copy
+  # is ours to write whoever owns the learner's files (on CI the runner's user does, not uid 1000).
+  rm -rf /tmp/ws && mkdir -p /tmp/ws && cp go.mod /tmp/ws/ && { [ ! -f go.sum ] || cp go.sum /tmp/ws/; } \
+    && cp -r "$dir" /tmp/ws/ && cp "$src" "/tmp/ws/$dir/labbox_check_test.go" || {
+    fail_all "$tasks" "The checker could not copy $dir/ to test it. Check that go.mod is still in your workspace."
+    continue
+  }
+  if ! (cd /tmp/ws && go vet "./$dir") > /tmp/vet.log 2>&1; then
     echo "Build failed in $dir/:"; cat /tmp/vet.log
     fail_all "$tasks" "Your code in $dir/ does not compile. See Output for the exact line."
     continue
   fi
-  out=$(go test -count=1 -v -run 'LabboxCheck' "./$dir" 2>&1)
+  out=$(cd /tmp/ws && go test -count=1 -v -run 'LabboxCheck' "./$dir" 2>&1)
   echo "$out" | grep -E '^@@RESULT' || true
   # A fatal error (like two goroutines writing one map) kills the tests before every task reports:
   # say so for each missing task instead of leaving it blank.
