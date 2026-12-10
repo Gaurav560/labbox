@@ -53,6 +53,8 @@ for lab in $labs; do
   # As root, like nothing else here: the backend hands workspace and service files to the learner's uid 1000, as the
   # live server's backend (itself uid 1000) does. As the runner's user (uid 1001) that hand-over fails, and checks,
   # setups, Postgres and Redis then cannot write their own files.
-  sudo -E env "PATH=$PATH" "$(command -v "$PY")" tools/labbox_cli.py test-lab "$lab" || status=1
+  # A lab without a Dockerfile runs on another lab's image, built just above: test it on that image.
+  nobuild=(); [ -f "labs/$lab/Dockerfile" ] || nobuild=(--no-build)
+  sudo -E env "PATH=$PATH" "$(command -v "$PY")" tools/labbox_cli.py test-lab "$lab" "${nobuild[@]}" || status=1
 done
 exit $status
