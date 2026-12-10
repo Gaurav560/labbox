@@ -3,6 +3,9 @@
 # .env, once the DNS record `ide.labs` points here). Only these paths; the backend refuses everything else there too, and
 # sends frame-ancestors so only labs.telusko.com may show it in a frame.
 ide.labs.telusko.com {
+	# Websocket upgrades to /ide and /preview go straight to the learner's machine (DECISIONS.md, 10 December; see the
+	# main Caddyfile).
+	import /srv/labbox/prod/current/deploy/aws/machine_ws*.caddy 127.0.0.1:8100
 	@ide path /ide/* /preview/* /ide-fonts/* /ide-login /api/ide/bridge.js
 	handle @ide {
 		reverse_proxy 127.0.0.1:8100 {

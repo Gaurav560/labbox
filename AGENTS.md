@@ -225,6 +225,11 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   deploy, rollback, labbox, adduser). Lab images are shared with it: after building an image from unfinished work,
   rebuild it from the live release (`deploy/laptop/prod images <lab>`). Deploys go through GitHub (Actions, Deploy).
 
+- Caddy (the live front server) reorders directives inside a block by its own fixed order: `rewrite` runs before
+  `forward_auth`, `request_header` after it. Rules whose order matters go in a `route { }` block (see
+  `deploy/aws/machine_ws.caddy`). `forward_auth` keeps the original query string on its auth URI, and `import` takes one
+  `*` as its only wildcard (`[y]` is refused). Test Caddy rules with the real binary (`tests/test_caddy_machine_ws.py`).
+
 ## POC deviations still in place (intentional)
 
 `tests/check.py` instead of `test_chapter1.py`; Node 22; `.env` comments on their own lines;

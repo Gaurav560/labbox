@@ -47,5 +47,8 @@ memory or latency as the limit, measure nginx then.
 - Caddy deletes any machine-address header the browser sends before it asks the backend, so a learner cannot point
   the proxy at another machine; the address comes only from the backend's answer.
 - The backend answers only with the address of the learner's own running machine, and only for ports the lab opens.
+- Rollbacks stay safe: the Caddyfiles import the rule from the current release as `machine_ws*.caddy`, a pattern.
+  A release from before the rule has no such file; Caddy then imports nothing and still starts (a missing plain import
+  would stop it, and the whole site with it), and the backend's own relay carries the websockets again.
 - Idle shutdown: the relay used to see typing; now the lab page tells the backend while the learner types in VS Code
   (it already hears "typing" from VS Code's bridge), so a busy machine is never stopped as idle.

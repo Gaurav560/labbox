@@ -1,0 +1,49 @@
+# VS Code and Preview websockets go straight from Caddy to the learner's machine (DECISIONS.md, 10 December: Caddy,
+# not nginx). The backend decides once per connection (GET /api/proxy/auth, app/preview.py auth_upstream) and Caddy
+# carries every message; ordinary requests to /ide and /preview still go to the backend (it edits VS Code's start page
+# and keeps a preview's redirects inside /preview).
+#
+# Imported inside a site, before the backend's own handle, from the current release and with the backend's address:
+#     import /srv/labbox/prod/current/deploy/aws/machine_ws*.caddy 127.0.0.1:8100
+# so a release brings its own copy. The * makes it a pattern: a release from before this file (a rollback) matches
+# nothing, Caddy imports nothing and still starts, and the backend's own relay carries the websockets as before.
+@machine_ws {
+	path /ide/* /preview/*
+	header_regexp machine_ws_connection Connection (?i)upgrade
+	header_regexp machine_ws_upgrade Upgrade (?i)^websocket$
+}
+handle @machine_ws {
+	# route: in exactly this order (Caddy would otherwise run rewrite before forward_auth).
+	route {
+		# Only the backend's answer may name a machine: drop anything the browser sent under these names.
+		request_header -X-Labbox-Upstream
+		request_header -X-Labbox-Path
+		request_header -X-Labbox-Cookie
+		forward_auth {args[0]} {
+			uri /api/proxy/auth
+			# A plain GET to the backend, not a websocket handshake of its own.
+			header_up -Connection
+			header_up -Upgrade
+			header_up -Sec-WebSocket-Key
+			header_up -Sec-WebSocket-Version
+			header_up -Sec-WebSocket-Extensions
+			header_up -Sec-WebSocket-Protocol
+			copy_headers X-Labbox-Upstream X-Labbox-Path X-Labbox-Cookie
+		}
+		# The app's own cookies only (the backend's filtered copy), never LabBox's login or passes.
+		request_header -Cookie
+		request_header Cookie {http.request.header.X-Labbox-Cookie}
+		rewrite * {http.request.header.X-Labbox-Path}
+		reverse_proxy {http.request.header.X-Labbox-Upstream} {
+			header_up -X-Labbox-Upstream
+			header_up -X-Labbox-Path
+			header_up -X-Labbox-Cookie
+			# An app in Preview may not set cookies on our address (it could replace the learner's login).
+			header_down -Set-Cookie
+			# A machine that stops answering: give up on the connection attempt quickly.
+			transport http {
+				dial_timeout 5s
+			}
+		}
+	}
+}

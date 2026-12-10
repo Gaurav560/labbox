@@ -50,15 +50,16 @@ export default function IdePane({ labId, onUnavailable }: { labId: string; onUna
     );
   }
   const src = `${url}${url.includes("?") ? "&" : "?"}lb_fs=${sized.editor}&lb_ts=${sized.terminal}`;
-  return <IdeFrame key={src} src={src} login={login} />;
+  return <IdeFrame labId={labId} key={src} src={src} login={login} />;
 }
 
 /** VS Code paints a white, empty window for a moment on its first start, before our dark theme and the chapter's file
  * load. Keep it behind the waiting screen until the bridge says the workbench is drawn in its theme. */
-function IdeFrame({ src, login }: { src: string; login: string }) {
+function IdeFrame({ src, login, labId }: { src: string; login: string; labId: string }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [shown, setShown] = useState(false);
   const snap = useRef<Snapshot | null>(null);
+  const lastBeat = useRef(0);
   const frameOrigin = new URL(src, window.location.href).origin;
   // With an IDE address, the frame opens the sign-in link first, which goes on to VS Code (the same link again after a
   // reload is fine: that address is signed in by then).
@@ -71,6 +72,12 @@ function IdeFrame({ src, login }: { src: string; login: string }) {
       if (e.data.kind === "activity") {
         // Typing and clicks inside VS Code do not reach the page; Jarvis needs to know they are working (never what).
         window.dispatchEvent(new CustomEvent("labbox:activity", { detail: e.data.detail === "typing" ? "typing" : "click" }));
+        // The web server carries VS Code's messages (DECISIONS.md, 10 December), so the backend no longer sees the
+        // keys: tell it, at most once a minute, so the idle reaper never stops a machine someone is working in.
+        if (Date.now() - lastBeat.current > 60_000) {
+          lastBeat.current = Date.now();
+          api.machineActive(labId).catch(() => {});
+        }
       } else if (e.data.kind === "snapshot") {
         snap.current = e.data as Snapshot;
         if (snap.current.ready) setShown(true);
@@ -86,7 +93,7 @@ function IdeFrame({ src, login }: { src: string; login: string }) {
       window.removeEventListener("message", onMessage);
       window.clearInterval(hello);
     };
-  }, [frameOrigin]);
+  }, [frameOrigin, labId]);
   // Where a line is in VS Code, for Jarvis's laser: the line on screen with that number (VS Code scrolls itself).
   usePointer((t) => {
     const frame = ref.current, s = snap.current;

@@ -285,6 +285,22 @@ The sign-in link (`/ide-login`) works only inside the lab page's own frame (`Sec
 site, or, for a browser that sends no such headers, a Referer from the main site): another site cannot send a learner's
 browser there with the attacker's own ticket (security review, 5 December).
 
+### Caddy carries the VS Code and Preview websockets (10 December)
+
+Live, a websocket to `/ide/...` or `/preview/...` no longer passes through the Python backend. Caddy first asks the
+backend (`GET /api/proxy/auth`, `app/preview.py` `auth_upstream`) whether it may open and to which machine (the pass
+holder's own running machine, on VS Code's port or a port the lab opens), then connects the browser straight to it and
+carries every message. The rule is `deploy/aws/machine_ws.caddy`, imported by both Caddyfiles; why Caddy and not nginx
+is in `DECISIONS.md`. Ordinary requests to `/ide` and `/preview` still go to the backend (VS Code's start page, preview
+redirects), and so does the terminal (`docker exec`). While the learner types in VS Code, the lab page sends
+`POST /api/labs/<lab>/active` at most once a minute, so the idle reaper never stops a busy machine.
+
+Locally (Vite in front, no Caddy) the backend's own relay carries them, as before. `tests/test_caddy_machine_ws.py` runs
+the rule with the real `caddy` binary (skipped without it), alone and inside the live Caddyfile, and checks that the
+browser cannot name a machine, that LabBox's cookies never reach the machine, and that a rollback to a release without
+the rule still starts. Measured on this laptop (3,000 echoes of 200 bytes through a preview app): the relay used 0.22 s
+of backend CPU and a median 0.10 ms a round trip; Caddy 0.01 s and 0.05 ms.
+
 ### Leaderboards (6 December)
 
 `/leaderboard` (public) ranks learners from the XP ledger (`app/leaderboard.py`): Overall (this week from Monday in

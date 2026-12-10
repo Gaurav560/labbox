@@ -50,6 +50,7 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 10 Dec: pre-launch item 3 built: Caddy carries VS Code and Preview websockets (forward_auth to /api/proxy/auth), owner chose Caddy over nginx (DECISIONS.md); backend CPU per 3,000 messages 0.22 s -> 0.01 s.
 - 10 Dec: go-basics CI failure fixed (check script tests a scratch copy); CI runs test-lab as root (runner uid 1001 broke checks, setups, Postgres, Redis in 21 labs), builds every base and parent lab images first.
 - 10 Dec: kubernetes-from-zero ch 15 to 24 (Parts 4 and 5) built; 15 more photos (24 in all); ALL 25 chapters test-lab green in one run (about 20 min); listed (DevOps track: five nodes, one per part; test_test_lab entry).
 - 10 Dec, early morning: kubernetes-from-zero ch 0 to 14 (Parts 1 to 3) built and test-lab green (hidden); labbox/kube sized to its machine, socat, metrics-server; API 1.2.0 in ch 12; nine photos. Measured findings in CHANGELOG.

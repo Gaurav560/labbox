@@ -8,6 +8,10 @@
 }
 
 (app) {
+	# Websocket upgrades to /ide and /preview go straight to the learner's machine after one check (DECISIONS.md,
+	# 10 December). From the current release; * makes it a pattern, so an older release without the file still starts.
+	import /srv/labbox/prod/current/deploy/aws/machine_ws*.caddy 127.0.0.1:8100
+
 	# The backend: the API, the terminal websocket, previews, VS Code, and /c/<id> (certificate share pages).
 	# /metrics is left out on purpose: it is for this machine only.
 	@backend path /api/* /ws/* /preview/* /ide/* /ide-fonts/* /c/*
