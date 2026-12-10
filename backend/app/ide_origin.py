@@ -30,7 +30,7 @@ from .models import User
 TICKET_SECONDS = 60
 TICKET_SCOPE = "ide-login"
 IDE_PATHS = ("/ide/", "/preview/", "/ide-fonts/")
-IDE_FILES = ("/ide-login", "/api/ide/bridge.js")
+IDE_FILES = ("/ide-login", "/api/ide/bridge.js", "/api/proxy/auth")  # the last: Caddy asks it before a websocket (DECISIONS.md)
 _NEXT = re.compile(r"^/(ide|preview)/[A-Za-z0-9._-]+(/[^\s\\]*)?(\?[^\s\\]*)?$")
 
 

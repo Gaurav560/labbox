@@ -1,5 +1,42 @@
 # Changelog
 
+## 10 December: Caddy carries the VS Code and Preview websockets (pre-launch item 3)
+
+- Owner: "go with caddy" (why Caddy and not nginx: `DECISIONS.md`, a new file for important decisions). A websocket to
+  `/ide` or `/preview` is checked once by the backend (`GET /api/proxy/auth`: the pass holder's own running machine, on
+  VS Code's port or a port the lab opens), then Caddy connects the browser to that machine and carries every message.
+  The rule is `deploy/aws/machine_ws.caddy`, imported by `Caddyfile` and `Caddyfile.ide` from the current release.
+- Safety: Caddy drops any machine address the browser sends before it asks, and keeps only the app's own cookies (the
+  backend's filtered copy), never LabBox's login or passes; a preview app cannot set cookies. The rule runs in a
+  `route` block, since Caddy would otherwise rewrite the address before the check. The import is a pattern
+  (`machine_ws*.caddy`), so a rollback to a release without the file still starts Caddy (the relay then carries the
+  websockets again).
+- Idle shutdown: the lab page sends `POST /api/labs/<lab>/active` at most once a minute while the learner types in
+  VS Code (both designs), since the backend no longer sees the keys.
+- Checked with real parts: Chrome loading a real VS Code through Caddy (both websockets open, the Explorer shows the
+  workspace, no error dialog); a real preview app's websocket. Measured: 3,000 echoes cost the backend 0.22 s of CPU
+  through the relay and 0.01 s through Caddy; the median round trip went from 0.10 to 0.05 ms.
+- Tests: `test_proxy_auth.py` (the backend's answer: own machine only, closed ports, stopped machines, forged passes,
+  odd addresses, the IDE address, the typing signal), `test_caddy_machine_ws.py` (the real Caddy, alone and inside the
+  live Caddyfile, and the rollback case). The Python relay stays as the fallback for local development and tests.
+- The live Caddyfile is installed by hand (deploy/aws/README.md) and goes live with that step.
+
+## 10 December: CI tests every lab the way the server runs it (go-basics and 20 more labs failed only on CI)
+
+- go-basics: its check script copied the hidden test file into the learner's chapter folder and ignored a failed copy.
+  It now tests a scratch copy (go.mod and the chapter's folder in /tmp/ws), whoever owns the learner's files.
+- The cause on CI: the runner's user is uid 1001, the learner's uid 1000. The backend hands workspace and service files
+  to uid 1000 and quietly skips that when it may not, so checks, chapter setups (git-without-fear, linux-on-call),
+  Postgres (express-api, sql-from-zero, both Postgres courses) and Redis could not write their files. The live server
+  is not affected (its backend runs as `ubuntu`, uid 1000). `scripts/ci_changed_labs.sh` now runs test-lab as root,
+  so the hand-over works as on the server.
+- CI also builds every base (rust and ai-python were missing) and, first, the lab images other labs start from
+  (forward-deployed-engineer for three AI labs, langchain for langgraph, redis-in-practice for rate-limiter, spring-ai
+  then mcp-servers for mcp-production). A change to the CI script now tests every lab.
+- The first such run: 29 labs green on CI (go-basics, git-without-fear, linux-on-call, the Postgres, Redis and AI labs
+  among them). mcp-production (no Dockerfile of its own) is now tested on mcp-servers' image. rust-basics fails for a
+  real reason: its pinned serde 1.0.229 was yanked from crates.io (ROADMAP, with a fix plan; the live image is fine).
+
 ## 10 December: Kubernetes from zero is complete and listed (25 chapters, 50 tasks, 24 photos)
 
 - Part 4, Exposed and protected (chapters 15 to 19): the Gateway API through Traefik with a canary by weight; RBAC (a

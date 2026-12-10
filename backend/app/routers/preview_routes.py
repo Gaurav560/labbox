@@ -3,7 +3,7 @@ import asyncio
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, WebSocket
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from .. import containers, ide, ide_origin, preview
 from ..slots import lab_open
@@ -11,7 +11,7 @@ from ..auth import get_current_user, is_https
 from ..config import get_settings
 from ..db import get_session
 from ..labs import PreviewPort, get_lab
-from ..models import User
+from ..models import User, Workspace
 
 router = APIRouter(tags=["preview"])
 
@@ -52,6 +52,33 @@ async def preview_http(request: Request, lab_id: str, port: int, path: str = "")
 @router.websocket("/preview/{lab_id}/{port}/{path:path}")
 async def preview_ws(ws: WebSocket, lab_id: str, port: int, path: str = ""):
     await preview.proxy_ws(ws, lab_id, port, path)
+
+
+@router.get("/api/proxy/auth", include_in_schema=False)
+async def proxy_auth(request: Request):
+    """Caddy's forward_auth for VS Code and Preview websockets (DECISIONS.md, 10 December): may this connection open,
+    and to which machine? 200 with the machine's address in headers, or the error the browser gets instead."""
+    uri = request.headers.get("x-forwarded-uri", "")
+    # The same split as ide_origin.HostSplit: with an IDE address, VS Code and Preview open only there.
+    ide_host = ide_origin.host()
+    asked = (request.headers.get("x-forwarded-host") or request.headers.get("host", "")).split(",")[0].strip().lower()
+    if ide_host and asked != ide_host:
+        raise HTTPException(404, "VS Code and Preview open from the lab page.")
+    headers = await asyncio.to_thread(preview.auth_upstream, uri, request.cookies.get(preview.COOKIE),
+                                      request.headers.get("cookie", ""))
+    return Response(status_code=200, headers={**headers, "Cache-Control": "no-store"})
+
+
+@router.post("/api/labs/{lab_id}/active", status_code=204)
+def machine_active(lab_id: str, user: User = Depends(get_current_user), session: Session = Depends(get_session)) -> Response:
+    """The learner is typing in VS Code (the lab page hears it from VS Code's bridge and sends this at most once a
+    minute). Since Caddy carries VS Code's messages, the backend no longer sees the keys, and the idle reaper would
+    otherwise stop a busy machine."""
+    lab = get_lab(lab_id)
+    ws = session.exec(select(Workspace).where(Workspace.user_id == user.id, Workspace.lab_id == lab.id)).first()
+    if ws is not None:  # never makes a workspace: typing in a lab you have no machine for touches nothing
+        containers.touch(session, ws, force=False)
+    return Response(status_code=204)
 
 
 class IdeInfo(BaseModel):

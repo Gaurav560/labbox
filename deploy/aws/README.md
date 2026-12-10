@@ -30,6 +30,13 @@ but is off on the server (`~/.cloudflared/labbox.yml.unused`). Caddy runs from `
 may bind ports 80 and 443 through `setcap cap_net_bind_service` on `~/.local/bin/caddy` (redo it if setup.sh replaces
 Caddy).
 
+**VS Code and Preview websockets (10 December, `DECISIONS.md`):** Caddy carries them itself. The Caddyfile imports
+`/srv/labbox/prod/current/deploy/aws/machine_ws*.caddy` from the current release (a pattern: a rollback to a release
+without the file imports nothing, and the backend's own relay carries the websockets); before each websocket to /ide or /preview, Caddy asks the backend (`/api/proxy/auth`) which machine it may
+reach. Installing a changed Caddyfile (once, by hand, as before): copy it to `/srv/labbox/prod/shared/Caddyfile`, check
+it with `~/.local/bin/caddy validate --config /srv/labbox/prod/shared/Caddyfile --adapter caddyfile`, then
+`systemctl --user restart labbox-prod-caddy`. Without the import line the backend's own relay carries them, as before.
+
 On the server everything is as on the laptop's live site: `/srv/labbox/prod`, user services (`systemctl --user`),
 Postgres and Redis containers from `scripts/devdb.sh`, `deploy/laptop/prod status | logs | deploy | labbox | invite`.
 

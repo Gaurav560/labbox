@@ -9,6 +9,7 @@ cannot touch the main app's storage; in development the same origin is fine (see
 """
 import asyncio
 import logging
+import re
 from urllib.parse import quote
 
 import httpx
@@ -159,6 +160,43 @@ async def proxy_http(request: Request, lab_id: str, port: int, path: str, full_p
         out = StreamingResponse(resp.aiter_raw(), status_code=resp.status_code, headers=headers, background=BackgroundTask(resp.aclose))
     for line in set_cookies:
         out.headers.append("set-cookie", line)
+    return out
+
+
+# ---------- the web server carries websockets (DECISIONS.md, 10 December: Caddy, not nginx) ----------
+# For a websocket to /ide/... or /preview/..., Caddy first asks auth_upstream (GET /api/proxy/auth, with the original
+# address in X-Forwarded-Uri and the browser's cookies), then connects the browser straight to the answer's machine and
+# carries every message itself. The backend decides once per connection and copies no bytes. proxy_ws below stays the
+# fallback (local development, tests, and any setup without that Caddy rule).
+
+UPSTREAM_HEADER = "X-Labbox-Upstream"  # host:port of the learner's own machine
+PATH_HEADER = "X-Labbox-Path"  # the path and query to ask there
+COOKIE_HEADER = "X-Labbox-Cookie"  # the app's own cookies, never ours (Caddy puts it in place of Cookie)
+_IDE_URI = re.compile(r"^/ide/(?P<lab>[A-Za-z0-9._-]+)(?:/[^?]*)?$")
+_PREVIEW_URI = re.compile(r"^/preview/(?P<lab>[A-Za-z0-9._-]+)/(?P<port>\d{1,5})(?P<rest>/[^?]*)?$")
+
+
+def auth_upstream(uri: str, preview_cookie: str | None, cookie_header: str) -> dict[str, str]:
+    """Where Caddy may connect this websocket, as response headers; HTTPException when it may not. The address is
+    always the cookie owner's own running machine, on the VS Code port or a port the lab opens for preview."""
+    if not uri or any(ord(ch) < 0x21 or ord(ch) == 0x7F for ch in uri):
+        raise HTTPException(400, "Bad address")
+    path, _, query = uri.partition("?")
+    if m := _IDE_URI.match(path):
+        lab = get_lab(m["lab"])
+        if not ide.available() or not ide.for_lab(lab):
+            raise HTTPException(404, "This lab has no VS Code")
+        user, lab, target = _authorize(preview_cookie, lab.id, ide.PORT, any_port=True)
+        upstream_path = uri  # VS Code knows its own base path
+    elif m := _PREVIEW_URI.match(path):
+        user, lab, target = _authorize(preview_cookie, m["lab"], int(m["port"]))
+        upstream_path = (m["rest"] or "/") + (f"?{query}" if query else "")
+    else:
+        raise HTTPException(404, "Not a VS Code or Preview address")
+    _touch(user, lab)  # opening a connection is activity (throttled in containers.touch)
+    out = {UPSTREAM_HEADER: target, PATH_HEADER: upstream_path}
+    if cookies := _their_cookies(cookie_header):
+        out[COOKIE_HEADER] = cookies
     return out
 
 

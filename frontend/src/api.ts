@@ -294,6 +294,7 @@ export const api = {
   chapterSetup: (labId: string, chapterId: string) =>
     request<SetupResult>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/setup`),
   /** origin and login: the preview's own address and its one-minute sign-in link (empty: the app's address). */
+  machineActive: (labId: string) => request<void>("POST", `/api/labs/${q(labId)}/active`),
   previewTicket: (labId: string) => request<{ ports: PreviewPort[]; origin?: string; login?: string }>("POST", `/api/labs/${q(labId)}/preview/ticket`),
   hint: (labId: string, chapterId: string, taskId: string) =>
     request<HintResponse>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/tasks/${q(taskId)}/hint`),
