@@ -18,8 +18,8 @@ update it at the end of every session. Earlier, longer versions of it are in git
   listed (DevOps track: five nodes, one per part). LIVE 10 December 01:15 IST (Ukiyo 661eda0e, deploy run 48385952940). go-basics' CI failure: FIXED (10 December; the runner's uid
   1001, see CHANGELOG; CI now runs test-lab as root and builds every base). OPEN: rust-basics cannot be rebuilt (serde 1.0.229 yanked; ROADMAP has the
   fix plan, needs the owner's OK). Pre-launch item 3 BUILT (10 December, owner: "go with caddy", why in
-  DECISIONS.md): Caddy carries VS Code and Preview websockets (deploy/aws/machine_ws.caddy, /api/proxy/auth); it goes
-  live when the new deploy/aws/Caddyfile is installed on the server (deploy/aws/README.md). Docker Hub credentials still to come from the owner.
+  DECISIONS.md): Caddy carries VS Code and Preview websockets (deploy/aws/machine_ws.caddy, /api/proxy/auth); LIVE
+  10 December about 06:00 IST (Ukiyo e3a652e5; new Caddyfile installed, old one in shared/Caddyfile.before-machine-ws). Docker Hub credentials still to come from the owner.
   Capture machine: `tools/authoring/capture.sh start kubernetes-from-zero <dir>`, copy chapter folders into <dir>/ws,
   stream tests in with `tar ... | docker exec -i labcap tar -C /checkN/tests -x` (docker cp cannot overwrite).
 - **9 December, night: custom labs built** (not deployed). Hackathons built too (not deployed). Next in the owner's order: Docker + Kubernetes (check Sysbox on kernel 7.0 first), then the nginx proxy. The server needs

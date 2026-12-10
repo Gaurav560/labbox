@@ -268,7 +268,7 @@ Every lab passes `validate --strict` and `test-lab` (the starter fails, the solu
       over every lab fails on rust-basics alone.
 - [x] Put a real proxy in front of IDE and Preview websockets instead of the Python backend carrying every
       keystroke. Owner, 10 December: Caddy (already the front server), not nginx; why in `DECISIONS.md`. Built 10
-      December (`deploy/aws/machine_ws.caddy`, `/api/proxy/auth`); live once the new Caddyfile is installed on the server.
+      December (`deploy/aws/machine_ws.caddy`, `/api/proxy/auth`); LIVE 10 December with the new Caddyfile on the server.
 - [ ] Before turning on Sentry (`SENTRY_DSN`): add it to the Privacy policy (a third party receives error
       reports, without personal data). Run Prometheus and Grafana on the server with `deploy/monitoring/`.
 - [ ] Hard disk quotas on the server: XFS project quotas on the volumes folder (this laptop's ext4 has none,

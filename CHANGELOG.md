@@ -19,7 +19,9 @@
 - Tests: `test_proxy_auth.py` (the backend's answer: own machine only, closed ports, stopped machines, forged passes,
   odd addresses, the IDE address, the typing signal), `test_caddy_machine_ws.py` (the real Caddy, alone and inside the
   live Caddyfile, and the rollback case). The Python relay stays as the fallback for local development and tests.
-- The live Caddyfile is installed by hand (deploy/aws/README.md) and goes live with that step.
+- LIVE 10 December, about 06:00 IST: deployed (Ukiyo e3a652e5, deploy run 48440677894), then the new Caddyfile
+  installed on the server after `caddy validate` (the old one kept as `shared/Caddyfile.before-machine-ws`). Checked
+  live: a websocket without a pass gets the backend's 403 through Caddy's check; one naming its own machine is refused.
 
 ## 10 December: CI tests every lab the way the server runs it (go-basics and 20 more labs failed only on CI)
 
