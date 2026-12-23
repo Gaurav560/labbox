@@ -12,6 +12,7 @@ import hashlib
 import json
 import logging
 import math
+import re
 import socket
 import time
 from collections.abc import AsyncIterator
@@ -39,7 +40,8 @@ TOKEN_DAYS = 30
 LOG_CAP = 20_000  # characters of request and response kept per call
 # USD per million tokens (input, output). Local and fake models are free; unknown models count as 0.
 PRICES: dict[str, tuple[float, float]] = {
-    "openai/gpt-4o-mini": (0.15, 0.60),
+    "openai/gpt-6-luna": (0.10, 0.50),
+    "openai/gpt-4o-mini": (0.15, 0.60),  # OpenAI switches it off on 14 January 2027
     "openai/gpt-4.1-mini": (0.40, 1.60),
     "openai/text-embedding-3-small": (0.02, 0.0),
     "gemini/gemini-2.0-flash": (0.10, 0.40),
@@ -171,6 +173,50 @@ def _base_and_key(provider: str) -> tuple[str, str]:
     raise GatewayError(503, f"Unknown provider {provider!r} in LLM_MODELS.", "provider_not_configured", "server_error")
 
 
+# OpenAI's models from gpt-5 on refuse `max_tokens`, `stop` and the two penalties, and think before they answer unless
+# told not to: hidden tokens the learner pays for, and while they think they refuse temperature and tools too. Labs send
+# what every OpenAI-style client sends, so the gateway translates it (measured with gpt-6-luna, 24 December).
+NEW_OPENAI = re.compile(r"gpt-([5-9]|\d\d)")
+
+
+def stop_texts(provider: str, model: str, body: dict[str, Any]) -> list[str]:
+    """The stop texts the gateway must apply itself, because the model refuses them."""
+    if provider != "openai" or not NEW_OPENAI.match(model):
+        return []
+    stop = body.get("stop") or []
+    return [stop] if isinstance(stop, str) else [s for s in stop if isinstance(s, str) and s]
+
+
+def fit_model(provider: str, model: str, body: dict[str, Any]) -> dict[str, Any]:
+    """The chat request as this model accepts it."""
+    body = {**body, "model": model}
+    if provider != "openai" or not NEW_OPENAI.match(model):
+        return body
+    if "max_tokens" in body:
+        body.setdefault("max_completion_tokens", body["max_tokens"])
+    body.setdefault("reasoning_effort", "none")
+    return {k: v for k, v in body.items() if k not in ("max_tokens", "stop", "presence_penalty", "frequency_penalty")}
+
+
+class StopCutter:
+    """Ends one answer at the first stop text. A piece that may be the start of one waits for the next piece."""
+
+    def __init__(self, stops: list[str]):
+        self.stops, self.held, self.done = stops, "", False
+
+    def feed(self, piece: str, last: bool = False) -> str:
+        if self.done:
+            return ""
+        text = self.held + piece
+        found = [i for i in (text.find(s) for s in self.stops) if i >= 0]
+        if found:
+            self.done, self.held = True, ""
+            return text[: min(found)]
+        keep = 0 if last else max((n for s in self.stops for n in range(1, len(s)) if text.endswith(s[:n])), default=0)
+        self.held = text[len(text) - keep:]
+        return text[: len(text) - keep]
+
+
 def _fake_tokens(text: str) -> int:
     return max(1, math.ceil(len(text) / 4))
 
@@ -233,7 +279,8 @@ async def upstream_post(provider: str, model: str, path: str, body: dict[str, An
         inputs = body.get("input")
         return _fake_embed([inputs] if isinstance(inputs, str) else list(inputs or []))
     base, key = _base_and_key(provider)
-    payload = {**body, "model": model}
+    chatting = path == "/chat/completions"
+    payload = fit_model(provider, model, body) if chatting else {**body, "model": model}
     try:
         async with httpx.AsyncClient(timeout=get_settings().LLM_TIMEOUT_SECONDS) as client:
             r = await client.post(base + path, json=payload, headers={"Authorization": f"Bearer {key}"})
@@ -248,7 +295,13 @@ async def upstream_post(provider: str, model: str, path: str, body: dict[str, An
         except ValueError:
             msg = r.text[:300]
         raise GatewayError(502 if r.status_code >= 500 else 400, f"The model provider said: {msg}", "upstream_error", "api_error")
-    return r.json()
+    out = r.json()
+    if chatting and (stops := stop_texts(provider, model, body)):
+        for choice in out.get("choices") or []:
+            cut = StopCutter(stops)
+            choice["message"]["content"] = cut.feed(choice["message"].get("content") or "", last=True)
+            choice["finish_reason"] = "stop" if cut.done else choice.get("finish_reason")
+    return out
 
 
 def _resting_or_busy(provider: str, status: int, text: str) -> None:
@@ -275,7 +328,7 @@ async def upstream_stream(provider: str, model: str, body: dict[str, Any]) -> As
         yield b"data: [DONE]\n\n"
         return
     base_url, key = _base_and_key(provider)
-    payload = {**body, "model": model, "stream": True, "stream_options": {"include_usage": True}}
+    payload = {**fit_model(provider, model, body), "stream": True, "stream_options": {"include_usage": True}}
     async with httpx.AsyncClient(timeout=get_settings().LLM_TIMEOUT_SECONDS) as client:
         async with client.stream("POST", base_url + "/chat/completions", json=payload, headers={"Authorization": f"Bearer {key}"}) as r:
             if r.status_code >= 400:
@@ -379,6 +432,7 @@ async def chat_stream(ident: Identity, body: dict[str, Any]) -> AsyncIterator[by
     cap_max_tokens(body)
     started = time.monotonic()
     text, usage, buffer = [], None, b""
+    stops, cutters = stop_texts(*target, body), {}
 
     async def gen() -> AsyncIterator[bytes]:
         nonlocal usage, buffer
@@ -395,7 +449,15 @@ async def chat_stream(ident: Identity, body: dict[str, Any]) -> AsyncIterator[by
                             continue
                         usage = data.get("usage") or usage
                         for ch in data.get("choices") or []:
-                            text.append((ch.get("delta") or {}).get("content") or "")
+                            delta = ch.get("delta") or {}
+                            if stops:
+                                cut = cutters.setdefault(ch.get("index", 0), StopCutter(stops))
+                                piece = cut.feed(delta.get("content") or "", last=bool(ch.get("finish_reason")))
+                                if piece or delta.get("content"):
+                                    ch["delta"] = delta = {**delta, "content": piece}
+                                if cut.done and ch.get("finish_reason"):
+                                    ch["finish_reason"] = "stop"
+                            text.append(delta.get("content") or "")
                         data["model"] = alias
                         yield f"data: {json.dumps(data)}\n\n".encode()
                     elif line:

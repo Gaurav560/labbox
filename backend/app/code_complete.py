@@ -1,7 +1,7 @@
 """AI code completion for the editor: ghost text the learner accepts with Tab.
 
 Uses the `lab-code` alias through the LLM gateway: a fill-in-the-middle code model (Ollama, the fake provider) gets the
-code before and after the cursor; a chat model (OpenAI gpt-4o-mini, owner 1 December: "turn it on") is asked for the
+code before and after the cursor; a chat model (OpenAI gpt-6-luna, owner 1 December: "turn it on") is asked for the
 text at a <CURSOR> mark. Either way it has its own
 per-user limits so typing never uses up the tutor's budget. A suggestion that would write a line of
 the task's reference solution is dropped, the same guard the tutor uses.

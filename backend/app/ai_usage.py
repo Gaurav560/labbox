@@ -23,6 +23,7 @@ from sqlmodel import Session, col, func, select
 from . import ai_resting, jarvis
 from .config import get_settings
 from .jarvis_live.usage import GUEST_PREFIX
+from .llm_gateway import PRICES
 from .models import JarvisSession, JarvisTurn, LearnerActivity, LlmRequest, SiteSetting, User, utcnow
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -196,10 +197,11 @@ def set_credit(session: Session, usd: float, since: date) -> None:
 
 
 def _worst_day(session: Session, users: int) -> float:
-    """Every learner at every daily limit: the gateway's tokens (gpt-4o-mini, most of it prompt) and embeddings, plus
+    """Every learner at every daily limit: the gateway's tokens (lab-chat's model, most of it prompt) and embeddings, plus
     Jarvis at his site-wide daily budget (one budget for everyone, so it does not grow with users)."""
     s = get_settings()
-    chat = s.LLM_DAILY_TOKENS * (0.8 * 0.15 + 0.2 * 0.60) / 1_000_000  # gpt-4o-mini, USD per million: 0.15 in, 0.60 out
+    price_in, price_out = PRICES.get("/".join(s.llm_models.get("lab-chat", ("", ""))), (0.0, 0.0))
+    chat = s.LLM_DAILY_TOKENS * (0.8 * price_in + 0.2 * price_out) / 1_000_000
     embed = s.LLM_EMBED_DAILY_TOKENS * 0.02 / 1_000_000  # text-embedding-3-small
     return round(users * (chat + embed) + jarvis.setting(session, "jarvis_daily_usd"), 2)
 

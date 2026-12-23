@@ -112,15 +112,16 @@ class Settings(BaseSettings):
     # OpenAI for every alias (owner, 23 November: "use open ai" for the tutor; Ollama no longer runs on this
     # laptop). ai-chat and ai-embed are the Spring AI course's; lab-chat-smart is the tutor and the design grader.
     # Every call still goes through the gateway's budget and log. lab-code (editor ghost text) needs a
-    # fill-in-the-middle model, which gpt-4o-mini is not; since 1 December (owner: "turn it on") code_complete asks it
-    # in chat form for the text at the cursor instead, within the completion bucket's own limits.
+    # fill-in-the-middle model, which OpenAI's chat models are not; since 1 December (owner: "turn it on") code_complete
+    # asks one in chat form for the text at the cursor instead, within the completion bucket's own limits.
+    # gpt-6-luna since 24 December: OpenAI switches gpt-4o-mini off on 14 January 2027 (DECISIONS.md).
     LLM_MODELS: str = (
-        "lab-chat=openai/gpt-4o-mini,lab-chat-smart=openai/gpt-4o-mini,lab-embed=openai/text-embedding-3-small,lab-code=openai/gpt-4o-mini,"
-        "ai-chat=openai/gpt-4o-mini,ai-embed=openai/text-embedding-3-small"
+        "lab-chat=openai/gpt-6-luna,lab-chat-smart=openai/gpt-6-luna,lab-embed=openai/text-embedding-3-small,lab-code=openai/gpt-6-luna,"
+        "ai-chat=openai/gpt-6-luna,ai-embed=openai/text-embedding-3-small"
     )
     OLLAMA_URL: str = "http://127.0.0.1:11434"
     LLM_DAILY_TOKENS: int = 50_000  # per user, per UTC day, all labs and the tutor together
-    LLM_RPM: int = 20  # requests per minute per user
+    LLM_RPM: int = 60  # requests per minute per user (20 until 24 December: one command of the evals course makes 30 calls)
     LLM_MAX_TOKENS: int = 1024  # cap on the reply length of one request
     LLM_TIMEOUT_SECONDS: float = 120
     # VS Code in the lab (openvscode-server, downloaded once by scripts/openvscode.sh and mounted

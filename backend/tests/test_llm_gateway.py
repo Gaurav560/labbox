@@ -3,6 +3,7 @@ OpenAI and Anthropic shapes, streaming, and `lab requests`. No Docker, no real m
 import json
 import uuid
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
@@ -157,7 +158,60 @@ def test_paid_provider_without_key_is_refused(gw: TestClient, user: User, monkey
     assert r.status_code == 503 and r.json()["error"]["code"] == "provider_not_configured"
 
 
+def openai_answers(monkeypatch, text: str, seen: list[dict], pieces: list[str] | None = None) -> None:
+    """OpenAI answers with this text (or streams these pieces); each request body it got lands in `seen`."""
+    real = httpx.AsyncClient
+    usage = {"prompt_tokens": 9, "completion_tokens": 4}
+
+    def answer(req: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(req.content))
+        if not seen[-1].get("stream"):
+            return httpx.Response(200, json={"choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "length"}], "usage": usage})
+        events = [{"choices": [{"index": 0, "delta": {"content": p}, "finish_reason": None}]} for p in pieces or [text]]
+        events += [{"choices": [{"index": 0, "delta": {}, "finish_reason": "length"}]}, {"choices": [], "usage": usage}]
+        return httpx.Response(200, text="".join(f"data: {json.dumps(e)}\n\n" for e in events) + "data: [DONE]\n\n")
+
+    monkeypatch.setattr(llm_gateway, "_base_and_key", lambda provider: ("https://openai.test/v1", "k"))
+    monkeypatch.setattr(llm_gateway.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(answer), **kw))
+
+
+def test_new_openai_models_get_only_what_they_accept(gw: TestClient, user: User, monkeypatch):
+    """gpt-6-luna refuses max_tokens, stop and the penalties, and thinks (hidden tokens) unless told not to."""
+    seen: list[dict] = []
+    openai_answers(monkeypatch, "Row 12\nEND of the list", seen)
+    monkeypatch.setattr(get_settings(), "LLM_MODELS", "lab-chat=openai/gpt-6-luna,ai-chat=openai/gpt-4o-mini")
+    ask = {"messages": [{"role": "user", "content": "hi"}], "max_tokens": 50, "temperature": 0, "stop": ["\nEND"], "presence_penalty": 0.5, "frequency_penalty": 0.5}
+    r = gw.post("/llm/v1/chat/completions", headers=auth(user), json={**ask, "model": "lab-chat"})
+    assert r.status_code == 200, r.text
+    assert seen[0]["max_completion_tokens"] == 50 and seen[0]["reasoning_effort"] == "none" and seen[0]["temperature"] == 0
+    assert not {"max_tokens", "stop", "presence_penalty", "frequency_penalty"} & set(seen[0])
+    choice = r.json()["choices"][0]
+    assert (choice["message"]["content"], choice["finish_reason"]) == ("Row 12", "stop")  # the gateway applies the stop text itself
+    assert rows(user)[0].cost_usd == llm_gateway.cost_usd("openai", "gpt-6-luna", 9, 4) > 0
+    gw.post("/llm/v1/chat/completions", headers=auth(user), json={**ask, "model": "lab-chat", "reasoning_effort": "low"})
+    assert seen[1]["reasoning_effort"] == "low"  # a lab that asks for thinking gets it
+    gw.post("/llm/v1/chat/completions", headers=auth(user), json={**ask, "model": "ai-chat"})
+    assert seen[2] == {**ask, "model": "gpt-4o-mini"}  # older models: the request as it came
+
+
+def test_a_stop_text_ends_a_stream_even_when_it_arrives_in_two_pieces(gw: TestClient, user: User, monkeypatch):
+    seen: list[dict] = []
+    openai_answers(monkeypatch, "", seen, pieces=["Row 12", "\nE", "ND of", " the list"])
+    monkeypatch.setattr(get_settings(), "LLM_MODELS", "lab-chat=openai/gpt-6-luna")
+
+    def streamed(stop: str) -> tuple[str, list[str]]:
+        r = gw.post("/llm/v1/chat/completions", headers=auth(user), json={"model": "lab-chat", "stream": True, "stop": stop, "messages": [{"role": "user", "content": "hi"}]})
+        events = [json.loads(l[5:]) for l in r.text.splitlines() if l.startswith("data:") and "[DONE]" not in l]
+        choices = [c for e in events for c in e["choices"]]
+        return "".join(c["delta"].get("content", "") for c in choices), [c["finish_reason"] for c in choices if c["finish_reason"]]
+
+    assert streamed("\nEND") == ("Row 12", ["stop"])
+    assert streamed("\nEXIT") == ("Row 12\nEND of the list", ["length"])  # it began like a stop text, and was not one
+    assert "stop" not in seen[0] and [r.status for r in rows(user)] == [200, 200]
+
+
 def test_model_aliases_parse():
     s = get_settings()
     assert s.llm_models["lab-chat"] == ("fake", "chat-small")
     assert llm_gateway.cost_usd("openai", "gpt-4o-mini", 1_000_000, 1_000_000) == 0.75
+    assert llm_gateway.cost_usd("openai", "gpt-6-luna", 1_000_000, 1_000_000) == 0.60
