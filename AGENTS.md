@@ -174,6 +174,9 @@ standard; the slow checkout and the three short labs folded into bigger courses 
 - `copy_workspace` ignores `.git`; live checks cannot see processes inside the workspace.
 - Chapter setup runs as root with every capability dropped, so root cannot write the learner's
   files. Setups that build files in `/workspace` (like a git repo) use `setup_user: learner`.
+- A machine stops ten minutes after the lab page closes, and everything it ran ends. A setup that keeps programs running
+  (sessions that hold a lock, a broken container) needs `setup_every_start: true` and must be safe to run twice; it runs
+  again when the learner comes back. `/run` survives a stop: never leave a pid file there that a start would trust.
 - Git labs: use live checks with `mount_workspace: ro` (fresh checks copy without `.git`).
 - Postgres services need small memory tuning (see `postgres-indexing-incident/lab.yaml`, 768m).
 - Go images pre-warm `GOCACHE=/opt/gocache`; Spring labs build offline from the Maven repo in `/opt/m2`.

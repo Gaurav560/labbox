@@ -1,5 +1,8 @@
 """Chapter setup (v2 spec 4.4): a script baked into the image runs once per learner per chapter,
-as root, the first time the chapter is opened on a running machine. Seed data, injected failures."""
+as root, the first time the chapter is opened on a running machine. Seed data, injected failures.
+Two cases run it again: chapters that share one system (setup_scope: lab), and setups whose programs end when the
+machine stops (setup_every_start)."""
+import json
 import logging
 from pathlib import Path
 
@@ -58,6 +61,26 @@ def chapter_in_place(ws: Workspace) -> str | None:
         return None
 
 
+def machine_start(lab: LabConfig, ws: Workspace, chapter: Chapter) -> str:
+    """When the container a chapter's setup runs in was last started."""
+    name = ws.container_name
+    if chapter.setup_target != "workspace":
+        name = services.service_container_name(ws, next(s for s in lab.services if s.name == chapter.setup_target))
+    return containers.client().containers.get(name).attrs["State"]["StartedAt"]
+
+
+def _starts_path(ws: Workspace) -> Path:
+    """setup_every_start: the machine's start time when each chapter's setup last ran (next to the workspace folder)."""
+    return Path(f"{ws.volume_path}.setup-starts")
+
+
+def _noted_starts(ws: Workspace) -> dict[str, str]:
+    try:
+        return json.loads(_starts_path(ws).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
 def run_setup(session: Session, user: User, lab: LabConfig, chapter_id: str) -> SetupResult:
     assert user.id is not None
     chapter = lab.chapter(chapter_id)
@@ -68,13 +91,21 @@ def run_setup(session: Session, user: User, lab: LabConfig, chapter_id: str) -> 
         session.refresh(cp)
         # A shared system (setup_scope lab) holds one chapter at a time: coming back to a chapter sets it up again.
         back = lab.setup_scope == "lab" and cp.setup_done and chapter_in_place(ws) != chapter_id
-        if chapter.setup and (not cp.setup_done or back):
+        # What a setup keeps running ended with the machine if that was stopped since (a break, the next day).
+        start = machine_start(lab, ws, chapter) if chapter.setup and chapter.setup_every_start else ""
+        ended = bool(start) and cp.setup_done and _noted_starts(ws).get(chapter_id) != start
+        if chapter.setup and (not cp.setup_done or back or ended):
             exec_setup(lab, ws, chapter)
             if lab.setup_scope == "lab":
                 try:
                     _in_place_path(ws).write_text(chapter_id)
                 except OSError:
                     log.warning("Could not note the chapter in place for %s", ws.container_name)
+            if start:
+                try:
+                    _starts_path(ws).write_text(json.dumps(_noted_starts(ws) | {chapter_id: start}))
+                except OSError:
+                    log.warning("Could not note the machine's start for %s", ws.container_name)
             cp.setup_done = True
             ran = True
             log.info("Setup done user=%s lab=%s chapter=%s", user.id, lab.id, chapter_id)

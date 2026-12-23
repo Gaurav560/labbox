@@ -80,6 +80,8 @@ labs/<lab>/
   `note`) drawn on the task card.
 - Chapter setups (`setup:`) run as root with every capability dropped; use `setup_user: learner` when the
   setup builds files in `/workspace` (a git repository, a log folder).
+- A setup runs once per learner. If it starts programs that must keep running, add `setup_every_start: true` (the machine
+  stops when the learner leaves) and make it safe to run twice. Try a break: stop the machine, start it, open the chapter.
 - Postgres services need the small memory tuning in `postgres-indexing-incident/lab.yaml`.
 
 ## 3. The chapter projects

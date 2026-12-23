@@ -209,6 +209,9 @@ class Chapter(_Strict):
     # root (default) or learner. Lab containers drop every capability, so root cannot write the
     # learner's files; setups that build files in /workspace (a git repo, say) run as the learner.
     setup_user: Literal["root", "learner"] = "root"
+    # The setup starts programs that must keep running (database sessions that hold a lock, say). They end with the
+    # machine, which stops a few minutes after the learner leaves: with this, the setup runs again when they come back.
+    setup_every_start: bool = False
 
 
 class Need(_Strict):
@@ -316,6 +319,8 @@ class LabConfig(_Strict):
         for c in self.chapters:
             if c.setup and c.setup_target != "workspace" and c.setup_target not in names:
                 raise ValueError(f"chapter {c.id}: setup_target {c.setup_target!r} is not a service")
+            if c.setup_every_start and not c.setup:
+                raise ValueError(f"chapter {c.id}: setup_every_start needs a setup")
         return self
 
     def services_upto(self, upto: int | None) -> list["Service"]:
