@@ -621,6 +621,21 @@ def bind_host() -> str:
         return "127.0.0.1"
 
 
+# The day OpenAI switches a model off (developers.openai.com/api/docs/deprecations, read on 24 December 2026).
+MODEL_ENDS = {"gpt-4o-mini": "2027-01-14", "gpt-4o": "2027-01-14", "gpt-4.1": "2027-01-14", "gpt-4.1-mini": "2027-01-14",
+              "gpt-4o-mini-tts": "2027-01-06", "gpt-image-2": "2027-02-10", "gpt-4o-mini-transcribe": "2027-02-26"}
+
+
+def ending_models() -> list[str]:
+    """Settings that name a model with an end date: on that day every AI lab behind it would stop. Logged at start-up,
+    since a server's .env can still name a model that the code left long ago."""
+    s = get_settings()
+    named = {f"LLM_MODELS ({alias})": model for alias, (provider, model) in s.llm_models.items() if provider == "openai"}
+    named |= {k: getattr(s, k) for k in ("CUSTOM_LAB_MODEL", "OPENAI_IMAGE_MODEL", "JARVIS_CAPTION_MODEL", "JARVIS_STT_MODEL",
+                                         "JARVIS_TRANSCRIBE_MODEL", "JARVIS_MODEL") if hasattr(s, k)}
+    return [f"{where} is {model}, which OpenAI switches off on {MODEL_ENDS[model]}" for where, model in named.items() if model in MODEL_ENDS]
+
+
 async def serve() -> None:
     import uvicorn
 
@@ -628,6 +643,8 @@ async def serve() -> None:
     host = await asyncio.to_thread(bind_host)
     config = uvicorn.Config(gateway_app, host=host, port=settings.LLM_GATEWAY_PORT, log_level="warning", lifespan="off")
     log.info("LLM gateway on http://%s:%d (models: %s)", host, settings.LLM_GATEWAY_PORT, ", ".join(sorted(settings.llm_models)))
+    for line in ending_models():
+        log.warning("%s. Set another model.", line)
     try:
         # SO_REUSEPORT: with several uvicorn workers, each one serves the gateway on the same port and the
         # kernel spreads lab requests over them (budgets are shared through app/shared.py).

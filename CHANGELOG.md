@@ -16,6 +16,10 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - The terminal no longer traps a learner in `less`: `PAGER=cat` in every lab machine.
 - The AI model: gpt-6-luna for labs, tutor and design grading, gpt-6.1-terra for custom labs. The gateway translates what
   newer models refuse (`max_tokens`, `stop`, penalties, tools with reasoning). 60 calls a minute instead of 20.
+- The backend says at start-up when a setting names an OpenAI model with an end date (the caption model of Jarvis and the
+  image model for covers have one in February 2027).
+- The tutor and the design grader answered well with the new model: three tutor questions (no solution given away, also
+  when asked for one) and design reviews that gave a strong answer 10 of 10, a weak one 1 of 10 and empty words 0.
 - Custom labs: generated checks accept a right answer whose object properties stand in another order, or whose decimal
   number differs in the last digit.
 - Base images on current versions, each with its own tag (`images/tags`); every image carries a fingerprint of its
@@ -29,6 +33,11 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - Check results: the disabled "Ask the tutor" button is gone (the working tutor is in the task card).
 - Tests read image tags from where they are set, so a raised tag no longer makes Docker tests skip themselves.
 - `labbox test-lab <lab> --chapters a,b` tests only the named chapters.
+- `npm run test:labs` (frontend) does every chapter of every lab in a real browser, as a learner: opens it, walks through
+  every scene, saves the solution, runs its commands in the terminal, presses Check.
+- Quiz options may be reordered by a release: a stored wrong pick never switches off the option that is right today.
+- Listing machines no longer fails when another learner's machine is removed at that moment.
+- A chapter whose setup takes minutes (Kubernetes) says so instead of "a few seconds".
 
 ## 10 December: Caddy carries the VS Code and Preview websockets (pre-launch item 3)
 

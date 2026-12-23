@@ -215,3 +215,13 @@ def test_model_aliases_parse():
     assert s.llm_models["lab-chat"] == ("fake", "chat-small")
     assert llm_gateway.cost_usd("openai", "gpt-4o-mini", 1_000_000, 1_000_000) == 0.75
     assert llm_gateway.cost_usd("openai", "gpt-6-luna", 1_000_000, 1_000_000) == 0.60
+
+
+def test_a_model_with_an_end_date_is_reported_at_startup(monkeypatch):
+    """24 December: every AI lab ran on gpt-4o-mini, three weeks before OpenAI switched it off, and nothing said so."""
+    s = get_settings()
+    defaults = type(s).model_fields["LLM_MODELS"].default
+    monkeypatch.setattr(s, "LLM_MODELS", defaults)
+    assert not [line for line in llm_gateway.ending_models() if line.startswith(("LLM_MODELS", "CUSTOM_LAB_MODEL"))]  # what learners use is safe
+    monkeypatch.setattr(s, "LLM_MODELS", defaults.replace("ai-chat=openai/gpt-6-luna", "ai-chat=openai/gpt-4o-mini"))
+    assert "LLM_MODELS (ai-chat) is gpt-4o-mini, which OpenAI switches off on 2027-01-14" in llm_gateway.ending_models()
