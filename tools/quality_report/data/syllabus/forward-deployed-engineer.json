@@ -1,0 +1,518 @@
+{
+ "lab": "forward-deployed-engineer",
+ "courses": [
+  {
+   "key": "A",
+   "name": "The Forward-Deployed Engineer: The AI FDE Certification",
+   "by": "AI Makerspace",
+   "platform": "Maven, live",
+   "url": "https://maven.com/aimakerspace/ai-fde-certification",
+   "size": "20 live sessions and 10 projects over 11 weeks",
+   "rating": "4.6 (35 reviews)",
+   "learners": "",
+   "updated": "next run 26 January to 9 April 2027",
+   "why_best": "The deepest engineering programme found for this job, and the dearest (5,250 US dollars)",
+   "syllabus_from": "The course page: the full week by week list with sessions and projects",
+   "hands_on": "One project a week, from a containerised app to a final client report; feedback from a peer supporter. No automatic checks are mentioned."
+  },
+  {
+   "key": "B",
+   "name": "Forward Deployed Engineering Certification",
+   "by": "Product School",
+   "platform": "Product School, live",
+   "url": "https://productschool.com/courses/forward-deployed-engineering-certification",
+   "size": "6 live sessions of 2 hours, 6 labs, a graded final project",
+   "rating": "4.8 (1,709 ratings; the page does not say whether for this course or the whole school)",
+   "learners": "20,901 graduates (the page does not say of which course)",
+   "updated": "next run 23 January 2027",
+   "why_best": "The clearest programme on the customer side of the job: fit, access, rollout, handover (2,999 US dollars)",
+   "syllabus_from": "The course page: all six modules and the final project",
+   "hands_on": "One made-up customer from start to end; six documents and a small agent, graded by the instructor, plus a 40 minute unseen case."
+  },
+  {
+   "key": "C",
+   "name": "IBM Forward Deployed Engineer for Enterprise AI (Professional Certificate)",
+   "by": "IBM, taught by LearnQuest",
+   "platform": "Coursera",
+   "url": "https://www.coursera.org/professional-certificates/ibm-forward-deployed-engineer-for-enterprise-ai",
+   "size": "7 courses, about 40 to 52 hours",
+   "rating": "",
+   "learners": "1,543 enrolled",
+   "updated": "December 2026",
+   "why_best": "The only full programme found from a large technology vendor that is open to everyone",
+   "syllabus_from": "The certificate page: the learning points of all seven courses, not the lesson titles",
+   "hands_on": "One made-up company through all courses; the final project is a repository with a design, Terraform code, Vault policies, a runbook and a results brief. How it is graded is not stated."
+  },
+  {
+   "key": "D",
+   "name": "Awesome FDE Roadmap",
+   "by": "Pier Paolo Ippolito and Paolo Perrone",
+   "platform": "GitHub, free",
+   "url": "https://github.com/pierpaolo28/Awesome-FDE-Roadmap",
+   "size": "A three part curriculum, a technical playbook, a consulting part, case studies and four templates",
+   "rating": "1.8k GitHub stars",
+   "learners": "",
+   "updated": "",
+   "why_best": "The best known free curriculum found for this job",
+   "syllabus_from": "The full README",
+   "hands_on": "Reading, links and templates to copy; nothing is checked."
+  },
+  {
+   "key": "E",
+   "name": "What the hiring companies ask for: the job descriptions of OpenAI, Anthropic and Palantir, and OpenAI's three phases as told to The Pragmatic Engineer",
+   "by": "OpenAI, Anthropic, Palantir; Gergely Orosz",
+   "platform": "Company job pages and a newsletter",
+   "url": "https://openai.com/careers/forward-deployed-engineer-(fde)-sf-san-francisco/",
+   "size": "Three postings and one long article",
+   "rating": "",
+   "learners": "",
+   "updated": "Postings read on 24 December 2026; the article is from 12 August 2025",
+   "why_best": "There is no official syllabus for this job, so the employers' own words are the standard",
+   "syllabus_from": "The three postings (OpenAI San Francisco; Anthropic New York, now closed, on jobs.generalcatalyst.com; Palantir London on jobs.lever.co) and the free part of the article",
+   "hands_on": "Not a course."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "What the job is, where it came from and who hires for it",
+   "taught_by": [
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-the-role.md",
+   "note": ""
+  },
+  {
+   "topic": "Finding the real problem and measuring today's process: interviews, watching the work, counting",
+   "taught_by": [
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-the-role.md, 02-discovery.md",
+   "note": "Watching an adjuster at work is only described, in a Go deeper step."
+  },
+  {
+   "topic": "Mapping the people: who decides, who can block, how each one is measured",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "03-scoping.md, 19-human-review.md, 21-handover.md",
+   "note": "'Who decides' is three single lines in Go deeper steps. Searched stakeholder, champion, sponsor, decision maker: nothing. Meera, Priya and Sunil appear in every story, but the learner never maps them."
+  },
+  {
+   "topic": "A pilot small enough to finish, and a goal you can win or lose",
+   "taught_by": [
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-scoping.md",
+   "note": "The signed page (what is out, exit rules) is only in Go deeper. The contract itself (statement of work, price, change requests), which D teaches, is not there."
+  },
+  {
+   "topic": "Comparing two or three designs and writing down why one won",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "21-handover.md",
+   "note": "The runbook ends with a list of decisions and reasons. No chapter compares two designs. Searched architecture, design document, decision record: nothing."
+  },
+  {
+   "topic": "Cleaning messy exports and refusing bad rows with a reason",
+   "taught_by": [
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-messy-data.md, 07-data-contract.md",
+   "note": ""
+  },
+  {
+   "topic": "The customer's own systems: a read-only database, an old service, limits and retries",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "05-customer-database.md, 06-legacy-system.md",
+   "note": ""
+  },
+  {
+   "topic": "Events, queues, batch transfer and data pipelines at size",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched webhook, queue, Kafka, event, publish: no lesson text. Redis streams are in redis-in-practice (12-streams.md); no lab connects two business systems with events."
+  },
+  {
+   "topic": "Calling a model through the customer's gateway, with the cost in their money",
+   "taught_by": [
+    "D"
+   ],
+   "ours": "covered",
+   "where": "08-first-call.md",
+   "note": ""
+  },
+  {
+   "topic": "Open-weight models inside the customer's own walls, and fine-tuning them",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "elsewhere",
+   "where": "langchain4j (24-local-models.md)",
+   "note": "That lab runs a model with Ollama, in Java. Fine-tuning and voice (A gives each a session) have no task in any lab, and a network with no internet at all (D) is not taught anywhere."
+  },
+  {
+   "topic": "Answers from the customer's documents, with checked sources",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "10-policy-lookup.md",
+   "note": "By shared words, on one short document of 14 clauses."
+  },
+  {
+   "topic": "Search over many documents: meaning plus words, and who may see what",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "elsewhere",
+   "where": "rag-vector-databases (08-qdrant.md, 09-hybrid.md), agent-security (14-rag-poisoning.md)",
+   "note": "Chapter 10 itself points to the RAG lab."
+  },
+  {
+   "topic": "Reading scans, PDF files and photos",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched PDF, photo, vision, multimodal, OCR. Photos appear only as a yes or no field, and PDF files only as the reason the numbers fell (20-monitoring.md) and as something the product is missing (22-second-customer.md). Pictures go to a model only in spring-ai (15-vision.md), in Java; no lab reads a PDF."
+  },
+  {
+   "topic": "An agent with tools over the customer's systems",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-tools.md",
+   "note": ""
+  },
+  {
+   "topic": "An MCP server in front of the customer's systems",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "covered",
+   "where": "12-mcp-server.md",
+   "note": "Only over stdio on one machine. A shared server with sign-in is in mcp-production (06-oauth.md)."
+  },
+  {
+   "topic": "Several agents, agent memory, agents that work for hours, agent skills",
+   "taught_by": [
+    "A",
+    "D",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "langgraph (12-stores.md, 17-multi-agent.md, 22-deep-agents.md), agent-from-scratch (05-context-and-memory.md)",
+   "note": "Agent skills, which Anthropic's posting and our chapter 1 both name, are taught in no lab."
+  },
+  {
+   "topic": "Building with coding agents from a written plan",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched coding agent, Claude Code, Cursor, Copilot, spec-driven: nothing."
+  },
+  {
+   "topic": "A demo in the first days, and how to run it",
+   "taught_by": [
+    "A",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "13-day-five-demo.md",
+   "note": ""
+  },
+  {
+   "topic": "A screen the customer's people really use",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "partly",
+   "where": "13-day-five-demo.md",
+   "note": "The demo is an address that answers with JSON. Later chapters say the drafts are on the adjusters' screens, but no screen is built or shown."
+  },
+  {
+   "topic": "A golden set, evals, a gate on every change, and reading the failures",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "14-golden-set.md, 15-evals.md, 16-failure-analysis.md",
+   "note": ""
+  },
+  {
+   "topic": "Made-up data while the real data is still locked away",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "evals-and-observability (09-golden-set.md)",
+   "note": "That lab makes test questions with a model. The FDE case, a first version before the customer gives access, is not taught: here the real files arrive in week one."
+  },
+  {
+   "topic": "Protecting personal data: keep less, hide it in logs, know the law",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "17-privacy.md",
+   "note": ""
+  },
+  {
+   "topic": "Guardrails, and text that gives the model orders",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "covered",
+   "where": "17-privacy.md",
+   "note": "One concept and one task; the full subject is the agent-security lab."
+  },
+  {
+   "topic": "Who may use it and with which rights: company sign-in, roles, service accounts, a secret store",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "05-customer-database.md, 12-mcp-server.md, 21-handover.md",
+   "note": "A read-only database connection, a key from the environment, and one Go deeper paragraph on sign-in. The /triage address answers anybody who can reach it. Searched single sign-on, SAML, role, permission: nothing. Passwords, tokens and roles are in fastapi-first-api (16, 17); single sign-on is in no lab."
+  },
+  {
+   "topic": "Passing the customer's security and governance review",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "17-privacy.md",
+   "note": "Priya asks two good questions and the code answers them. There is no page to hand in: where the data goes, who can read it, what is logged, a record of this use of AI."
+  },
+  {
+   "topic": "Getting it onto the customer's machines: container, their cloud and network, test and production, setup as code",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched docker, container, Kubernetes, Terraform, cloud, VPC, on-premises: no lesson text. Containers and clusters are taught in docker-start-to-ship and kubernetes-from-zero; Terraform is in no lab."
+  },
+  {
+   "topic": "Staying up: pacing, caching, time limits, a fallback",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "18-reliability.md",
+   "note": ""
+  },
+  {
+   "topic": "A hidden trial week, and go-live rules agreed before it",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "19-human-review.md",
+   "note": ""
+  },
+  {
+   "topic": "Rolling out in steps, training the users, and getting them to use it",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "19-human-review.md, 20-monitoring.md",
+   "note": "Growing step by step and making disagreement easy are in one Go deeper step; the rollout to every office is one sentence of story. Searched training, adoption, change management: nothing."
+  },
+  {
+   "topic": "Watching it live: speed, errors, the inputs, business numbers, alerts",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "20-monitoring.md",
+   "note": "Traces and tools such as Phoenix are in evals-and-observability (02 to 06)."
+  },
+  {
+   "topic": "When it goes wrong: how serious, the off switch, going back, what we learned",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "20-monitoring.md, 21-handover.md",
+   "note": "The runbook has a table of three alerts with a first step and an owner. Searched kill switch, switch off, rollback, severity, postmortem: nothing."
+  },
+  {
+   "topic": "Handover: settings outside the code, a smoke test, checks on every change, a runbook",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "21-handover.md",
+   "note": ""
+  },
+  {
+   "topic": "Proving the value: the result against the start, in money, and the brief for the sponsor",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "01-the-role.md, 22-second-customer.md",
+   "note": "The start is measured (12.2 days) and a goal set (5 days by 31 December), but no chapter measures the result. The field report step tells the learner to write 'the measured number'; there is none."
+  },
+  {
+   "topic": "From one customer to a product: a shared core, settings per customer, field notes",
+   "taught_by": [
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "22-second-customer.md",
+   "note": ""
+  },
+  {
+   "topic": "Interview practice and a portfolio",
+   "taught_by": [
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched interview, portfolio, resume: only customer interviews."
+  }
+ ],
+ "version": {
+  "ours": "Python 3.12; OpenAI Python SDK 1.57.4; anthropic 0.42.0; MCP Python SDK 2.3.0; FastAPI 0.165.0; Starlette 1.10.0; Uvicorn 0.54.0; httpx 0.28.1; pydantic 2.14.4; pydantic-settings 2.16.3; pytest 9.2.0; model gpt-4o-mini behind the gateway name ai-chat; the CI file in chapter 21 uses actions/checkout@v4 and actions/setup-python@v5",
+  "current": "OpenAI Python SDK 3.76.1 (23 December 2026); MCP Python SDK 2.4.1 (23 December 2026); FastAPI 0.168.4; Starlette 1.11.2; Uvicorn 0.58.0; httpx 0.29.0; pydantic 2.14.4; pydantic-settings 2.16.4; pytest 9.2.0; actions/checkout v7.0.1; actions/setup-python v7.1.0; OpenAI names gpt-6-luna as the replacement for gpt-4o-mini",
+  "source": "https://pypi.org/pypi/<package>/json for each package; https://developers.openai.com/api/docs/deprecations; https://github.com/actions/checkout/releases; https://github.com/actions/setup-python/releases; https://blog.github.com/changelog/2026-09-24-node-20-is-no-longer-available-in-github-actions/",
+  "problem": "1) Urgent: OpenAI shuts down gpt-4o-mini on 14 January 2027. The checks keep passing (they use recorded runs and a stand-in model), but every live step fails until the gateway name ai-chat points at another model, and after that the printed results of chapters 8 to 21 can no longer be repeated. Its prices (0.15 and 0.60 dollars) are written into chapter 8's gateway.py, its check (tests/first-call/test_ch08.py) and chapter 20's monitor.py. 2) The OpenAI SDK is from 13 December 2024, two major versions behind. 3) The CI file in chapter 21 uses two actions made for Node 20, which GitHub removed from its runners in September 2026; GitHub tells users to move to versions made for Node 24. The notice does not say whether the old ones still run. Everything else is days or weeks behind."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Measure the result: take the claims of the live weeks, count days to decide and adjuster hours again, compare with 12.2 days and the goal of 5, put it in rupees, and write the one page brief for Meera and her board",
+   "why": "Chapter 3 sets a goal for 31 December 2026 and calls it one 'you can win or lose'; the course ends in February and never says whether it was won. A, B and C all end with a result for the customer, and D has a template for it.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Put Claimdesk on the customer's machines: a container, the customer's server or cloud account and network rules, separate test and production, setup written as code, a way back to the last version",
+   "why": "The title says deployed, and A, C, D and the employers all ask for it, but the course has no word about it: Claimdesk is only ever started by hand in the learner's folder. Our Docker and Kubernetes labs cover the tools, not a customer's rules, and Terraform is in no lab.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Read the PDF estimates and the photos",
+   "why": "The course's own numbers point here: photos cost 44.6 percent of the adjusters' time (chapter 2), PDF attachments halve the benefit (chapter 20), and the field report lists it as missing (chapter 22). A and D teach it. No lab in Python does.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Company sign-in, roles and the review paper: who may open a claim, a service account per system, what is logged, where the data goes, an off switch",
+   "why": "B and C each give this a full module, and it is what stops real pilots at a large company. Here the service answers anybody who can reach it, and the review is two questions in a story.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Get people to use it: map who decides and who can block, train the adjusters, roll out office by office, and measure how often a draft is changed",
+   "why": "B has a module on it, C maps the people in its first course, and the employers judge the job by real use. Our lab gives it a few lines in Go deeper steps.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Compare two designs for one need (for example rules, a single model call, or an agent) and write a one page decision record",
+   "why": "A, C and D all make the learner defend a design. Here every design arrives already chosen.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "Two coding tasks in every chapter with an automatic check, all for one customer. A relies on a peer supporter, B on the instructor, D checks nothing, and C's page does not say.",
+  "A hidden trial week done with data: safe and dangerous disagreements kept apart, go-live rules agreed first, and the same week replayed after the fix (19-human-review.md).",
+  "Real model answers with their mistakes: two quiet attack emails that worked (17-privacy.md), and accuracy raised from 73.3 to 93.3 percent by plain code (16-failure-analysis.md).",
+  "An old XML service and a messy export handled in real code, with a report by row and field (04, 06, 07).",
+  "A second customer on the same core: an adapter and a settings block instead of a copy (22-second-customer.md)."
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/forward-deployed-engineer/chapters/20-monitoring.md:50-52",
+   "text": "Imagine 20 requests: 19 take 1.3 seconds and one takes 30 seconds ... The p95 is the time that 95% of requests beat: here, the slow one.",
+   "correct": "By the rule the lesson gives in its next paragraph (position ceil(95 / 100 * 20) = 19), the p95 of these 20 requests is 1.3 seconds: the slow one stays hidden. With two slow requests out of 20 the p95 is 30 seconds and the average about 4.2 seconds.",
+   "source": "The lab's own percentile function (starter/20-monitoring/monitor.py), run on [1300] * 19 + [30000]: it returns 1300"
+  },
+  {
+   "where": "labs/forward-deployed-engineer/chapters/13-day-five-demo.md:199-203",
+   "text": "curl ... -d @data/e24.json, -d @data/e26.json, -d @data/short.json",
+   "correct": "These three files are not in the learner's folder, so the commands cannot be repeated; only sample.json is there. In chapter 17 (line 197) 'python inject.py' is not there either.",
+   "source": "File list of starter/13-day-five-demo/data (claimdesk.db, sample.json) and starter/17-privacy (data, privacy.py)"
+  },
+  {
+   "where": "labs/forward-deployed-engineer/chapters/10-policy-lookup.md:69-70",
+   "text": "Every time a search engine ranks a page because it shares your rare words, it is using her idea, and so does `find_clauses` in this chapter.",
+   "correct": "find_clauses gives every shared word one point, rare or common; only the STOP list is close to her idea, as the same step says a few lines earlier.",
+   "source": "solution/10-policy-lookup/lookup.py (len(q & words(...))) and the lesson's own table, where 'without' scores the same as 'deductible'"
+  },
+  {
+   "where": "labs/forward-deployed-engineer/chapters/17-privacy.md:42",
+   "text": "India's Digital Personal Data Protection Act (2023) makes this a legal duty too",
+   "correct": "Not yet: the duties on notice, consent and security start eighteen months after the rules of November 2025, in May 2027. One added sentence is enough. evals-and-observability/chapters/05-sessions-and-pii.md:160 has the same small gap.",
+   "source": "https://chambers.com/articles/s-r-data-india-s-digital-personal-data-protection-regime-takes-effect; the government's own note on the rules: https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf (eighteen-month period)"
+  }
+ ],
+ "verdict": "The course is stronger than the others in one way: it follows one customer from the first meeting to a second customer, with checked code in every chapter and real model mistakes. Its true gaps are at the end of the job: it never measures whether its own goal was met, never puts the system on the customer's machines, and never reads the photos and PDF files that its own numbers blame."
+}

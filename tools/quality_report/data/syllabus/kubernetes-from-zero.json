@@ -1,0 +1,548 @@
+{
+ "lab": "kubernetes-from-zero",
+ "courses": [
+  {
+   "key": "A",
+   "name": "Certified Kubernetes Application Developer (CKAD)",
+   "by": "Mumshad Mannambeth, KodeKloud",
+   "platform": "KodeKloud",
+   "url": "https://kodekloud.com/courses/certified-kubernetes-application-developer-ckad",
+   "size": "13 modules, 188 topics, 14.75 h of video",
+   "rating": "",
+   "learners": "",
+   "updated": "Newest entry on the page: 26 May 2025 (labs moving to Kubernetes 1.33)",
+   "why_best": "A full course for the developer exam, with a practice test after most lessons.",
+   "syllabus_from": "The course page, the full list of lessons and labs.",
+   "hands_on": "Practice tests in a real terminal in the browser, checked automatically, then challenges and mock exams."
+  },
+  {
+   "key": "B",
+   "name": "DevOps with Kubernetes",
+   "by": "University of Helsinki",
+   "platform": "Free university course (courses.mooc.fi)",
+   "url": "https://courses.mooc.fi/org/uh-cs/courses/devops-with-kubernetes-2026",
+   "size": "5 parts, 49 exercises",
+   "rating": "",
+   "learners": "",
+   "updated": "A 2026 edition is running; the public source I read last changed on 11 June 2025",
+   "why_best": "Free, and it takes one project from a laptop cluster to Google's cloud, with a pipeline, GitOps and a service mesh.",
+   "syllabus_from": "Every chapter of the course's public source (https://github.com/kubernetes-hy/kubernetes-hy.github.io), the full list. The 2026 pages need a browser and could not be read.",
+   "hands_on": "Exercises on the learner's own cluster (k3d, then Google Kubernetes Engine), handed in; not checked by a machine."
+  },
+  {
+   "key": "C",
+   "name": "Kubernetes: Beginner to Pro",
+   "by": "Sid Palas, DevOps Directive",
+   "platform": "YouTube and the author's site, free",
+   "url": "https://courses.devopsdirective.com/kubernetes-beginner-to-pro",
+   "size": "16 modules",
+   "rating": "",
+   "learners": "",
+   "updated": "Code last changed on 6 October 2025",
+   "why_best": "Free, with all code public (2.0k stars on GitHub), from the first pod to several environments, cluster upgrades and GitOps.",
+   "syllabus_from": "The course page (full list of modules) and the README of the modules in its repository (https://github.com/sidpalas/devops-directive-kubernetes-course).",
+   "hands_on": "The learner runs the repository's commands on KinD, Civo or Google's cloud; nothing is checked automatically."
+  },
+  {
+   "key": "D",
+   "name": "Introduction to Kubernetes (LFS158)",
+   "by": "The Linux Foundation",
+   "platform": "Linux Foundation Training",
+   "url": "https://training.linuxfoundation.org/training/introduction-to-kubernetes/",
+   "size": "17 chapters, 15 to 20 hours",
+   "rating": "4.6 of 5",
+   "learners": "",
+   "updated": "Page changed on 28 May 2026",
+   "why_best": "The free introduction from the foundation that runs the Kubernetes exams.",
+   "syllabus_from": "The course page, the full list of chapter titles. It does not show what is inside a chapter, so I count D only where a title names the topic; pods and Deployments come from 'Kubernetes Building Blocks' and 'Deploying a Standalone Application'.",
+   "hands_on": "'Hands-on Labs & Assignments', with Minikube; the page does not say how they are checked."
+  },
+  {
+   "key": "E",
+   "name": "Kubernetes tutorials",
+   "by": "The Kubernetes project",
+   "platform": "kubernetes.io, free",
+   "url": "https://kubernetes.io/docs/tutorials/",
+   "size": "21 entries in 8 groups; the first, Kubernetes Basics, has 6 modules",
+   "rating": "",
+   "learners": "",
+   "updated": "6 July 2026",
+   "why_best": "The project's own teaching pages.",
+   "syllabus_from": "The tutorials page (full list) and the Kubernetes Basics pages on creating a cluster and updating an app. I also read the official skills list of the CKAD v1.37 exam, because our last chapter says the lab covers it: https://training.linuxfoundation.org/certification/certified-kubernetes-application-developer-ckad/",
+   "hands_on": "The learner types the commands on Minikube; nothing is checked."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "What Kubernetes is for, where it came from, and the parts of a cluster",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "00-first-pod.md, 01-api-objects.md",
+   "note": "The parts are named in a table (00-first-pod.md:50-53) and then met one by one. etcd gets one sentence (01-api-objects.md:431-433)."
+  },
+  {
+   "topic": "Getting a cluster of your own: a local one (kind, minikube, k3d) or a managed one in a cloud",
+   "taught_by": [
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "The lab machine comes with a cluster. No local tool and no managed Kubernetes service is named anywhere; kubeadm appears only as something for later (24-ship.md:147, 166)."
+  },
+  {
+   "topic": "Pods: the manifest, what is inside one, init containers and sidecars",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "00-first-pod.md, 02-inside-a-pod.md",
+   "note": "Uses native sidecars, the current way."
+  },
+  {
+   "topic": "kubectl and the API: apply, dry run, diff, explain, namespaces, labels, output formats",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-api-objects.md",
+   "note": "A also has a lesson on imperative commands. Ours never shows how to generate a first manifest with kubectl create and --dry-run=client -o yaml; it uses that only to update ConfigMaps and Secrets (08-whole-board.md:218)."
+  },
+  {
+   "topic": "Deployments and ReplicaSets: copies that are replaced by themselves",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-deployments.md",
+   "note": ""
+  },
+  {
+   "topic": "Services, DNS names inside the cluster, NodePort and LoadBalancer",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-services-dns.md, 15-gateway.md",
+   "note": ""
+  },
+  {
+   "topic": "Settings from outside the image: ConfigMaps, Secrets, environment variables, command and args",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-config-secrets.md, 08-whole-board.md",
+   "note": "How command and args replace the image's ENTRYPOINT and CMD is one table row (08-whole-board.md:27). A gives it two lessons and a practice test."
+  },
+  {
+   "topic": "Keeping secret values safe: encryption at rest, External Secrets, Sealed Secrets, SOPS",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "05-config-secrets.md",
+   "note": "Explained in one table row and one paragraph (231, 234-237), never done. A encrypts Secrets in the cluster's store, B encrypts a file with SOPS, C installs the External Secrets Operator."
+  },
+  {
+   "topic": "Storage that outlives a pod: volumes, claims and storage classes",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-storage.md",
+   "note": ""
+  },
+  {
+   "topic": "StatefulSets for databases, and who should run the database: you, an operator or the cloud",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-postgres.md",
+   "note": "The choice between the three is a short table (275-279). C installs a Postgres operator; ours only names CloudNativePG."
+  },
+  {
+   "topic": "Jobs and CronJobs, and backing up the database",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "07-postgres.md, 14-backups.md",
+   "note": "Ours also proves the backup by restoring it. A teaches Jobs and CronJobs, but I saw no backup lesson there."
+  },
+  {
+   "topic": "DaemonSets: one pod on every node",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "The word appears only inside a kubectl flag (19-disruptions.md:72). The need is mentioned (a log collector on each node, 20-observability.md:56), the object never. CKAD v1.37 names it in its list of skills."
+  },
+  {
+   "topic": "Health checks: startup, readiness and liveness probes",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "09-probes.md",
+   "note": "C uses only a readiness probe."
+  },
+  {
+   "topic": "Finding out why something is broken: events, logs, exec, ephemeral containers, port-forward",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "10-debugging.md",
+   "note": "Four faults to find in a broken copy. In A I saw lessons on logs and monitoring, none on debugging."
+  },
+  {
+   "topic": "Requests, limits and quotas for memory and CPU",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "11-resources.md",
+   "note": "C leaves quotas out."
+  },
+  {
+   "topic": "New versions without downtime: rolling updates, rollback, canary and blue-green",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "12-rolling-updates.md, 15-gateway.md",
+   "note": "The canary is a task. Blue-green is one sentence (12-rolling-updates.md:263-264); A has a lesson on it."
+  },
+  {
+   "topic": "Adding copies automatically under load",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "covered",
+   "where": "13-autoscaling.md",
+   "note": "Adding nodes is only named (217); B does it on Google's cloud."
+  },
+  {
+   "topic": "Ingress: HTTP routes by host and path",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "15-gateway.md",
+   "note": "One file with its output, as a comparison (171-194): nothing to run and no task. Teaching the Gateway API first is right, because the Ingress API is frozen, but CKAD v1.37 still asks for Ingress and the lesson itself says existing clusters are full of it."
+  },
+  {
+   "topic": "The Gateway API, the successor of Ingress",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "covered",
+   "where": "15-gateway.md",
+   "note": "HTTPS is one clause in a table (30): no certificate and no TLS listener. I saw no TLS lesson in the five either; C names cert-manager as an exercise."
+  },
+  {
+   "topic": "Who may do what: service accounts, roles, kubeconfig",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "16-rbac.md",
+   "note": ""
+  },
+  {
+   "topic": "Locking pods down, and rules the cluster enforces: security contexts, Pod Security Standards, admission policies",
+   "taught_by": [
+    "A",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "17-pod-security.md",
+   "note": "Admission webhooks are explained, not built; A has a lab on them. The built-in policies ours teaches do the same job for simple rules."
+  },
+  {
+   "topic": "NetworkPolicy: which pod may talk to which",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "covered",
+   "where": "18-network-policy.md",
+   "note": "C says it leaves this out, and I did not find it in B."
+  },
+  {
+   "topic": "Choosing where pods run: node labels, affinity, taints and tolerations",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "partly",
+   "where": "19-disruptions.md",
+   "note": "One step (126-181) and a task on anti-affinity and priority. nodeSelector and node affinity are one table row (131), taints and tolerations a paragraph (162-165), with no YAML for any of them. A has separate lessons with practice tests; B does only nodeSelector."
+  },
+  {
+   "topic": "Planned maintenance: draining a node and disruption budgets",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "19-disruptions.md",
+   "note": "B teaches the budgets, C the draining."
+  },
+  {
+   "topic": "Upgrading the cluster, API versions and deprecated APIs",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Cluster upgrades are named as something for later (24-ship.md:147-148). Nothing shows how to find a deprecated API in a manifest and move it, which A teaches with a practice test and CKAD v1.37 names."
+  },
+  {
+   "topic": "Metrics and alerts: kubectl top and Prometheus",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "11-resources.md, 20-observability.md",
+   "note": "A stops at the metrics server."
+  },
+  {
+   "topic": "Dashboards, and logs collected in one place: Grafana, Loki",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "partly",
+   "where": "20-observability.md",
+   "note": "Central log stores are one sentence (55-57), Alertmanager another (186-187), and Grafana is never named. B installs Grafana and Loki."
+  },
+  {
+   "topic": "Kustomize: one set of files for several environments",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "21-kustomize.md",
+   "note": "The staging copy is built but never applied, because the machine has room for one Busboard (141)."
+  },
+  {
+   "topic": "Helm: your own chart, releases, upgrade and rollback",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "22-helm.md",
+   "note": "With rules for the values and a test pod."
+  },
+  {
+   "topic": "Helm: finding and installing charts that other people wrote",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "22-helm.md",
+   "note": "A reading step (165-188). The lab's setup installed the three charts; helm repo add, search, show values and pull never appear. CKAD v1.37 asks for 'Use the Helm package manager to deploy existing packages'."
+  },
+  {
+   "topic": "New kinds of object and operators: CRDs and controllers",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "23-operator.md",
+   "note": "The operator's code is given; the learner writes its schema and its rights. In B's exercise they write the controller themselves."
+  },
+  {
+   "topic": "Images from a registry: pushing, private images, pull secrets",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Images are built on the node's own Docker, so nothing is pushed or pulled with a password (one clause on registries, 00-first-pod.md:215). docker-start-to-ship chapter 20 teaches registries, but not how a cluster signs in to one."
+  },
+  {
+   "topic": "From a git push to the cluster: CI, CD and GitOps (Argo CD, Flux)",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "12-rolling-updates.md, 16-rbac.md, 21-kustomize.md, 24-ship.md",
+   "note": "GitOps is named in a few sentences (12-rolling-updates.md:251, 21-kustomize.md:205-206, 24-ship.md:97 and 152). Chapter 16 makes an identity for a CI job, but there is no job."
+  },
+  {
+   "topic": "A service mesh: encrypted traffic and traffic numbers between services",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "partly",
+   "where": "18-network-policy.md",
+   "note": "One sentence (231-233). Only B teaches it, so I do not count it as a gap for a first course."
+  },
+  {
+   "topic": "Working on code inside the cluster: live reload with Tilt or Skaffold",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Every change is docker build and kubectl apply by hand. Only C teaches it."
+  }
+ ],
+ "version": {
+  "ours": "Kubernetes 1.37.3 (k3s v1.37.3+k3s1), Helm 4.3.3, Traefik 3.7 with Gateway API 1.7, Prometheus 3.16.0",
+  "current": "Kubernetes 1.38.0 (16 December 2026); newest 1.37 is 1.37.4 (8 December 2026). k3s: v1.37.4+k3s1 (16 December) is the latest stable, 1.38 exists only as release candidates. Helm 4.3.3. Traefik 3.8.3, with 3.7 still getting fixes. Gateway API 1.7.1. Prometheus 3.17.0 (10 December 2026)",
+  "source": "https://kubernetes.io/releases/ ; https://github.com/k3s-io/k3s/releases ; https://github.com/helm/helm/releases ; https://github.com/traefik/traefik/releases ; https://github.com/kubernetes-sigs/gateway-api/releases ; https://github.com/prometheus/prometheus/releases",
+  "problem": "One patch behind on k3s: move to v1.37.4+k3s1. Kubernetes 1.38 came out on 16 December, after the lab was written, and k3s has no stable 1.38 yet, so staying on 1.37 is right for now. Before moving to 1.38, change the task cluster_facts (01-api-objects.md:385-417, checked in tests/ch01.py:50): it asks for the kubelet's cgroupDriver setting, which 1.38 deprecates and the kubelet refuses by default (https://kubernetes.io/blog/2026/11/23/kubernetes-v1-38-sneak-peek/). I could not try the task on 1.38."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "From a git push to the cluster: a pipeline that builds, tests, pushes and deploys, then GitOps with Argo CD or Flux",
+   "why": "B and C teach it from end to end. Ours names it in a few sentences, so every deploy in 25 chapters is typed by hand, and no other lab on the platform fills the gap.",
+   "size": "a chapter"
+  },
+  {
+   "what": "DaemonSets, and API versions with deprecated APIs",
+   "why": "The official CKAD v1.37 list names both. Ours teaches neither, while its last chapter says the course covers every CKAD topic, and that exam costs 445 dollars.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Ingress, done by the learner",
+   "why": "Four of the five teach it and CKAD v1.37 asks for it. Ours shows one file and its output, with nothing to run and no task.",
+   "size": "a step"
+  },
+  {
+   "what": "A cluster of your own: kind, minikube or k3d on a laptop, and what changes on a managed cloud cluster",
+   "why": "Four of the five teach it, near the start. Ours never names a tool, so a learner who finishes cannot carry on at home or at work without looking elsewhere.",
+   "size": "a step"
+  },
+  {
+   "what": "A private registry with a pull secret",
+   "why": "At work, images come from a registry that asks for a password, and a missing pull secret is an everyday reason for ImagePullBackOff. B pushes from its first chapter and C creates the secret; here images are built on the node and never pulled.",
+   "size": "a step"
+  },
+  {
+   "what": "Install somebody else's Helm chart: find it, read its values, override them, pin the version, upgrade",
+   "why": "B and C do it, A has practice tests on Helm, and it is the one Helm skill the CKAD list names. Ours is a reading step, because lab machines have no open internet; a small chart repository inside the lab would solve that.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "Updates measured, not promised: the lesson counts the requests a restart loses, and the task is to release a new version without losing one.",
+  "An outage spread on purpose by a wrong liveness probe, then survived with the right probes.",
+  "Security as a whole: every workload passes the restricted level, the cluster refuses :latest images and missing memory limits through its own rules, and eight connections between pods are tested one by one.",
+  "Trouble that is planned: a backup proved by restoring it, a drain refused by the database's budget, and a final release check that deletes the database pod and watches it come back.",
+  "Current Kubernetes (Gateway API canary, native sidecars, in-place resize), and all 50 tasks run on the learner's own cluster and are checked automatically. Of the five, I saw automatic checks only in A."
+ ],
+ "factual_errors": [
+  {
+   "where": "24-ship.md:163 and 166",
+   "text": "every topic: pods, init and sidecars, Deployments and rollouts, Jobs [...] Take the CKAD first: this course is its syllabus.",
+   "correct": "Not every topic. The exam's own list names 'Choose and use the right workload resource (Deployment, DaemonSet, CronJob, etc.)' and 'Understand API deprecations', and the course teaches neither. Ingress and installing existing Helm charts are on the list too, and here the learner only reads about them.",
+   "source": "https://training.linuxfoundation.org/certification/certified-kubernetes-application-developer-ckad/"
+  },
+  {
+   "where": "18-network-policy.md:182-183",
+   "text": "`namespaceSelector` and `podSelector` as two list items in `01-dns.yaml`: that allows DNS to every pod in kube-system and to every `kube-dns` pod anywhere.",
+   "correct": "A podSelector on its own selects pods only in the policy's own namespace, here busboard, not anywhere.",
+   "source": "https://kubernetes.io/docs/concepts/services-networking/network-policies/ : 'This selects particular Pods in the same namespace as the NetworkPolicy'"
+  },
+  {
+   "where": "00-first-pod.md:76",
+   "text": "running Kubernetes **1.37** (the current version; 1.37.0 came out on 26 August 2026)",
+   "correct": "True when written. Since 16 December 2026 the current version is 1.38; 1.37 is supported until 28 October 2027.",
+   "source": "https://kubernetes.io/releases/"
+  },
+  {
+   "where": "22-helm.md:196-197",
+   "text": "waits for readiness using the same rules as kubectl (kstatus)",
+   "correct": "kstatus is a separate library from the Kubernetes cli-utils project, and kubectl does not use it.",
+   "source": "https://github.com/helm/community/blob/main/hips/hip-0022.md ; kubectl's dependencies do not include cli-utils: https://github.com/kubernetes/kubernetes/blob/master/staging/src/k8s.io/kubectl/go.mod"
+  },
+  {
+   "where": "15-gateway.md:292",
+   "text": "know why Ingress NGINX was retired (IngressNightmare, March 2026)",
+   "correct": "IngressNightmare was made public in March 2025, as line 203 of the same chapter says. March 2026 is when Ingress NGINX had its last releases.",
+   "source": "https://www.wiz.io/blog/ingress-nginx-kubernetes-vulnerabilities (24 March 2025)"
+  },
+  {
+   "where": "09-probes.md:281",
+   "text": "A copy of Busboard arrives broken in six different ways",
+   "correct": "Chapter 10 has four faults.",
+   "source": "10-debugging.md:11 : 'Triage four faults in the staging copy'"
+  },
+  {
+   "where": "11-resources.md:49-50",
+   "text": "Chapter 0 of this course found the kubelet setting exactly those numbers on this machine's containers.",
+   "correct": "Chapter 0 never looks at these numbers (the kubelet's OOM scores). Show them here, or remove the sentence.",
+   "source": "00-first-pod.md: a search for OOM, QoS and BestEffort finds nothing"
+  }
+ ],
+ "verdict": "For running an application on Kubernetes this lab stands level with the best of these courses, and on safe updates, pod security and proven backups it goes further than what I saw in them. It is not yet the full CKAD syllabus its last chapter promises (DaemonSets and API deprecations are missing, Ingress is only shown), and a learner never deploys from a pipeline, starts a cluster of their own or pulls from a private registry."
+}

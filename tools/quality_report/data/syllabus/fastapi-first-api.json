@@ -1,0 +1,523 @@
+{
+ "lab": "fastapi-first-api",
+ "courses": [
+  {
+   "key": "A",
+   "name": "FastAPI Tutorial and Advanced User Guide",
+   "by": "The FastAPI project (Sebastian Ramirez)",
+   "platform": "Free official documentation, fastapi.tiangolo.com",
+   "url": "https://fastapi.tiangolo.com/tutorial/",
+   "size": "51 tutorial pages, 36 advanced pages, 9 deployment pages, 12 how-to pages",
+   "rating": "",
+   "learners": "",
+   "updated": "follows FastAPI 0.168.4 (21 December 2026)",
+   "why_best": "The official course for the framework, and the one this lab says it follows.",
+   "syllabus_from": "The full menu in the docs' public GitHub repository, and the text of the pages that decide a gap.",
+   "hands_on": "Complete programs to copy and run, with a live /docs page. Nothing is checked."
+  },
+  {
+   "key": "B",
+   "name": "FastAPI - The Complete Course (Beginner + Advanced)",
+   "by": "Eric Roby and Chad Darby",
+   "platform": "Paid video course, Udemy",
+   "url": "https://www.udemy.com/course/fastapi-the-complete-course/",
+   "size": "241 lectures, 21 h 28 min",
+   "rating": "4.6 (9,919 ratings, as shown by a class-listing site)",
+   "learners": "63,568 (same listing)",
+   "updated": "11/2025 (same listing)",
+   "why_best": "The FastAPI course with the most ratings found on Udemy.",
+   "syllabus_from": "Part of the list: the first 10 section titles and the topic list on ctgoodjobs.hk, and the project folders in the course's public GitHub repository. Udemy itself was not opened.",
+   "hands_on": "The learner types every line along with the videos, in five projects. No automatic check is mentioned."
+  },
+  {
+   "key": "C",
+   "name": "Python FastAPI Tutorial: Full Course for Beginners",
+   "by": "Corey Schafer",
+   "platform": "Free videos, YouTube",
+   "url": "https://developereducators.com/best/fastapi/",
+   "size": "19 parts, 14 h 24 min",
+   "rating": "",
+   "learners": "218,000 views of the full video, 443,000 of part 1 (as listed)",
+   "updated": "January to May 2026",
+   "why_best": "The newest complete free course found, and the most watched one of its length on the list read: one full-stack app from the first route to a server and a container.",
+   "syllabus_from": "The titles of all 19 parts on developereducators.com. YouTube itself was not opened.",
+   "hands_on": "Follow the videos and build one web app. No automatic check is mentioned."
+  },
+  {
+   "key": "D",
+   "name": "Test-Driven Development with FastAPI and Docker",
+   "by": "TestDriven.io",
+   "platform": "Paid text course, testdriven.io",
+   "url": "https://testdriven.io/courses/tdd-fastapi/",
+   "size": "2 parts, 19 chapters, about 10 hours",
+   "rating": "",
+   "learners": "",
+   "updated": "23 April 2025",
+   "why_best": "A specialist course on what comes after the basics: tests first, async Postgres, Docker, and automatic builds and deploys.",
+   "syllabus_from": "The course page: the full list of chapters and learning goals.",
+   "hands_on": "One text-summary service built test-first on the learner's own computer. No check by the site is mentioned."
+  },
+  {
+   "key": "E",
+   "name": "FastAPI Beyond CRUD (2026 Edition)",
+   "by": "Ssali Jonathan",
+   "platform": "Free text and video course, fastapi-beyond-crud-docs.pages.dev",
+   "url": "https://fastapi-beyond-crud-docs.pages.dev/",
+   "size": "16 chapters",
+   "rating": "484 GitHub stars",
+   "learners": "",
+   "updated": "2026 edition",
+   "why_best": "The free course that goes furthest into a real back end: async Postgres, roles, refresh tokens, e-mail and a job queue.",
+   "syllabus_from": "The site's full contents; the text of all 16 chapters was searched for each topic.",
+   "hands_on": "Build a book API along with the text. No automatic check is mentioned."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "Routes, path and query parameters, HTTP methods",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-first-api.md, 02-http.md, 03-path-and-query.md",
+   "note": ""
+  },
+  {
+   "topic": "Status codes and the HTTP conversation itself",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "02-http.md, 08-errors.md",
+   "note": "Read line by line with curl."
+  },
+  {
+   "topic": "Rules on parameters: Annotated, Query and Path",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "04-validation.md",
+   "note": ""
+  },
+  {
+   "topic": "Request bodies: Pydantic models and nested models",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-request-body.md, 06-models.md",
+   "note": "Validators of your own are in Go deeper only, with a tested example."
+  },
+  {
+   "topic": "Response models that hide fields",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-responses.md",
+   "note": ""
+  },
+  {
+   "topic": "Errors: HTTPException, own exceptions and handlers",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-errors.md",
+   "note": ""
+  },
+  {
+   "topic": "Changing and deleting: PUT, PATCH, DELETE",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-updates.md, 13-crud.md",
+   "note": ""
+  },
+  {
+   "topic": "Pages of results",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "04-validation.md, 13-crud.md",
+   "note": ""
+  },
+  {
+   "topic": "Forms, headers and file uploads",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "10-files.md",
+   "note": "The size check is by hand; FastAPI's own max_body_size (since 0.164.0) is not named. Cloud storage in Go deeper."
+  },
+  {
+   "topic": "Cookies",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "No mention (searched cookie, set_cookie, csrf)."
+  },
+  {
+   "topic": "Dependencies: Depends, yield and guards",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-dependencies.md",
+   "note": ""
+  },
+  {
+   "topic": "A database through an ORM",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "12-database.md, 13-crud.md",
+   "note": "SQLModel on SQLite."
+  },
+  {
+   "topic": "A database server (PostgreSQL or MySQL)",
+   "taught_by": [
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "12-database.md, 21-capstone.md",
+   "note": "Only an address in the text; Lostdesk never runs on one, and the sentence about it is wrong (see factual_errors)."
+  },
+  {
+   "topic": "Related tables: relationships and joins",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "21-capstone.md",
+   "note": "Two foreign key columns. No relationship attribute, no join, no nested answer."
+  },
+  {
+   "topic": "Migrations with Alembic",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "12-database.md, 21-capstone.md",
+   "note": "Named as the usual tool; no migration is ever written or run."
+  },
+  {
+   "topic": "Async database access",
+   "taught_by": [
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "No mention (searched AsyncSession, asyncpg, async engine). C makes its app async in part 7; its titles do not show whether the database too."
+  },
+  {
+   "topic": "Bigger applications: routers and packages",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "14-bigger-app.md",
+   "note": ""
+  },
+  {
+   "topic": "Tests with TestClient and a test database",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "15-testing.md",
+   "note": "The learner's tests must fail on planted bugs."
+  },
+  {
+   "topic": "Faking outside services, coverage, many inputs for one test",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "15-testing.md",
+   "note": "Coverage and parametrize in Go deeper; no outside service is faked."
+  },
+  {
+   "topic": "Sign-up, and users kept in the database",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "The two staff members live in a dictionary in the code; no route creates a user."
+  },
+  {
+   "topic": "Password hashing and login with a JWT",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "16-security.md",
+   "note": "Argon2, and equal time for unknown names."
+  },
+  {
+   "topic": "The current user, roles, and only your own data",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "17-current-user.md",
+   "note": "The role is a task, ownership a worked example. Only chapters 16 and 17 use the login: the capstone goes back to the shared desk key of chapter 10."
+  },
+  {
+   "topic": "Refresh tokens, signing out and scopes",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "16-security.md, 17-current-user.md",
+   "note": "Go deeper only."
+  },
+  {
+   "topic": "E-mail: confirm an address, reset a password",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Never taught (searched smtp, email, password reset). The word email appears twice, in passing."
+  },
+  {
+   "topic": "Middleware and CORS",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "19-settings.md",
+   "note": ""
+  },
+  {
+   "topic": "Settings from the environment",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "19-settings.md",
+   "note": ""
+  },
+  {
+   "topic": "Background tasks",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "18-background.md",
+   "note": ""
+  },
+  {
+   "topic": "A job queue with its own worker",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "partly",
+   "where": "18-background.md",
+   "note": "Celery and ARQ are named in Go deeper."
+  },
+  {
+   "topic": "async, await, and what blocks the event loop",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "18-background.md",
+   "note": "Measured: 1.01 s against 5.01 s."
+  },
+  {
+   "topic": "Live updates with server-sent events",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "covered",
+   "where": "20-live.md",
+   "note": ""
+  },
+  {
+   "topic": "WebSockets",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "partly",
+   "where": "20-live.md",
+   "note": "A row in a comparison table; no code."
+  },
+  {
+   "topic": "HTML pages, templates and static files",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "No mention (searched jinja, template, StaticFiles). A choice for an API course."
+  },
+  {
+   "topic": "The docs page: titles, tags and examples",
+   "taught_by": [
+    "A",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-models.md, 14-bigger-app.md",
+   "note": ""
+  },
+  {
+   "topic": "Putting it online: server, HTTPS, containers, tests on every push",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "21-capstone.md",
+   "note": "fastapi run with two workers is shown and explained well; the image recipe is not built and automatic tests are not mentioned. Containers are taught in docker-start-to-ship."
+  },
+  {
+   "topic": "Logging, tracing and debugging",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Never taught (searched logging, logger, OpenTelemetry, debugger, breakpoint). Chapters 1, 7, 8 and 16 name the server's log in passing."
+  }
+ ],
+ "version": {
+  "ours": "FastAPI 0.165.0, Starlette 1.10.0, Uvicorn 0.54.0, Pydantic 2.14.4, SQLModel 0.0.50, PyJWT 2.15.1, pwdlib 0.4.2, pytest 9.2.0, Python 3.12",
+  "current": "FastAPI 0.168.4 (21 December 2026), Starlette 1.11.2, Uvicorn 0.58.0, Pydantic 2.14.4, SQLModel 0.0.51, PyJWT 2.15.1, pwdlib 0.4.2, pytest 9.2.0, Python 3.15",
+  "source": "https://fastapi.tiangolo.com/release-notes/, https://pypi.org/pypi/fastapi/json (and the other packages), https://devguide.python.org/versions/, https://www.rfc-editor.org/rfc/rfc9700.html, https://osv.dev",
+  "problem": "Three things moved. FastAPI 0.166.0 (9 December 2026) added lifespan dependencies, and its docs now recommend them for start-up work; chapters 12 and 21 use the older lifespan function, which still works. The login of chapter 16 uses OAuth's password flow, which the current OAuth security guide says must not be used (RFC 9700, January 2025); FastAPI's own tutorial still teaches it, but the lesson should say so. Python 3.12 now gets security fixes only, until October 2028. The release notes from 0.165.0 to 0.168.4 list no breaking change, and the OSV database listed no known vulnerability for any of the 62 pinned packages on 24 December 2026."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "PostgreSQL with Alembic migrations",
+   "why": "Four of five courses run on a database server and three teach Alembic. Ours stays on one SQLite file, and its advice for switching does not work as written.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Related tables: relationship attributes, joins and nested answers",
+   "why": "Three of five teach it. Almost every real API returns things that belong to other things.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Sign-up, users stored in the database, and the login used in the final app",
+   "why": "Three of five teach users in the database. Ours keeps two staff members in a dictionary, and the capstone drops the login for the shared desk key, whose weakness chapter 16 itself explains.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Putting it online: build the image, run the tests on every push, deploy",
+   "why": "Four of five courses teach it, three of them by putting the app on a real server. Ours ends with a checklist and a recipe that is not built.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Async database access",
+   "why": "Two of five teach it. Ours explains async well, then never uses it with the database, where most of the waiting happens.",
+   "size": "a step"
+  },
+  {
+   "what": "Logging",
+   "why": "Chapter 8 says crash details go to the server's log, and chapter 16 complains that the log cannot say who deleted an item, but the course never sets up a logger.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "Server-sent events as a full chapter, with ids and carrying on after a dropped connection. Only the official docs also teach them.",
+  "The learner's own tests must fail on planted bugs, so weak tests are caught.",
+  "Three rows changed in one commit, and a real start-up race between two workers, reproduced and explained.",
+  "Measured lessons: what blocks the event loop, and what an index is worth on 200,000 rows.",
+  "Exact error answers: every kind of bad request is shown with the body FastAPI really sends."
+ ],
+ "factual_errors": [
+  {
+   "where": "21-capstone.md:117-118 (also 12-database.md:240-242)",
+   "text": "use a database built for many writers at once, like PostgreSQL: `LOSTDESK_DATABASE_URL=postgresql://...`, no code change.",
+   "correct": "A code change is needed. The engine line passes connect_args={\"check_same_thread\": False}, an option only SQLite knows. With a PostgreSQL address every connection fails with: invalid connection option \"check_same_thread\". The option must be left out for other databases, and a PostgreSQL driver installed.",
+   "source": "solution/21-capstone/main.py:46, and our own test on 24 December 2026 with SQLAlchemy 2.0.58 and psycopg: with the option it fails at once, without it the program goes on to connect"
+  },
+  {
+   "where": "12-database.md:111-112",
+   "text": "FastAPI's SQL tutorial still uses an older `@app.on_event (\"startup\")` hook; `lifespan` is the newer, recommended way, from the docs' \"Lifespan Events\" page.",
+   "correct": "Out of date since 9 December 2026. The tutorial now registers the function as a lifespan dependency, Depends(create_db_and_tables, scope=\"lifespan\"), and the page, now called Lifespan Dependencies, recommends that over the lifespan function.",
+   "source": "https://fastapi.tiangolo.com/tutorial/sql-databases/ and https://fastapi.tiangolo.com/advanced/lifespan/"
+  },
+  {
+   "where": "15-testing.md:91-92",
+   "text": "This is the recipe of the docs' \"Testing a Database\" page.",
+   "correct": "That page no longer holds a recipe; it only points to the SQLModel docs, where the recipe is.",
+   "source": "https://fastapi.tiangolo.com/how-to/testing-database/"
+  }
+ ],
+ "verdict": "As an introduction to FastAPI itself this lab matches the official tutorial and explains it better, with real answers and measured results. It stops before the part that makes a back end real: a database server with migrations and related tables, users who can sign up, logs, and a deployment."
+}

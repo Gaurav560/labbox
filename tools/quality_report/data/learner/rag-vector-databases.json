@@ -1,0 +1,321 @@
+{
+ "lab": "rag-vector-databases",
+ "chapters": [
+  {
+   "id": "why-rag",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "DeepLearning.AI, Retrieval Augmented Generation, module 1; LangChain, RAG From Scratch; Alammar and Grootendorst, Hands-On Large Language Models, the search and RAG chapter",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "labs/rag-vector-databases/chapters/01-why-rag.md:180",
+     "quote": "If the check says the order is wrong, look at how you break ties",
+     "what_happens": "The check never says the order is wrong. With scored.sort(reverse=True), the usual slip, which turns ties around, it says 'Score each section by how many of the question's words (words(question)) also appear in words(title + ' ' + text)'. The scoring was right, so the learner looks for a fault in the wrong place. Sorting worst first gives the same message.",
+     "fix": "When the right sections come back in another order, say: right sections, wrong order; best first, and equal scores keep the manual's order."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "labs/rag-vector-databases/chapters/01-why-rag.md:174",
+     "quote": "words(section[\"title\"] + \" \" + section[\"text\"])",
+     "what_happens": "Searching only the text, without the title, passes Check.",
+     "fix": "Add a section to the check whose matching word is only in its title."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/rag-vector-databases/chapters/01-why-rag.md:155",
+     "quote": "| FM-3.2 Batteries and memory cards | change, batteries, camera | 3 |",
+     "what_happens": "FM-3.2 says 'trap' twice and the question says 'traps', so I expected 4. The lesson never says that a plural is a different word here, and chapter 9, on word search, does not either.",
+     "fix": "One sentence under the table, with the word stemming."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/rag-vector-databases/chapters/01-why-rag.md:407",
+     "quote": "(chapter 11 shows it)",
+     "what_happens": "Chapter 11 only names the study in one paragraph; nothing is shown.",
+     "fix": "Write: chapter 11 comes back to it."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "needs_model": 3
+   },
+   "tasks": [
+    {
+     "id": "keyword_search",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "context_prompt",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "keyword_search",
+    "what": "a stable sorted(hits, key=overlap, reverse=True)[:k] with no positions, and again with heapq.nlargest; the prompt built by adding strings",
+    "accepted": true,
+    "message": "Your first retriever: the sections that share the most words with the question. Fast, simple, and blind to meaning, as \"big cat\" shows."
+   },
+   "wrong_answer": {
+    "task": "keyword_search",
+    "what": "scored.sort(reverse=True) on (score, position, section): equal scores come out in reverse order",
+    "refused": true,
+    "message": "Not yet: Score each section by how many of the question's words (words(question)) also appear in words(title + ' ' + text).",
+    "helps": false
+   }
+  },
+  {
+   "id": "chunking",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Greg Kamradt, 5 Levels of Text Splitting; Chroma, Evaluating Chunking Strategies for Retrieval; DeepLearning.AI, Retrieval Augmented Generation, the chunking lessons",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "labs/rag-vector-databases/chapters/04-chunking.md:192",
+     "quote": "The big ones (tiny and huge windows against sections) are clear. ... For long documents without sections, windows of 40 to 60 words with some overlap are a sound place to start",
+     "what_happens": "77% against 91% is 17 against 20 questions of 22. In the same table, 60 word windows score the same 77% as 300 word windows, so 'blurry' big windows do not explain it. I measured more sizes over the whole manual with the script's own measure(): 40 words 86%, 90 words 86%, 120 words 77%, 150 words 91%, 200 words 77%. Neither the claim nor the advice follows from these numbers; the 91% for 40 words was inside sections, which a document without sections does not have.",
+     "fix": "Say that 22 questions cannot rank these sizes, that others have found anything from about 64 to 1,024 tokens best depending on the question, and keep the good advice: measure on your own questions."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "labs/rag-vector-databases/starter/04-chunking/fieldbook.py:18",
+     "quote": "(You will write this yourself in chapter 4, as section_chunks.)",
+     "what_happens": "load_sections, finished, stands 100 lines above the task in the file the learner edits. Its body, copied with markdown in place of the file, passes Check.",
+     "fix": "In this chapter let load_sections call section_chunks, so the answer is not in the file."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/rag-vector-databases/starter/04-chunking/compare_chunks.py:31",
+     "quote": "The stopping rule matters.",
+     "what_happens": "The comparison script's own windows() has no stopping rule, so the table's 41 and 9 chunks (04-chunking.md:165-166) each include a last piece of 8 words that only repeats the end. With the rule they are 40 and 8.",
+     "fix": "Stop in windows() as in word_chunks and update the table (words read for the 300 word windows becomes 877; the hit rates stay the same)."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "word_chunks",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "section_chunks",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "section_chunks",
+    "what": "line by line with a regular expression for the headings; word_chunks as a while loop, and again as one comprehension with the range formula",
+    "accepted": true,
+    "message": "Chunks that follow the document's own structure, each with an id and a title: the best of the six ways measured in this chapter."
+   },
+   "wrong_answer": {
+    "task": "word_chunks",
+    "what": "the break forgotten",
+    "refused": true,
+    "message": "Not yet: One window too many for size=3, overlap=1: stop after the window that reaches the last word, or the end is repeated in a short extra chunk.",
+    "helps": true
+   }
+  },
+  {
+   "id": "grounded-answers",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "DeepLearning.AI, Retrieval Augmented Generation, the lessons on grounding and citations; the LlamaIndex citation query engine guide",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "labs/rag-vector-databases/chapters/11-grounded-answers.md:117",
+     "quote": "sources[0][\"rerank\"] < MIN_RERANK",
+     "what_happens": "A gate of < 0 instead of < MIN_RERANK passes Check, although the second quick check explains that 0 would refuse 3 of the 26 real questions.",
+     "fix": "Add a case with a best score of -7.6 that must reach the model."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/rag-vector-databases/chapters/11-grounded-answers.md:47",
+     "quote": "The answer also returns the sources' ids, so the app can show \"from FM-5.3 and R-0409\" with links.",
+     "what_happens": "The real run returns five ids for that question. Three of them (FM-3.3, R-0306, FM-5.1) score -8.5 to -9.0 and are never cited, so the app would show them too, and nothing in the lesson says so for this answer.",
+     "fix": "Say that sources is everything the model was given, and that the app should show only the numbers the answer cites."
+    }
+   ],
+   "commands": {
+    "ran": 0,
+    "worked": 0,
+    "needs_model": 2
+   },
+   "tasks": [
+    {
+     "id": "grounded_prompt",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "refuse_unsure",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "refuse_unsure",
+    "what": "the test turned around with nested ifs, .get for the score, arguments in another order plus max_tokens, a loop for the ids; the prompt built by adding strings",
+    "accepted": true,
+    "message": "An assistant that knows when it does not know: no source, no answer, and no model call to pay for."
+   },
+   "wrong_answer": {
+    "task": "refuse_unsure",
+    "what": "sources[0][\"rerank\"] read before testing that sources is not empty",
+    "refused": true,
+    "message": "Not yet: the check stopped with IndexError: list index out of range (fieldbook.py, line 376)",
+    "helps": true
+   }
+  },
+  {
+   "id": "capstone",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 2,
+   "compared_with": "the FastAPI tutorial and DeepLearning.AI, Retrieval Augmented Generation, its final project and production module",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "high",
+     "where": "labs/rag-vector-databases/chapters/13-capstone.md:96",
+     "quote": "The usual slip: passing `body` instead of `body.question`.",
+     "what_happens": "return answer(body, find(body), client()), the very slip the lesson names, gets PASS for ask_endpoint. The real service then answers 500 Internal Server Error to every question, with a long traceback that ends inside the embedding library: 'TextEncodeInput must be Union[...]'. find(body) alone and answer(body, ...) alone pass too. The learner has a green tick and a broken service.",
+     "fix": "In Check, compare the question that find and answer receive with the text that was sent. Or send one question the gate refuses, such as the entry fee, through the real find: it needs no model."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "labs/rag-vector-databases/chapters/13-capstone.md:47",
+     "quote": "A chunk that matches the filters but is in neither list is never seen. With 55 chunks that is harmless",
+     "what_happens": "It is not. On the running service q=fire&kind=report&zone=tourism gives an empty list although three reports match the filter, and q=signs+of+poaching&kind=report&zone=core never returns R-0304, the report about two wire snares, whatever k is: it is 31st of 55 by meaning and shares no word. Filtering first and reranking the 15 core reports puts it third. Chapter 8's own quiz (08-qdrant.md:234) teaches that dropping afterwards can leave fewer results, or none.",
+     "fix": "Filter before the search in find, or show this case as the reason for the fix in the deep dive."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "labs/rag-vector-databases/chapters/13-capstone.md:94",
+     "quote": "It is one line: `return answer(body.question, find(body.question), client())`.",
+     "what_happens": "Both capstone tasks are printed line by line (also lines 81 to 83). After twelve chapters the learner types four lines, and uses neither the Qdrant store of chapter 8 nor the measurements of chapter 12.",
+     "fix": "Make the learner repair find (filter first) as the main task, and measure the service with chapter 12's hit rate."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "labs/rag-vector-databases/lab.yaml:383",
+     "quote": "'{\"query\": \"...\", \"results\": [{\"id\": \"R-0410\", ...}, ...]}'",
+     "what_happens": "The task's example puts R-0410 first. The service returns R-0302 first (5.03) and R-0410 second (4.04), as the lesson itself shows.",
+     "fix": "Put R-0302 in the example."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "labs/rag-vector-databases/chapters/13-capstone.md:101",
+     "quote": "uvicorn app:app --host 0.0.0.0 --port 8000",
+     "what_happens": "The course asks only for Python. uvicorn, app:app, 0.0.0.0 and curl with -s, -X, -H, -d and -i (lines 107 to 156) come without a word of explanation.",
+     "fix": "Two lines: uvicorn is the program that runs the app, app:app means the object app in app.py; and a small table of the curl options."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "labs/rag-vector-databases/chapters/13-capstone.md:119",
+     "quote": "\"GET /health HTTP/1.1\" 200 OK",
+     "what_happens": "The learner never sends this request and the lesson never mentions /health. Their terminal shows GET /search.",
+     "fix": "Paste the log line of the search request."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/rag-vector-databases/chapters/13-capstone.md:147",
+     "quote": "0.6 seconds (0.5 to 0.9 seconds in our runs), almost all of it reranking.",
+     "what_happens": "The picture above says reranking takes about 1.4 s. Both are true: this filtered search has 11 candidates, not 20. The lesson does not say so.",
+     "fix": "Add: with the report filter only 11 candidates are left to rerank."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "needs_model": 1
+   },
+   "tasks": [
+    {
+     "id": "search_endpoint",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "ask_endpoint",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "search_endpoint",
+    "what": "a response model, a loop, named arguments and the score rounded through formatting; ask in four lines; and again both endpoints as async def",
+    "accepted": true,
+    "message": "GET /search: filters, two-stage retrieval and scores, as JSON any client can use."
+   },
+   "wrong_answer": {
+    "task": "ask_endpoint",
+    "what": "answer(body, find(body), client()): the request object instead of its text",
+    "refused": false,
+    "message": "PASS: Fieldbook is a service: a question in, an answer with its sources out, and an honest \"not found\" when the manual is silent.",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "It measures, and the numbers are true. The six-way chunking table and all 34 reranker scores came out the same on my machine to the last printed digit, and so did every search result I repeated. The manual and the patrol reports feel real, and so do the failures: the big cat that finds nothing, the tiger count nobody wrote down.",
+ "weakest_thing": "The capstone: two tasks given word for word, a Check that passes a service which fails on every question, and a filter that chapter 8 of the same course warns against.",
+ "world_class": "almost",
+ "why": "Chapters 1, 4 and 11 explain RAG from the inside as clearly as the best courses I know, with more honest measurements than most, and nearly every Check message is precise. The capstone falls behind: it asks for little and its check lets a broken service through. One conclusion drawn from 22 questions is stronger than the numbers allow."
+}

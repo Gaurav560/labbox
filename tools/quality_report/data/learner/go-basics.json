@@ -1,0 +1,409 @@
+{
+ "lab": "go-basics",
+ "chapters": [
+  {
+   "id": "hello-go",
+   "clarity": 3,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "A Tour of Go (Welcome and Packages) and Get Programming with Go, lessons 1 and 2; this chapter goes deeper than both on errors, builds and what go run does",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/01-hello-go.md:141-188",
+     "quote": "goroutine 1 [running] names the part of the program that was running. A goroutine is Go's word for one line of work in a running program",
+     "what_happens": "This step comes before the learner has written one line. In one go it brings variables, :=, a list, len, positions that start at 0, a panic, goroutines, +0x73 and exit codes. The table before it (lines 133-138) also shows '# command-line-arguments' before any such output has been seen. Someone who has never programmed is lost here, before the easy first task.",
+     "fix": "Put 'Parcel says hello' before it, as the Java course does: there the learner's own first program comes first, then the broken file, then the crash. It reads much easier."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/01-hello-go.md:371-372",
+     "quote": "The VS Code editor in this lab can run it every time you save.",
+     "what_happens": "There is no VS Code in this lab: lab.yaml:11 says ide: false, and the app then shows only its simple editor. A learner goes looking for a setting that does not exist.",
+     "fix": "'Editors such as VS Code can run it every time you save.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/01-hello-go.md:82",
+     "quote": "The terminal is the panel below where you type commands. Type this and press Enter:",
+     "what_happens": "On a first visit a lab opens in Read mode (frontend/src/pages/LabPage.tsx:137): no terminal and no editor, so there is no panel below. Pressing Run opens it, but the text says to type. The prompt that waits there is not explained either (the Java course does explain it). Found in the app's code, not seen in a browser.",
+     "fix": "'Press Run on the line below: the editor and the terminal open next to this lesson.' Then two lines on the prompt."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-hello-go.md:184",
+     "quote": "exit status 2 is the number the program handed back to the terminal when it stopped.",
+     "what_happens": "The program gives 2 to go run, which prints it and ends with 1 itself: echo $? right after the command shows 1.",
+     "fix": "'...handed back to go run when it stopped.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-hello-go.md:242-253 (Check on hello_parcel)",
+     "quote": "Not yet: go run parcel.go printed nothing yet.",
+     "what_happens": "println(\"Hello! I am Parcel.\") without fmt. and without an import also runs, and both lines are on the screen (it is a built-in helper that writes to the error channel). Check says that nothing was printed. The second half of the message does give the fix.",
+     "fix": "Add it to the usual slips, and let Check say: 'println writes to the error channel; use fmt.Println'."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/01-hello-go.md:319-320",
+     "quote": "Go answers undefined: fmt, once for each of the three Println lines, and still declared and not used: count.",
+     "what_happens": "The real output starts with one more line, the most useful one: \"strings\" imported and not used.",
+     "fix": "Add that line."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-hello-go.md:328-335",
+     "quote": "init, always",
+     "what_happens": "The quiz marks this wrong, but when a program has a function called init, Go does run it before main. A beginner has never heard of init, and someone who knows Go is told they are wrong.",
+     "fix": "Replace the option with 'The last function in the file'."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/01-hello-go.md:256-266",
+     "quote": "A Go file declares a variable count := 12 and never uses it. What happens with go run?",
+     "what_happens": "The story (line 13) and step 4 (lines 124-127) already gave the answer, so there is nothing to guess.",
+     "fix": "Leave it out of the story and step 4, so that the quiz comes as a surprise."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/01-hello-go.md:13",
+     "quote": "It refuses to run a program that has one unused variable in it.",
+     "what_happens": "The word variable is explained only at line 168.",
+     "fix": "'...one unused name in it', or explain it there."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-hello-go.md:109-114",
+     "quote": "Line 1, //go:build ignore, is a special comment for Go's tools.",
+     "what_happens": "Six lines about packages and 'main redeclared in this block' at the end of the very first program. I read them twice, and then the text says I can leave it alone.",
+     "fix": "'Line 1 is a note for Go's tools. You can leave it alone', and the rest in Go deeper."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "hello_parcel",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fix_first_errors",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "hello_parcel",
+    "what": "The name in a variable with fmt.Printf; one Println with \\n inside; fmt.Fprintln(os.Stdout, ...). For fixme.go also _ = count, a blank import, and deleting count. All accepted.",
+    "accepted": true,
+    "message": "Parcel said its first words: package main, func main and two fmt.Println lines. Every Go program starts like this."
+   },
+   "wrong_answer": {
+    "task": "hello_parcel",
+    "what": "fmt.println with a small p",
+    "refused": true,
+    "message": "Not yet: go run parcel.go does not work yet: ./parcel.go:8:6: undefined: fmt.println (but have Println). Read the message: it names the file, line and column.",
+    "helps": true
+   }
+  },
+  {
+   "id": "04-loops",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "A Tour of Go (Flow control) and Learning Go by Jon Bodner, chapter 4 (Blocks, Shadows, and Control Structures)",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "chapters/05-loops.md:174-185 (starter 05-loops/loops.go:6 and 11)",
+     "quote": "Your code in 05-loops/ does not compile. See Output for the exact line.",
+     "what_happens": "I wrote both functions correctly and left the starter's return 0 on the last line, under my own return. go build accepts it, and go run run.go prints 15 5050 0 and 3 0, as the lesson asks. Check refuses both tasks with 'does not compile', and the Output tab says 'Build failed ... loops.go:16:2: unreachable code'. That is not true: the build works. The cause is go vet, which Check runs first and whose every complaint it reports as a failed build. It can happen in every chapter of this course.",
+     "fix": "If go build works, run the tests and give the result. Show go vet's line as advice: 'It works. Go's checker also says line 16 can never run: you can delete it.'"
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/05-loops.md:190-191 and 267-272",
+     "quote": "Making the total inside the loop: it starts again at 0 on every lap, so only the last number is left, and SumTo(5) gives 5.",
+     "what_happens": "Not with the code a learner writes. total := 0 only inside the loop does not compile (undefined: total at the return). total := 0 before and also inside gives 0 0 0. Only total = 0 without the colon inside gives 5. The quiz asks where total := 0 should go and repeats the same wrong reason. The lesson says each slip was tried on this machine. What is missing is the rule that a variable made inside { } ends there; the course mentions it once, for err in an if (chapter 4).",
+     "fix": "Teach the rule here in two sentences, show undefined: total, and correct the slip and the quiz."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-loops.md:281",
+     "quote": "outer: for ... { for ... { break outer } }",
+     "what_happens": "A loop inside a loop is never taught in the course; this half line in the optional part is all there is. The starters of chapter 10 (order.go) and chapter 16 (race.go) then use one.",
+     "fix": "One worked example, such as every van and every parcel in it, with a trace."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-loops.md:185 (Check on both tasks)",
+     "quote": "Not yet: SumTo(5) returned 0",
+     "what_happens": "It does not say what was expected. The Java course does: 'sumTo(5) gave 10, but it should be 15'.",
+     "fix": "Add 'it should be 15'."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/05-loops.md:219-240 (Check on count_vowels)",
+     "quote": "Nice: range over a string gives runes, and one switch case lists all five vowels.",
+     "what_happens": "I used strings.ContainsRune, which the lesson suggests first, and was praised for a switch I did not write.",
+     "fix": "Praise what is true of every right answer."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/05-loops.md:3-4",
+     "quote": "Java has four kinds (for, the \"for each\" for, while and do...while). JavaScript has five",
+     "what_happens": "Two lists of names that mean nothing to someone whose first language is Go, right at the start.",
+     "fix": "'Most languages have four or five kinds of loop. Go has one.'"
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "sum_to",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "count_vowels",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "count_vowels",
+    "what": "strings.ToLower with a switch; a private isVowel helper over ten letters; strings.Count five times. For sum_to: the formula, a loop that counts n down, and for i := range n + 1. All accepted. The same right code with the starter's last return 0 left in is refused (see problems).",
+    "accepted": true,
+    "message": "Nice: range over a string gives runes, and one switch case lists all five vowels."
+   },
+   "wrong_answer": {
+    "task": "count_vowels",
+    "what": "Capital letters forgotten: no unicode.ToLower",
+    "refused": true,
+    "message": "Not yet: CountVowels(\"AEIOU\") returned 0",
+    "helps": true
+   }
+  },
+  {
+   "id": "finding-bugs",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 2,
+   "compared_with": "MIT's Missing Semester lecture on debugging and the debugging reading of MIT 6.031; easier to follow for a beginner, but without their method (form a theory, then test it) or a real debugger",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "chapters/06-finding-bugs.md:142-168 and 261-263",
+     "quote": "Your code in 06-finding-bugs/ does not compile. See Output for the exact line.",
+     "what_happens": "The chapter teaches debugging prints. I fixed both bugs and left one print in, fmt.Println(\"i = %d\", i), a slip every beginner makes. It builds, and go run ask.go gives 23, 4 and false. Check refuses both tasks with 'does not compile', and Output says 'Build failed ... possible Printf formatting directive %d'. The same happens with a Printf that lacks a value, and with a last return false after an if and else that both return. A leftover fmt.Println(\"i =\", i) is accepted. Line 262 explains the message wrongly in the same way.",
+     "fix": "As in chapter 5: build first, run the tests, and show go vet's line as advice."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/06-finding-bugs.md:162-163 and 214-216",
+     "quote": "Any correct way to say that passes, for example room > 0 or count < limit.",
+     "what_happens": "Both bugs are solved before the learner may hunt. The worked example prints inside the very loop of the first task and says that position 0 is never visited; the quiz says it again. The second task's text contains the finished line of code. What is left is to type one character twice, in the chapter that should teach the hunt.",
+     "fix": "Use another function for the worked example, move the answers into the hints, and add one bug that nobody explains."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/06-finding-bugs.md:265",
+     "quote": "A deferred function can call recover() to catch a panic and carry on.",
+     "what_happens": "defer is explained in chapter 13.",
+     "fix": "Add '(chapter 13)' or move it there."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "fix_total_weight",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fix_can_load",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "fix_total_weight",
+    "what": "range over the weights with count < limit; and a loop from the back with an if for the room. Both accepted.",
+    "accepted": true,
+    "message": "Found it: the loop started at position 1 and skipped the first parcel. Off-by-one bugs are everywhere, and now you can catch one."
+   },
+   "wrong_answer": {
+    "task": "fix_total_weight",
+    "what": "The start fixed, but < also changed to <=",
+    "refused": true,
+    "message": "Not yet: your code panicked: runtime error: index out of range [3] with length 3",
+    "helps": true
+   }
+  },
+  {
+   "id": "capstone",
+   "clarity": 5,
+   "depth": 3,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "Go by Example (Line Filters) for the reading loop, and the capstone lessons of Get Programming with Go, where the learner designs the program",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "chapters/18-capstone.md:169-177 (starter 18-capstone/report.go:22)",
+     "quote": "Your code in 18-capstone/ does not compile. See Output for the exact line.",
+     "what_happens": "Same cause as in chapter 5. BusiestDepot was right, with the starter's return \"\" left under my return best. go run run.go prints every number of the lesson; Check refuses both tasks of the capstone.",
+     "fix": "As in chapter 5."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/18-capstone.md:164",
+     "quote": "Dividing the two ints before converting: 285 / 7 is 40 (chapter 3), so the average shows 40.0.",
+     "what_happens": "The lesson warns about this mistake, and Check accepts it: with float64(minutes/r.Delivered) the terminal shows 40.0 instead of 40.7, and Check says 'A complete report from messy data'. The lesson's own small example has an average of exactly 40.0, so it cannot show the difference.",
+     "fix": "Add a hidden file whose average is not a whole number, or check deliveries.csv itself (40.7)."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "lab.yaml:41 (check timeout_seconds: 30)",
+     "quote": "Timed out after 30 seconds (infinite loop?)",
+     "what_happens": "A normal Check of this chapter took 11 to 13 seconds of the 30 on this laptop. While the laptop was busy, a right solution with encoding/csv (chapter 15's reader, which this lesson calls the safer choice) got this message once; the same file then passed three times. A learner would search for a loop that does not exist. The Java course allows 200 seconds.",
+     "fix": "Raise the limit to 90 seconds or more, and say: 'It took too long. Is there an endless loop? If not, press Check again.'"
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/18-capstone.md:198",
+     "quote": "Dividing a float by zero gives NaN in Go.",
+     "what_happens": "Only zero divided by zero does. I ran 5/zero, zero/zero and -5/zero: +Inf, NaN, -Inf.",
+     "fix": "'Zero divided by zero gives NaN; any other float divided by zero gives +Inf or -Inf.'"
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/18-capstone.md:76-90 and 137",
+     "quote": "for scanner.Scan() { line++",
+     "what_happens": "Neither this chapter nor chapter 15 mentions scanner.Err(). Chapter 15 says Scan gives false 'when the file has ended', but it also stops at a read error or at a line over 64 KB. I tried a file with one very long line: the report came back with 1 delivered, a nil error and no bad lines, and the long line and the two good rows after it had silently disappeared. That is the opposite of the lesson's 'report broken rows instead of hiding them'. Go's own documentation and Go by Example check Err after the loop.",
+     "fix": "After the loop: if err := scanner.Err(); err != nil { return Report{}, err }, with one sentence about it here and in chapter 15."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/18-capstone.md:247-248",
+     "quote": "it ends as a tested tool that reads real files and does many things at once",
+     "what_happens": "The capstone has no test, no goroutine and no command line of its own; run.go is given, and every chapter lives in its own folder. Tests are only suggested in Go deeper.",
+     "fix": "Best: ask for one table-driven test (chapter 17 is right before) and read the file name from the command line (chapter 15). Otherwise drop the sentence."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/18-capstone.md:142-143",
+     "quote": "rounded to one decimal (chapter 3)",
+     "what_happens": "An average that is not rounded at all passes.",
+     "fix": "The same hidden file as for the integer division."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/18-capstone.md:59-66 and 131-143",
+     "quote": "Your steps, in words, following the plan:",
+     "what_happens": "The plan, the worked example and then seven steps give nearly every line of the function, one of them as finished code. After seventeen chapters there is nothing left to decide.",
+     "fix": "Keep the plan, and move the seven steps into the hints."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "depot_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "busiest_depot",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "depot_report",
+    "what": "os.ReadFile and strings.Split on new lines with a parse helper, and BusiestDepot over sorted names. Accepted. Also encoding/csv with FieldPos for the line numbers: accepted three times, timed out once while the laptop was busy.",
+    "accepted": true,
+    "message": "A complete report from messy data, with the right line numbers, empty values that are never nil, and a proper error for a missing file."
+   },
+   "wrong_answer": {
+    "task": "depot_report",
+    "what": "The slip the lesson names: dividing the two ints before converting, so the average is 40.0 instead of 40.7",
+    "refused": false,
+    "message": "A complete report from messy data, with the right line numbers, empty values that are never nil, and a proper error for a missing file.",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "It teaches you to read what Go says. Compile errors and a real stack trace are taken apart line by line, down to the odd numbers you may ignore, and all 14 commands printed what the page shows. The opening story (a 45-minute build that led to a new language) made me want to go on.",
+ "weakest_thing": "Check runs go vet first and calls every complaint 'does not compile'. Right programs that build and print the right answer are refused, in any chapter, for things beginners do every day: a leftover return 0, a debugging print, a last return after if and else.",
+ "world_class": "almost",
+ "why": "The writing is among the best I have seen for Go, and all eight tasks passed on the first try. But Check tells learners with working code that it does not compile, the loops lesson describes a slip that Go does not behave like, and the bug chapter and the capstone give away most of the answers. The first two take an afternoon to fix; the last needs harder tasks."
+}

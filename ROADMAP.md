@@ -590,6 +590,14 @@ room and with people talking nearby.
 - [ ] Later, if wanted: lighter settings for the learner's own Java app (186 to 109 MB measured; prints a notice on
       every `java` run), one shared Postgres for all learners, stopping VS Code when unused in the other labs.
 
+### 2l. What the best courses teach and ours do not yet (quality test, 24 December)
+
+- [ ] `COURSE_GAPS.md`: every lab against the five best courses on its subject; 68 missing steps, 88 missing chapters and
+  6 subjects that need several. A checklist per lab, with a suggestion of what to add first. Waiting for the owner: which
+  labs, and in which order. Nothing was added without asking.
+- [ ] Two more OpenAI models retire in February 2027: `gpt-4o-mini-transcribe` (Jarvis's captions, 26 February) and
+  `gpt-image-2` (cover art, 10 February). Neither affects a lab.
+
 ### 3. More labs in the other tracks (after the AI track)
 
 **Left over from the batch 2 proposal:** FastAPI CRUD with Postgres, SQL traps.

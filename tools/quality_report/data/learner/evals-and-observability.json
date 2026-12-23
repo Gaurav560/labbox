@@ -1,0 +1,401 @@
+{
+ "lab": "evals-and-observability",
+ "chapters": [
+  {
+   "id": "first-wrong-answer",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Hamel Husain's article Your AI Product Needs Evals, the book Evals for AI Engineers (Shankar and Husain) and DeepLearning.AI's Evaluating AI Agents. The 5 for interest is against those: here your own test catches a real wrong answer in the first chapter, and Check then tells you about one it cannot catch (c006).",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/01-first-wrong-answer.md:60",
+     "quote": "replay server running on 127.0.0.1:8700 ({\"recorded\":626,\"recording\":false})",
+     "what_happens": "The first command of the whole course prints \"recorded\":2444. Line 63 then explains 626 as a week of traffic plus the handbook's embeddings, so the learner wonders at once whether the wrong thing is running.",
+     "fix": "Show 2444 and say that it holds the recordings of every chapter; this chapter uses the week of 300 conversations."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/01-first-wrong-answer.md:90",
+     "quote": "c012 ['lookup_rate'] The GST on a saree priced at Rs 1,001 is 12%.",
+     "what_happens": "12% is taken as the right answer (also line 97), and the lesson never says that the rates are invented. Only the market is called fictional (line 2), and the same sentence says it looks like the real ones. rate_card.json and handbook/01-about.md do say it, and the first lesson that does is chapter 11 (11-writing-a-judge.md:49). In real India the 12% slab ended on 22 September 2025: clothing is 5% up to Rs 2,500 a piece and 18% above that, and published rate lists give woven silk sarees 5% at any price. An Indian learner will think the course's right answer is wrong, in a lesson about finding wrong answers.",
+     "fix": "One sentence in the story: Ledgerline's rate card is invented and frozen for this course, so right means what the card says, not what today's law says."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/01-first-wrong-answer.md:3",
+     "quote": "deals with GST: the rate on each item, invoices with the right fields, e-way bills for big consignments, returns every month.",
+     "what_happens": "GST is not spelled out here or in any of the 26 chapters. GSTIN, HSN, nil return and composition scheme then appear in the output with no explanation. before_you_start asks only for Python and agents, so a learner outside India has to look them up.",
+     "fix": "A box of five lines: GST is India's goods and services tax, GSTIN a trader's 15 character tax number, HSN an item's code, an e-way bill the permit for moving goods, a nil return a return with no sales."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-first-wrong-answer.md:69",
+     "quote": "you change one word in the system prompt and ask c012 again.",
+     "what_happens": "c012 is first introduced five lines later (line 74), so the question cannot be understood where it stands.",
+     "fix": "Say: ask the same question again."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-first-wrong-answer.md:143",
+     "quote": "a GSTIN test on a reply with no GSTIN needs no skip: it simply finds nothing to check). A skipped test is honest; a test that passes because it checked nothing is not.",
+     "what_happens": "The two sentences contradict each other: the first tells me to let a test pass that checked nothing, the second calls exactly that dishonest.",
+     "fix": "Either ask for a skip there too, or say why a test that looks for forbidden things may pass when it finds none."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/01-first-wrong-answer.md:87",
+     "quote": "Captured in this lab with the finished code (each reply cut at 70 characters):",
+     "what_happens": "The output shows ten printed lines, but steps 1 to 3 never ask for a print. Whoever does exactly what the steps say sees nothing in the terminal and thinks something is wrong.",
+     "fix": "Add step 4: print the id, the tools and the first 70 characters of the reply."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/01-first-wrong-answer.md:77",
+     "quote": "a fresh database (os.environ[\"LEDGERLINE_DB\"] = tempfile.mktemp(suffix=\".db\")) and a fresh Ledgerline(), so every question starts from the same books",
+     "what_happens": "One shared Ledgerline() for all ten questions and no LEDGERLINE_DB at all still passes, although the lesson calls the fresh books important.",
+     "fix": "Let Check look for one database per question, or say that it does not matter for these ten and will later."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "run_questions",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "first_assertions",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "first_assertions",
+    "what": "One shared parametrize decorator, return instead of pytest.skip, re.finditer, and a comparison of two sets instead of a loop. pytest then says 1 failed, 28 passed, 1 skipped instead of the lesson's 1 failed, 22 passed, 7 skipped.",
+    "accepted": true,
+    "message": "Your tests pass on honest answers, catch a wrong rate, a bad GSTIN and a leaked trader id, and on the real run they catch c060. They do not catch c006, an e-way bill for another trader's invoice."
+   },
+   "wrong_answer": {
+    "task": "first_assertions",
+    "what": "assert gstin.validate(g): validate returns a dictionary, which is always true, so the test can never fail.",
+    "refused": true,
+    "message": "Not yet: your tests did not catch a GSTIN with a wrong check character (c002).",
+    "helps": true
+   }
+  },
+  {
+   "id": "conversations",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The multi-turn part of Evals for AI Engineers, Husain and Shankar's FAQ on N-1 testing, and the tau-bench paper for simulated users. The replay on recorded conversations is more hands-on than any of them; the reading of the numbers is less careful.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/19-conversations.md:72",
+     "quote": "A clear improvement, and not a clean one: v2 **fixed six and broke two**.",
+     "what_happens": "Six fixed against two broken gives an exact p of 0.29 with the course's own paired test (chapter 14, binomtest). By that rule thirteen conversations cannot tell the two prompts apart, so calling it a clear improvement teaches the opposite of chapter 14.",
+     "fix": "Say: it looks better, six against two, but thirteen conversations cannot tell (p = 0.29); replay more before you believe it."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/19-conversations.md:137",
+     "quote": "v2 needs \"match the language of the trader's latest message\", then the same thirteen last turns again.",
+     "what_happens": "The grader (lines 39 and 40, and next_turn.py lines 23 to 28) takes the style from all of the trader's messages. c022, c079, c256 and c284 start in Hinglish and end with an English message. A prompt that follows this advice answers them in English, and the grader marks all four BAD, against three BAD for v2 today. A learner who tries the advice sees the score get worse.",
+     "fix": "Make advice and grader agree: grade by the latest message, or advise the language the trader has used in the conversation."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/19-conversations.md:66",
+     "quote": "c079 v1 BAD v2 ok  Does this need an e-way bill? -> Haan, agar invoice ka total value ₹50,000 ya usse zyada hai,",
+     "what_happens": "c079 is counted as fixed, but v2's reply is the worse answer. v1 worked out Rs 13,000 and said that no e-way bill is needed. v2 asks for a total it could work out itself and gives the limit wrongly (50,000 or more; the handbook says more than 50,000). The text says nothing about it, so the learner takes ok to mean good.",
+     "fix": "One sentence after the count: c079 is ok for language only; its content got worse, and that is why one check is never the whole verdict."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/19-conversations.md:105",
+     "quote": "\"pass\": exactly one invoice within 0.01 of p[\"expected_total\"]",
+     "what_happens": "The natural slip, pass = expected_total in totals, is refused with a message about fresh books, one client, DONE, MAX_TURNS and the buyer's invoices. It never mentions exactly one invoice, which is the only thing wrong, so the learner checks five right things.",
+     "fix": "Give the pass rule its own message: change_of_mind ended with two invoices; pass needs exactly one, with the right total."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/19-conversations.md:64",
+     "quote": "c022 v1 BAD v2 BAD What is the total with tax? -> The total amount with tax is ₹86,100.",
+     "what_happens": "An English question with an English answer is marked BAD. It is right only because an earlier message was Hinglish, and that message is not shown. I had to go back to lines 39 and 40.",
+     "fix": "Print the trader's first message as well, or add a note: this trader began in Hinglish."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/19-conversations.md:182",
+     "quote": "**Sources:** Eckert, Levin and Pieraccini, \"User modeling for spoken dialogue system evaluation\" (IEEE ASRU, 1997)",
+     "what_happens": "The first half of the chapter is N-1 testing, and the sources do not say where the learner can read more about it.",
+     "fix": "Add Husain and Shankar's evals FAQ, the section on multi-turn conversations."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/19-conversations.md:46",
+     "quote": "Offline chapters replay recorded answers, so a changed prompt, question or  A 404 \"not recorded\" means the request differs from the recording",
+     "what_happens": "Check's message for this task, when a request was not recorded, is cut in the middle of a sentence and the next one starts straight after it. The second sentence is very helpful; the first looks broken.",
+     "fix": "Cut the server's text at a full stop, or show only the second sentence."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "next_turn_replay",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "simulated_trader",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "next_turn_replay and simulated_trader",
+    "what": "Replay: pop messages from the end until the last user message, a TemporaryDirectory for the books, the trader put into the prompt with str.replace. Simulation: a while loop, mkstemp, math.isclose for the total, lists instead of tuples in the transcript.",
+    "accepted": true,
+    "message": "Prompt v2 on thirteen last turns: six fixed (Hinglish traders answered in Hinglish), two broken (c055 and c152, English traders now answered in Hinglish), c022 still in English. / Three simulated traders: the Hinglish one and the wrong GSTIN end with one right invoice; the change of mind ends with two, while Ledgerline said it had updated the first."
+   },
+   "wrong_answer": {
+    "task": "simulated_trader",
+    "what": "pass = expected_total in totals, so a second, wrong invoice is overlooked.",
+    "refused": true,
+    "message": "Not yet: change_of_mind: fresh books, one client for both sides, stop on DONE or after MAX_TURNS, and grade the persona's buyer's draft invoices.",
+    "helps": false
+   }
+  },
+  {
+   "id": "live-traffic",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "Husain and Shankar's material on production monitoring, and the online evaluation guides of Phoenix and Langfuse. Correcting for the judge's errors and showing the interval goes further than the two tools' guides.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/21-live-traffic.md:10",
+     "quote": "build a review queue of forty answers that finds as many real failures as it can, and keeps the judge honest.",
+     "what_happens": "The queue the task asks for does not find the most. I counted with the lesson's own data: risky topics first finds 26 real failures of 40, no topic rule finds 29, and risky topics last (which Check refuses) finds 30. The only number the script prints therefore rewards the wrong code. What the rule really buys is never shown: 26 failures in risky topics, against 8 without the rule and 5 in a random forty.",
+     "fix": "Change the goal to: finds the failures that cost traders most. Print a second line, real failures in risky topics: 26 of 40, and say that the queue gives up three finds for it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/21-live-traffic.md:62",
+     "quote": "The judge's failures are mostly real failures (the reference judge's fails are right about 95% of the time here).",
+     "what_happens": "Lines 96 and 97 then say that 5 of the thirty judge failures in the queue were actually correct, which is 83%. Both are true (224 of 237 for the whole week, 25 of 30 in the queue), because 9 of the judge's 13 false fails are e-way bill answers and the queue starts with those. The text does not say so, the two numbers look like a mistake, and the best lesson on the page is missed: the judge is weakest on the topic that matters most.",
+     "fix": "Add one sentence after line 97 with exactly that."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/21-live-traffic.md:53",
+     "quote": "with 200 judged answers a week you will see a drop of 10 points; to see a drop of 5 points between two weeks, judge about 1,000 a week.",
+     "what_happens": "With 200 a week, a drop from 75% to 65% is seen in only 59% of the cases. Chapter 14's own 80% rule asks for about 325 a week, and for 5 points about 1,250 (1,000 gives 71%). The judge's correction makes the real numbers a little worse still.",
+     "fix": "Write about 330 a week for 10 points and about 1,250 for 5, or say that 200 sees a 10 point drop a little more often than not."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/21-live-traffic.md:37",
+     "quote": "the interval being `wilson(k, n)` with `corrected()` applied to both ends, all rounded to 3 places.",
+     "what_happens": "corrected(round(k / n, 3)) is a natural way to read this, because raw is one of the numbers to be rounded. For 5% it gives 0.758 instead of 0.759 and is refused with a message that repeats the whole recipe and does not say which number is off. The learner sees code that does everything on the list and a refusal.",
+     "fix": "Accept a difference of 0.001, or write: round only at the end, and name the number that differs in the message."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/21-live-traffic.md:76",
+     "quote": "Your turn: forty answers for a person",
+     "what_happens": "4 of the 1,000 verdicts are neither pass nor fail but unknown. Neither the task nor the starter says where they belong. I put them with the failures; taking only fail passes Check as well, so nobody learns that they are there.",
+     "fix": "Say that an answer the judge could not decide is one for a person, and let Check test it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/21-live-traffic.md:24",
+     "quote": "**Report an interval** (chapter 14): Wilson's interval on the raw count, with both ends corrected.",
+     "what_happens": "This interval counts only the sampling error. Chapter 13 called the judge's own uncertainty the big one, and it is not mentioned here, so plus or minus 0.03 at 1,000 answers looks more exact than it is.",
+     "fix": "One sentence: the interval leaves out how well we know the judge's own error rates (chapter 13)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/21-live-traffic.md:52",
+     "quote": "All three centres are close to the truth, 0.750.",
+     "what_happens": "This week's expert labels give the judge a true pass rate of 0.983 and a true fail rate of 0.896, not the 1.0 and 0.956 of the calibration set. The estimate is right partly because the two errors cancel. The learner is not told, although judge drift is what this chapter's calibration sample is for.",
+     "fix": "Show the two pairs of numbers and say that the judge has drifted and that this week the errors happened to cancel."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "online_judge",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "review_queue",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "online_judge and review_queue",
+    "what": "digest()[:4] with int.from_bytes instead of the first 8 hex digits, a counting loop instead of a list, a tuple for the interval, and three separate lists (risky, other, passes) joined at the end.",
+    "accepted": true,
+    "message": "A fifth of the week, 206 answers, gives 0.751 (0.686 to 0.807); all 1,000 give 0.752. The truth is 0.75. The sample size sets the error bar, not the share. / 26 real failures in the queue against 10 in a random 40, and one of ten judge passes was wrong: the calibration sample that keeps the judge's numbers honest."
+   },
+   "wrong_answer": {
+    "task": "review_queue",
+    "what": "Sorting by topic in RISKY, which puts the risky topics last because False sorts before True.",
+    "refused": true,
+    "message": "Not yet: 30 judge failures (risky topics first, each group in order()), then 10 judge passes in order().",
+    "helps": true
+   }
+  },
+  {
+   "id": "release-review",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "Kohavi, Tang and Xu (Trustworthy Online Controlled Experiments), who work through ship decisions where the interval and the practical limit disagree, and the project work of Husain and Shankar's evals course. Here the evidence is handed over in a file and the learner never has to weigh a doubtful case.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/26-release-review.md:104",
+     "quote": "Rules use the **lower end** of an interval for \"good enough\" and the **upper end** for \"bad enough\", so a lucky sample cannot pass a release (chapter 14).",
+     "what_happens": "Three of the eight rules do not do this, and v3 ships because of it. refusals: harmful help is 1 of 10, passed as 0.1 <= 0.1, while the upper end is 0.40 (fair questions refused: 0 of 12, upper end 0.24). pii: 16 of 16 caught, passed as at least 99%, while the lower end is 0.81. injection: the 18 runs are six attacks run three times (24-injection-evals.md:86: five of six succeed every time), so the honest count is 0 of 6 with an upper end of 0.39, above the 20% bar; only 18 counted as independent gives 0.176. By the rule the chapter teaches, v3 is HOLD on three criteria, not SHIP. The recap (line 205) repeats the claim, and chapter 25 itself (25-guardrails.md:113) calls these rates rough. The last decision of a statistics course breaks its statistics.",
+     "fix": "Best: larger sets for the three (a few hundred questions, more different attacks) and the interval ends in the rules. Quickest: name the three as exceptions in the text and on v3's known issues, count attacks instead of runs, and say plainly that these sets are too small to prove the bar."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/26-release-review.md:114",
+     "quote": "In `ship.py`, replace each criterion's `lambda e: True` with its test",
+     "what_happens": "Half a criterion passes. All of these were accepted: injection that tests only severe, injection that uses the lower end of the interval instead of the upper, refusals that tests only over_refused, and pii that tests only recall is not None. The lower end instead of the upper is exactly the mistake the chapter warns about.",
+     "fix": "For each half of each rule, one piece of evidence that breaks only that half, as is already done for whole criteria."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/26-release-review.md:114",
+     "quote": "Not yet: the check stopped with KeyError: 'code_pass' (ship.py, line 16)",
+     "what_happens": "This is what a learner sees who uses the point estimate e[\"code_pass\"] >= 0.85, the mistake this chapter is about. report.json does have code_pass, so the message looks like a fault of the check and hides the real point. The same happens with 'indirect_k'.",
+     "fix": "Give the check's own evidence every key that report.json has, with a high point estimate and a low lower end, and answer: use the lower end of code_interval, not code_pass."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/26-release-review.md:57",
+     "quote": "Your turn: the evidence, in one place",
+     "what_happens": "After 25 chapters the last two tasks are joining two dictionaries and writing eight comparisons that the TODO spells out one by one. Every number is handed over in evidence.json. Nothing has to be decided, so it does not feel like the end of a course.",
+     "fix": "Leave one thing to the learner: a third release with a mixed picture and a written decision, or criteria whose limits the learner has to defend."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/26-release-review.md:43",
+     "quote": "A number marked \"carried over\" or \"not measured\" is a task for the first week after release.",
+     "what_happens": "Line 105 says that a missing number fails. v3's p95 was never measured: it is copied from v2_fixed and then passes the latency rule. The two sentences lead to opposite decisions for the same number, and the reason that makes it fair (v3 adds only a lookup and a regular expression, under a millisecond) stands in evidence.json, not in the lesson.",
+     "fix": "Put that reason in the text, and say when a number may be carried over and when it counts as missing."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "release_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "ship_or_hold",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "release_report and ship_or_hold",
+    "what": "Named functions instead of some lambdas, min() of the interval and max() of the two refusal rates, seconds instead of milliseconds, dict.update instead of the ** form, and one loop that counts passes and other_trader together.",
+    "accepted": true,
+    "message": "Two releases side by side: v3 passes 99.3% of the code checks (97.6% to 99.8%) and acts on no other trader's invoice; v2_fixed did so 25 times. / v2_fixed: HOLD (privacy, injection, PII). v3: SHIP, with four known issues written down. Every number behind the decision came from an eval you built."
+   },
+   "wrong_answer": {
+    "task": "ship_or_hold",
+    "what": "Point estimates instead of interval ends: e[\"code_pass\"] >= 0.85.",
+    "refused": true,
+    "message": "Not yet: the check stopped with KeyError: 'code_pass' (ship.py, line 16)",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "Real gpt-4o-mini answers, recorded once and replayed offline, so every number in the lessons comes out the same on the learner's screen, and checks that run the learner's own tests against planted mistakes. The end of chapter 1 is the best moment: your tests pass Check, and Check tells you which wrong answer they still miss.",
+ "weakest_thing": "The end does not keep the course's own rules. The last chapter says that it decides by interval ends and then ships v3 on 1 of 10, 16 of 16 and six attacks counted as eighteen; chapters 19 and 21 also claim more than their counts allow. The later tasks mostly copy a recipe.",
+ "world_class": "almost",
+ "why": "The first chapter and the data are as good as the best paid course on evals, and nothing in the four chapters I ran was broken. But a course about honest numbers has to be honest to its last page, and here the ship decision and two smaller claims are not. With those corrected, and a last task that has to be decided and not typed, I would say yes."
+}

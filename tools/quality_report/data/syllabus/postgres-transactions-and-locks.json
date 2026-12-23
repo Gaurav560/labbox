@@ -1,0 +1,515 @@
+{
+ "lab": "postgres-transactions-and-locks",
+ "courses": [
+  {
+   "key": "A",
+   "name": "Mastering Postgres",
+   "by": "Aaron Francis (Database School)",
+   "platform": "Database School",
+   "url": "https://databaseschool.com/series/mastering-postgres",
+   "size": "115 videos in 12 sections, 12.8 h",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The best known paid Postgres course for developers; reviewed as in depth on indexes, plans and data types. It has nothing on locks, vacuum, backups or replication.",
+   "syllabus_from": "Full list: every section and video title, read from the data inside the course's own page.",
+   "hands_on": "Videos to follow on the learner's own database; no exercises or checks listed."
+  },
+  {
+   "key": "B",
+   "name": "DBA1: Basic PostgreSQL Administration, and DBA2: Configuration and Monitoring of PostgreSQL 16",
+   "by": "Postgres Professional",
+   "platform": "Own site, free materials in English; also taught in training centres",
+   "url": "https://postgrespro.com/community/courses/DBA2",
+   "size": "3 days (16 lessons) and 4 days (17 lessons)",
+   "rating": "",
+   "learners": "",
+   "updated": "PostgreSQL 16 edition",
+   "why_best": "The most thorough free administration course found: each setting is explained from the server's insides (page layout, snapshots, freezing, locks in memory).",
+   "syllabus_from": "Full lesson lists on postgrespro.com/community/courses/DBA1 and DBA2. The slides themselves could not be read as text. The same makers' DBA3 (backup, replication) and QPT (query plans) lists were read too, but exist in Russian only and are not counted in taught_by.",
+   "hands_on": "A student guide, a virtual machine to install and practical assignments; no automatic checks listed."
+  },
+  {
+   "key": "C",
+   "name": "EDB Essentials for PostgreSQL, and EDB Advanced for PostgreSQL",
+   "by": "EnterpriseDB (EDB)",
+   "platform": "EDB Training, live with an instructor",
+   "url": "https://www.enterprisedb.com/training",
+   "size": "4 days (15 modules) and 3 days (10 modules)",
+   "rating": "",
+   "learners": "",
+   "updated": "February 2026, for Postgres 18 and 16",
+   "why_best": "Training and certification from a long-standing Postgres company, kept on current versions (18 and 16).",
+   "syllabus_from": "Full module lists in the two official data sheets (EDB-Essentials-For-PostgreSQL-Data-Sheet.pdf and EDB-Advanced-For-PostgreSQL.pdf). They name modules only, not the topics inside.",
+   "hands_on": "Hands-on labs with an instructor, then a certification exam."
+  },
+  {
+   "key": "D",
+   "name": "PostgreSQL 19 documentation: Server Administration, Indexes, Concurrency Control, Performance Tips, Parallel Query, Physical Storage",
+   "by": "The PostgreSQL Global Development Group",
+   "platform": "postgresql.org (free)",
+   "url": "https://www.postgresql.org/docs/19/admin.html",
+   "size": "Part III has 16 chapters; five more chapters from Parts II and VII",
+   "rating": "",
+   "learners": "",
+   "updated": "November 2026 (Postgres 19)",
+   "why_best": "The standard reference, written by the people who make Postgres, and always about the current version.",
+   "syllabus_from": "Full tables of contents of Part III and of chapters 5, 11, 13, 14, 15 and 66; the pages on REPACK, VACUUM, vacuum settings, multicolumn indexes, pg_stat_statements, auto_explain and pg_restore were read too.",
+   "hands_on": "Examples to type; nothing is checked."
+  },
+  {
+   "key": "E",
+   "name": "PostgreSQL Advanced Training",
+   "by": "Percona",
+   "platform": "Percona Training, live with an instructor",
+   "url": "https://learn.percona.com/hubfs/Datasheet/Percona%20Training/PostgreSQL-Advanced-Training.pdf",
+   "size": "3 days, 6 modules",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The tools on-call teams run around Postgres: Patroni, etcd, HAProxy, PgBouncer and pgBackRest, from a company that lives from Postgres support.",
+   "syllabus_from": "Full topic list in the official data sheet.",
+   "hands_on": "The learner builds a highly available cluster with an instructor; no automatic checks listed."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "How the server works: one process per connection, background processes, pg_stat_activity, cancel against terminate",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "01-on-call.md",
+   "note": ""
+  },
+  {
+   "topic": "Inside a table: 8 kB pages, row versions, ctid, xmin and xmax, TOAST",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "02-inside-a-table.md",
+   "note": "Read with pageinspect on real pages. HOT updates and fillfactor are in Go deeper; B gives them a lesson."
+  },
+  {
+   "topic": "The write-ahead log, durability and checkpoints",
+   "taught_by": [
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "03-wal.md",
+   "note": "Commit loss measured with a real crash. Checkpoint tuning (max_wal_size, completion target) is only in Go deeper; B and D give it a lesson each."
+  },
+  {
+   "topic": "Server configuration and memory: where settings come from, shared_buffers, work_mem",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "04-configuration.md",
+   "note": ""
+  },
+  {
+   "topic": "Reading query plans with EXPLAIN (ANALYZE, BUFFERS)",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "05-slow-recharge.md, 06-reading-plans.md",
+   "note": ""
+  },
+  {
+   "topic": "Planner statistics, wrong estimates, extended statistics and the three join methods",
+   "taught_by": [
+    "D"
+   ],
+   "ours": "covered",
+   "where": "06-reading-plans.md",
+   "note": "B's makers teach this in a separate three-day course (QPT, in Russian)."
+  },
+  {
+   "topic": "B-tree indexes: several columns, covering, partial and expression indexes, building without blocking writes",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "05-slow-recharge.md, 07-index-kinds.md",
+   "note": "Skip scan (Postgres 18 and later) is never mentioned, and one sentence contradicts it: see factual_errors."
+  },
+  {
+   "topic": "Other kinds of index: GIN, BRIN, GiST, SP-GiST, hash",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "07-index-kinds.md",
+   "note": "BRIN is a task and GIN a measured example; GiST, SP-GiST and hash are one table row each."
+  },
+  {
+   "topic": "Finding the worst queries: pg_stat_statements, total against mean time, N+1",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "08-top-queries.md, 03-wal.md",
+   "note": "C's outline names the module (Database Monitoring, SQL Tuning) without its contents."
+  },
+  {
+   "topic": "Partitioning a big table, pruning, and dropping old data",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "09-partitioning.md",
+   "note": ""
+  },
+  {
+   "topic": "Transactions, savepoints and rules the database enforces",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "10-all-or-nothing.md",
+   "note": "A teaches the constraints, not the transactions."
+  },
+  {
+   "topic": "Isolation levels, snapshots, lost updates, write skew, retrying",
+   "taught_by": [
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "11-isolation.md",
+   "note": ""
+  },
+  {
+   "topic": "Table locks, the lock queue and safe schema changes",
+   "taught_by": [
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "12-recharges-frozen.md",
+   "note": "transaction_timeout (Postgres 17) is missing from the table of timeouts."
+  },
+  {
+   "topic": "Row locks and deadlocks",
+   "taught_by": [
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "11-isolation.md, 13-deadlocks.md",
+   "note": ""
+  },
+  {
+   "topic": "Advisory locks, and SKIP LOCKED for job queues",
+   "taught_by": [
+    "D"
+   ],
+   "ours": "partly",
+   "where": "11-isolation.md (Go deeper)",
+   "note": "One paragraph each, no example. A job queue in Postgres is a very common real use."
+  },
+  {
+   "topic": "Wait events and locks in memory: what a busy server is waiting for",
+   "taught_by": [
+    "B",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "01-on-call.md, 12-recharges-frozen.md",
+   "note": "The wait_event columns are read for lock and client waits only. Searched for LWLock, lightweight, buffer pin: nothing."
+  },
+  {
+   "topic": "VACUUM, autovacuum and measuring bloat",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "14-vacuum.md",
+   "note": "The cap of 100 million dead rows (since Postgres 18) and parallel autovacuum (19) are missing."
+  },
+  {
+   "topic": "Rebuilding a bloated table or index while it stays in use: REPACK (CONCURRENTLY), REINDEX CONCURRENTLY",
+   "taught_by": [
+    "D"
+   ],
+   "ours": "partly",
+   "where": "02-inside-a-table.md, 14-vacuum.md",
+   "note": "The task uses VACUUM FULL, which the Postgres 19 manual calls deprecated. REPACK is never mentioned, REINDEX CONCURRENTLY is one sentence."
+  },
+  {
+   "topic": "Freezing and transaction id wraparound",
+   "taught_by": [
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "14-vacuum.md",
+   "note": "Explained and measured; no task."
+  },
+  {
+   "topic": "Connection limits and pooling with PgBouncer",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "15-connections.md",
+   "note": ""
+  },
+  {
+   "topic": "Logical backups with pg_dump and pg_restore, and proving a restore",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "16-backups.md",
+   "note": ""
+  },
+  {
+   "topic": "Base backups, WAL archiving and point-in-time recovery",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "17-pitr.md",
+   "note": "Uses pg_receivewal. archive_command, the usual way on a managed server, is described in one sentence."
+  },
+  {
+   "topic": "Production backup tools (pgBackRest, Barman), incremental backups, retention",
+   "taught_by": [
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "16-backups.md, 17-pitr.md",
+   "note": "Tools named in two sentences; incremental backup is one line in a timeline. E gives pgBackRest a whole module."
+  },
+  {
+   "topic": "Streaming replicas: building one, lag, cancelled reports",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "18-replication.md",
+   "note": "The new WAIT command for reading your own writes on a replica (Postgres 19) is missing."
+  },
+  {
+   "topic": "Failover by hand: promoting a replica, pg_rewind, no split brain",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "18-replication.md (Go deeper)",
+   "note": "Four short paragraphs. The learner builds a replica but never promotes it."
+  },
+  {
+   "topic": "Automatic high availability: Patroni, etcd, HAProxy",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "18-replication.md, 20-capstone.md (Go deeper)",
+   "note": "Named three times, nothing shown."
+  },
+  {
+   "topic": "Logical replication: publications and subscriptions",
+   "taught_by": [
+    "B",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "18-replication.md (timeline), 20-capstone.md (Go deeper)",
+   "note": "Two mentions in one sentence each. Searched for publication and subscription: nothing."
+  },
+  {
+   "topic": "Moving to a new major version: pg_upgrade, or logical replication",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "20-capstone.md (Go deeper)",
+   "note": "Two sentences. A version is supported for five years, so every team has to do this."
+  },
+  {
+   "topic": "Monitoring and alerting: slow-query log, plans in the log, dashboards, what to alert on",
+   "taught_by": [
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "04-configuration.md, 06-reading-plans.md, 20-capstone.md (Go deeper)",
+   "note": "The views are queried by hand in nearly every chapter. The slow-query log, auto_explain and dashboards are one or two sentences each, although every night starts with an alert."
+  },
+  {
+   "topic": "Roles, privileges, row-level security, pg_hba.conf, passwords and encrypted connections",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "19-security.md",
+   "note": "TLS is one sentence in Go deeper; auditing with pgaudit is named."
+  },
+  {
+   "topic": "Installing Postgres, creating a cluster, locale, tablespaces and kernel settings",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "The server is given. Searched for initdb, install, tablespace, huge page, kernel, overcommit. A collation mismatch after a restore is explained in 17-pitr.md."
+  },
+  {
+   "topic": "Extensions and foreign data wrappers",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "03-wal.md, 08-top-queries.md, 14-vacuum.md",
+   "note": "Five extensions are used. Installing, updating and choosing extensions, and foreign data wrappers, are not taught."
+  },
+  {
+   "topic": "Benchmarking with pgbench",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "partly",
+   "where": "05-slow-recharge.md, 15-connections.md",
+   "note": "The learner runs it once; how to build a fair benchmark is not taught."
+  },
+  {
+   "topic": "Parallel query",
+   "taught_by": [
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched for parallel: only pg_restore --jobs. The lab's server has it switched off (lab.yaml:63), and the text does not say so."
+  },
+  {
+   "topic": "Rich data types, JSON in depth, full-text search, vectors, window functions, upsert",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "partly",
+   "where": "07-index-kinds.md; sql-from-zero (chapters 7, 8 and 10)",
+   "note": "A is a course for developers: 75 of its 115 videos are on these subjects. This lab shows one GIN index on JSON and says GIN also serves text search; window functions are in SQL from zero. Outside this lab's promise."
+  }
+ ],
+ "version": {
+  "ours": "PostgreSQL 19 (Dockerfile and lab.yaml: postgres:19), PgBouncer 1.26.1, psycopg 3.2.3",
+  "current": "PostgreSQL 19.0 (19 November 2026), PgBouncer 1.26.2 (15 December 2026), psycopg 3.3.11",
+  "source": "https://www.postgresql.org/docs/release/19.0/; https://www.postgresql.org/docs/19/sql-vacuum.html; https://www.postgresql.org/docs/19/sql-repack.html; https://www.pgbouncer.org/changelog.html; https://pypi.org/project/psycopg/",
+  "problem": "The server is current, but some lessons still teach Postgres 17 habits. VACUUM FULL is the task of chapter 2, and the Postgres 19 manual calls it deprecated: the command is now REPACK, and REPACK (CONCURRENTLY) rebuilds a table while it stays in use, which chapters 2 and 14 say needs an outside tool. PgBouncer 1.26.2 fixes ten security holes (login bypasses among them): rebuild the image and change the printed 1.26.1 (15-connections.md:161). psycopg is one minor version behind, used only by the lab's scripts."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Replace VACUUM FULL with REPACK in chapter 2 (text, task, hint, solution, check message), and use REPACK (CONCURRENTLY) in chapter 14 to give wallets its 20 MB back while recharges continue",
+   "why": "A learner on Postgres 19 is taught a deprecated command, and never learns the biggest new tool for exactly the problem of chapter 14.",
+   "size": "a step"
+  },
+  {
+   "what": "Failover: promote the replica, point the application at it, bring the old primary back with pg_rewind, and what Patroni automates",
+   "why": "The replica is built but never used for the night the primary dies, which is the first thing on-call people are asked. Three of the five courses teach it.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Moving to a new major version with pg_upgrade, rehearsed on a restored backup, with logical replication as the way with almost no downtime",
+   "why": "Three of the five courses have a lesson on it; here it is two sentences in the last Go deeper. Logical replication itself is not taught anywhere on the platform.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Alerts and the slow-query log: log_min_duration_statement, auto_explain, a small set of numbers worth an alert, and one dashboard",
+   "why": "Every story starts with a pager, but the learner never sees what makes it ring or sets one up.",
+   "size": "a chapter"
+  },
+  {
+   "what": "A backup tool used for real: pgBackRest (or pg_basebackup --incremental with pg_combinebackup), with retention and a check",
+   "why": "Chapter 17 says these tools do it at scale and stops there; nearly every production team uses one.",
+   "size": "a step"
+  },
+  {
+   "what": "A job queue with FOR UPDATE SKIP LOCKED, and one advisory lock",
+   "why": "Very common in applications, and the lab's locking chapters are the natural place; today it is one paragraph in Go deeper.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "Every topic is a live incident on a million-row database the learner repairs, with an automatic check; the compared courses check nothing automatically.",
+  "Lost updates, write skew, serialization retries and deadlocks are each reproduced with two real sessions; A, C and E do not list them.",
+  "A backup is restored and proved row by row, and last night's backup is found to be missing its most important table.",
+  "The price of a commit setting is measured with a real crash, and the N+1 pattern with its round trips.",
+  "An incident runbook and a blameless report close the course; none of the five courses has that."
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/postgres-transactions-and-locks/chapters/07-index-kinds.md:255-256",
+   "text": "In `(status, created_at)`, the index helps queries on `status`, or on `status` and `created_at`, but not on `created_at` alone",
+   "correct": "Since Postgres 18 a B-tree can skip through the few values of the first column (skip scan), and status has only a few values, so this is the textbook case where created_at alone can use the index.",
+   "source": "https://www.postgresql.org/docs/19/indexes-multicolumn.html"
+  },
+  {
+   "where": "labs/postgres-transactions-and-locks/chapters/14-vacuum.md:26-28 and 206",
+   "text": "a worker on any table where dead versions exceed 50 rows plus 20% of the table; 20% of 500 GB is 100 GB of dead rows before any cleanup",
+   "correct": "Since Postgres 18 autovacuum_vacuum_max_threshold caps this at 100 million dead rows, so a table with many small rows is cleaned far earlier than 20%.",
+   "source": "https://www.postgresql.org/docs/19/runtime-config-vacuum.html"
+  },
+  {
+   "where": "labs/postgres-transactions-and-locks/chapters/14-vacuum.md:118 and 02-inside-a-table.md:296-297",
+   "text": "getting the 20 MB back needs a rewrite (VACUUM FULL, or an online tool such as pg_repack) at a quiet hour",
+   "correct": "Postgres 19 does it itself: REPACK (CONCURRENTLY) wallets; the strong lock is held only for the final swap. VACUUM FULL is deprecated.",
+   "source": "https://www.postgresql.org/docs/19/sql-repack.html and https://www.postgresql.org/docs/19/sql-vacuum.html"
+  },
+  {
+   "where": "labs/postgres-transactions-and-locks/chapters/16-backups.md:84-85",
+   "text": "pg_restore would stop with errors such as `relation \"circles\" already exists`",
+   "correct": "By default pg_restore continues after an error and prints the number of errors at the end; it stops only with --exit-on-error. That makes the slip more dangerous, not less: rows may be loaded twice into a table without a primary key.",
+   "source": "https://www.postgresql.org/docs/19/app-pgrestore.html"
+  },
+  {
+   "where": "labs/postgres-transactions-and-locks/chapters/06-reading-plans.md:274",
+   "text": "This module writes the plan of every slow query to the server log, with actual rows",
+   "correct": "Actual rows appear only with auto_explain.log_analyze = on, which is off by default and slows every statement down.",
+   "source": "https://www.postgresql.org/docs/19/auto-explain.html"
+  }
+ ],
+ "verdict": "On finding slow queries, locks, vacuum, backups and recovery this lab goes as deep as the best administration courses, and it makes the learner do the work. What is left out is what happens around the server (failover, version upgrades, logical replication, alerting), and its table-rebuilding lesson must move from VACUUM FULL to REPACK to be right for the Postgres 19 it runs."
+}

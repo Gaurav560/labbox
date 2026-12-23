@@ -1,0 +1,385 @@
+{
+ "lab": "spring-boot-first-api",
+ "chapters": [
+  {
+   "id": "00-what-is-spring-boot",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "Laurentiu Spilca, 'Spring Start Here', chapter 1, and the Spring Boot getting started guide on spring.io. As clear as the book and with better history (all dates I checked are right); unlike the book it does not say when Spring Boot is the wrong choice.",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/00-what-is-spring-boot.md:299",
+     "quote": "cd 00-what-is-spring-boot && mvn -q -o package -DskipTests && java -jar target/shop-api.jar",
+     "what_happens": "The command works only while the terminal is still in /workspace. The second time in the same terminal it prints 'cd: 00-what-is-spring-boot: No such file or directory', and line 391 invites exactly that ('If you like, run the app again first'). A terminal also keeps its folder when the learner opens the next chapter, so that chapter's first command fails in the same way. All 31 chapters of this course have it (32 commands); so do 21 commands in spring-ai and 1 in redis-in-practice. The other courses use full paths. The lessons also say 'Rebuild, run' or 'Rebuild and run' 41 times, and the only full command shown is this kind.",
+     "fix": "Write cd /workspace/00-what-is-spring-boot && ... here and in the other 31 commands (and in spring-ai and redis-in-practice). It then works from any folder and as often as you like."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/00-what-is-spring-boot.md:190",
+     "quote": "This course uses **Spring Boot 3.4** (3.4.1 exactly) with **Java 21**.",
+     "what_happens": "The sentence is true, but it hides something the learner should know: free fixes for 3.4 ended on 31 December 2025, and the current version is 4.2.1 (17 December 2026). Line 214 even praises Spring Boot because each version gets about a year of free fixes. Spring's own project generator offers only 4.0, 4.1 and 4.2 today, and its pom has spring-boot-starter-webmvc where this course has spring-boot-starter-web, so the learner's first own project does not match the lessons. No lesson mentions Boot 4. The spring-ai and mcp-servers courses here already use 4.2.0. Sources: https://endoflife.date/spring-boot , https://start.spring.io , https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide",
+     "fix": "Move the course to Spring Boot 4.2. Until then, say here in two sentences that 4.x is current, that 3.4 no longer gets free fixes, and what is different in a new project (the starter's name first)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/00-what-is-spring-boot.md:31-42",
+     "quote": "**On the right** is your own small Linux computer, running just for you.",
+     "what_happens": "A first visit opens in Read mode (frontend/src/pages/LabPage.tsx:137): the lesson alone, with no editor, no terminal and no Check button. The learner looks to the right for a computer that is not there, and this tour of the screen never mentions the Read / Action switch that is on the page (frontend/src/components/StatusBar.tsx:59-60). The first 'Run in terminal' button opens the rest and the first task offers a button for it, so nobody stays stuck. I read this in the page's code; I did not see it in a browser.",
+     "fix": "Begin the tour with one sentence: 'You are in Read mode now; press Action to open the editor, the terminal and the Check button.'"
+    },
+    {
+     "kind": "broken",
+     "severity": "low",
+     "where": "chapters/00-what-is-spring-boot.md:299",
+     "quote": "mvn -q -o package -DskipTests",
+     "what_happens": "This first build makes a jar of 20,671,800 bytes. Check accepts a workspace of at most 20,971,520 bytes, so only about 0.3 MB is left: Check still works in this chapter, and the build in chapter 1 blocks it. Full description under chapter 13.",
+     "fix": "See chapter 13: leave target/ out of the copy that Check makes."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of app_name",
+     "quote": "",
+     "what_happens": "With a space after the value (spring.application.name=shop-api followed by a space) Check is right to refuse it, but expected and got look exactly the same on the screen, so the learner cannot see what is wrong.",
+     "fix": "Put quotes around both values in the message, or say 'there is a space at the end of the name'."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/00-what-is-spring-boot.md:232",
+     "quote": "the web starter brings 30 libraries",
+     "what_happens": "The jar holds 30 jars, but one of them (spring-boot-jarmode-tools) is added by the packaging plugin, not by the web starter. The starter brings 29.",
+     "fix": "Say 'the finished jar holds 30 libraries, nearly all of them from the web starter'."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/00-what-is-spring-boot.md:377",
+     "quote": "Your first task: name the application",
+     "what_happens": "The first task is to copy one line that the lesson shows. It is a safe first success, but there is nothing to think about.",
+     "fix": "Keep it, and add one small decision: also change the port, or guess first what the startup log will show and then look."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "app_name",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "app_name",
+    "what": "application.yml instead of application.properties. (Also tried: spaces around the equals sign. Accepted too.)",
+    "accepted": true,
+    "message": "Your first setting: Spring read application.properties when the app started, and the app is now called shop-api."
+   },
+   "wrong_answer": {
+    "task": "app_name",
+    "what": "Quotes around the value, as in Java: spring.application.name=\"shop-api\". (Also tried: a typing error in the property's name. Refused with the exact line to add.)",
+    "refused": true,
+    "message": "Not yet: The name is not quite right. expected: shop-api, got: \"shop-api\"",
+    "helps": true
+   }
+  },
+  {
+   "id": "13-status-codes",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Spring's own guide 'Building REST services with Spring' and Craig Walls, 'Spring in Action', 6th edition, the REST chapter. Clearer than both on why 201 needs a Location and why a silent 200 on DELETE is a lie; thinner on what a second DELETE should mean (idempotency).",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/13-status-codes.md:30",
+     "quote": "cd 13-status-codes && mvn -q -o package -DskipTests && java -jar target/status-codes.jar",
+     "what_happens": "Right code is refused because the learner followed the lesson. Check copies the whole workspace and stops above 20 MB (backend/app/checker.py:121), and it counts the jars that the lessons' own builds leave in target/. The learner sees HTTP 413, 'Your workspace is larger than 20 MB, delete some files and try again', and is not told which files. I built all 31 starters with the lessons' command and measured. In 12 chapters (16, 17, 19 to 24, 26, 27, 28, 30) the chapter's own jar is over the limit, 22 to 54 MB. In chapter 2 it is 23.3 MB after the first task, and that task says to build and then press Check: done exactly so on a fresh machine, it gave 413. The other jars are 20.7 MB each, so from chapter 1 on one more jar in the workspace is enough; seen in chapters 1, 13 and 29. After deleting target/ the same code passes. Chapter 2 teaches mvn clean, but nothing connects it with this message. The automatic lab test cannot see it, because starter and solution have no target/. The mcp-servers course has it too: its opsdesk-1.0.0.jar is 137 MB and Check refused me in the stdio chapter (chapters/09-stdio.md:85). mcp-servers/chapters/10-client.md:70 and mcp-production/chapters/03-round-trips.md:147 build the same kind of jar; I did not test those two.",
+     "fix": "Leave target, build and dist out of the copy that Check makes (the list is in backend/app/workspace_files.py:18; give the checker its own list if the file tree should still show target/). It is safe where I tried it: without target/ the capstone and both tasks of chapter 2 pass, even the one about the jar's name, because Check compiles the code itself. Name the biggest files in the 413 message. Add one test that runs a lesson's build command before Check. (After all 31 builds the workspace holds 874 MB, which also matters for a disk limit per learner.)"
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/13-status-codes.md:20-21",
+     "quote": "so the client can fetch it later",
+     "what_happens": "The learner cannot do what Location is for. Following it (GET localhost:8080/products/4) answers 405 Method Not Allowed with Allow: DELETE, because this chapter's project has no GET /products/{id}. Line 229 repeats the promise ('the exact URL to fetch, update or delete').",
+     "fix": "Put GET /products/{id} in the starter (chapter 11 taught it) and add one command after the first task: follow the Location and see the Poha."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/13-status-codes.md:123",
+     "quote": "\"costPaise\":0",
+     "what_happens": "The shop's cost goes out to every client: the answer to POST shows costPaise 0, and GET /products shows 900, 1400 and 700. One chapter earlier the mission was to 'stop leaking the shop's costs with a ProductView' (chapter 12, line 14), and this chapter's Product.java says of costPaise 'internal, never sent to clients'. A careful learner thinks something broke, or learns that the rule does not matter.",
+     "fix": "Answer with ProductView here too, or leave costPaise out of this chapter's Product."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/13-status-codes.md:30",
+     "quote": "cd 13-status-codes && mvn",
+     "what_happens": "Same as chapter 0, line 299: the command fails when the terminal is not in /workspace, which is the normal case after chapter 12.",
+     "fix": "cd /workspace/13-status-codes && ..."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/13-status-codes.md:158",
+     "quote": "Your turn: DELETE answers 204 or 404",
+     "what_happens": "Many APIs answer 204 to a second DELETE as well, because the thing is gone either way (DELETE is idempotent). The lesson teaches 404 as the only right answer and does not say that this is a choice.",
+     "fix": "Two sentences in the deep dive: both are used, what each tells the client, and why this course picks 404."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "created_201",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "delete_204",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "created_201",
+    "what": "ResponseEntity.status(HttpStatus.CREATED).location(...) with a full address from ServletUriComponentsBuilder. (Also tried for delete_204: look the product up first, and throw a ResponseStatusException for the 404. Accepted too.)",
+    "accepted": true,
+    "message": "201 Created plus a Location header: the client knows it worked and where the new product lives."
+   },
+   "wrong_answer": {
+    "task": "created_201",
+    "what": "201 without a Location. (Also tried: forgotten .build(), no slash at the start of the address, always 204, delete called twice, return type left as Product. All refused with a message that helps.)",
+    "refused": true,
+    "message": "Not yet: A 201 needs a Location header with the new product's URL, like /products/4. expected: /products/4, got: null",
+    "helps": true
+   }
+  },
+  {
+   "id": "29-calling-services",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "spring.io 'Consuming a RESTful Web Service', Baeldung's article on RestClient, and Michael Nygard, 'Release It!' for timeouts. Better than the first two because the learner feels the slow supplier (3.0 s before, 1.0 s after, both as printed) and has to decide what each answer means; thinner than 'Release It!' on retries and circuit breakers.",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/29-calling-services.md:82",
+     "quote": "cd 29-calling-services && mvn -q -o package -DskipTests && java -jar target/calling-services.jar",
+     "what_happens": "Same defect as chapter 13, line 30. This chapter's own jar just fits (20,675,018 bytes; the limit is 20,971,520). With the jar of chapter 28 also there, as for every learner who did the chapter before, Check answers 413 'Your workspace is larger than 20 MB'. I tried both.",
+     "fix": "See chapter 13: leave target/ out of the copy that Check makes."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/29-calling-services.md:46",
+     "quote": ".retrieve()                                // send it, and look at the response",
+     "what_happens": "retrieve() sends nothing. In my test it came back after 8.5 ms without an exception and the supplier had not been called; body(...) sent the request and threw HttpClientErrorException.NotFound. Lines 54 ('retrieve() throws') and 156 ('so retrieve() threw') repeat the mistake. The real cost comes later: a learner who writes http.delete().uri(...).retrieve(); for a call without an answer body gets no error, and nothing is ever sent. Spring's documentation warns about exactly this: 'Note that this method does not actually execute the request until you call one of the returned RestClient.ResponseSpec'. Source: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/web/client/RestClient.RequestHeadersSpec.html",
+     "fix": "Comment line 46 as 'how to treat the response; nothing is sent yet' and line 47 as 'send it, and read the JSON body into a record'. In lines 54 and 156 write that body(...) throws. Add one sentence: when there is no body, finish with toBodilessEntity(), or the request is never sent."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/29-calling-services.md:71",
+     "quote": "cd 29-calling-services/supplier && java FakeSupplier.java",
+     "what_happens": "Same as chapter 0, line 299 (here and in line 82). Seen: 'cd: 29-calling-services/supplier: No such file or directory' in a terminal that was already in the chapter's folder.",
+     "fix": "cd /workspace/29-calling-services/supplier && ... and cd /workspace/29-calling-services && ..."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/29-calling-services.md:38",
+     "quote": "is Spring's HTTP client",
+     "what_happens": "RestTemplate and WebClient are never mentioned, though a learner meets both in the first real project or search result. There is no example that sends a body (POST), and the finished code turns a supplier failure into a 503 without writing a log line, so nobody would know why.",
+     "fix": "Three lines on the older RestTemplate and on WebClient and when each is used, one POST example, and a log.warn(...) in the 503 branch."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of handle_supplier_errors",
+     "quote": "",
+     "what_happens": "The 'got' text drops the learner's own spaces: my message 'Supplier unavailable' was shown as 'Supplierunavailable'.",
+     "fix": "Show the answer as it was sent."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "fetch_stock",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "handle_supplier_errors",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "handle_supplier_errors",
+    "what": "exchange() with a switch on the status. (Five more right ways were accepted: an @ExceptionHandler in the controller, ResponseStatusException(503), a rethrown HttpClientErrorException with an empty 503, toEntity with the JDK request factory, and the timeout from Boot's own properties.)",
+    "accepted": true,
+    "message": "A 404 means \"not stocked\", and a slow supplier fails fast with 503 instead of hanging the shop."
+   },
+   "wrong_answer": {
+    "task": "handle_supplier_errors",
+    "what": "The request factory with the timeout is made but never given to the builder. (Also tried: 0 for every error, a 5 second timeout, 404 not handled, the wrong exception class, a record field with another name. All refused with a message that helps.)",
+    "refused": true,
+    "message": "Not yet: A slow supplier held the request for 3045 ms. Give the client a 1 second read timeout. expected: under 2000 ms, got: 3045 ms",
+    "helps": true
+   }
+  },
+  {
+   "id": "30-capstone",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "Spring Academy's free course 'Building a REST API with Spring Boot', where the learner writes the tests first and adds security to the same project. This capstone has a better business problem, but no test to write, no security and no migration.",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/30-capstone.md:140",
+     "quote": "cd 30-capstone && mvn -q -o package -DskipTests && java -jar target/capstone.jar",
+     "what_happens": "The worst case of the defect in chapter 13, line 30: this chapter's own jar is 54,346,837 bytes, so Check is blocked even for a learner who built nothing else. Anyone who follows the last chapter step by step gets 413 'Your workspace is larger than 20 MB, delete some files and try again' for a right answer. It happened to me on the first Check.",
+     "fix": "See chapter 13: leave target/ out of the copy that Check makes."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "high",
+     "where": "chapters/30-capstone.md:157-158",
+     "quote": "no `@Transactional` on `checkout` (the first task still passes, but the second will find the kulfi",
+     "what_happens": "Not so. Without any @Transactional both tasks pass, and the message even says 'stock and order changed in one transaction'. The reason: Spring Boot keeps one database session open for the whole web request (open-in-view), so the changed stock is written when the order is saved, and is thrown away when the exception comes first. The one rule this capstone exists for ('All or nothing') is therefore not checked, and a learner who forgot it is told it is there. Only the extra slip of also calling stock.save(item) is caught.",
+     "fix": "Add spring.jpa.open-in-view=false to this chapter's application.properties, as chapter 21's starter already has. Tested: right code still passes, and code without @Transactional is refused with 'The stock should go down by what was bought. expected KUL-1: 8, got KUL-1: 10'. Then correct the sentence: it is the first task that fails."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/30-capstone.md:223",
+     "quote": "What you built is correct for one server and honest traffic.",
+     "what_happens": "It is not. I sent 20 honest customers at once to one server for the one samosa in stock: 10 got 201 and 10 got 409, so ten orders were saved for one samosa. The quiz 20 lines above says so itself ('Yes: both may read quantity 1 before either one commits'), so the learner is confused rather than misled, but line 11 also promises 'the way it is done in production'.",
+     "fix": "Best: make it a third task, with @Version or UPDATE ... SET quantity = quantity - ? WHERE quantity >= ?, and a check that sends 20 at once. At least: 'What you built is correct for one customer at a time.'"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/30-capstone.md:35-36",
+     "quote": "when there is not enough of an item, or the",
+     "what_happens": "The contract says 409 for an unknown sku. With findById(sku).orElseThrow() an unknown sku gives a 500 in the running app, and both tasks still pass.",
+     "fix": "Check one unknown sku: expect 409 with the sku in the answer."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/30-capstone.md:140",
+     "quote": "cd 30-capstone && mvn",
+     "what_happens": "Same as chapter 0, line 299: fails when the terminal is not in /workspace.",
+     "fix": "cd /workspace/30-capstone && ..."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/30-capstone.md:76-91",
+     "quote": "so you can see the pattern without being given the",
+     "what_happens": "The cinema example is the answer with other names: same loop, same exception, same total, same last line. A capstone should be the place where the learner decides something. The course's subtitle (lab.yaml:4) promises 'a tested, secure, database-backed REST API', but here is no test to write, no security and no migration.",
+     "fix": "Hide the example behind a hint, and let the learner write one test for the rollback. If security and migrations stay out, say in the recap which chapters did them."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/30-capstone.md:190",
+     "quote": "`forStatus` without the detail",
+     "what_happens": "The lesson lists three usual slips here. Two of them pass: the missing detail, and handlers written inside CheckoutController.",
+     "fix": "Check the detail (line 127 asks for it), and call the second one a matter of style, since it works."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/30-capstone.md:140",
+     "quote": "java -jar target/capstone.jar",
+     "what_happens": "The start log shows a warning about spring.jpa.open-in-view. No lesson in the course explains it, though it is what hides the missing transaction above.",
+     "fix": "Two sentences in chapter 21 or 23: what it does, and why many teams switch it off."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "checkout",
+     "first_try": false,
+     "tries": 2,
+     "why_failed": "My code was right. Check refused it with HTTP 413 ('Your workspace is larger than 20 MB, delete some files and try again') because the lesson's own build had made a 54 MB jar. After deleting target/ the same code passed.",
+     "fault": "check",
+     "used_hints": false
+    },
+    {
+     "id": "checkout_errors",
+     "first_try": false,
+     "tries": 2,
+     "why_failed": "My code was right. Check refused it with HTTP 413 ('Your workspace is larger than 20 MB, delete some files and try again') because the lesson's own build had made a 54 MB jar. After deleting target/ the same code passed.",
+     "fault": "check",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "checkout",
+    "what": "Two passes with streams (first take the stock, then add up), other names, and @Transactional from jakarta. (Also tried for checkout_errors: a ResponseEntityExceptionHandler, and handlers inside the controller. Accepted too.)",
+    "accepted": true,
+    "message": "A real checkout: validated input, stock and order changed in one transaction, and a 201 that points to the new order."
+   },
+   "wrong_answer": {
+    "task": "checkout_errors",
+    "what": "@Transactional forgotten, the first slip the lesson warns about. (Also tried: no @Valid, 200 instead of 201, the sku property forgotten, a total without the quantity, no transaction plus stock.save(item). All five refused with a message that helps. An unknown sku that gives 500, and a missing detail, were accepted.)",
+    "refused": false,
+    "message": "PASS: Every failure is a clear ProblemDetail, and a failed checkout changes nothing. You have built a real Spring Boot API.",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "The explanations and the Check messages. In chapters 13 and 29 every wrong answer I tried was refused with the exact cause and the expected and received values, and every different right answer was accepted.",
+ "weakest_thing": "Check itself. In 13 of the 31 chapters the chapter's own build is enough to make it refuse right code (over 20 MB), in 17 more one other jar is enough, and in the capstone it accepts code without the transaction that the capstone is about.",
+ "world_class": "no",
+ "why": "The writing is close to the best books. But a learner who does exactly what the lessons say is blocked at Check, the course runs on a version whose free fixes ended a year ago, and the capstone makes two false promises about its own code. With those three repaired it would be 'almost'."
+}

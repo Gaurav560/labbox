@@ -1,0 +1,526 @@
+{
+ "lab": "mcp-servers",
+ "courses": [
+  {
+   "key": "A",
+   "name": "Model Context Protocol documentation and specification, revision 2026-07-28",
+   "by": "The Model Context Protocol project",
+   "platform": "modelcontextprotocol.io",
+   "url": "https://modelcontextprotocol.io/",
+   "size": "about 60 current pages read: guides, specification, extensions, registry",
+   "rating": "",
+   "learners": "",
+   "updated": "revision 2026-07-28 (current)",
+   "why_best": "The official source: it defines the subject, is always current, and its 'Build an MCP server' guide has a Java and Spring AI tab",
+   "syllabus_from": "The full page index at https://modelcontextprotocol.io/llms.txt , and the text of 63 pages",
+   "hands_on": "Follow-along code; no checking"
+  },
+  {
+   "key": "B",
+   "name": "MCP for Beginners",
+   "by": "Microsoft",
+   "platform": "GitHub",
+   "url": "https://github.com/microsoft/mcp-for-beginners",
+   "size": "13 modules, about 70 lessons",
+   "rating": "17.9k GitHub stars",
+   "learners": "",
+   "updated": "4 December 2026: lessons target revision 2026-07-28",
+   "why_best": "The largest free course, kept on the current revision, with code in six languages, Java among them",
+   "syllabus_from": "The course README: the full table of lessons with their descriptions",
+   "hands_on": "Learners run and change the samples themselves; no automatic checking of their work seen"
+  },
+  {
+   "key": "C",
+   "name": "Introduction to Model Context Protocol",
+   "by": "Anthropic Academy",
+   "platform": "Coursera",
+   "url": "https://www.coursera.org/learn/introduction-to-model-context-protocol",
+   "size": "4 modules, 4 h",
+   "rating": "4.8 (39 reviews)",
+   "learners": "15,661",
+   "updated": "",
+   "why_best": "From the company that created MCP; the usual first course on the subject",
+   "syllabus_from": "The course page: every lesson title in all 4 modules",
+   "hands_on": "Quizzes, two hands-on assignments (Python) and a final assessment"
+  },
+  {
+   "key": "D",
+   "name": "Epic MCP: Go from Scratch to Production",
+   "by": "Kent C. Dodds",
+   "platform": "EpicAI.pro",
+   "url": "https://www.epicai.pro/",
+   "size": "142 videos, 47 exercises; 4 workshops",
+   "rating": "",
+   "learners": "",
+   "updated": "teaches revision 2025-06-18",
+   "why_best": "The best known paid course ($500), and the one with the most practice",
+   "syllabus_from": "The four public exercise repositories (github.com/epicweb-dev: mcp-fundamentals, advanced-mcp-features, mcp-auth, mcp-ui) and the introductions to their exercises; size and price from https://ai.engineer/orgs/epicai-pro",
+   "hands_on": "Problem and solution folders in TypeScript on the learner's own computer, tried with the MCP Inspector; automatic checking not seen"
+  },
+  {
+   "key": "E",
+   "name": "Complete Intro to MCP",
+   "by": "Brian Holt",
+   "platform": "Frontend Masters (now Master.dev)",
+   "url": "https://master.dev/courses/mcp/",
+   "size": "27 lessons, 3 h 51 min",
+   "rating": "4.7",
+   "learners": "",
+   "updated": "teaches revision 2025-06-18",
+   "why_best": "A well rated paid course by a known teacher, and the only one of the five that puts MCP in front of an application that already exists",
+   "syllabus_from": "The course's own public notes: the lesson list at https://mcp.holt.courses/ and the text of 13 lessons",
+   "hands_on": "Follow-along project in JavaScript, an MCP server for an issue tracker; no checking"
+  }
+ ],
+ "topics": [
+  {
+   "topic": "What MCP is for: hosts, clients and servers",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-on-the-wire.md",
+   "note": ""
+  },
+  {
+   "topic": "What travels on the wire: JSON-RPC messages, how a connection opens, status codes",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-on-the-wire.md",
+   "note": ""
+  },
+  {
+   "topic": "A first server with a first tool",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-on-the-wire.md",
+   "note": "Line 68 says 'three ways of travelling over HTTP' and then names two; the specification has had two"
+  },
+  {
+   "topic": "Names, titles and descriptions that help a model choose",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "02-structured-results.md; mcp-production: 08-tool-evals.md",
+   "note": ""
+  },
+  {
+   "topic": "Tool inputs: types, closed lists, required or not, and checking them",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "02-structured-results.md",
+   "note": ""
+  },
+  {
+   "topic": "Structured results with an output schema",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "02-structured-results.md",
+   "note": ""
+  },
+  {
+   "topic": "Errors a model can act on, and errors of the protocol",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "03-tool-errors.md",
+   "note": ""
+  },
+  {
+   "topic": "Labels on tools: read-only, destructive, safe to repeat",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "04-honest-writes.md",
+   "note": ""
+  },
+  {
+   "topic": "Tools for whole jobs instead of one tool per API endpoint; keeping their number small",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "partly",
+   "where": "10-client.md:176, 10-client.md:184; mcp-production: 08-tool-evals.md:185-186",
+   "note": "Three sentences in Go deeper. Searched: endpoint, too many tools, workflow, combine, whole job. E builds the same server both ways and shows the first one failing"
+  },
+  {
+   "topic": "A server in front of an API or a database you already have",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "01-on-the-wire.md:126, 09-stdio.md:197-198",
+   "note": "Two sentences; Opsdesk keeps its data in Java lists in every chapter. B has 13 lessons on PostgreSQL, E a whole issue tracker"
+  },
+  {
+   "topic": "Resources, templates for many similar resources, and links to them from a tool's answer",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-prompts.md; mcp-production: 01-opsdesk-today.md",
+   "note": "Here the learner reads the finished code; the first task that writes a resource is in the other lab"
+  },
+  {
+   "topic": "Prompts a person picks from a menu",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-prompts.md",
+   "note": ""
+  },
+  {
+   "topic": "Suggestions while an argument is being typed",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "covered",
+   "where": "05-prompts.md",
+   "note": "The date given for it is wrong, see factual_errors"
+  },
+  {
+   "topic": "Long lists in pages",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "06-pagination.md",
+   "note": ""
+  },
+  {
+   "topic": "Pictures and other binary results",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "06-pagination.md",
+   "note": ""
+  },
+  {
+   "topic": "Progress of slow work",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "07-elicitation.md, 12-stateless.md",
+   "note": ""
+  },
+  {
+   "topic": "Stopping a request that is still running",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "mcp-production: 05-long-jobs.md",
+   "note": "There a background job is stopped by a tool of its own, cancel_job. The protocol's own cancelling (notifications/cancelled, or closing the response) is in neither lab"
+  },
+  {
+   "topic": "Log messages, and why the protocol's own logging is going away",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "07-elicitation.md, 08-deprecated.md",
+   "note": ""
+  },
+  {
+   "topic": "Asking the person in the middle of a call: a form, or a web page",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "07-elicitation.md",
+   "note": "The 2025-11-25 way. The 2026-07-28 way is in mcp-production: 03-round-trips.md"
+  },
+  {
+   "topic": "Borrowing the client's model (sampling), and what replaces it",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-deprecated.md",
+   "note": ""
+  },
+  {
+   "topic": "Folders offered by the client (roots), and what replaces them",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-deprecated.md",
+   "note": ""
+  },
+  {
+   "topic": "Local servers over stdio",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-stdio.md",
+   "note": ""
+  },
+  {
+   "topic": "Using your server in a real host: Claude Desktop, VS Code, Cursor, Claude Code",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "09-stdio.md:101-164",
+   "note": "The learner writes the settings file, but the lab's own script host.sh plays the host. No real host is ever connected"
+  },
+  {
+   "topic": "Trying a server by hand with the MCP Inspector",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "11-testing.md:43, 11-testing.md:169-170",
+   "note": "Named twice, never opened. All five courses use it"
+  },
+  {
+   "topic": "A client of your own, with a model that calls the server's tools",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "10-client.md, 14-whole-team.md",
+   "note": ""
+  },
+  {
+   "topic": "A client that reads resources and uses prompts",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "05-prompts.md:20-72, 12-stateless.md:141-149",
+   "note": "Only from the command line with the lab's scripts; the Java assistant uses tools and nothing else"
+  },
+  {
+   "topic": "One client with several servers",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "partly",
+   "where": "10-client.md:175-176, 14-whole-team.md:103-124",
+   "note": "A sentence and a read-only example; Opsdesk is the only server ever connected"
+  },
+  {
+   "topic": "A client that answers the server's questions",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "10-client.md:180-181, 11-testing.md:166-167",
+   "note": "Go deeper only. In the tasks a script plays the person"
+  },
+  {
+   "topic": "Automatic tests of a server",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "11-testing.md",
+   "note": ""
+  },
+  {
+   "topic": "Revision 2026-07-28: no handshake, no sessions, discovery, routing headers",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "12-stateless.md",
+   "note": ""
+  },
+  {
+   "topic": "Serving old and new clients, and moving a server to the new revision step by step",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "partly",
+   "where": "12-stateless.md:56-66",
+   "note": "One paragraph. The task only switches: old clients are refused and the learner's own rollback tool disappears (12:76-79). The way to rebuild it is in mcp-production: 03-round-trips.md"
+  },
+  {
+   "topic": "Caching hints: how long, and for whom",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "12-stateless.md; mcp-production: 01-opsdesk-today.md",
+   "note": ""
+  },
+  {
+   "topic": "Protecting a server on HTTP: Origin and Host checks, an API key",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "13-lock-the-door.md",
+   "note": ""
+  },
+  {
+   "topic": "Interactive screens inside the chat (MCP Apps)",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched both MCP labs: MCP Apps, ui://, user interface, HTML, iframe. It belongs to this, the building half"
+  },
+  {
+   "topic": "Sign-in with OAuth, change notifications, long jobs, untrusted servers, publishing",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "elsewhere",
+   "where": "mcp-production: 04-live-lists.md, 05-long-jobs.md, 06-oauth.md, 07-scopes-and-tenants.md, 09-untrusted-text.md, 11-ship-it.md",
+   "note": "The production half of the subject; compared in that lab's file"
+  }
+ ],
+ "version": {
+  "ours": "Spring AI 2.1.0, Spring Boot 4.2.0, MCP Java SDK 2.2.0; MCP revision 2025-11-25 in chapters 1 to 11 and 2026-07-28 in chapters 12 to 14; the model behind the assistant and the summaries is gpt-4o-mini",
+  "current": "Spring AI 2.1.1 (17 December 2026), Spring Boot 4.2.1 (18 December 2026), MCP Java SDK 2.2.1 (10 December 2026), MCP revision 2026-07-28",
+  "source": "https://github.com/spring-projects/spring-ai/releases , https://github.com/spring-projects/spring-boot/releases , https://github.com/modelcontextprotocol/java-sdk/releases , https://modelcontextprotocol.io/specification/versioning , https://developers.openai.com/api/docs/deprecations",
+  "problem": "URGENT: OpenAI shuts down gpt-4o-mini in its API on 14 January 2027 (replacement: gpt-6-luna). Chapters 8, 10 and 14 call a model and name it 4 times. The new model accepts tools on the Chat Completions API only with reasoning effort none (https://developers.openai.com/api/docs/models/gpt-6-luna), so the gateway must send that, or the assistant of chapters 10 and 14 stops working. SECOND: 11 of the 14 chapters teach the revision that was replaced on 28 July 2026. The handshake, sessions and Mcp-Session-Id of chapter 1, and the elicitationId and 'elicitation complete' message of chapter 7, no longer exist in the current one (https://modelcontextprotocol.io/specification/2026-07-28/changelog), and chapter 12 still calls 2025-11-25 'today' and 'the current protocol' (12:37, 12:64-65). THIRD: Spring AI 2.1.1 repairs a stdio server on the new revision that ended right after it started (issues 7490 and 7492), which hits a learner who joins chapter 9 with chapter 12."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Put MCP in front of a Spring Boot API or database that already exists, with tools for whole jobs instead of one tool per endpoint",
+   "why": "This is what a Java team really has to do, and the lab never does it: Opsdesk's data are Java lists inside the server. Tool design gets three sentences in Go deeper. E spends its main project on exactly this, B 13 lessons on a database behind the server",
+   "size": "a chapter"
+  },
+  {
+   "what": "Connect the finished server to a real host (Claude Desktop, VS Code or Claude Code) and watch it call a tool",
+   "why": "The promise of the course is 'any AI assistant can use it', and the learner never sees one do so: a script plays the host. B and E do it early, A has guides for local and remote servers. It needs the learner's own computer, so it can be an optional step",
+   "size": "a step"
+  },
+  {
+   "what": "The MCP Inspector on Opsdesk: list the tools, call one, read the messages",
+   "why": "All five courses use it, and it is the first tool every MCP team opens. Here it is named twice, while learners get used to wire.sh and modern.sh, which exist only in this lab. It also has a command-line mode for CI, and shows both revisions",
+   "size": "a step"
+  },
+  {
+   "what": "Moving to 2026-07-28 without breaking old clients: what each client sends, how to serve both, how to bring the rollback question back",
+   "why": "Chapter 12 turns the new revision on and the learner's own rollback tool vanishes; old clients get an error 400. One paragraph says a team may run both. B has a full lesson on it, A a page on old and new peers",
+   "size": "a chapter"
+  },
+  {
+   "what": "A client that does more than call tools: answers the server's question to the person, reads a resource, uses two servers at once",
+   "why": "Chapter 7 makes the server ask, but no learner ever writes the side that answers, so their own assistant of chapters 10 and 14 cannot confirm a rollback. C teaches resources and prompts in the client, B has a Java client that answers",
+   "size": "a chapter"
+  },
+  {
+   "what": "MCP Apps: a tool that shows a small screen in the chat, for example the error-rate chart with a button",
+   "why": "It is an official extension, and A, B and D (a whole workshop) teach it; our labs do not mention it. A note that it exists is the least; the pages themselves are HTML and JavaScript, so a full chapter comes after the points above",
+   "size": "a chapter"
+  }
+ ],
+ "ours_goes_further": [
+  "Every task is checked by a real MCP client against the learner's running server, without calling a model; none of the five courses checks the learner's server automatically, as far as we could see",
+  "Written for Java and Spring AI from the first line to the last; the others are Python, TypeScript or JavaScript, with Java only as a tab (A) or as extra samples (B)",
+  "Security in the building half: a path that tries to leave the runbook folder, card numbers masked in results and logs, a client that filters tools",
+  "Tests that guard the server's promise to its clients: a one-line change to a tool's label is planted and the learner's own test must catch it",
+  "Answers kept within a token budget, with a short and a detailed form, and an assistant that shows which tools its answer came from"
+ ],
+ "factual_errors": [
+  {
+   "where": "chapters/05-prompts.md:152",
+   "text": "An engineer filling in `incident_id` does not remember ids. Since the 2025-03-26 specification, a client can ask the server for suggestions as they type",
+   "correct": "Suggestions (completion/complete) are in the first published specification, 2024-11-05. Revision 2025-03-26 only added the 'completions' capability, with which a server announces them",
+   "source": "https://modelcontextprotocol.io/specification/2024-11-05/server/utilities/completion and https://modelcontextprotocol.io/specification/2025-03-26/changelog"
+  },
+  {
+   "where": "chapters/05-prompts.md:49",
+   "text": "exception from a resource method with code -32602 (the specification's \"resource not found\" code, -32002, does not survive)",
+   "correct": "Out of date: revision 2026-07-28 changed the code for a missing resource from -32002 to -32602, so what Spring AI sends is now the code the specification asks for",
+   "source": "https://modelcontextprotocol.io/specification/2026-07-28/changelog (minor changes, number 6)"
+  },
+  {
+   "where": "chapters/12-stateless.md:187",
+   "text": "middle of a call (elicitation, chapter 12). The 2026 revision returns `input_required`",
+   "correct": "Elicitation is chapter 7 of this course; chapter 12 is the page the learner is reading",
+   "source": "own check: chapters/07-elicitation.md"
+  }
+ ],
+ "verdict": "The lab teaches nearly everything the five courses teach about writing a server, in Java and with every task checked, and more on errors, labels and answer size than most of them. Its gaps are where a server meets the real world: no real host, no Inspector, no existing API behind it, and eleven of fourteen chapters on a protocol revision that has been replaced."
+}

@@ -1,0 +1,541 @@
+{
+ "lab": "git-without-fear",
+ "courses": [
+  {
+   "key": "A",
+   "name": "The Git & Github Bootcamp",
+   "by": "Colt Steele",
+   "platform": "Udemy",
+   "url": "https://www.udemy.com/course/git-and-github-bootcamp/",
+   "size": "190 lectures, 17 h 3 min",
+   "rating": "4.7 (43,161 ratings)",
+   "learners": "218,624",
+   "updated": "January 2026",
+   "why_best": "The most taken paid Git course; first in OnlineCourseing's December 2026 list and the pick for a full video course in Scrimba's 2026 list.",
+   "syllabus_from": "Not Udemy's page. The four units with their contents, from the course description on OpenCourser (opencourser.com/course/cvckdn); numbers from onlinecourseing.com/best-git-courses. The lecture-by-lecture list could not be seen, so a small topic of this course may be missing here.",
+   "hands_on": "Exercises at the end of sections, done on the learner's own computer and a real GitHub account; not checked automatically."
+  },
+  {
+   "key": "B",
+   "name": "Pro Git, 2nd edition",
+   "by": "Scott Chacon and Ben Straub",
+   "platform": "git-scm.com (free book)",
+   "url": "https://git-scm.com/book/en/v2",
+   "size": "10 chapters and 3 appendices",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The standard book on Git, published on Git's own website.",
+   "syllabus_from": "Full table of contents, every section.",
+   "hands_on": "Commands to follow; no exercises."
+  },
+  {
+   "key": "C",
+   "name": "Introduction to Git and GitHub",
+   "by": "Google",
+   "platform": "Coursera",
+   "url": "https://www.coursera.org/learn/introduction-git-github",
+   "size": "4 modules, about 20 h",
+   "rating": "4.8 (8,050 reviews)",
+   "learners": "371,714",
+   "updated": "",
+   "why_best": "The most taken Git course from a big company, part of Google's IT Automation certificate.",
+   "syllabus_from": "Full list: every video, reading and assignment on the course page.",
+   "hands_on": "Four graded labs on real machines (Qwiklabs), using a real GitHub account, and 16 quizzes."
+  },
+  {
+   "key": "D",
+   "name": "Learn Git and Learn Git 2",
+   "by": "ThePrimeagen and the Boot.dev team",
+   "platform": "Boot.dev",
+   "url": "https://www.boot.dev/courses/learn-git",
+   "size": "64 lessons, 8 h, and 64 lessons, 12 h",
+   "rating": "4.8 (6,800) and 4.9 (585)",
+   "learners": "70,542 and 6,560",
+   "updated": "",
+   "why_best": "The strongest hands-on course found: 22 chapters, and the second course is only about conflicts, recovery and team work.",
+   "syllabus_from": "Full chapter lists with descriptions on both course pages (boot.dev/courses/learn-git and learn-git-2); lesson titles are not shown there.",
+   "hands_on": "Exercises on the learner's own computer with the Boot.dev command-line tool; the pages do not say how each one is checked."
+  },
+  {
+   "key": "E",
+   "name": "Learn Git Branching",
+   "by": "Peter Cottle and contributors",
+   "platform": "learngitbranching.js.org (free)",
+   "url": "https://learngitbranching.js.org/",
+   "size": "36 levels in 7 sequences",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The best known free interactive trainer: the commit tree is redrawn after every command. Recommended in several 2026 lists.",
+   "syllabus_from": "Full list of levels on the project's own page (generatedDocs/levels.html).",
+   "hands_on": "Every level is a puzzle solved by typing Git commands in the browser, and the game records which are solved. No real files or repository."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "Why version control exists, what Git is and where it came from",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "01-why-version-control.md",
+   "note": ""
+  },
+  {
+   "topic": "Installing Git and setting it up on your own computer: name, email, first branch name, how pull behaves",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "01-why-version-control.md (Go deeper)",
+   "note": "Only name and email. Installing is never mentioned, and the lab sets init.defaultBranch and pull.rebase silently (setup/common.sh:8-13), so a learner's own computer behaves differently from the lab."
+  },
+  {
+   "topic": "Making a repository, the three areas, status, add and commit",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-why-version-control.md, 02-commits.md",
+   "note": ""
+  },
+  {
+   "topic": "Seeing exactly what changed: git diff, staged and unstaged",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "02-commits.md",
+   "note": ""
+  },
+  {
+   "topic": "Committing only part of a file (git add -p)",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "partly",
+   "where": "02-commits.md (Go deeper)",
+   "note": "One paragraph, no output, no task."
+  },
+  {
+   "topic": "One idea per commit, and messages worth reading",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "02-commits.md",
+   "note": ""
+  },
+  {
+   "topic": "Reading history: log and its options, show, blame, searching for a text",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "03-history.md",
+   "note": "blame and log -S are tasks; most of the compared courses do not reach them."
+  },
+  {
+   "topic": "Finding the commit that broke something: git bisect",
+   "taught_by": [
+    "B",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "03-history.md (Go deeper)",
+   "note": "One paragraph. D gives it a chapter with exercises."
+  },
+  {
+   "topic": "Branches and HEAD: creating, switching, deleting",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-branches.md",
+   "note": "Uses git switch throughout, as current Git documentation does."
+  },
+  {
+   "topic": "Relative names (HEAD~2, ^) and a detached HEAD",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "04-branches.md, 06-undo-local.md, 03-history.md",
+   "note": "HEAD~1 is used and explained; a detached HEAD is one paragraph in Go deeper."
+  },
+  {
+   "topic": "Merging: fast-forward against a merge commit",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-branches.md",
+   "note": ""
+  },
+  {
+   "topic": "Merge conflicts: reading, resolving, giving up safely",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "05-merge-conflicts.md",
+   "note": "Two tasks. D has 12 lessons on it."
+  },
+  {
+   "topic": "Undoing local work: restore, unstage, amend, reset",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-undo-local.md",
+   "note": ""
+  },
+  {
+   "topic": "Undoing something already shared: revert",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-undo-shared.md",
+   "note": ""
+  },
+  {
+   "topic": "Getting a lost commit back with the reflog",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "07-undo-shared.md",
+   "note": ""
+  },
+  {
+   "topic": "Putting unfinished work aside: stash",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "08-stash.md",
+   "note": ""
+  },
+  {
+   "topic": "Deleting, renaming and cleaning files",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "08-stash.md, 06-undo-local.md",
+   "note": "git clean and git rm --cached are tasks; git mv never appears (searched for git mv, rename)."
+  },
+  {
+   "topic": "Two branches in two folders: worktrees",
+   "taught_by": [
+    "D"
+   ],
+   "ours": "partly",
+   "where": "08-stash.md (Go deeper)",
+   "note": "One paragraph."
+  },
+  {
+   "topic": "Taking one commit from another branch: cherry-pick",
+   "taught_by": [
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched for cherry, pick (only in rebase todo lists) and copy a commit. The word never appears, not even in Go deeper."
+  },
+  {
+   "topic": "Remotes: clone, fetch, pull, push, and a rejected push",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-remotes.md",
+   "note": ""
+  },
+  {
+   "topic": "When both sides have moved: telling pull to merge, rebase or stop",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "09-remotes.md, 11-rebase.md (Go deeper)",
+   "note": "The lab always merges because of a hidden setting. The stop that current Git makes here is never shown or named: see factual_errors."
+  },
+  {
+   "topic": "A real GitHub or GitLab account: signing in with a token or SSH key, putting an existing project online (git remote add origin)",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "09-remotes.md (Go deeper)",
+   "note": "Two sentences on tokens and keys. git remote add origin is never shown (only upstream), although the capstone tells the learner to push their own project to a remote."
+  },
+  {
+   "topic": "Pull requests and code review",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "10-pull-request.md",
+   "note": "Done with plain Git on both sides. The learner never sees the web page or its buttons; A, C and D use the real GitHub."
+  },
+  {
+   "topic": "Forks and contributing to someone else's project",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "10-pull-request.md, 09-remotes.md (Go deeper)",
+   "note": "Three sentences. D gives it a chapter."
+  },
+  {
+   "topic": "Rebase, and the rule about shared commits",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-rebase.md",
+   "note": ""
+  },
+  {
+   "topic": "Interactive rebase: squash, reword, drop",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-rebase.md",
+   "note": ""
+  },
+  {
+   "topic": "Conflicts in the middle of a rebase",
+   "taught_by": [
+    "B",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "11-rebase.md (Go deeper)",
+   "note": "Four lines. D has nine lessons, because it is where rebase users get stuck."
+  },
+  {
+   "topic": "Rewriting what was pushed: force-with-lease, removing a secret from the whole history",
+   "taught_by": [
+    "B",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "07-undo-shared.md, 11-rebase.md, 06-undo-local.md (Go deeper)",
+   "note": "force-with-lease and git filter-repo are named, not shown."
+  },
+  {
+   "topic": "Inside .git: blobs, trees, commits, hashes, refs",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "12-inside-git.md",
+   "note": "The learner walks the objects and computes a hash with sha1sum."
+  },
+  {
+   "topic": "Ignoring files: .gitignore and why a tracked file is not ignored",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "13-good-habits.md",
+   "note": ""
+  },
+  {
+   "topic": "Tags, version numbers and releases",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "13-good-habits.md, 14-capstone.md",
+   "note": ""
+  },
+  {
+   "topic": "How teams organise branches: feature branches, trunk-based, Git flow, protected branches",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "10-pull-request.md, 14-capstone.md (Go deeper)",
+   "note": "The feature-branch flow is practised; the others get a sentence each."
+  },
+  {
+   "topic": "Automating around Git: hooks and tests on every pull request",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "10-pull-request.md (Go deeper)",
+   "note": "Continuous integration is one paragraph; hooks never appear (searched for hook, pre-commit)."
+  },
+  {
+   "topic": "Shortcuts and settings: aliases, levels of configuration, line endings",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched for alias, gitattributes, autocrlf, line ending, config --local. Only four git config lines appear, in passing."
+  },
+  {
+   "topic": "Big or special repositories: submodules, large files, signed commits",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "partly",
+   "where": "14-capstone.md (Go deeper)",
+   "note": "Large files, partial clones and signing are named; submodules never appear."
+  }
+ ],
+ "version": {
+  "ours": "Git 2.43 (Ubuntu 24.04 package 1:2.43.0; the lab image inherits labbox/base, ubuntu:24.04)",
+  "current": "Git 2.98.0 (21 December 2026)",
+  "source": "https://git-scm.com/ and https://mirrors.edge.kernel.org/pub/software/scm/git/; Ubuntu's version from https://packages.ubuntu.com/noble/git; planned Git 3.0 changes from https://git-scm.com/docs/BreakingChanges",
+  "problem": "Git 2.43 is from November 2023, 14 feature releases behind (Git jumped from 2.56 to 2.98). The commands taught (switch, restore, merge, rebase, stash) are the current ones, and none is deprecated, so nothing breaks. One thing on screen differs today: after a conflict is resolved, git status now says git merge --continue where the lesson shows git commit (05-merge-conflicts.md:147). Git 3.0 (no date yet) will name the first branch main, use SHA-256 by default and store branches in a new format, so 'a branch is just a file with a hash' (04-branches.md, 12-inside-git.md) will stop being true for new repositories."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Say which settings the lab has made, and teach the first-time setup: install, name, email, init.defaultBranch main, and pull.rebase",
+   "why": "Tried on a clean Git 2.53: the lesson's own advice after a rejected push (git pull) ends in 'fatal: Need to specify how to reconcile divergent branches', and git init makes master with a 12-line hint. A learner meets both on day one at home and has never seen them here.",
+   "size": "a step"
+  },
+  {
+   "what": "A real GitHub or GitLab repository: sign in with a key or token, git remote add origin, push an existing project, open one pull request on the website",
+   "why": "Four of the five courses use the real site. Here the server is always a folder, so the learner has never published anything.",
+   "size": "a chapter"
+  },
+  {
+   "what": "git cherry-pick, with one task",
+   "why": "Three of the five courses teach it; moving one fix to another branch is everyday work, and the lab never mentions it.",
+   "size": "a step"
+  },
+  {
+   "what": "A conflict in the middle of a rebase, as a task, ending with push --force-with-lease on the learner's own branch",
+   "why": "The rebase chapter stops where the trouble starts; only four lines in Go deeper describe it.",
+   "size": "a step"
+  },
+  {
+   "what": "git bisect as a task",
+   "why": "It is the most impressive answer to 'when did this break?', and the history chapter already has the right story for it.",
+   "size": "a step"
+  },
+  {
+   "what": "Contributing from a fork: upstream remote, keeping the fork current, a pull request across repositories",
+   "why": "Four of the five teach it; it is the only way into open source.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "Every task ends in a real repository that is checked automatically, with its own message for each usual mistake; A and B check nothing.",
+  "Finding deleted text with git log -S, and cleaning untracked files safely, are tasks; C, D and E do not list them.",
+  "A leaked secret is removed from an unpushed commit and again in the capstone, with the reason a later delete does not help.",
+  "The capstone is a messy repository to diagnose and rescue without a recipe, then a release with an annotated tag.",
+  "The learner walks from a commit to a file by hand and computes a blob's hash with an ordinary tool."
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/git-without-fear/chapters/09-remotes.md:52, 166 and 238",
+   "text": "`git pull`: fetch, then merge `origin/main` into your branch; pull is fetch plus merge; rejected push: `git pull`, resolve anything that conflicts, then `git push` again",
+   "correct": "Without a setting, git pull only fast-forwards. When both sides have new commits it stops with 'fatal: Need to specify how to reconcile divergent branches.' It merges here only because the lab sets pull.rebase=false without saying so. Say it, or teach git pull --no-rebase.",
+   "source": "https://git-scm.com/docs/git-pull ('--ff-only ... This is the default'); Pro Git section 2.5 says the same; also tried with Git 2.53 and no settings"
+  },
+  {
+   "where": "labs/git-without-fear/chapters/07-undo-shared.md:148",
+   "text": "Git keeps its entries for about 90 days",
+   "correct": "90 days is for commits still on the branch. For a commit that a reset or amend left behind, the case of this lesson, the default is 30 days.",
+   "source": "https://git-scm.com/docs/git-gc (gc.reflogExpireUnreachable)"
+  },
+  {
+   "where": "labs/git-without-fear/chapters/01-why-version-control.md:159",
+   "text": "`git status`, which now says `On branch main`",
+   "correct": "True only because the lab sets init.defaultBranch. Up to Git 2.98 a new repository starts on master unless that is set; main becomes the default in Git 3.0.",
+   "source": "https://git-scm.com/docs/BreakingChanges; also tried with Git 2.53 and no settings"
+  }
+ ],
+ "verdict": "For daily work in one repository, and above all for undoing mistakes, this lab is as good as the best courses, and it checks every task. It stops at the edge of the learner's own computer: no real GitHub, no first-time setup, no cherry-pick, and a hidden setting that makes git pull behave differently at home."
+}

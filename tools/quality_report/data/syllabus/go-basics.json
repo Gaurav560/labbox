@@ -1,0 +1,540 @@
+{
+ "lab": "go-basics",
+ "courses": [
+  {
+   "key": "A",
+   "name": "Learn Go",
+   "by": "Boot.dev team (Lane Wagner)",
+   "platform": "Boot.dev",
+   "url": "https://www.boot.dev/courses/learn-golang",
+   "size": "17 chapters, 148 lessons, about 20 h",
+   "rating": "4.7 from 2,145 ratings (course page)",
+   "learners": "132,848 (course page)",
+   "updated": "not stated on the page",
+   "why_best": "The best known interactive Go course: every lesson is a coding exercise in the browser, and the Go project's own wiki lists it as browser exercises with answer checking.",
+   "syllabus_from": "Course page: the full list of 17 chapters. Lesson topics inside the chapters come from the author's own free handbook of the same course on freeCodeCamp (table of contents read, 2023 edition).",
+   "hands_on": "Coding exercises in the browser with answer checking (as the Go project's wiki describes it)."
+  },
+  {
+   "key": "B",
+   "name": "Go - The Complete Guide",
+   "by": "Maximilian Schwarzmüller",
+   "platform": "Academind and Udemy",
+   "url": "https://academind.com/courses/go-the-complete-guide",
+   "size": "196 lectures in 12 sections, about 15 h",
+   "rating": "4.7 from 9,715 ratings (Udemy's Go topic page, seen in search results only)",
+   "learners": "",
+   "updated": "not stated",
+   "why_best": "The highest rated of the big paid Go courses, and the one that ends in a full REST API with a database and login.",
+   "syllabus_from": "The instructor's own site, academind.com: the full list of sections and lectures. Udemy itself was not opened.",
+   "hands_on": "Exercises with solution videos and practice projects. No automatic check seen."
+  },
+  {
+   "key": "C",
+   "name": "Learn Go with Tests",
+   "by": "Chris James (quii)",
+   "platform": "Free book, GitBook and GitHub",
+   "url": "https://quii.gitbook.io/learn-go-with-tests",
+   "size": "32 chapters in 3 parts, plus 4 questions and answers",
+   "rating": "24.0k GitHub stars",
+   "learners": "",
+   "updated": "kept current: it has a chapter on testing/synctest from Go 1.25",
+   "why_best": "The free resource Go programmers recommend most often after the official tour: it teaches the language and testing together.",
+   "syllabus_from": "SUMMARY.md in the book's public GitHub repository: the full table of contents.",
+   "hands_on": "The reader writes a failing test first, then the code, on their own machine with go test."
+  },
+  {
+   "key": "D",
+   "name": "A Tour of Go, and the official tutorials",
+   "by": "The Go project",
+   "platform": "go.dev",
+   "url": "https://go.dev/tour/list",
+   "size": "6 modules, nearly 100 pages, plus 10 tutorials",
+   "rating": "",
+   "learners": "",
+   "updated": "maintained by the Go team",
+   "why_best": "The official starting point. The tutorials add modules, JSON, databases, a REST API, generics, fuzzing and govulncheck.",
+   "syllabus_from": "The tour's source files in the golang/website repository (all page titles of the basics, flow control, more types, methods, generics and concurrency modules), and the tutorials index on go.dev.",
+   "hands_on": "Examples and exercises run in the browser. No automatic check seen."
+  },
+  {
+   "key": "E",
+   "name": "Go track",
+   "by": "Exercism and its volunteers",
+   "platform": "Exercism",
+   "url": "https://exercism.org/tracks/go",
+   "size": "168 exercises, 36 concepts",
+   "rating": "",
+   "learners": "169,696 (track page)",
+   "updated": "kept in a public repository",
+   "why_best": "The largest free set of checked Go exercises, with human mentors.",
+   "syllabus_from": "The track's config.json on GitHub: the full list of concepts and concept exercises.",
+   "hands_on": "Every exercise has tests that run automatically; mentors review the code."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "First program, go run, go build, gofmt",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "01-hello-go.md",
+   "note": "go build and gofmt are in the Go deeper step."
+  },
+  {
+   "topic": "Variables, basic types, zero values, conversions",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-numbers-and-text.md, 07-slices-and-errors.md",
+   "note": "Zero values are explained in chapter 7."
+  },
+  {
+   "topic": "Constants declared with const",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "03-numbers-and-text.md",
+   "note": "Explains why constants are exact, but the const keyword is never shown anywhere in the course (searched: const, constant, iota)."
+  },
+  {
+   "topic": "Enum-style values: named types, typed constants, iota",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: iota, enum, named type, defined type, type City string. Boot.dev gives enums a chapter of their own, and Exercism teaches iota with constants."
+  },
+  {
+   "topic": "Printing and formatting with fmt",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-functions.md, 03-numbers-and-text.md, 06-finding-bugs.md",
+   "note": ""
+  },
+  {
+   "topic": "Reading what a user types",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: Scan, Stdin, keyboard, typed by. The course reads files and arguments, never the keyboard."
+  },
+  {
+   "topic": "if, else and switch",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-decisions.md",
+   "note": ""
+  },
+  {
+   "topic": "Loops: for, range, break, continue",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-loops.md",
+   "note": "break and continue are in Go deeper, and used in chapter 7."
+  },
+  {
+   "topic": "Functions, parameters and several results",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-functions.md",
+   "note": ""
+  },
+  {
+   "topic": "Functions as values, anonymous functions, closures",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "02-functions.md, 16-goroutines.md",
+   "note": "Three lines in a Go deeper step and one unnamed goroutine. The word closure never appears, and no task passes a function."
+  },
+  {
+   "topic": "Variadic functions",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "02-functions.md",
+   "note": "Go deeper only."
+  },
+  {
+   "topic": "defer, panic and recover",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "06-finding-bugs.md, 13-errors-in-depth.md",
+   "note": "recover is three lines in Go deeper."
+  },
+  {
+   "topic": "Arrays and slices: append, slicing, length",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-slices-and-errors.md, 09-more-slices.md",
+   "note": "Slices of slices (a grid) are not taught."
+  },
+  {
+   "topic": "How slices share memory, capacity, copying",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "09-more-slices.md",
+   "note": "Deeper than most of the compared courses."
+  },
+  {
+   "topic": "Strings, bytes, runes and UTF-8",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-strings.md, 05-loops.md",
+   "note": ""
+  },
+  {
+   "topic": "Maps and sets",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-maps-and-structs.md, 09-more-slices.md",
+   "note": ""
+  },
+  {
+   "topic": "Structs and constructor functions",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-maps-and-structs.md",
+   "note": "Structs are covered; a NewX constructor function is never shown (searched: func New, constructor)."
+  },
+  {
+   "topic": "Struct embedding (composition)",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "12-methods-and-interfaces.md",
+   "note": "One paragraph in Go deeper."
+  },
+  {
+   "topic": "Pointers and nil",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-pointers.md",
+   "note": ""
+  },
+  {
+   "topic": "Methods, value and pointer receivers",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-pointers.md, 12-methods-and-interfaces.md",
+   "note": ""
+  },
+  {
+   "topic": "Interfaces, satisfied implicitly",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "12-methods-and-interfaces.md",
+   "note": "Includes fmt.Stringer and io.Reader."
+  },
+  {
+   "topic": "any, type assertions and type switches",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "12-methods-and-interfaces.md",
+   "note": "Go deeper only. The plain type assertion v, ok := x.(T) is not shown."
+  },
+  {
+   "topic": "Errors: values, sentinels, wrapping, errors.Is and errors.As",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-slices-and-errors.md, 13-errors-in-depth.md",
+   "note": "errors.As and custom error types are in Go deeper."
+  },
+  {
+   "topic": "Generics: type parameters and constraints",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "18-capstone.md",
+   "note": "One paragraph in the last Go deeper step, no task. Chapter 1 promises them in chapter 9, which never mentions them. All five compared courses teach them, four with their own chapter or lesson."
+  },
+  {
+   "topic": "Packages and modules: your own packages, go mod init, go get",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "14-packages-and-json.md",
+   "note": "Import paths, go.mod and exported names are explained; go mod init is never shown, no task makes a second package, and go get is a Go deeper note."
+  },
+  {
+   "topic": "Goroutines and WaitGroup",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "16-goroutines.md",
+   "note": "Teaches wg.Add and defer wg.Done. wg.Go (Go 1.25) is not mentioned."
+  },
+  {
+   "topic": "Channels: buffering, closing, ranging, worker pools",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "16-goroutines.md",
+   "note": "Send and receive are taught well. Buffered channels are Go deeper; closing a channel, range over a channel and a worker pool are absent (searched: close(, closed channel, worker, pool)."
+  },
+  {
+   "topic": "select, timeouts and context",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "16-goroutines.md, 18-capstone.md",
+   "note": "select is two lines in Go deeper, context one sentence. C has a chapter on each."
+  },
+  {
+   "topic": "Mutexes and data races",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "16-goroutines.md",
+   "note": "With a task. The race detector cannot run on the lab machine, and the lesson says so."
+  },
+  {
+   "topic": "Unit tests and table-driven tests",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "17-testing.md",
+   "note": ""
+  },
+  {
+   "topic": "Fakes and dependency injection, benchmarks, fuzzing",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "17-testing.md, 12-methods-and-interfaces.md",
+   "note": "One line each in Go deeper. No test uses a fake."
+  },
+  {
+   "topic": "JSON and struct tags",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "14-packages-and-json.md",
+   "note": ""
+  },
+  {
+   "topic": "Files and command-line programs: reading, writing, flags",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "15-files-and-cli.md",
+   "note": "Reading, CSV, flags, stderr and exit codes are covered well. Writing a file is absent (searched: WriteFile, os.Create, OpenFile)."
+  },
+  {
+   "topic": "A web server or REST API in Go, with a database",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "18-capstone.md",
+   "note": "Two lines in the last Go deeper step; database/sql is absent. B gives it 37 of 196 lectures, C a whole part (HTTP server, JSON and routing, WebSockets), D two tutorials."
+  },
+  {
+   "topic": "Dates and times",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: time.Parse, time.Format, time.Date. Only measuring how long something takes is shown."
+  }
+ ],
+ "version": {
+  "ours": "Go 1.27.4 (images/go/Dockerfile); go.mod says go 1.27",
+  "current": "Go 1.27.5, 8 December 2026",
+  "source": "https://go.dev/doc/devel/release and https://openwall.com/lists/oss-security/2026/12/08/7",
+  "problem": "One patch release behind; 1.27.5 has six security fixes (net/http and others), so rebuild labbox/go. Nothing taught is deprecated, but two newer idioms are missing: WaitGroup.Go (Go 1.25) and errors.AsType (Go 1.26)."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Generics: type parameters, constraints, a generic function and a generic type, with a task",
+   "why": "All five compared courses teach generics, and Go's own slices and maps packages, which this course uses, are built on them. Here they get one paragraph in the last Go deeper step, and chapter 1 promises them in chapter 9, where they do not appear.",
+   "size": "a chapter"
+  },
+  {
+   "what": "A small web service with net/http: a handler, routes, JSON in and out, a test with httptest",
+   "why": "Servers are what most people learn Go for. Three of the five courses build one (B ends in a full REST API with SQL and login); this course gives it two lines at the very end.",
+   "size": "several chapters"
+  },
+  {
+   "what": "Channel patterns: buffered channels, closing, range over a channel, select with a timeout, context, a worker pool",
+   "why": "A, C and D teach these as the core of Go's concurrency, and B teaches channels and select. The lesson stops at send and receive, and leaves the rest to short notes or does not mention it.",
+   "size": "a chapter"
+  },
+  {
+   "what": "const, named types and iota",
+   "why": "The const keyword is never shown, so a learner finishes the course unable to declare a constant or an enum-style list of values.",
+   "size": "a step"
+  },
+  {
+   "what": "Functions as values and closures, with a task",
+   "why": "Four of the five courses teach closures. A learner needs them for slices.SortFunc, HTTP handlers and goroutines, and here the word closure never appears.",
+   "size": "a step"
+  },
+  {
+   "what": "Starting your own project: install Go, go mod init, a second package, go get, and writing a file",
+   "why": "The course runs inside a ready-made module, so a learner who finishes it has never created one, never split code into packages in a task, and never written a file.",
+   "size": "a chapter"
+  }
+ ],
+ "ours_goes_further": [
+  "A whole chapter on finding bugs: reading a stack trace from top to bottom, and logic bugs that never crash. None of the five compared courses has one.",
+  "The learner's own tests are run against copies of the code with planted bugs, so a weak table of cases fails the check.",
+  "Every task lists the usual slips with the exact message Go prints for each one.",
+  "UTF-8, runes and shared slices are explained with real bytes and measured capacities, deeper than the compared beginner courses.",
+  "A command-line tool with flags, standard error and exit codes, checked automatically on a messy CSV file."
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/go-basics/chapters/01-hello-go.md:45",
+   "text": "Go 1.18 adds generics (functions that work for many types; chapter 9 meets them)",
+   "correct": "Chapter 9 (09-more-slices.md) never mentions generics or type parameters. The only other mention is one paragraph in chapter 18, line 221.",
+   "source": "The lab's own text: grep -rniE 'generic|type param' labs/go-basics/chapters gives only 01-hello-go.md:45 and 18-capstone.md:221 to 223."
+  }
+ ],
+ "verdict": "A careful, accurate first course in Go's core: everything up to interfaces, errors, JSON and testing is as good as the best courses or better. It is not yet complete by the 2026 standard, because generics, web services, channel patterns, constants and closures are missing or left to short notes that every top course teaches properly."
+}

@@ -1,0 +1,544 @@
+{
+ "lab": "sql-from-zero",
+ "courses": [
+  {
+   "key": "A",
+   "name": "The Complete SQL Bootcamp: Go from Zero to Hero",
+   "by": "Jose Portilla (Pierian Training)",
+   "platform": "Udemy",
+   "url": "https://www.udemy.com/course/the-complete-sql-bootcamp/",
+   "size": "83 lectures, 8 h 51 min",
+   "rating": "4.7 (257,863 ratings)",
+   "learners": "1,047,098",
+   "updated": "December 2022",
+   "why_best": "The most taken paid SQL course, on PostgreSQL like this lab, and in most of the 2026 best-course lists read (Dataquest, Hackr.io, Boot.dev).",
+   "syllabus_from": "Not Udemy's page. Section list with lecture counts from CourseDuck (courseduck.com/the-complete-sql-bootcamp-11545), topics per section from a learner's public notes repository (github.com/fulanii/Complete-SQL-Bootcamp-2022). All sections seen, not every lecture title. Numbers from boot.dev/blog/backend/best-sql-courses (September 2026).",
+   "hands_on": "Challenge questions and three assessment tests on a sample database, run on the learner's own Postgres; answers are shown, not checked automatically."
+  },
+  {
+   "key": "B",
+   "name": "CS50's Introduction to Databases with SQL",
+   "by": "Carter Zenke and David J. Malan, Harvard University",
+   "platform": "Harvard OpenCourseWare and edX (free)",
+   "url": "https://cs50.harvard.edu/sql/",
+   "size": "7 lectures, 7 problem sets and a final project; 7 weeks at 3 to 6 hours",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The best known university course on SQL that is free, with real problem sets.",
+   "syllabus_from": "Full list: the course page, the lecture table of the Spring 2025 Extension syllabus, and the published notes of all seven lectures (cs50.harvard.edu/sql/notes/0 to 6).",
+   "hands_on": "Problem sets on real-world datasets in SQLite, checked automatically with check50, plus a final project. MySQL and PostgreSQL in the last week."
+  },
+  {
+   "key": "C",
+   "name": "SQL Full Course for Beginners (30 hours), the SQL Ultimate Course",
+   "by": "Baraa Khatib Salkini (Data with Baraa)",
+   "platform": "YouTube (free)",
+   "url": "https://github.com/DataWithBaraa/sql-ultimate-course",
+   "size": "41 chapters, 30 h",
+   "rating": "",
+   "learners": "",
+   "updated": "Published March 2025",
+   "why_best": "The most complete free video course: from the first SELECT to procedures, partitions and a data warehouse project.",
+   "syllabus_from": "Full chapter list in the course's own GitHub repository (1.8k stars), with the contents header of 13 of its scripts read.",
+   "hands_on": "Scripts, datasets (SQL Server, MySQL, Postgres) and three projects to follow; nothing is checked automatically."
+  },
+  {
+   "key": "D",
+   "name": "Learn SQL",
+   "by": "Boot.dev",
+   "platform": "Boot.dev",
+   "url": "https://www.boot.dev/courses/learn-sql",
+   "size": "97 lessons in 11 chapters, about 30 h",
+   "rating": "4.8 (2,631 reviews)",
+   "learners": "63,292",
+   "updated": "",
+   "why_best": "The closest rival in form: a paid course where every query is typed in the browser and tested.",
+   "syllabus_from": "Chapter list with lesson counts from the course page; the headings inside each chapter from the course's text published on freeCodeCamp (freecodecamp.org/news/a-beginners-guide-to-sql).",
+   "hands_on": "66 lessons need working SQL that passes automatic tests, on SQLite in the browser."
+  },
+  {
+   "key": "E",
+   "name": "Practical SQL, 2nd Edition",
+   "by": "Anthony DeBarros",
+   "platform": "Book, No Starch Press",
+   "url": "https://nostarch.com/practical-sql-2nd-edition",
+   "size": "20 chapters, 464 pages",
+   "rating": "",
+   "learners": "",
+   "updated": "January 2022",
+   "why_best": "The standard beginner's book for SQL on PostgreSQL, praised by Opensource.com, LearnSQL.com and SQLShack.",
+   "syllabus_from": "Full detailed table of contents (PDF on the publisher's site), and the listings of six chapters in the book's GitHub repository.",
+   "hands_on": "Real public datasets and Try It Yourself exercises with answers; not checked automatically."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "What a relational database is, how tables and keys work, and why not a spreadsheet",
+   "taught_by": [
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-why-databases.md",
+   "note": "With the history of SQL and Postgres. Other databases (MySQL, SQLite) get one paragraph; NoSQL is not mentioned."
+  },
+  {
+   "topic": "Reading and filtering rows: SELECT, WHERE, AND, OR, NOT, IN, BETWEEN, LIMIT",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-why-databases.md, 02-asking-for-rows.md",
+   "note": ""
+  },
+  {
+   "topic": "Matching part of a text with LIKE and ILIKE",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-text-dates-null.md",
+   "note": "ILIKE is taught by A and E, the two Postgres courses."
+  },
+  {
+   "topic": "Sorting, ties, DISTINCT and pages of results",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-sorting-and-shaping.md",
+   "note": "Tie-breakers and keyset paging go further than the compared courses."
+  },
+  {
+   "topic": "Missing values: IS NULL, COALESCE, NULLIF",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-text-dates-null.md",
+   "note": "NULLIF is not shown."
+  },
+  {
+   "topic": "Computed columns, CASE and casting one type to another",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-sorting-and-shaping.md, 04-text-dates-null.md",
+   "note": "Whole-number division trap measured. Casting is shown with :: only, never CAST()."
+  },
+  {
+   "topic": "Text and number functions: trim, substring, replace, split, concat, round",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "04-text-dates-null.md, 03-sorting-and-shaping.md",
+   "note": "One sentence names upper, lower, length and ||, and chapter 3 uses round. No trim, substring, replace, split_part or concat, and no task."
+  },
+  {
+   "topic": "Dates and times: parts, intervals, ranges, time zones, formatting",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-text-dates-null.md",
+   "note": "extract, ::date, interval and half-open ranges have worked examples and a task. date_trunc, to_char and age never appear; time zones are in Go deeper."
+  },
+  {
+   "topic": "Inner joins across several tables, with aliases",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-joins.md, 06-totals.md",
+   "note": ""
+  },
+  {
+   "topic": "Left joins, and finding rows that have no match",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-joins.md, 07-subqueries-and-ctes.md",
+   "note": "Also covers the ON against WHERE trap."
+  },
+  {
+   "topic": "Right, full and cross joins, and joining a table to itself",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "05-joins.md (Go deeper)",
+   "note": "Right, full and cross joins get two short paragraphs without output. A self-join is never shown, although joining cities twice teaches the alias trick."
+  },
+  {
+   "topic": "Combining results: UNION, UNION ALL, INTERSECT, EXCEPT",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched for union, intersect, except and combine: nothing in the lessons or tasks. (Portilla teaches UNION only.)"
+  },
+  {
+   "topic": "Totals with COUNT, SUM, AVG, MIN, MAX, GROUP BY and HAVING",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-totals.md",
+   "note": "With FILTER and the order a query runs in. ROLLUP, CUBE and GROUPING SETS are named in Go deeper."
+  },
+  {
+   "topic": "Statistics: median, percentiles, standard deviation, correlation",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched for median, percentile, stddev and correl."
+  },
+  {
+   "topic": "Subqueries: as a value, a list or a table, and EXISTS",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-subqueries-and-ctes.md",
+   "note": ""
+  },
+  {
+   "topic": "Named steps with WITH (common table expressions)",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-subqueries-and-ctes.md, 14-capstone.md",
+   "note": ""
+  },
+  {
+   "topic": "Recursive queries for trees and hierarchies",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "partly",
+   "where": "07-subqueries-and-ctes.md (Go deeper)",
+   "note": "One sentence says what WITH RECURSIVE is for; no example."
+  },
+  {
+   "topic": "Window functions: ranks, totals per group, running totals",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-window-functions.md, 14-capstone.md",
+   "note": ""
+  },
+  {
+   "topic": "Comparing with the previous row and moving averages: LAG, LEAD, FIRST_VALUE, frames",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "08-window-functions.md (Go deeper)",
+   "note": "LAG, LEAD and frames are described with one expression each; no output, no task. FIRST_VALUE and NTILE are missing."
+  },
+  {
+   "topic": "Creating tables: types, primary and foreign keys, UNIQUE, CHECK, NOT NULL, defaults",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-tables-and-constraints.md",
+   "note": "Every rule is broken on purpose and the error read. ON DELETE CASCADE is in Go deeper."
+  },
+  {
+   "topic": "Changing an existing table: ALTER TABLE and migrations",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-tables-and-constraints.md, 13-designing-tables.md",
+   "note": "Migration tools are described in chapter 13's Go deeper."
+  },
+  {
+   "topic": "Many-to-many relationships with a link table, and drawing an ER diagram",
+   "taught_by": [
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched for many-to-many, junction, link table, one-to-many, entity, ERD. bookings is such a table, but the lab never says so, and no diagram of Safar's six tables is shown."
+  },
+  {
+   "topic": "Normalisation: repeated facts, anomalies, normal forms",
+   "taught_by": [
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "13-designing-tables.md",
+   "note": "Done as a real move on a live table. The normal forms are named in Go deeper; Boot.dev works through 1NF to BCNF one by one."
+  },
+  {
+   "topic": "Adding, changing and deleting rows safely",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-changing-data.md",
+   "note": "Upsert (ON CONFLICT) and UPDATE ... FROM are in Go deeper; UPDATE ... FROM is a task in chapter 13."
+  },
+  {
+   "topic": "Loading data from a CSV file and exporting results: COPY and \\copy",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched for copy, csv, import and export."
+  },
+  {
+   "topic": "Cleaning messy data: duplicates, inconsistent spelling, wrong formats",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "03-sorting-and-shaping.md, 09-tables-and-constraints.md",
+   "note": "Shows DISTINCT to look at values and HAVING COUNT(*) > 1 to find duplicates, but Safar's data is clean and nothing is ever cleaned."
+  },
+  {
+   "topic": "Views, materialised views and temporary tables",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "13-designing-tables.md (Go deeper)",
+   "note": "One paragraph with one CREATE VIEW line, no output and no task. Materialised views, temporary tables and CREATE TABLE AS are missing."
+  },
+  {
+   "topic": "Stored procedures, functions and triggers",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched for trigger, procedure, CREATE FUNCTION, plpgsql. A first PL/pgSQL function is taught in postgres-transactions-and-locks, chapter 10 (a task), and procedures are one paragraph there. Triggers are taught in no lab."
+  },
+  {
+   "topic": "Transactions: BEGIN, COMMIT, ROLLBACK and ACID",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-transactions.md, 10-changing-data.md",
+   "note": ""
+  },
+  {
+   "topic": "Isolation, row locks and race conditions",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "elsewhere",
+   "where": "postgres-transactions-and-locks (chapters 11 to 13)",
+   "note": "Here a two-session example shows isolation, and Go deeper of chapter 11 names FOR UPDATE, the levels and deadlocks."
+  },
+  {
+   "topic": "Indexes, several-column indexes and reading a plan with EXPLAIN",
+   "taught_by": [
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "12-indexes.md",
+   "note": ""
+  },
+  {
+   "topic": "SQL from a program: drivers, parameters and SQL injection",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "elsewhere",
+   "where": "express-api (11-postgres.md), agent-security (04-output-handling.md)",
+   "note": "Here only one paragraph in the capstone's Go deeper."
+  },
+  {
+   "topic": "Running a database: roles and GRANT, backups, VACUUM, replication",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "postgres-transactions-and-locks (chapters 14, 16 to 19)",
+   "note": ""
+  },
+  {
+   "topic": "Regular expressions, full-text search and JSON columns",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "partly",
+   "where": "09-tables-and-constraints.md, 14-capstone.md (Go deeper)",
+   "note": "One pattern match with ~ in a CHECK; full-text search and jsonb are only named."
+  },
+  {
+   "topic": "Building a whole report or project from a business question",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "14-capstone.md",
+   "note": "Two reports, planned from the shape of the answer. They are guided step by step; the compared courses end with an open project."
+  }
+ ],
+ "version": {
+  "ours": "PostgreSQL 16 (image postgres:16 in lab.yaml)",
+  "current": "PostgreSQL 19 (19.0, released 19 November 2026)",
+  "source": "https://www.postgresql.org/support/versioning/",
+  "problem": "Three major versions behind, while the platform's own Postgres on call lab uses 19. Version 16 is supported until 9 November 2028, so it is dated, not unsafe. Raising it needs chapter 12 re-measured: since Postgres 18 a several-column B-tree index can also serve a query that skips the first column when that column has few values (skip scan; docs, section 11.3), and from_city_id has only 8 values. So 'Back to a full scan' (12-indexes.md:200) and the reason given in quick check 1 would no longer hold, and EXPLAIN ANALYZE now prints Buffers lines by default."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Combining results: UNION, UNION ALL, INTERSECT and EXCEPT",
+   "why": "Four of the five courses teach it (so do SQLBolt and Dataquest), it is a standard interview question, and the lab never mentions it.",
+   "size": "a step"
+  },
+  {
+   "what": "Loading a CSV file into a table and exporting a result, with \\copy and COPY",
+   "why": "It is the first thing a learner needs to use SQL on their own data. Three of the five teach it; here all data is already in place.",
+   "size": "a step"
+  },
+  {
+   "what": "Many-to-many relationships with a link table, and an ER diagram of the tables",
+   "why": "Three of the five teach it. Chapter 13 teaches one-to-many design only, so a learner cannot yet model students and courses, or orders and products.",
+   "size": "a step"
+  },
+  {
+   "what": "Views as a real step with a task, and a word on materialised views",
+   "why": "Four of the five give views a section or a chapter, and the official Postgres tutorial does too. Here it is one paragraph in Go deeper.",
+   "size": "a step"
+  },
+  {
+   "what": "Cleaning messy text and dates: trim, replace, substring, split_part, date_trunc, to_char",
+   "why": "Real data is dirty. Three of the five practise these functions; Safar's data is clean, so the learner never repairs a value or groups by month.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Functions, procedures and triggers",
+   "why": "Three of the five have a chapter on them, and no lab of the platform teaches triggers.",
+   "size": "a chapter"
+  }
+ ],
+ "ours_goes_further": [
+  "Every task is a query or script run against a real Postgres and checked automatically, with the usual wrong answers and their exact numbers explained; only Boot.dev and CS50 check automatically, and both do so on SQLite.",
+  "Speed is measured, not described: two million rows, before and after an index, one three-column index against three single ones, and what the saving means in processor cores.",
+  "A safe habit for changing live data (look, change with the same WHERE, compare the counts, look again) with BEGIN and ROLLBACK as the safety net.",
+  "Wrong totals caused by joins are measured and explained (23 times too big), and ranks with real ties are discussed honestly.",
+  "The history of SQL and Postgres, with the people behind it."
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/sql-from-zero/chapters/12-indexes.md:266",
+   "text": "LabBox's \"Postgres: the slow checkout\" lab is a full incident about exactly this.",
+   "correct": "That lab is unlisted; its incident now lives in \"Postgres on call\". 14-capstone.md:223 to 224 has the same problem: it names \"Postgres: the slow checkout\" and \"Postgres: transactions and locks\", and no listed lab has either title.",
+   "source": "labs/postgres-indexing-incident/lab.yaml line 11 (listed: false) and labs/postgres-transactions-and-locks/lab.yaml line 3 (title: Postgres on call)"
+  },
+  {
+   "where": "labs/sql-from-zero/chapters/01-why-databases.md:124",
+   "text": "Postgres is used at: Instagram, Reddit, Twitch, Skype",
+   "correct": "Skype was retired on 5 May 2025, so nothing runs there today. Name a living service instead, or say \"was used at\".",
+   "source": "https://support.microsoft.com/en-us/skype/134acd2b-39f8-4a9e-b7bf-72efab5181f0"
+  },
+  {
+   "where": "labs/sql-from-zero/chapters/04-text-dates-null.md:263",
+   "text": "`LIKE 'Asha%'` (starts with) can use an index",
+   "correct": "Only when the database uses the C locale, or when the index is made with a special operator class (text_pattern_ops). A learner who creates a plain index on name in a database with another locale will not see it used. Incomplete rather than false.",
+   "source": "https://www.postgresql.org/docs/current/indexes-types.html"
+  }
+ ],
+ "verdict": "The core of SQL is taught as deeply as in the best courses, and checking on a real Postgres, measured indexes and safe changes are better than most of them. It is not yet complete: UNION, CSV loading, many-to-many design, views and triggers are missing or only mentioned, and the database is three major versions old."
+}

@@ -1,0 +1,393 @@
+{
+ "lab": "python-basics",
+ "chapters": [
+  {
+   "id": "first-program",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "Automate the Boring Stuff with Python, chapter 1, and Python Crash Course, chapter 1. They reach variables and input() sooner (this course never teaches input(); chapter 19 only mentions it); this chapter goes deeper on reading errors (grammar is checked before anything runs, SyntaxError against NameError, both shown from real output).",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/01-first-program.md:106",
+     "quote": "Look at the bottom of your screen. That dark box is the **terminal**",
+     "what_happens": "On a first visit the page opens in Read mode, which has no terminal, and the live design opens in the light theme, where the terminal is cream (#fffdf8), not dark. The first thing a beginner is told to look at is not there until they press Run or open Action mode. (Read from the page's code on both designs, not seen in a browser.)",
+     "fix": "Say: press Run on the line below (or Open Action mode). A box opens under the editor, with a line that ends in $. That is the terminal. Drop the word dark."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/01-first-program.md:26-36",
+     "quote": "manage the computer's memory by hand ... short lists of terminal commands ... its indentation is part of the language",
+     "what_happens": "Three ideas a person who never programmed cannot picture, all before the terminal step. The fun fact on line 81 also says to press Enter in the terminal before the terminal is introduced.",
+     "fix": "Move the history step after the first program has run, or say each of these in everyday words."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-first-program.md:130",
+     "quote": "Every chapter of this course has its own folder in `/workspace`, numbered like the chapter.",
+     "what_happens": "True only up to chapter 11. Chapter 12 is in 11b-counting-and-grouping, chapter 16 (classes) in 15-classes, chapter 20 in 19-capstone, and the folder 16-modules belongs to chapter 17.",
+     "fix": "Say: each chapter has its own folder, and the first line of each command takes you there."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/01-first-program.md:50-54",
+     "quote": "Since 2019 a five-person **steering council**, elected by those core developers, makes the final decisions.",
+     "what_happens": "How Python is governed, told to someone who has not yet run a line of code. This is where I got bored.",
+     "fix": "Keep Guido and Monty Python here; move the council to Go deeper."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-first-program.md:361 (check of fix_first_errors)",
+     "quote": "A text needs a quote at both ends.",
+     "what_happens": "The same advice comes for every SyntaxError. With a comma lost in print(\"Today's budget is\" 500 \"rupees.\") all quotes are fine, and Python itself says: Perhaps you forgot a comma?",
+     "fix": "Show Python's own last line in the message, and give the quote advice only for an unterminated string."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "hello_pocket",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fix_first_errors",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "hello_pocket",
+    "what": "Single quotes and several pieces with commas, print('Hello!', 'I am', 'Pocket.'); then one print with a line break inside; fix_me.py with the 500 inside an f-string",
+    "accepted": true,
+    "message": "Pocket said its first words. Every program you ever write starts like this: a file, run from the top, line by line."
+   },
+   "wrong_answer": {
+    "task": "hello_pocket",
+    "what": "A small p in pocket and the full stops missing",
+    "refused": true,
+    "message": "Not yet: the lines differ from what Pocket should say. Compare them letter by letter, including the full stops.",
+    "helps": true
+   }
+  },
+  {
+   "id": "sorting-and-comprehensions",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The official Python Sorting HOWTO and the list chapters of Python Crash Course. Clearer than both on tuple keys and ties; thinner on capital letters, and max and min with a key are missing.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/11-sorting-and-comprehensions.md:16",
+     "quote": "Python sorts numbers by size and strings alphabetically.",
+     "what_happens": "Only when all letters have the same case. On the lab machine sorted([\"banana\", \"Apple\", \"cherry\", \"Date\"]) gives ['Apple', 'Date', 'banana', 'cherry']. Chapter 4 explained that capitals come first; the sorting chapter does not recall it, and sorting names with key is where a learner meets it.",
+     "fix": "Add one line: capitals come before small letters (chapter 4), so sort names with key=str.lower. It is also a good second example of key."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/11-sorting-and-comprehensions.md:20",
+     "quote": "dropped the card into one of thirteen pockets, one per possible mark in that column",
+     "what_happens": "A column has twelve possible marks. The thirteenth pocket was for rejects, such as cards with nothing in that column. The paragraph also needed a second reading: the sentence in brackets is very long.",
+     "fix": "Say: one of thirteen pockets, twelve for the possible marks and one for cards that fit none."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11-sorting-and-comprehensions.md:52",
+     "quote": "Lines four and five are comprehensions, coming next.",
+     "what_happens": "Next come lambda and the worked example; comprehensions are two steps later.",
+     "fix": "Say: coming later in this chapter."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11-sorting-and-comprehensions.md:148 (check of large_expenses)",
+     "quote": "One line, three parts: what to keep, the loop and the condition. That is a list comprehension",
+     "what_happens": "A plain five-line loop passes too, rightly, but gets this same praise for a comprehension the learner did not write.",
+     "fix": "When the answer has no comprehension, say: right, now try it in one line."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11-sorting-and-comprehensions.md:162 (check of by_amount)",
+     "quote": "The order is one thing, but the list you were given changed",
+     "what_happens": "The first half of the sentence says nothing to a learner.",
+     "fix": "Start with: the order is right, but the list you were given changed."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "large_expenses",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "by_amount",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "by_amount",
+    "what": "Two sorts one after the other: by name, then by amount with reverse=True, which works because the sort is stable. A copy sorted in place with a named key function, and a plain loop for large_expenses, passed too",
+    "accepted": true,
+    "message": "Biggest first, ties by name, and the original list untouched: a two-rule sort with one key."
+   },
+   "wrong_answer": {
+    "task": "by_amount",
+    "what": "key=lambda e: (e[\"amount\"], e[\"name\"]) with reverse=True, which turns both rules round",
+    "refused": true,
+    "message": "Biggest first, well done, but books and lunch both cost 120: the same amount should come in alphabetical order of name. A key can give back a tuple: (first rule, second rule).",
+    "helps": true
+   }
+  },
+  {
+   "id": "classes",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Python Crash Course, chapter 9 (Classes). The same ground on __init__, self and attributes; the shared-list trap is taught better here; inheritance is three sentences and is never practised.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/15-classes.md:152 and :186",
+     "quote": "Inside them you use everything from Part 2: loops, `sum`, `max` with a `key` (chapter 11).",
+     "what_happens": "Chapter 11 never shows max with a key, only sorted. No chapter before this one does. A learner who goes back to look finds nothing. The key also changes shape here, from e[\"amount\"] to e.amount, without a word; the old shape gives: Pocket raised TypeError: 'Expense' object is not subscriptable.",
+     "fix": "Show max(expenses, key=lambda e: e[\"amount\"]) in chapter 11, and one line here with key=lambda e: e.amount."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/15-classes.md:175 (check of pocket_class)",
+     "quote": "Pocket raised ValueError: max() iterable argument is empty",
+     "what_happens": "For the usual slips the check passes on Python's bare message. It does not say which method failed or with what: here, biggest() on an empty pocket.",
+     "fix": "Name the call: biggest() on an empty Pocket raised ValueError; it should give back None."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/15-classes.md:120 (check of expense_class)",
+     "quote": "Not yet: Expense('lunch', 120, 'food').label() gave 'lunch: ₹120 (food)'.",
+     "what_happens": "It shows what came out but not what was wanted, unlike the other checks of this course.",
+     "fix": "Add: but it should be 'lunch: ₹120.00 (food)'."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/15-classes.md:8",
+     "quote": "almost every large program in the world is built from classes",
+     "what_happens": "Too strong. The Linux kernel is written in C, and Docker and Kubernetes in Go; neither language has classes.",
+     "fix": "Say: most large Python and Java programs are built from classes."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/15-classes.md:232",
+     "quote": "return f\"Item({self.name!r}, {self.price})\"",
+     "what_happens": "!r appears nowhere else in the course and is not explained.",
+     "fix": "Add: !r shows the text with its quotes."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "expense_class",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "pocket_class",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "pocket_class",
+    "what": "A dataclass for Expense, a running total, another name for the inner list, and a loop instead of max",
+    "accepted": true,
+    "message": "Each Pocket has its own list, made in __init__, and methods that answer questions about it."
+   },
+   "wrong_answer": {
+    "task": "pocket_class",
+    "what": "The list written in the class body, so every pocket shares it",
+    "refused": true,
+    "message": "Two pockets share their expenses: adding to one changed the other. Make the list in __init__ (self.expenses = []), not in the class body.",
+    "helps": true
+   }
+  },
+  {
+   "id": "13-capstone",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The project chapters of Python Crash Course and the final project of CS50P. The written contract is a good idea they do not have, but the work is one three-line bug fix and one function. Nothing from the chapters on classes, modules, testing and command-line programs is used, and no readable report is ever printed.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/19-capstone.md:66-70",
+     "quote": "total / count, rounded to 2",
+     "what_happens": "The contract says rounded to 2 for three of its keys, and the task says to follow it exactly. An answer that rounds nothing at all passes: the terminal shows an average of 733.8048780487804 where the lesson shows 733.8, and Check says well done.",
+     "fix": "Ask for exactly 733.8 as the average of expenses.csv, and add a small file with a total that needs rounding, such as 0.1 + 0.2 in one category."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/19-capstone.md:56-57 (check of fix_budget)",
+     "quote": "The function gave back None: it needs a return statement with the answer.",
+     "what_happens": "The function already ends in return result.sort(). The lesson promises that the message names the bug that is still there, and it names a bug that is not there. The learner looks for a missing return. The pass message repeats it: the missing return.",
+     "fix": "Say: .sort() sorts the list and gives back None, so return sorted(result)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/19-capstone.md:112",
+     "quote": "the biggest with `max` and a `key` (chapter 11)",
+     "what_happens": "The same wrong pointer as in the classes chapter: chapter 11 shows a key only with sorted.",
+     "fix": "Fixed by the same line in chapter 11."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/19-capstone.md:188",
+     "quote": "the short *Python collections* course goes deeper into lists, dictionaries and sets",
+     "what_happens": "That course is no longer listed (listed: false in its lab.yaml), so a learner who finishes and looks for it cannot find it.",
+     "fix": "Remove it, or name a course that is listed."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/19-capstone.md:139",
+     "quote": "forgetting `.strip()` on the category, so a category of only spaces counts as good",
+     "what_happens": "The lesson lists this as a slip, yet the same answer without .strip() passes.",
+     "fix": "Add a row with a category of only spaces to one of the check's files."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/19-capstone.md:108",
+     "quote": "Clean the values: the category stripped of spaces (chapter 7)",
+     "what_happens": "Following the plan word for word, row[\"category\"].strip() crashes on a line that holds only a date: AttributeError: 'NoneType' object has no attribute 'strip'. The contract calls such a row bad. Neither the lesson nor the check mentions it.",
+     "fix": "Write (row[\"category\"] or \"\").strip() in the plan and say why."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/19-capstone.md:55",
+     "quote": "So the three bugs are: a crash on a category with no spending, the wrong comparison at the boundary, and the wrong value returned.",
+     "what_happens": "The step before says that finding all the bugs is the real job, then the task tells you all three.",
+     "fix": "Say only that there are three, and leave the list for a hint."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/19-capstone.md:24-29",
+     "quote": "File \"/workspace/19-capstone/budget.py\", line 9, in over_budget",
+     "what_happens": "The terminal shows two more lines above it: Traceback (most recent call last): and File \"<string>\", line 1, in <module>. The page does not say that it cut them.",
+     "fix": "Show all six lines."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/19-capstone.md:193",
+     "quote": "the short *FastAPI: your first API* course",
+     "what_happens": "It is now called FastAPI and has 21 chapters.",
+     "fix": "Use its present name and drop the word short."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/19-capstone.md:18",
+     "quote": "The tests in production are failing.",
+     "what_happens": "Tests do not run in production; a beginner learns a wrong picture of both words.",
+     "fix": "Say: its tests are failing."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "fix_budget",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "monthly_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "monthly_report",
+    "what": "No DictReader: the raw lines numbered with enumerate, csv.reader on each line, running totals, categories in alphabetical order",
+    "accepted": true,
+    "message": "A complete report from messy data, with the right line numbers. You have finished Python from zero: well done."
+   },
+   "wrong_answer": {
+    "task": "monthly_report",
+    "what": "Counting lines with enumerate(reader, start=2), which misses the blank line",
+    "refused": true,
+    "message": "For a file with a blank line (line numbers must count it), 'bad_lines' is [3], expected [4]",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "It teaches how to read an error from the first chapter on, with real output, and names the slips a beginner makes with Python's exact words. All 20 or so messages it quotes came out the same on the machine.",
+ "weakest_thing": "The capstone: one function and a three-line fix after twenty chapters, a check that ignores the rounding its own contract asks for, and one message that names a bug that is not there.",
+ "world_class": "almost",
+ "why": "No sensible answer I tried was refused, and every command showed what the lesson shows. What keeps it from the top is a thin capstone, a few pointers to things that are not there (max with a key, the dark box, an unlisted course) and checks that accept a report without rounding. All of these are small to fix except the capstone."
+}

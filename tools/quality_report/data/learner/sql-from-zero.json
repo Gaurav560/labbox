@@ -1,0 +1,433 @@
+{
+ "lab": "sql-from-zero",
+ "chapters": [
+  {
+   "id": "why-databases",
+   "clarity": 3,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "SQLBolt lesson 1, Learning SQL (Alan Beaulieu) chapters 1 and 2, and Stanford's Databases course. The history and the real booking data are better than in all three; the first steps in the terminal are explained less than a beginner needs.",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/01-why-databases.md:157-160 and chapters/01-why-databases.md:184 (whole course)",
+     "quote": "`\\d trips` describes one table",
+     "what_happens": "A beginner is trapped by the second thing they type in psql. The terminal panel is 260 pixels high by default (LabPage.tsx:133), about 13 rows, and psql sends anything longer to the pager 'less'. `\\d trips`, `\\d bookings` and every longer result stop at a ':'. Nobody says that q leaves it. I typed the next SQL into it, as a beginner would, and got 'No such file or directory (press RETURN)' and 'sh: 1: Syntax error'. No chapter mentions q, less or a pager. The automatic tests cannot see this, because the test tool sets PAGER=cat. Tried in a real terminal of that size; the number of rows is worked out from the page's code.",
+     "fix": "Add PAGER: cat to workspace.env in lab.yaml (next to PGHOST), so long results simply scroll, and one sentence for the learner's own computer: 'if you see a colon at the bottom, press q'."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/01-why-databases.md:49-51",
+     "quote": "That is why it is called **relational**: the tables are related by their keys",
+     "what_happens": "This is the best-known false explanation of the word. 'Relational' comes from Codd's mathematical term 'relation', which is a set of rows, in other words the table itself; his 1970 paper says so. A database with one table and no keys is still relational. The same chapter tells Codd's story a few steps later, so the right explanation is close at hand.",
+     "fix": "'Tables point at each other through those ids, and you combine them when you ask a question (chapter 5). The name relational comes from mathematics: Codd called a table of rows a relation.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/01-why-databases.md:184 and chapters/01-why-databases.md:259-263",
+     "quote": "cd /workspace/01-why-databases && psql -f q1.sql",
+     "what_happens": "The lesson has just opened psql and asked for queries in it. Typed inside psql, this line prints nothing and the prompt turns into 'safar-#'; the next correct query then fails with 'syntax error at or near \"cd\"'. The learner did what the lesson said and has no idea why SQL stopped working.",
+     "fix": "Before the command: 'If your prompt says safar=#, type \\q first: this is a command for the terminal, not for psql.' And explain safar-# once: psql is waiting for the ; of an unfinished statement (Ctrl+C clears it)."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/01-why-databases.md:134 and chapters/01-why-databases.md:259-263",
+     "quote": "Your terminal is already connected to Safar's database.",
+     "what_happens": "before_you_start says 'Nothing' is needed, but terminal, cd, &&, -f and 'the chapter's folder' are used without a word of explanation. Redis chapter 1 explains the same line in one sentence.",
+     "fix": "The same sentence here: cd moves the terminal into the folder, && means 'then, if that worked', -f means 'run the queries in this file'."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/01-why-databases.md:65-67 and chapters/01-why-databases.md:182",
+     "quote": "following pointers from one record to the next",
+     "what_happens": "'Record' and 'pointer' (line 66), and 'btree' and 'index' (line 182), are programmers' words that a complete beginner does not have yet.",
+     "fix": "'a program that read the file line by line, where each line said where the next one was'; leave btree out until chapter 12."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-why-databases.md:124",
+     "quote": "- Skype",
+     "what_happens": "Skype was shut down on 5 May 2025, so 'Postgres is used at' is no longer true.",
+     "fix": "Replace it, for example with Notion or OpenAI, after checking a source."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-why-databases.md:14",
+     "quote": "Every seat on it is a row in a table somewhere.",
+     "what_happens": "Only booked seats have a row in Safar's data. The learner's first picture of what a row is should be right.",
+     "fix": "'Every booked seat on it is a row in a table somewhere.'"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/01-why-databases.md:242",
+     "quote": "write one query that returns **how many cities** Safar serves",
+     "what_happens": "SELECT 8; passes.",
+     "fix": "Also run the query after adding a city inside a transaction that is rolled back, or look for 'cities' in the file."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-why-databases.md:290",
+     "quote": "Check says: (check the filter and the columns)",
+     "what_happens": "This is the advice when only the order is wrong (DESC instead of ascending). Filter and columns are fine, so the learner looks in the wrong place.",
+     "fix": "When the same rows come back in another order, say so, as the capstone's check already does."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/01-why-databases.md:340-341",
+     "quote": "makes sure two bookings never take the same seat (chapter 11)",
+     "what_happens": "The rule that does this, UNIQUE (trip_id, seat_no), is in chapter 9.",
+     "fix": "Point to chapter 9, or to both."
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 12,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "count_cities",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "first_trips",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "first_trips",
+    "what": "SELECT t.id, t.departs_at FROM trips AS t WHERE t.id <= 5 ORDER BY t.id ASC; with no LIMIT at all",
+    "accepted": true,
+    "message": "Accepted. FETCH FIRST 5 ROWS ONLY and, for the first task, COUNT(DISTINCT name) are accepted too."
+   },
+   "wrong_answer": {
+    "task": "first_trips",
+    "what": "The ORDER BY forgotten",
+    "refused": true,
+    "message": "gives the right rows, but only by luck: it has no ORDER BY, and without one Postgres may return rows in any order. Add the ORDER BY the task asks for.",
+    "helps": true
+   }
+  },
+  {
+   "id": "changing-data",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 2,
+   "compared_with": "The PostgreSQL documentation's tutorial and Learning SQL (Alan Beaulieu) chapter 2. 'Look with SELECT, change with the same WHERE, compare the count' is taught better here than in either.",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/10-changing-data.md:214-215 (also starter/README.md:10 and setup/data.sh:4)",
+     "quote": "press **Reset lab** to get Safar's data back as it was, and run the file once",
+     "what_happens": "Reset lab leaves the learner with an empty database. Only chapters 1, 2 and 12 have a setup in lab.yaml (lines 60, 90, 373), and the page runs a setup only for the chapter that is open. After a reset in chapter 10, \\dt says 'Did not find any relations.' and Check says 'relation \"trips\" does not exist. Reset lab if the tables are broken.', which sends the learner round in a circle. The reset has also deleted every query file they wrote since chapter 1. I repeated the app's own reset steps on a real machine to be sure. The same empty database meets anyone who opens one of chapters 3 to 11, 13 or 14 first on a new machine, for example from the course's skill map. The way out, opening chapter 1 or 2 again, is written nowhere.",
+     "fix": "Give every chapter the setup data.sh with a first line that stops if the table trips is already there, so a new or reset machine is always filled and nobody's changes are overwritten. Until then, change this sentence and Check's message to: 'open chapter 1 once, it fills the database again'."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/10-changing-data.md:38-39",
+     "quote": "if someone adds a column to the table next year, an `INSERT` without a column list breaks",
+     "what_happens": "Not in Postgres, which this course teaches. I added a column to cities and ran INSERT INTO cities VALUES (12, 'Surat', 'Gujarat'): INSERT 0 1. Postgres fills the missing last columns with their defaults, and its documentation says so. MySQL and SQL Server do refuse it, which is probably where the rule comes from. A learner who tries it, as this course teaches them to, finds the lesson wrong.",
+     "fix": "'Always list the columns: the reader sees which value goes where, and the statement keeps working when the table changes. Without the list Postgres fills the columns in table order, so one value too few or in the wrong place can be stored without any error.'"
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/10-changing-data.md:154-155 and chapters/10-changing-data.md:200-203",
+     "quote": "`INSERT INTO trips (id, route_id, bus_id, departs_at, fare_paise) VALUES (481, 1, 1, '2026-12-01 09:00', 33000);`",
+     "what_happens": "Both tasks print the complete statement in the task text. Nothing is left to write: copy, run, Check. The good habit of the chapter (look first, then change) is not practised, only read.",
+     "fix": "Move the finished statements into the hints. Keep the numbers to aim at (11 trips, UPDATE 11, 71390), which are what makes the task fair."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/10-changing-data.md:140-142",
+     "quote": "`BEGIN`, change, look at the result, then `COMMIT` if it is right",
+     "what_happens": "The chapter tells learners to use BEGIN. If they do so in their file and forget COMMIT, psql still prints UPDATE 11 and Check says only 'Route 7's fares from 20 November are still 64900 paise.' They saw it work, and nothing mentions COMMIT.",
+     "fix": "Add it to the usual slips, and to Check's message when the file contains BEGIN but no COMMIT: 'the change was never committed'."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/10-changing-data.md:211",
+     "quote": "165 trip(s) on other routes went up by 10% too",
+     "what_happens": "I saw 160, because I had typed the worked example too, which the lesson allows two lines earlier.",
+     "fix": "'about 165'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-changing-data.md:62",
+     "quote": "UPDATE buses SET kind = 'AC seater', seats = 40 WHERE id = 4;",
+     "what_happens": "The worked example makes bus 4 smaller (40 seats) while bookings for its seats 41 to 45 stay. A careful learner wonders whether something just broke.",
+     "fix": "One sentence: 'those passengers now need another bus; the database does not know that rule unless you give it one (chapter 9)'."
+    }
+   ],
+   "commands": {
+    "ran": 19,
+    "worked": 19,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "add_trip",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "raise_fares",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "raise_fares",
+    "what": "round(fare_paise * 1.10) and dates with BETWEEN, instead of fare_paise * 110 / 100 and >=",
+    "accepted": true,
+    "message": "Accepted. UPDATE ... FROM buses is accepted too."
+   },
+   "wrong_answer": {
+    "task": "raise_fares",
+    "what": "The route forgotten in the WHERE",
+    "refused": true,
+    "message": "160 trip(s) on other routes went up by 10% too. Did the UPDATE's WHERE miss the route?",
+    "helps": true
+   }
+  },
+  {
+   "id": "transactions",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 2,
+   "compared_with": "The PostgreSQL documentation's tutorial on transactions and chapter 7 of Designing Data-Intensive Applications. The two-terminal experiment is as good as anything in them.",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/11-transactions.md:139-140 and chapters/11-transactions.md:203-204",
+     "quote": "Reset lab brings them back",
+     "what_happens": "It does not. After Reset lab in this chapter there are no tables at all (see chapter 10: this chapter has no setup), and Check answers 'relation ... does not exist. Reset lab if the tables are broken.' The people sent there are those who made the most natural mistake, DELETE instead of UPDATE, or who tried the experiment. They also lose the query files of every chapter so far. Two of Check's own messages give the same advice.",
+     "fix": "The same fix as in chapter 10. For this task also a gentle way back: the INSERT that restores the 45 bookings of trip 100, or a small restore script in the chapter's folder."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/11-transactions.md:172-173",
+     "quote": "The end state is the same, so Check cannot see it",
+     "what_happens": "The one thing this chapter teaches is not checked. Two separate statements without BEGIN and COMMIT pass, and the message praises them: 'in one step: never two seats, never none', which is false for that learner. And it can be seen: I compared the hidden column xmin of bookings 936 and 12006; it is the same after one transaction and different after two.",
+     "fix": "SELECT COUNT(DISTINCT xmin::text) FROM bookings WHERE id IN (936, 12006) must be 1. Otherwise: 'Both changes are there, but they were two separate steps: a crash in between would have left the passenger without a seat. Wrap them in BEGIN and COMMIT.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/11-transactions.md:166-173",
+     "quote": "The usual slips:",
+     "what_happens": "The most usual slip in a chapter about transactions is missing: forgetting COMMIT. psql prints UPDATE 1 and INSERT 0 1, so it looks done, and Check says 'Booking 936 is still confirmed on trip 42, and nothing is booked on trip 74 yet.' Nothing mentions COMMIT.",
+     "fix": "Add it to the slips and to the message: 'did your file end with COMMIT? Without it Postgres throws the changes away when psql closes.'"
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/11-transactions.md:157-162 and chapters/11-transactions.md:199-201",
+     "quote": "`UPDATE bookings SET status = 'cancelled' WHERE id = 936;`",
+     "what_happens": "Again the task text contains every statement of both answers, in order. The INSERT ... SELECT, the only new and interesting part, is given away.",
+     "fix": "Describe the steps in words, keep the numbers to compare with, and move the statements into the hints."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11-transactions.md:147",
+     "quote": "Check says: the passenger now holds two seats",
+     "what_happens": "This is said to someone who moved the booking with UPDATE bookings SET trip_id = 74 WHERE id = 936. They hold one seat, so the message is false and does not help.",
+     "fix": "'You moved the old booking itself. Keep it, cancelled, and add a new one: the refund needs the history.'"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/11-transactions.md:147",
+     "quote": "set its status to `'cancelled'`",
+     "what_happens": "The American spelling 'canceled' passes, but every later query in the course that looks for 'cancelled' will miss this booking.",
+     "fix": "Compare the exact word, and say which spelling the table uses."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11-transactions.md:32-33 against chapters/11-transactions.md:93-94",
+     "quote": "the database rolls the whole transaction back by itself",
+     "what_happens": "Sixty lines later 'the only way forward is ROLLBACK'. Both are true (after a crash, and after an error in an open session), but a first reader sees a contradiction.",
+     "fix": "'After a crash or a lost connection the database undoes it by itself; after an error, Postgres waits for you to say ROLLBACK.'"
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "move_booking",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "refund_trip",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "move_booking",
+    "what": "One single statement: WITH old AS (UPDATE ... RETURNING ...) INSERT ... SELECT, which is all or nothing by itself",
+    "accepted": true,
+    "message": "Accepted. START TRANSACTION ... END is accepted too."
+   },
+   "wrong_answer": {
+    "task": "move_booking",
+    "what": "The amount typed by hand (33000, trip 1's fare)",
+    "refused": true,
+    "message": "The new booking's amount should be trip 74's fare. (expected 113600)",
+    "helps": true
+   }
+  },
+  {
+   "id": "capstone",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Mode's SQL tutorial (its closing case studies) and Learning SQL (Alan Beaulieu). Planning the answer's shape before typing is taught better here than in both.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/14-capstone.md:99-100",
+     "quote": "(`COUNT(DISTINCT t.id)` would also work, at a price on big tables.)",
+     "what_happens": "It does not work after this join. An inner join drops every trip without a booking, and 157 of the 480 trips have none, so I got 19 trips for route 16 and 26 for route 8 instead of 30. A learner who follows this advice in the task a minute later is refused: 'Row 1 of 14-capstone/q1.sql is different'. It is right only with a LEFT JOIN from trips (tried, accepted). The step just before warned about exactly this trap.",
+     "fix": "'COUNT(DISTINCT t.id) also works, but only with a LEFT JOIN from trips: an inner join loses the trips nobody booked.' That makes the sentence a second lesson."
+    },
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/14-capstone.md:115-137",
+     "quote": "run each step on its own before you join them",
+     "what_happens": "The report has 16 rows, so in the default terminal panel it opens in the pager (see chapter 1), as do most steps on the way. I typed 'psql -f q2.sql' while still in it, and less took the first letters as its save command and wrote a file called 'ql -f q2.sql' into the learner's folder. After thirteen chapters many people will have found q by luck or given up.",
+     "fix": "PAGER: cat in lab.yaml, as in chapter 1."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/14-capstone.md:8-9 against chapters/14-capstone.md:29-49 and chapters/14-capstone.md:118-129",
+     "quote": "Nobody will tell you which tables to use or in what order. That is the capstone: you plan the query from the question",
+     "what_happens": "Then a table says which column lives in which table, a list names both traps, and 'Step by step' gives the first WITH step word for word, the joins of the last one and the ORDER BY. The second task gives almost the whole query. What is left is putting the pieces together, which is less than was promised.",
+     "fix": "Keep the plan step and the numbers to aim at (30 trips, 910 bookings, route 16 first), and move the 'Step by step' of both tasks into the hints."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/14-capstone.md:223-224",
+     "quote": "LabBox's \"Postgres: the slow checkout\" and \"Postgres: transactions and locks\" labs",
+     "what_happens": "Neither can be found: the first is no longer listed (listed: false) and the second is now called 'Postgres on call'. The learner who wants to go on, which is the best moment of the whole course, searches in vain.",
+     "fix": "'The course Postgres on call is built from real incidents about these.'"
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/14-capstone.md:133",
+     "quote": "509 for route 16 instead of 30",
+     "what_happens": "Route 16 has 498 confirmed bookings (line 127 says so too); 509 belongs to route 12.",
+     "fix": "498."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/14-capstone.md:46",
+     "quote": "November only: trips leaving before `'2026-12-01'`",
+     "what_happens": "Only an upper limit. It works because the data starts on 1 November, but it teaches a habit that gives wrong reports on real data.",
+     "fix": "departs_at >= '2026-11-01' AND departs_at < '2026-12-01', as chapter 4 taught."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "setup/data.sh:101 and setup/data.sh:113",
+     "quote": "Every trip sells a share of its seats",
+     "what_happens": "It does not: random() is worked out once per trip, so every trip is either completely sold or completely empty (157 of 480 are empty). A learner who explores the data in the capstone notices that no bus is ever half full and starts to doubt the query.",
+     "fix": "Make random() depend on the seat as well. This changes the numbers printed in the lessons, so do it together with the next rewrite."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "monthly_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "top_passengers",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "monthly_report",
+    "what": "One query without WITH: LEFT JOIN from trips to bookings, COUNT(DISTINCT t.id) and COUNT(b.id)",
+    "accepted": true,
+    "message": "Accepted. For the second task a WITH that keeps rank <= 5, and DENSE_RANK, are accepted too."
+   },
+   "wrong_answer": {
+    "task": "top_passengers",
+    "what": "ROW_NUMBER() instead of RANK(), so two equal customers get different ranks",
+    "refused": true,
+    "message": "Row 4 of 14-capstone/q2.sql is different (check the filter and the columns). It shows expected 4 and 4 against actual 5 and 4.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "Check compares the real result with the right one, shows expected against actual, and even catches answers that are right only by luck: a missing ORDER BY, a tie without a rule, a WHERE that hit other routes.",
+ "weakest_thing": "Two things break for ordinary learners and no test sees them: Reset lab, which the lessons themselves recommend, leaves a database without tables, and the second thing a beginner types in psql opens a pager that nobody tells them how to leave.",
+ "world_class": "almost",
+ "why": "The explanations, the data and the check messages are as good as the best SQL courses, and I passed every task on the first try with several different answers accepted. But the reset and the pager will bring exactly the complaints the owner fears, and three statements about SQL are false. The tasks of chapters 10 and 11 also print their own answers, so they practise copying more than SQL."
+}

@@ -1,0 +1,361 @@
+{
+ "lab": "git-without-fear",
+ "chapters": [
+  {
+   "id": "why-version-control",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "Pro Git chapters 1 and 2.1 to 2.2; the version control lecture of MIT's Missing Semester",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/01-why-version-control.md:253",
+     "quote": "`git status` to see both under\n\"Changes to be committed\"",
+     "what_happens": "The try step (line 139) and the worked example (lines 188 to 209) use the same folder and the same files as the two tasks. A learner who types along has finished both tasks before reaching them. At the task, git init answers 'Reinitialized existing Git repository', and git status and git commit answer 'nothing to commit, working tree clean', not what the task says they will see. Check passes, so nobody is stuck, but there is nothing left to do.",
+     "fix": "Run the worked example in a scratch folder, or say 'If you typed along you are done: press Check'. Better, leave the learner one small decision, such as a third file that must not be committed."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "lab.yaml:18",
+     "quote": "the first chapter shows how",
+     "what_happens": "The lab promises that the first chapter shows how to type commands in a terminal. It does not: the $ at the start of each line, cd and ls -a are used at lines 124 to 125 with no explanation. The learner this sentence invites, one who has never used a terminal, has to guess.",
+     "fix": "Three lines before the first command: the $ is the prompt and is not typed; cd moves into a folder; ls -a lists files, hidden ones too, which is why .git shows up later."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-why-version-control.md:116",
+     "quote": "The very first README called it \"the information manager from hell\"",
+     "what_happens": "The phrase is the message of Git's first commit (e83c516, 'Initial revision of \"git\", the information manager from hell'). I read the README of that commit: its title is 'GIT - the stupid content tracker' and the phrase is not in it.",
+     "fix": "'The message of Git's very first commit called it ...'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-why-version-control.md:201",
+     "quote": "`-m` gives the message, which says why",
+     "what_happens": "A beginner who forgets -m lands in the nano editor (the lab sets core.editor=nano), and this chapter does not say so or how to leave it.",
+     "fix": "One sentence: without -m, nano opens; type the message, then Ctrl+O, Enter, Ctrl+X."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/01-why-version-control.md:53",
+     "quote": "to the staging area with git add",
+     "what_happens": "The diagram's caption uses 'staging area' 130 lines before the term is explained (line 186).",
+     "fix": "Add half a sentence to the caption: 'the staging area, the list of what goes into the next commit'."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/01-why-version-control.md:246",
+     "quote": "commit d9b8277e558d77d8719d80a831961816dde80b53",
+     "what_happens": "A real terminal prints (HEAD -> main) after the hash, here and in every git log of chapter 3. The lesson leaves it out and never says what it is until later.",
+     "fix": "Show it, and add: 'HEAD -> main marks where you are; chapter 4 explains it'."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "the machine: git --version",
+     "quote": "git version 2.43.0",
+     "what_happens": "The machine has Git 2.43.0 from November 2023; the current release is 2.98 (21 December 2026, reported by Phoronix; I saw it in search results, the page itself refused my request). Nothing in these four chapters broke because of it, but a learner who installs Git today has a version three years newer. From Git 3.0 new repositories use SHA-256 by default, so 'the full hash (40 characters)' in 03-history.md:93 will be 64.",
+     "fix": "Install a current Git in the lab image, recapture the outputs, and mention that newer repositories may have longer hashes."
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 12,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "first_repo",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "first_commit",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "first_commit",
+    "what": "git init -b trunk run from another folder, git -C for every command, git add ., my own user.name, and a multi-line message written in the editor instead of -m",
+    "accepted": true,
+    "message": "Your first commit: both files, saved with who, when and why."
+   },
+   "wrong_answer": {
+    "task": "first_repo",
+    "what": "git init one folder too high, in 01-why-version-control",
+    "refused": true,
+    "message": "The repository was made one folder too high, so git status inside trails looks right but trails is not a repository of its own. Remove the extra one (rm -rf /workspace/01-why-version-control/.git), then run git init inside trails.",
+    "helps": true
+   }
+  },
+  {
+   "id": "history",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "Pro Git: Viewing the Commit History (2.3), Searching (7.5) and Debugging with Git (7.10)",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/03-history.md:71",
+     "quote": "$ git show 6d3d634",
+     "what_happens": "Git sends output longer than the terminal to the pager less, which stops at ':' and swallows whatever a beginner types next. The lab's terminal panel is 260 px high by default (frontend/src/pages/LabPage.tsx:133), about 12 lines by my calculation. In a 12-line terminal, 9 of the 14 commands I tried from this chapter wait for a key, among them this worked example and the first task's own command, git blame trails.md (line 146). With 40 lines only git log -p waits. No chapter of this course says to press q, and the prerequisite names chapters 1 and 2 of the Linux course while less is taught in its chapter 3 (chapter 1 mentions q once, for man pages, in a deep dive). (The test tool switches the pager off, so I tested with PAGER unset.)",
+     "fix": "For real life, explain it at the first git log: 'Long output opens one page at a time: space for more, q to leave.' For safety, also set git config --global core.pager cat in the lab image."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/03-history.md:187",
+     "quote": "`git show 0912977` confirms it, with a `-`\nin front of the water line. Write that hash.",
+     "what_happens": "The task text prints its own answer. Hashes are the same for every learner, so the hash can be copied without running a command. The first task gives the line number, and its answer (Ravi) is already printed on line 56.",
+     "fix": "Keep the command and the rule (newest on top), and move the hash to the last hint."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/03-history.md:229",
+     "quote": "you test and say `git bisect good` or `bad`",
+     "what_happens": "git bisect start and git bisect reset are never named. Typed as described, the first command answers 'You need to start by \"git bisect start\"'. A learner who gets through is left on 'HEAD detached at 0912977' with an older trails.md and no word on how to get back.",
+     "fix": "Show the five commands. This repository suits it perfectly: the commit that wrote 51 km is found after two tests."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-history.md:203",
+     "quote": "(Without `--`, Git usually\nguesses right too, but `--` makes it certain.)",
+     "what_happens": "Option 1 of the quiz fails for a different reason: 'fatal: option '--oneline' must come before non-option arguments'. The explanation suggests it would usually work.",
+     "fix": "Say that options must come before the file name."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "Check, task find_author",
+     "quote": "That is not who changed the distance line last.",
+     "what_happens": "'Ravi <ravi@trails.example>', as Git itself prints it, and 'It was Ravi.' get this message, which is untrue. (The task does ask for just the first name.)",
+     "fix": "If the right name is there with other text around it: 'Right person. Write just the first name.'"
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/03-history.md:2",
+     "quote": "Your site says Rajmachi is 51 km.",
+     "what_happens": "The chapter finds who typed 51 and never corrects it, and no later chapter does (I searched all 14). The reader's complaint stays open.",
+     "fix": "End with a short optional step: correct the line and commit it, with a message that names the commit that broke it."
+    }
+   ],
+   "commands": {
+    "ran": 24,
+    "worked": 23,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "find_author",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "find_commit",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "find_commit",
+    "what": "the full 40-character hash, found with git log -G and --format=%H (also tried: the 8 characters blame prints, and git rev-parse --short 'HEAD^{/Tidy}')",
+    "accepted": true,
+    "message": "Found it: Meera's \"tidy up\" removed the water point. git log -S finds when text came or went."
+   },
+   "wrong_answer": {
+    "task": "find_commit",
+    "what": "the bottom hash, 6b3643e: the commit that added the line",
+    "refused": true,
+    "message": "That is the commit that added the water point. You need the one that removed it: git log -S shows both, newest first.",
+    "helps": true
+   }
+  },
+  {
+   "id": "rebase",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "Pro Git: Rebasing (3.6) and Rewriting History (7.6); Atlassian's 'Merging vs. Rebasing'; learngitbranching.js.org",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/11-rebase.md:209",
+     "quote": "you resolve the\nfile as in chapter 5",
+     "what_happens": "Chapter 5 teaches that the part under <<<<<<< HEAD is your version. During a rebase the sides are swapped. I made such a conflict: under HEAD stood main's sentence, and my own line stood at the bottom, above '>>>>>>> 6f12d4f (Reword README)'. A learner who keeps 'my side' by chapter 5's rule throws away their own work. Also, git rebase --continue opens nano for the message, which is not said.",
+     "fix": "Add: 'In a rebase the top part (HEAD) is main and the bottom part is your commit, the opposite of a merge.' One small real conflict in this chapter would be worth more than the paragraph."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/11-rebase.md:153",
+     "quote": "gives the same result when you want **all** the\nbranch's commits combined",
+     "what_happens": "Not the same author. After git rebase -i the commit is 'Meera, Thu Nov 19'; after git reset --soft main and one commit it is 'Learner, now': Meera's name disappears from her own work. The capstone says the same about Ravi's commits (14-capstone.md:81).",
+     "fix": "Say so, and give git commit --author='Meera <meera@trails.example>', or use it as the reason to prefer rebase -i for other people's commits."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/11-rebase.md:93",
+     "quote": "Merged into main, it will be a fast-forward with\nno merge commit at all.",
+     "what_happens": "A learner who does this with the finished Sinhagad branch before pressing Check is refused with 'feature/sinhagad has 0 commits ahead of main. Make them one.', which makes no sense to someone who did make them one.",
+     "fix": "Accept it when main has moved to the branch's single new commit, or say: 'You already merged the branch into main. Well done, but for this check move main back: git switch main, git reset --hard 181b8a1.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task squash_commits",
+     "quote": "That happens when git reset --soft main runs before the rebase",
+     "what_happens": "A learner who squashes first with git rebase -i HEAD~3 (correct, only in the other order) gets this diagnosis and is told to press Reset lab. The cause is wrong and no reset is needed: git rebase main finishes the job.",
+     "fix": "While the branch does not start from the latest main, say only that."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/11-rebase.md:138",
+     "quote": "unless -C is used, in which case",
+     "what_happens": "The captured list stops in the middle of a sentence.",
+     "fix": "End it with '...' or cut it after the fixup line."
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 12,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "rebase_branch",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "squash_commits",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "squash_commits",
+    "what": "a new branch from main, git merge --squash feature/sinhagad, one commit in my own words, then git branch -f to move feature/sinhagad (the honest first try was git rebase -i in nano, with the keys the lesson gives)",
+    "accepted": true,
+    "message": "One clear commit, \"Describe the Sinhagad trail: 6 km, moderate, open all year\", instead of three wip ones."
+   },
+   "wrong_answer": {
+    "task": "squash_commits",
+    "what": "git reset --soft main before the rebase, then one commit, which deletes main's tips page",
+    "refused": true,
+    "message": "feature/sinhagad undoes work from main: README.md, tips.md differ from main (tips.md deleted?). That happens when git reset --soft main runs before the rebase: the staged files are the branch's old ones. Reset lab, rebase first, then squash.",
+    "helps": true
+   }
+  },
+  {
+   "id": "capstone",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Pro Git: Rewriting History (7.6) and Maintaining a Project (5.3); GitHub's guide to removing sensitive data",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/14-capstone.md:138",
+     "quote": "Check says `Push main too`",
+     "what_happens": "Check says the same when main is already pushed but v2.0 marks the wrong commit (tagged before the merge): 'v2.0 should point at the main that is on the server. Push main too.' The learner is sent to do what they have done. Tagging again fails ('tag 'v2.0' already exists'); with -f, the push fails ('Updates were rejected because the tag already exists in the remote'). No chapter teaches how to replace a pushed tag, and a pushed lightweight tag ends at the same wall. Within the course, only Reset lab helps.",
+     "fix": "When the server's main has the merge and the tag does not point at it, say that, and give the way out: git push origin --delete v2.0, git tag -d v2.0, tag again, push. Teach it in chapter 13."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/14-capstone.md:9",
+     "quote": "This capstone has no worked example and no step-by-step recipe.",
+     "what_happens": "The very next concept step (lines 72 to 86) names the tool, the commands and their order: reset --soft to origin/main, one commit, merge, annotated v2.0, push both. The learner carries out a plan instead of making one.",
+     "fix": "Ask the questions first (what may I rewrite, what should main look like, which tool), and put the answers behind a hint or a reveal."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check, task capstone_clean",
+     "quote": "the pushed history is untouched",
+     "what_happens": "Two wrong roads pass with this sentence: pushing the key first, then cleaning and force pushing (the server did receive the key); and losing tips.md with reset --hard, then typing a different one, though the task says to keep it exactly as it is.",
+     "fix": "Look for commit a0aa73b among the server's objects, and compare tips.md with the original."
+    }
+   ],
+   "commands": {
+    "ran": 16,
+    "worked": 16,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "capstone_clean",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "capstone_release",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "capstone_release",
+    "what": "cleaned with git rebase -i and fixup, rebased feature/maps onto main and merged it as a fast-forward, then pushed branch and tag together with git push --follow-tags",
+    "accepted": true,
+    "message": "Clean history, the maps feature merged, v2.0 tagged and pushed. That is a release."
+   },
+   "wrong_answer": {
+    "task": "capstone_clean",
+    "what": "git reset --soft HEAD~1 instead of origin/main",
+    "refused": true,
+    "message": "credentials.json is still in a commit on main. Removing it in a later commit is not enough.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "Check. It accepted every correct route I could think of (other commands, another order, my own wording) and answered almost every beginner mistake with its exact cause and the command that repairs it. The captured outputs match the machine down to the hashes.",
+ "weakest_thing": "The text does the thinking: it gives every command, twice the answer itself, and the capstone's plan. And in chapter 3 a beginner gets stuck in Git's pager, which the course never mentions.",
+ "world_class": "almost",
+ "why": "The explanations are clear and correct almost everywhere, and the practice repositories and Check are its strongest part. It is held back by the pager trap, by two rebase statements that are wrong when it matters, and by tasks that ask for typing more than for deciding."
+}

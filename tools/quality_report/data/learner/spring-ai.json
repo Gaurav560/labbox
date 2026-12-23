@@ -1,0 +1,433 @@
+{
+ "lab": "spring-ai",
+ "chapters": [
+  {
+   "id": "why-ai",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "Spring AI in Action by Craig Walls (Manning), chapter 1, and the AI Concepts page of the Spring AI reference",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "labs/spring-ai/chapters/01-why-ai.md:199",
+     "quote": "cd 01-why-ai && mvn -q -o spring-boot:run",
+     "what_happens": "Line 236 says to stop the app and start it again. Arrow up or the Run button then gives 'cd: 01-why-ai: No such file or directory', because the terminal is already in that folder. The terminal stays open from chapter to chapter, so the first command of chapter 2 fails the same way for anyone who goes straight on (both tested). The start command has this form in every chapter that has one, from 02-prompts.md:145 to 20-live.md:78.",
+     "fix": "Use absolute paths in every run block, as mcp-servers does: cd /workspace/01-why-ai && mvn -q -o spring-boot:run"
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "labs/spring-ai/chapters/01-why-ai.md:146",
+     "quote": "spring.ai.openai.chat.options.model=gpt-4o",
+     "what_happens": "Spring AI 2.1.0 marks this name as deprecated (replacement: spring.ai.openai.chat.model), and the current reference documents only the new name. The old one still works, but a course on 2.1 teaches it, here and in the task at line 231. In the starters of spring-ai and mcp-servers, 49 lines use the old chat or embedding model name and 7 the old max-tokens name.",
+     "fix": "Use spring.ai.openai.chat.model, spring.ai.openai.chat.max-tokens and spring.ai.openai.embedding.model in lessons, starters and Check messages. Check of model_alias already accepts the new name (tested)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/spring-ai/chapters/01-why-ai.md:287",
+     "quote": "about 100 in, 60 out",
+     "what_happens": "The next row measures a short question at 13 tokens in, so 100 looks wrong. The system prompt that makes the difference comes only in chapter 2.",
+     "fix": "Say that the 100 includes the system prompt of chapter 2."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "labs/spring-ai/chapters/01-why-ai.md:341",
+     "quote": "and the answer comes back as JSON with the text in",
+     "what_happens": "A paragraph starts in the middle of a sentence, left over from an edit.",
+     "fix": "Start it with: The answer comes back as JSON."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "labs/spring-ai/chapters/01-why-ai.md:218",
+     "quote": "Labs use model aliases",
+     "what_happens": "The gateway's list of aliases now also has lab-code (backend/app/config.py:118), which the quoted message does not show. Read in the code, not seen live.",
+     "fix": "Add lab-code to the quoted message."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/spring-ai/lab.yaml:68",
+     "quote": "id: model_alias",
+     "what_happens": "Check's message for this task, 'the request asks for a model the LabBox gateway does not know', does not show the name it received, so quotes or a trailing space stay invisible. For lab-chat it is untrue: the gateway knows that alias.",
+     "fix": "Quote the name received and say that this course's model is ai-chat."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "labs/spring-ai/chapters/01-why-ai.md:35",
+     "quote": "tokenizer",
+     "what_happens": "The word is used before it is explained.",
+     "fix": "Add: the program that cuts text into tokens."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "labs/spring-ai/starter/README.md:4",
+     "quote": "Spring AI 2.0.",
+     "what_happens": "The project and the course use 2.1.0.",
+     "fix": "Write 2.1."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "labs/spring-ai/chapters/01-why-ai.md:268",
+     "quote": "twice in a row. What do you get?",
+     "what_happens": "Guess first is no guess: line 263, one step earlier, gives the answer.",
+     "fix": "Move the question before the step that shows two answers."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 2,
+    "needs_model": 2
+   },
+   "tasks": [
+    {
+     "id": "first_call",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "model_alias",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "first_call",
+    "what": "A Prompt with a UserMessage, read back through chatResponse().getResult().getOutput().getText(); also chat.prompt(q).call().content()",
+    "accepted": true,
+    "message": "Atlas asked the model and returned its answer: your first AI endpoint."
+   },
+   "wrong_answer": {
+    "task": "first_call",
+    "what": ".user(\"q\") with the variable name in quotes",
+    "refused": true,
+    "message": "Not yet: the model was called, but the visitor's question was not sent as the user message.",
+    "helps": true
+   }
+  },
+  {
+   "id": "streaming",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "The part on streaming in Spring AI in Action and MDN's guide to server-sent events",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "labs/spring-ai/chapters/04-streaming.md:170",
+     "quote": "Building the `done` event inside `map`: the page then gets a `done` after every piece.",
+     "what_happens": "Exactly this slip passes. My version sent 19 done events in the running app, and Check said '7 token events, then done: a page can show the answer as it grows and know when it is finished.' A done event without data passes too, although Chrome never delivers such an event to the page.",
+     "fix": "Require exactly one done event, as the last event, with a data line."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "labs/spring-ai/chapters/04-streaming.md:195",
+     "quote": "append each `token` to the answer box, and",
+     "what_happens": "EventSource reconnects by itself when the stream ends, and the lesson does not say so. With the correct solution and a page that does only what lines 195 and 196 say, Chrome asked the model 4 times in 20 seconds and added the answer again each time (19, 38, 57 tokens). Every repeat is paid for. With close() on done it asked once.",
+     "fix": "Say that the page must call close() on done, and that this is the main reason for sending a done event."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "labs/spring-ai/lab.yaml:145",
+     "quote": "data:The ... data: sky ...",
+     "what_happens": "The real output, and the lesson, have one more space: 'data: The', 'data:  sky'.",
+     "fix": "Correct the task's example."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "labs/spring-ai/chapters/04-streaming.md:164",
+     "quote": ".map(piece -> ServerSentEvent.builder(piece).event(\"token\").build())",
+     "what_happens": "The task's steps print the whole solution, so the task is typing, not thinking.",
+     "fix": "Describe the steps in words and keep the code for the hints."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "labs/spring-ai/chapters/04-streaming.md:27",
+     "quote": "-w 'first byte %{time_starttransfer}s",
+     "what_happens": "These curl flags are not explained, and neither is Mono at line 248.",
+     "fix": "One short clause for each."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "needs_model": 2
+   },
+   "tasks": [
+    {
+     "id": "stream_answer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "stream_events",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "stream_events",
+    "what": "Flux.concat of two streams, reusing stream(q), and a done event that carries the word complete",
+    "accepted": true,
+    "message": "7 token events, then done: a page can show the answer as it grows and know when it is finished."
+   },
+   "wrong_answer": {
+    "task": "stream_events",
+    "what": "A done event after every piece, the slip the lesson warns about",
+    "refused": false,
+    "message": "7 token events, then done: a page can show the answer as it grows and know when it is finished.",
+    "helps": false
+   }
+  },
+  {
+   "id": "vision",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 2,
+   "compared_with": "OpenAI's guide Images and vision and the chapter on images in Spring AI in Action",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "labs/spring-ai/chapters/15-vision.md:173",
+     "quote": "cd 15-vision && curl -s -F image=@photos/skull.jpg localhost:8080/identify | jq .",
+     "what_happens": "The second terminal is already in 15-vision since line 121, so this stops with 'cd: 15-vision: No such file or directory' and curl never runs (tested).",
+     "fix": "Use cd /workspace/15-vision in both commands."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "labs/spring-ai/chapters/15-vision.md:170",
+     "quote": "The usual slip: leaving out \"answer none\".",
+     "what_happens": "Leaving it out passes Check, with the full praise.",
+     "fix": "Require that the question sent allows none."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "labs/spring-ai/chapters/15-vision.md:112",
+     "quote": "The usual slip: sending the original upload instead of `picture`.",
+     "what_happens": "Check accepts it without a word, although keeping the cost of a photo under control is the mission of the chapter.",
+     "fix": "Refuse, or at least warn, when the picture sent is wider than 512 pixels."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "labs/spring-ai/chapters/15-vision.md:4",
+     "quote": "point his phone at the ball",
+     "what_happens": "A photo of the size a phone takes fails: a 3.8 MB JPEG of 4032 by 3024 pixels got HTTP 413 with an empty body, so curl -s prints nothing at all. Spring Boot allows 1 MB per file by default; the lesson and application.properties say nothing about it. The photos that come with the lab are small and work.",
+     "fix": "Set spring.servlet.multipart.max-file-size and max-request-size to 10MB in the starter, with one sentence on why."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "labs/spring-ai/chapters/15-vision.md:148",
+     "quote": "Sighting s = chat.prompt()",
+     "what_happens": "The worked example is the answer to the next task; only return is different. There is nothing left to solve.",
+     "fix": "Use another record and question in the example, for instance reading the label of an exhibit."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/spring-ai/chapters/15-vision.md:84",
+     "quote": "a five-word question; the question alone would have been about 30",
+     "what_happens": "The question has four words, and 25,596 minus the 25,501 of the picture leaves 95, not 30. The system prompt is not mentioned.",
+     "fix": "Say that the 95 are the system prompt and the question."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "labs/spring-ai/chapters/15-vision.md:217",
+     "quote": "Shrinking on your side is the one lever you control",
+     "what_happens": "OpenAI's API also has detail: low, which costs only the base 2,833 tokens for this model. It is true only for Spring AI 2.1, which does not expose that setting.",
+     "fix": "Add one sentence on it."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "labs/spring-ai/chapters/15-vision.md:121",
+     "quote": "curl -s -F image=@photos/pendulum.jpg",
+     "what_happens": "curl -F and the starter's MultipartFile are never explained. The Spring Boot course that comes before does not use them either.",
+     "fix": "One sentence: -F sends a form with a file, and Spring hands it over as a MultipartFile."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/spring-ai/chapters/15-vision.md:179",
+     "quote": "Three exhibits, and one that is not",
+     "what_happens": "The step shows two photos, not four.",
+     "fix": "Change the title."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 2,
+    "needs_model": 2
+   },
+   "tasks": [
+    {
+     "id": "image_question",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "exhibit_from_photo",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "exhibit_from_photo",
+    "what": "A UserMessage with a Media object, a bullet list built in a loop and other words for none; also a {names} template with a parameter",
+    "accepted": true,
+    "message": "A photo in, a Sighting out: the exhibit's name, from the museum's own list, and the clue that gave it away."
+   },
+   "wrong_answer": {
+    "task": "exhibit_from_photo",
+    "what": "The question without answer none, the slip the lesson warns about",
+    "refused": false,
+    "message": "A photo in, a Sighting out: the exhibit's name, from the museum's own list, and the clue that gave it away.",
+    "helps": false
+   }
+  },
+  {
+   "id": "live",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "The end-to-end system in DeepLearning.AI's Building Systems with the ChatGPT API",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "labs/spring-ai/chapters/20-live.md:47",
+     "quote": "see \"A real bug\" below",
+     "what_happens": "The bug this chapter is about passes. With order(0) on the privacy guard Check says 'One ChatClient with everything: tools, the cards, memory, the privacy guard and the length limit.' In the running app one message with a phone number then blocks every later question of that visitor.",
+     "fix": "In the check, send a harmless question after the phone number, for the same visitor, and require an answer."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "labs/spring-ai/chapters/20-live.md:49",
+     "quote": "compaction after 8 turns",
+     "what_happens": "Leaving out the compaction, the similarity threshold (line 50) or distinct() (line 75) passes each time, although the tasks ask for all three.",
+     "fix": "Test a ninth turn, an unrelated question, and a card with two chunks."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "labs/spring-ai/chapters/20-live.md:73",
+     "quote": "it can be missing when a guard",
+     "what_happens": "Without the null check, assemble_atlas, which had passed, now fails with a raw NullPointerException, while live_chat, where the mistake is, passes. The learner looks in the wrong file.",
+     "fix": "Report it under live_chat, with the sentence of step 2."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "labs/spring-ai/chapters/20-live.md:163",
+     "quote": "the screen says it is an AI guide, and that it can make mistakes",
+     "what_happens": "Not true for the app just built, and neither is line 162, 'conversations deleted when a visitor leaves'. The page (starter/20-live/src/main/resources/static/index.html:26) says only 'Your guide to the Deccan Science Museum', nothing calls DELETE /chat/{visitor}, and the visitor id is made once per page load (line 32), so everyone at the lobby screen shares one conversation.",
+     "fix": "Add the AI line to the page, and a New visitor button or an idle timer that calls DELETE and makes a new id."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/spring-ai/chapters/20-live.md:81",
+     "quote": "Wait for the `ETL:` line",
+     "what_happens": "When the gateway refuses the embedding call, the app stops at start with a long stack trace, and the lesson does not say so. Seen with a 401; a used-up daily budget was not tested.",
+     "fix": "Say what it means when the ETL line does not come."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "labs/spring-ai/chapters/20-live.md:5",
+     "quote": "Today they become one app.",
+     "what_happens": "Streaming, photos, bookings and metrics are not in it, the lobby page waits for the whole answer as in the story of chapter 4, and the failed follow-up question (lines 136 to 140) is explained but not fixed.",
+     "fix": "Make streaming or query rewriting a third task."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "labs/spring-ai/chapters/20-live.md:169",
+     "quote": "What happens in the assembled Atlas?",
+     "what_happens": "Guess first asks what lines 142 to 149 have just explained.",
+     "fix": "Ask it before the transcript."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "needs_model": 2
+   },
+   "tasks": [
+    {
+     "id": "assemble_atlas",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "live_chat",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "assemble_atlas",
+    "what": "One list of advisors in another order, built in a helper method; sources collected with a loop into a LinkedHashSet",
+    "accepted": true,
+    "message": "One ChatClient with everything: tools, the cards, memory, the privacy guard and the length limit."
+   },
+   "wrong_answer": {
+    "task": "assemble_atlas",
+    "what": "The privacy guard with order(0), copied from chapter 17",
+    "refused": false,
+    "message": "One ChatClient with everything: tools, the cards, memory, the privacy guard and the length limit.",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "Measured outputs and honest failures: the guard bug, the failed follow-up question and the prices of pictures are real, and what I could run again matched.",
+ "weakest_thing": "The tasks print their own solution, and Check accepts the very slips the lessons warn about.",
+ "world_class": "almost",
+ "why": "The writing, the facts and the use of Spring AI 2.1 are at the level of the best book on the subject. The practice is not there yet: most tasks can be copied from the lines above them, and four mistakes that the lessons themselves name get a green Check. The relative cd commands also fail for anyone who goes on in the same terminal."
+}

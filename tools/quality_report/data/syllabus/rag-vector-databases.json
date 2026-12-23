@@ -1,0 +1,490 @@
+{
+ "lab": "rag-vector-databases",
+ "courses": [
+  {
+   "key": "A",
+   "name": "Retrieval Augmented Generation (RAG)",
+   "by": "DeepLearning.AI, taught by Zain Hasan",
+   "platform": "Coursera and DeepLearning.AI",
+   "url": "https://www.coursera.org/learn/retrieval-augmented-generation-rag",
+   "size": "5 modules, 49 video lessons, 26 h 3 m (Coursera: 3 weeks at 10 h a week)",
+   "rating": "4.8 (228 ratings)",
+   "learners": "59,375 enrolled",
+   "updated": "15 December 2026 (DeepLearning.AI page)",
+   "why_best": "The highest rated large course on RAG, and kept up to date this month.",
+   "syllabus_from": "The Coursera course page: the full list of videos, labs and assignments.",
+   "hands_on": "Notebooks in the browser with Weaviate and hosted models; five programming assignments and quizzes graded automatically."
+  },
+  {
+   "key": "B",
+   "name": "Learn Retrieval Augmented Generation",
+   "by": "Isaac Flath and the Boot.dev team",
+   "platform": "Boot.dev",
+   "url": "https://www.boot.dev/courses/learn-retrieval-augmented-generation",
+   "size": "12 chapters, 75 lessons, 40 h",
+   "rating": "4.7 (the page shows 171 beside it)",
+   "learners": "4,385",
+   "updated": "",
+   "why_best": "The closest to ours in method: search built from scratch in Python, checked by tests.",
+   "syllabus_from": "The course page (all 12 chapters with lesson counts and one-line descriptions) and the lesson menu of chapter 1. Lesson titles of chapters 2 to 12 were not visible.",
+   "hands_on": "One command-line project on the learner's own computer; the Boot.dev command-line tool runs checks on every lesson."
+  },
+  {
+   "key": "C",
+   "name": "Qdrant Essentials",
+   "by": "Qdrant",
+   "platform": "Qdrant Academy",
+   "url": "https://qdrant.tech/course/essentials/",
+   "size": "6 days plus a bonus day, 9 to 12 h",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The maker's own course for the vector database our lab uses.",
+   "syllabus_from": "The course page: the full list of days, lessons and projects.",
+   "hands_on": "A project each day and a final documentation search engine; certificate by an exam on another site. How projects are checked is not stated."
+  },
+  {
+   "key": "D",
+   "name": "LLM Zoomcamp 2026",
+   "by": "DataTalks.Club",
+   "platform": "Free: GitHub, YouTube and the course site",
+   "url": "https://datatalks.club/docs/courses/llm-zoomcamp/curriculum/",
+   "size": "7 modules, a workshop and a capstone; the 2026 cohort ran from June to September",
+   "rating": "",
+   "learners": "10,008 signed up for the 2026 cohort; 7,979 GitHub stars",
+   "updated": "Repository changed 14 December 2026",
+   "why_best": "The best known free course with a real cohort, homework and a project; renewed in 2026.",
+   "syllabus_from": "The curriculum page and the README of the public repository: every module and its topics.",
+   "hands_on": "Five scored homeworks and a capstone reviewed by other learners; self-paced learners check themselves."
+  },
+  {
+   "key": "E",
+   "name": "Hands-On RAG for Production (book)",
+   "by": "Ofer Mendelevitch and Forrest Sheng Bao",
+   "platform": "O'Reilly",
+   "url": "https://github.com/ofermend/hands-on-rag",
+   "size": "10 chapters, 358 pages",
+   "rating": "",
+   "learners": "63 GitHub stars for its code",
+   "updated": "Published May 2026; code changed 8 August 2026",
+   "why_best": "The newest full book on RAG in production from a large publisher.",
+   "syllabus_from": "Chapter list on Google Books and the notebook list in the book's public code repository. O'Reilly's own page refused automated reading, so the sections inside chapters were not seen.",
+   "hands_on": "35 notebooks to run yourself; nothing is checked."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "Why a model needs your documents: retrieve, augment, generate",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-why-rag.md",
+   "note": "Shown with a real wrong answer, then the right one with the manual."
+  },
+  {
+   "topic": "RAG or fine-tuning: which one for what",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "covered",
+   "where": "01-why-rag.md",
+   "note": "One table and one quiz question; A gives it a six minute video."
+  },
+  {
+   "topic": "Preparing text for word search: tokens, stop words, stemming",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "partly",
+   "where": "01-why-rag.md, 09-hybrid.md",
+   "note": "Tokens and stop words are taught in chapter 1; stemming appears only in a Go deeper step. B spends nine lessons on this."
+  },
+  {
+   "topic": "Keyword ranking: TF-IDF and BM25",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "09-hybrid.md",
+   "note": "Learners write BM25 by hand with idf and term frequency worked out. The name TF-IDF never appears."
+  },
+  {
+   "topic": "Embeddings and cosine similarity",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-embeddings.md",
+   "note": "Cosine and dot product by hand. Euclidean distance, one of the standard choices in every vector database, is never named."
+  },
+  {
+   "topic": "How embedding models are trained, and how to choose one",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "partly",
+   "where": "02-embeddings.md",
+   "note": "One clear paragraph on training; choosing a model is a Go deeper step only."
+  },
+  {
+   "topic": "Exact (brute force) vector search and its limits",
+   "taught_by": [
+    "D"
+   ],
+   "ours": "covered",
+   "where": "03-vector-search.md",
+   "note": "Measured from 10,000 to 300,000 vectors."
+  },
+  {
+   "topic": "Approximate search with HNSW, and tuning it",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "06-hnsw.md",
+   "note": "Recall measured, efSearch tuned to a target; IVF is taught as well in 05-ivf.md."
+  },
+  {
+   "topic": "Chunking: size, overlap, following the document's structure",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-chunking.md",
+   "note": "Six ways of cutting are measured on 22 questions."
+  },
+  {
+   "topic": "Advanced chunking: semantic cuts, cuts made by a model, context added to each chunk, small to big",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "partly",
+   "where": "04-chunking.md",
+   "note": "Titles in front of chunks are used everywhere; the rest is two sentences in Go deeper."
+  },
+  {
+   "topic": "Getting text out of real files: PDF, Word, tables, scans",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched for pdf, ocr, scanned, parser, docling, html, table: nothing is taught. The word PDF does not appear in the lab. The langchain (17-documents.md) and spring-ai (13-etl.md) labs only name the loaders."
+  },
+  {
+   "topic": "Vector database basics: collections, points, payloads, upsert",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-qdrant.md",
+   "note": ""
+  },
+  {
+   "topic": "Filtering on metadata inside the search",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "08-qdrant.md, 13-capstone.md",
+   "note": "Filtering before against filtering after is shown with real results."
+  },
+  {
+   "topic": "Running the database for real: a server, stored data, payload indexes, bulk loading",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "08-qdrant.md",
+   "note": "The tasks use Qdrant's in-memory local mode, which searches by brute force. The server, the disk path and the payload index are Go deeper only, and the capstone does not use Qdrant at all."
+  },
+  {
+   "topic": "Smaller vectors: int8, binary, rescoring",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "07-quantization.md",
+   "note": "Both written by hand and measured; product quantization is Go deeper. Qdrant's newer TurboQuant and 1.5 and 2 bit codes are not mentioned."
+  },
+  {
+   "topic": "Hybrid search and rank fusion",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "09-hybrid.md",
+   "note": "Reciprocal rank fusion by hand, including where it hurts."
+  },
+  {
+   "topic": "Sparse vectors and learned sparse models (SPLADE)",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "partly",
+   "where": "09-hybrid.md",
+   "note": "Go deeper only: BM25 is never stored as a sparse vector in the database."
+  },
+  {
+   "topic": "Reranking with a cross-encoder",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-rerank.md",
+   "note": ""
+  },
+  {
+   "topic": "Late interaction (ColBERT) and multivectors",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "10-rerank.md",
+   "note": "Three sentences in Go deeper."
+  },
+  {
+   "topic": "Fixing the question before the search: rewriting, expansion, spelling, HyDE",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "elsewhere",
+   "where": "langgraph (15-agentic-rag.md), langchain (20-retrieval-quality.md)",
+   "note": "Nothing in this lab: searched for rewrite, expansion, HyDE, multi-query, decompose, rephrase, typo, spelling."
+  },
+  {
+   "topic": "Building the prompt and citing sources",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-why-rag.md, 11-grounded-answers.md",
+   "note": ""
+  },
+  {
+   "topic": "Saying not found, and catching invented answers",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-grounded-answers.md",
+   "note": "A measured score gate plus an exact not-found sentence. Checking that each cited source supports the claim is Go deeper only."
+  },
+  {
+   "topic": "How a model writes: sampling, temperature, choosing a model",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "langchain (chapters 1 to 7)",
+   "note": "The lab names LangChain chapters 1 to 7 as the place for this; here only temperature is explained."
+  },
+  {
+   "topic": "Measuring retrieval: golden set, hit rate, MRR, precision, recall, nDCG",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "12-evaluation.md",
+   "note": "Hit rate and MRR by hand on four pipelines. Precision, recall and nDCG are in evals-and-observability (15-retrieval-metrics.md)."
+  },
+  {
+   "topic": "Making test questions with a model",
+   "taught_by": [
+    "D"
+   ],
+   "ours": "elsewhere",
+   "where": "evals-and-observability (09-golden-set.md)",
+   "note": "Here the 26 questions are given; the learner never makes one."
+  },
+  {
+   "topic": "Judging the answers: faithfulness, relevance, a model as judge",
+   "taught_by": [
+    "A",
+    "D",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "evals-and-observability (11-writing-a-judge.md, 12-judging-the-judge.md, 16-faithfulness.md)",
+   "note": "Here one paragraph in Go deeper: the course measures retrieval and never measures an answer."
+  },
+  {
+   "topic": "Agentic RAG: the model decides when and what to search",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "langgraph (15-agentic-rag.md), langchain (19-rag.md)",
+   "note": "Not even named in this lab; four of the five courses teach it."
+  },
+  {
+   "topic": "Images, tables and audio as sources (multimodal RAG)",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched for multimodal, image, CLIP, audio, vision here, and in every other lab: langchain and spring-ai show a model one image, none searches images."
+  },
+  {
+   "topic": "Knowledge graphs and GraphRAG",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched for knowledge graph, GraphRAG, entity: no lab has it."
+  },
+  {
+   "topic": "Watching RAG in production: logs, traces, feedback",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "elsewhere",
+   "where": "evals-and-observability (02-spans-by-hand.md to 06-week-of-traffic.md, 21-live-traffic.md, 23-feedback-and-ab.md)",
+   "note": "Here one sentence about logging in 13-capstone.md."
+  },
+  {
+   "topic": "Cost and speed against quality, and caching",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "07-quantization.md, 10-rerank.md, 12-evaluation.md",
+   "note": "Milliseconds and memory costs are measured well. Caching is a Go deeper paragraph; a cache that matches similar questions (semantic cache) is in no lab."
+  },
+  {
+   "topic": "Security and privacy: who may see what, text that gives orders, hiding personal data",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "agent-security (14-rag-poisoning.md, 03-indirect-injection.md), evals-and-observability (05-sessions-and-pii.md)",
+   "note": "Here one paragraph in 11-grounded-answers.md."
+  },
+  {
+   "topic": "Keeping the index fresh: loading pipelines, updates, deletes",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "08-qdrant.md, 13-capstone.md",
+   "note": "Upsert with stable ids is taught; new and changed documents are Go deeper only."
+  },
+  {
+   "topic": "RAG as a service with an API",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "13-capstone.md",
+   "note": "FastAPI with two endpoints and automatic checks."
+  },
+  {
+   "topic": "Recommendations with vectors",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched for recommend, similar items, discovery. A side topic for a RAG course, not a gap to fix."
+  }
+ ],
+ "version": {
+  "ours": "qdrant-client 1.20.0, faiss-cpu 1.16.0, fastembed 0.9.1, FastAPI 0.165.0, numpy 2.5.5, Python 3.12; OpenAI Python SDK 1.57.4 (from images/ai-python/Dockerfile); chat model gpt-4o-mini behind the name lab-chat",
+  "current": "qdrant-client 1.21.0 (21 December 2026), faiss-cpu 1.16.1 (4 December 2026), fastembed 0.10.0 (14 December 2026), FastAPI 0.168.4 (21 December 2026), numpy 2.5.5; OpenAI Python SDK 3.76.1 (23 December 2026)",
+  "source": "https://pypi.org/pypi/<package>/json for each package; https://developers.openai.com/api/docs/deprecations; https://github.com/openai/openai-python/blob/main/CHANGELOG.md; https://github.com/qdrant/qdrant-client/releases",
+  "problem": "1) Urgent: OpenAI shuts down gpt-4o-mini on 14 January 2027 (replacement: gpt-6-luna). Chapters 1, 11 and 13 call it, chapter 1 names it, and the printed answers and the not-found behaviour must be run again on the new model. 2) The OpenAI SDK in the image is from 13 December 2024, two major versions behind (2.0.0 on 30 September 2025, 3.0.0 on 12 August 2026, which replaced httpx by HTTPX2). The calls used here still exist. 3) The search libraries are only days or weeks behind. qdrant-client 1.20.1 (11 December 2026) is a security fix for collections stored on disk, the path= mode that chapter 8's Go deeper step shows. The lab already uses query_points, not the search methods deprecated in 1.19."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Fix the question before the search: rewrite it, expand it, and measure whether that helped",
+   "why": "A and B both teach it, and it is the direct cure for the lab's own failures (tourists against visitors, jeep against vehicle, cook dinner at the gate). A learner finishes this course without ever hearing of it.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Read real files: a PDF with headings, a table and a scanned page",
+   "why": "Everything here starts from clean Markdown and JSON. Real document assistants start from PDFs, and that is where most of them first go wrong; no lab of the platform teaches it with a task.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Use Qdrant as a real database: a server, data that stays on disk, a payload index, HNSW and quantization settings, and dense plus sparse search in one query; then let the capstone read from it",
+   "why": "The course is called RAG and vector databases, yet its only database is an in-memory mode that searches by brute force, and the final service rebuilds its index in memory at every start.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Measure the answers, not only the search: check citations in code and grade a few answers for being supported by their sources",
+   "why": "A, D and E all measure the answer. Here chapter 12 stops at retrieval, so the learner cannot say whether Fieldbook's answers are right. The evals lab goes deep; this course needs one worked step and a pointer.",
+   "size": "a step"
+  },
+  {
+   "what": "Agentic RAG: say what it is and show one example, then point to the LangGraph lab",
+   "why": "Four of the five courses teach it and it is what learners now expect under the word RAG; this lab never names it.",
+   "size": "a step"
+  },
+  {
+   "what": "Search over images and tables (multimodal RAG)",
+   "why": "A, B and E each have a full unit on it and no lab of the platform does; camera trap photos make it a natural fit for this project.",
+   "size": "a chapter"
+  }
+ ],
+ "ours_goes_further": [
+  "Learners write the insides themselves: IVF lists, int8 and binary codes, BM25 and rank fusion in NumPy. We saw no IVF in the five syllabuses, and only A and C teach quantization.",
+  "Every choice is measured on the same questions, including the uncomfortable result that hybrid search was worse than plain vector search at first place.",
+  "A refusal rule set from measured scores of 26 answerable and 8 unanswerable questions, not from a guess.",
+  "Runs fully on a prepared machine with local embedding and reranking models, and every task is checked automatically.",
+  "The history of each idea, from card catalogues and Okapi BM25 to HNSW and FAISS."
+ ],
+ "factual_errors": [],
+ "verdict": "On how search and vector indexes work inside, this lab is deeper and better measured than all five courses. It is clearly behind them on what surrounds the search: rewriting the question, reading real files, using a real database server, judging the answers, agentic RAG and images."
+}

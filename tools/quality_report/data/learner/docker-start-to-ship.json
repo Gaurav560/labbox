@@ -1,0 +1,411 @@
+{
+ "lab": "docker-start-to-ship",
+ "chapters": [
+  {
+   "id": "why-containers",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Docker Deep Dive (Nigel Poulton), its opening chapters, and Docker's own Get started guide. The 5 for depth: here a beginner measures the ten-second stop, exit code 137 and a first start against a second; as far as I know, those two tell it at most.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/00-why-containers.md:436-437",
+     "quote": "Like the name and the ports, the restart policy is set when the container is created, which is why the next task makes the container again.",
+     "what_happens": "The reason given is not true. `docker update --restart unless-stopped board-proto` changed the policy on the running container, and `docker rename` changes the name; of the three only the ports are fixed. Docker's documentation: You can change a container's restart policy on a running container. `docker update` appears nowhere in the course.",
+     "fix": "Say: ports and mounts are fixed at creation; the restart policy can be changed with docker update. The next task still makes the container again so that run.sh holds the whole truth."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/00-why-containers.md:447-451",
+     "quote": "2. In the terminal, from this chapter's folder: `bash run.sh`.",
+     "what_happens": "Step 2 runs run.sh, and the command of step 3 runs it again. The second run fails: Conflict. The container name \"/board-proto\" is already in use, `&&` stops there, and curl never runs. Everyone who follows the steps in order meets it. The usual slips just below explain the way out.",
+     "fix": "Make `docker rm -f board-proto 2>/dev/null` the first line in step 1, or leave run.sh out of step 3."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "lab.yaml:65 (example on the task card)",
+     "quote": "bash run.sh && curl -s localhost:8080/api/arrivals",
+     "what_happens": "Printed nothing, 3 times out of 3 (curl exit 56): the server is not up yet when curl asks.",
+     "fix": "Add `sleep 1`, as the lesson does."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "lab.yaml:25-28",
+     "quote": "Moving around in a terminal, files, processes and ports",
+     "what_happens": "The page sends the learner to chapters 1 to 4 of linux-on-call for this. Processes are its chapter 8, environment variables chapter 12, ports and curl chapter 13. A learner who does what it says arrives without half of it.",
+     "fix": "Chapters 1 to 4, 8, 12 and 13."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/00-why-containers.md:342 (text at 361)",
+     "quote": "\"served_by\": \"e5231833d467\",",
+     "what_happens": "The text says this is the container's short id, but the id in the lesson's own `docker ps` is 225dcc5dd548. A learner who compares the two, as invited, finds they differ.",
+     "fix": "Capture both from the same container."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/00-why-containers.md:218",
+     "quote": "loading loose cargo then cost about 5.86 dollars a ton",
+     "what_happens": "Credited to Marc Levinson's The Box. Reviews that quote the book give 5.83 dollars and 15.8 cents; 5.86 is the figure on Wikipedia. I could not see the book itself.",
+     "fix": "Check the page in the book, or write: nearly six dollars."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/00-why-containers.md:461 (Check message of task run_board_proto)",
+     "quote": "the folder was not mounted, or you ran",
+     "what_happens": "With the folder not mounted and a restart policy set, the container restarts again and again, and this task's message says that port 8080 is not published, which is not true. The other task's message names the missing mount, so the learner reads two different causes.",
+     "fix": "Look at the container's state first, and show its last log line, as Check already does without the policy."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/00-why-containers.md:470",
+     "quote": "(before the image name)",
+     "what_happens": "With `--restart unless-stopped` after the image name, Check only says to run it again with --restart unless-stopped, which the learner believes they did.",
+     "fix": "Look for --restart in the container's command, and say: it came after the image name, so Docker passed it to Python."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/00-why-containers.md:167-285",
+     "quote": "In 1956 **Malcom McLean**, an American trucking businessman",
+     "what_happens": "Three reading steps in a row between the first container and Busboard; the pace drops just after the best moment of the chapter.",
+     "fix": "Move one of them after the first task."
+    }
+   ],
+   "commands": {
+    "ran": 18,
+    "worked": 16,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "run_board_proto",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false,
+     "note": "The hints were on screen by accident while I read the start of lab.yaml. I did not need them."
+    },
+    {
+     "id": "restart_and_edit",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false,
+     "note": "The hints were on screen by accident while I read the start of lab.yaml. I did not need them."
+    }
+   ],
+   "different_answer": {
+    "task": "restart_and_edit",
+    "what": "Long options, `--mount type=bind` instead of -v, and the restart policy set afterwards with `docker update --restart unless-stopped`.",
+    "accepted": true,
+    "message": "The container came back with a restart policy, and your new route appeared without rebuilding anything: the folder is mounted, so the program in the container reads your file."
+   },
+   "wrong_answer": {
+    "task": "restart_and_edit",
+    "what": "`--restart unless-stopped` after the image name. (A missing comma in routes.json, no -p, and a wrong or missing mount got messages that help, with the container's own log line.)",
+    "refused": true,
+    "message": "board-proto has no restart policy yet, so it stays down after a crash or a machine restart. Remove it and run it again with --restart unless-stopped.",
+    "helps": false
+   }
+  },
+  {
+   "id": "volumes",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Docker's documentation on storage and the volumes chapter of Docker Deep Dive. The 5s: here you lose a database on purpose, find the orphan volumes it left, and walk into the Postgres 18 path trap; as far as I know, neither of them does that. Depth is 4 because `--mount`, the form the documentation prefers, is never taught.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/04-volumes.md:119 (and the quiz at 331)",
+     "quote": "a folder in memory, never written to disk, gone when the container stops",
+     "what_happens": "Docker's documentation on tmpfs says: the temporary data may be written to a swap file, and thereby persisted to the filesystem. The lesson recommends it for secrets that must not touch a disk, and the quiz repeats it for login codes, so on a server with swap the promise is false. Chapter 1 has already explained swap.",
+     "fix": "Say: kept in memory; on a machine with swap the kernel may move it to disk, so for secrets turn swap off (or encrypt it)."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/04-volumes.md:286-287",
+     "quote": "and a tmpfs at `/tmp` of 16 MB.",
+     "what_happens": "`--mount type=tmpfs,target=/tmp,tmpfs-size=16m` is refused with a message that is not true: board-ro is read-only but has no tmpfs at /tmp, so it cannot write its cache. Inside the container df shows the 16 MB tmpfs and the cache file is there. Docker's documentation prefers --mount in general.",
+     "fix": "Also read the container's Mounts, or simply test that /tmp is a tmpfs inside it."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/04-volumes.md:285",
+     "quote": "with the folder mounted read-only at `/app`",
+     "what_happens": "Without `:ro` the task passes, and Check says that nothing can change its program or libraries. I then changed board.py from inside the container.",
+     "fix": "Check that the mount is read-only, or try to write to /app."
+    },
+    {
+     "kind": "broken",
+     "severity": "low",
+     "where": "chapters/04-volumes.md:184",
+     "quote": "docker rm -f oldguide && docker volume rm oldguide-data",
+     "what_happens": "This leaves the container's anonymous volume behind, one step after the lesson about exactly those orphans.",
+     "fix": "`docker rm -f -v oldguide && docker volume rm oldguide-data`."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/04-volumes.md:84-87 (Check message of task postgres_volume)",
+     "quote": "Docker made an **anonymous volume** for each container.",
+     "what_happens": "With no volume given, Check says the data lives in the container's own layer and dies with it. The lesson has just shown that it goes into an anonymous volume and stays behind.",
+     "fix": "Say: it went into an anonymous volume that the next container does not use."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/04-volumes.md:358",
+     "quote": "Databases do exactly that kind of work",
+     "what_happens": "Copying up happens for files that came from the image. A database's files are created after the container starts, so they are not copied up.",
+     "fix": "Give the real reasons: the data must outlive the container, and a volume skips the overlay file system."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/04-volumes.md:39",
+     "quote": "docker exec -i throwaway psql -U postgres < stops.sql",
+     "what_happens": "psql is not introduced; before_you_start asks for no SQL and no Postgres.",
+     "fix": "Half a sentence: psql is Postgres's own command-line client."
+    }
+   ],
+   "commands": {
+    "ran": 15,
+    "worked": 15,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "postgres_volume",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "read_only_proto",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "read_only_proto",
+    "what": "The tmpfs written as `--mount type=tmpfs,target=/tmp,tmpfs-size=16m`. (`--mount type=volume` for Postgres, and `--tmpfs /tmp:rw,noexec,nosuid,size=16384k`, were accepted.)",
+    "accepted": false,
+    "message": "board-ro is read-only but has no tmpfs at /tmp, so it cannot write its cache. Add --tmpfs /tmp."
+   },
+   "wrong_answer": {
+    "task": "read_only_proto",
+    "what": "`-v /tmp`, an anonymous volume, instead of a tmpfs. (The old Postgres path, no volume, no --read-only and stops not loaded were refused with messages that help too.)",
+    "refused": true,
+    "message": "board-ro is read-only but has no tmpfs at /tmp, so it cannot write its cache. Add --tmpfs /tmp.",
+    "helps": true
+   }
+  },
+  {
+   "id": "configuration",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Docker's documentation on build variables, 12factor.net and Docker Deep Dive. More hands-on than any of them; the documentation is more exact about arguments and the cache.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/08-configuration.md:185",
+     "quote": "BuildKit rebuilds from the first instruction that uses a changed argument",
+     "what_happens": "Every RUN after the ARG line counts as using it. I declared ARG VERSION at the top and used it only in a LABEL at the bottom: a new version ran the whole pip install again. Docker's documentation: all RUN instructions following an ARG instruction use the ARG variable implicitly. A learner who follows the sentence moves the LABEL down, leaves the ARG at the top, and rebuilds everything for each version.",
+     "fix": "Say: put the ARG line itself late, after the slow RUN steps, because every RUN after it depends on it."
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/08-configuration.md:83-86",
+     "quote": "Your two settings, then the ones that came from `python:3.15-slim`'s own `ENV` lines",
+     "what_happens": "The learner's list has six more entries, HTTP_PROXY to no_proxy, that neither the lesson's output nor its text mentions. They are explained at line 286, in the optional step.",
+     "fix": "Show the real list, and say in one sentence that the proxy entries belong to this lab machine."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/08-configuration.md:253 (Check messages of both tasks)",
+     "quote": "The usual slip: **the `ARG` before `FROM`.**",
+     "what_happens": "With that slip Check fails the other task, which is correct (env_config: AssertionError: A version must be provided for OpenAPI), and tells version_label to declare ARG VERSION, use it in a LABEL and build with --build-arg, all of which was done.",
+     "fix": "When the label is there but empty, say: ARG VERSION comes before FROM, so it is empty after it. Declare it after FROM."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "lab.yaml:292 (example on the task card)",
+     "quote": "docker run -d -p 8080:8080 busboard-api:0.4 && curl -s localhost:8080/api/config",
+     "what_happens": "Printed nothing, 3 times out of 3 (curl exit 56, the server is not up yet), and it leaves a container without a name that holds port 8080, so the next command with that port fails.",
+     "fix": "Give it a name and `--rm`, and add `sleep 1`."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/08-configuration.md:249-250",
+     "quote": "with an `ARG` in the Dockerfile, BuildKit names the stage",
+     "what_happens": "I built four Dockerfiles: `RUN --mount=type=cache` brings the name stage-0, an ARG does not.",
+     "fix": "Name the cache mount as the reason, or leave the reason out."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/08-configuration.md:29",
+     "quote": "a wrong refresh rate should not be guessed",
+     "what_happens": "The task then puts a default of 5 into the image, which is the guess the sentence warns about.",
+     "fix": "Say why the image may hold a default although the program must not."
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 10,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "env_config",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "version_label",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "version_label",
+    "what": "Both tasks in another form: two quoted ENV lines, one LABEL with two keys, `${VERSION}`, and no cache mount.",
+    "accepted": true,
+    "message": "busboard-api:0.4 knows its own version: in a standard OCI label that any tool can read, and at /version for people and monitors. Built without --build-arg it says dev, never a wrong number."
+   },
+   "wrong_answer": {
+    "task": "version_label",
+    "what": "ARG VERSION before FROM, the slip the lesson itself calls usual. (A version typed into the file, and `ENV A x B y`, got messages that help.)",
+    "refused": true,
+    "message": "busboard-api:0.4 has no org.opencontainers.image.version label of 0.4.0. Declare ARG VERSION, use it in a LABEL, and build with --build-arg VERSION=0.4.0.",
+    "helps": false
+   }
+  },
+  {
+   "id": "ship",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Docker's documentation on building best practices, the OWASP Docker Security Cheat Sheet, and the production part of Docker Mastery (Bret Fisher). The 5s: none of them, as far as I know, has a list of 31 items that runs, kills the database and restores the backup. Depth is 4 because every edit is dictated.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/23-ship.md:66 (step at 122)",
+     "quote": "the server runs exactly what was tested and pushed",
+     "what_happens": "The item reads compose.prod.yaml and never looks at what runs. I wrote the digest into the file but started the stack without it, so the api ran from the local tag busboard-api:1.0.0. Check still said: Busboard 1.0 runs by digest ... Ship it. This is the promise the whole chapter leads up to.",
+     "fix": "Compare the image of the running api containers with the digest in the file."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/23-ship.md:121",
+     "quote": "and `build: !reset null` (chapter 20)",
+     "what_happens": "Leaving it out passes, although the task asks for it.",
+     "fix": "Look for a build section in the output of `docker compose config` with both files."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/23-ship.md:200-201",
+     "quote": "LabBox's Kubernetes course, in preparation,",
+     "what_happens": "That course is out, and it starts from busboard-api:1.1.0 (its 00-first-pod.md:106), not from the 1.0.0 image named here.",
+     "fix": "Name the course as available, and drop: the very image you just shipped."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/23-ship.md:47-50",
+     "quote": "Twenty of thirty-one.",
+     "what_happens": "21 of 31 on my machine, on the first run.",
+     "fix": "Say about twenty, or count again."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/23-ship.md:44",
+     "quote": "db comes back by itself after kill -9: still down after 45 s",
+     "what_happens": "After this first run the database is down (exit 137) and both api containers have stopped (exit 3), so the board is down until the end of task 2, and the lesson does not say so. Also, with `| head -12` nothing appears for about a minute.",
+     "fix": "One sentence: the checklist has just killed your database, and nothing brings it back until task 2."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "release_image",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "release_stack",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "release_stack",
+    "what": "The restart policy once, in the shared YAML block, as `restart: always`; build args as a list; one LABEL; the digest written as `name@digest` and as `name:1.0.0@digest`; `build: !reset []`.",
+    "accepted": true,
+    "message": "All 21 stack items pass: Busboard 1.0 runs by digest, healthy, limited and rotated, published through one door, stops cleanly, survives a killed database with its data, and its backup restores. Ship it."
+   },
+   "wrong_answer": {
+    "task": "release_stack",
+    "what": "The tag in compose.prod.yaml instead of the digest.",
+    "refused": true,
+    "message": "20 of 21 release items pass. Failing: production runs api 1.0.0 by digest (localhost:5000/busboard-api:1.0.0). Run python3 release_check.py for the whole list.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "Everything is real and proven. The lesson's output matched my machine almost everywhere, and the checks act like an engineer: they delete your database container and run your script again, and kill Postgres with -9. Many failure messages quote the container's own log.",
+ "weakest_thing": "Three confident statements that Docker's own documentation contradicts (tmpfs never reaches the disk, how a build argument affects the cache, why a container must be made again for a restart policy), and checks that read a file or one field instead of the running system.",
+ "world_class": "almost",
+ "why": "Losing a database on purpose, and a release checklist that kills Postgres and restores the backup, go further than the books and guides I compared it with, and all eight tasks passed on my first try. Three wrong statements, one check that refuses the form Docker prefers, and one that says ship it for a stack that does not run by digest keep it from the top. All of them are small edits."
+}

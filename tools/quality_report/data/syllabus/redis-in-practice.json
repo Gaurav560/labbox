@@ -1,0 +1,509 @@
+{
+ "lab": "redis-in-practice",
+ "courses": [
+  {
+   "key": "A",
+   "name": "Redis: The Complete Developer's Guide",
+   "by": "Stephen Grider",
+   "platform": "Udemy",
+   "url": "https://www.udemy.com/course/redis-the-complete-developers-guide-p/",
+   "size": "187 lectures, about 15.5 h",
+   "rating": "4.8 of 5 from 2,493 ratings (as listed on 2 November 2026)",
+   "learners": "33,534",
+   "updated": "",
+   "why_best": "The paid Redis course that every list we read puts first or second; it builds one e-commerce app and covers scripting, concurrency, search and streams.",
+   "syllabus_from": "Section names only, as shown by search results for its Class Central listing (almost the full list), plus the topic descriptions on https://onlinecourseing.com/best-redis-tutorials/ and https://forecastegy.com/posts/best-redis-courses-udemy/ . The lecture list itself was not visible, so a topic is marked A only when one of these names it",
+   "hands_on": "The learner writes a Node.js app along with the videos; no automatic check of the work was mentioned"
+  },
+  {
+   "key": "B",
+   "name": "Redis Beginners to Advance With Free Lab",
+   "by": "Vikas Kumar Jha",
+   "platform": "Udemy",
+   "url": "https://www.udemy.com/course/redis-latest/",
+   "size": "9 sections, about 6 h",
+   "rating": "4.6 of 5 from 1,704 ratings (as listed on 2 November 2026)",
+   "learners": "39,251",
+   "updated": "July 2025",
+   "why_best": "The largest audience we found for a Redis course, and the one that goes deepest into running it: Sentinel on three servers and a cluster.",
+   "syllabus_from": "All nine section names with their lengths, as shown by search results for the Udemy page, plus the topic list on https://forecastegy.com/posts/best-redis-courses-udemy/ . No lecture list",
+   "hands_on": "A 5 hour online lab is included; no automatic check was mentioned"
+  },
+  {
+   "key": "C",
+   "name": "Redis for Python Developers (RU102PY)",
+   "by": "Andrew Brookins, Redis",
+   "platform": "Redis University (free)",
+   "url": "https://github.com/redislabs-training/ru-dev-path-py",
+   "size": "5 weeks at about 3 h a week in its first form",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The vendor's own free course in the same language as this lab, with tests the learner's code must pass.",
+   "syllabus_from": "The author's announcement (https://redis.io/blog/redis-for-python-developers-course-redis-university/) and the folder and test names of the public course repository. The course site itself shows nothing without a browser",
+   "hands_on": "Coding challenges in a Flask app; the learner runs the supplied unit tests"
+  },
+  {
+   "key": "D",
+   "name": "Running Redis at Scale",
+   "by": "Redis",
+   "platform": "Redis official tutorials (free)",
+   "url": "https://redis.io/tutorials/operate/redis-at-scale/",
+   "size": "5 units with videos and exercises",
+   "rating": "",
+   "learners": "",
+   "updated": "Between 26 February 2026 and 24 November 2026, depending on the unit",
+   "why_best": "The vendor's operations course: clients, persistence, Sentinel, Cluster and monitoring, each with an exercise.",
+   "syllabus_from": "The pages of all five units, read directly",
+   "hands_on": "Exercises on the learner's own machine (persistence, replication, Sentinel failover, a six server cluster that is then resharded); nothing is checked automatically"
+  },
+  {
+   "key": "E",
+   "name": "Official Redis documentation",
+   "by": "Redis",
+   "platform": "redis.io (free)",
+   "url": "https://redis.io/docs/latest/develop/",
+   "size": "Data types, using commands, programmability, pub/sub, use cases, clients, operations",
+   "rating": "",
+   "learners": "",
+   "updated": "Covers Redis 8.12 (November 2026)",
+   "why_best": "The current reference, with worked use cases such as cache-aside, session store, job queue and semantic cache.",
+   "syllabus_from": "The section index pages, and the pages on locks, eviction-related settings, security, cache-aside, XREADGROUP, SET, DELEX, INCREX and ZREVRANGE",
+   "hands_on": "Examples to run; nothing is checked"
+  }
+ ],
+ "topics": [
+  {
+   "topic": "Why Redis exists: memory against disk, its history, and when it is the wrong tool",
+   "taught_by": [
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-why-redis.md",
+   "note": "Deeper than any of the five on history and on what a millisecond is worth."
+  },
+  {
+   "topic": "Keys, strings and counters; one command at a time; naming keys",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-first-keys.md",
+   "note": ""
+  },
+  {
+   "topic": "Keys that expire",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-expiring-keys.md",
+   "note": "Whole keys only. Timers on single hash fields (Redis 7.4 and later) are named and set aside."
+  },
+  {
+   "topic": "Hashes for things with fields",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-hashes-and-lists.md",
+   "note": ""
+  },
+  {
+   "topic": "Lists as queues",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-hashes-and-lists.md",
+   "note": "Blocking pops and LMOVE are in the Go deeper step."
+  },
+  {
+   "topic": "Sets and set comparisons",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-sets-and-sorted-sets.md",
+   "note": ""
+  },
+  {
+   "topic": "Sorted sets and leaderboards",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-sets-and-sorted-sets.md",
+   "note": "Taught with ZREVRANGE and ZRANGEBYSCORE, both deprecated since Redis 6.2 (see version)."
+  },
+  {
+   "topic": "Counting in very little memory: HyperLogLog, bitmaps, Bloom filters, top lists",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "05-sets-and-sorted-sets.md, 17-capstone.md",
+   "note": "HyperLogLog in a Go deeper step, Bloom filters named once. Bitmaps are nowhere (searched: bitmap, setbit, bitcount, bitfield, getbit)."
+  },
+  {
+   "topic": "Places and distances: geospatial search",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: geoadd, geosearch, geospatial, latitude, longitude, nearest, radius. A delivery app is the natural place for it."
+  },
+  {
+   "topic": "Redis from a program: the client, reply types, one shared client",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-redis-from-python.md",
+   "note": ""
+  },
+  {
+   "topic": "Connections in production: pools, timeouts, retries, and what the app does when Redis is slow or down",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "06-redis-from-python.md, 07-caching.md",
+   "note": "Pools are explained. No timeout or retry is ever set, and the app is never run with Redis down. rate-limiter chapter 10 does this for a limiter."
+  },
+  {
+   "topic": "Round trips, pipelines and bulk loading",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-redis-from-python.md",
+   "note": "Measured three ways; the check counts Redis's own network reads."
+  },
+  {
+   "topic": "Transactions: MULTI, EXEC and WATCH",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "06-redis-from-python.md, 10-atomic-operations.md",
+   "note": "Two Go deeper steps. The learner never runs one."
+  },
+  {
+   "topic": "Lua scripts, and functions",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-atomic-operations.md, 11-locks.md",
+   "note": "Functions get one sentence."
+  },
+  {
+   "topic": "Modelling an app's data: from tables to keys, links between things, lists and look-ups by hand",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "02-first-keys.md, 04-hashes-and-lists.md, 16-replication-and-clusters.md",
+   "note": "Naming and choosing between a hash and a string are taught. Every key is given to the learner; no step turns a table design into keys or builds a look-up such as all orders of a customer."
+  },
+  {
+   "topic": "Caching: cache-aside, lifetimes and invalidation",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-caching.md",
+   "note": ""
+  },
+  {
+   "topic": "Hit rate, and what a cache saves and costs",
+   "taught_by": [
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-cache-savings.md",
+   "note": "The courses stop at the hit rate; the lab turns it into seconds, rupees and memory."
+  },
+  {
+   "topic": "Cache stampedes and jitter",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-stampede.md",
+   "note": ""
+  },
+  {
+   "topic": "Login sessions",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "03-expiring-keys.md, 17-capstone.md",
+   "note": "The learner puts a timer on one session key and later counts sessions. Sign in, sign out and extending a session on use are never built."
+  },
+  {
+   "topic": "Rate limiting",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-atomic-operations.md",
+   "note": "Fixed window only; the other algorithms are the subject of rate-limiter. The lesson closes the check-then-act gap but does not say that INCR followed by EXPIRE is itself two steps: if the app dies between them the counter never expires."
+  },
+  {
+   "topic": "Locks across servers",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-stampede.md, 11-locks.md",
+   "note": "Fencing tokens and Redlock appear only as review questions."
+  },
+  {
+   "topic": "Streams and consumer groups",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "12-streams.md",
+   "note": "Done in redis-cli; no worker program is written."
+  },
+  {
+   "topic": "Pub/sub and keyspace notifications",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "partly",
+   "where": "12-streams.md",
+   "note": "One paragraph and one quiz. The learner never subscribes to anything; keyspace notifications are absent. Three other courses we looked at (Educative, Coursera, CodeSignal) also teach pub/sub."
+  },
+  {
+   "topic": "Data types and engines built in since Redis 8: JSON documents, search and secondary indexes, time series",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "17-capstone.md",
+   "note": "One sentence names them; nothing is run, and the lab's Redis 7.4 image does not include them."
+  },
+  {
+   "topic": "Vector search, semantic cache and memory for AI apps",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "partly",
+   "where": "17-capstone.md",
+   "note": "One paragraph. Vector search itself is taught in rag-vector-databases, with other stores."
+  },
+  {
+   "topic": "Measuring speed: latency, throughput, the slow log, slow commands",
+   "taught_by": [
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-why-redis.md, 13-measuring-redis.md, 17-capstone.md",
+   "note": ""
+  },
+  {
+   "topic": "Monitoring: INFO, the latency monitor, dashboards and alerts",
+   "taught_by": [
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "08-cache-savings.md, 13-measuring-redis.md, 14-memory-and-eviction.md",
+   "note": "INFO is read by hand in several chapters. The latency monitor is in a Go deeper step; nothing is graphed and no alert is set."
+  },
+  {
+   "topic": "Memory: a budget, eviction policies, big keys",
+   "taught_by": [
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "14-memory-and-eviction.md, 17-capstone.md",
+   "note": ""
+  },
+  {
+   "topic": "Persistence: snapshots and the append-only file",
+   "taught_by": [
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "15-persistence.md",
+   "note": ""
+  },
+  {
+   "topic": "Backup and a real restore",
+   "taught_by": [
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "15-persistence.md, 16-replication-and-clusters.md",
+   "note": "Copying RDB files off the server is mentioned; the learner never restores one. docker-start-to-ship chapter 13 has a restart after a crash."
+  },
+  {
+   "topic": "Replication",
+   "taught_by": [
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "16-replication-and-clusters.md",
+   "note": ""
+  },
+  {
+   "topic": "Automatic failover with Sentinel",
+   "taught_by": [
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "16-replication-and-clusters.md",
+   "note": "One paragraph in the Go deeper step. B and D run three Sentinels and kill the primary."
+  },
+  {
+   "topic": "Redis Cluster: building one, redirects, moving slots",
+   "taught_by": [
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "16-replication-and-clusters.md",
+   "note": "Slots and hash tags are taught well and checked. No cluster is ever started; redirects and moving slots are absent."
+  },
+  {
+   "topic": "Security: passwords, ACL users, TLS, protected mode, dangerous commands",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "17-capstone.md",
+   "note": "One line in the last Go deeper step. Nothing is configured."
+  },
+  {
+   "topic": "Installing, starting and configuring a server; Redis Insight",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "13-measuring-redis.md, 15-persistence.md",
+   "note": "CONFIG SET and CONFIG REWRITE are taught. The server is always given; redis.conf is only named and Redis Insight never. docker-start-to-ship starts Redis in a container."
+  }
+ ],
+ "version": {
+  "ours": "Redis 7.4 image, redis-py 5.2.1, FastAPI 0.115.6",
+  "current": "Redis 8.12.2 (8 December 2026), redis-py 8.2.1, FastAPI 0.168.4",
+  "source": "https://github.com/redis/redis/releases ; https://pypi.org/project/redis/ ; https://pypi.org/project/fastapi/ ; https://endoflife.date/redis",
+  "problem": "Redis 7.4 still gets fixes (until December 2029), but seven feature releases have followed it, and the platform's own Docker and Kubernetes courses already run redis:8.6. What the lab teaches that has been replaced: (1) chapter 5 teaches ZREVRANGE and ZRANGEBYSCORE, deprecated since Redis 6.2 in favour of ZRANGE with REV or BYSCORE (https://redis.io/docs/latest/commands/zrevrange/). (2) Chapter 11's Lua script for releasing a lock is now one command, DELEX key IFEQ token, since 8.4; the official locks page shows it first and the script only for older versions (https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/). (3) Chapter 12's rescue of stuck entries can be part of the normal read, XREADGROUP with CLAIM, since 8.4. (4) Chapter 10's INCR plus EXPIRE can be one INCREX since 8.8 (https://redis.io/docs/latest/commands/increx/). (5) Chapter 17, line 227, advises rename-command, which redis.conf itself marks as deprecated, also in 7.4; ACL rules replace it. (6) Chapter 14's table lacks the two LRM policies of 8.6, and chapter 13 the HOTKEYS command. The default settings the lessons quote (slow log, listpack limits, fsync, samples) are the same in the 8.12 redis.conf, so an upgrade should not break those lines."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Automatic failover and a real cluster: three Sentinels that promote the replica when the primary is stopped, then a small cluster with a redirect and a moved slot",
+   "why": "The two operations courses do exactly this by hand. The lab stops at copying data, so the learner never sees an outage end by itself.",
+   "size": "several chapters"
+  },
+  {
+   "what": "Security: a password, an ACL user for the app with only the commands it needs, protected mode, TLS",
+   "why": "Three of the five courses teach it, and an open Redis is a classic way to be broken into. The lab has one line on it.",
+   "size": "a chapter"
+  },
+  {
+   "what": "JSON documents and search with indexes, then a semantic cache, on Redis 8",
+   "why": "They have been part of Redis itself since May 2025 and are what the top paid course ends with. The lab names them in one sentence and its Redis 7.4 cannot run them.",
+   "size": "several chapters"
+  },
+  {
+   "what": "Modelling an app's data: from a table design to keys, and look-ups built by hand with sets and sorted sets",
+   "why": "Three of the five courses give it a section. Here every key name is handed to the learner, so nobody practises the part that is hard at work.",
+   "size": "a chapter"
+  },
+  {
+   "what": "MULTI, EXEC and WATCH, run by the learner with a clash to retry",
+   "why": "Three of the five courses teach it, and it is a standard interview question. The lab keeps it in two Go deeper steps.",
+   "size": "a step"
+  },
+  {
+   "what": "Pub/sub and geospatial search, each run once",
+   "why": "Pub/sub is one of the best known features and is only described. Finding the nearest rider would suit Basket and is missing.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "Every one of the 39 tasks is checked automatically against the learner's own Redis; of the five, only course C gives the learner tests to run.",
+  "A cache is judged in money: hits and misses counted per feature, then seconds, rupees and bytes per cached price.",
+  "Races are reproduced with twenty or thirty requests at once and then closed: coins spent twice, a slot booked twice, a cache stampede.",
+  "Two live incidents, a full Redis that refuses writes and a slow production server, ending with a blameless write-up.",
+  "Every number in the lessons was measured in the lab, with the size of the network cost shown by Redis's own counters."
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/redis-in-practice/chapters/01-why-redis.md:94 (repeated at line 345)",
+   "text": "Each rung down the ladder is roughly a thousand times slower than the one above it.",
+   "correct": "By the lesson's own table the steps are about 200, 1,500, 3, 20 and 15 times. Only the step from memory to SSD is near a thousand. Say that each rung is slower, from a few times to more than a thousand times.",
+   "source": "The same file, lines 71 to 78 (0.5 ns, 100 ns, 150 µs, 500 µs, 10 ms, 150 ms)"
+  }
+ ],
+ "verdict": "For learning what Redis does, caching with it and fixing races, the lab matches the best courses and is better measured and better checked than any of them. It is behind them on failover, clusters, security and the JSON and search features of Redis 8, and it teaches several commands that newer versions have replaced."
+}

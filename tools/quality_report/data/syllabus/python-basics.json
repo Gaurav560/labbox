@@ -1,0 +1,574 @@
+{
+ "lab": "python-basics",
+ "courses": [
+  {
+   "key": "A",
+   "name": "CS50's Introduction to Programming with Python (CS50P)",
+   "by": "David J. Malan, Harvard University",
+   "platform": "CS50 OpenCourseWare and edX",
+   "url": "https://cs50.harvard.edu/python/",
+   "size": "10 weeks (0 to 9), a problem set each week and a final project; 3 to 9 hours a week",
+   "rating": "",
+   "learners": "",
+   "updated": "Open now; work is accepted until 30 June 2027",
+   "why_best": "Harvard's free first course in Python, with every exercise checked by a program",
+   "syllabus_from": "https://cs50.harvard.edu/python/ (full week list) and the lecture notes for weeks 0 to 9, https://cs50.harvard.edu/python/notes/0/ to /9/ (full list of headings)",
+   "hands_on": "Problem sets in an online VS Code; check50 runs tests on the code and shows which ones fail, submit50 hands it in"
+  },
+  {
+   "key": "B",
+   "name": "Python for Everybody",
+   "by": "Charles Severance, University of Michigan",
+   "platform": "Coursera, edX and py4e.com (free)",
+   "url": "https://www.coursera.org/specializations/python",
+   "size": "5 courses, about 79 hours; the free site has 17 lessons and a 16-chapter book",
+   "rating": "4.8 from 280,911 reviews",
+   "learners": "2,051,855 enrolled on Coursera (24 December 2026)",
+   "updated": "py4e.com says the lectures are being recorded again from 15 January 2027",
+   "why_best": "The most followed university Python course for beginners, and free outside Coursera",
+   "syllabus_from": "https://www.py4e.com/lessons (full list) and the free book at https://www.py4e.com/html3/ (headings of chapters 2, 3, 4, 5, 6, 8, 10, 13 and 14)",
+   "hands_on": "Autograded assignments on py4e.com, quizzes and assignments on Coursera"
+  },
+  {
+   "key": "C",
+   "name": "100 Days of Code: The Complete Python Pro Bootcamp",
+   "by": "Angela Yu, App Brewery",
+   "platform": "Udemy",
+   "url": "https://www.udemy.com/course/100-days-of-code/",
+   "size": "100 days, about 60 hours",
+   "rating": "4.7 out of 5 (as listed by edubracket.com)",
+   "learners": "1,500,000+ (as listed by edubracket.com)",
+   "updated": "April 2026 (as listed by edubracket.com)",
+   "why_best": "The best known paid Python course, built on one project a day",
+   "syllabus_from": "Not read on Udemy itself. Full day-by-day list (days 1 to 100) from a learner's public repository, https://github.com/Mikerniker/100_Days_of_Python, and the lesson names of days 1 to 15 from https://academy.jetbrains.com/course/25212-100-days-of-code--the-complete-python-pro-bootcamp",
+   "hands_on": "A project every day; a companion course in PyCharm. I found no statement that projects are checked automatically"
+  },
+  {
+   "key": "D",
+   "name": "Python Programming MOOC 2026",
+   "by": "University of Helsinki",
+   "platform": "mooc.fi (free)",
+   "url": "https://programming-26.mooc.fi/",
+   "size": "14 parts in two courses, each 5 to 6 sections long",
+   "rating": "",
+   "learners": "",
+   "updated": "2026 edition, open until the end of 2026",
+   "why_best": "A real first-year university course, free, and the closest match to a lab: read a little, code, get it tested",
+   "syllabus_from": "https://programming-26.mooc.fi/part-1 to /part-14 (full list of sections)",
+   "hands_on": "Exercises in every section; the TMC plugin in VS Code runs the tests that go with each exercise"
+  },
+  {
+   "key": "E",
+   "name": "The Python Tutorial",
+   "by": "Python Software Foundation",
+   "platform": "docs.python.org (free)",
+   "url": "https://docs.python.org/3/tutorial/index.html",
+   "size": "16 chapters",
+   "rating": "",
+   "learners": "",
+   "updated": "23 December 2026, for Python 3.15.3",
+   "why_best": "The official tutorial, always up to date with the language",
+   "syllabus_from": "https://docs.python.org/3/tutorial/index.html (full table of contents)",
+   "hands_on": "None: the reader types the examples"
+  }
+ ],
+ "topics": [
+  {
+   "topic": "Print text, write comments and run a program",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-first-program.md",
+   "note": ""
+  },
+  {
+   "topic": "Install Python and use an editor on your own computer",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: install, own computer, editor, VS Code, python.org. 01-first-program.md line 432 says only that your own computer may have another version. One short step would close it, so I left it out of the six gaps below."
+  },
+  {
+   "topic": "Ask the user to type something with input() and answer back",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "input( appears once in the whole course, in 18-running-a-program.md line 4, only to say that professional tools do not ask questions this way. No lesson, example or task uses it. Also searched: ask the user, keyboard, sys.stdin (named in a Go deeper step of 18)."
+  },
+  {
+   "topic": "Variables, numbers, arithmetic, converting types and formatting with f-strings",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-numbers-and-text.md, 07-strings.md",
+   "note": ""
+  },
+  {
+   "topic": "Make decisions: if, elif, else, and, or, not",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-decisions.md",
+   "note": "match is named in a Go deeper step without any code (A and E teach it). Short-circuit evaluation, a section in B and in E, is not there, and one sentence about it is wrong (see factual_errors)."
+  },
+  {
+   "topic": "for loops and range",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-loops.md",
+   "note": ""
+  },
+  {
+   "topic": "while loops, break and continue",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "05-loops.md",
+   "note": "Only in the optional Go deeper step: one while example and one sentence on break and continue. No task or solution in the course uses while. The capstone plan still tells the learner to use continue, 'chapter 5's loops'."
+  },
+  {
+   "topic": "Nested loops, enumerate and zip",
+   "taught_by": [
+    "A",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "10-tuples-and-sets.md, 11-sorting-and-comprehensions.md, 19-capstone.md",
+   "note": "Nested loops are named twice with no code. enumerate appears only as a mistake to avoid in the capstone, without being explained. zip is not in the course."
+  },
+  {
+   "topic": "Write your own functions: parameters, arguments, return",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-functions.md",
+   "note": ""
+  },
+  {
+   "topic": "Default values, named arguments, any number of arguments, local and global names",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "12-functions-in-depth.md",
+   "note": "**kwargs and global are in the Go deeper step."
+  },
+  {
+   "topic": "Strings: positions, slices and methods",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-strings.md",
+   "note": ""
+  },
+  {
+   "topic": "Lists: add, remove, slice, sort; two names for one list, and copies",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-lists.md, 12-functions-in-depth.md, 15-classes.md",
+   "note": "B, D and E also teach what happens when two names point at one list."
+  },
+  {
+   "topic": "Dictionaries",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-dictionaries.md",
+   "note": ""
+  },
+  {
+   "topic": "Tuples and sets",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-tuples-and-sets.md",
+   "note": "B and D teach tuples only."
+  },
+  {
+   "topic": "List comprehensions",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-sorting-and-comprehensions.md",
+   "note": "Set and dictionary comprehensions are in the Go deeper step."
+  },
+  {
+   "topic": "Sort by any rule with key and lambda",
+   "taught_by": [
+    "A",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-sorting-and-comprehensions.md",
+   "note": ""
+  },
+  {
+   "topic": "Count and group records",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "covered",
+   "where": "09-dictionaries.md, 11b-counting-and-grouping.md",
+   "note": "Goes past B: Counter, defaultdict and the shared-list trap."
+  },
+  {
+   "topic": "Find bugs: read a traceback, print values, use the debugger",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "01-first-program.md, 06-finding-bugs.md",
+   "note": ""
+  },
+  {
+   "topic": "Exceptions: try, except and raise",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "13-errors.md",
+   "note": "else, finally and your own exception classes are in the Go deeper step (E teaches them in its main text)."
+  },
+  {
+   "topic": "Read and write text files and CSV files",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "14-files.md",
+   "note": ""
+  },
+  {
+   "topic": "JSON: save data and read it back",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "14-files.md, 09-dictionaries.md",
+   "note": "Two sentences in Go deeper steps that name json.dump and json.load. Nothing is run and no task uses it."
+  },
+  {
+   "topic": "Get data from the web: HTTP requests and APIs",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "requests is installed as the example package in 16-modules.md and then never used. No page or API is fetched anywhere. Searched: requests, urllib, http, API. The nearest place on the platform is agent-from-scratch chapter 1 (one httpx call to an AI model)."
+  },
+  {
+   "topic": "Regular expressions",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: regex, regular expression, re., import re, pattern. No other lab has a lesson on them either; several labs only use them."
+  },
+  {
+   "topic": "Classes and objects",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "15-classes.md",
+   "note": ""
+  },
+  {
+   "topic": "Inheritance",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "15-classes.md",
+   "note": "Three lines in the Go deeper step, which point to the Java course."
+  },
+  {
+   "topic": "Classes that feel built in: __str__, == and other operators, properties, class methods",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "15-classes.md",
+   "note": "The Go deeper step shows __repr__ and a dataclass and names __len__ and __eq__. __str__, @property, @classmethod and private attributes are not there."
+  },
+  {
+   "topic": "Modules, packages, pip and virtual environments",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "16-modules.md",
+   "note": "Packages (folders of modules) and requirements.txt are in the Go deeper step."
+  },
+  {
+   "topic": "Random numbers, dates and times",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "16-modules.md",
+   "note": "One table row each, no task. D gives each a full section. The course's own expense file has a date column that is never read as a date."
+  },
+  {
+   "topic": "Test your code with pytest",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "17-testing.md",
+   "note": "E shows doctest and unittest instead."
+  },
+  {
+   "topic": "Command-line programs: arguments, exit codes, the __main__ check",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "18-running-a-program.md",
+   "note": ""
+  },
+  {
+   "topic": "Type hints and docstrings",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "02-functions.md, 15-classes.md",
+   "note": "Only in Go deeper steps. fastapi-first-api tells its learners that type hints were taught in chapters 13 and 16 of this course; chapter 13 has none and chapter 16 has only the optional dataclass snippet."
+  },
+  {
+   "topic": "Generators and iterators",
+   "taught_by": [
+    "A",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "11-sorting-and-comprehensions.md",
+   "note": "One generator expression in a Go deeper step. yield is not there."
+  },
+  {
+   "topic": "Recursion",
+   "taught_by": [
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: recurs, calls itself, call itself. Only one of the five teaches it, so it is optional at this level."
+  },
+  {
+   "topic": "Use a database from Python",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "elsewhere",
+   "where": "sql-from-zero, fastapi-first-api (chapters 12 and 13)",
+   "note": "SQL itself is taught in sql-from-zero, Python with SQLite in fastapi-first-api."
+  },
+  {
+   "topic": "Something to look at: a game, a window or a chart",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: turtle, tkinter, pygame, matplotlib. matplotlib and pandas are named in the last Go deeper step. The lab does not promise this, so it is a matter of taste, not a fault."
+  }
+ ],
+ "version": {
+  "ours": "Python 3.12.3 (the Ubuntu 24.04 package) with pytest 8.3.3",
+  "current": "Python 3.15.3 (8 December 2026); pytest 9.2.0 (27 October 2026)",
+  "source": "https://www.python.org/downloads/ and https://pypi.org/project/pytest/ ; the lab's version from images/python/Dockerfile and 01-first-program.md line 432",
+  "problem": "Three feature releases behind. Python 3.12 gets only security fixes now (until October 2028), and pytest is a major version behind. Someone who installs Python today gets 3.15, where some error messages differ and UTF-8 is the default file encoding. I found nothing the lab teaches that Python 3.15 removed or deprecated (read in What's New in Python 3.15)."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Ask the user a question with input() and use the answer",
+   "why": "All five courses teach it in their first lessons. A learner who finishes this course has never written a program that talks to a person, which is what most beginners expect to do first.",
+   "size": "a step"
+  },
+  {
+   "what": "Teach while loops, break and continue in the main lesson, with a task, and show a nested loop and enumerate",
+   "why": "All five teach while as a core loop. Here it is optional reading, no task uses it, and the capstone asks for continue.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Get data from the web: one HTTP request, then read the JSON that comes back",
+   "why": "All five teach it. The course installs requests and never uses it, and JSON gets two sentences. The lab machine has no open internet, so the lesson needs a small server on the machine.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Regular expressions: find and check patterns in text",
+   "why": "Four of five teach them, CS50P for a whole week. The course cleans messy text all the way through but never shows this tool, and no other lab teaches it.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Inheritance, __str__ and properties as a main lesson after the first classes chapter",
+   "why": "All five teach inheritance. Here it is three lines that send the learner to the Java course.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Type hints as a main step, and real use of dates and random numbers",
+   "why": "fastapi-first-api counts on type hints from this course, but they are only in optional steps. Dates and random numbers get one table row each.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "Tests that must catch planted bugs: the learner's own tests are run against broken versions of the code",
+  "Counter, defaultdict and the shared-list trap, each with a checked task",
+  "A finished command-line tool: argparse, one-line errors to stderr, exit codes, quiet on import",
+  "A capstone built from a written contract on a messy file, with the line numbers of the bad rows reported",
+  "Real measurements and real error messages, such as a set against a list for 1,000 lookups"
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/python-basics/chapters/04-decisions.md:195",
+   "text": "`True or True and False` is `True`: the `and` part is worked out first (`False`), then `True or False`.",
+   "correct": "The grouping is True or (True and False), but Python looks at the left side first, finds True, and never works out the `and` part. I ran it with functions that print: only the first one was called.",
+   "source": "https://docs.python.org/3/tutorial/datastructures.html section 5.7 (evaluated from left to right, and evaluation stops as soon as the outcome is determined) and https://docs.python.org/3/reference/expressions.html (Boolean operations)"
+  },
+  {
+   "where": "labs/python-basics/chapters/14-files.md:254",
+   "text": "The `json` module writes them as text and reads them back exactly: `json.dump(data, f)` and `json.load(f)`.",
+   "correct": "Not always exactly: dictionary keys that are numbers come back as text, and tuples come back as lists.",
+   "source": "https://docs.python.org/3/library/json.html (note on keys, and the conversion table)"
+  },
+  {
+   "where": "labs/python-basics/chapters/02-functions.md:341",
+   "text": "You will use them in chapter 16, for the parts of an expense. (about type hints)",
+   "correct": "Chapter 16's lessons and tasks use no type hints. They appear only in its optional Go deeper step (a dataclass).",
+   "source": "labs/python-basics/chapters/15-classes.md lines 241 to 247, the only place"
+  },
+  {
+   "where": "labs/python-basics/chapters/11-sorting-and-comprehensions.md:20",
+   "text": "dropped the card into one of thirteen pockets, one per possible mark in that column",
+   "correct": "A card has twelve rows, so twelve possible marks; the thirteenth pocket takes blanks, rejects and errors.",
+   "source": "https://en.wikipedia.org/wiki/IBM_card_sorter"
+  },
+  {
+   "where": "labs/python-basics/chapters/07-strings.md:183",
+   "text": "`<8` pads to 8 characters on the left side, `>5` to 5 on the right.",
+   "correct": "`<8` puts the text at the left and adds the spaces after it; `>5` puts it at the right and adds the spaces before it.",
+   "source": "https://docs.python.org/3/library/string.html (alignment options)"
+  }
+ ],
+ "verdict": "The core of Python is taught as fully as in the best beginner courses, and testing, debugging and command-line work go further than most. But a learner finishes without input(), with while loops only as optional reading, and with no lesson on web data, regular expressions or inheritance, all of which the best courses teach."
+}

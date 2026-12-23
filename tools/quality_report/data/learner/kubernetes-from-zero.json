@@ -1,0 +1,473 @@
+{
+ "lab": "kubernetes-from-zero",
+ "chapters": [
+  {
+   "id": "first-pod",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "Kubernetes in Action (Luksa), its opening chapters and the one on pods, and the official Learn Kubernetes Basics tutorial. The book explains the control plane further and with drawings; this chapter adds the pause container, the pull back-off and a real kill, which the tutorial does not have.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "Check message of task api_pod (against the lesson's own table, chapters/00-first-pod.md:211)",
+     "quote": "With any other pull policy, Kubernetes asks Docker Hub for busboard-api, which is not there.",
+     "what_happens": "I wrote imagePullPolicy: IfNotPresent. The pod ran 1/1 from the local image, exactly as the lesson's table says it should. Check refused it (fair, the task asks for the policy that never downloads) but gave a reason that is false and contradicts what I had just seen and read.",
+     "fix": "Say: IfNotPresent works while the image is on this machine, but the task asks for the policy that never downloads. With Never, a missing image fails at once instead of trying Docker Hub."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/00-first-pod.md:24, 52, 79 and 117; explained at 190",
+     "quote": "A pod is described with the image `busboard-api:1.1.0`, which you just built, and `imagePullPolicy: Always`.",
+     "what_happens": "The most important word of the course is used in the mission, the cluster table, a quiz question and a whole failing example before the seventh step says what a pod is.",
+     "fix": "One sentence at the first use: a pod is Kubernetes' wrapper around one or more containers, the smallest thing it runs. The full explanation can stay where it is."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/00-first-pod.md:48-57 and 337-357",
+     "quote": "A Kubernetes cluster has two kinds of parts:",
+     "what_happens": "API server, scheduler, controllers, node, kubelet, pod, pause container: who talks to whom must be pictured from a table and prose. There is no diagram here, and none in any of the 25 chapters (the Docker course has five). For Kubernetes the best courses start with that picture.",
+     "fix": "One diagram here (kubectl, API server, scheduler and controllers, kubelet, the pod with its pause container and app container), and a few more in the course: Service to pods, a rolling update, requests filling a node."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/00-first-pod.md:76",
+     "quote": "running Kubernetes **1.37** (the current version; 1.37.0 came out on 26 August 2026)",
+     "what_happens": "Kubernetes 1.38 came out on 16 December 2026, so 1.37 is no longer the current version. The date of 1.37.0 is right. I found no k3s release for 1.38 yet, and both exams named in chapter 24 are still on 1.37, so the machine itself is fine.",
+     "fix": "Write a sentence that does not age: this machine runs 1.37 (August 2026); a new version comes about every four months."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/00-first-pod.md:43-45",
+     "quote": "Programs in the cluster called **controllers** compare what you wanted with what really exists, every few seconds",
+     "what_happens": "Controllers keep a watch open on the API server and react when something changes; they do not poll every few seconds. That is why the pod came back so fast.",
+     "fix": "Say: compare what you wanted with what really exists, whenever either changes."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/00-first-pod.md:98-111",
+     "quote": "About a minute the first time",
+     "what_happens": "build.sh uses docker build -q: nothing at all is printed until the first image is done. On a busy computer that was up to two and a half minutes of silence, and it looks as if it hangs.",
+     "fix": "Add: it prints nothing until each image is finished. Or show Docker's progress on the first build."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/00-first-pod.md:106-107 and 165-174",
+     "quote": "busboard-api:1.1.0  203MB",
+     "what_happens": "I got 179MB and 141MB for the api and the feed (page: 203MB and 165MB). The describe command also prints a first line, Events:, that the page leaves out.",
+     "fix": "Say that sizes change with the base image, and show the Events: line."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check, task kill_and_pause",
+     "quote": "the pause container (rancher/mirrored-pause:3.10.2) held the pod's network the whole time",
+     "what_happens": "I killed the pause container by mistake (the beginner's slip the lesson warns about). It was replaced (its name now ends in _1) and the pod was set up again, yet Check passed and said the pause container had held the network the whole time.",
+     "fix": "Read the attempt number of the k8s_POD container: if it is not 0, say that the wrong container was killed."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/00-first-pod.md:334 and 360-398",
+     "quote": "k8s_POD_api-solo_default_81718fc6-bbab-48b2-9994-794fbfda0fae_0   rancher/mirrored-pause:3.10.2",
+     "what_happens": "The answer to the second task is printed on the page one step earlier, and its kill command is given ready to run.",
+     "fix": "Ask for something the page does not show, such as the pod's address before and after the kill, or the exit code from lastState."
+    }
+   ],
+   "commands": {
+    "ran": 15,
+    "worked": 15,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "api_pod",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "kill_and_pause",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "api_pod",
+    "what": "The same pod in flow style YAML with quoted values, extra labels, a named port and an explicit restart policy; for the second task the answer in quotes with a comment behind it.",
+    "accepted": true,
+    "message": "Busboard's API runs as a pod, from an image Kubernetes found on this machine's own Docker."
+   },
+   "wrong_answer": {
+    "task": "api_pod",
+    "what": "imagePullPolicy: IfNotPresent. (I also forgot the tag once: refused, and that message helps: it must be the one build.sh made, name and tag.)",
+    "refused": true,
+    "message": "With any other pull policy, Kubernetes asks Docker Hub for busboard-api, which is not there. The image is on this machine only.",
+    "helps": false
+   }
+  },
+  {
+   "id": "resources",
+   "clarity": 3,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "Kubernetes in Action (first edition), chapter 14 on computational resources, and the Kubernetes documentation. The book also shows how CPU requests share spare CPU, limits that add up to more than the node, and what a program sees of its own limit. This chapter has real cost figures, throttling counters and in-place resize, which is newer than that book.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "high",
+     "where": "chapters/11-resources.md:167-171 and starter 11-resources/k8s/limits.yaml:3",
+     "quote": "Fill `limits.yaml` with two objects, separated by `---`: ... a **LimitRange** `busboard-defaults`: for every container that says nothing, ... a **ResourceQuota** `busboard-quota`:",
+     "what_happens": "Both objects are new, the file is empty, and no chapter, starter file or hint shows what either looks like. Written from the lesson's words, kubectl refuses both: unknown field \"spec.default\", unknown field \"spec.requests.cpu\". With kubectl explain (chapter 1) I found limits, type and hard, but not what type may be: `container` is refused with \"must be a standard limit type or fully qualified\", which does not say `Container`. Three tries for me; a learner who has forgotten kubectl explain is stuck.",
+     "fix": "Before the task, show one small example of each (a LimitRange with spec.limits, type: Container, default and defaultRequest; a ResourceQuota with spec.hard), and remind the reader of kubectl explain."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check, task resources_everywhere",
+     "quote": "Every container reserves what it needs and is capped; together they reserve 576Mi of 1Gi.",
+     "what_happens": "I left the TODO in four of the five manifests (api, cache, feed, web) and filled only db.yaml and limits.yaml. Check passed: the LimitRange fills in defaults, so every pod has numbers. The API then runs with a 128Mi limit in place of 192Mi. Check also looks only at running pods, so a Deployment whose rollout is stuck passes on its old pod.",
+     "fix": "Read each Deployment's own template and compare with the table (allowing other units), and name the file that still lacks its resources."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/11-resources.md:128-142, 217-222 and 247-255",
+     "quote": "measured after 30 seconds (the same `kubectl run` pattern as before, with `limits: {cpu: 100m}`)",
+     "what_happens": "The CPU half of the chapter's main lesson (throttling), its resize, and the pod that the quota refuses are shown as output only. No earlier chapter ran a pod with limits by kubectl run, and trying it gives: unknown flag: --limits. I had to write my own manifest to see nr_throttled grow. (The numbers on the page are right.)",
+     "fix": "Give the three demos as files in 11-resources/ (spin.yaml, greedy.yaml) with run blocks."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/11-resources.md:49-50",
+     "quote": "Chapter 0 of this course found the kubelet setting exactly those numbers on this machine's containers.",
+     "what_happens": "It did not. OOM score adjustments appear nowhere in chapters 0 to 10. A learner goes back to look for something that is not there.",
+     "fix": "Delete the sentence, or show it here: docker inspect -f '{{.HostConfig.OomScoreAdj}}' prints 1000 for the API's container."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/11-resources.md:53-59 (the same for chapters 22 and 24)",
+     "quote": "Chapter 10's staging copy is no longer needed; this chapter's setup removed it",
+     "what_happens": "The chapter needs everything chapters 1 to 9 made in the cluster. After Reset lab, or when the chapter is opened directly, there is no Busboard at all, and nothing says how to get it back. Check then says db-0 should be Guaranteed, although there is no db-0. (An idle stop is no problem: the whole cluster comes back by itself, the board answered 22 seconds after a restart.)",
+     "fix": "A script in /lab/setup that builds the state of the chapter before (mine took about two minutes for chapters 0 to 21), one line about it at the top of later chapters, and a first check that says: there is no Busboard in this cluster yet."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/11-resources.md:174-176 and 226-232",
+     "quote": "kubectl rollout status deployment/$d -n busboard --timeout=180s >/dev/null",
+     "what_happens": "I pasted the resources block one level too high in feed.yaml, a common YAML slip. This Kubernetes accepts resources at pod level, so apply says configured; then the LimitRange makes the new pod invalid, the rollout never ends, and the lesson's command waits three minutes in silence because its output is thrown away. Check says some running containers have no requests or no memory limit, without naming one.",
+     "fix": "Name the container and its file in the message, let rollout status print, and add this slip to the list."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/11-resources.md:260-261",
+     "quote": "a JSON merge patch replaces the whole list of containers and is refused",
+     "what_happens": "With --type merge the resize was accepted and worked on a pod with one container, which is what both pods of this chapter are. It is refused only when the pod has more containers than the patch names.",
+     "fix": "Say: is refused as soon as the pod has a second container."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/11-resources.md:285-287",
+     "quote": "if it has been crashing for a while, up to five minutes for its next try",
+     "what_happens": "Twice I resized a hog deep in its back-off, and neither sat out the rest of its wait. The one with 5 restarts (69 seconds into a wait of 160) held its 100 MB 12 seconds after the patch; the one with 8 restarts (3 minutes into a wait of 5) was running when I looked 3 seconds after it.",
+     "fix": "Measure it again with a hog that has 5 or more restarts, and say that on this version the resize restarts a waiting container at once."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/11-resources.md:63 and 73-74",
+     "quote": "the percentage is of what pods may be given, 1.5 GiB here",
+     "what_happens": "The node now offers 2 GiB to pods: I saw 959Mi as 46% (page: 1080Mi as 70%).",
+     "fix": "Update the numbers."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/11-resources.md:57-59",
+     "quote": "kubectl top node; kubectl top pods -n busboard --containers",
+     "what_happens": "The chapter's first command fails for about half a minute after the machine starts: error: Metrics API not available. A learner who begins the day here meets that first.",
+     "fix": "One sentence: if it says so, wait half a minute, metrics-server is still starting."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/11-resources.md:266-275",
+     "quote": "with the patch from the concept step (its container is named `hog`)",
+     "what_happens": "The run block contains the complete answer, so the task is one click. Check also accepts a patch that raises only the limit, although the text asks for request and limit.",
+     "fix": "Leave the patch to the learner and keep only the commands that watch it recover."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "resources_everywhere",
+     "first_try": false,
+     "tries": 3,
+     "why_failed": "I know these objects, so I first wrote what the lesson's words alone suggest, then followed kubectl's errors and kubectl explain. limits.yaml was refused twice: first the fields directly under spec, then type: container in place of Container. The five resources blocks were right at once.",
+     "fault": "lesson",
+     "used_hints": false
+    },
+    {
+     "id": "hog_resize",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "resources_everywhere",
+    "what": "CPU as 0.05 and 0.25, memory in Ki and in bytes, db with limits only (Kubernetes copies them to the requests), flow style, the quota before the LimitRange.",
+    "accepted": true,
+    "message": "Every container reserves what it needs and is capped; together they reserve 544Mi of 1Gi."
+   },
+   "wrong_answer": {
+    "task": "resources_everywhere",
+    "what": "Four of the five manifests never edited: accepted. (A db without its CPU limit was refused with a helpful message, db-0 should be Guaranteed; so was a hog deleted and made again.)",
+    "refused": false,
+    "message": "Every container reserves what it needs and is capped; together they reserve 576Mi of 1Gi.",
+    "helps": false
+   }
+  },
+  {
+   "id": "helm",
+   "clarity": 3,
+   "depth": 3,
+   "interest": 3,
+   "task": 2,
+   "compared_with": "Helm's own Chart Template Guide and the book Learning Helm (O'Reilly). They teach conditions, loops, values files, looking inside a release, packaging and publishing. Here a learner pastes four labels and runs given commands. Taking over a running application is better here than there.",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/22-helm.md:138-157 (the hint in lab.yaml says: helm rollback busboard 1)",
+     "quote": "helm rollback busboard 2 -n busboard --wait --timeout 5m",
+     "what_happens": "Following the lesson's commands, the install is revision 1 and the upgrade revision 2, so the given block rolls back to the revision that is already running. I saw refresh_s 10 twice where the page shows 10 and then 3, Helm said Rollback was a success, and Check passed with \"upgraded, rolled back\". The advice to use your own numbers comes after the output. The page's numbers fit only if the failed install before it is also run, and its command is not given.",
+     "fix": "Make the failing install (helm install ... --take-ownership, without --force-conflicts) a run block: then revision 2 is right and the printed history matches (I tried it). Or write helm rollback busboard 1."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "starter 22-helm/charts/busboard/templates/api.yaml:11; commands at chapters/22-helm.md:141 and chapters/24-ship.md:76",
+     "quote": "replicas: {{ .Values.api.replicas }}",
+     "what_happens": "Chapter 13's autoscaler owns replicas. With some load it had scaled the API to 4, and the lesson's helm upgrade failed: UPGRADE FAILED ... conflict with \"k3s\" with subresource \"scale\" using apps/v1: .spec.replicas. In production that means no release while the site is busy. Chapter 13 itself says to leave replicas out of the file. Check then says there is no deployed release, which is not the problem. After the scale-down the same command worked.",
+     "fix": "Render replicas only when autoscaling is off (the usual if in charts), and explain why; it is also the natural place to teach if."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/22-helm.md:87-89",
+     "quote": "Without a schema, Helm would render `replicas: two` ... or worse, a typo in a value name would be silently ignored.",
+     "what_happens": "With this schema a typo in a name is still silently ignored: --set api.replcas=3 and --set board.ctiy=Pune both render without a word, because the schema does not forbid unknown names.",
+     "fix": "Add \"additionalProperties\": false to the schema's objects and let the learner try a typo, or drop the claim."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check, tasks chart_quality and release_lifecycle",
+     "quote": "The chart lints clean, labels every object, and its schema refuses replicas=two before anything reaches the cluster.",
+     "what_happens": "Accepted: labels typed in as fixed text (instance: busboard, chart: busboard-0.9.0), which defeats the point of the helper; a schema with type number and no maximum, although the task asks for a whole number up to 4; and a rollback that restored nothing.",
+     "fix": "Render with another release name and compare the labels, try 0, 5 and 2.5 replicas, and compare the live values with those of the revision before the upgrade."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/22-helm.md:106-119",
+     "quote": "One more trap: the failed install leaves a release in status `failed`.",
+     "what_happens": "The second error and the failed release are shown without the command that causes them. The only install the learner runs is refused earlier and leaves no release at all (helm history: release: not found), so the trap describes something the learner does not have.",
+     "fix": "Give the command as a run block, followed by helm list to show the failed release."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/22-helm.md:4-5",
+     "quote": "another city's transport office has asked whether they could run Busboard too, with their own city name and their own number of copies",
+     "what_happens": "The reason given for the chapter never happens. I tried it in a second namespace: node port 30080 is already taken, and the Secrets db-credentials and feed-token and the claim cache-data are missing. The chart runs only on a cluster where chapters 5 to 19 were done by hand, and nothing says so.",
+     "fix": "Install a second release with its own values file as the chapter's last step (port as a value, claim in the chart, the Secrets named as something to create first), or drop the promise and list what the chart expects."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/22-helm.md:35-48",
+     "quote": "{{ include (print $.Template.BasePath \"/config.yaml\") . | sha256sum }}",
+     "what_happens": "The dash in {{-, the lone dot, define, print and $.Template.BasePath are used and not explained. if, range, default and values files (-f) are not taught, nor helm get values and helm get manifest. Nor is the best-known trap: the next helm upgrade without the --set goes back to the chart's default.",
+     "fix": "A short table of the template signs used here, one if, one values file, helm get values, and a sentence on what an upgrade does with earlier --set values."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/22-helm.md:166-169",
+     "quote": "Lab machines cannot reach either",
+     "what_happens": "helm show chart oci://registry-1.docker.io/bitnamicharts/common worked on this machine: Docker Hub is an OCI registry and is reachable. A classic chart repository is indeed blocked.",
+     "fix": "Correct the sentence, and use the chance: let the learner read a real third-party chart before trusting it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, tasks chart_quality and release_lifecycle",
+     "quote": "helm lint finds errors in the chart.",
+     "what_happens": "Labels pasted with indentation break the YAML. The message says neither where nor why, and this chapter has no list of usual slips. After a failed upgrade the other task says there is no deployed release, although one exists with status failed.",
+     "fix": "Quote lint's error line and say that the labels must start in the first column; for a failed release, say so and point to helm history."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/22-helm.md:99-103",
+     "quote": "2>&1 | tail -1 | cut -c1-260",
+     "what_happens": "The command cuts the message at 260 characters, before the part that explains it (must be set to \"Helm\"), which the page does show.",
+     "fix": "Cut at 400."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 4,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "chart_quality",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "release_lifecycle",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "Check passed at once, but the lesson's rollback command had restored nothing; I repeated it with my own revision number.",
+     "fault": "lesson",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "chart_quality",
+    "what": "Labels in another order with printf and quote and a helper of its own for the chart name; in the schema, enum [1, 2, 3, 4] in place of type, minimum and maximum. For the release: helm rollback without a number.",
+    "accepted": true,
+    "message": "The chart lints clean, labels every object, and its schema refuses replicas=two before anything reaches the cluster."
+   },
+   "wrong_answer": {
+    "task": "chart_quality",
+    "what": "The four labels pasted with four spaces in front, so the rendered YAML is broken.",
+    "refused": true,
+    "message": "helm lint finds errors in the chart.",
+    "helps": false
+   }
+  },
+  {
+   "id": "ship",
+   "clarity": 5,
+   "depth": 3,
+   "interest": 4,
+   "task": 2,
+   "compared_with": "The project parts of the University of Helsinki's DevOps with Kubernetes and practice exams for the CKAD, where the learner finds and repairs the faults alone. As clear as either: every item is tied to its chapter, and all output matched the page line by line. Less is asked of the learner than in both.",
+   "problems": [
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/24-ship.md:58-73",
+     "quote": "Put back what the week changed, each with the tool of its chapter:",
+     "what_happens": "The checklist finds three faults and the next line gives all three repairs ready to run. In the last chapter of a 25-chapter course the learner diagnoses nothing and writes one line (version: 1.0.0).",
+     "fix": "Give the checklist and the table of chapters, and let the learner find the repairs; keep the commands as the last hint. One fault that the checklist names only by its symptom would make it a real final."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check, task release_drill; chapters/24-ship.md:102-125",
+     "quote": "Press **Check**. It runs the same drill.",
+     "what_happens": "The task asks for nothing but starting a script, and Check passed it before I had run the drill, with the release still wrong (chart 0.9.0).",
+     "fix": "Ask for something only the drill can tell (seconds until the stops were back, the message that refused the drain) in an answers file, or let the learner write one drill step of their own."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/24-ship.md:163 and 166",
+     "quote": "every topic ... Take the CKAD first: this course is its syllabus.",
+     "what_happens": "API deprecations, one of the CKAD's listed competencies, is taught in no chapter, and blue-green is only named (chapter 12). Everything else in this step is right: both exams are on 1.37, two hours, USD 445, one retake, two years.",
+     "fix": "Say almost every topic, and name what is missing; or add a short step on deprecated API versions to chapter 1."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/24-ship.md:62 and 177",
+     "quote": "change files, not clusters",
+     "what_happens": "Following that advice I applied the backup's file again. kubectl said unchanged and the CronJob stayed suspended, because the file never mentions suspend. It is a real production surprise and the page does not mention it.",
+     "fix": "Two sentences: apply repairs only fields the file sets; that is why this one needs a patch, or suspend: false in the file."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task release_chart",
+     "quote": "(0 of 9 release items passed before it; python3 release_check.py lists them all.)",
+     "what_happens": "With eight of nine items right, the message reads as if none passed.",
+     "fix": "Count all items that pass: 8 of 9 pass; this one does not."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "release_chart",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "release_drill",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "release_chart",
+    "what": "The label by applying chapter 17's namespace file, the budget with kubectl create poddisruptionbudget, the CronJob with kubectl replace, and the release from a packaged chart (helm package, then upgrade from the .tgz).",
+    "accepted": true,
+    "message": "All 9 release items pass: Busboard 1.0.0 is released with every guardrail in place."
+   },
+   "wrong_answer": {
+    "task": "release_chart",
+    "what": "appVersion set to 1.0.0 in place of version. (Leaving the backup suspended was also refused with a helpful message.)",
+    "refused": true,
+    "message": "chart 1.0.0 released: the release busboard should be deployed from chart version 1.0.0. (0 of 9 release items passed before it; python3 release_check.py lists them all.)",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "It runs. All 30 commands of the four chapters ran on a real cluster and 29 showed what the page shows; I built the whole board of chapters 0 to 21 from the lessons' text alone in about two minutes, and after an idle stop the full cluster was serving again in 22 seconds. The lessons show real failures (a refused pull, an OOM kill, a full quota, an ownership conflict) with measured numbers and say why.",
+ "weakest_thing": "The tasks ask too little: answers are often printed ready to paste or run, even in the final chapter, and several checks pass without the work (four of five manifests unedited, a rollback that restores nothing, a drill never run). Where a task does ask for something new, the LimitRange and the quota, the lesson does not show what it looks like. And there is not one diagram in 25 chapters.",
+ "world_class": "almost",
+ "why": "The explanations, the honesty about what goes wrong and the reliability of the machine are at the level of the best courses. The tasks and checks are not yet: a learner can finish these chapters by pressing Run and Check. Fixing the Helm rollback, showing the two missing manifests, tightening the checks and handing the last chapter's repairs to the learner would close most of the gap."
+}

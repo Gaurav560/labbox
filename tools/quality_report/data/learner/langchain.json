@@ -1,0 +1,401 @@
+{
+ "lab": "langchain",
+ "chapters": [
+  {
+   "id": "ai-basics",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Andrew Ng's Generative AI for Everyone (week 1) and Google's Introduction to Generative AI. Same nested circles, but here you also write a program that learns its own rule. They go further on the kinds of learning and on testing with unseen examples, which here is two lines in Go deeper.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/01-ai-basics.md:132",
+     "quote": "Checking the message before lower-casing it: \"What is the RATE?\" then finds nothing.",
+     "what_happens": "I removed .lower() completely and Check still said PASS. The example the check and the task use, \"When is the OFFICE open?\", also contains \"open\" in small letters, so the slip the lesson warns about is never tested.",
+     "fix": "Test a message whose only keyword is in capitals, such as \"What is the RATE?\", and use the same one as the task's example."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-ai-basics.md:10",
+     "quote": "given words, it predicts what comes next. Chapter 2 shows exactly how.",
+     "what_happens": "Chapter 2 is about tokens and the context window and never shows prediction. Chapter 4 (\"One word at a time\") does. A learner looks for it one chapter later and does not find it.",
+     "fix": "Write \"Chapter 4 shows exactly how\"."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/01-ai-basics.md:160",
+     "quote": "Finish `learn_threshold(examples)`:",
+     "what_happens": "Returning the first rain value of a morning that was skipped (no candidates, no accuracy) passes, on the hidden second set of examples too.",
+     "fix": "Add a check set where the first skipped morning is not the best threshold."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-ai-basics.md:168",
+     "quote": "The usual slip: replacing the best on a tie",
+     "what_happens": "Four different mistakes (>=, a missing return, returning the accuracy, the starter itself) get the same message. It never says what the function returned, so a missing return is hard to see.",
+     "fix": "Add \"your function returned None\" (or 11, or 0.92) to the message."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "chapters/01-ai-basics.md:200",
+     "quote": "You add twelve more mornings to `EXAMPLES` and run `learn_threshold` again. What can happen?",
+     "what_happens": "A learner who really does this gets 11 mm from correct code, and the next Check fails with \"the answer is 8\", because the check reads the learner's own EXAMPLES.",
+     "fix": "Let the check use its own copy of the twelve mornings."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-ai-basics.md:16",
+     "quote": "the district at the centre of India's onion trade, where the members of Navin's (fictional) co-op farm.",
+     "what_happens": "I read it twice: \"co-op farm\" looks like a noun and the sentence then has no verb.",
+     "fix": "\"where the (fictional) members of Navin's co-op grow their crops\"."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "rule_reply",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "learn_threshold",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "learn_threshold",
+    "what": "One line: max(sorted({rain for rain, _ in examples}), key=lambda mm: accuracy(mm, examples)). Also rule_reply as a table of keywords with any() and casefold().",
+    "accepted": true,
+    "message": "Nobody wrote 8 mm into the code: the program found it in the examples (92% right). That is machine learning."
+   },
+   "wrong_answer": {
+    "task": "rule_reply",
+    "what": "The message is never lower-cased (the first slip the lesson lists).",
+    "refused": false,
+    "message": "PASS: Rules work for the words someone thought of. (Other wrong answers were refused well: >= on a tie, splitting into words, if \"office\" or \"open\" in text.)",
+    "helps": false
+   }
+  },
+  {
+   "id": "parameters",
+   "clarity": 5,
+   "depth": 3,
+   "interest": 3,
+   "task": 2,
+   "compared_with": "The sampling section of Chip Huyen's AI Engineering (chapter 2) and LangChain's own Models page. The streaming half, with every chunk of a real stream, is as good as theirs. The parameter half is a four-row table.",
+   "problems": [
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/08-parameters.md:35",
+     "quote": "Finish `steady_model()`: return `init_chat_model(\"openai:ai-chat\", temperature=0, max_tokens=120)`.",
+     "what_happens": "The whole answer is printed in the step before, in the task and in the starter's TODO. stream_answer is also given line by line. Nothing is left to work out, only to type.",
+     "fix": "Say what the model must do (steady, at most 120 tokens) and let the learner find the call in the lesson; keep the code for the hints."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/08-parameters.md:29",
+     "quote": "Two honest caveats. Temperature 0 makes answers **steady, not guaranteed identical**",
+     "what_happens": "The effect of temperature and of a cut-off answer is told here, never shown on a real answer (chapter 4 shows temperature on toy numbers): no run at 0 against 1, no answer that stops with finish_reason length. top_p is not mentioned anywhere in the course, nor that many reasoning models refuse temperature, nor that OpenAI now calls max_tokens max_completion_tokens (LangChain renames it on the wire). A learner who changes the model later meets errors this chapter never prepared them for.",
+     "fix": "Add one real experiment (the same question three times at 0 and at 1, and one answer cut at 20 tokens), a row for top_p, and one sentence about reasoning models."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/08-parameters.md:37",
+     "quote": "The usual slip: `max_tokens=\"120\"` as a string. It must be a number.",
+     "what_happens": "It is not a slip: LangChain turns \"120\" into 120, the request carries the number 120, and Check says PASS. I looked at the request body.",
+     "fix": "Name a real slip: leaving out return, or forgetting max_tokens."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/08-parameters.md:82",
+     "quote": "In the loop, call `on_piece(chunk.content)` and keep `chunk.content` in a list.",
+     "what_happens": "on_piece(chunk), the whole object instead of its text, passes. main.py would then print whole message objects in the brackets.",
+     "fix": "Check that every piece given to on_piece is a str."
+    }
+   ],
+   "commands": {
+    "ran": 0,
+    "worked": 0,
+    "needs_model": 1
+   },
+   "tasks": [
+    {
+     "id": "steady_model",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "stream_tokens",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "stream_tokens",
+    "what": "Skip the empty chunks, use chunk.text, build the answer with +=. Also: add the chunks together, and role dicts instead of message classes.",
+    "accepted": true,
+    "message": "Each piece shown the moment it exists: the member reads while the model writes."
+   },
+   "wrong_answer": {
+    "task": "stream_tokens",
+    "what": "on_piece called once at the end with the whole text.",
+    "refused": true,
+    "message": "Not yet: Call on_piece(chunk.content) for every chunk, as it arrives.",
+    "helps": true
+   }
+  },
+  {
+   "id": "images",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 2,
+   "compared_with": "OpenAI's Images and vision guide and LangChain's multimodal page. They cover detail levels, several images, PDFs and the known limits; this chapter covers one image, but its real wrong diagnosis, before and after the rules, is better than anything there.",
+   "problems": [
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/14-images.md:96",
+     "quote": "Finish `leaf_report(question, image)`: return `model.with_structured_output(LeafReport).invoke([SystemMessage(RULES), image_message(question, image)])`.",
+     "what_happens": "The answer is one line and the task prints it. In the first task both blocks are printed too. The most interesting chapter of the four has the least to do.",
+     "fix": "Describe the message and the report in words, and let the learner write a rule of their own that changes the answer."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/14-images.md:152",
+     "quote": "Photos are worth it when they replace a long, uncertain description; resize them before sending (this one is 500 pixels wide)",
+     "what_happens": "For this photo a smaller copy saves nothing: one tile is the least it can cost. The setting that does save, detail \"low\" (about 2,800 tokens instead of 8,500 for gpt-4o-mini, by reports on OpenAI's forum), is not mentioned, and LangChain's image block silently drops a detail key (I tried it).",
+     "fix": "Name the detail setting and how to send it from LangChain (an image_url block)."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/14-images.md:123",
+     "quote": "powdery mildew is a different fungus, and the treatments differ",
+     "what_happens": "\"A different fungus\" says downy mildew is a fungus. Plasmopara viticola is an oomycete (a water mould), which is exactly why the treatments differ.",
+     "fix": "\"powdery mildew is a true fungus, downy mildew is not (it is an oomycete), so the treatments differ\"."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/14-images.md:109",
+     "quote": "Careful: a confident wrong diagnosis",
+     "what_happens": "The output under it says \"Possible powdery mildew or leaf spot disease\" and \"confidence medium\". It is wrong and dangerous, but not confident.",
+     "fix": "\"A wrong diagnosis, with advice to spray\"."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/14-images.md:41",
+     "quote": "\"mime_type\": mime_type}`. `b64encode` gives",
+     "what_happens": "\"image/jpeg\" written by hand instead of the mime_type argument passes. A PNG would then be sent with the wrong label.",
+     "fix": "Call it once in the check with image/png."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "chapters/14-images.md:40",
+     "quote": "First `{\"type\": \"text\", \"text\": question}`.",
+     "what_happens": "LangChain's own helpers create_text_block and create_image_block are refused, because they add an id. The message shows the block the learner already has.",
+     "fix": "Compare the type, text, base64 and mime_type keys only."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/14-images.md:57",
+     "quote": "in **May 2024** **GPT-4o** was trained on text, images and audio together",
+     "what_happens": "May 2024 is when it was released, not when it was trained.",
+     "fix": "\"in May 2024 OpenAI released GPT-4o, one model trained on text, images and audio together\"."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/14-images.md:92",
+     "quote": "Because of what happened when we first ran this chapter without it (next step but one).",
+     "what_happens": "\"Next step but one\" is hard for a reader whose first language is not English.",
+     "fix": "\"two steps from here\"."
+    }
+   ],
+   "commands": {
+    "ran": 0,
+    "worked": 0,
+    "needs_model": 2
+   },
+   "tasks": [
+    {
+     "id": "image_message",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "leaf_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "leaf_report",
+    "what": "with_structured_output(LeafReport, include_raw=True), then return answer[\"parsed\"].",
+    "accepted": true,
+    "message": "A photo in, a checked report out: LangChain turned your image block into OpenAI's image_url format. (method=\"function_calling\" and create_agent with response_format, both right in real life, were refused; the task text does name the exact call.)"
+   },
+   "wrong_answer": {
+    "task": "leaf_report",
+    "what": "SystemMessage(RULES) left out.",
+    "refused": true,
+    "message": "Not yet: Send SystemMessage(RULES) first: Navin must never recommend a chemical.",
+    "helps": true
+   }
+  },
+  {
+   "id": "capstone",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 2,
+   "compared_with": "LangChain Academy's Introduction to LangGraph (syllabus read today). It gives five lessons to long-term memory and one to double texting, a message that arrives before the last run is finished. Here memory is one step, and the second case is missing and breaks the app. Six real requests through one service is still a satisfying end.",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/27-capstone.md:109",
+     "quote": "`POST /chat` runs the agent for a member (thread = member id, context = who they are)",
+     "what_happens": "In the finished service, a member who writes anything while a booking waits for the manager breaks their own chat for good. I played it against a stand-in for the model API that applies OpenAI's rule that every tool call needs its result: \"Please book 80 crates\" gives waiting_for_manager, the next question gives 500, the manager's approve gives 500 and books nothing, and every later message gives 500 until the server restarts. A learner who plays with their own app will do exactly this.",
+     "fix": "In /chat, look at agent.get_state(config) first: while a booking waits, answer \"waiting for the manager\" without running the agent (or reject the booking, then go on). Make it part of the task."
+    },
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/27-capstone.md:82",
+     "quote": "The key, the next number as text: `str(len(runtime.store.search(namespace)) + 1)`.",
+     "what_happens": "store.search returns at most 10 items unless told otherwise. I saved 15 facts this way: the store held 11, and facts 11 to 14 were overwritten one after the other. That is the third slip this same task warns about. The prompt also shows only 10 facts.",
+     "fix": "Use str(uuid.uuid4()) as the key (Check accepts it), or search(namespace, limit=1000); give member_prompt a limit too."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/27-capstone.md:127",
+     "quote": "One fixed thread id for everyone: every member would then share one conversation, and one paused booking.",
+     "what_happens": "I wrote thread_id \"chat\" for everyone: PASS, with the words \"each member has their own thread\". Member(\"M-104\", \"Ravi Patil\") for every member also passes, so each member would read Ravi's facts.",
+     "fix": "Send one message as M-104 and one as M-221, and look at the thread and the context of each; then call /manager/decide."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/27-capstone.md:90",
+     "quote": "The same key every time (say `\"1\"`): each new fact silently replaces the last one.",
+     "what_happens": "The key \"1\" for every fact passes. The check saves only one fact.",
+     "fix": "Save two facts and expect both."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/27-capstone.md:80",
+     "quote": "The namespace: `namespace = (runtime.context.member_id, \"facts\")`, a tuple.",
+     "what_happens": "After 26 chapters the final project is eight lines, and the lesson prints all eight. The lesson itself names a real job that is left (the loan tool from chapter 12 belongs in the list) but does not give it to the learner.",
+     "fix": "Let the capstone task be that: add crop_loan_limit, and handle a message during a wait, with a description of the result instead of the lines."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/27-capstone.md:183",
+     "quote": "Long-term memory is clearest across two **different** threads.",
+     "what_happens": "The Monday and Friday run has no command and no script, and the service just built cannot show it: it always uses the member id as the thread, so a member never starts a new conversation. The learner cannot see the chapter's main feature work.",
+     "fix": "Add a small monday_friday.py, or an optional conversation_id in ChatIn."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/27-capstone.md:118",
+     "quote": "The context: `Member(body.member_id, NAMES.get(body.member_id, \"a member\"))`.",
+     "what_happens": "NAMES[body.member_id] passes, and an unknown member then gets a 500.",
+     "fix": "Send one message from a member who is not in NAMES."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/27-capstone.md:96",
+     "quote": "`navin_agent()` puts the course together:",
+     "what_happens": "One thread per member for ever, and chapter 22's SummarizationMiddleware is left out without a word: every message pays for the member's whole history.",
+     "fix": "Add it, or say why it is missing."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "needs_model": 1
+   },
+   "tasks": [
+    {
+     "id": "remember_fact",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "chat_endpoint",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "remember_fact",
+    "what": "str(uuid.uuid4()) as the key, other variable names. For chat_endpoint: an async endpoint with ainvoke, and HumanMessage.",
+    "accepted": true,
+    "message": "A fact saved in one conversation, known in the next: long-term memory, kept per member."
+   },
+   "wrong_answer": {
+    "task": "chat_endpoint",
+    "what": "One fixed thread id for every member (the second slip the lesson lists).",
+    "refused": false,
+    "message": "PASS: Navin is a web service: members chat, bookings wait for the manager, and each member has their own thread. (Leaving out context= is refused, with the AttributeError the lesson predicts.)",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "Everything it claims is backed by a real, dated run with real numbers, even when it embarrasses the product: the sick-leaf chapter shows the model naming the wrong disease and telling a farmer to spray, then what one rule changes.",
+ "weakest_thing": "The tasks are mostly typing. Six of the eight I did are printed line by line in the task itself, and the task steps of chapters 2 to 26, which I read as well, work the same way; many are one line, given whole. A learner can finish the course by copying and still not be able to write any of it alone.",
+ "world_class": "no",
+ "why": "The reading is close to the best: clear, honest and full of evidence. The doing is not, and doing is what a lab is for. The finished app also breaks in two ways a careful learner will find: any message during a wait kills that member's chat, and facts are lost after the eleventh."
+}
