@@ -106,6 +106,15 @@ function LabWorkspace() {
   const [bottomTab, setBottomTab] = useState<"terminal" | "preview" | "output">("terminal");
   const [services, setServices] = useState<ServiceStatus[] | undefined>(undefined);
   const [setupState, setSetupState] = useState<"idle" | "running" | "error">("idle");
+  // A chapter opened on a new machine may have a whole system to build first (a Kubernetes cluster with everything the
+  // chapters before made: up to four minutes). After a while the banner says so, instead of "a few seconds".
+  const [setupLong, setSetupLong] = useState(false);
+  useEffect(() => {
+    setSetupLong(false);
+    if (setupState !== "running") return;
+    const timer = window.setTimeout(() => setSetupLong(true), 12_000);
+    return () => window.clearTimeout(timer);
+  }, [setupState]);
   const [startedAt, setStartedAt] = useState<string | null>(null);
   const [chapterXp, setChapterXp] = useState(0);
   const autoOpened = useRef(false);
@@ -948,7 +957,9 @@ function LabWorkspace() {
           )}
           {setupState === "running" && (
             <div className="setup-banner" role="status">
-              <span className="spinner" /> Setting up this chapter on your machine. This can take a few seconds.
+              <span className="spinner" /> {setupLong
+                ? "Still setting up: this chapter needs what the chapters before it built, so your machine is building it. This can take a few minutes; you can read the lesson meanwhile."
+                : "Setting up this chapter on your machine. This can take a few seconds."}
             </div>
           )}
           {steps && current ? (
