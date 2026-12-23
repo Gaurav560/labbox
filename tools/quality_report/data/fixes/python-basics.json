@@ -1,0 +1,536 @@
+{
+ "lab": "python-basics",
+ "image": "labbox/python-basics:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "pytest",
+   "from": "8.3.3",
+   "to": "9.2.0"
+  },
+  {
+   "what": "base image labbox/python",
+   "from": "v1",
+   "to": "v2"
+  },
+  {
+   "what": "Python (stays on purpose)",
+   "from": "3.12.3",
+   "to": "3.12.3"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "labs/python-basics/chapters/16-modules.md:191",
+   "was": "The step about virtual environments named `pip install requests` and `deactivate` only in the text. A learner who pressed its only Run button stayed inside .venv, and in the next chapter every pytest command failed with `No module named pytest`.",
+   "now": "A step of its own with Run buttons: install requests, see that only the private Python has it, switch back. The last command ends outside the environment, in /workspace. The `(.venv)` in the prompt is explained. Output captured on the lab machine.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/python-basics/chapters/17-testing.md:80",
+   "was": "Nothing helped a learner who came here with the environment of the chapter before still switched on.",
+   "now": "Says how to recognise it (the prompt starts with `(.venv)`) and what to type (`deactivate`).",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/python-basics/chapters/06-finding-bugs.md:190",
+   "was": "The debugger session ran on spending.py, with a breakpoint() the learner had to add first, and showed the bug of the task before. Once that task was solved, nothing on the screen matched.",
+   "now": "A file of its own, pause.py, with the breakpoint in it, and a real session captured from it. It always looks like the lesson.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/python-basics/chapters/11-sorting-and-comprehensions.md:118",
+   "was": "`max` with a `key` was needed in chapters 16 and 20 (both said: see chapter 11), and no chapter showed it.",
+   "now": "A new step in chapter 11 with a command on the chapter's own data: biggest, smallest, equal amounts, an empty list.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/python-basics/chapters/15-classes.md:154",
+   "was": "The key changed from `e[\"amount\"]` to `e.amount` without a word; the old form stops with `'Expense' object is not subscriptable`.",
+   "now": "Shown on another example (pen and cake), with the error of the old form and what it means.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/python-basics/chapters/01-first-program.md:115",
+   "was": "\"Look at the bottom of your screen. That dark box is the terminal\". A first visit opens in Read mode, which has no terminal, and the terminal is not dark in every theme.",
+   "now": "Explains the switch Read / Action, what each shows, and that Run in terminal opens Action by itself. (Read from the page's code of both designs, not seen in a browser.)",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/python-basics/chapters/01-first-program.md:84",
+   "was": "The first command of the course stood before the word terminal was explained, and the button had another name in the text (Run) than on the page.",
+   "now": "Says what the button Run in terminal does, that the machine needs some seconds, and that the next step explains the screen.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/python-basics/chapters/19-capstone.md:170",
+   "was": "The plan said \"strip the category\". On a row cut short after the date that crashes with `'NoneType' object has no attribute 'strip'`.",
+   "now": "The plan gives the safe form and explains why `or` helps.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/python-basics/chapters/03-numbers-and-text.md:234",
+   "was": "The course never taught `input()`; chapter 19 only mentioned it.",
+   "now": "A short step with a small file, ask.py: type an answer, see that it is text, what happens with a word, how to leave a waiting program (Ctrl+C).",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/python-basics/chapters/03-numbers-and-text.md:45",
+   "was": "`+=` was used in chapter 9 and never explained.",
+   "now": "Explained where a variable changes for the first time.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/python-basics/chapters/18-running-a-program.md:135",
+   "was": "What a missing file gives was shown as typed text with `$` in front, and there was no command to run.",
+   "now": "A command with a Run button, the real traceback named, and what the same line prints after the task.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/python-basics/chapters/02-functions.md:282",
+   "was": "`File \"<string>\"` in the first traceback of a command was not explained.",
+   "now": "One sentence says what it stands for.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/python-basics/chapters/05-loops.md:289",
+   "was": "`continue` had one sentence and no example, and the capstone needs it.",
+   "now": "A short example with what it prints.",
+   "kind": "stuck"
+  },
+  {
+   "where": "labs/python-basics/tests/check.py:638",
+   "was": "monthly_report passed without any rounding, with a category of only spaces counted as good, and with a report that crashes on a row cut short. All three are in the contract.",
+   "now": "Six files instead of three: also amounts that need rounding, a category of only spaces and a row cut short. Extra or missing keys are named.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/python-basics/tests/checks.py:590",
+   "was": "names_by_category passed with a defaultdict, although the task asks for a plain dict.",
+   "now": "Refused, with the reason and the repair. The lesson lists it as a usual slip.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/python-basics/tests/check.py:384",
+   "was": "add_item passed with `if not basket`, the slip the lesson itself warns about (a caller's own empty basket is lost).",
+   "now": "The check passes in an empty basket and explains what went wrong.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/python-basics/tests/check.py:464",
+   "was": "to_number passed with every message that had 'abc' somewhere in it, also Python's own `could not convert string to float: 'abc'`.",
+   "now": "The message must contain the words the task gives, `'abc' is not a number`.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/python-basics/tests/check.py:524",
+   "was": "read_totals passed without rounding, although the task asks for 2 decimals.",
+   "now": "A file with 0.1 and 0.2 in one category, and one with a row cut short.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/python-basics/tests/checks.py:727",
+   "was": "biggest() passed when it simply gave back the first expense, or compared names instead of amounts, because the only test pocket had its biggest expense in that place.",
+   "now": "A second pocket with the biggest expense in the middle.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/python-basics/tests/checks.py:794",
+   "was": "money_module searched the text of tracker.py, so a comment with the word money was enough, and to_paise did not have to be used.",
+   "now": "Reads the code, not the comments, and both functions must be used, as the task says.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/python-basics/tests/checks.py:817",
+   "was": "median_spend looked for the word statistics anywhere in the file, comments included.",
+   "now": "Looks for a real import.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/python-basics/tests/check.py:224",
+   "was": "remove_duplicates passed when it changed the list it was given.",
+   "now": "Refused, with what the list looks like afterwards.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "labs/python-basics/tests/tips.py:48",
+   "was": "fix_budget said \"it needs a return statement\" for `return result.sort()`, which has one. Other tasks gave the same advice to everybody who got None.",
+   "now": "One new file, tips.py, reads the learner's code before it names a reason: .sort() and .append() give back None, print instead of return, a return inside the loop, `return None`, a way through the function without a return.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/tests/tips.py:99",
+   "was": "A right answer with a forgotten breakpoint() or input() failed with `BdbQuit` or `EOFError`, or the check itself crashed.",
+   "now": "Says which line to take out and why.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/tests/checks.py:309",
+   "was": "fix_first_errors gave the advice about quotes for every syntax error, also for a missing comma.",
+   "now": "Shows Python's own last line; the advice about quotes comes only for an unterminated string.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/tests/checks.py:416",
+   "was": "large_expenses praised a list comprehension that a learner with a plain loop had not written.",
+   "now": "Right, and an invitation to try it in one line.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/tests/checks.py:432",
+   "was": "by_amount said \"The order is one thing, but the list you were given changed\"; names_by_category had the same sentence.",
+   "now": "Says whether the answer was right, and what the list looks like now.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/tests/checks.py:685",
+   "was": "expense_class showed what came out, not what was wanted.",
+   "now": "Shows both, and names the likely reason.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/tests/checks.py:712",
+   "was": "pocket_class only said `Pocket raised ValueError: max() iterable argument is empty`: not which method, nor with what.",
+   "now": "Names the call (\"biggest() on an empty Pocket raised ...\") and what it should give back.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/tests/checks.py:857",
+   "was": "Tests that were red on the correct code always got \"a test expects the wrong answer\", also when the test file had a typing mistake.",
+   "now": "Tells a wrong expectation from a mistake in the test file (NameError, syntax, import, endless loop) and quotes pytest's line.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/tests/checks.py:156",
+   "was": "average blamed `//` whenever a whole number came back.",
+   "now": "Only when // is in the code; round with one value and rounding too early have their own sentence.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/tests/checks.py:194",
+   "was": "Many wrong answers of chapters 2 to 12 got only \"gave X, but it should be Y\", or advice for a mistake that was not made (split(\" \"), .sort()).",
+   "now": "Own sentences for the slips beginners make, each tried by hand: greet, is_even, format_price, leap_year, count_above, first_negative, clean_name, count_words, count_letters, remove_duplicates, top_n, min_max, common_items, top_categories, total. Praise is true whichever way the learner solved it.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/tests/check.py:598",
+   "was": "The messages of the command-line tasks said `python` where the whole course types `python3`, and a program that printed nothing got an empty answer.",
+   "now": "`python3` everywhere (also in lab.yaml and the starter), a sentence for a program that prints nothing, and one for a program that works only with --top.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/chapters/04-decisions.md:198",
+   "was": "\"True or True and False: the and part is worked out first\". Python looks at the left side first and never works out the and part.",
+   "now": "How the parts are grouped, and that Python goes from left to right and stops early, with an example that protects a division. Source: docs.python.org, tutorial 5.7 and reference, Boolean operations.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/14-files.md:259",
+   "was": "\"json reads them back exactly\".",
+   "now": "Tuples come back as lists and keys as text, with a round trip run on the machine. Source: docs.python.org, json.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/02-functions.md:342",
+   "was": "Type hints: \"You will use them in chapter 16\". No task uses them.",
+   "now": "Says where they do appear: chapter 16's Go deeper and a file in chapter 20.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/07-strings.md:183",
+   "was": "\"<8 pads to 8 characters on the left side, >5 to 5 on the right\": the wrong way round.",
+   "now": "Text at the left and spaces after it, text at the right and spaces before it.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/11-sorting-and-comprehensions.md:21",
+   "was": "Thirteen pockets, \"one per possible mark in that column\". A card has twelve rows.",
+   "now": "Twelve pockets for the marks and one for cards that fit none. The long sentence is now several short ones.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/11-sorting-and-comprehensions.md:38",
+   "was": "\"Python sorts strings alphabetically\". With mixed letters it does not: Apple, Date, banana, cherry.",
+   "now": "Shows it on real output and gives `key=str.lower`.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/15-classes.md:8",
+   "was": "\"Almost every large program in the world is built from classes\" (Linux is C, Docker is Go).",
+   "now": "Only what is true: most large programs in Python or Java.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/19-capstone.md:304",
+   "was": "Sent learners to *Python collections*, a course that is no longer listed.",
+   "now": "Names four courses that are listed and written in Python.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/19-capstone.md:309",
+   "was": "\"The short *FastAPI: your first API* course\": old name, and it is not short any more.",
+   "now": "Its present name.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/19-capstone.md:19",
+   "was": "\"The tests in production are failing\": tests do not run in production. The same sentence stood in budget.py.",
+   "now": "\"Its tests are failing\", in the lesson and in budget.py.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/19-capstone.md:32",
+   "was": "The traceback on the page had lost its first two lines without a word.",
+   "now": "All six lines, as the terminal prints them.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/01-first-program.md:146",
+   "was": "\"numbered like the chapter\": true only up to chapter 11.",
+   "now": "Each command starts with the full path, so nobody has to remember a number. What a full path is, is explained.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/16-modules.md:58",
+   "was": "\"in the chapter 17 folder\": the folder is called 16-modules. The traceback was cut to its last line.",
+   "now": "The real folder name and all three lines.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/07-strings.md:247",
+   "was": "\"every writing system in the world\", and one string for all three scripts of the Rosetta Stone.",
+   "now": "\"almost every\", and what Unicode really has of them.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/17-testing.md:209",
+   "was": "\"The two broken versions differ only at 500 and 501\": not with paise.",
+   "now": "Says: in whole rupees.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/03-numbers-and-text.md:370",
+   "was": "\"Banks and payment apps never store money as floats\": nobody can know that for all of them.",
+   "now": "What programs for real money do, without the word never.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/09-dictionaries.md:7",
+   "was": "\"Big Python programs are mostly made of\" dictionaries.",
+   "now": "A sentence that is true.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/16-modules.md:73",
+   "was": "The order in which Python looks for modules was told without the trap that follows from it.",
+   "now": "The trap: a file of your own named like a module.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/lab.yaml:481",
+   "was": "The hint of read_totals sent the learner to chapter 7 for total_by_category; it is in chapter 9.",
+   "now": "Chapter 9.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/15-classes.md:152",
+   "was": "\"Everything from Part 2: loops, ...\": loops are in Part 1.",
+   "now": "What the learner knows already, without a part number.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/tests/check.py:634",
+   "was": "The headings in this file still had the chapter numbers of an older course (\"chapter 13: the capstone\").",
+   "now": "The numbers of lab.yaml.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/19-capstone.md:307",
+   "was": "\"Everything you learned about lists, dictionaries and files is what pandas and matplotlib are built on.\"",
+   "now": "What they take in and give back.",
+   "kind": "untrue"
+  },
+  {
+   "where": "labs/python-basics/chapters/17-testing.md:66",
+   "was": "The output shown was cut (no header, no summary), and the failing run had another form than the command prints.",
+   "now": "Captured again with pytest 9.2.0, passing and failing, with all its lines, and what the first four mean.",
+   "kind": "version"
+  },
+  {
+   "where": "labs/python-basics/chapters/01-first-program.md:451",
+   "was": "\"Your own computer may have another version\", without saying which one is new.",
+   "now": "Python 3.15 is the newest in December 2026, a new one comes every October, and messages may be worded a little differently.",
+   "kind": "version"
+  },
+  {
+   "where": "labs/python-basics/chapters/14-files.md:243",
+   "was": "Which encoding `open` uses without `encoding=` was not said; it changed in Python 3.15.",
+   "now": "UTF-8 from 3.15 on, the computer's setting before (the lab has 3.12), so name it. Source: PEP 686 and What's New in Python 3.15.",
+   "kind": "version"
+  },
+  {
+   "where": "labs/python-basics/chapters/04-decisions.md:249",
+   "was": "The leap-year task printed the two comparisons of its answer, and the slips printed the rest.",
+   "now": "Goal and a table of years with the reason for each. The remainder question is shown on minutes and hours before the task.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/python-basics/chapters/19-capstone.md:63",
+   "was": "The step before said that finding all bugs is the real job, then the task listed all three.",
+   "now": "Says there are three, that two can be seen in the commands, and how to find the third. The list is in the first hint.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/python-basics/chapters/16-modules.md:116",
+   "was": "The task printed `round(0.29 * 100)`, the answer of to_paise.",
+   "now": "`round` with one value is explained on another number before the task; the task gives the results it must reach.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/python-basics/chapters/18-running-a-program.md:112",
+   "was": "The task printed the key of the sort, `lambda pair: pair[1]`.",
+   "now": "Points to the worked example that has the same shape.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/python-basics/chapters/02-functions.md:247",
+   "was": "The usual slip printed the answer next to it (`return a + b`).",
+   "now": "Names the slip without the code.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/python-basics/chapters/11-sorting-and-comprehensions.md:199",
+   "was": "The usual slip of large_expenses printed half of the comprehension.",
+   "now": "Shows what the learner sees on the screen, and why.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/python-basics/starter/13-errors/errors.py:5",
+   "was": "The TODO was the code itself: `float(text), or raise ValueError(...)`.",
+   "now": "The goal and the exact message.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/python-basics/starter/07-strings/text_tools.py:10",
+   "was": "\"separated by one or more spaces\"; the check also tries tabs and new lines.",
+   "now": "Names all three.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/python-basics/lab.yaml:159",
+   "was": "The hints of leap_year repeated the task text.",
+   "now": "They climb: the remainder, the two ways, one comparison for each number.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/python-basics/lab.yaml:609",
+   "was": "The first hint of fix_budget asked a question the lesson had already answered.",
+   "now": "The three bugs, then the lines, then the repair in words.",
+   "kind": "task"
+  },
+  {
+   "where": "labs/python-basics/chapters/19-capstone.md:115",
+   "was": "Thin: a contract, a plan, and the task.",
+   "now": "A small finished report to read and run first (walks.py), new: reader.line_num, continue, the empty case, each with what happens without it.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/chapters/19-capstone.md:158",
+   "was": "The plan did not say how the parts fit.",
+   "now": "A table of the parts and what each hands to the next, then seven steps with the chapter each one comes from.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/chapters/19-capstone.md:223",
+   "was": "The two tasks of the chapter never met.",
+   "now": "A step that feeds the learner's report into the learner's over_budget, with real output.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/chapters/19-capstone.md:283",
+   "was": "Nothing to do after the last task.",
+   "now": "Five things to build next, none of them checked.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/chapters/01-first-program.md:26",
+   "was": "Memory by hand, shell scripts and indentation in the first minutes, in a programmer's words.",
+   "now": "The same history in everyday words.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/chapters/01-first-program.md:469",
+   "was": "The steering council stood before the first line of code.",
+   "now": "Moved to Go deeper at the end of the chapter.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/chapters/15-classes.md:246",
+   "was": "`!r` was used and not explained.",
+   "now": "One sentence.",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/chapters/11-sorting-and-comprehensions.md:66",
+   "was": "\"coming next\", but they come two steps later.",
+   "now": "\"later in this chapter\".",
+   "kind": "other"
+  },
+  {
+   "where": "labs/python-basics/chapters/*.md (all 20 chapters)",
+   "was": "The right option stood second in 57 of 78 questions and was the longest in 22. A few wrong options could not be taken seriously (\"Running it again and hoping\", \"It is slower\").",
+   "now": "First, second and third place 26 times each, the longest in 18 of 78. Weak options in chapters 6, 12, 14, 15, 17, 18 and 20 replaced by mistakes people really make. No explanation names a place.",
+   "kind": "quiz"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "labs/python-basics/chapters/19-capstone.md",
+   "what": "The capstone still has two tasks.",
+   "why": "No new tasks are allowed. The text is richer (worked example, table of parts, both pieces together, five things to build), and the check now asks for everything the contract says."
+  },
+  {
+   "where": "labs/python-basics/chapters/15-classes.md",
+   "what": "Inheritance stays three sentences in Go deeper and is not practised.",
+   "why": "Practising it needs a new task or chapter: the owner's decision."
+  },
+  {
+   "where": "labs/python-basics/chapters/01-first-program.md:21",
+   "what": "The history step still comes before the first program.",
+   "why": "The report offered two ways, move it or say it in everyday words. I took the second; the app's own tests also expect the step in its place."
+  },
+  {
+   "where": "labs/python-basics/Dockerfile",
+   "what": "Python stays 3.12.3 (current: 3.15).",
+   "why": "On purpose, as the brief says. The lessons say so and name the newest version. I did not run the course on 3.15."
+  }
+ ],
+ "report_was_wrong": [],
+ "outside": [],
+ "tests": {
+  "validate": "✓ python-basics / 1 of 1 labs valid (strict)",
+  "test_lab": "✓ python-basics: starter fails every task, solution passes every task (20 chapters, 41 tasks: starter 0 of 41, solution 41 of 41)",
+  "cmds": "109 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 152/178 = 85% (before the repairs: 82 commands, 128/157 = 82%). All 20 Checks at the chapter ends pass. 6 of 109 commands shown, all of them expected: fix_me.py once it is repaired; ask.py and pause.py, which wait for the keyboard; pytest's line width and time; two lines of summary.py that the lesson shows before their task. The 10 commands that end with an error are meant to. After this run only two sentences (chapters 14 and 16), one line break and comments in check.py changed, no command.",
+  "answers_tried_by_hand": "395 answers for all 41 tasks against the real check in the lab's image, all as expected on the final files: 97 right ones in different forms pass, 298 wrong ones are refused with a message that names the real reason. finding-bugs also by hand on a learner's machine: starter refused, a right answer with a forgotten breakpoint() gets the clear message, the right answer passes.",
+  "app_tests": "Fast tests of the app that load this lab (offline, SQLite, no Docker): 179 passed, 1 failed, 3 deselected. The failure (test_real_chapters_are_v2) is about linux-on-call, which was being edited at that moment; python-basics meets every condition of that test. tests/test_cli.py: 26 passed, 1 failed (test_real_labs_are_valid: 6 of 32 labs were being repaired by others, python-basics is valid).",
+  "not_run": "Browser tests and a look at the pages in a browser. The lesson texts that the browser tests search for were compared by script: none is lost."
+ },
+ "quiz": {
+  "questions": 78,
+  "longest_right_before": 22,
+  "longest_right_after": 18,
+  "places_after": [
+   26,
+   26,
+   26
+  ]
+ },
+ "model_spend_note": "Not an AI lab: no model was called, nothing was spent.",
+ "decisions": [
+  "New small files for new steps, in starter and solution: 03-numbers-and-text/ask.py, 06-finding-bugs/pause.py, 19-capstone/walks.py, walks.csv and five.csv. Existing learners get them by the usual top-up.",
+  "New steps in chapters 3, 11, 17 and 20 move the numbers of the steps after them by one to three. Chapter ids, task ids, folders and existing files are unchanged.",
+  "A learner whose answer passed before and does what the task text forbids (no rounding, a defaultdict, `if not basket`) will see a red check on the next try. Every new demand stands in the task text or the contract.",
+  "tests/tips.py is new: check.py and checks.py share it.",
+  "My first edit of chapter 1 was stopped by the permission system, because it said more than I had checked (that the course's programs had been run on Python 3.15). I took the claim out. The course was only run on 3.12.3."
+ ]
+}

@@ -7,5 +7,5 @@ def clean_name(raw):
 
 
 def count_words(text):
-    # TODO (task count_words): words are separated by one or more spaces.
+    # TODO (task count_words): how many words. Between words: spaces, tabs or new lines, sometimes several in a row.
     pass

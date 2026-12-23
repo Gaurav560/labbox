@@ -55,18 +55,24 @@ When Python meets `import money`, it goes looking. Press Play to follow the sear
 Python checks the modules it already loaded, then your script's folder, then the standard library, then installed packages.
 :::
 
-So right now, in the chapter 17 folder:
+So right now, in this chapter's folder, `16-modules`:
 
 ```bash run
 cd /workspace/16-modules && python3 -c "import money"
 ```
 
 ```text
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
 ModuleNotFoundError: No module named 'money'
 ```
 
 That is the last step of the search: no `money.py` anywhere. Once you create it next to `tracker.py`, step 2 finds
 it.
+
+The order also explains a trap that catches almost everyone once. Name a file of your own `random.py`, write
+`import random` in it, and Python finds **your** file before it gets to its own `random` module, so `random.choice`
+fails. Never give a file the name of a module you want to import.
 
 One more thing worth knowing: `import` **runs the module's file**, from the top, the first time it is imported.
 That is how the functions get defined. It also means any `print` at the top level of a module runs on import:
@@ -94,6 +100,10 @@ print(km_to_miles(42.195))    # a marathon: 26.22
 
 Notice that `units.py` itself prints nothing: a module offers functions; the programs decide what to do with
 them.
+
+One word on `round`, because you need it in a minute. With a second number it keeps that many decimals:
+`round(26.22, 1)` is `26.2`. Without one it goes to the nearest **whole** number and gives back an `int`:
+`round(26.99)` is `27`. That is not the same as `int(26.99)`, which cuts the decimals off and gives `26`.
 :::
 
 :::step{type=task task=money_module title="Your turn: a money module"}
@@ -102,10 +112,8 @@ Give Pocket a module of its own for money:
 1. Create a new file `money.py` in the `16-modules` folder (the **New file** button above the file list, or
    `touch money.py` in the terminal).
 2. Move `format_price(amount)` into it, and add `to_paise(amount)`, which gives back the amount in whole paise
-   as an `int`: `to_paise(45.5)` gives `4550`. Rounding matters, and the check tries the case that bites:
-   `0.29 * 100` is really `28.999999999999996` (chapter 3's tiny leftovers), so `int(0.29 * 100)` cuts it down
-   to `28`. `round(0.29 * 100)` gives the right `29`, and `round` with no second argument already gives back an
-   `int`.
+   as an `int`: `to_paise(45.5)` gives `4550`, and `to_paise(0.29)` gives `29`. The last line of `tracker.py` works
+   the paise out already: that is the idea to give a name and a home.
 3. In `tracker.py`, delete its own `format_price` and import both functions from `money` instead, and use
    `to_paise` for the paise.
 
@@ -113,7 +121,8 @@ Give Pocket a module of its own for money:
 
 The usual slips: keeping the old `format_price` in `tracker.py` as well (the check asks you to delete it, so
 there is one definition); naming the file `money.py.py` or putting it in another folder (then
-`ModuleNotFoundError: No module named 'money'`); or `int(...)` in `to_paise`.
+`ModuleNotFoundError: No module named 'money'`); or `int(...)` in `to_paise`. The check tries the case that bites:
+`0.29 * 100` is really `28.999999999999996` (chapter 3's tiny leftovers), and `int` cuts that down to `28`.
 :::
 
 :::step{type=concept title="The standard library: batteries included"}
@@ -161,6 +170,8 @@ But installing everything into one shared Python soon goes wrong: project A need
 B needs version 2. The answer is a **virtual environment**: a private folder with its own Python and its own
 packages, one per project.
 
+Make one, outside your project, in the computer's folder for temporary files, `/tmp`:
+
 ```bash run
 cd /tmp && python3 -m venv .venv && . .venv/bin/activate && which python
 ```
@@ -170,29 +181,56 @@ cd /tmp && python3 -m venv .venv && . .venv/bin/activate && which python
 ```
 
 1. `python3 -m venv .venv` creates the environment in a folder called `.venv`.
-2. `. .venv/bin/activate` switches your terminal into it: `python` and `pip` now mean the private ones.
-3. `pip install requests` installs a package into this environment only.
-4. `deactivate` switches back.
+2. `. .venv/bin/activate` switches your terminal into it: from now on `python` and `pip` mean the private ones.
+3. `which python` asks which file runs when you type `python`: the one inside `.venv`.
 
-Here is the proof that it really is private. After installing `requests` inside the environment and running
-`deactivate`, the normal Python cannot see it:
+Look at your prompt. It starts with `(.venv)` now, `(.venv) learner@python-basics:/tmp$`: that is how the terminal
+reminds you that you are inside.
+:::
+
+:::step{type=try title="Install a package, and switch back"}
+Your lab machine can reach PyPI, so you can install a real package into the private space:
+
+```bash run
+. /tmp/.venv/bin/activate && pip install requests
+```
+
+(The first part switches the environment on, in case you opened a new terminal. If you are inside already, it changes
+nothing.) pip prints a line for every file it fetches, because `requests` needs four other packages and pip brings them
+too. The last line says what is installed now. Your version numbers can be newer:
 
 ```text
+Successfully installed certifi-2026.11.20 charset_normalizer-3.5.3 idna-3.22 requests-2.34.2 urllib3-2.8.1
+```
+
+Now the proof that the space really is private. This line asks the private Python for the version of `requests`,
+switches the environment **off** with `deactivate`, and then asks the normal Python for the same package:
+
+```bash run
+cd /workspace && . /tmp/.venv/bin/activate && python -c "import requests; print(requests.__version__)" && deactivate && python3 -c "import requests"
+```
+
+```text
+2.34.2
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
 ModuleNotFoundError: No module named 'requests'
 ```
 
-Try it yourself in the terminal: your lab machine can reach PyPI, so `pip install requests` works. (We did it on
-the lab machine: it installed requests 2.34.2 into `/tmp/.venv` in a few seconds, and after `deactivate` the
-normal Python said `No module named 'requests'`, exactly as above.)
+The private Python has it, the normal one does not: the error is the proof, not a mistake of yours.
+
+Look at the prompt once more: `(.venv)` is gone. That matters. Inside an environment you have only what you installed
+there, so a terminal you leave inside it cannot find other tools, such as the test tool of the next chapter. When you are
+done, type `deactivate`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 After `from money import format_price`, how do you call it?
 :::
-- [x] `format_price(120)`
 - [ ] `money.format_price(120)`
 - [ ] `import format_price(120)`
+- [x] `format_price(120)`
 :::explain
 `from ... import ...` brings the name itself in, so you use it directly. With `import money` you would write
 `money.format_price(120)`.
@@ -203,9 +241,9 @@ After `from money import format_price`, how do you call it?
 :::question
 What is the median of `[3, 1, 100]`?
 :::
-- [x] `3`
 - [ ] `34.67`
 - [ ] `1`
+- [x] `3`
 :::explain
 Sorted, the numbers are 1, 3, 100: the middle one is 3. The average would be 34.67, pulled up by the 100.
 :::
@@ -215,12 +253,12 @@ Sorted, the numbers are 1, 3, 100: the middle one is 3. The average would be 34.
 :::question
 Why use a virtual environment for each project?
 :::
-- [ ] It makes Python faster
-- [x] Each project gets its own packages and versions, without clashing with others
-- [ ] pip only works inside one
+- [x] Two projects can need different versions of the same package
+- [ ] Python starts faster when it has fewer packages to load
+- [ ] pip can install packages only inside an environment
 :::explain
-A virtual environment keeps a project's packages separate, so two projects can need different versions of the
-same package.
+A virtual environment keeps a project's packages separate from everyone else's, so each project gets exactly the
+versions it needs, and nothing you install for one can break another.
 :::
 :::
 

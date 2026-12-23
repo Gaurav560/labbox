@@ -187,17 +187,26 @@ last one: `200`); `range(len(amounts) + 1)` goes one position too far and crashe
 `IndexError: list index out of range`. The positions of a list of 3 items are exactly 0, 1 and 2.
 :::
 
-:::step{type=concept title="The debugger: pause the program and look around"}
+:::step{type=concept title="The debugger: pause the program and look around" file="06-finding-bugs/pause.py" line="2-10"}
 `print` is great, but sometimes you want to **pause** the program in the middle and ask questions. That is what
 a **debugger** does, and Python has one built in, called **pdb**.
 
-Put this line where you want the program to pause:
+You put one line where you want the program to pause: `breakpoint()`. Open `pause.py`. It is the function from the
+worked example, and where the `print` was, there is now a `breakpoint()`:
 
 ```python
-breakpoint()
+def doubled_total(prices):
+    total = 0
+    for price in prices:
+        breakpoint()
+        total = total + price
+    return total * 2
+
+
+print(doubled_total([10, 20]))
 ```
 
-When Python reaches it, the program stops and shows a `(Pdb)` prompt. Now you can type commands:
+When Python reaches that line, the program stops and shows a `(Pdb)` prompt. Now you can type commands:
 
 | Command | Does |
 |---|---|
@@ -206,34 +215,35 @@ When Python reaches it, the program stops and shows a `(Pdb)` prompt. Now you ca
 | `c` | **c**ontinue until the next breakpoint (or the end) |
 | `q` | **q**uit the program |
 
-Here is a real session. With `breakpoint()` placed as the first line inside the loop of the buggy
-`daily_total`, and the function called like this:
+Try it. Run the file, then type what you see after each `(Pdb)` below, with Enter after each one:
 
 ```bash run
-cd /workspace/06-finding-bugs && python3 -c "from spending import daily_total; print(daily_total([120, 80, 100]))"
+cd /workspace/06-finding-bugs && python3 pause.py
 ```
 
 ```text
-> /workspace/06-finding-bugs/spending.py(10)daily_total()
--> total = total + amounts[i]
-(Pdb) p i
-1
-(Pdb) p amounts[i]
-80
+> /workspace/06-finding-bugs/pause.py(6)doubled_total()
+-> total = total + price
+(Pdb) p price
+10
 (Pdb) p total
 0
 (Pdb) c
-> /workspace/06-finding-bugs/spending.py(10)daily_total()
--> total = total + amounts[i]
-(Pdb) p i, total
-(2, 80)
+> /workspace/06-finding-bugs/pause.py(6)doubled_total()
+-> total = total + price
+(Pdb) p price, total
+(20, 10)
 (Pdb) c
-180
+60
 ```
 
-The first line tells you where it paused: `spending.py`, line 10, inside `daily_total`, and `->` shows the line
-about to run. On the very first pause, `i` is already `1` and the amount is `80`: the `120` was skipped before
-anything happened. The debugger let you look *inside* the moment the bug is born.
+The first line tells you where it paused: `pause.py`, line 6, inside `doubled_total`, and `->` shows the line about
+to run. On the first pause `price` is `10` and `total` is still `0`, because the adding has not happened yet. After
+`c` the program goes on to the second lap and pauses again: now `price` is `20` and `total` is `10`. After the last
+`c` nothing stops it any more, and it prints its answer, `60`.
+
+You looked inside a running program and asked whatever you wanted, without writing a single `print`. In the next task
+you can use this on a real bug.
 
 (If you quit with `q`, Python prints a few extra lines ending in `bdb.BdbQuit`. That is just the debugger
 saying goodbye; nothing broke.)
@@ -245,10 +255,14 @@ Fix `over_budget` in `spending.py`, so spending exactly the budget is **not** ov
 - `over_budget([300, 200], 500)` gives `False` (₹500 of ₹500: on budget),
 - `over_budget([300, 250], 500)` gives `True` (₹50 over).
 
-1. Look inside: add `print(f"{left=}")` just before the `return`, or a `breakpoint()`, and run it.
+1. Look inside first. Put `breakpoint()` on a line of its own just before the `return`, save, and run the file. At
+   the `(Pdb)` prompt ask for `p spent` and `p left`. (`print(f"{left=}")` in the same place works too.)
 2. What is `left` when you spend exactly the budget? Is that "over"?
-3. Fix the comparison, remove your debugging line, and run `python3 spending.py`: it should print `300` and
-   `False`.
+3. Fix the comparison, remove your debugging line, and run the file again: it should print `300` and `False`.
+
+```bash run
+cd /workspace/06-finding-bugs && python3 spending.py
+```
 
 Then press **Check**. The usual slip: turning the comparison round to `left >= 0`, which answers the opposite
 question ("is there anything left?"): ₹50 over then says `False`. Over budget means `left` is *below* zero.
@@ -259,8 +273,8 @@ question ("is there anything left?"): ₹50 over then says `False`. Over budget 
 Where do you start reading a traceback?
 :::
 - [ ] The first line, "Traceback (most recent call last)"
-- [x] The last line: the kind of error and its message
 - [ ] The middle frame
+- [x] The last line: the kind of error and its message
 :::explain
 The last line says what went wrong. The frame just above says where; the frames above that say how the program
 got there.
@@ -273,10 +287,10 @@ A function returns a wrong number, with no error. Which tool helps you **first**
 :::
 - [ ] Reading the traceback
 - [x] Printing the variables inside it, lap by lap
-- [ ] Running it again and hoping
+- [ ] Running it once more with the same numbers
 :::explain
-There is no traceback for a wrong answer. Make the hidden values visible with `print` (or pause with
-`breakpoint()`) and compare them with what you expected.
+There is no traceback for a wrong answer, and the same numbers give the same wrong answer again. Make the hidden
+values visible with `print` (or pause with `breakpoint()`) and compare them with what you expected.
 :::
 :::
 
@@ -284,8 +298,8 @@ There is no traceback for a wrong answer. Make the hidden values visible with `p
 :::question
 What does `print(f"{total=}")` show when `total` is `300`?
 :::
-- [ ] `300`
 - [x] `total=300`
+- [ ] `300`
 - [ ] `{total=}`
 :::explain
 The `=` inside the braces prints the variable's name, an equals sign, and its value.

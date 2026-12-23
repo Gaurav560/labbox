@@ -13,13 +13,14 @@ biggest first.
 :::
 
 :::step{type=concept title="Sorting by anything with key" file="11-sorting-and-comprehensions/spends.py" line="2-15"}
-You know `sorted(amounts)` and `reverse=True` from chapter 8. Python sorts numbers by size and strings
-alphabetically. But what if you want words by their **length**?
+You know `sorted(amounts)` and `reverse=True` from chapter 8. Python sorts numbers by size, and text by the
+alphabet (with one surprise, further down). But what if you want words by their **length**?
 
-Sorting by one chosen value is older than Python. An **IBM card sorter** read one chosen column of each punched
-card (cards like the loom's in chapter 5, but holding data, such as a customer's number, instead of a weaving pattern) and dropped the card into one of thirteen pockets, one per
-possible mark in that column, hundreds of cards a minute. To sort by a different thing, the operator chose a
-different column: exactly what `key` does.
+Sorting by one chosen value is older than Python. An **IBM card sorter** sorted punched cards. They look like the
+loom's cards in chapter 5, but their holes stand for data, such as a customer's number, and not for a weaving
+pattern. The machine read one chosen column of each card and dropped the card into one of thirteen pockets: twelve
+for the twelve possible marks in a column, and one for cards that fitted none of them. It sorted hundreds of cards a
+minute. To sort by a different thing, the operator chose a different column: exactly what `key` does.
 
 :::photo{src="/lesson-images/python/card-sorter.webp" alt="An IBM 82 punched card sorter: a long grey machine with a row of open pockets for sorted cards" credit="leighklotz" license="CC BY 2.0" source="https://commons.wikimedia.org/wiki/File:IBM_82_Card_Sorter.jpg"}
 An IBM 82 card sorter at the Computer History Museum. The row of open pockets along the front is where the cards landed, sorted by the one column the operator picked, the way key picks the one thing Python compares.
@@ -33,6 +34,19 @@ sorted(words, key=len)      # ['pav', 'samosa', 'biryani']
 `key=len` means: "before comparing two items, pass each one through `len`, and compare **those** answers". Python
 compares 6, 3 and 7, puts them in order, and gives back the original words in that order. The key can be any
 function that takes one item and gives back something comparable.
+
+Now the surprise. For Python, **every capital letter comes before every small one** (you met this in chapter 4 with
+`"Zebra"` and `"apple"`). So a list that mixes both comes out in an odd order, and a key puts it right:
+
+```python
+fruits = ["banana", "Apple", "cherry", "Date"]
+sorted(fruits)                  # ['Apple', 'Date', 'banana', 'cherry']
+sorted(fruits, key=str.lower)   # ['Apple', 'banana', 'cherry', 'Date']
+```
+
+`str.lower` is the `.lower()` you know from chapter 7, written as a function you can hand over: no brackets, because
+you do not call it yourself, `sorted` does. Python compares the words in small letters, and gives them back exactly as
+they were. Use it whenever you sort names that people typed.
 
 Open `spends.py` and run it to see sorting and the rest of this chapter in action:
 
@@ -49,8 +63,8 @@ cd /workspace/11-sorting-and-comprehensions && python3 spends.py
 ['pav', 'samosa', 'biryani']
 ```
 
-Line three proves `sorted` left the original list alone. Lines four and five are comprehensions, coming next.
-
+Line three proves `sorted` left the original list alone. Lines four and five come from comprehensions, which you meet
+later in this chapter.
 :::
 
 :::step{type=concept title="lambda: a tiny function, right where you need it"}
@@ -101,6 +115,33 @@ sorted(items, key=lambda i: (-i["price"], i["name"]))
 Two rules in one key. Your second task uses exactly this idea with expenses.
 :::
 
+:::step{type=try title="max and min take a key too" file="11-sorting-and-comprehensions/sorting.py" line="2-8"}
+Often you do not need the whole list in order. You only want the biggest item, or the smallest. `max` and `min` do
+that, and they take the same `key`.
+
+Open `sorting.py`. At the top is `WEEK`: one week of Pocket's expenses, each one a dictionary. Ask for the biggest
+expense, and for the name of the smallest:
+
+```bash run
+cd /workspace/11-sorting-and-comprehensions && python3 -c "from sorting import WEEK; print(max(WEEK, key=lambda e: e['amount'])); print(min(WEEK, key=lambda e: e['amount'])['name'])"
+```
+
+```text
+{'name': 'rent', 'amount': 9000}
+bus
+```
+
+1. The key says what to compare: the amounts. Without it, `max(WEEK)` stops with `TypeError: '>' not supported between
+   instances of 'dict' and 'dict'`: Python cannot know which of two dictionaries is "bigger".
+2. You get back the **whole item**, not its amount. That is why the first line shows the complete dictionary. Add
+   `['name']` after the closing bracket, as in the second one, to read a single value from it.
+3. If several items share the biggest amount, you get the first of them.
+4. An empty list has no biggest item. `max` then stops with a `ValueError`, key or not, so check for an empty list
+   first, as you did in `min_max` in chapter 10.
+
+You will use this again in chapter 16 (the biggest expense in a pocket) and in the capstone.
+:::
+
 :::step{type=concept title="List comprehensions: a loop in one line"}
 Here is a loop you can already write, and the same thing as a **list comprehension**:
 
@@ -133,8 +174,8 @@ Comprehensions always build a **new** list; the original is never touched.
 What is `[a // 100 for a in [120, 45, 900] if a > 100]`?
 :::
 - [ ] `[120, 900]`
-- [x] `[1, 9]`
 - [ ] `[1, 0, 9]`
+- [x] `[1, 9]`
 :::explain
 The `if` keeps only 120 and 900 (45 is not over 100). Then the expression at the front, `a // 100`, turns them
 into `1` and `9`.
@@ -155,8 +196,9 @@ cd /workspace/11-sorting-and-comprehensions && python3 -c "from sorting import l
 Then press **Check**. It also tries a limit of `120`: books and lunch cost exactly 120, which is not *greater*, so
 the answer is `["rent", "phone"]`.
 
-The usual slips: keeping the whole dictionaries instead of their names (`[e for e in ...]` instead of
-`[e["name"] for e in ...]`); or `>=`, which lets the 120s in.
+The usual slips: keeping the whole dictionaries, so you see `[{'name': 'rent', 'amount': 9000}, {'name': 'phone',
+'amount': 599}]` (the part at the front of a comprehension decides what goes into the new list, and here that is only
+the name); or `>=`, which lets the 120s in.
 :::
 
 :::step{type=task task=by_amount title="Your turn: biggest first"}
@@ -187,9 +229,9 @@ Two slips worth seeing (we tried both):
 :::question
 What does `sorted(["bb", "a", "ccc"], key=len, reverse=True)` give?
 :::
-- [x] `["ccc", "bb", "a"]`
 - [ ] `["a", "bb", "ccc"]`
 - [ ] `["ccc", "a", "bb"]`
+- [x] `["ccc", "bb", "a"]`
 :::explain
 `key=len` compares lengths 2, 1 and 3; `reverse=True` puts the longest first.
 :::
@@ -199,8 +241,8 @@ What does `sorted(["bb", "a", "ccc"], key=len, reverse=True)` give?
 :::question
 What is `[n * n for n in range(4)]`?
 :::
-- [ ] `[1, 4, 9, 16]`
 - [x] `[0, 1, 4, 9]`
+- [ ] `[1, 4, 9, 16]`
 - [ ] `[0, 2, 4, 6]`
 :::explain
 `range(4)` gives 0, 1, 2 and 3, and each is squared: 0, 1, 4, 9.
@@ -211,9 +253,9 @@ What is `[n * n for n in range(4)]`?
 :::question
 What does `lambda e: e["amount"]` give back for `{"name": "jelly", "amount": 15}`?
 :::
-- [x] `15`
 - [ ] `"jelly"`
 - [ ] The whole dictionary
+- [x] `15`
 :::explain
 A lambda returns whatever comes after its colon: here, the value under `"amount"`.
 :::
@@ -244,6 +286,8 @@ within each amount. It is also why the amount-only sort above looked right for `
 You can now:
 
 - Sort by anything with `key=`, biggest first with `reverse=True` or a minus sign, and by two rules with a tuple.
+- Sort names that mix capital and small letters with `key=str.lower`.
+- Pick the biggest or smallest item with `max` and `min` and a `key`.
 - Write tiny functions inline with `lambda`.
 - Turn a filter-and-collect loop into one line: `[expr for x in items if condition]`.
 - Know when a plain loop is clearer than a clever comprehension.

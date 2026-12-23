@@ -3,7 +3,7 @@ Search for "samosa" in some shop apps and nothing comes up, because the menu say
 space at the end into a form, and suddenly the site says it does not know you. Have you ever wondered why
 computers are so fussy about text?
 
-To a computer, text is a row of characters, and `c` and `C` are simply different characters. A space is a
+To a computer, text is a row of characters, and `s` and `S` are simply different characters. A space is a
 character too. So the same word can hide in a hundred messy shapes, and programs that work with real people's
 typing spend a surprising amount of effort **cleaning text up**.
 
@@ -48,9 +48,9 @@ A string is beads on a thread: each bead a character, each with its place in the
 :::question
 `word = "Samosa"` has 6 characters. What happens with `word[6]`?
 :::
+- [x] An `IndexError`
 - [ ] It gives `"a"`, the last character
 - [ ] It gives an empty string `""`
-- [x] An `IndexError`
 :::explain
 Six characters have the positions 0 to 5. Position 6 does not exist, so Python stops with
 `IndexError: string index out of range`. To get the last character, use `word[-1]` or `word[len(word) - 1]`.
@@ -180,8 +180,9 @@ Two more tools you will reach for:
 - `"Roll" in "Paneer Roll"` is `True`: `in` asks whether one string appears inside another. It is
   case-sensitive, so `"roll" in "Paneer Roll"` is `False`. Compare lowered text when case should not matter:
   `"roll" == "Roll".lower()` is `True`.
-- f-strings can line text up in columns: `f"{'rice':<8}|{15:>5}|"` gives `rice    |   15|`. `<8` pads to 8
-  characters on the left side, `>5` to 5 on the right. Receipts love this.
+- f-strings can line text up in columns: `f"{'rice':<8}|{15:>5}|"` gives `rice    |   15|`. `<8` makes the piece 8
+  characters wide with the text at the left and the spaces after it. `>5` makes it 5 wide with the text at the right
+  and the spaces before it. Receipts love this: names on the left, prices on the right.
 :::
 
 :::step{type=task task=clean_name title="Your turn: a tidy name"}
@@ -234,18 +235,19 @@ Strings never change. `strip()` gave back a new string, but nobody stored it, so
 :::question
 What does `"-".join(["a", "b", "c"])` give?
 :::
-- [x] `"a-b-c"`
 - [ ] `"-a-b-c-"`
 - [ ] `["a-", "b-", "c"]`
+- [x] `"a-b-c"`
 :::explain
 `join` puts the glue only *between* the pieces, never at the ends.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: characters from every language"}
-Python strings are **Unicode**: they hold characters from every writing system in the world, not just English
-letters. The **Rosetta Stone** carries one decree in three scripts (Egyptian hieroglyphs, Demotic and Greek), and
-that is how hieroglyphs were finally read. A single Python string could hold all three.
+Python strings are **Unicode**: they hold characters from almost every writing system in the world, not just English
+letters. Even very old ones. The **Rosetta Stone** carries one decree in three scripts (Egyptian hieroglyphs, Demotic
+and Greek), and that is how hieroglyphs were finally read. Unicode has more than a thousand hieroglyphs and all the
+Greek letters, so one Python string can hold both.
 
 :::photo{src="/lesson-images/python/rosetta-stone.webp" alt="The Rosetta Stone, a dark grey stone slab covered in three bands of carved writing, in the British Museum" credit="Hans Hillewaert" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File:Rosetta_Stone.JPG"}
 The Rosetta Stone, British Museum: one decree from 196 BC, carved in three scripts. Because the Greek could be read, scholars could work out the hieroglyphs. Different scripts holding the same meaning is exactly the problem Unicode solves for computers.

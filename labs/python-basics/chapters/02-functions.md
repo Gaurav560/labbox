@@ -244,8 +244,8 @@ Check it in the terminal:
 cd /workspace/02-functions && python3 -c "from math_utils import add; print(add(2, 3))"
 ```
 
-Then press **Check**. The usual slip: `print(a + b)` instead of `return a + b`. The terminal shows `5`, then `None`
-(the second line is what the function gave back), and the check says the function returned `None`.
+Then press **Check**. The usual slip: `print` where `return` should be. The terminal shows `5`, then `None`
+(the second line is what the function gave back), and the check says the function gave back `None`.
 :::
 
 :::step{type=task task=is_even title="Your turn: is it even?"}
@@ -279,7 +279,8 @@ Traceback (most recent call last):
 TypeError: greet() missing 1 required positional argument: 'name'
 ```
 
-Read it from the bottom, as you learned in chapter 1. `TypeError` is the kind of mistake; the message names
+Read it from the bottom, as you learned in chapter 1. (`"<string>"` stands where a file name usually is: this code
+came from the command itself, after `-c`, and not from a file.) `TypeError` is the kind of mistake; the message names
 the function, `greet()`, and says exactly what is missing: the argument for the parameter `name`. Python
 does not guess. If a function asks for one input, you must give it one.
 :::
@@ -308,8 +309,8 @@ print(triple(5))
 :::question
 A function has a `print(...)` line but no `return`. What does calling it give back?
 :::
-- [ ] What it printed
 - [x] `None`
+- [ ] What it printed
 - [ ] An error
 :::explain
 Printing only shows something on the screen. A function without `return` gives back `None`.
@@ -320,8 +321,8 @@ Printing only shows something on the screen. A function without `return` gives b
 :::question
 What is `10 % 3`?
 :::
-- [ ] `3`
 - [x] `1`
+- [ ] `3`
 - [ ] `3.33`
 :::explain
 `%` gives the remainder: 10 is 3 times 3, with 1 left over.
@@ -338,7 +339,8 @@ def welcome(city: str) -> str:
 
 `city: str` says "city should be a string", and `-> str` says "this gives back a string". These are **type
 hints**: notes for people and for tools that check your code. Python itself does not check them when it runs:
-`welcome(42)` still runs. You will use them in chapter 16, for the parts of an expense.
+`welcome(42)` still runs. No task in this course needs them. You will see them again in chapter 16 (in its own "Go
+deeper") and in a file somebody else wrote in chapter 20, and much of the Python you meet at work has them.
 
 **Docstrings.** A string right under the `def` line describes the function. Three quotes `"""` let a string
 run over several lines. Tools show it as help, and so does Python: `help(double)` prints it.

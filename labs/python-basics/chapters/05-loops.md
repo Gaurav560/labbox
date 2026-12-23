@@ -125,8 +125,8 @@ print(total)
 What does it print?
 :::
 - [ ] `650`
-- [x] `80`
 - [ ] `0`
+- [x] `80`
 :::explain
 On every lap, `total` is reset to 0 and then gets just that one amount. After the last lap it holds only the
 last amount, `80`. Setting up the answer belongs **before** the loop, so it happens once.
@@ -237,8 +237,8 @@ was not negative. "There is nothing to find" is only true **after** the whole lo
 :::question
 What numbers does `range(4)` give?
 :::
-- [ ] 1, 2, 3, 4
 - [x] 0, 1, 2, 3
+- [ ] 1, 2, 3, 4
 - [ ] 0, 1, 2, 3, 4
 :::explain
 `range(4)` starts at 0 and stops before 4: four numbers, 0 to 3.
@@ -250,8 +250,8 @@ What numbers does `range(4)` give?
 In `week = [120, 450, 80]`, what is `week[1]`?
 :::
 - [ ] `120`
-- [x] `450`
 - [ ] `80`
+- [x] `450`
 :::explain
 Positions start at 0, so `week[0]` is 120 and `week[1]` is the second item, 450.
 :::
@@ -261,8 +261,8 @@ Positions start at 0, so `week[0]` is 120 and `week[1]` is the second item, 450.
 :::question
 A `return` runs inside a `for` loop, on its second lap. What happens?
 :::
-- [ ] The loop finishes all its laps, then the function returns
 - [x] The function ends immediately, loop and all
+- [ ] The loop finishes all its laps, then the function returns
 - [ ] Only that lap ends; the loop goes on
 :::explain
 `return` ends the whole function at once. Nothing after it runs, not even the rest of the loop.
@@ -286,7 +286,16 @@ print(months, savings)
 It prints `4 1200`: after three months there is only ₹900, so a fourth lap is needed.
 
 **break and continue.** Inside any loop, `break` jumps out of the loop at once, and `continue` skips the rest
-of this lap and goes straight to the next one.
+of this lap and goes straight to the next one. Here `continue` leaves the refunds out:
+
+```python
+for amount in [120, -50, 80]:
+    if amount < 0:
+        continue            # a refund: on to the next amount
+    print("Spent", amount)
+```
+
+It prints `Spent 120` and `Spent 80`. On the second lap Python meets `continue`, so it never reaches the `print`.
 
 **The loop that never ends.** If a `while` condition never becomes false (say you forgot
 `savings = savings + 300`), the loop runs forever. Press **Ctrl+C** in the terminal to stop it. Python stops

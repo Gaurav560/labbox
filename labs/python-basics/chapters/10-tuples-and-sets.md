@@ -198,8 +198,8 @@ So the rule of thumb: when the main question is "is this thing in my collection?
 :::question
 Which line fails?
 :::
-- [ ] `t = (1, 2, 3); print(t[0])`
 - [x] `t = (1, 2, 3); t[0] = 9`
+- [ ] `t = (1, 2, 3); print(t[0])`
 - [ ] `a, b, c = (1, 2, 3)`
 :::explain
 Tuples cannot change, so assigning to `t[0]` raises a `TypeError`. Reading and unpacking are fine.
@@ -221,8 +221,8 @@ A set keeps each item once, so the second `"pen"` disappears: two items.
 :::question
 `a = {1, 2, 3}` and `b = {2, 3, 4}`. What is `sorted(a - b)`?
 :::
-- [x] `[1]`
 - [ ] `[4]`
+- [x] `[1]`
 - [ ] `[1, 4]`
 :::explain
 `a - b` is "in `a` but not in `b`": only `1`. The items in either but not both would be `a ^ b`, which is `{1, 4}`.

@@ -1,7 +1,8 @@
 :::step{type=story title="How do real tools know what you want?"}
 When you type `python3 hello.py`, how does `python3` know which file to run? When you type `ls -l`, how does `ls`
 know you want the long list? You give them **arguments**: words after the program's name. Every tool developers
-use all day (`git`, `pip`, `pytest`) works this way, and none of them asks "which file?" with `input()`.
+use all day (`git`, `pip`, `pytest`) works this way. They do not stop to ask "which file?" with `input()` (chapter 3),
+because then nothing else could run them: a script, a timer or a test has nobody at the keyboard.
 
 Today Pocket becomes a real command-line tool. You will run it as `python3 summary.py expenses.csv --top 2`, it
 will print your biggest spending categories, give a polite one-line message when something is wrong, and even
@@ -47,6 +48,8 @@ args = parser.parse_args()
 
 print(args.km, args.unit)
 ```
+
+It prints `42.195 miles`. (The arithmetic is left out: here you only want to see how the words arrive.)
 
 1. `ArgumentParser(description=...)` creates the parser; the description appears in the help page.
 2. `add_argument("km", type=float)` adds a **positional** argument: required, and converted to a float for you.
@@ -105,9 +108,9 @@ In `summary.py`, write the program:
 cd /workspace/18-running-a-program && python3 summary.py expenses.csv --top 2
 ```
 
-It must print exactly `rent: 18000.00` and `shopping: 4095.00`. Chapter 11 has the tool for "biggest first", and
-`totals.items()` gives you the pairs to sort: each pair is a `(category, amount)` tuple, so the key is
-`lambda pair: pair[1]`. Then a slice keeps the first `args.top` of them. Then press **Check**.
+It must print exactly `rent: 18000.00` and `shopping: 4095.00`. You have every piece already. `totals.items()` gives you
+`(category, amount)` pairs, and in chapter 12's worked example you sorted the `(place, count)` pairs of a vote and kept
+the first two with a slice. This is the same job; only the number to keep comes from `args` now. Then press **Check**.
 
 The usual slips: leaving out `type=int`, so `args.top` is the text `"2"`, and the slice fails with
 `TypeError: slice indices must be integers or None or have an __index__ method` (we tried it); sorting the
@@ -129,15 +132,24 @@ professional tool:
   normal output;
 - exits with a non-zero code, with `sys.exit(1)`.
 
-```text
-$ python3 summary.py missing.csv
-File not found: missing.csv
-$ echo $?
-1
+See what your program does today when the file is not there. (`;` means "and then, whatever happened, run this too", so
+the second command shows the exit code of the first.)
+
+```bash run
+cd /workspace/18-running-a-program && python3 summary.py missing.csv; echo "exit code $?"
 ```
 
-That is chapter 14's `try` / `except FileNotFoundError`, plus a friendly message and the right exit code.
-(argparse already does this for missing arguments: it exits with code 2 and a usage line.)
+You get a traceback that ends in `FileNotFoundError: [Errno 2] No such file or directory: 'missing.csv'`. All of it is
+true, and none of it is meant for a person who mistyped a name. The exit code is 1 already, because Python itself gives
+1 when a program stops with a traceback. After your next task, the same line prints only this:
+
+```text
+File not found: missing.csv
+exit code 1
+```
+
+That is chapter 14's `try` / `except FileNotFoundError`, plus a friendly message and an exit code that you choose
+yourself. (argparse already does this for missing arguments: it exits with code 2 and a usage line.)
 :::
 
 :::step{type=concept title="Quiet on import: the __main__ check"}
@@ -178,7 +190,7 @@ nothing. Then press **Check**.
 The usual slips: printing the message but forgetting `sys.exit(1)`, so the exit code is still 0 and other tools
 think it worked; putting the `try` around the whole program, so the error message hides other bugs too (catch
 only `FileNotFoundError`, around the `read_totals` call); or leaving the work at the top level, so the import
-prints the usage message.
+prints argparse's usage message, `error: the following arguments are required: path`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -210,8 +222,8 @@ wrong usage.
 :::question
 In `summary.py`, what is `__name__` when another file does `import summary`?
 :::
-- [ ] `"__main__"`
 - [x] `"summary"`
+- [ ] `"__main__"`
 :::explain
 `__name__` is `"__main__"` only for the file you run directly. An imported module's `__name__` is its own name.
 :::

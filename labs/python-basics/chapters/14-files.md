@@ -206,11 +206,12 @@ and `float(None)` raises a different one: `TypeError: float() argument must be a
 :::question
 What does `with` do for you?
 :::
-- [ ] It makes the file read faster
+- [ ] It reads the whole file into memory at once, which is faster
 - [x] It closes the file when the block ends, even after an error
-- [ ] It creates the file
+- [ ] It creates the file first if it is not there yet
 :::explain
-`with` guarantees the file is closed, which also makes sure everything written reaches the disk.
+`with` guarantees that the file is closed. (Creating a file is the job of the mode, `"w"` or `"a"`.) Closing also sends
+off everything you wrote, so nothing is left waiting in your program's memory.
 :::
 :::
 
@@ -230,8 +231,8 @@ Everything in a text file is text. Convert it yourself with `float(...)`, and ha
 :::question
 What does `f.write("rice")` followed by `f.write("bus")` put in the file?
 :::
-- [ ] Two lines: `rice` and `bus`
 - [x] One line: `ricebus`
+- [ ] Two lines: `rice` and `bus`
 :::explain
 `write` adds no new line of its own. Write `"rice\n"` and `"bus\n"` to get two lines.
 :::
@@ -239,8 +240,10 @@ What does `f.write("rice")` followed by `f.write("bus")` put in the file?
 
 :::step{type=deep-dive title="Go deeper: encodings, paths and JSON"}
 **Encoding.** A text file is stored as bytes. To turn bytes back into characters, Python needs the file's
-**encoding**, and the world's standard is UTF-8 (chapter 7's Go deeper). Professional code says it explicitly:
-`open(path, encoding="utf-8")`, so the program works the same on every computer.
+**encoding**, and the world's standard is UTF-8 (chapter 7's Go deeper). If you do not name one, Python 3.15 and newer
+use UTF-8. Older versions, such as the 3.12 in your lab, use what the computer is set to, and on some computers that is
+not UTF-8. Professional code says it explicitly: `open(path, encoding="utf-8")`, so the program works the same on every
+computer and with every version.
 
 **Paths.** `"expenses.csv"` means "in the current folder". Python's `pathlib` module treats paths as objects:
 
@@ -251,8 +254,10 @@ p.exists()          # True or False
 p.read_text()       # the whole file as one string
 ```
 
-**JSON.** For saving dictionaries and lists, CSV is clumsy. The `json` module writes them as text and reads them
-back exactly: `json.dump(data, f)` and `json.load(f)`. Most web APIs speak JSON.
+**JSON.** For saving dictionaries and lists, CSV is clumsy. The `json` module writes them to a file as text with
+`json.dump(data, f)`, and reads them back with `json.load(f)`. Most web APIs speak JSON. Two things change on the way,
+because JSON has fewer types than Python: a tuple comes back as a list, and the keys of a dictionary always come back
+as text. We turned `{1: (2, 3)}` into JSON and back, and got `{'1': [2, 3]}`.
 :::
 
 :::step{type=recap title="What you can do now"}

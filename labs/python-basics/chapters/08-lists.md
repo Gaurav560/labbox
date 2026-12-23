@@ -119,8 +119,8 @@ In the loop above, the test is `if amount > 500`. Which test would keep each ite
 `result` list as you go?
 :::
 - [ ] `if amount in amounts`
-- [x] `if amount not in result`
 - [ ] `if result.count(amount) > 1`
+- [x] `if amount not in result`
 :::explain
 `result` holds what you have kept so far. Append an item only when it is **not in** `result` yet, and every
 item lands there once, in the order it first appeared.
@@ -233,8 +233,8 @@ value.
 :::question
 After `a = [1, 2]`, `b = a`, `b.append(3)`, what is `a`?
 :::
-- [ ] `[1, 2]`
 - [x] `[1, 2, 3]`
+- [ ] `[1, 2]`
 :::explain
 `b = a` gives the same list a second name. Appending through `b` changes the one list both names share.
 :::
@@ -245,8 +245,8 @@ After `a = [1, 2]`, `b = a`, `b.append(3)`, what is `a`?
 What is `[10, 20, 30, 40][1:3]`?
 :::
 - [ ] `[10, 20, 30]`
-- [x] `[20, 30]`
 - [ ] `[20, 30, 40]`
+- [x] `[20, 30]`
 :::explain
 The slice starts at position 1 (`20`) and stops before position 3: `[20, 30]`.
 :::

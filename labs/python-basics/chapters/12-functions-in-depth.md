@@ -168,8 +168,8 @@ def log(message, history=None):
 With the buggy `add_item`, what does a **third** call, `add_item("eggs")`, give back?
 :::
 - [ ] `['eggs']`
-- [x] `['mint', 'bread', 'eggs']`
 - [ ] An error
+- [x] `['mint', 'bread', 'eggs']`
 :::explain
 All three calls share the one default list made when `def` ran, so it keeps everything ever added to it. It
 gets stranger: we printed all three calls on one line, `print(add_item("mint"), add_item("bread"),
@@ -194,15 +194,15 @@ Then press **Check**.
 
 The usual slip: `if not basket:` instead of `if basket is None:`. It passes the first two lines, but a caller who
 passes their own **empty** basket loses it: `not []` is also `True`, so the function makes a new list, and we
-saw the caller's basket stay `[]`. `is None` asks exactly "was nothing given?".
+saw the caller's basket stay `[]`. `is None` asks exactly "was nothing given?". The check tries an empty basket too.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 With `def greet(name, greeting="Hello")`, what does `greet("Asha", greeting="Hi")` give?
 :::
-- [ ] `'Hello, Asha!'`
 - [x] `'Hi, Asha!'`
+- [ ] `'Hello, Asha!'`
 - [ ] An error
 :::explain
 A named argument replaces the default for that call.
@@ -214,8 +214,8 @@ A named argument replaces the default for that call.
 Inside `def f(*nums)`, what is `nums` when you call `f(4, 5)`?
 :::
 - [ ] `[4, 5]`
-- [x] `(4, 5)`
 - [ ] `4`
+- [x] `(4, 5)`
 :::explain
 A starred parameter collects the arguments into a tuple.
 :::

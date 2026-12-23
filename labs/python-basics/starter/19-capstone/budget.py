@@ -1,4 +1,4 @@
-# Inherited from a colleague who has left. The tests in production are failing.
+# Inherited from a colleague who has left. Its tests are failing.
 # TODO (task fix_budget): find out how over_budget fails, and fix it.
 
 

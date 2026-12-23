@@ -126,8 +126,9 @@ cd /workspace/13-errors && python3 -c "from errors import to_number; print(to_nu
 Then press **Check**.
 
 The usual slips: returning `None` instead of raising (the caller then gets a quiet wrong value, chapter 6's
-whisper); a message that leaves out the bad text in single quotes, `'abc'` (the check looks for it in the message);
-or a bare `except:` with no exception name, which would also swallow bugs.
+whisper); letting Python's own message through, `could not convert string to float: 'abc'`, or writing one with other
+words (the check looks for the words of the task, `'abc' is not a number`, with the bad text in single quotes); or a
+bare `except:` with no exception name, which would also swallow bugs.
 :::
 
 :::step{type=concept title="try and except: handle it and carry on"}
@@ -175,7 +176,7 @@ except ValueError:
 :::
 - [ ] It prints `caught`
 - [x] It stops with a `ZeroDivisionError`
-- [ ] Nothing happens
+- [ ] It prints nothing, and the program goes on
 :::explain
 `except ValueError` only catches `ValueError`s. Dividing by zero raises a `ZeroDivisionError`, which this block
 does not match, so it is not caught and the program stops. That is exactly what you want when the error is one
@@ -205,8 +206,8 @@ so `safe_sum([])` gives back `0`, a whole number, not `0.0`.
 :::question
 Which exception does `{"jelly": 15}["cookie"]` raise?
 :::
-- [ ] `ValueError`
 - [x] `KeyError`
+- [ ] `ValueError`
 - [ ] `IndexError`
 :::explain
 A missing dictionary key raises a `KeyError`. A missing list position raises an `IndexError`.
@@ -217,9 +218,9 @@ A missing dictionary key raises a `KeyError`. A missing list position raises an 
 :::question
 Why is `except Exception:` around a whole program usually a bad idea?
 :::
-- [ ] It is slower
-- [x] It hides real bugs, like typos, along with the errors you meant to handle
-- [ ] Python does not allow it
+- [ ] It makes every line of the program run more slowly
+- [ ] It catches the first error only, and lets the next ones through
+- [x] It hides real bugs as well, such as a misspelled name
 :::explain
 Catching everything also catches the mistakes you did not expect, so they vanish instead of showing up. Catch only
 the specific exceptions you know how to handle.
@@ -230,8 +231,8 @@ the specific exceptions you know how to handle.
 :::question
 In a `try` block, the first line raises an exception. Do the other lines of the `try` block run?
 :::
-- [ ] Yes, all of them
 - [x] No: Python jumps straight to the matching `except`
+- [ ] Yes: they all run, and then the `except` block does
 :::explain
 The moment an exception is raised, the rest of the `try` block is skipped.
 :::

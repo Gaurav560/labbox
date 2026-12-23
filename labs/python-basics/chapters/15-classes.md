@@ -5,7 +5,7 @@ knows how to do things: a string knows how to `.upper()`, a list knows how to `.
 But Python has never heard of an expense. Until now, Pocket has described one with a dictionary,
 `{"name": "lunch", "amount": 120}`, and kept the functions that work on it somewhere else. Wouldn't it be nicer to
 make a **new type**, `Expense`, that holds its own data *and* knows how to describe itself? That is exactly what a
-**class** does, and almost every large program in the world is built from classes.
+**class** does, and most large programs written in Python or Java are built from classes.
 
 :::mission
 Design two classes: `Expense`, one thing you spent money on, and `Pocket`, which holds your expenses and knows
@@ -149,7 +149,18 @@ class Pocket:
 ```
 
 Then methods work on that list: `add` appends to `self.expenses`, `total` adds up the amounts, `biggest` finds
-the largest. Inside them you use everything from Part 2: loops, `sum`, `max` with a `key` (chapter 11).
+the largest. Inside them you use what you know already: loops, `sum`, and `max` with a `key` (chapter 11).
+
+One thing is different now. In chapter 11 each expense was a dictionary, so the key read `e["amount"]`. An object's
+values are read with a dot. With the pen and the cake from `shop.py`:
+
+```python
+max([pen, cake], key=lambda i: i.price)         # the whole cake object
+max([pen, cake], key=lambda i: i.price).name    # 'cake'
+```
+
+Written the old way, `i["price"]`, it stops with `TypeError: 'Item' object is not subscriptable`. "Not subscriptable"
+means: square brackets do not work on this kind of value.
 
 Now the trap, chapter 13's shared list in a new disguise. Writing the list **in the class body**, outside
 `__init__`, looks almost the same:
@@ -183,9 +194,9 @@ cd /workspace/15-classes && python3 -c "from pocket import Expense, Pocket; p = 
 Then press **Check**.
 
 The usual slips: `max(self.expenses)` without a key fails, because Python does not know how to compare two
-expenses: `TypeError: '>' not supported between instances of 'Expense' and 'Expense'` (give `max` a key, chapter
-11); calling `max` on an empty pocket raises `ValueError` (check first, return `None`); and the list in the class
-body, from the trap step.
+expenses: `TypeError: '>' not supported between instances of 'Expense' and 'Expense'` (give `max` a key, as in the
+step before); calling `max` on an empty pocket raises `ValueError` (check first, return `None`); and the list in the
+class body, from the trap step.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -193,8 +204,8 @@ body, from the trap step.
 When does `__init__` run?
 :::
 - [ ] When Python reads the `class` line
-- [x] Every time a new object is created
 - [ ] Every time a method is called
+- [x] Every time a new object is created
 :::explain
 `__init__` sets up each new object, so it runs once per object, at the moment it is made.
 :::
@@ -204,8 +215,8 @@ When does `__init__` run?
 :::question
 In `cake.with_tax(5)`, what is `self` inside `with_tax`?
 :::
-- [x] The `cake` object
 - [ ] The class `Item`
+- [x] The `cake` object
 - [ ] `5`
 :::explain
 The object before the dot is passed in as `self`, and `5` arrives as `percent`.
@@ -232,8 +243,9 @@ def __repr__(self):
     return f"Item({self.name!r}, {self.price})"
 ```
 
-Now `print(pen)` shows `Item('pen', 15)`. Methods with double underscores are how your classes plug into Python's
-own features: `__len__` makes `len(...)` work, `__eq__` makes `==` work.
+Now `print(pen)` shows `Item('pen', 15)`. (`!r` inside the braces of an f-string puts in the text the way you would
+write it in code, with its quotes: `'pen'` and not `pen`.) Methods with double underscores are how your classes plug
+into Python's own features: `__len__` makes `len(...)` work, `__eq__` makes `==` work.
 
 **dataclasses.** For classes that mostly hold data, Python can write `__init__` and `__repr__` for you:
 

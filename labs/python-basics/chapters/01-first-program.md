@@ -23,17 +23,20 @@ Python is one of the most used programming languages in the world. It started as
 project.
 
 :::before{title="Before Python"}
-In the late 1980s, programmers mostly chose between two kinds of tools. **C** is a language that runs very
-fast, but you write long, careful code and manage the computer's memory by hand, so one small memory mistake
-can crash the whole program. **Shell scripts** are short lists of terminal commands saved in a file: quick to
-write, but they turn messy beyond a few lines. Guido van Rossum, a programmer at the CWI research institute in Amsterdam, kept hitting jobs that
-were too awkward for a shell script and too slow to write in C.
+In the late 1980s, programmers mostly chose between two kinds of tools. The first was **C**, a language whose
+programs run very fast. The price is long, careful code: the programmer decides how much of the computer's memory
+every piece of data gets, and must remember to give it back. One slip there can crash the whole program. The second
+was the **shell script**: a file with a few commands for the computer, such as "copy this file" and "rename that
+one", which it runs one after the other. A script is quick to write, but it turns messy after a few lines. Guido van
+Rossum, a programmer at the CWI research institute in Amsterdam, kept hitting jobs that were too awkward for a
+shell script and took too long to write in C.
 :::
 
 :::solved
 A language that is as **quick to write** as a script, **powerful enough** for real programs, and above all
-**easy to read**. Python code is read far more often than it is written, so it looks almost like plain
-English, and its indentation is part of the language.
+**easy to read**. Code is read far more often than it is written, so Python looks almost like plain English. Even
+the empty space at the start of a line has a meaning: it shows which lines belong together. You will see that in
+chapter 2.
 :::
 
 :::timeline
@@ -47,11 +50,8 @@ English, and its indentation is part of the language.
   3 is the Python everyone uses today, and the one in this course.
 :::
 
-Today Python is looked after by the **Python Software Foundation**, a non-profit, and a worldwide team of
-mostly volunteer **core developers**, the people allowed to change Python itself. Since 2019 a five-person
-**steering council**, elected by those core developers, makes the final decisions. Before that, Guido had the
-last word for almost 30 years, with the joke title "Benevolent Dictator For Life", and he stepped down from that
-role in July 2018.
+Today a non-profit, the **Python Software Foundation**, looks after Python, and a worldwide team, most of them
+volunteers, keeps improving it. It is free to use, at home and at work.
 
 :::photo{src="/lesson-images/python/guido-van-rossum.webp" alt="Guido van Rossum, the creator of Python, in 2014" credit="Daniel Stroud" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File:Guido-portrait-2014-drc.jpg"}
 Guido van Rossum, who created Python, in 2014.
@@ -77,9 +77,13 @@ Guido van Rossum, who created Python, in 2014.
 
 :::funfact
 Python is named after the British comedy show *Monty Python's Flying Circus*, not the snake. And Python
-has a hidden poem inside it: "The Zen of Python", 19 short design rules written by Tim Peters, an early core
-developer. Press **Run** on the line below, then **Enter** in the terminal, to see its first lines:
+has a hidden poem inside it: "The Zen of Python", 19 short design rules written by Tim Peters, an early Python
+developer.
 :::
+
+Want to see the start of that poem? Press **Run in terminal** on the box below. The page opens your lab machine beside
+the lesson (the first time this takes some seconds) and types the line for you. Then press **Enter**. The next step
+explains what you are looking at; for now, just enjoy your first command:
 
 ```bash run
 python3 -c "import this" | head -9
@@ -103,11 +107,22 @@ first 9 lines of what it prints.)
 :::
 
 :::step{type=concept title="Meet the terminal"}
-Look at the bottom of your screen. That dark box is the **terminal**: a way to talk to a computer by typing
-instructions instead of clicking. It is a real Linux machine, made just for you, and nothing you do here can
-break your own computer.
+You write a program in one place and run it in another. The place where you run it is the **terminal**: a window in
+which you talk to a computer by typing instructions instead of clicking. The computer behind it is a real machine
+made just for you. It runs **Linux**, an operating system like Windows or macOS that is used on a great many
+servers, and nothing you do there can break your own computer.
 
-It shows a **prompt** and waits:
+Where is it? At the top of this page is a switch with two words:
+
+- **Read** shows only the lesson, without a terminal. A course opens like this the first time.
+- **Action** keeps the lesson on the left and adds your workplace on the right: your files, an editor to write in,
+  and under the editor the terminal.
+
+If you pressed **Run in terminal** a moment ago, the page has switched to **Action** by itself. If not, choose
+**Action** now. Starting your machine takes some seconds. (On a phone the page only shows the lesson. For the tasks,
+open it on a computer or a tablet.)
+
+The terminal shows a **prompt** and waits:
 
 ```text
 learner@python-basics:/workspace$
@@ -125,10 +140,14 @@ Three commands are enough to find your way around:
 
 - `pwd` prints the folder you are in ("print working directory").
 - `ls` lists what is in it.
-- `cd 01-first-program` moves into that folder ("change directory"). `cd ..` goes back up one level.
+- `cd /workspace/01-first-program` moves into that folder ("change directory"). `cd ..` goes back up one level.
 
-Every chapter of this course has its own folder in `/workspace`, numbered like the chapter. Let's look. Press
-**Run** on the line below (it types the command for you), then press **Enter** in the terminal:
+A folder name that starts with `/`, like `/workspace/01-first-program`, is a **full path**: the whole way to the
+folder, from the very top. It works wherever you are. Every chapter of this course has its own folder in
+`/workspace`, and the commands start with the full path to it, so you never have to remember which one it is.
+
+Let's look inside the first one. Press **Run in terminal** on the box below (it types the command for you), then press
+**Enter** in the terminal:
 
 ```bash run
 cd /workspace/01-first-program && ls
@@ -386,8 +405,8 @@ fixing only one mistake and stopping, so press Run again after every fix until a
 :::question
 A file has a missing quote on its very last line. What happens when you run it?
 :::
-- [ ] Every line runs, then Python stops at the last one
 - [x] Nothing runs: Python reports a SyntaxError first
+- [ ] Every line runs, then Python stops at the last one
 - [ ] Python skips the broken line and runs the rest
 :::explain
 Python checks the grammar of the whole file before it runs a single line. A syntax mistake anywhere, even at
@@ -414,8 +433,8 @@ string `Hello` and the number `7` appear as `Hello 7`.
 Which line of Python does nothing at all when the program runs?
 :::
 - [ ] `print("")`
-- [x] `# print("Hi")`
 - [ ] `print(0)`
+- [x] `# print("Hi")`
 :::explain
 A line that starts with `#` is a comment, a note for people, so Python skips it, even if it looks like code.
 `print("")` still prints an empty line, and `print(0)` prints `0`.
@@ -429,12 +448,15 @@ A line that starts with `#` is a comment, a note for people, so Python skips it,
 python3 --version
 ```
 
-On this lab machine it answers `Python 3.12.3`; your own computer may have another version. The program you
-have been using is **CPython**, the standard Python, itself written in C. When it "translates to bytecode" (step 3
-of the diagram), it turns your lines into a simpler list of instructions for its own **virtual machine**: a small
-program inside CPython that works like a pretend computer and carries out those instructions one by one. That is
-what people mean when they call Python an **interpreted** language: no separate build step, you just run the
-file. (Languages like C and Java have a separate step first, called compiling. You will meet it in the Java course.)
+On this lab machine it answers `Python 3.12.3`. A new version comes out every October, and in December 2026 the
+newest is 3.15. If your own computer has another version than this machine, do not worry when an error message there
+is worded a little differently.
+
+The program you have been using is **CPython**, the standard Python, itself written in C. When it "translates to
+bytecode" (step 3 of the diagram), it turns your lines into a simpler list of instructions for its own **virtual
+machine**: a small program inside CPython that works like a pretend computer and carries out those instructions one by
+one. That is what people mean when they call Python an **interpreted** language: no separate build step, you just run
+the file. (Languages like C and Java have a separate step first, called compiling.)
 
 **The REPL.** Type `python3` alone and press Enter. The prompt changes to `>>>`. This is the **REPL** (read,
 evaluate, print, loop: it reads one line, works it out, prints the answer, and waits for the next): type `2 + 3`
@@ -443,6 +465,11 @@ and Python answers `5` right away, no `print` needed. It is perfect for quick ex
 **Why `print` and not just the text?** In a file, a line like `"hello"` alone is allowed, but it shows nothing:
 Python works it out and throws it away. Only `print` sends things to the screen. In the REPL, values are shown
 automatically, which is why it feels different.
+
+**Who decides what goes into Python?** The people allowed to change Python itself are called its **core developers**.
+For almost 30 years Guido had the last word, with the joke title "Benevolent Dictator For Life". He stepped down from
+that role in July 2018. Since 2019 a **steering council** of five people, elected by the core developers, makes the
+final decisions.
 :::
 
 :::step{type=recap title="What you can do now"}

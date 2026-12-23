@@ -4,7 +4,7 @@ he appears at once. The phone did not read every contact from the top: it looked
 
 Lists find things by position: item 0, item 1, item 2. But real life is full of things you find by a name or a
 label: the price of jelly, the phone number of Ravi, how much you spent on food. For those, Python has the
-**dictionary**, and it is so useful that big Python programs are mostly made of them.
+**dictionary**, and you will find one in almost every Python program you ever open.
 
 :::mission
 Write `count_letters`, which counts every letter in a piece of text, and `total_by_category`, which tells
@@ -125,8 +125,8 @@ One line, any number of different things to count. Your first task counts letter
 :::question
 With `counts = {"jelly": 3}`, what does `counts.get("mint", 0) + 1` give?
 :::
-- [ ] A `KeyError`
 - [x] `1`
+- [ ] A `KeyError`
 - [ ] `None`
 :::explain
 `get` does not crash on a missing key: it gives back the default you chose, `0`, and `0 + 1` is `1`. That is
@@ -153,9 +153,9 @@ cd /workspace/09-dictionaries && python3 -c "from dict_tools import count_letter
 
 Then press **Check**.
 
-The usual slips (we tried them): `counts[ch] += 1` without `get` crashes on the first letter with
-`KeyError: 'H'`, because the key is not there yet; forgetting `.lower()` counts `H` and `h` apart; and forgetting
-`.isalpha()` counts the `!` too.
+The usual slips (we tried them): `counts[ch] += 1` (the short way to add 1, chapter 3) without `get` crashes on the
+first letter with `KeyError: 'H'`, because the key is not there yet; forgetting `.lower()` counts `H` and `h` apart; and
+forgetting `.isalpha()` counts the `!` too.
 :::
 
 :::step{type=concept title="Records: one dictionary per thing"}

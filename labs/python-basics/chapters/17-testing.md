@@ -62,18 +62,33 @@ cd /workspace/17-testing && python3 -m pytest -v test_example.py
 ```
 
 ```text
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /workspace/17-testing
 collecting ... collected 2 items
 
 test_example.py::test_whole_rupees PASSED                                [ 50%]
 test_example.py::test_rupees_and_paise PASSED                            [100%]
 
-============================== 2 passed in 0.01s ===============================
+============================== 2 passed in 0.11s ===============================
 ```
 
-(Your time may differ.) Now break a test on purpose: change `4550` to `455` in the second test, and run it again:
+The first four lines only say which Python and which pytest ran, and in which folder. Then comes what you want to
+know: how many tests it found, one line for each (`-v` asks for that), and the result. (Your time will differ.)
+
+Does it say `No module named pytest` instead? Then look at your prompt. If it starts with `(.venv)`, this terminal is
+still inside chapter 17's private environment, where pytest is not installed. Type `deactivate`, press Enter, and run
+the line again.
+
+Now break a test on purpose: change `4550` to `455` in the second test, and run it again. This is what comes after the
+first four lines:
 
 ```text
-test_example.py .F                                                       [100%]
+collecting ... collected 2 items
+
+test_example.py::test_whole_rupees PASSED                                [ 50%]
+test_example.py::test_rupees_and_paise FAILED                            [100%]
 
 =================================== FAILURES ===================================
 ____________________________ test_rupees_and_paise _____________________________
@@ -84,6 +99,9 @@ E       assert 4550 == 455
 E        +  where 4550 = to_paise(45.5)
 
 test_example.py:10: AssertionError
+=========================== short test summary info ============================
+FAILED test_example.py::test_rupees_and_paise - assert 4550 == 455
+========================= 1 failed, 1 passed in 0.06s ==========================
 ```
 
 Look how much pytest tells you: the failing test, the exact line (marked `>`), and both sides of the comparison,
@@ -125,7 +143,7 @@ promise were broken?"
 A teammate writes only one test for `format_price`: `assert format_price(5) == "₹5.00"`. Someone then breaks the
 thousands separator. Does the test catch it?
 :::
-- [ ] Yes, it tests format_price
+- [ ] Yes: it calls format_price, so it notices any change in it
 - [x] No: 5 has no thousands, so the broken code still gives "₹5.00"
 :::explain
 A test only checks what it tests. With no amount of 1,000 or more, a missing comma goes unnoticed. Good tests cover
@@ -188,8 +206,8 @@ cd /workspace/17-testing && python3 -m pytest -v test_budget.py
 ```
 
 Then press **Check**. The usual slip: tests at 120 and 900 only. Both broken versions agree with the correct one
-there, so the check reports that a planted bug slipped through. The two broken versions differ from the correct
-one only at 500 and 501.
+there, so the check reports that a planted bug slipped through. In whole rupees, the two broken versions differ from
+the correct one only at 500 and 501.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -197,8 +215,8 @@ one only at 500 and 501.
 Which function does pytest run as a test?
 :::
 - [ ] `def check_total():`
-- [x] `def test_total():`
 - [ ] `def total_test():`
+- [x] `def test_total():`
 :::explain
 pytest runs functions whose names **start** with `test_`, in files whose names start with `test_`.
 :::
@@ -208,11 +226,12 @@ pytest runs functions whose names **start** with `test_`, in files whose names s
 :::question
 When is a test useful?
 :::
-- [ ] When it always passes
+- [ ] When it calls the function with many different amounts
+- [ ] When it passes every time, whoever changes the code
 - [x] When it passes on correct code and fails on broken code
-- [ ] When it is long
 :::explain
-A test that passes whatever the code does proves nothing. Its value is that it fails when something breaks.
+A test that passes whatever the code does proves nothing, even with a hundred amounts in it. Its value is that it fails
+when something breaks.
 :::
 :::
 

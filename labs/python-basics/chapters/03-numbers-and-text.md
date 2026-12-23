@@ -42,6 +42,9 @@ why this line, which looks impossible in a maths class, is perfectly normal in P
 total = total + 10    # work out total + 10, then store it back in total
 ```
 
+Adding to a variable is so common that Python has a short way to write it: `total += 10` does exactly the same. You
+will see both in other people's code. This course mostly writes the long one, because you can read it out loud.
+
 Names can use letters, digits and `_`, but cannot start with a digit, and capital letters matter (`Total` and
 `total` are two different names). Python programmers write longer names in lowercase with underscores, like
 `daily_budget`. This style is called **snake_case**.
@@ -228,6 +231,53 @@ means the value as it is written; "base 10" means ordinary decimal digits.) `int
 :::
 :::
 
+:::step{type=try title="A program that asks you something" file="03-numbers-and-text/ask.py" line="2-6"}
+So far every number stood in the code. A program can also **ask** the person who runs it. Open `ask.py`:
+
+```python
+spent = input("What did lunch cost? ")
+
+print("You typed:", spent)
+print("Twice the text:", spent * 2)
+print("Twice the number:", float(spent) * 2)
+```
+
+`input(...)` is a function that shows its text, waits until you have typed something and pressed Enter, and gives back
+what you typed. Run it:
+
+```bash run
+cd /workspace/03-numbers-and-text && python3 ask.py
+```
+
+The program stops after its question. It is not stuck, it is waiting for **you**: type `120` and press Enter.
+
+```text
+What did lunch cost? 120
+You typed: 120
+Twice the text: 120120
+Twice the number: 240.0
+```
+
+Look at the third line. You typed digits, but `input()` **always gives back text**, so `* 2` repeated the text, just as
+`"5" * 3` did a moment ago. `float(spent)` turned the text into a number first, and then `* 2` doubled it.
+
+Run it once more and answer `lots`. Python cannot turn that word into a number, so the program stops there, with this
+last line:
+
+```text
+ValueError: could not convert string to float: 'lots'
+```
+
+That is what happens when a program trusts what people type. In chapter 14 you will learn to catch such an error and
+answer kindly instead.
+
+If a program is waiting and you want to leave it, press **Ctrl+C**. Python stops it, and the last line says
+`KeyboardInterrupt`: you interrupted it, nothing is broken.
+
+After this step you will not see `input()` often in this course. Pocket's functions get their values through their
+parameters instead, because then other code, and the Check button, can use them with nobody at the keyboard.
+:::
+
 :::step{type=example title="Worked example: numbers that look right"}
 f-strings can do more than drop a value in. After the value, inside the braces, a `:` starts a **format**:
 
@@ -270,8 +320,8 @@ specifier '.2f,' for object of type 'float'` (the comma comes first: `:,.2f`); f
 :::question
 What is `10 / 5`?
 :::
-- [ ] `2`
 - [x] `2.0`
+- [ ] `2`
 - [ ] `"2"`
 :::explain
 `/` always gives a float, even when the answer is a whole number.
@@ -282,8 +332,8 @@ What is `10 / 5`?
 :::question
 After `x = 5` and then `x = x + 1`, what is in `x`?
 :::
-- [ ] `5`
 - [x] `6`
+- [ ] `5`
 - [ ] An error: x cannot equal x + 1
 :::explain
 `=` stores: Python works out `x + 1` (6) first, then stores it back in `x`.
@@ -294,8 +344,8 @@ After `x = 5` and then `x = x + 1`, what is in `x`?
 :::question
 What does `f"{3.14159:.2f}"` give?
 :::
-- [x] `"3.14"`
 - [ ] `"3.15"`
+- [x] `"3.14"`
 - [ ] `"3.14159"`
 :::explain
 `.2f` keeps two digits after the point, rounding the rest: 3.14159 becomes 3.14.
@@ -317,7 +367,7 @@ python3 -c "print(round(2.675, 2), round(2.5), round(3.5))"
 `round(3.5)` is `4`: Python rounds exact halves to the nearest **even** number ("banker's rounding"), so
 rounding errors do not all pile up in one direction.
 
-**What real money apps do.** Banks and payment apps never store money as floats. Two common ways:
+**What real money apps do.** Programs that look after real money avoid floats for it. Two common ways:
 
 - Store **whole paise** as an `int`: ₹1,250.50 is `125050` paise (100 paise make a rupee). Python's integers are
   always exact, however big they get. (The Spring Boot course on LabBox stores prices exactly this way.)
@@ -334,6 +384,7 @@ You can now:
 - Store values in variables with `=`, and update them (`total = total + 10`).
 - Tell `int` from `float`, use `+ - * / // % **`, and explain why `0.1 + 0.2` is not exactly `0.3`.
 - Join and repeat strings, and convert with `int()`, `float()` and `str()`.
+- Ask the person at the keyboard with `input()`, knowing that the answer is always text.
 - Make numbers look right with f-string formats like `:.2f` and `:,.2f`.
 
 :::photo{src="/lesson-images/python/py-03-sketch.webp" alt="Sketchnote: Numbers and text. A variable is a name for a value; = stores, and Python works out the right side first. Flow: total = 120 + 45.5, 165.5 is a float, 165.5 / 3, 55.1666, an f-string with .2f shows 55.17. Remember: / always gives a float, 10 / 5 is 2.0; 0.1 + 0.2 is 0.30000000000000004 in Python; text plus a number is a TypeError, convert with int() or str(); in an f-string, :,.2f shows 1,250.50." ai="true"}

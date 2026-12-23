@@ -294,15 +294,17 @@ The usual slips (each one is recognised by the check):
 - `defaultdict(list())`: `TypeError: first argument must be callable or None`;
 - `dict.fromkeys(..., [])`: every category gets all nine names;
 - `defaultdict(set)` and `.add`: the order is lost, and the second lunch disappears, because a set keeps one of
-  each (chapter 10).
+  each (chapter 10);
+- giving back the `defaultdict` itself: the groups are right, but it keeps its extra rule, and the task asks for a plain
+  `dict`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 `c = Counter(["b", "a", "b", "a", "c"])`. What does `c.most_common(1)` give?
 :::
-- [x] `[('b', 2)]`
 - [ ] `[('a', 2)]`
+- [x] `[('b', 2)]`
 - [ ] `('b', 2)`
 :::explain
 `a` and `b` tie on 2, and `most_common` keeps ties in the order it first saw them: `b` came first. And it always
@@ -314,9 +316,9 @@ gives back a list, even for one pair.
 :::question
 Why is it `defaultdict(list)` and not `defaultdict([])`?
 :::
-- [ ] Both work the same way
-- [x] It needs a function to call for each missing key, so every key gets a new list
-- [ ] `[]` is not allowed inside parentheses
+- [x] It needs a function to call, so that each new key gets a new list
+- [ ] Both do the same, and `list` is only the clearer way to write it
+- [ ] With `[]`, every key would get a list that cannot change
 :::explain
 `list` is a function that makes a new empty list each time it is called. `[]` would be one list, made once, and
 Python refuses it: `first argument must be callable or None`.
@@ -328,8 +330,8 @@ Python refuses it: `first argument must be callable or None`.
 `g = defaultdict(list)`, then `print(g["x"])`. What is in `g` now?
 :::
 - [ ] Nothing, printing does not change it
-- [x] The key `x`, with an empty list
 - [ ] Nothing, because it raised a `KeyError`
+- [x] The key `x`, with an empty list
 :::explain
 Square brackets on a missing key create it, with a new empty list: we ran it, and `print(g)` then showed
 `defaultdict(<class 'list'>, {'x': []})`. Use `"x" in g` or `g.get("x")` to ask without

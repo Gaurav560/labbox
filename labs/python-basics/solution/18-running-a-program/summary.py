@@ -1,5 +1,5 @@
 # Chapter 19: a command-line program.
-#   python summary.py expenses.csv --top 3
+#   python3 summary.py expenses.csv --top 3
 import argparse
 import sys
 

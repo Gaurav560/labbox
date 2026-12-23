@@ -17,7 +17,7 @@ before_you_start:
   summary: Nothing. This course starts from your very first line of code and explains every word as it appears. If you can
     use a web browser and type, you are ready.
   needs: []
-image: labbox/python-basics:v1
+image: labbox/python-basics:v2
 resources:
   cpus: 0.5
   memory: 512m
@@ -155,9 +155,9 @@ chapters:
       - id: leap_year
         title: "decisions.py: is it a leap year?"
         hints:
-          - "A year divisible by 4 is usually a leap year. Two exceptions follow."
-          - "Years divisible by 100 are not leap years, unless they are also divisible by 400."
-          - "Combine the three tests with and, or and not. 1900 is False, 2000 is True."
+          - "\"Divisible by 4\" is a question for the remainder: is anything left over when you divide the year by 4?"
+          - "There are two ways to be a leap year: divisible by 4 but not by 100, or divisible by 400."
+          - "Write one comparison for each of the three numbers and join them with and and or. Put brackets around the part about 100 and 400, as in the delivery rule."
         examples:
         - call: "is_leap_year(2024)"
           gives: "True"
@@ -478,7 +478,7 @@ chapters:
         hints:
           - "Open the file with a with block and read it with csv.DictReader, which uses the header row for the keys."
           - "A broken row has a missing or non-numeric amount: put the conversion in try and skip the row on ValueError or TypeError."
-          - "Add each good amount to its category, like total_by_category in chapter 7, and round the totals to 2 decimals."
+          - "Add each good amount to its category, like total_by_category in chapter 9, and round the totals to 2 decimals."
         examples:
         - call: "read_totals(\"expenses.csv\")[\"rent\"]"
           gives: "18000.0"
@@ -581,7 +581,7 @@ chapters:
           - "Get the totals with read_totals from file_tools, then sort the items by amount, biggest first."
           - "Print each of the first top items as category: amount, with two decimals."
         examples:
-        - call: "python summary.py expenses.csv --top 2"
+        - call: "python3 summary.py expenses.csv --top 2"
           gives: "rent: 18000.00 / shopping: 4095.00"
           note: "two lines"
       - id: summary_errors
@@ -591,7 +591,7 @@ chapters:
           - "Catch FileNotFoundError around reading the file."
           - "Print the message to sys.stderr, then end the program with exit code 1 (the sys module has a function for that) instead of letting the traceback show."
         examples:
-        - call: "python summary.py missing.csv"
+        - call: "python3 summary.py missing.csv"
           gives: "File not found: missing.csv"
           note: "on stderr, exit code 1"
         - call: "import summary"
@@ -606,9 +606,9 @@ chapters:
       - id: fix_budget
         title: "budget.py: warm-up, fix the inherited code"
         hints:
-          - "Run over_budget with a budget for a category nobody spent on: what happens?"
-          - "A category with no spending has a total of 0: use get with a default."
-          - "list.sort() sorts in place and gives back None. Give back sorted(...) instead."
+          - "Three things are wrong: it crashes when a category has a budget but no spending, it calls spending exactly the budget over, and it gives back None."
+          - "The first two bugs sit in the if line: read the total with get and a default of 0, and look at the comparison. The third one is in the last line."
+          - "Over means more than the budget, so > and not >=. And result.sort() gives back None: let the function sorted make the list you give back."
         examples:
         - call: "over_budget({\"food\": 500, \"travel\": 50}, {\"food\": 400, \"travel\": 100})"
           gives: "[\"food\"]"
@@ -619,10 +619,10 @@ chapters:
         title: "report.py: the monthly report"
         hints:
           - "Read the rows with csv.DictReader. reader.line_num is the row's real line in the file, even after blank lines (csv skips those itself)."
-          - "A row is bad when its amount is not a number or its category is empty: remember its line number and skip it."
-          - "From the good rows work out the total, count, average (0.0 when there are none), the biggest expense and the totals per category."
+          - "A row is bad when its amount is not a number or its category is empty. In a row cut short both can be None, so guard strip() and catch TypeError too. Remember the line number and continue."
+          - "From the good rows work out the total, count, average (0.0 when there are none), the biggest expense and the totals per category. Round the total, the average and each category's total to 2 decimals at the very end."
         examples:
-        - call: "monthly_report(the five lines in Guess first)"
+        - call: "monthly_report(\"five.csv\")"
           gives: "total 18120.0, count 2"
           note: "bad_lines [3, 4]"
         - call: "monthly_report(\"expenses.csv\")[\"count\"]"

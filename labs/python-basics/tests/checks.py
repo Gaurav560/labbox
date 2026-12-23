@@ -1,8 +1,9 @@
-"""Hidden checks for the rewritten chapters of Python from zero (one folder per chapter).
+"""Hidden checks for chapters 1 to 6, 11, 12 and 16 to 18 of Python from zero.
 
-Prints one @@RESULT line per task. LABBOX_CHAPTER (set by LabBox) limits the run to one chapter. The chapters
-not rewritten yet are still checked by check.py, which reads files from the top of the workspace.
+Prints one @@RESULT line per task. LABBOX_CHAPTER (set by LabBox) limits the run to one chapter. The other chapters
+are in check.py; run_checks.sh starts the right one.
 """
+import ast
 import importlib.util
 import json
 import os
@@ -10,6 +11,8 @@ import re
 import subprocess
 import sys
 import traceback
+
+from tips import an, called, early_return, in_loop, in_place_slip, nodes, none_tip, sentence, text_tip, waiting
 
 W = "/check/workspace"
 sys.dont_write_bytecode = True
@@ -29,14 +32,17 @@ PASS = {
     "is_even": "Right, including zero and negative numbers. n % 2 == 0 is a check you will meet everywhere.",
     "grade": "All the edges are right: 80, 79, 40, 39 and the invalid marks. Testing the boundaries is what careful "
              "developers do.",
-    "leap_year": "Correct for 1900 and 2000 too. Three rules combined into one clear condition.",
-    "count_above": "Well done: a counter, a loop and a condition. The limit itself is not counted, exactly as asked.",
+    "leap_year": "Correct for 1900 and 2000 too. A rule, an exception, and an exception to the exception: all three are in "
+                 "your code.",
+    "count_above": "Well done: the limit itself is not counted, exactly as asked. A counter, a loop and a condition are "
+                   "behind every number a program counts for you.",
     "first_negative": "Good: you stop at the first match and say None when there is nothing to find.",
     "fix_daily_total": "Found it: the loop started at position 1 and quietly skipped the first expense. Off-by-one "
                        "bugs are among the most common in the world, and now you know how to catch one.",
     "large_expenses": "One line, three parts: what to keep, the loop and the condition. That is a list comprehension, "
                       "and you will see them in every Python codebase.",
-    "by_amount": "Biggest first, ties by name, and the original list untouched: a two-rule sort with one key.",
+    "by_amount": "Biggest first, ties by name, and the original list untouched. A key that gives back a tuple is the short "
+                 "way to sort by two rules.",
     "top_categories": "Counted with Counter, ranked with a two-rule key, and ties settled A to Z, not by luck. Counting "
                       "and ranking like this is behind every 'top 10' list you have ever seen.",
     "names_by_category": "Every category has its own list, in the order the expenses came, with the second lunch kept. "
@@ -51,14 +57,14 @@ PASS = {
     "edge_tests": "Right on the boundary: 500 of 500 is not over, 501 is. Those two tests catch bugs that dozens of "
                   "easy cases would miss.",
     "fix_over_budget": "Fixed: spending exactly the budget is fine now. Boundaries (< or <=) are where bugs love "
-                       "to hide; printing the values made it visible.",
+                       "to hide, and looking at the values makes them visible.",
 }
 
 
 def report(task: str, passed: bool, message: str = "ok", expected=None, actual=None) -> None:
     if passed and message == "ok":
         message = PASS.get(task, "ok")
-    result = {"task": task, "passed": passed, "message": message}
+    result = {"task": task, "passed": passed, "message": message if passed else waiting(message)}
     if expected is not None:
         result["expected"], result["actual"] = expected, actual
     print("@@RESULT " + json.dumps(result), flush=True)
@@ -76,7 +82,7 @@ def load(folder: str, module: str):
         spec.loader.exec_module(mod)
         return mod, None
     except SyntaxError as e:
-        return None, f"{folder}/{module}.py has a syntax error on line {e.lineno}: {e.msg}. Run it in the terminal to see where."
+        return None, f"{folder}/{module}.py has a syntax error on line {e.lineno}: {sentence(e.msg)} Run it in the terminal to see where."
     except Exception as e:
         traceback.print_exc()
         return None, f"{folder}/{module}.py crashed while loading: {type(e).__name__}: {e}"
@@ -94,24 +100,73 @@ def get_func(module, err, name: str):
 
 
 def run_file(folder: str, name: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, name], cwd=os.path.join(W, folder), capture_output=True, text=True, timeout=10)
+    try:
+        return subprocess.run([sys.executable, name], cwd=os.path.join(W, folder), capture_output=True, text=True, timeout=10)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess([name], 1, "", f"{name} did not finish within 10 seconds (does it wait for "
+                                           "input, or loop forever?)")
 
 
 def lines(text: str) -> list[str]:
     return [line.rstrip() for line in text.strip("\n").splitlines()]
 
 
+def last_line(text: str) -> str:
+    """The last line of a traceback: the one that says what is wrong."""
+    return (text.strip().splitlines() or ["an error"])[-1].strip()
+
+
+def parsed(folder: str, name: str):
+    """The learner's file as a syntax tree, so that words in comments are never taken for code. None if it cannot be read."""
+    try:
+        with open(os.path.join(W, folder, name), encoding="utf-8") as f:
+            return ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return None
+
+
+def imports_from(tree, module: str) -> bool:
+    return tree is None or any((isinstance(n, ast.ImportFrom) and n.module == module and not n.level)
+               or (isinstance(n, ast.Import) and any(a.name == module for a in n.names)) for n in ast.walk(tree))
+
+
+def calls(tree, name: str) -> bool:
+    """Is there a call of name(...) or something.name(...)?"""
+    return tree is None or any(isinstance(n, ast.Call) and name in (getattr(n.func, "id", None), getattr(n.func, "attr", None))
+               for n in ast.walk(tree))
+
+
+def function_node(tree, name: str):
+    return next((n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name), None) if tree else None
+
+
 # ---------- the advice for wrong answers learners really give ----------
 
-def specific(task: str, args, got, expected) -> str:
-    if task == "average" and isinstance(got, int):
+def specific(task: str, args, got, expected, fn=None) -> str:
+    if task == "greet" and "{" in str(got):
+        return "The curly braces are still there: with an f in front of the first quote, Python puts the name in their place."
+    if task == "greet" and isinstance(got, str) and re.sub(r"\W", "", got.lower()) == re.sub(r"\W", "", expected.lower()):
+        return "The words are right. Compare the small things: capital letters, the comma, the space and the exclamation mark."
+    if task == "is_even" and not isinstance(got, bool):
+        return ("That is the remainder itself. Compare it with 0: == answers with True or False."
+                if type(got) is int and nodes(fn, ast.Mod) else "The answer is True or False. A comparison such as == gives one of them.")
+    if task == "is_even" and got is False and fn(3) is True:
+        return "That answers the opposite question: is it odd?"
+    if task == "average" and isinstance(got, int) and nodes(fn, ast.FloorDiv):
         return "// drops the decimal part; / keeps it."
+    if task == "average" and isinstance(got, int) and any(len(c.args) == 1 for c in called(fn, "round")):
+        return "round(...) with one value goes to a whole number. With a second one, round(..., 2), it keeps two decimals."
     if task == "average" and isinstance(got, float) and round(got, 2) == expected:
-        return "The value is right but not rounded: round(..., 2) keeps two decimals."
+        return ("The value is right but not rounded. You do round, but the division comes after it: round last, around the whole sum."
+                if called(fn, "round") else "The value is right but not rounded: round(..., 2) keeps two decimals.")
     if task == "format_price" and isinstance(got, str) and "," not in got and abs(args[0]) >= 1000:
         return "Big amounts need thousands separators: look again at what a comma does inside an f-string format."
     if task == "format_price" and isinstance(got, str) and not got.startswith("₹"):
         return "The amount needs the rupee sign ₹ at the front."
+    if task == "format_price" and isinstance(got, str) and got.replace(" ", "") == expected:
+        return "Only a space is too many: the sign stands right in front of the amount."
+    if task == "format_price" and isinstance(got, str) and len(got.partition(".")[2]) != 2:
+        return "A price shows exactly two decimals, also when the last one is a 0. That is the job of .2f in the format."
     if task == "grade" and args[0] in (80, 60, 40):
         return "Check the boundary: 80 is an A, 60 a B, 40 a C. Use >=, not >."
     if task == "grade" and got in ("C", "B") and args[0] >= 80:
@@ -120,50 +175,99 @@ def specific(task: str, args, got, expected) -> str:
         return "Marks outside 0 to 100 are not marks at all: check for them first and return \"Invalid\"."
     if task == "leap_year" and args[0] in (1900, 2100):
         return "Years divisible by 100 are not leap years, unless they are also divisible by 400."
-    if task == "count_above" and isinstance(got, int) and got > expected:
+    if task == "leap_year" and args[0] == 2000 and got is False:
+        return "2000 is divisible by 100, but by 400 as well, so it is a leap year after all."
+    if task == "leap_year" and args[0] % 4 and got is True:
+        return f"{args[0]} is not divisible by 4, so it can never be a leap year. The rule about the 4 is missing."
+    if task == "count_above" and isinstance(got, list):
+        return "Those are the amounts themselves. The task asks how many there are."
+    if task == "count_above" and got == sum(a for a in args[0] if a > args[1]):
+        return "That is the sum of the amounts above the limit. Count them instead: add 1 for each one, not the amount."
+    if task == "count_above" and nodes(fn, ast.GtE):
         return "Only numbers greater than the limit count; the limit itself does not."
+    if task == "count_above" and in_loop(fn, ast.Return):
+        return early_return(fn)
+    if task == "count_above" and any(isinstance(a.value, ast.Constant) and a.value.value == 0 for a in in_loop(fn, ast.Assign)):
+        return "The counter goes back to 0 on every lap: set it to 0 once, before the loop."
+    if task == "count_above" and got == expected + 1:
+        return "One too many. Does your counter start at 0?"
+    if task == "first_negative" and got is False:
+        return "When there is nothing to find, the answer is None, not False."
     if task == "first_negative" and got == 0:
         return "0 is not below zero: compare with < 0."
+    if task == "first_negative" and expected is None:
+        return "No amount in this list is below zero, so there is nothing to find: give back None."
+    if task == "first_negative" and got == args[0].index(expected):
+        return "That is the position of the refund. Give back the amount that stands there."
+    if task == "first_negative" and got in args[0]:
+        return "That one is below zero too, but it is not the first: return as soon as you find one."
     if task == "fix_daily_total" and isinstance(got, (int, float)) and args[0] and got == sum(args[0][1:]):
         return "The first expense is missing from the total. Print i inside the loop: which positions does it visit?"
+    if task == "fix_daily_total" and isinstance(got, (int, float)) and args[0] and got == sum(args[0][:-1]):
+        return "Now the last expense is missing from the total. range stops before its end: print i to see which positions it visits."
+    if task == "median_spend" and args[0] and got == sum(args[0]) / len(args[0]):
+        return "That is the average. The median is the middle value of the sorted numbers."
+    if task == "large_expenses" and isinstance(got, list) and any(isinstance(x, dict) for x in got):
+        return "Those are whole expenses: keep only the name of each one."
+    if task == "large_expenses" and isinstance(got, list) and args[1] == 120 and "books" in got:
+        return "Books and lunch cost exactly 120. That is not greater than 120: use > and not >=."
     if task == "fix_over_budget" and got is True and sum(args[0]) == args[1]:
         return "Spending exactly the budget leaves 0 rupees: that is not over. Print left and look at the comparison."
+    if task == "fix_over_budget" and got is False and expected is True:
+        return f"{sum(args[0])} spent of {args[1]} leaves {args[1] - sum(args[0])}. Over the budget means that left is below 0."
     return ""
 
 
-def advice(task, args, got, expected) -> str:
-    if got is None and expected is not None and task in ("greet", "add", "is_even"):
-        return ("The function gave back None. If you used print, change it to return: print shows text to a "
-                "person, return gives the answer back to the code.")
+def crash_tip(task: str, args, e: Exception, fn=None) -> str:
+    """One line on the errors a task is known for."""
+    if task == "median_spend" and type(e).__name__ == "StatisticsError":
+        return "There is no middle of nothing: check for an empty list first, and give back None."
+    if task == "format_price" and "Invalid format specifier" in str(e):
+        return "Python cannot read the format after the colon. The comma comes first, then .2f."
+    if task == "fix_daily_total" and isinstance(e, IndexError):
+        return "The loop goes one position too far: a list of 3 items has the positions 0, 1 and 2."
+    if "takes 0 positional arguments" in str(e):
+        return "The def line needs a parameter between its brackets, a name for the value that comes in."
+    if "NoneType" in str(e) and in_place_slip(fn):
+        return in_place_slip(fn)
+    return "Run it in the terminal to see the line."
+
+
+def advice(task, args, got, expected, fn=None) -> str:
     if got is None and expected is not None:
-        return "The function gave back None: it needs a return statement with the answer."
-    tip = specific(task, args, got, expected)
+        return none_tip(fn)
+    tip = text_tip(got, expected) or specific(task, args, got, expected, fn)
     if tip:
         return tip
     if type(got) is not type(expected) and got == expected:
-        name = type(expected).__name__
-        return f"The value is right but the type is not: give back a {name}, not a {type(got).__name__}."
+        return f"The value is right but the type is not: give back {an(type(expected).__name__)}, not {an(type(got).__name__)}."
     return ""
 
 
-def run_cases(task: str, fn, err, cases) -> None:
-    """cases: (args, expected) pairs. Reports the first one that goes wrong."""
+def shown(value) -> str:
+    """An argument the way the lesson writes it: WEEK, not five dictionaries in a row."""
+    return "WEEK" if value == WEEK else repr(value)
+
+
+def run_cases(task: str, fn, err, cases, ok: str = "ok") -> None:
+    """cases: (args, expected) pairs. Reports the first one that goes wrong. ok: another message for a pass."""
     if fn is None:
         report(task, False, err)
         return
+    call = fn.__name__
     try:
         for args, expected in cases:
+            call = f"{fn.__name__}({', '.join(shown(a) for a in args)})"
             got = fn(*args)
             if got != expected or type(got) is not type(expected):
-                call = f"{fn.__name__}({', '.join(repr(a) for a in args)})"
                 msg = f"Not yet: {call} gave {got!r}, but it should be {expected!r}."
-                tip = advice(task, args, got, expected)
+                tip = advice(task, args, got, expected, fn)
                 report(task, False, f"{msg} {tip}" if tip else msg, repr(expected), repr(got))
                 return
-        report(task, True)
+        report(task, True, ok)
     except Exception as e:
         traceback.print_exc()
-        report(task, False, f"{fn.__name__} raised {type(e).__name__}: {e}. Run it in the terminal to see the line.")
+        report(task, False, f"{call} raised {sentence(f'{type(e).__name__}: {e}')} {crash_tip(task, args, e, fn)}")
 
 
 # ---------- chapter 1: your first program ----------
@@ -177,8 +281,7 @@ def first_program() -> None:
         run = run_file(folder, "hello.py")
         got = lines(run.stdout)
         if run.returncode != 0:
-            last = (run.stderr.strip().splitlines() or ["an error"])[-1]
-            report("hello_pocket", False, f"hello.py stopped with an error: {last}. Run python3 hello.py in the "
+            report("hello_pocket", False, f"hello.py stopped with an error: {sentence(last_line(run.stderr))} Run python3 hello.py in the "
                    "terminal and read the message from the bottom.")
         elif not got:
             report("hello_pocket", False, "hello.py ran but printed nothing. Lines that start with # are notes for "
@@ -201,14 +304,14 @@ def first_program() -> None:
         return
     run = run_file(folder, "fix_me.py")
     got = lines(run.stdout)
-    if "SyntaxError" in run.stderr:
-        report("fix_first_errors", False, "Python still finds a syntax error, so not one line runs. Run python3 "
-               "fix_me.py: the ^ under the line points at the spot. A text needs a quote at both ends.")
-    elif "NameError" in run.stderr:
-        report("fix_first_errors", False, "One mistake fixed. Now Python stops at a name it does not know: read the "
-               "last line of its message (it even suggests the right name).")
+    last = last_line(run.stderr)
+    if last.startswith("SyntaxError"):
+        tip = "A text needs a quote at both ends." if "unterminated string" in last else ""
+        report("fix_first_errors", False, f"Python still finds a syntax error, so not one line runs. It says \"{last}\". Run "
+               f"python3 fix_me.py: the ^ under the line points at the spot. {tip}".strip())
+    elif last.startswith("NameError"):
+        report("fix_first_errors", False, f"One mistake fixed. Now Python stops at a name it does not know. It says \"{last}\".")
     elif run.returncode != 0:
-        last = (run.stderr.strip().splitlines() or ["an error"])[-1]
         report("fix_first_errors", False, f"fix_me.py still stops with an error: {last}")
     elif got != want:
         report("fix_first_errors", False, "It runs now, but the lines changed. Fix only the two mistakes and keep "
@@ -305,10 +408,14 @@ def sorting_and_comprehensions() -> None:
     import copy
     mod, err = load("11-sorting-and-comprehensions", "sorting")
     fn, e = get_func(mod, err, "large_expenses")
+    node = function_node(parsed("11-sorting-and-comprehensions", "sorting.py"), "large_expenses")
+    in_one_line = node is not None and any(isinstance(n, (ast.ListComp, ast.GeneratorExp)) for n in ast.walk(node))
     run_cases("large_expenses", fn, e, [
         ((copy.deepcopy(WEEK), 500), ["rent", "phone"]), ((copy.deepcopy(WEEK), 100), ["books", "rent", "lunch", "phone"]),
         ((copy.deepcopy(WEEK), 120), ["rent", "phone"]), (([], 10), []), ((copy.deepcopy(WEEK), 9000), []),
-    ])
+    ], ok="ok" if in_one_line else "The right names, in the right order. Your version is longer than one line, and that is a "
+       "good answer too. Now try it as a list comprehension: what to keep, the loop and the condition, in one line. You "
+       "will see them in every Python codebase.")
     fn, e = get_func(mod, err, "by_amount")
     if fn is None:
         report("by_amount", False, e)
@@ -316,13 +423,20 @@ def sorting_and_comprehensions() -> None:
     try:
         week = copy.deepcopy(WEEK)
         got = fn(week)
-        names = [x["name"] for x in got] if isinstance(got, list) else got
+        whole = isinstance(got, list) and all(isinstance(x, dict) and "name" in x for x in got)
+        names = [x["name"] for x in got] if whole else got
         want = ["rent", "phone", "books", "lunch", "bus"]
         if week != WEEK:
-            report("by_amount", False, "The order is one thing, but the list you were given changed: its order is now "
-                   f"{[x['name'] for x in week]}. .sort() sorts the list itself; sorted() makes a new one.")
+            start = ("The order is right, but the list" if names == want
+                     else "by_amount gave back None, and the list" if got is None else "The list")
+            report("by_amount", False, f"{start} you were given changed: its order is now {[x['name'] for x in week]}. "
+                   ".sort() sorts the list itself and gives back None; sorted() makes a new list and leaves the old one "
+                   "as it was.")
         elif got is None:
-            report("by_amount", False, "by_amount gave back None. .sort() returns None: return sorted(...) instead.")
+            report("by_amount", False, "by_amount gave back None: it needs a return with the sorted list.")
+        elif not whole:
+            report("by_amount", False, f"by_amount(WEEK) gave {got!r}. Give back a list of the expenses themselves, the "
+                   "whole dictionaries, not only a part of them.")
         elif names == ["bus", "books", "lunch", "phone", "rent"]:
             report("by_amount", False, "Smallest first. Biggest first needs reverse=True, or a minus sign in the key.",
                    repr(want), repr(names))
@@ -365,8 +479,10 @@ def _spends(*pairs):
     return [{"name": n, "category": c, "amount": 100} for n, c in pairs]
 
 
-def _crash_tip(ex: Exception) -> str:
+def _crash_tip(ex: Exception, fn=None) -> str:
     text = f"{type(ex).__name__}: {ex}"
+    if "NoneType" in str(ex) and in_place_slip(fn):
+        return f"It crashed with {sentence(text)} {in_place_slip(fn)}"
     if isinstance(ex, TypeError) and "unhashable type: 'dict'" in str(ex):
         return (f"It crashed with {text}. Counter(expenses) tries to count whole dictionaries, and a dictionary "
                 "cannot be a key. Count the categories instead: Counter(e[\"category\"] for e in expenses).")
@@ -405,7 +521,10 @@ def counting_and_grouping() -> None:
                 call = f"top_categories({'MONTH' if spends is MONTH else repr([x['category'] for x in spends])}, {n})"
                 lucky = Counter(x["category"] for x in spends).most_common(n)
                 if got is None:
-                    tip = "It gave back None: it needs a return with the list of pairs."
+                    tip = none_tip(fn)
+                elif isinstance(got, dict):
+                    tip = ("That is a dictionary. The task wants a list of pairs: counts.items() has the pairs, and sorted(...) "
+                           "makes a list of them.")
                 elif isinstance(got, list) and got and all(isinstance(x, str) for x in got):
                     tip = "It gave back only the names. Give back (category, count) pairs, like ('food', 4)."
                 elif isinstance(got, list) and got and all(isinstance(x, list) for x in got):
@@ -427,16 +546,23 @@ def counting_and_grouping() -> None:
                            "count only.")
                 elif isinstance(got, list) and len(got) != len(want):
                     tip = f"It gave {len(got)} pairs; keep only the first n (here {n}), or all of them if there are fewer."
+                elif isinstance(got, list) and any(x not in Counter(y["category"] for y in spends).items() for x in got):
+                    tip = "The numbers are not counts. Count the expenses: 1 for each of them, whatever it cost."
+                elif isinstance(got, list) and got == sorted(got):
+                    tip = "That order goes by the name. The count comes first in the key, with a minus in front of it."
+                elif isinstance(got, list) and got[0][1] < got[-1][1]:
+                    tip = "Smallest first. The most should come first: put a minus in front of the count in the key."
                 else:
                     tip = ""
                 msg = f"Not yet: {call} gave {got!r}, but it should be {want!r}."
                 report("top_categories", False, f"{msg} {tip}".strip(), repr(want), repr(got))
                 break
             else:
-                report("top_categories", True)
+                report("top_categories", True, "ok" if called(fn, "Counter") else "The right ranking: the most first, and ties settled "
+                       "A to Z, not by luck. You counted by hand, with a dictionary. Counter does that part in one line.")
         except Exception as ex:
             traceback.print_exc()
-            report("top_categories", False, _crash_tip(ex))
+            report("top_categories", False, _crash_tip(ex, fn))
 
     fn, e = get_func(mod, err, "names_by_category")
     if fn is None:
@@ -453,16 +579,23 @@ def counting_and_grouping() -> None:
         for spends, want in cases:
             given = copy.deepcopy(spends)
             got = fn(given)
+            right = isinstance(got, dict) and dict(got) == want
             if given != spends:
-                report("names_by_category", False, "The groups are one thing, but the list of expenses you were given "
-                       "changed. Read from it; build a new dict.")
+                report("names_by_category", False, f"{'The groups are right, but the' if right else 'The'} list of expenses "
+                       "you were given changed. Only read from it, and build a new dict.")
                 return
-            if isinstance(got, dict) and dict(got) == want:
+            if right and type(got) is dict:
                 continue
+            if right:
+                report("names_by_category", False, f"The groups are right, but names_by_category gave back a "
+                       f"{type(got).__name__}. It keeps its extra rule: whoever asks it for a category that is not there "
+                       "adds an empty one. The task wants a plain dict: put dict(...) around it when you give it back.",
+                       repr(want), repr(got))
+                return
             label = "MONTH" if spends is MONTH else repr([(x["name"], x["category"]) for x in spends])
             values = list(got.values()) if isinstance(got, dict) else []
             if got is None:
-                tip = "It gave back None: it needs a return with the dict."
+                tip = none_tip(fn)
             elif len(values) > 1 and all(v is values[0] for v in values):
                 tip = ("Every category holds every name, because every category holds the same list. "
                        "dict.fromkeys(keys, []) makes ONE empty list and gives it to every key. defaultdict(list) "
@@ -481,7 +614,7 @@ def counting_and_grouping() -> None:
         report("names_by_category", True)
     except Exception as ex:
         traceback.print_exc()
-        report("names_by_category", False, _crash_tip(ex))
+        report("names_by_category", False, _crash_tip(ex, fn))
 
 
 # ---------- chapter 16: classes ----------
@@ -493,112 +626,197 @@ def classes() -> None:
     if Expense is None:
         report("expense_class", False, err or "No class named Expense was found in pocket.py.")
     else:
-        try:
-            e = Expense("lunch", 120, "food")
-            plain = Expense("rent", 18000)
-            missing = [a for a in ("name", "amount", "category") if not hasattr(e, a)]
-            if missing:
-                report("expense_class", False, f"An Expense needs the attributes name, amount and category; missing: "
-                       f"{', '.join(missing)}. Store each one on self in __init__.")
-            elif (e.name, e.amount, e.category) != ("lunch", 120, "food"):
-                report("expense_class", False, f"Expense('lunch', 120, 'food') stored name={e.name!r}, amount={e.amount!r}, "
-                       f"category={e.category!r}.")
-            elif getattr(plain, "category", None) != "other":
-                report("expense_class", False, "Without a category, an Expense's category should be \"other\": give the "
-                       "parameter a default in __init__.")
-            elif not callable(getattr(e, "label", None)):
-                report("expense_class", False, "An Expense needs a method label(self).")
-            elif e.label() != "lunch: ₹120.00 (food)":
-                report("expense_class", False, "Not yet: Expense('lunch', 120, 'food').label() gave "
-                       f"{e.label()!r}.", repr("lunch: ₹120.00 (food)"), repr(e.label()))
-            elif plain.label() != "rent: ₹18,000.00 (other)":
-                report("expense_class", False, "Big amounts need the thousands separator, as in chapter 3.",
-                       repr("rent: ₹18,000.00 (other)"), repr(plain.label()))
-            else:
-                report("expense_class", True)
-        except TypeError as ex:
-            traceback.print_exc()
-            report("expense_class", False, f"Creating an Expense failed: {ex}. __init__ takes self, name, amount and "
-                   "category=\"other\".")
-        except Exception as ex:
-            traceback.print_exc()
-            report("expense_class", False, f"Expense raised {type(ex).__name__}: {ex}")
-
+        _expense(Expense)
     if Pocket is None or Expense is None:
         report("pocket_class", False, err or "No class named Pocket was found in pocket.py.")
-        return
+    else:
+        _pocket(Pocket, Expense)
+
+
+def _class_tip(ex: Exception, cls) -> str:
+    """What to do about the errors that first classes really give."""
+    text = str(ex)
+    if "takes no arguments" in text:
+        return "Python found no __init__ in the class: it has two underscores on each side, and is indented under class."
+    if "missing" in text and "'category'" in text:
+        return "Give the parameter category a default value, so that it can be left out."
+    if "positional argument" in text:
+        for name, f in vars(cls).items():
+            if hasattr(f, "__code__") and f.__code__.co_varnames[:1] != ("self",):
+                return f"The first parameter of every method is self, and {name} does not have it."
+        return "__init__ takes self, name, amount and category=\"other\"." if "__init__" in text else ""
+    if "not subscriptable" in text:
+        return "An Expense is an object, not a dictionary: read its values with a dot, as in e.amount."
+    if "not supported between instances" in text:
+        return "Python cannot compare two expenses: give max a key that gives back the amount."
+    if "unsupported operand" in text and "Expense" in text:
+        return "Expenses cannot be added up, their amounts can: take e.amount from each one."
+    if isinstance(ex, NameError):
+        return "Inside a method, an object's own values are read through self, as in self.name."
+    return ""
+
+
+def _expense(Expense) -> None:
+    call = "Expense('lunch', 120, 'food')"
     try:
-        a, b = Pocket(), Pocket()
+        e = Expense("lunch", 120, "food")
+        call = "Expense('rent', 18000)"
+        plain = Expense("rent", 18000)
+        missing = [a for a in ("name", "amount", "category") if not hasattr(e, a)]
+        if missing:
+            report("expense_class", False, f"An Expense needs the attributes name, amount and category; missing: "
+                   f"{', '.join(missing)}. Store each one on self in __init__.")
+            return
+        if (e.name, e.amount, e.category) != ("lunch", 120, "food"):
+            report("expense_class", False, f"Expense('lunch', 120, 'food') stored name={e.name!r}, amount={e.amount!r}, "
+                   f"category={e.category!r}. Each value belongs in the attribute with its own name.")
+            return
+        if plain.category != "other":
+            report("expense_class", False, f"Expense('rent', 18000).category is {plain.category!r}. Without a category it "
+                   "should be 'other': give the parameter a default in __init__.")
+            return
+        if not callable(getattr(e, "label", None)):
+            report("expense_class", False, "An Expense needs a method label(self).")
+            return
+        for obj, call, want in [(e, "Expense('lunch', 120, 'food').label()", "lunch: ₹120.00 (food)"),
+                                (plain, "Expense('rent', 18000).label()", "rent: ₹18,000.00 (other)")]:
+            got = obj.label()
+            if got != want:
+                tip = ("label() should give the text back with return, not print it." if got is None
+                       else "Big amounts need the thousands separator, as in chapter 3."
+                       if isinstance(got, str) and "18000" in got
+                       else "The amount needs exactly two decimals, as in chapter 3."
+                       if isinstance(got, str) and ".00" not in got else "")
+                report("expense_class", False, f"Not yet: {call} gave {got!r}, but it should be {want!r}. {tip}".strip(),
+                       repr(want), repr(got))
+                return
+        report("expense_class", True)
+    except Exception as ex:
+        traceback.print_exc()
+        report("expense_class", False, f"{call} raised {type(ex).__name__}: {ex}. {_class_tip(ex, Expense)}".strip())
+
+
+def _pocket(Pocket, Expense) -> None:
+    call = "Pocket()"
+    try:
+        a, b, c = Pocket(), Pocket(), Pocket()
         if not all(callable(getattr(a, m, None)) for m in ("add", "total", "biggest")):
             report("pocket_class", False, "A Pocket needs three methods: add(expense), total() and biggest().")
             return
-        if a.biggest() is not None or a.total() != 0:
-            report("pocket_class", False, f"An empty Pocket should have total() 0 and biggest() None; it gave "
-                   f"{a.total()!r} and {a.biggest()!r}.")
+        call = "total() on an empty Pocket"
+        got = a.total()
+        if got != 0:
+            report("pocket_class", False, f"{call} gave {got!r}, but with no expenses the sum is 0."
+                   + (" total() should give the sum back with return." if got is None else ""), "0", repr(got))
             return
-        lunch, bus = Expense("lunch", 120, "food"), Expense("bus", 30, "travel")
-        a.add(lunch)
-        a.add(bus)
+        call = "biggest() on an empty Pocket"
+        got = a.biggest()
+        if got is not None:
+            report("pocket_class", False, f"{call} gave {got!r}. With no expenses there is no biggest one: give back None.",
+                   "None", repr(got))
+            return
+        call = "add(expense)"
+        lunch, auto = Expense("lunch", 120, "food"), Expense("auto", 300, "travel")
+        for pocket, expense in [(a, lunch), (a, Expense("bus", 30)), (c, Expense("bus", 30)), (c, auto), (c, Expense("movie", 90))]:
+            pocket.add(expense)
         if b.total() != 0:
             report("pocket_class", False, "Two pockets share their expenses: adding to one changed the other. Make the "
                    "list in __init__ (self.expenses = []), not in the class body.")
-        elif a.total() != 150:
-            report("pocket_class", False, f"With lunch (120) and bus (30), total() gave {a.total()!r}.", "150", repr(a.total()))
-        elif a.biggest() is not lunch:
-            got = a.biggest()
-            report("pocket_class", False, "biggest() should give back the Expense object with the largest amount (here, "
-                   f"lunch); it gave {getattr(got, 'name', got)!r}.")
-        else:
-            report("pocket_class", True)
+            return
+        for pocket, inside, total, biggest in [(a, "lunch (120) and bus (30)", 150, lunch),
+                                               (c, "bus (30), auto (300) and movie (90)", 420, auto)]:
+            call = f"total() with {inside}"
+            got = pocket.total()
+            if got != total:
+                report("pocket_class", False, f"{call} gave {got!r}, but it should be {total}.", repr(total), repr(got))
+                return
+            call = f"biggest() with {inside}"
+            got = pocket.biggest()
+            if got is not biggest:
+                report("pocket_class", False, f"{call} gave {getattr(got, 'name', got)!r}. It should give back the Expense "
+                       f"object with the largest amount, here {biggest.name}.")
+                return
+        report("pocket_class", True)
     except Exception as ex:
         traceback.print_exc()
-        report("pocket_class", False, f"Pocket raised {type(ex).__name__}: {ex}")
+        tip = _class_tip(ex, Pocket)
+        if isinstance(ex, (ValueError, IndexError)) and "empty" in call:
+            tip = "It should give back None: check for an empty list first."
+        report("pocket_class", False, f"{call} raised {type(ex).__name__}: {ex}. {tip}".strip())
 
 
 # ---------- chapter 17: modules ----------
 
+def _money(folder: str) -> str:
+    """What is wrong with money.py, or an empty text."""
+    mod, err = load(folder, "money")
+    if mod is None:
+        return err.replace("Could not find", "Create") if "Could not find" in err else err
+    if not callable(getattr(mod, "format_price", None)) or not callable(getattr(mod, "to_paise", None)):
+        return "money.py needs two functions: format_price(amount) and to_paise(amount)."
+    for name, amount, want in [("format_price", 1250, "₹1,250.00"), ("to_paise", 45.5, 4550), ("to_paise", 0.1 + 0.2, 30),
+                               ("to_paise", 0.29, 29)]:
+        call = f"{name}({'0.1 + 0.2' if want == 30 else amount})"
+        try:
+            got = getattr(mod, name)(amount)
+        except Exception as ex:
+            traceback.print_exc()
+            return f"In money.py, {call} raised {type(ex).__name__}: {ex}."
+        if got == want and type(got) is type(want):
+            continue
+        msg = f"In money.py, {call} gave {got!r}, but it should be {want!r}."
+        if got is None:
+            return f"{msg} It needs a return with the answer."
+        if name == "to_paise" and got == want:
+            return f"{msg} The number is right, but paise are whole: round with no second number gives an int."
+        if want == 29 and got == 28:
+            return f"{msg} int() cuts 28.999... down to 28; round() goes to the nearest whole number."
+        if name == "to_paise":
+            return f"{msg} Multiply by 100, then round to a whole number."
+        return msg
+    return ""
+
+
+def _tracker(folder: str) -> tuple[str, str, str]:
+    """What is wrong with tracker.py: (message, expected, actual), or three empty texts."""
+    if not os.path.isfile(os.path.join(W, folder, "tracker.py")):
+        return f"Could not find {folder}/tracker.py in your workspace.", "", ""
+    run = run_file(folder, "tracker.py")
+    if run.returncode != 0:
+        return f"money.py is right, but python3 tracker.py stopped with an error: {last_line(run.stderr)}", "", ""
+    tree = parsed(folder, "tracker.py")
+    if function_node(tree, "format_price"):
+        return ("tracker.py still defines its own format_price. Delete it and import the one from money instead, so that "
+                "there is only one."), "", ""
+    if not imports_from(tree, "money"):
+        return "tracker.py does not import from money yet.", "", ""
+    if not calls(tree, "to_paise"):
+        return ("tracker.py still works the paise out by itself. Import to_paise from money as well, and use it there."), "", ""
+    if not calls(tree, "format_price"):
+        return "tracker.py does not use format_price from money yet.", "", ""
+    want = ["₹120.00 = 12000 paise", "₹45.50 = 4550 paise", "₹1,250.00 = 125000 paise"]
+    if lines(run.stdout) != want:
+        return ("tracker.py runs, but its output changed. Refactoring keeps the output the same.", "\n".join(want),
+                run.stdout.strip() or "(nothing)")
+    return "", "", ""
+
+
 def modules() -> None:
     folder = "16-modules"
-    want = ["₹120.00 = 12000 paise", "₹45.50 = 4550 paise", "₹1,250.00 = 125000 paise"]
-    mod, err = load(folder, "money")
-    tracker = os.path.join(W, folder, "tracker.py")
-    if mod is None:
-        report("money_module", False, err.replace("Could not find", "Create") if err else "money.py could not be loaded.")
-    elif not callable(getattr(mod, "format_price", None)) or not callable(getattr(mod, "to_paise", None)):
-        report("money_module", False, "money.py needs two functions: format_price(amount) and to_paise(amount).")
-    elif mod.format_price(1250) != "₹1,250.00":
-        report("money_module", False, f"money.format_price(1250) gave {mod.format_price(1250)!r}.", repr("₹1,250.00"),
-               repr(mod.format_price(1250)))
-    elif mod.to_paise(45.5) != 4550 or type(mod.to_paise(45.5)) is not int or mod.to_paise(0.1 + 0.2) != 30 \
-            or mod.to_paise(0.29) != 29:
-        got = (mod.to_paise(45.5), mod.to_paise(0.1 + 0.2))
-        report("money_module", False, f"to_paise(45.5) should be the whole number 4550, to_paise(0.1 + 0.2) 30 and "
-               f"to_paise(0.29) 29; they gave {got[0]!r}, {got[1]!r} and {mod.to_paise(0.29)!r}. Multiply by 100, then "
-               "round to a whole number: int() cuts 28.999... down to 28.")
+    msg, want, got = _money(folder), "", ""
+    if not msg:
+        msg, want, got = _tracker(folder)
+    if msg:
+        report("money_module", False, msg, want or None, got or None)
     else:
-        source = open(tracker, encoding="utf-8").read() if os.path.isfile(tracker) else ""
-        run = run_file(folder, "tracker.py")
-        if "def format_price" in source:
-            report("money_module", False, "tracker.py still defines its own format_price. Delete it and import the one "
-                   "from money instead.")
-        elif "money" not in source:
-            report("money_module", False, "tracker.py does not import from money yet.")
-        elif run.returncode != 0:
-            report("money_module", False, "python3 tracker.py stopped with an error: "
-                   + (run.stderr.strip().splitlines() or ["?"])[-1])
-        elif lines(run.stdout) != want:
-            report("money_module", False, "tracker.py runs, but its output changed. Refactoring keeps the output the same.",
-                   "\n".join(want), run.stdout.strip())
-        else:
-            report("money_module", True)
+        report("money_module", True)
 
     mod, err = load(folder, "stats_tools")
     fn, e = get_func(mod, err, "median_spend")
-    if fn is not None:
-        src = open(os.path.join(W, folder, "stats_tools.py"), encoding="utf-8").read()
-        if "statistics" not in src:
-            report("median_spend", False, "Use the statistics module from the standard library: import statistics.")
-            return
+    if fn is not None and not imports_from(parsed(folder, "stats_tools.py"), "statistics"):
+        report("median_spend", False, "Let the standard library find the median: import statistics at the top of the file, "
+               "and use its median function.")
+        return
     run_cases("median_spend", fn, e, [
         (([120, 45, 900],), 120), (([1, 2, 3, 4],), 2.5), (([],), None), (([5],), 5), (([300, 100],), 200.0),
     ])
@@ -614,8 +832,30 @@ def _pytest(test_file: str, module: str, module_text: str) -> subprocess.Complet
         f.write(open(os.path.join(W, "17-testing", test_file), encoding="utf-8").read())
     with open(os.path.join(d, f"{module}.py"), "w", encoding="utf-8") as f:
         f.write(module_text)
-    return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", test_file], cwd=d,
-                          capture_output=True, text=True, timeout=60)
+    try:
+        return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", test_file], cwd=d,
+                              capture_output=True, text=True, timeout=60, env={**os.environ, "COLUMNS": "200"})
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess([test_file], 124, "", "")
+
+
+def _why_red(out: str, test_file: str, module: str) -> str:
+    """The tests are red on the correct code. Why: does a test expect the wrong answer, or is the test file itself broken?"""
+    says = [line.strip() for line in re.findall(r"^E\s+(\S.*)$", out, re.M)] or ["see the terminal for the reason"]
+    name = re.search(r"^FAILED [^\n]*?::(\w+)", out, re.M)
+    if not name:
+        error = next((s for s in says if re.match(r"\w*(Error|Exception)\b", s)), says[-1])
+        line = re.search(r"line (\d+)$", says[0])
+        where = f" on line {line.group(1)}" if line else ""
+        return (f"pytest could not read {test_file}, so not one test ran. The mistake is in the test file itself{where}: "
+                f"{error}")
+    if not re.match(r"(AssertionError|assert)\b", says[0]):
+        return (f"{name.group(1)} stopped before it could compare anything: {says[0]}. The mistake is in the test, not in "
+                f"{module}.py.")
+    if " is '" in says[0] or ' is "' in says[0]:
+        return f"{name.group(1)} fails: {says[0]}. Compare text with ==; is asks whether both are the very same object."
+    return (f"{name.group(1)} fails on the correct {module}.py: {says[0]}. The code is right, so this test expects the wrong "
+            "answer.")
 
 
 MONEY_OK = 'def format_price(amount):\n    return f"₹{amount:,.2f}"\n\n\ndef to_paise(amount):\n    return round(amount * 100)\n'
@@ -639,24 +879,28 @@ def _own_tests(task: str, test_file: str, module: str, ok: str, bugs: dict, min_
     good = _pytest(test_file, module, ok)
     out = good.stdout + good.stderr
     passed = re.search(r"(\d+) passed", out)
-    if good.returncode == 5 or not passed:
-        if good.returncode == 0 or good.returncode == 5:
-            report(task, False, f"pytest found no tests in {test_file}. Each test is a function whose name starts with test_.")
-        else:
-            report(task, False, f"Your tests fail on the correct {module}.py, so a test expects the wrong answer:\n"
-                   + out.strip()[-500:])
+    if good.returncode == 5:
+        report(task, False, f"pytest found no tests in {test_file}. Each test is a function whose name starts with test_.")
         return
-    if good.returncode != 0:
-        report(task, False, f"Your tests fail on the correct {module}.py, so a test expects the wrong answer:\n"
-               + out.strip()[-500:])
+    if good.returncode == 124:
+        report(task, False, f"The tests in {test_file} did not finish within 60 seconds. Is there an endless loop in them?")
+        return
+    if good.returncode != 0 or not passed:
+        print(out.strip()[-1500:], flush=True)
+        report(task, False, _why_red(out, test_file, module))
         return
     if int(passed.group(1)) < min_tests:
         report(task, False, f"Write at least {min_tests} test functions; pytest found {passed.group(1)}.")
         return
     for name, text in bugs.items():
         if _pytest(test_file, module, text).returncode == 0:
+            tests = [n for n in ast.walk(parsed("17-testing", test_file) or ast.Module([], []))
+                     if isinstance(n, ast.FunctionDef) and n.name.startswith("test")]
+            idle = [n.name for n in tests if not any(isinstance(x, (ast.Assert, ast.With)) for x in ast.walk(n))]
+            tip = (f"One reason: {idle[0]} has no assert, so it passes whatever the code does." if idle
+                   else "Add a test that fails on it.")
             report(task, False, f"Your tests pass on the correct code, good. But they also pass on a broken version, "
-                   f"{name}, so they would not catch that bug. Add a test that fails on it.")
+                   f"{name}, so they would not catch that bug. {tip}")
             return
     report(task, True)
 

@@ -148,8 +148,8 @@ def spend_level(amount):
 What does `spend_level(1500)` give back?
 :::
 - [ ] `"high"`
-- [x] `"medium"`
 - [ ] `"low"`
+- [x] `"medium"`
 :::explain
 1500 is greater than or equal to 500, so the first condition is already `True` and the function returns
 `"medium"`. The `"high"` line can never be reached: any amount of 1000 or more is caught by the first test.
@@ -191,9 +191,18 @@ marks < 0 or marks > 100       # False: neither part is true
 not (marks > 100)              # True
 ```
 
-When you mix them, `not` is worked out first, then `and`, then `or`, just as `*` comes before `+`. So
-`True or True and False` is `True`: the `and` part is worked out first (`False`), then `True or False`. When in
-doubt, add brackets: they make the order obvious to the next person who reads your code.
+When you mix them, `not` belongs to what stands right after it, then `and` joins its two sides, and `or` comes last,
+just as `*` comes before `+`. So Python reads `True or True and False` as `True or (True and False)`, and the answer is
+`True`. When in doubt, add brackets: they make the meaning obvious to the next person who reads your code.
+
+Python reads the parts from left to right and **stops as soon as the answer is certain**. In `a or b`, when `a` is
+`True`, it never looks at `b`. In `a and b`, when `a` is `False`, it never looks at `b` either. Programmers use that to
+protect a line. Dividing by zero is an error in Python, but this line is safe even when `count` is 0, because Python
+stops at `count > 0`:
+
+```python
+count > 0 and total / count > 100    # with count = 0 this is False, and nothing is divided
+```
 
 One mistake everybody makes once: writing `=` (store) instead of `==` (compare) in a condition. Python catches
 it before running, and even suggests the fix:
@@ -219,7 +228,15 @@ member". The brackets keep the exception together. Test it in your head:
 - `free_delivery(600, True, False)`: heavy and not a member, so the bracket is `False`, so `False`.
 - `free_delivery(600, True, True)`: heavy, but a member, so `True`.
 
-A whole rule, in one line, returned directly as `True` or `False`. Your leap-year task has the same shape.
+A whole rule, in one line, returned directly as `True` or `False`.
+
+One more kind of question for your next task: "does it divide exactly?" You know the tool from chapter 2, the
+remainder. Is a number of minutes a whole number of hours?
+
+```python
+120 % 60 == 0    # True: nothing is left over, 120 minutes are exactly 2 hours
+90 % 60 == 0     # False: 30 minutes are left over
+```
 :::
 
 :::step{type=task task=leap_year title="Your turn: the calendar's tricky rule"}
@@ -229,10 +246,17 @@ In `decisions.py`, make `is_leap_year(year)` give back `True` for leap years and
 - **except** years divisible by 100, which are not,
 - **unless** they are also divisible by 400, which are.
 
-So 2024 is `True`, 2023 is `False`, 1900 is `False`, 2000 is `True`, and 2100 is `False`. "Divisible by 4"
-means `year % 4 == 0`, and "not divisible by 100" means `year % 100 != 0`.
+These years must come out right:
 
-Think of it as two ways to be a leap year: divisible by 4 **and** not by 100, **or** divisible by 400.
+| Year | Answer | Why |
+|---|---|---|
+| 2024 | `True` | divisible by 4 |
+| 2023 | `False` | not divisible by 4 |
+| 1900 and 2100 | `False` | divisible by 100, but not by 400 |
+| 2000 | `True` | divisible by 400 |
+
+Before you type, say the rule in one sentence with "and" and "or", the way we read the delivery rule aloud. Then write
+that sentence in Python. One line is enough, but a few `if`s that give the same answers are just as right.
 
 ```bash run
 cd /workspace/04-decisions && python3 -c "from decisions import is_leap_year; print(is_leap_year(2100))"
@@ -240,16 +264,16 @@ cd /workspace/04-decisions && python3 -c "from decisions import is_leap_year; pr
 
 Then press **Check**. It also tries 1600 (a leap year) and 2019 (not one).
 
-The usual slips (we tried them): only `year % 4 == 0`, which says 1900 and 2100 are leap years; or only
-`year % 100 != 0 or year % 400 == 0`, which forgets the 4 and says 2023 is a leap year.
+The usual slips (we tried them): testing only the 4, which says 1900 and 2100 are leap years; or testing only the 100
+and the 400 and forgetting the 4, which says 2023 is a leap year.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 What does `"10" < "9"` give?
 :::
-- [x] `True`
 - [ ] `False`
+- [x] `True`
 - [ ] An error
 :::explain
 As text, Python compares character by character: `"1"` comes before `"9"`, so `"10"` is smaller. Compare
@@ -261,9 +285,9 @@ numbers as numbers: `int("10") < int("9")` is `False`.
 :::question
 In an `if` / `elif` / `else` chain, two conditions are both `True`. Which block runs?
 :::
-- [x] Only the first one
 - [ ] Both, in order
 - [ ] Only the last one
+- [x] Only the first one
 :::explain
 Python stops at the first `True` condition and skips the rest of the chain.
 :::
@@ -273,8 +297,8 @@ Python stops at the first `True` condition and skips the rest of the chain.
 :::question
 What is `True and not False`?
 :::
-- [x] `True`
 - [ ] `False`
+- [x] `True`
 :::explain
 `not False` is `True`, and `True and True` is `True`.
 :::

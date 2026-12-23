@@ -2,7 +2,8 @@
 
 
 def to_number(text):
-    # TODO (task to_number): float(text), or raise ValueError("'<text>' is not a number").
+    # TODO (task to_number): give back the text as a float. If it is not a number, raise a ValueError with the
+    # message '<text>' is not a number (the bad text in single quotes).
     pass
 
 
