@@ -1390,7 +1390,10 @@ def cmd_test_accounts(args: argparse.Namespace) -> int:
     if limited:
         print(f"✓ cleared the own lab limit of {len(limited)} test accounts")
     for c in machines:
-        c.remove(force=True)
+        try:
+            c.remove(force=True)
+        except docker.errors.NotFound:  # gone by itself since the list was made
+            pass
     for n in networks:
         try:
             n.remove()

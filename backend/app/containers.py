@@ -743,7 +743,10 @@ def remove_old_check_containers(max_age_seconds: float) -> list[str]:
     for c in mine(client().containers.list(ignore_removed=True, all=True, filters={"label": label_filter("labbox.kind=check")})):
         created = datetime.fromisoformat(c.attrs["Created"].split(".")[0].rstrip("Z"))
         if (utcnow() - created).total_seconds() > max_age_seconds:
-            c.remove(force=True)
+            try:
+                c.remove(force=True)
+            except NotFound:  # its check ended at this moment and removed it
+                continue
             removed.append(c.name)
     return removed
 
