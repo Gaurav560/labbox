@@ -279,3 +279,37 @@ def test_the_learners_terminal_can_use_docker(machine: str):
         assert b"DOCKER_42" in seen, seen.decode(errors="replace")[-400:]
     finally:
         containers.close_shell(ws.container_name, raw, session_file)
+
+
+def breaks(name: str, times: int = 3) -> None:
+    """The learner's breaks: the platform stops an idle machine and starts it again when they come back."""
+    for _ in range(times):
+        c = containers.client().containers.get(name)
+        c.stop(timeout=10)
+        c.start()
+        assert containers.wait_machine_ready(name), sh(name, "tail -n 5 /var/log/dockerd.log").stdout
+
+
+@pytest.mark.docker
+@needs_sysbox
+def test_docker_comes_back_after_every_break(machine: str):
+    """Docker ends without tidying up when the machine stops, and its pid file survives in /run. The number in it soon
+    belongs to another process, and dockerd then refused to start: from the second break on, a machine without Docker."""
+    assert containers.wait_machine_ready(machine)
+    sh(machine, "mkdir -p /tmp/b && cd /tmp/b && printf 'FROM scratch\\nCOPY hi.txt /\\n' > Dockerfile && echo hello > hi.txt "
+                "&& docker build -q -t kept .")
+    breaks(machine)
+    out = sh(machine, "docker info --format '{{.ServerVersion}}'; docker images --format '{{.Repository}}'")
+    assert out.returncode == 0 and "kept" in out.stdout.split(), out.stdout + out.stderr  # and what the learner built is there
+
+
+@pytest.mark.docker
+@pytest.mark.skipif(not _kube_ready(), reason="Sysbox or labbox/kube not available")
+def test_kubernetes_comes_back_after_every_break(kube_machine: str):
+    """The cluster comes back, with what the learner made in it."""
+    assert containers.wait_machine_ready(kube_machine)
+    out = sh(kube_machine, "kubectl create configmap kept --from-literal=a=b")
+    assert out.returncode == 0, out.stderr
+    breaks(kube_machine)
+    out = sh(kube_machine, "kubectl get node lab --no-headers; kubectl get configmap kept -o jsonpath='{.data.a}'", timeout=150)
+    assert " Ready " in out.stdout and out.stdout.endswith("b"), out.stdout + out.stderr
