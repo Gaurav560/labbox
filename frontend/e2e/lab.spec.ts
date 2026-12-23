@@ -201,7 +201,7 @@ test("lessons show pictures, a step-through trace and task cards", async ({ page
   await page.addInitScript(() => localStorage.setItem("labbox.editor", JSON.stringify("classic")));
   await signIn(page, username);
   await expect(page.getByText("Your labs")).toBeVisible();
-  await page.goto("/labs/java-basics?chapter=01-methods");
+  await page.goto("/labs/java-basics?chapter=01-methods&step=0"); // the test before this one left the learner further on (step counts from 0)
   await expect(stepCount(page)).toHaveText("Scene 1 of 15", { timeout: 60_000 });
   await page.locator(".dot").nth(1).click(); // A method, part by part: the recipe card
   await expect(page.locator(".picture svg")).toBeVisible();

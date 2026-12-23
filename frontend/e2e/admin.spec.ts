@@ -61,7 +61,7 @@ async function adminTour(page: Page, learner: { username: string; token: string;
   await expect(row).toContainText("Python from zero");
   page.once("dialog", (d) => d.accept());
   await row.getByRole("button", { name: "Stop" }).click();
-  await expect(page.getByRole("status")).toContainText(`Stopped lab-u${learner.id}-python-basics`);
+  await expect(page.getByRole("status")).toContainText(new RegExp(`Stopped lab-(\\w+-)?u${learner.id}-python-basics`)); // a second site on one computer has its name in between
   await expect(page.locator("tr", { hasText: learner.username })).toHaveCount(0);
 
   const status = await (await page.request.get("/api/labs/python-basics/workspace/status", auth)).json();

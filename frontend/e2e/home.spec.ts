@@ -94,7 +94,8 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.locator(".home-header").getByRole("link", { name: "Log in" })).toBeVisible();
   await expect(page.locator(".home-header").getByRole("link", { name: "Start free" })).toHaveCount(0);
-  expect(errors.filter((e) => !e.includes("401"))).toEqual([]);
+  // Chrome drops downloads when Docker adds a lab network on the same computer; the page asks again by itself.
+  expect(errors.filter((e) => !e.includes("401") && !e.includes("ERR_NETWORK_CHANGED"))).toEqual([]);
 });
 
 test("FAQ, privacy policy and terms are public and linked from the home page", async ({ page }) => {
