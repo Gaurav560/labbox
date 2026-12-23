@@ -7,6 +7,7 @@ the service name (db:5432). Everything here is blocking: call it via asyncio.to_
 import ipaddress
 import logging
 import random
+import re
 import shutil
 import time
 from pathlib import Path
@@ -349,22 +350,74 @@ def detach_mirror(net: Network) -> None:
         pass
 
 
-def ensure_services(lab: LabConfig, ws: Workspace, upto: int | None = None) -> None:
+def ensure_services(lab: LabConfig, ws: Workspace, upto: int | None = None, replace: bool = True) -> bool:
     """Network up, every service created and running, and ready (call before the workspace starts). With upto (the
-    furthest chapter the learner reached), a service with from_chapter waits until they reach that chapter."""
+    furthest chapter the learner reached), a service with from_chapter waits until they reach that chapter.
+    A service of an earlier release is replaced (with replace=False only if it does not run). True when what it held is
+    gone: chapter setups must run again."""
     ensure_network(lab, ws)
     _ensure_relay(lab, ws)
     _ensure_egress(lab, ws)
     _attach_mirror(lab, ws)
     wanted = lab.services_upto(upto)
+    lost = False
     for svc in wanted:
         c = _get(service_container_name(ws, svc))
+        if c is not None and (replace or c.status != "running") and _of_earlier_release(c, svc):
+            log.info("Replacing service %s: %s is now %s", c.name, c.attrs["Config"]["Image"], svc.image)
+            if c.status == "running":
+                c.stop(timeout=10)  # databases get time to shut down cleanly
+            c.remove(force=True)
+            c, lost = None, lost or not svc.data
         if c is None:
+            lost = _set_old_data_aside(ws, svc) or lost
             _create_service(lab, ws, svc)
         elif c.status != "running":
             c.start()
             log.info("Started service %s", c.name)
     _wait_ready(lab, ws, wanted)
+    return lost
+
+
+def _of_earlier_release(c: Container, svc: Service) -> bool:
+    """Created from another image, with another command or another data path than the lab asks for today."""
+    config = c.attrs.get("Config") or {}
+    paths = {m.get("Destination") for m in c.attrs.get("Mounts") or []}
+    return (config.get("Image") != svc.image or bool(svc.command and list(svc.command) != config.get("Cmd"))
+            or bool(svc.data and svc.data not in paths))
+
+
+OLD_DATA_MARK = "SET_ASIDE"
+
+
+def _set_old_data_aside(ws: Workspace, svc: Service) -> bool:
+    """Postgres keeps its files in the format of one major version and refuses to start on another's. When a release
+    raises the version, the old files move to <service>.pg<version> beside the new folder and the chapter setups fill
+    the new database. True when that happened. (jobs.old_data_job removes them after two weeks, Reset lab at once.)"""
+    major = re.match(r"postgres:(\d+)", svc.image)
+    folder = data_dir(ws, svc)
+    if not svc.data or not major or not folder.is_dir():
+        return False
+    found = set()
+    for mark in (folder / "PG_VERSION", *folder.glob("*/docker/PG_VERSION")):  # up to version 17, and from 18 on
+        try:
+            found.add(mark.read_text(encoding="ascii").strip())
+        except OSError:
+            pass
+    if not found or major[1] in found:
+        return False
+    aside = folder.with_name(f"{svc.name}.pg{max(found)}")
+    if aside.exists():
+        aside = folder.with_name(f"{aside.name}-{int(time.time())}")
+    folder.rename(aside)
+    (aside / OLD_DATA_MARK).write_text(f"Replaced by {svc.image}.\n", encoding="utf-8")
+    log.info("Set %s aside as %s: %s cannot read the files of version %s", folder, aside.name, svc.image, max(found))
+    return True
+
+
+def old_data_folders(services_dir: Path) -> list[Path]:
+    """Database files set aside in one lab's services folder."""
+    return [p.parent for p in services_dir.glob(f"*/{OLD_DATA_MARK}")]
 
 
 def all_running(lab: LabConfig, ws: Workspace, upto: int | None = None) -> bool:
@@ -403,6 +456,9 @@ def remove_services(lab: LabConfig, ws: Workspace, wipe_data: bool) -> None:
             c.remove(force=True)
         if wipe_data and svc.data:
             shutil.rmtree(data_dir(ws, svc), ignore_errors=True)
+    if wipe_data:
+        for folder in old_data_folders(Path(f"{ws.volume_path}.services")):
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 def service_states(lab: LabConfig, ws: Workspace, upto: int | None = None) -> list[dict]:

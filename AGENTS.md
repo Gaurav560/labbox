@@ -142,6 +142,12 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   `labs/go-basics/tests/run_checks.sh`). Task ids must be unique across the whole lab.
 - Growing a lab: keep every existing chapter id and task id (learner progress hangs on them); new
   starter files reach existing learners through `containers.top_up` (never overwrites).
+- Changing a lab that learners have started (24 December): a starter file they never touched is replaced by the new version
+  (`containers.refresh_untouched`, from `labs/.starter-history.json`, which `scripts/labbox starter-history` writes during
+  every release from the Git history); a new image tag rebuilds their machine once, a new service image replaces the
+  service, and a newer Postgres starts with an empty folder (old files stay beside it for 14 days, job `old_data`). Setups
+  run again only when a service or a Sysbox machine lost its state. So: never rename a starter file without need (the old
+  one stays in their folder), and never move a service's image to an older version.
 - Chapter folders appear one chapter at a time (plan A, 27 November): a workspace gets a chapter's top-level starter
   folder (`folder:` or the chapter id) only once the learner reaches it; files outside chapter folders come at once.
   `reveal: all` in lab.yaml shows everything. The editor (Lite's Files panel and VS Code's Explorer, via

@@ -1,0 +1,162 @@
+"""A release changes a course that learners have already started: their untouched files become today's, their own work
+stays, and database files of an older Postgres make room for a new database."""
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from app import containers, jobs, limits, services
+from app.config import get_settings
+
+TOOLS = Path(__file__).resolve().parents[2] / "tools"
+
+
+@pytest.fixture
+def lab(tmp_path: Path) -> SimpleNamespace:
+    starter = tmp_path / "labs" / "demo" / "starter"
+    (starter / "01-first").mkdir(parents=True)
+    (starter / "01-first" / "pom.xml").write_text("<version>4.2.1</version>\n")
+    (starter / "01-first" / "App.java").write_text("// TODO (task hello): greet, version 2\n")
+    (starter / "readme.txt").write_text("the same as always\n")
+    return SimpleNamespace(id="demo", starter_dir=starter)
+
+
+def _history(lab: SimpleNamespace, earlier: dict[str, list[str]]) -> None:
+    data = {lab.id: {rel: [containers.file_id(text.encode()) for text in texts] for rel, texts in earlier.items()}}
+    (lab.starter_dir.parent.parent / containers.HISTORY_FILE).write_text(json.dumps(data))
+    containers._history_cached.cache_clear()
+
+
+def _learner(tmp_path: Path, files: dict[str, str]) -> SimpleNamespace:
+    folder = tmp_path / "volumes" / "u12345678" / "demo"
+    for rel, text in files.items():
+        (folder / rel).parent.mkdir(parents=True, exist_ok=True)
+        (folder / rel).write_text(text)
+    return SimpleNamespace(volume_path=str(folder), container_name=f"lab-u12345678-demo-{time.time_ns()}")
+
+
+def test_file_ids_are_gits_own(tmp_path):
+    f = tmp_path / "a.txt"
+    f.write_text("hello\n")
+    git = subprocess.run(["git", "hash-object", "--no-filters", str(f)], capture_output=True, text=True, check=True).stdout.strip()
+    assert containers.file_id(f.read_bytes()) == git
+
+
+def test_untouched_files_become_todays_and_changed_ones_stay(tmp_path, lab):
+    _history(lab, {"01-first/pom.xml": ["<version>3.4.1</version>\n", "<version>4.2.0</version>\n"],
+                   "01-first/App.java": ["// TODO: greet\n"]})
+    ws = _learner(tmp_path, {"01-first/pom.xml": "<version>3.4.1</version>\n", "01-first/App.java": "// my own answer\n",
+                             "readme.txt": "the same as always\n", "notes.txt": "mine\n"})
+    folder = Path(ws.volume_path)
+    assert containers.refresh_untouched(lab, ws) == ["01-first/pom.xml"]
+    assert (folder / "01-first/pom.xml").read_text() == "<version>4.2.1</version>\n"
+    assert (folder / "01-first/App.java").read_text() == "// my own answer\n"
+    assert (folder / "notes.txt").read_text() == "mine\n"
+
+    # Once per release: a file the learner sets back to the old version on purpose stays as they want it.
+    (folder / "01-first/pom.xml").write_text("<version>3.4.1</version>\n")
+    assert containers.refresh_untouched(lab, ws) == []
+    assert (folder / "01-first/pom.xml").read_text() == "<version>3.4.1</version>\n"
+
+
+def test_a_deleted_or_linked_file_is_left_alone(tmp_path, lab):
+    _history(lab, {"01-first/pom.xml": ["old\n"], "01-first/App.java": ["old\n"]})
+    ws = _learner(tmp_path, {"readme.txt": "the same as always\n"})
+    folder, outside = Path(ws.volume_path), tmp_path / "outside"
+    outside.mkdir()
+    (outside / "App.java").write_text("old\n")
+    (folder / "01-first").symlink_to(outside)  # a folder that leads out of the workspace
+    assert containers.refresh_untouched(lab, ws) == []
+    assert (outside / "App.java").read_text() == "old\n"
+    assert not (outside / "pom.xml").exists()
+
+
+def test_without_a_history_file_nothing_is_replaced(tmp_path, lab):
+    containers._history_cached.cache_clear()
+    ws = _learner(tmp_path, {"01-first/pom.xml": "<version>3.4.1</version>\n"})
+    assert containers.refresh_untouched(lab, ws) == []
+    assert (Path(ws.volume_path) / "01-first/pom.xml").read_text() == "<version>3.4.1</version>\n"
+
+
+def test_the_history_comes_from_every_earlier_commit(tmp_path):
+    sys.path.insert(0, str(TOOLS))
+    try:
+        import labbox_cli as cli
+    finally:
+        sys.path.remove(str(TOOLS))
+    repo, env = tmp_path / "repo", {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+                                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+    f = repo / "labs" / "demo" / "starter" / "01-first" / "häuser.txt"
+    f.parent.mkdir(parents=True)
+
+    def commit(text: str) -> str:
+        f.write_text(text)
+        (f.parent / "same.txt").write_text("never changes\n")
+        (repo / "labs" / "demo" / "lesson.md").write_text(text)
+        subprocess.run(["git", "add", "-A"], cwd=repo, env=env, check=True)
+        subprocess.run(["git", "commit", "-qm", "x"], cwd=repo, env=env, check=True)
+        return containers.file_id(f.read_bytes())
+
+    subprocess.run(["git", "init", "-q", str(repo)], env=env, check=True)
+    one, two, _ = commit("one\n"), commit("two\n"), commit("three\n")
+    assert cli.starter_history(repo) == {"demo": {"01-first/häuser.txt": sorted([one, two])}}
+
+
+# ---------- database files of an older Postgres ----------
+
+
+def _db(image: str) -> SimpleNamespace:
+    return SimpleNamespace(name="db", image=image, data="/var/lib/postgresql")
+
+
+def test_old_postgres_files_are_set_aside(tmp_path):
+    ws = SimpleNamespace(volume_path=str(tmp_path / "u1" / "sql"))
+    folder = tmp_path / "u1" / "sql.services" / "db"
+    assert services._set_old_data_aside(ws, _db("postgres:19")) is False  # nothing there yet
+    folder.mkdir(parents=True)
+    assert services._set_old_data_aside(ws, _db("postgres:19")) is False  # an empty folder is a new database
+    (folder / "PG_VERSION").write_text("16\n")
+    (folder / "base").mkdir()
+    (folder / "base" / "1").write_bytes(b"x" * 2_000_000)
+    assert services._set_old_data_aside(ws, _db("postgres:16")) is False  # the version it was made with
+    assert services._set_old_data_aside(ws, SimpleNamespace(name="db", image="redis:8.12.2", data="/data")) is False
+    assert services._set_old_data_aside(ws, _db("postgres:19")) is True
+    aside = folder.with_name("db.pg16")
+    assert not folder.exists() and (aside / "base" / "1").is_file()
+    assert limits.service_data_mb(ws) < 0.1  # the learner's limit counts only the database in use
+
+    # From version 18 on the files stand in <version>/docker.
+    (folder / "19" / "docker").mkdir(parents=True)
+    (folder / "19" / "docker" / "PG_VERSION").write_text("19\n")
+    assert services._set_old_data_aside(ws, _db("postgres:19")) is False
+    assert services.old_data_folders(tmp_path / "u1" / "sql.services") == [aside]
+
+
+def test_old_database_files_go_after_two_weeks(tmp_path, monkeypatch):
+    monkeypatch.setattr(get_settings(), "VOLUMES_DIR", tmp_path)
+    for name, days in (("new", 1), ("old", 20)):
+        folder = tmp_path / "u1" / f"{name}.services" / "db.pg16"
+        folder.mkdir(parents=True)
+        mark = folder / services.OLD_DATA_MARK
+        mark.write_text("x")
+        os.utime(mark, (time.time() - days * 86400,) * 2)
+        (tmp_path / "u1" / f"{name}.services" / "db").mkdir()
+    ok, summary = jobs.old_data_job()
+    assert ok and summary.startswith("removed 1 ")
+    assert (tmp_path / "u1" / "new.services" / "db.pg16").is_dir() and not (tmp_path / "u1" / "old.services" / "db.pg16").exists()
+    assert (tmp_path / "u1" / "old.services" / "db").is_dir()  # the database in use stays
+
+
+def test_a_changed_service_is_noticed():
+    svc = SimpleNamespace(image="postgres:19", command=["postgres", "-c", "a=1"], data="/var/lib/postgresql")
+    made = lambda **k: SimpleNamespace(attrs={"Config": {"Image": "postgres:19", "Cmd": ["postgres", "-c", "a=1"], **k.get("config", {})},
+                                              "Mounts": [{"Destination": k.get("path", "/var/lib/postgresql")}]})
+    assert not services._of_earlier_release(made(), svc)
+    assert services._of_earlier_release(made(config={"Image": "postgres:16"}), svc)
+    assert services._of_earlier_release(made(config={"Cmd": ["postgres", "-c", "a=2"]}), svc)
+    assert services._of_earlier_release(made(path="/var/lib/postgresql/data"), svc)

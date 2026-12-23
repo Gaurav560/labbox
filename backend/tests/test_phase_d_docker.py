@@ -118,7 +118,7 @@ def test_services_private_network_and_security(client: TestClient, pg_user):
 
     # Database files live next to the workspace, never inside /workspace or the file tree.
     data = get_settings().VOLUMES_DIR / f"u{uid}" / f"{PG_LAB}.services" / "db"
-    assert (data / "PG_VERSION").is_file()
+    assert list(data.glob("*/docker/PG_VERSION"))  # from Postgres 18 on, each version keeps its files in its own folder
     tree = client.get(f"/api/labs/{PG_LAB}/files", headers=h).json()
     assert sorted(n["name"] for n in tree) == ["README.md", "checkout.sql"]
 

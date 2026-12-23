@@ -343,7 +343,12 @@ def run_check(session: Session, user: User, lab: LabConfig, chapter_id: str, onl
     lab.chapter(chapter_id)  # 404 if unknown
     if lab.check.mode in ("live", "machine"):
         containers.get_workspace(session, user, lab, chapter_id)  # this chapter's starter folder is in (plan A)
-        ws = containers.ensure_workspace(session, user, lab, chapter_id)  # the system must be running to be checked
+        ws = containers.ensure_workspace(session, user, lab, chapter_id, rebuild=False)  # it must be running to be checked
+        if lab.chapter(chapter_id).setup and not progress.chapter_progress(session, user.id, lab.id, chapter_id).setup_done:
+            # A release gave the lab a new database while this page was open: the chapter's data goes in before it is judged.
+            from . import lab_setup
+
+            lab_setup.run_setup(session, user, lab, chapter_id)
         res = check_running(lab, chapter_id, ws)
     else:
         ws = containers.get_workspace(session, user, lab, chapter_id)

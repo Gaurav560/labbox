@@ -100,7 +100,9 @@ def learner_files_mb(user_id: int, fresh: bool = False) -> float:
 
 
 def service_data_mb(ws: Workspace) -> float:
-    return folder_mb(Path(f"{ws.volume_path}.services"))
+    """The lab's databases as they are used now (files of an older version, set aside by a release, do not count)."""
+    folder = Path(f"{ws.volume_path}.services")
+    return folder_mb(folder) - sum(folder_mb(p) for p in services.old_data_folders(folder))
 
 
 def disk_message(used: float, quota: int, stopped: bool = False) -> str:

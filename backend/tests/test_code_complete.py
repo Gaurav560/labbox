@@ -96,12 +96,12 @@ def test_a_chat_model_completes_at_the_cursor_within_the_completion_budget(clien
 
     async def fake_post(provider, model, path, body):
         seen.update(provider=provider, model=model, path=path, body=body)
-        return {"choices": [{"message": {"content": "```python\nreturn a + b\n```"}}], "usage": {"prompt_tokens": 30, "completion_tokens": 5}}
+        return {"choices": [{"message": {"content": "```python\nreturn a * b + 7\n```"}}], "usage": {"prompt_tokens": 30, "completion_tokens": 5}}
 
     monkeypatch.setattr(llm_gateway, "upstream_post", fake_post)
     h, uid = login(client)
-    r = client.post(URL, headers=h, json={"path": "add.py", "prefix": "def add(a, b):\n    ", "suffix": "\n"})
-    assert r.status_code == 200 and r.json()["text"] == "return a + b"
+    r = client.post(URL, headers=h, json={"path": "add.py", "prefix": "def seats(a, b):\n    ", "suffix": "\n"})
+    assert r.status_code == 200 and r.json()["text"] == "return a * b + 7"
     assert (seen["provider"], seen["model"], seen["path"]) == ("openai", "gpt-6-luna", "/chat/completions")
     assert "<CURSOR>" in seen["body"]["messages"][1]["content"] and seen["body"]["max_tokens"] == 80
     with Session(engine) as s:

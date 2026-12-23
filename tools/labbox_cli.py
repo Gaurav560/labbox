@@ -1009,6 +1009,46 @@ def cmd_db_copy(args: argparse.Namespace) -> int:
     return 0
 
 
+def starter_history(root: Path) -> dict[str, dict[str, list[str]]]:
+    """Per lab and starter file: Git's id of every version an earlier commit had, without today's. Files with a single
+    version are left out. The app uses it to tell an untouched old file from one the learner changed."""
+    from app.containers import file_id
+
+    raw = subprocess.run(["git", "-C", str(root), "-c", "core.quotePath=false", "log", "--format=", "--raw", "--no-abbrev",
+                          "--no-renames", "--", ":(glob)labs/*/starter/**"], capture_output=True, text=True, check=True).stdout
+    seen: dict[str, set[str]] = {}
+    for line in raw.splitlines():
+        if not line.startswith(":"):
+            continue
+        head, _, path = line.partition("\t")
+        new = head.split()[3]
+        if set(new) != {"0"}:  # zeros: the commit deleted the file
+            seen.setdefault(path, set()).add(new)
+    out: dict[str, dict[str, list[str]]] = {}
+    for path, ids in sorted(seen.items()):
+        f = root / path
+        if not f.is_file() or f.is_symlink():
+            continue
+        if earlier := ids - {file_id(f.read_bytes())}:
+            _, lab, _, rel = path.split("/", 3)
+            out.setdefault(lab, {})[rel] = sorted(earlier)
+    return out
+
+
+def cmd_starter_history(args: argparse.Namespace) -> int:
+    from app.containers import HISTORY_FILE
+
+    try:
+        found = starter_history(args.labs_dir.resolve().parent)
+    except (OSError, subprocess.CalledProcessError) as e:
+        print(f"Could not read the repository's history: {e}", file=sys.stderr)
+        return 1
+    (args.labs_dir / HISTORY_FILE).write_text(json.dumps(found, separators=(",", ":")), encoding="utf-8")
+    files = sum(len(v) for v in found.values())
+    print(f"{args.labs_dir / HISTORY_FILE}: {files} changed starter files in {len(found)} labs")
+    return 0
+
+
 def cmd_jobs(args: argparse.Namespace) -> int:
     """Background jobs (Phase H3): when each last ran, or run one now."""
     import logging
@@ -1436,8 +1476,11 @@ def main(argv: list[str] | None = None) -> int:
     ta.add_argument("--dry-run", action="store_true", help="count what would be removed, remove nothing")
     ta.set_defaults(fn=cmd_test_accounts)
 
-    j = sub.add_parser("jobs", help="background jobs: when each last ran, or --run images|networks|backup now")
-    j.add_argument("--run", choices=["images", "networks", "backup"])
+    sh = sub.add_parser("starter-history", help="write labs/.starter-history.json: which starter files changed since earlier releases")
+    sh.set_defaults(fn=cmd_starter_history)
+
+    j = sub.add_parser("jobs", help="background jobs: when each last ran, or --run images|networks|backup|old_data now")
+    j.add_argument("--run", choices=["images", "networks", "backup", "old_data"])
     j.set_defaults(fn=cmd_jobs)
 
     d = sub.add_parser("db-copy", help="copy the database to a new, empty one (SQLite to Postgres); the source is only read")

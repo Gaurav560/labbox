@@ -54,6 +54,9 @@ build() {
   ln -sfn "$PROD/shared/.env" "$DIR/backend/.env"
   say "Frontend build"
   (cd "$DIR/frontend" && npm ci --no-audit --no-fund --loglevel=error && npm run build --silent)
+  # Learners who already started a lab get its changed starter files, except those they edited (app/containers.py).
+  say "Starter files that earlier releases had"
+  (live_env && cd "$DIR" && scripts/labbox starter-history)
   # The content standard first; the images are checked after the image step, which builds a new image version
   # (validate with Docker fails on a tag that is not built yet). Only the failures are printed.
   say "Labs meet the standard"
@@ -76,6 +79,13 @@ images() {
   fi
   say "Images to build: $(wc -l <<<"$missing") ($(tr '\n' ' ' <<<"$missing"))"
   "$DIR/scripts/build_lab_images.sh" --missing
+}
+
+service_images() {
+  # Databases and other services of the labs (postgres:19, redis:8.12.2) come from their registries. They are fetched before
+  # the switch: right after it, a learner's machine would have to wait for a download.
+  say "Service images"
+  (live_env && cd "$DIR" && scripts/labbox jobs --run images)
 }
 
 migrate() {
@@ -135,6 +145,7 @@ trap on_exit EXIT
 
 STEP=build; build
 STEP="lab images"; images
+STEP="service images"; service_images
 STEP="lab images check"; say "Every lab image is here"
 (live_env && cd "$DIR" && scripts/labbox validate --strict | awk '!/^✓/')
 STEP=migrations; migrate

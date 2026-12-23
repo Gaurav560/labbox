@@ -20,6 +20,10 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
   number differs in the last digit.
 - Base images on current versions, each with its own tag (`images/tags`); every image carries a fingerprint of its
   sources, and a release builds only the images that are missing (`scripts/build_lab_images.sh --missing`).
+- Learners who already started a lab get a release's new versions the next time they open it: untouched starter files
+  become today's, the machine is rebuilt from the new image with their own files, a database of an older Postgres starts
+  anew (the old files are kept for two weeks). What a learner changed is never replaced. A release fetches new database
+  images before it goes live.
 - The Node base image could not start Node 26 (a library was missing); its build starts node once now, so such a fault
   stops the build.
 - Check results: the disabled "Ask the tutor" button is gone (the working tutor is in the task card).

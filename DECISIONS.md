@@ -51,6 +51,19 @@ waited at `:` and took what the learner typed next. A lab that teaches the pager
 `build.gradle`), and the limit is 50 MB instead of 20. After one `mvn package` every later Check was refused, because
 the jar alone is up to 137 MB. Checks build for themselves, so nothing they need is lost.
 
+**9. A release reaches learners who already started a lab.** Their machine kept the image it was made from, and starter
+files were only ever added, never replaced. With new images that breaks: an old `pom.xml` asks for libraries the new
+image does not have, and Postgres 19 refuses the files of Postgres 16. Now, the next time such a learner opens the lab:
+
+- a starter file that is still exactly as some earlier release gave it becomes today's version; a file the learner
+  changed in any way is never touched (`labs/.starter-history.json`, made by every release from the Git history);
+- the machine is rebuilt from the new image, with `/workspace` and the learner's own files in the home folder;
+- a database of an older Postgres is set aside for two weeks and starts anew, and the chapter setups fill it again.
+- Considered: `pg_upgrade` (both versions in one image, 1 GB more, for practice data that a setup makes in seconds);
+  keeping old images for old learners (two sets of lessons to support, and the old images would never go away);
+  overwriting every starter file (it would take a learner's work).
+- Check never rebuilds a machine that runs: it judges what is there.
+
 ## 10 December 2026: Caddy, not nginx, carries the VS Code and Preview websockets
 
 Decided by the owner ("go with caddy"), on this recommendation. Pre-launch item 3 (`ROADMAP.md`).

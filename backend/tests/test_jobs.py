@@ -29,7 +29,8 @@ def test_wanted_images_cover_labs_services_checker_and_relay():
     wanted = jobs.wanted_images()
     assert {lab.image for lab in all_labs()} <= set(wanted)
     assert wanted[CHECKER_IMAGE] is True  # built here, never pulled
-    assert wanted["postgres:16"] is False and wanted["redis:7.4"] is False  # pulled when missing
+    services = {s.image for lab in all_labs() for s in lab.services}
+    assert services and all(wanted[image] is False for image in services)  # pulled when missing
 
 
 def test_sqlite_backup_is_a_checked_copy_and_old_ones_rotate(tmp_path, monkeypatch):
