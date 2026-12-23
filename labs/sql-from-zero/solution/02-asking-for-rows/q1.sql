@@ -1,5 +1,7 @@
--- q1 (task q_paid_coffee): seat_no and passenger_id of every confirmed booking on trip 42, sorted by seat_no.
--- Write one query below, then run it from this folder:  psql -f q1.sql
+-- q1 (task q_paid_coffee): list the seat_no and passenger_id of every confirmed booking on trip 42, sorted by
+--   seat_no.
+-- Run it in the terminal, at the $ prompt:
+--   cd /workspace/02-asking-for-rows && psql -f q1.sql
 
 SELECT seat_no, passenger_id
 FROM bookings

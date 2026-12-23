@@ -18,12 +18,20 @@ Total November's confirmed revenue per bus operator, and find Safar's busiest ro
 :::
 
 :::step{type=concept title="Aggregates: many rows in, one value out"}
-An **aggregate function** takes many rows and returns one value. You have met `COUNT(*)` already; here are its
-four companions, on every confirmed booking:
+An **aggregate function** takes many rows and returns one value. You have met `COUNT(*)` already. Here are its four
+companions: `SUM` adds the values up, `AVG` gives their average, and `MIN` and `MAX` the smallest and the largest. Open
+psql, and try all five on the confirmed bookings:
+
+```bash run
+psql
+```
+
+```sql
+SELECT COUNT(*), SUM(amount_paise), AVG(amount_paise), MIN(amount_paise), MAX(amount_paise)
+FROM bookings WHERE status = 'confirmed';
+```
 
 ```text
-safar=# SELECT COUNT(*), SUM(amount_paise), AVG(amount_paise), MIN(amount_paise), MAX(amount_paise)
-safar-# FROM bookings WHERE status = 'confirmed';
  count |    sum    |        avg         |  min  |  max
 -------+-----------+--------------------+-------+--------
  10464 | 833231200 | 79628.363914373089 | 24000 | 184800
@@ -33,13 +41,26 @@ safar-# FROM bookings WHERE status = 'confirmed';
 10,464 confirmed bookings brought in 833,231,200 paise: **Rs 83.3 lakh** in November. The average fare was about
 Rs 796, the cheapest Rs 240 and the dearest Rs 1,848.
 
-`AVG` gives many decimals; tidy it with `round(...)`, and convert to rupees on the way:
-`round(AVG(amount_paise) / 100.0, 2)` gives `796.28`.
+`AVG` gives many decimals. Tidy it with `round` (chapter 3), and convert to rupees on the way:
 
-A handy Postgres extra: `FILTER` counts only some rows inside an aggregate, so one query can give several counts:
+```sql
+SELECT round(AVG(amount_paise) / 100.0, 2) AS average_rupees FROM bookings WHERE status = 'confirmed';
+```
 
 ```text
-safar=# SELECT COUNT(*) FILTER (WHERE status = 'cancelled') AS cancelled, COUNT(*) AS total FROM bookings;
+ average_rupees
+----------------
+         796.28
+(1 row)
+```
+
+A useful addition is `FILTER`: it lets one aggregate look at only some of the rows, so one query can give several counts:
+
+```sql
+SELECT COUNT(*) FILTER (WHERE status = 'cancelled') AS cancelled, COUNT(*) AS total FROM bookings;
+```
+
+```text
  cancelled | total
 -----------+-------
       1541 | 12005
@@ -92,51 +113,89 @@ Picture what happened:
 The rule that follows from the piles: **every column in `SELECT` must either be in `GROUP BY` or be inside an
 aggregate**. A pile of AC sleepers has many operators; which one should Postgres show? It refuses to guess:
 
+```sql
+SELECT kind, operator, COUNT(*) FROM buses GROUP BY kind;
+```
+
 ```text
-safar=# SELECT kind, operator, COUNT(*) FROM buses GROUP BY kind;
 ERROR:  column "buses.operator" must appear in the GROUP BY clause or be used in an aggregate function
 LINE 1: SELECT kind, operator, COUNT(*) FROM buses GROUP BY kind;
                      ^
 ```
 
 Group by `kind, operator` instead, and you get one row per pair.
+
+**Join first, then group.** Often the thing you group by lives in another table than the thing you count. Which home
+cities do the travellers on trip 42 come from? A booking knows its passenger, and a passenger knows their city, so the
+query walks from table to table, and groups at the end:
+
+```sql
+SELECT c.name, COUNT(*) AS travellers
+FROM bookings b
+JOIN passengers p ON p.id = b.passenger_id
+JOIN cities c ON c.id = p.city_id
+WHERE b.trip_id = 42 AND b.status = 'confirmed'
+GROUP BY c.name
+ORDER BY travellers DESC, c.name;
+```
+
+```text
+   name    | travellers
+-----------+------------
+ Chennai   |          6
+ Panaji    |          6
+ Pune      |          5
+ Kolhapur  |          4
+ Mumbai    |          4
+ Nagpur    |          4
+ Bengaluru |          3
+ Hyderabad |          3
+(8 rows)
+```
+
+1. `FROM` and the two `JOIN`s: every booking gets its passenger and the passenger's home city beside it.
+2. `WHERE`: only the confirmed bookings of trip 42 stay. Rows are filtered **before** they are put in piles.
+3. `GROUP BY c.name`: one pile for each city.
+4. `ORDER BY travellers DESC, c.name`: you may sort by a name that you gave in `SELECT` (the deep dive of chapter 3 said
+   why). `c.name` is the tie-breaker.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 `SELECT status, COUNT(*) FROM bookings GROUP BY status` runs over 12,005 bookings. How many rows does it return?
 :::
-- [ ] 12,005
-- [x] 2, one per status
-- [ ] 1
+- [ ] 12,005, one for each booking
+- [ ] 1, with the number of all bookings
+- [x] 2, one for each status
 :::explain
 One row per group, and there are two statuses. It answered `confirmed 10464` and `cancelled 1541`.
 :::
 :::
 
 :::step{type=task task=q_revenue_by_outlet title="Your turn: revenue per operator"}
-Finance needs the payouts. In `06-totals/q1.sql`, return the **confirmed revenue of each bus operator** in
-November: the `operator` and the total of `amount_paise` as `revenue_paise`, biggest first.
+Finance needs the payouts. In `06-totals/q1.sql`, return the **confirmed revenue of each bus operator** in November,
+biggest first. Two columns: the `operator`, and the total of `amount_paise` with the name `revenue_paise`.
 
-A booking knows its trip, and a trip knows its bus, and the bus knows its operator: join `bookings` to `trips` to
-`buses`, keep the confirmed bookings, then group.
+The travellers' home cities are your model: walk from table to table, filter the rows, group, sort.
 
-Step by step:
+1. The money is on the booking and the operator is on the bus. A booking does not know its bus. Which table stands between
+   them, and which two `ON` conditions connect the three? (`\d bookings` and `\d trips` show the keys. Give `buses` an alias
+   such as `bu`, if `b` is already the booking.)
+2. Which bookings bring in no money? Leave them out before you group.
+3. One pile for each what? And which aggregate gives money, rather than a number of bookings?
 
-1. `FROM bookings b JOIN trips t ON t.id = b.trip_id JOIN buses bu ON bu.id = t.bus_id`. (`bu` for the bus, because
-   `b` is already the booking.)
-2. `WHERE b.status = 'confirmed'`: rows first, before any grouping.
-3. `GROUP BY bu.operator`: one pile per operator.
-4. `SELECT bu.operator, SUM(b.amount_paise) AS revenue_paise`, then `ORDER BY revenue_paise DESC;`. You may sort by
-   the name you gave in `SELECT` (the deep dive of chapter 3 said why). Kaveri Travels comes first with 207,934,600
-   paise, about Rs 20.8 lakh.
+You should see five rows. Kaveri Travels comes first with 207,934,600 paise, about Rs 20.8 lakh.
+
+```bash run
+cd /workspace/06-totals && psql -f q1.sql
+```
 
 The usual slips:
 
-- **Forgetting `WHERE b.status = 'confirmed'`.** Cancelled bookings get paid too, and Kaveri's total grows to
-  235,628,000; Check shows both numbers.
-- **Forgetting `GROUP BY`.** Postgres refuses: `column "bu.operator" must appear in the GROUP BY clause`, the same
-  error as above.
+- **Cancelled bookings included.** Then operators are paid for seats that were given back, and Kaveri's total grows to
+  235,628,000. Check says that the money of cancelled bookings is in your totals.
+- **No `GROUP BY`.** Postgres refuses: `column "bu.operator" must appear in the GROUP BY clause`, the same error as above.
+- **Grouped by the bus.** That gives 16 rows, one for each bus. Finance wants one row for each operator.
 
 Press **Check**.
 :::
@@ -145,9 +204,12 @@ Press **Check**.
 `WHERE` filters **rows**, before they are grouped. To filter **groups** by their totals, use `HAVING`, which runs
 after grouping. Which cities have more than one route starting there?
 
+```sql
+SELECT from_city_id, COUNT(*) AS routes FROM routes
+GROUP BY from_city_id HAVING COUNT(*) > 1 ORDER BY from_city_id;
+```
+
 ```text
-safar=# SELECT from_city_id, COUNT(*) AS routes FROM routes
-safar-# GROUP BY from_city_id HAVING COUNT(*) > 1 ORDER BY from_city_id;
  from_city_id | routes
 --------------+--------
             1 |      6
@@ -157,8 +219,8 @@ safar-# GROUP BY from_city_id HAVING COUNT(*) > 1 ORDER BY from_city_id;
 (4 rows)
 ```
 
-Pune (city 1) is Safar's hub, with six routes leaving it. `WHERE COUNT(*) > 1` would be an error: when `WHERE`
-runs, there are no groups and no counts yet.
+Pune (city 1) is Safar's hub, with six routes leaving it. `WHERE COUNT(*) > 1` would be an error (`aggregate functions
+are not allowed in WHERE`): when `WHERE` runs, there are no groups and no counts yet.
 
 The full running order of a query, now complete:
 
@@ -172,23 +234,31 @@ The full running order of a query, now complete:
 | 6 | `ORDER BY`, `LIMIT` | sort and cut |
 
 And chapter 5's warning, measured. The sum of all trip fares is 40,155,000 paise. Join trips to their bookings
-first, and the "same" sum comes out as 953,617,000, more than 23 times bigger: each trip's fare was added once for
+first, and the "same" sum comes out as 953,617,000, almost 24 times bigger: each trip's fare was added once for
 every booking. **Total the "many" side (bookings), or total before you join.**
 :::
 
 :::step{type=task task=q_top_item title="Your turn: the busiest route"}
 In `06-totals/q2.sql`, find Safar's **busiest route**: the `route_id` with the most **confirmed** bookings, and that
-number of bookings. Return only the top route.
+number of bookings. Return only the top route: one row, two columns.
 
-Group the confirmed bookings by their trip's route, sort by the count, and keep one row.
+You have every piece already. Think it through in the order in which the database works:
 
-Step by step: join `bookings b` to `trips t`, keep `b.status = 'confirmed'`, `GROUP BY t.route_id`, select
-`t.route_id, COUNT(*) AS bookings`, then `ORDER BY bookings DESC LIMIT 1;`. The answer is route 8, Panaji to Mumbai,
-with 910 confirmed bookings. (We looked at the next few too, to be sure the top is not a tie: route 7 has 820.)
+1. Where does a booking find out its route? One join is enough this time.
+2. Which rows count, and what makes a pile?
+3. "The most" is a matter of sorting: which way round, and by what? Then keep one row (`LIMIT`, chapter 3).
+
+The answer is route 8, Panaji to Mumbai, with 910 confirmed bookings. (We looked at the next few too, to be sure that the
+top is not a tie: route 7 has 820.)
+
+```bash run
+cd /workspace/06-totals && psql -f q2.sql
+```
 
 The usual slips:
 
-- **Counting every booking.** Without the confirmed filter, route 8 shows 1,040.
+- **Counting every booking.** With the cancelled ones, route 8 shows 1,040. It is still the top route, so only the number
+  tells you that something is wrong.
 - **Forgetting `DESC`** gives the quietest route instead: route 9, with 393.
 
 Press **Check**.
@@ -198,9 +268,9 @@ Press **Check**.
 :::question
 You want operators whose confirmed revenue is over Rs 15 lakh. Where does that condition go?
 :::
-- [ ] In `WHERE`
-- [x] In `HAVING`, because it is about a group's total
-- [ ] In `ORDER BY`
+- [x] In `HAVING`, after the groups are made
+- [ ] In `WHERE`, next to `status = 'confirmed'`
+- [ ] In `ORDER BY`, next to the revenue
 :::explain
 The total exists only after grouping, so the filter belongs in `HAVING SUM(amount_paise) > 150000000`. "Confirmed
 only" is about single rows, so it stays in `WHERE`.
@@ -211,11 +281,12 @@ only" is about single rows, so it stays in `WHERE`.
 :::question
 `SELECT kind, COUNT(*) FROM buses GROUP BY kind, operator` returns more rows than `GROUP BY kind`. Why?
 :::
-- [ ] It counts each bus twice
-- [x] It makes one group per pair of kind and operator, and there are more pairs than kinds
-- [ ] `GROUP BY` with two columns is an error
+- [ ] It counts every bus twice, once for its kind and once for its operator
+- [x] It makes one group for every pair of kind and operator
+- [ ] It lists the groups by kind first, and the groups by operator below them
 :::explain
-Grouping by two columns makes one pile for every combination that exists, so you get finer groups.
+Grouping by two columns makes one pile for every combination that exists. There are three kinds and thirteen pairs of kind
+and operator, so you get more and smaller piles. Each bus is still counted once.
 :::
 :::
 

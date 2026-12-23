@@ -1,15 +1,16 @@
 :::step{type=story title="Two million searches, and a slow app"}
 Welcome to Part 4: fast and safe. Safar's app records every search people make, "Pune to Mumbai on 20 November",
-to learn what people want. After a few months, the `searches` table holds **two million rows**. (Opening this
-chapter just created it for you.)
+to learn what people want. After three weeks, the `searches` table holds **two million rows**. (Opening this
+chapter has just created it for you.)
 
 Two screens read it all day. "My recent searches" shows one passenger's searches. The "how busy is this route"
-badge counts searches for one route and one date. Both were instant when the table was small. Now each takes most of
-a tenth of a second, the database's CPU is busy all the time, and the team is talking about a bigger, more
-expensive server.
+badge counts the searches for one route and one date. Both were instant when the table was small. Now each of them needs
+about a twentieth of a second. That sounds short, but it is a twentieth of a second of hard work for the database's
+processor, every time, and hundreds of people open these screens every second. The processor is busy all day, and the team
+is talking about a bigger, more expensive server.
 
-They do not need one. They need an **index**, and in this chapter you will measure, with the database's own
-numbers, how a few megabytes turn a hundred-millisecond query into a sub-millisecond one.
+They do not need one. They need an **index**. In this chapter you will measure, with the database's own numbers, how an
+index of only 14 MB makes such a query about fifty times faster.
 
 :::mission
 Make a passenger's searches fast, and make the app's trip search fast, each with the right index.
@@ -17,47 +18,91 @@ Make a passenger's searches fast, and make the app's trip search fast, each with
 :::
 
 :::step{type=try title="How slow is it, exactly?"}
-Never guess about speed; measure. In psql, `\timing on` makes every query report how long it took:
+Never guess about speed; measure. In psql, `\timing on` makes every statement report how long it took. It starts with a
+backslash, like `\d` and `\q`, so it is an order to psql itself. Such an order has no semicolon, and it stands alone: press
+Enter after it, before you go on with SQL.
+
+```bash run
+psql
+```
+
+```sql
+\timing on
+```
 
 ```text
-safar=# \timing on
 Timing is on.
-safar=# SELECT COUNT(*) FROM searches WHERE passenger_id = 42;
+```
+
+Now count the searches of one passenger:
+
+```sql
+SELECT COUNT(*) FROM searches WHERE passenger_id = 42;
+```
+
+```text
  count
 -------
   1000
 (1 row)
 
-Time: 39.979 ms
+Time: 144.882 ms
 ```
 
-40 milliseconds to find 1,000 rows (run it again and the time changes a little: we saw 40 to 58 ms). To see **why**, put `EXPLAIN ANALYZE` in front of a query: Postgres runs it and
-reports the plan it used, with real timings:
+The last line is the answer, in milliseconds (1 ms is a thousandth of a second). Now run the same query a few more times.
+The first run is usually the slowest: once, on a busy computer, it took us two seconds. After that we saw 35 to 90 ms. The
+time is never quite the same, and it depends on what else the computer is doing.
+
+To find out **why** it takes that long, put `EXPLAIN ANALYZE` in front of a query. Postgres then runs the query, but it
+does not show the rows. It shows its **plan**: what it did, step by step, with the real times. It brings its own clock, so
+switch psql's clock off first:
+
+```sql
+\timing off
+```
 
 ```text
-safar=# EXPLAIN ANALYZE SELECT * FROM searches WHERE passenger_id = 42;
-                                                        QUERY PLAN
----------------------------------------------------------------------------------------------------------------------------
- Gather  (cost=1000.00..30511.38 rows=995 width=32) (actual time=0.218..83.631 rows=1000 loops=1)
-   Workers Planned: 1
-   Workers Launched: 1
-   ->  Parallel Seq Scan on searches  (cost=0.00..29411.88 rows=585 width=32) (actual time=0.169..80.163 rows=500 loops=2)
-         Filter: (passenger_id = 42)
-         Rows Removed by Filter: 999500
- Planning Time: 0.022 ms
- Execution Time: 83.671 ms
+Timing is off.
+```
+
+Then ask for the plan:
+
+```sql
+EXPLAIN ANALYZE SELECT * FROM searches WHERE passenger_id = 42;
+```
+
+```text
+                                                   QUERY PLAN
+----------------------------------------------------------------------------------------------------------------
+ Seq Scan on searches  (cost=0.00..39706.00 rows=996 width=32) (actual time=0.191..36.392 rows=1000.00 loops=1)
+   Filter: (passenger_id = 42)
+   Rows Removed by Filter: 1999000
+   Buffers: shared hit=7335 read=7371 written=47
+ Planning:
+   Buffers: shared hit=14 read=2 dirtied=1 written=2
+ Planning Time: 0.141 ms
+ Execution Time: 36.437 ms
 (8 rows)
 ```
 
-Read it from the inside out:
+The lines are long. In a narrow terminal they go on in the next line, which does no harm. Four things in this plan matter
+now:
 
-1. **Seq Scan on searches**: a sequential scan, reading **every row** of the table. "Parallel" means two
-   processes shared the work.
-2. **Rows Removed by Filter: 999500**: each process read about a million rows and threw away all but 500.
-3. **Execution Time: 83.671 ms**: the real time (fetching every column took longer than just counting). Our later
-   runs gave 84 to 90 ms; timings always move a little, so compare them in rough sizes, not to the last digit.
+1. **Seq Scan on searches**: a sequential scan. Postgres read the table from its first page to its last, and looked at
+   **every row**.
+2. **Rows Removed by Filter: 1999000**: of the two million rows, it threw away all but the 1,000 of passenger 42.
+3. **Buffers**: a table is stored in **pages** of 8 kB. `hit` counts the pages that were already in Postgres's own memory,
+   `read` the pages that it had to fetch from outside. Add the two in the line below `Rows Removed by Filter`: 14,706
+   pages. That is the whole table, 115 MB, for one passenger. (`written` and `dirtied`, if you see them, are
+   housekeeping.)
+4. **Execution Time**: how long it took. It moves from run to run as well. So compare times in rough sizes, never to the
+   last digit.
 
-To find 1,000 rows, Postgres read 2,000,000. That is the whole problem.
+(Two more words you will meet: `cost` and the first `rows` are what Postgres expected before it started, and `actual` is
+what really happened. The lines under `Planning` say what it had to look up to make the plan. When you ask the same thing
+again, they are often missing.)
+
+To find 1,000 rows, Postgres looked at 2,000,000. That is the whole problem.
 :::
 
 :::step{type=concept title="What an index is"}
@@ -65,171 +110,376 @@ An **index** is a separate, sorted structure that points into the table, like th
 instead of reading every page to find "passengers", you look it up in the index and go straight to pages 112 and
 340.
 
-Books have had indexes like this one, from a world atlas printed in 1655, for centuries: sorted words, each with the pages where it appears.
+Books have had indexes for centuries. This one is from an atlas of China, printed in 1655: sorted words, each with the
+pages where it appears.
 
 :::photo{src="/lesson-images/sql/atlas-index.webp" alt="A page of an old printed book titled INDEX, with columns of names in alphabetical order and page numbers" credit="Martino Martini (atlas), edited by Waldyrious" license="Public domain" source="https://commons.wikimedia.org/wiki/File:Novus_Atlas_Sinensis_-_First_page_of_the_index.jpg"}
 The index of the Novus Atlas Sinensis, 1655.
 :::
 
-Postgres's standard index is a **B-tree**: the values of a column, kept sorted in a shallow tree of pages, each
-entry pointing at the rows that hold it. Finding a value means walking from the top of the tree to a leaf: three or
-four page reads, whether the table has a thousand rows or a billion.
+Postgres's standard index is a **B-tree**. At the bottom it keeps every value of the column in sorted order, each with the
+place of its row in the table. Above that stands a small tree of signposts: the top page says which page to read next for
+which values, and that page says the same for the level below it. For our two million rows, the tree is three pages high,
+so any value is found after reading three pages. A table a hundred times bigger needs only one page more.
 
-You create one with `CREATE INDEX`, naming the table and the column:
+Try it with a question about time: what did people search for in the one minute after 18:00 on 20 October? First without
+an index:
 
 ```sql
-CREATE INDEX searches_passenger_idx ON searches (passenger_id);
+EXPLAIN ANALYZE SELECT * FROM searches
+WHERE searched_at >= '2026-10-20 18:00' AND searched_at < '2026-10-20 18:01';
 ```
-
-Here is the same query after that index was built (building it took under a second: 0.73 to 0.86 s in our runs):
 
 ```text
-safar=# EXPLAIN ANALYZE SELECT * FROM searches WHERE passenger_id = 42;
-                                                             QUERY PLAN
--------------------------------------------------------------------------------------------------------------------------------------
- Bitmap Heap Scan on searches  (cost=12.14..3137.29 rows=995 width=32) (actual time=0.146..0.648 rows=1000 loops=1)
-   Recheck Cond: (passenger_id = 42)
-   Heap Blocks: exact=1000
-   ->  Bitmap Index Scan on searches_passenger_idx  (cost=0.00..11.89 rows=995 width=0) (actual time=0.068..0.069 rows=1000 loops=1)
-         Index Cond: (passenger_id = 42)
- Planning Time: 0.087 ms
- Execution Time: 0.676 ms
-(7 rows)
+                                                                       QUERY PLAN
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ Seq Scan on searches  (cost=0.00..44706.00 rows=65 width=32) (actual time=11.154..63.296 rows=60.00 loops=1)
+   Filter: ((searched_at >= '2026-10-20 18:00:00'::timestamp without time zone) AND (searched_at < '2026-10-20 18:01:00'::timestamp without time zone))
+   Rows Removed by Filter: 1999940
+   Buffers: shared hit=7382 read=7324 written=47
+ Planning:
+   Buffers: shared hit=5 read=2 written=2
+ Planning Time: 0.090 ms
+ Execution Time: 63.310 ms
+(8 rows)
 ```
 
-**Bitmap Index Scan on searches_passenger_idx**: Postgres looked up passenger 42 in the index, found where the
-1,000 rows live, and read only those. **0.676 ms instead of 83.671 ms: about 120 times faster.** (The very first run
-after building the index can be slower, about 2 ms when we tried, because those table pages are not in memory yet;
-run it twice and look at the second.) The index takes 14 MB
-of disk. Nothing in the query changed; Postgres's planner noticed the index and chose it by itself.
+The same picture as before: a sequential scan through two million rows, to keep 60 of them. Now build an index.
+`CREATE INDEX` takes a name for the new index, then `ON`, the table, and in brackets the column to sort by:
 
-**Check yourself:** does a query need to mention the index by name to use it? (No: you only create it; the planner
-decides when to use it.)
+```sql
+CREATE INDEX searches_time_idx ON searches (searched_at);
+```
+
+```text
+CREATE INDEX
+```
+
+That took a second or two: Postgres read the whole table once, sorted the two million moments, and wrote them down. The
+name is your choice. Table, column and `idx` is a common habit, and it makes plans easy to read. Now the same question again:
+
+```sql
+EXPLAIN ANALYZE SELECT * FROM searches
+WHERE searched_at >= '2026-10-20 18:00' AND searched_at < '2026-10-20 18:01';
+```
+
+```text
+                                                                         QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using searches_time_idx on searches  (cost=0.43..9.73 rows=65 width=32) (actual time=0.021..0.029 rows=60.00 loops=1)
+   Index Cond: ((searched_at >= '2026-10-20 18:00:00'::timestamp without time zone) AND (searched_at < '2026-10-20 18:01:00'::timestamp without time zone))
+   Index Searches: 1
+   Buffers: shared read=5
+ Planning:
+   Buffers: shared hit=18 read=2
+ Planning Time: 0.201 ms
+ Execution Time: 0.048 ms
+(8 rows)
+```
+
+**Index Scan using searches_time_idx**: Postgres went down the tree to 18:00, walked along the sorted times until 18:01,
+and fetched only the rows it met there.
+
+- `Index Cond` is the condition that it looked up in the index. `Index Searches: 1` says that it went down the tree once.
+- `Rows Removed by Filter` is gone: no row was read for nothing.
+- `Buffers` says 5 pages, instead of 14,706.
+- `Execution Time` is less than a tenth of a millisecond, instead of 63 ms. That is more than a thousand times faster.
+
+Nothing in the query changed, and it does not mention the index. The **planner**, the part of Postgres that decides how
+each query is answered, saw the index and chose it by itself.
+
+`\d` lists a table's indexes below its columns:
+
+```sql
+\d searches
+```
+
+```text
+                           Table "public.searches"
+    Column    |            Type             | Collation | Nullable | Default
+--------------+-----------------------------+-----------+----------+---------
+ id           | bigint                      |           | not null |
+ passenger_id | integer                     |           | not null |
+ from_city_id | integer                     |           | not null |
+ to_city_id   | integer                     |           | not null |
+ travel_date  | date                        |           | not null |
+ searched_at  | timestamp without time zone |           | not null |
+Indexes:
+    "searches_pkey" PRIMARY KEY, btree (id)
+    "searches_time_idx" btree (searched_at)
+```
+
+**Check yourself:** `searches_time_idx` is yours. Where does `searches_pkey` come from? (From `PRIMARY KEY`, chapter 9.
+Postgres makes an index for every primary key by itself. So looking up one `id` was fast from the beginning.)
 :::
 
-:::step{type=example title="Worked example: what 120 times faster is worth"}
-Speed is only half of it. Think about what the database's CPU spends.
+:::step{type=example title="Worked example: what a fast query is worth"}
+A fast answer is only half of it. Think about what the database's processor has to do. A processor has several **cores**,
+and one core works on one query at a time.
 
-A query that takes about 84 ms of work means one CPU core can serve about **12 of them a second** (1000 / 84). At
-0.7 ms, the same core serves about **1,400 a second**. Suppose the "recent searches" screen is opened 300 times a
-second at the evening peak:
+Take the screen "my recent searches". Without an index, its query needed 35 to 90 ms of work when we ran it. Let us
+calculate with 45 ms: then one core can answer about **22 of them a second** (1000 / 45). With the index that you build in
+the next task, it needed 0.5 to 0.9 ms. Let us take 0.7 ms: then one core can answer about **1,400 a second**
+(1000 / 0.7). Suppose the screen is opened 300 times a second at the evening peak:
 
 | | Time per query | Queries per core per second | Cores busy at 300 a second |
 |---|---|---|---|
-| No index | 84 ms | about 12 | about **25** |
-| With the index | 0.7 ms | about 1,400 | well under **1** |
+| No index | 45 ms | about 22 | about **14** |
+| With the index | 0.7 ms | about 1,400 | about **0.2** |
 
-(Rough arithmetic from this lab's measurements; a real server has caches and overheads. The shape is what
+(Rough arithmetic from this lab's measurements. A real server has caches, and other work to do. The shape is what
 matters.)
 
-Without the index, that one screen needs a large, expensive database server on its own. With it, the screen costs
-almost nothing, for 14 MB of disk. This is why the first question about any slow database is "which index is
-missing?", long before "which bigger server should we buy?".
+Without the index, that one screen needs a large, expensive database server of its own. With it, the screen costs
+almost nothing. This is why the first question about a slow database is "which index is missing?", long before "which
+bigger server should we buy?".
 
-There is a price on the other side, and you should know it: every index must be updated on every `INSERT`,
-`UPDATE` and `DELETE` of the table, which makes writes a little slower, and it takes disk space. So you index the
-columns your important queries **filter, join and sort on**, not every column.
+**An index has a price too.** It takes space. How much?
+
+```sql
+SELECT pg_size_pretty(pg_relation_size('searches')) AS table_size,
+       pg_size_pretty(pg_relation_size('searches_time_idx')) AS index_size;
+```
+
+```text
+ table_size | index_size
+------------+------------
+ 115 MB     | 43 MB
+(1 row)
+```
+
+(`pg_relation_size` gives the size of a table or an index in bytes, and `pg_size_pretty` writes it for people.) And it
+makes writing slower, because every new row must be entered in every index as well. We added 200,000 rows to this table to
+see it: 0.4 to 0.8 seconds with the primary key alone, 1.6 to 2.4 seconds with three more indexes. So you index the
+columns that your important queries **filter, join and sort on**, not every column.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-After creating an index on `passenger_id`, you run `SELECT COUNT(*) FROM searches` (no `WHERE`). Is it faster?
+You have an index on `passenger_id`. Does `SELECT COUNT(*) FROM searches`, with no `WHERE`, get faster too?
 :::
-- [ ] Yes, about 120 times
-- [x] No: it needs every row anyway, so the index does not help
-- [ ] It fails, because the index does not cover COUNT
+- [ ] Yes, as much as the search for one passenger does
+- [ ] Yes, but only if the index was made before the rows
+- [x] No, because it has to count every row anyway
 :::explain
-An index helps you find **some** rows quickly. A question about all rows still reads them all. The planner knows
-this and keeps the sequential scan.
+An index helps to find **some** rows without looking at the others. This question is about all of them, so there is
+nothing to leave out. The planner knows that and keeps the sequential scan: 77 ms in our run, with the index in place.
 :::
 :::
 
 :::step{type=task task=index_passenger title="Your turn: fast recent searches"}
-Make "all searches of one passenger" fast. In `12-indexes/passenger_index.sql`, create an index on the `searches`
-table that the query `SELECT * FROM searches WHERE passenger_id = 42` can use.
+The screen "my recent searches" asks for `WHERE passenger_id = 42`, with the number of whoever is looking. You measured it
+at the start of this chapter: a sequential scan through two million rows, 36 ms in our plan.
 
-Run it with `psql -f passenger_index.sql`, then run the `EXPLAIN ANALYZE` above yourself and compare the
-execution time with before.
+In `12-indexes/passenger_index.sql`, create an index on the `searches` table that this query can use. The index on
+`searched_at` is your model. Ask yourself one question: by which column must the index be sorted, so that all the searches
+of one passenger stand together? A good name for it is `searches_passenger_idx`.
 
-Step by step: write the `CREATE INDEX` line from the concept step in the file. psql answers `CREATE INDEX` after
-about a second. Then run `EXPLAIN ANALYZE SELECT * FROM searches WHERE passenger_id = 42;` twice and look for
-`Bitmap Index Scan on searches_passenger_idx` and an execution time under a few milliseconds.
+```bash run
+cd /workspace/12-indexes && psql -f passenger_index.sql
+```
 
-The usual slip: **running the file twice.** The second time Postgres answers `relation "searches_passenger_idx"
-already exists`: the index is there, nothing is wrong. (`CREATE INDEX IF NOT EXISTS ...` avoids the message.)
+psql answers `CREATE INDEX` after a second or two. Now measure, at the `safar=#` prompt. Run this **twice** and look at the
+second plan (the first time, many of the pages are not in Postgres's memory yet):
+
+```sql
+EXPLAIN ANALYZE SELECT * FROM searches WHERE passenger_id = 42;
+```
+
+```text
+                                                               QUERY PLAN
+----------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on searches  (cost=12.15..3140.16 rows=996 width=32) (actual time=0.200..0.813 rows=1000.00 loops=1)
+   Recheck Cond: (passenger_id = 42)
+   Heap Blocks: exact=1000
+   Buffers: shared hit=1004
+   ->  Bitmap Index Scan on searches_passenger_idx  (cost=0.00..11.90 rows=996 width=0) (actual time=0.091..0.092 rows=1000.00 loops=1)
+         Index Cond: (passenger_id = 42)
+         Index Searches: 1
+         Buffers: shared hit=4
+ Planning Time: 0.065 ms
+ Execution Time: 0.845 ms
+(10 rows)
+```
+
+Less than a millisecond, instead of 36. This plan has two steps, and you read it from the inside out:
+
+1. **Bitmap Index Scan on searches_passenger_idx**: Postgres looked up passenger 42 in your index and collected the places
+   of the 1,000 rows.
+2. **Bitmap Heap Scan on searches**: then it fetched the rows from the table, which Postgres calls the heap. They lie in
+   1,000 different pages (`Heap Blocks: exact=1000`). So it sorted the places first, to read the pages in order.
+
+For a few rows that lie close together, like the 60 of one minute, Postgres takes the simpler `Index Scan`. For hundreds
+of rows all over the table, it likes this way better. Both use the index.
+
+The usual slips:
+
+- **Running the file twice.** The second time, Postgres answers `relation "searches_passenger_idx" already exists`. The
+  index is there, and nothing is wrong.
+- **The plan still says `Seq Scan`.** Then the index is sorted by another column. `\d searches` shows which one.
+  `DROP INDEX searches_passenger_idx;` takes it away, and you can correct the file and run it again.
 
 Press **Check**: it looks at the indexes and at the plan.
 :::
 
 :::step{type=concept title="One index, several columns"}
-The "how busy is this route" badge asks a three-part question:
+Every morning, Safar's managers ask another question: how many people want to travel to Mumbai on 20 November? Mumbai is
+city 2, so the `WHERE` has two conditions:
 
 ```sql
-SELECT * FROM searches
-WHERE from_city_id = 1 AND to_city_id = 2 AND travel_date = '2026-11-20';
+EXPLAIN ANALYZE SELECT * FROM searches
+WHERE to_city_id = 2 AND travel_date = '2026-11-20';
 ```
-
-Today it scans everything: `Execution Time: 42.223 ms` (40 to 42 ms in our runs), with `Rows Removed by Filter:
-999604` per worker.
-
-An index can hold **several columns**, sorted by the first, then by the second within each first, and so on, like a
-phone book sorted by surname, then by first name. An index on `(from_city_id, to_city_id, travel_date)` keeps all
-searches from Pune together, within them all Pune to Mumbai together, and within those, each date together. One
-lookup finds exactly the 793 rows the badge needs. With that index, this lab measured:
 
 ```text
- Bitmap Index Scan on searches_trip_idx  (cost=0.00..14.19 rows=781 width=0) (actual time=0.043..0.043 rows=793 loops=1)
-       Index Cond: ((from_city_id = 1) AND (to_city_id = 2) AND (travel_date = '2026-11-20'::date))
- Execution Time: 2.362 ms
+                                                   QUERY PLAN
+-----------------------------------------------------------------------------------------------------------------
+ Seq Scan on searches  (cost=0.00..44706.00 rows=5667 width=32) (actual time=0.193..55.318 rows=5556.00 loops=1)
+   Filter: ((to_city_id = 2) AND (travel_date = '2026-11-20'::date))
+   Rows Removed by Filter: 1994444
+   Buffers: shared hit=7862 read=6844 written=47
+ Planning:
+   Buffers: shared hit=5 read=1 written=1
+ Planning Time: 6.000 ms
+ Execution Time: 55.447 ms
+(8 rows)
 ```
 
-**2.4 ms instead of 42 ms**, and 0.5 ms on the second run, once the rows were in memory.
+A sequential scan again, to keep 5,556 rows of two million. (The planning took longer this time: for a new question,
+Postgres has to look a few things up first. When we asked a second time, it needed a tenth of a millisecond.)
 
-The order of columns matters, because of how the index is sorted. A multi-column index helps queries that use its
-**first** column (and then the next ones, in order). A phone book cannot find "everyone called Asha" without a
-surname. The same index, for a query that skips `from_city_id`:
+An index can hold **several columns**. They stand in the same pair of brackets, separated by commas:
+
+```sql
+CREATE INDEX searches_arrival_idx ON searches (to_city_id, travel_date);
+```
 
 ```text
-safar=# EXPLAIN ANALYZE SELECT * FROM searches WHERE to_city_id = 2 AND travel_date = '2026-11-20';
- ...
-   ->  Parallel Seq Scan on searches  (cost=0.00..32353.06 rows=3558 width=32) (actual time=0.025..38.796 rows=2778 loops=2)
- ...
- Execution Time: 42.604 ms
+CREATE INDEX
 ```
 
-Back to a full scan. And three separate indexes, one per column, are not the same as one index on all three. We
-tried it: the planner combined them (a `BitmapAnd` of three index scans), but each scan first collected every
-match for its own column (44,444 rows for the date, about 250,000 each for the two cities) before keeping the 793
-in common. **8.6 ms, against 0.5 ms** for the one index built for the question.
+This index is sorted by the first column, and where the first is the same, by the second. A phone book works like that: by
+surname, and within one surname by first name. So all searches for Mumbai stand together, and among them all those for 20
+November. Ask again (twice, as before):
+
+```sql
+EXPLAIN ANALYZE SELECT * FROM searches
+WHERE to_city_id = 2 AND travel_date = '2026-11-20';
+```
+
+```text
+                                                              QUERY PLAN
+---------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on searches  (cost=78.51..11067.72 rows=5667 width=32) (actual time=0.793..3.980 rows=5556.00 loops=1)
+   Recheck Cond: ((to_city_id = 2) AND (travel_date = '2026-11-20'::date))
+   Heap Blocks: exact=5556
+   Buffers: shared hit=5564
+   ->  Bitmap Index Scan on searches_arrival_idx  (cost=0.00..77.10 rows=5667 width=0) (actual time=0.309..0.310 rows=5556.00 loops=1)
+         Index Cond: ((to_city_id = 2) AND (travel_date = '2026-11-20'::date))
+         Index Searches: 1
+         Buffers: shared hit=8
+ Planning Time: 0.060 ms
+ Execution Time: 4.084 ms
+(10 rows)
+```
+
+One search in the index, and it knew all 5,556 places.
+
+**The order of the columns matters.** A phone book helps you when you know the surname. When you know only the first name,
+Asha, it is not much use, because the Ashas are spread over the whole book. We asked our new index three questions and
+looked at the line `Index Searches`, which says how often Postgres went down the tree:
+
+| The question | Index Searches | Why |
+|---|---|---|
+| `to_city_id = 2` | 1 | all the searches for Mumbai stand together |
+| `to_city_id = 2 AND travel_date = '2026-11-20'` | 1 | and within them, each date stands together |
+| `travel_date = '2026-11-20'` | 10 | the date appears once in every city's part, so Postgres jumps from city to city |
+
+This jumping is called a **skip scan**. It is new in Postgres 18, and it only pays when the first column has few different
+values, like our eight cities. We also tried an index on `(searched_at, passenger_id)`. There, every row has its own time,
+and for passenger 42 Postgres went back to the sequential scan of the whole table.
+
+So put the columns first that your question compares with `=`, and among those, the one that most of your other questions
+use too.
+
+You do not need this index any more. `DROP INDEX` takes an index away, and the rows of the table stay as they are:
+
+```sql
+DROP INDEX searches_arrival_idx;
+```
+
+```text
+DROP INDEX
+```
 :::
 
 :::step{type=task task=index_trip_search title="Your turn: fast trip search"}
-In `12-indexes/trip_search_index.sql`, create **one** index that makes the badge's query fast: searches
-`WHERE from_city_id = ... AND to_city_id = ... AND travel_date = ...`.
+The badge "how busy is this route" asks three things at once: the city people leave from, the city they go to, and the
+date. Measure it first:
 
-Run it, then `EXPLAIN ANALYZE` the query above and find your index's name in the plan.
+```sql
+EXPLAIN ANALYZE SELECT * FROM searches
+WHERE from_city_id = 1 AND to_city_id = 2 AND travel_date = '2026-11-20';
+```
 
-Step by step: `CREATE INDEX searches_trip_idx ON searches (from_city_id, to_city_id, travel_date);`, the columns
-inside one pair of brackets, separated by commas. Then `EXPLAIN ANALYZE` the badge's query and look for
-`Bitmap Index Scan on searches_trip_idx`.
+You see a sequential scan once more: two million rows read, 793 kept.
 
-The usual slip: **three indexes, one per column.** They do help (8.6 ms above), but Check says `One index per
-column is not the same: the search needs all three together, in one index`. (`DROP INDEX name;` removes an index
-you no longer want.)
+In `12-indexes/trip_search_index.sql`, create **one** index that makes this query fast. The index of the last step is your
+model: it had two columns, because the question had two conditions. What does this question need? (All three conditions use
+`=`, so for this query the order does not matter. Safar also asks "everything that leaves from Pune", which is a good
+reason to put one of the three first.) A good name is `searches_trip_idx`.
+
+```bash run
+cd /workspace/12-indexes && psql -f trip_search_index.sql
+```
+
+Then ask the same question again, twice, and find your index in the plan:
+
+```sql
+EXPLAIN ANALYZE SELECT * FROM searches
+WHERE from_city_id = 1 AND to_city_id = 2 AND travel_date = '2026-11-20';
+```
+
+```text
+                                                            QUERY PLAN
+----------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on searches  (cost=14.30..2534.63 rows=774 width=32) (actual time=0.135..0.676 rows=793.00 loops=1)
+   Recheck Cond: ((from_city_id = 1) AND (to_city_id = 2) AND (travel_date = '2026-11-20'::date))
+   Heap Blocks: exact=793
+   Buffers: shared hit=796
+   ->  Bitmap Index Scan on searches_trip_idx  (cost=0.00..14.10 rows=774 width=0) (actual time=0.060..0.060 rows=793.00 loops=1)
+         Index Cond: ((from_city_id = 1) AND (to_city_id = 2) AND (travel_date = '2026-11-20'::date))
+         Index Searches: 1
+         Buffers: shared hit=3
+ Planning Time: 0.074 ms
+ Execution Time: 0.706 ms
+(10 rows)
+```
+
+The usual slips:
+
+- **Three indexes, one for each column.** They help, but less. Postgres combined them for us (a `BitmapAnd` in the plan):
+  about 250,000 places for each of the cities, 44,444 for the date, and then the 793 that are in all three lists. That took
+  13 to 20 ms. Check says `One index per column is not the same: the search needs all three together, in one index`.
+- **Two of the three columns.** Then Postgres has to fetch rows and throw them away again. With the index of the last step,
+  it read 5,556 rows and threw away 4,763. Check says `No index starts with from_city_id, to_city_id and travel_date yet`.
+
+`DROP INDEX name;` removes an index that you do not want to keep.
 
 Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-An index exists on `(from_city_id, to_city_id, travel_date)`. Which query can use it best?
+An index exists on `(from_city_id, to_city_id, travel_date)`. Which question does it serve best?
 :::
 - [x] `WHERE from_city_id = 1 AND to_city_id = 2`
+- [ ] `WHERE to_city_id = 2 AND travel_date = '2026-11-20'`
 - [ ] `WHERE travel_date = '2026-11-20'`
-- [ ] `WHERE to_city_id = 2`
 :::explain
-A multi-column index serves queries that use its leading columns. The first query uses the first two; the others
-skip the first column, like looking up a first name in a phone book sorted by surname.
+The index is sorted by the city of departure first. A question that names it finds everything in one place, with one
+index search. The other two leave it out, so their rows are spread over the whole index. When we tried, Postgres 19 needed
+10 and 71 index searches for them. Versions before 18 cannot jump like that, and read far more.
 :::
 :::
 
@@ -237,20 +487,27 @@ skip the first column, like looking up a first name in a phone book sorted by su
 :::question
 Why not simply create an index on every column of every table?
 :::
-- [ ] Postgres allows only one index per table
-- [x] Every index slows down writes and takes disk space; only indexes that real queries use are worth it
-- [ ] Indexes make reads slower
+- [ ] Postgres uses only one index of a table, the one that was made first
+- [x] Each index takes disk space, and every new row has to be entered in it as well
+- [ ] Every query would have to read all the indexes of the table first
 :::explain
-Each `INSERT` and `UPDATE` must update every index on the table. Index what your important queries filter, join and
-sort on, and check with `EXPLAIN` that they are used.
+Reading gets faster only where an index fits the question, and writing gets slower with every index. So index what your
+important queries filter, join and sort on, and look with `EXPLAIN ANALYZE` whether the index is used. (A query reads only
+the indexes that help it. The planner picks them.)
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: reading plans, and indexes in production"}
 **Index Scan, Bitmap Scan, Index Only Scan.** An Index Scan walks the index and fetches each row as it goes. A
-Bitmap Scan first collects every matching location from the index, then reads the table pages in order, good for
-hundreds or thousands of rows. An Index Only Scan answers from the index alone, without touching the table, when
-the index holds every column the query needs (`INCLUDE (...)` can add columns for that).
+Bitmap Scan first collects every matching place from the index, then reads the table's pages in order, good for
+hundreds or thousands of rows. An Index Only Scan answers from the index alone, almost without touching the table, when
+the index holds every column the query needs (`INCLUDE (...)` can add columns for that). Put `EXPLAIN ANALYZE` in front of
+the `COUNT(*)` from the start of this chapter, and you will probably see one: with your index on `passenger_id`, it needs
+nothing from the table.
+
+**EXPLAIN ANALYZE really runs the statement.** In front of a `SELECT` that is harmless. In front of an `UPDATE` or a
+`DELETE`, the rows are really changed. Write `BEGIN;` before it and `ROLLBACK;` after it, or use `EXPLAIN` alone, which
+shows the plan without running anything.
 
 **When the planner ignores your index.** If a query matches a large share of the table, reading it all is cheaper
 than jumping around, so the planner keeps the sequential scan, correctly. It decides using statistics about each
@@ -262,22 +519,23 @@ production table, teams use `CREATE INDEX CONCURRENTLY`, which takes longer but 
 **Other kinds of index.** Besides B-trees, Postgres has GIN (for searching inside arrays, JSON and full text), GiST
 (for ranges and geography), BRIN (tiny indexes for huge tables in time order) and hash indexes.
 
-**Finding what to index.** The `pg_stat_statements` extension records every query's total time; sort by it, and
-the top few are where an index pays off most. LabBox's "Postgres: the slow checkout" lab is a full incident about
-exactly this.
+**Finding what to index.** The extension `pg_stat_statements`, once it is switched on, adds up for every kind of query how
+often it ran and how much time it took. Sort by the total time, and the top few are where an index pays off most. The
+course "Postgres on call" goes on from here: reading bigger plans, choosing between the kinds of index, and finding the
+queries that cost most.
 :::
 
 :::step{type=recap}
 You can now:
 
-- measure a query with `\timing` and `EXPLAIN ANALYZE`, and read Seq Scan, Index Scan and Rows Removed by Filter;
+- measure a query with `\timing` and `EXPLAIN ANALYZE`, and read Seq Scan, Index Scan, Buffers and Rows Removed by Filter;
 - create an index with `CREATE INDEX`, and see the planner choose it by itself;
-- design a multi-column index for a query, and explain why the column order matters;
-- weigh an index's cost (slower writes, disk) against what it saves (CPU, servers, waiting customers).
+- design an index with several columns for a query, and explain why their order matters;
+- weigh an index's cost (slower writes, disk) against what it saves (processor time, servers, waiting customers).
 
 Next, chapter 13: designing tables so that every fact lives in one place.
 
 :::photo{src="/lesson-images/sql/sql-12-notes.webp" alt="Handwritten notes about indexes: EXPLAIN ANALYZE: measure!; Seq Scan reads every row; CREATE INDEX ON t (col); 84 ms became 0.7 ms; many columns: order matters" ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (The times on it are from an earlier run; yours are different.)
 :::
 :::

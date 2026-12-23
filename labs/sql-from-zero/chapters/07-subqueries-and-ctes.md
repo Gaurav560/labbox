@@ -1,8 +1,7 @@
 :::step{type=story title="Which trips cost more than average?"}
 The pricing team asks a question that sounds simple: "Which trips cost more than the average fare?" Try to write
-it with what you know. `WHERE fare_paise > AVG(fare_paise)`? Postgres refuses with
-`ERROR: aggregate functions are not allowed in WHERE`: `WHERE` runs before any totals exist (chapter 6's running
-order).
+it with what you know. `WHERE fare_paise > AVG(fare_paise)`? Postgres refuses, with
+`aggregate functions are not allowed in WHERE`: `WHERE` runs before any totals exist (chapter 6's running order).
 
 The answer needs **two steps**: first work out the average, then compare every trip with it. SQL lets you put a
 whole query inside another one, as a **subquery**, and lets you give a step a name, with `WITH`, so a long
@@ -14,10 +13,17 @@ Find the routes longer than average, and count the trips that were at least 90% 
 :::
 
 :::step{type=concept title="A query inside a query"}
-First, the average on its own:
+Open psql. First, the average on its own:
+
+```bash run
+psql
+```
+
+```sql
+SELECT AVG(fare_paise) FROM trips;
+```
 
 ```text
-safar=# SELECT AVG(fare_paise) FROM trips;
         avg
 --------------------
  83656.250000000000
@@ -27,10 +33,13 @@ safar=# SELECT AVG(fare_paise) FROM trips;
 A query that returns exactly **one value** (one row, one column) can be used anywhere a single value can, inside
 brackets. That is a **subquery**:
 
+```sql
+SELECT id, fare_paise FROM trips
+WHERE fare_paise > (SELECT AVG(fare_paise) FROM trips)
+ORDER BY id LIMIT 4;
+```
+
 ```text
-safar=# SELECT id, fare_paise FROM trips
-safar-# WHERE fare_paise > (SELECT AVG(fare_paise) FROM trips)
-safar-# ORDER BY id LIMIT 4;
  id | fare_paise
 ----+------------
   6 |      99000
@@ -45,19 +54,25 @@ as if you had typed `83656.25` there yourself. But unlike a typed number, it is 
 
 The brackets matter. Without them, Postgres does not see a subquery:
 
+```sql
+SELECT id FROM trips WHERE fare_paise > SELECT AVG(fare_paise) FROM trips;
+```
+
 ```text
-safar=# SELECT id FROM trips WHERE fare_paise > SELECT AVG(fare_paise) FROM trips;
 ERROR:  syntax error at or near "SELECT"
 LINE 1: SELECT id FROM trips WHERE fare_paise > SELECT AVG(fare_pais...
                                                 ^
 ```
 
-A subquery can also return a **list** of values, for `IN`. The names of the passengers in seats 1 to 3 on trip 42:
+A subquery can also return a **list** of values, for `IN`. The names of the passengers who booked seats 1 to 3 on trip 42:
+
+```sql
+SELECT name FROM passengers
+WHERE id IN (SELECT passenger_id FROM bookings WHERE trip_id = 42 AND seat_no <= 3)
+ORDER BY name;
+```
 
 ```text
-safar=# SELECT name FROM passengers
-safar-# WHERE id IN (SELECT passenger_id FROM bookings WHERE trip_id = 42 AND seat_no <= 3)
-safar-# ORDER BY name;
     name
 -------------
  Pooja Rao
@@ -103,20 +118,28 @@ FROM passengers p
 WHERE NOT EXISTS (SELECT 1 FROM bookings b WHERE b.passenger_id = p.id);
 ```
 
-That answered 3, the same three passengers chapter 5 found with a LEFT JOIN. `EXISTS` is true when the subquery
-returns at least one row; `SELECT 1` is a convention, because only "is there a row?" matters.
+```text
+ count
+-------
+     3
+(1 row)
+```
+
+These are the same three passengers that chapter 5 found with a `LEFT JOIN`. `p.id` inside the brackets is the passenger
+of the outer query, so the question is asked again for each of them. `EXISTS` is true when the subquery returns at least
+one row. `SELECT 1` is a convention: only "is there a row?" matters, not what is in it.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 A subquery used as `WHERE fare_paise > (SELECT ...)` accidentally returns **two** rows. What happens?
 :::
-- [ ] Postgres uses the first row
-- [ ] Postgres compares with both and keeps rows bigger than either
-- [x] An error: a subquery used as one value must return at most one row
+- [x] An error: `>` cannot compare with two values
+- [ ] Postgres takes the first of the two rows and ignores the other
+- [ ] Postgres compares with both, and keeps a trip that is above either
 :::explain
-`>` needs one value on each side, so Postgres stops with "more than one row returned by a subquery used as an
-expression". For a list of values, use `IN` (or `> ALL (...)`, `> ANY (...)`).
+`>` needs one value on each side, so Postgres stops with `more than one row returned by a subquery used as an
+expression`. For a list of values, use `IN` (or `> ALL (...)`, `> ANY (...)`).
 :::
 :::
 
@@ -124,16 +147,22 @@ expression". For a list of values, use `IN` (or `> ALL (...)`, `> ANY (...)`).
 In `07-subqueries-and-ctes/q1.sql`, list the **routes that are longer than the average route**: their `id` and
 `distance_km`, ordered by id.
 
-Compute the average inside a subquery, in the `WHERE`.
+This is the question about the fares, asked about another table. Build it from the inside out:
 
-Step by step:
+1. Write the inner query first, and run it alone: how long is the average route? You should get 485 km.
+2. Then write the outer query around it, and put the inner one in brackets where a number would stand.
 
-1. First run the inner query alone: `SELECT AVG(distance_km) FROM routes;` gives 485 km.
-2. Then `SELECT id, distance_km FROM routes WHERE distance_km > (SELECT AVG(distance_km) FROM routes) ORDER BY id;`.
-3. You should see eight routes: 7 and 8 (590 km), 9 and 10 (710), 11 and 12 (560), 15 and 16 (840).
+You should see eight routes: 7 and 8 (590 km), 9 and 10 (710), 11 and 12 (560), 15 and 16 (840).
 
-The usual slip: **typing 485 instead of the subquery.** It gives the same eight rows today, so Check cannot tell,
-but the answer goes stale the day a route is added. The subquery always uses the current average.
+```bash run
+cd /workspace/07-subqueries-and-ctes && psql -f q1.sql
+```
+
+The usual slips:
+
+- **Typing 485 instead of the subquery.** It gives the same eight rows today, but the answer goes stale on the day a route
+  is added. Check adds a very long route for a moment, and then your list no longer follows.
+- **No brackets around the inner query**: `syntax error at or near "SELECT"`, as above.
 
 Press **Check**.
 :::
@@ -168,11 +197,23 @@ Read it top to bottom like a recipe:
    count. It exists only while this query runs.
 2. The main query uses `loyal` like any table: 79 passengers have ten or more trips; the most loyal has 15.
 
-And because `loyal` is a table, you can join it. Their names:
+And because `loyal` is a table, you can join it. The same step again, now with the names of the top three:
+
+```sql
+WITH loyal AS (
+  SELECT passenger_id, COUNT(*) AS trips
+  FROM bookings
+  WHERE status = 'confirmed'
+  GROUP BY passenger_id
+)
+SELECT p.name, l.trips
+FROM loyal l
+JOIN passengers p ON p.id = l.passenger_id
+ORDER BY l.trips DESC, p.id
+LIMIT 3;
+```
 
 ```text
-safar=# WITH loyal AS (...) SELECT p.name, l.trips FROM loyal l JOIN passengers p ON p.id = l.passenger_id
-safar-# ORDER BY l.trips DESC, p.id LIMIT 3;
      name     | trips
 --------------+-------
  Zoya Reddy   |    15
@@ -181,40 +222,74 @@ safar-# ORDER BY l.trips DESC, p.id LIMIT 3;
 (3 rows)
 ```
 
-(`...` stands for the same `loyal` query as above.) A `WITH` can define several steps, separated by commas, each
-one able to use the ones before it. Long reports become a list of small, named, readable steps.
+A `WITH` can define several steps, separated by commas, each one able to use the ones before it. Long reports become a
+list of small, named, readable steps.
+
+**A step that counts the zeros too.** `loyal` has no row for a passenger without a confirmed booking. Often that is fine.
+But sometimes 0 is an answer too, and then the step has to be written with care. How many long routes, over 500 km, leave
+from each city?
+
+```sql
+SELECT c.name, COUNT(r.id) AS long_routes
+FROM cities c
+LEFT JOIN routes r ON r.from_city_id = c.id AND r.distance_km > 500
+GROUP BY c.id, c.name
+ORDER BY c.id;
+```
+
+```text
+   name    | long_routes
+-----------+-------------
+ Pune      |           3
+ Mumbai    |           1
+ Nagpur    |           1
+ Kolhapur  |           0
+ Panaji    |           1
+ Bengaluru |           1
+ Hyderabad |           1
+ Chennai   |           0
+(8 rows)
+```
+
+Kolhapur and Chennai have no long route, and they are in the answer with a 0. Three decisions made that happen:
+
+1. `LEFT JOIN` keeps every city, with NULLs on the route's side when no route matches (chapter 5).
+2. The condition `r.distance_km > 500` stands in the `ON`, so it only decides **which routes match**. In a `WHERE`, it
+   would be tested on Kolhapur's row too. There it compares with NULL, which is not true, and Kolhapur would be gone.
+3. `COUNT(r.id)`, not `COUNT(*)`. Kolhapur has one row after the join, the one with the NULLs. `COUNT(*)` would count it,
+   and say 1. `COUNT(r.id)` counts only the routes that are really there (chapter 4).
 :::
 
 :::step{type=task task=almost_full title="Your turn: the almost full trips"}
 Safar's planners want to know how often buses nearly sell out. In `07-subqueries-and-ctes/q2.sql`, return **how
-many trips were at least 90% full**: trips whose confirmed bookings are at least 0.9 times their bus's seats.
+many trips were at least 90% full**: one number. A trip is at least 90% full when its confirmed bookings are at least
+`0.9 *` the seats of its bus.
 
-Build it in two steps with `WITH`:
+That is a question in two steps, so write it with `WITH`:
 
-1. A step that gives, for every trip, its bus's `seats` and its number of confirmed bookings. Use a `LEFT JOIN`
-   from trips to bookings, so trips with no bookings count as 0, and put the "confirmed" condition in the `ON`
-   of that join, so it does not throw those trips away.
-2. A main query that counts the rows of that step where confirmed bookings are at least `0.9 * seats`.
+1. **A step with one row for every trip**: the trip's id, the seats of its bus, and the number of its confirmed bookings,
+   with a 0 for a trip that has none. The cities and their long routes are your model. The seats are in `buses`, so this
+   step needs one more join, a plain one. Group by the trip's id and the seats.
+2. **The main query** counts the rows of that step that pass the 90% test.
 
-One number.
+Do not write it all at once. Put a small main query under the first step, `SELECT * FROM` its name and `LIMIT 5`, and look
+at what it holds. Trip 1 has 0 confirmed bookings and trip 2 has 32. When that is right, write the real main query.
 
-Step by step:
+The answer is 131.
 
-1. `WITH sold AS (`, then `SELECT t.id, bu.seats, COUNT(b.id) AS confirmed`.
-2. `FROM trips t JOIN buses bu ON bu.id = t.bus_id`.
-3. `LEFT JOIN bookings b ON b.trip_id = t.id AND b.status = 'confirmed'`.
-4. `GROUP BY t.id, bu.seats )`: close the bracket of the step.
-5. `SELECT COUNT(*) FROM sold WHERE confirmed >= 0.9 * seats;`. The answer is 131.
+```bash run
+cd /workspace/07-subqueries-and-ctes && psql -f q2.sql
+```
 
-`COUNT(b.id)` (not `COUNT(*)`) counts only real bookings: for a trip with none, the LEFT JOIN makes one row with
-NULLs, and `COUNT(*)` would count it as 1.
+The usual slips:
 
-The usual slip: **no confirmed filter at all.** Counting cancelled seats too makes buses look fuller: 324 trips.
+- **No condition on the status.** Counting cancelled seats too makes the buses look fuller than they were: 324 trips.
+- **A division, `confirmed / seats >= 0.9`.** Both are whole numbers, so 28 / 30 gives 0 (chapter 3), and only the
+  completely full trips are left: 2. Multiply the seats by 0.9 instead.
+- **`>` instead of `>=`**: 73 trips. "At least 90%" includes a bus that is exactly 90% full.
 
-Two other mistakes give the right number here **by luck**: `b.status = 'confirmed'` in `WHERE` instead of `ON`, and
-`COUNT(*)` instead of `COUNT(b.id)`. Both answered 131 when we tried them, because an empty bus is never 90% full.
-Ask a different question, such as "the trips with no confirmed bookings", and both give wrong answers. The quick
-check below shows why.
+(You may also get 131 with the status in a `WHERE`, or with `COUNT(*)`. For this question both are harmless, because an
+empty bus is never 90% full. For the question "which trips have no confirmed booking?" both give a wrong answer.)
 
 Press **Check**.
 :::
@@ -223,12 +298,12 @@ Press **Check**.
 :::question
 Why can't you write `WHERE fare_paise > AVG(fare_paise)`?
 :::
-- [ ] `AVG` only works on whole numbers
-- [x] `WHERE` runs on single rows before any totals exist, so an aggregate cannot be used there
-- [ ] `AVG` must always be in `SELECT`
+- [ ] `AVG` works only on whole numbers
+- [ ] `AVG` may stand only in the `SELECT` part
+- [x] `WHERE` looks at one row at a time, before any totals exist
 :::explain
-The average needs its own step: a subquery in brackets, or a CTE. (Filtering groups by their totals is `HAVING`,
-chapter 6.)
+The average needs its own step: a subquery in brackets, or a CTE. (`AVG` itself is not the problem. It works on every kind
+of number, and you may use it in `HAVING` and `ORDER BY` too, where the groups are ready.)
 :::
 :::
 
@@ -237,9 +312,9 @@ chapter 6.)
 In a LEFT JOIN from trips to bookings, where should `b.status = 'confirmed'` go so that trips with no confirmed
 bookings still appear with a count of 0?
 :::
-- [x] In the join's `ON`, so it only decides which bookings match
-- [ ] In `WHERE`, so it filters the result
-- [ ] It does not matter
+- [ ] In the `WHERE`, so that it filters the finished rows
+- [x] In the `ON`, so that it only decides which bookings match
+- [ ] In either of the two, because the result is the same
 :::explain
 A `WHERE` on the right table's column throws away the rows where it is NULL, quietly turning the LEFT JOIN back
 into an inner join. In the `ON`, it only limits which bookings match, and every trip stays.
@@ -247,16 +322,18 @@ into an inner join. In the `ON`, it only limits which bookings match, and every 
 :::
 
 :::step{type=deep-dive title="Go deeper: CTEs in Postgres, and recursive queries"}
-**CTEs are not slower.** Older Postgres versions always ran a CTE completely before the main query, which could
+**CTEs are not slower any more.** Older Postgres versions always ran a CTE completely before the main query, which could
 be slow. Since Postgres 12, a simple CTE used once is folded into the main query and optimised together with it.
 `WITH x AS MATERIALIZED (...)` forces the old behaviour when you want it.
 
 **Recursive CTEs.** `WITH RECURSIVE` lets a step refer to itself, to walk trees and graphs: an employee's whole
 management chain, a category and all its subcategories, or every city reachable from Pune by changing buses.
 
-**A puzzle in Safar's data.** Chapter 6 counted 480 trips, but the average above was only over trips that have
-confirmed bookings. Count the trips that have **no** bookings at all, with what you learned in chapter 5: you
-will find a surprising number of empty buses. (We counted 156 of the 480, spread over the whole month.)
+**Look closely at Safar's data.** The average of 32 bookings was only over trips that have confirmed bookings. Count the
+trips that have **no** bookings at all, with the `LEFT JOIN` of chapter 5, and you find 156 of the 480. Now compare the
+bookings of the other 324 with the seats of their bus: every one of them sold every seat. (Some of those seats were
+cancelled later.) No real bus company looks like that. Safar's data was made by a script, and the script fills a bus
+completely or not at all. When you meet such a pattern in real data, ask where the data comes from before you trust it.
 :::
 
 :::step{type=recap}

@@ -11,7 +11,7 @@ In this course you will look after the data of **Safar**, a bus ticket booking a
 Mumbai, Goa, Bengaluru and four more cities. Its database is real, running next to you, with 480 trips and
 12,005 bookings from November 2026. You will learn to ask it any question, change it safely, and make it fast.
 
-Safar's trips run on long-distance coaches like this one, a Shivneri of the Maharashtra state bus company on the Pune to Mumbai road. Every seat on it is a row in a table somewhere.
+Safar's trips run on long-distance coaches like this one, a Shivneri of the Maharashtra state bus company on the Pune to Mumbai road. Every booked seat on it is a row in a table somewhere.
 
 :::photo{src="/lesson-images/sql/shivneri-bus.webp" alt="A light blue long-distance Volvo coach with large tinted windows, parked on a concrete bus stand" credit="Rsrikanth05" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File:MSRTC-Shivneri-Volvo-B7R.jpg"}
 An MSRTC Shivneri coach, which runs between Pune and Mumbai.
@@ -47,8 +47,12 @@ difference: every row has exactly the same columns, and every column holds one k
   pointed at without confusion. Two cities could share a name; they can never share an id.
 
 Tables point at each other through those ids. A route does not repeat "Pune" and "Mumbai"; it stores
-`from_city_id = 1` and `to_city_id = 2`. That is why it is called **relational**: the tables are related by
-their keys, and you combine them when you ask a question (chapter 5).
+`from_city_id = 1` and `to_city_id = 2`, and you combine the tables when you ask a question (chapter 5).
+
+Where does the word **relational** come from? Not from those links, although many people think so. It comes from
+mathematics, where a set of rows with the same columns is called a **relation**. The man who invented these
+databases was a mathematician, and he used the word he knew. So a relation is simply a table, and a relational
+database is a database made of tables.
 
 Safar has six tables: `cities`, `routes` (from one city to another, with a distance), `buses` (each with an
 operator, a kind and a number of seats), `trips` (one bus on one route at one time, with a fare), `passengers`,
@@ -63,10 +67,10 @@ SQL is more than fifty years old, and it is still the most widely used language 
 
 :::before{title="Before relational databases"}
 In the 1960s every program kept its data in its own files, in its own format. To find "all bookings for
-Tuesday", a programmer wrote a program that walked the file record by record, following pointers from one record
-to the next. Early database systems, such as IBM's IMS (built in the late 1960s for the parts lists of the Apollo
-moon programme), worked the same way: you had to know **how** the data was stored to get anything out. Change the
-storage, and every program that read it broke.
+Tuesday", a programmer wrote a program that read one booking, then followed a note stored with it that said where
+the next booking was, and so on until the end. Early database systems, such as IBM's IMS (built in the late 1960s
+for the parts lists of the Apollo moon programme), worked the same way: you had to know **how** the data was stored
+to get anything out. Change the storage, and every program that read it broke.
 :::
 
 In June 1970 **Edgar F. Codd**, a mathematician at IBM's research lab in San Jose, published a paper called "A
@@ -102,7 +106,8 @@ Today PostgreSQL is developed by the **PostgreSQL Global Development Group**, a 
 and companies, under a free open-source licence. Codd received the Turing Award, computing's highest prize, in
 1981; Stonebraker received it in 2014.
 
-And this is Michael Stonebraker, whose Ingres and Postgres projects at Berkeley led to the database you are using in this course.
+And this is Michael Stonebraker, whose Ingres and Postgres projects at Berkeley led to the database you are using in
+this course.
 
 :::photo{src="/lesson-images/sql/michael-stonebraker.webp" alt="Michael Stonebraker, smiling, with glasses and grey hair, in a red shirt" credit="Dcoetzee" license="CC0" source="https://commons.wikimedia.org/wiki/File:Michael_Stonebraker_2.jpg"}
 Michael Stonebraker, creator of Ingres and Postgres.
@@ -121,7 +126,7 @@ Michael Stonebraker, creator of Ingres and Postgres.
 - Instagram
 - Reddit
 - Twitch
-- Skype
+- OpenAI, behind ChatGPT
 :::
 
 :::funfact
@@ -131,18 +136,53 @@ leftover from the language's first name.
 :::
 
 :::step{type=try title="Meet psql"}
-Your terminal is already connected to Safar's database. `psql` is the terminal program for talking to Postgres.
-Type `psql` on its own to open it; the prompt shows the database's name:
+Now you meet the real database. Two new things stand between you and it, and each is a place where you type.
+
+**The terminal.** At the top of this page is a switch with two words, **Read** and **Action**. Choose **Action**. The
+lesson stays on the left, and on the right you get your files, an editor, and under the editor a **terminal**: a window
+in which you tell a computer what to do by typing instead of clicking. (On a phone you see only the lesson. For the
+tasks, use a computer or a tablet.) The terminal shows a line like this, and waits:
+
+```text
+learner@sql-from-zero:/workspace$
+```
+
+That line is a **prompt**. `/workspace` is the folder you are in, and the `$` at the end means "your turn". You type a
+command after it and press **Enter**.
+
+**psql.** The program for talking to a Postgres database from the terminal is called `psql`. It is installed on your
+machine, and it already knows where Safar's database is. Press **Run in terminal** on the box below, which types the
+command for you, then press **Enter** in the terminal:
+
+```bash run
+psql
+```
+
+The prompt changes. Now it shows the name of the database, `safar`:
 
 ```text
 safar=#
 ```
 
-Inside psql, commands that start with a backslash are psql's own helpers, not SQL. `\dt` lists the tables:
+From here on you have two prompts, and each understands its own language:
+
+| The line ends in | You are talking to | It understands |
+|---|---|---|
+| `$` | the terminal | commands for the computer, such as `psql` |
+| `safar=#` | psql | SQL, and a few commands of psql itself |
+
+In this course, a box with the label **sql** is something to type at the `safar=#` prompt. You can also press **Copy**,
+click in the terminal, paste it (**Ctrl+Shift+V**, on a Mac **Cmd+V**, or a right click and Paste), and press **Enter**.
+The box under it shows what comes back.
+
+**Look around.** Commands that start with a backslash (`\`) are psql's own helpers, not SQL. `\dt` lists the tables:
+
+```sql
+\dt
+```
 
 ```text
-safar=# \dt
-           List of relations
+             List of tables
  Schema |    Name    | Type  |  Owner
 --------+------------+-------+----------
  public | bookings   | table | postgres
@@ -156,8 +196,11 @@ safar=# \dt
 
 `\d trips` describes one table: its columns, their types, its keys and how it points at other tables:
 
+```sql
+\d trips
+```
+
 ```text
-safar=# \d trips
                            Table "public.trips"
    Column   |            Type             | Collation | Nullable | Default
 ------------+-----------------------------+-----------+----------+---------
@@ -175,18 +218,25 @@ Referenced by:
     TABLE "bookings" CONSTRAINT "bookings_trip_id_fkey" FOREIGN KEY (trip_id) REFERENCES trips(id)
 ```
 
-Read it: five columns; `departs_at` is a date and time; `fare_paise` is a whole number of paise (Rs 330 is
-33000 paise, so no rounding trouble ever). The **foreign keys** say that `bus_id` must be the id of a real bus,
-and `route_id` of a real route: the database refuses anything else. **Referenced by** is the other direction: the
-`bookings` table points at `trips`, so every booking's `trip_id` must be a real trip. **Nullable** says `not null`
-for every column: none of them may be left empty. `btree` is the kind of index behind the primary key (chapter 12).
+That is a lot at once, so read it in pieces. There are five columns. `departs_at` is a date and a time. `fare_paise` is a
+whole number of paise (Rs 330 is 33000 paise, so no rounding trouble ever). **Nullable** says `not null` for every
+column: none of them may be left empty. Under **Indexes** you find the primary key, `id`. (What `btree` and an index are
+is the subject of chapter 12; you do not need them before.)
 
-`\q` leaves psql. Try `\d bookings` and `\d passengers` yourself.
+The **foreign keys** say that `bus_id` must be the id of a real bus, and `route_id` of a real route: the database refuses
+anything else. **Referenced by** is the other direction: the `bookings` table points at `trips`, so every booking's
+`trip_id` must be a real trip.
+
+**The way out.** `\q` (for "quit") leaves psql and brings the `$` prompt back. Typing `psql` opens it again, as often as
+you like. If a long answer ever fills the screen and stops at a `:` or at `(END)`, press the key `q` to come back: psql
+shows long answers page by page on many computers. In this lab it prints everything at once.
+
+Try `\d bookings` and `\d passengers` yourself, and look for their foreign keys.
 :::
 
 :::step{type=example title="Worked example: your first questions"}
-A question in SQL is a **query**, and the simplest one asks for rows from a table. Here are the first three
-trips (only to read; your task files come next):
+A question in SQL is a **query**, and the simplest one asks for rows from a table. Open psql if it is not open (type
+`psql` at the `$` prompt), and ask for the first three trips:
 
 ```sql
 SELECT * FROM trips ORDER BY id LIMIT 3;
@@ -207,9 +257,30 @@ Read it word by word:
 2. `FROM trips`: from the `trips` table.
 3. `ORDER BY id`: sorted by id. Without it, a database may return rows in any order it finds convenient.
 4. `LIMIT 3`: only the first three.
-5. `;` ends the statement. In psql, a query without it waits for more input.
+5. `;` ends the statement. **Without it psql keeps waiting**: you press Enter, nothing happens, and the prompt turns
+   into `safar-#`, with a minus sign. That means "go on, I am listening". Type the missing `;` and press Enter, or
+   press **Ctrl+C** to throw the unfinished statement away and start again.
 
-A second question: how many bookings are there?
+You rarely need every column. Instead of `*`, name the ones you want, with a comma between them. Here are the first
+three cities in the alphabet, only their names and states:
+
+```sql
+SELECT name, state FROM cities ORDER BY name LIMIT 3;
+```
+
+```text
+   name    |   state
+-----------+------------
+ Bengaluru | Karnataka
+ Chennai   | Tamil Nadu
+ Hyderabad | Telangana
+(3 rows)
+```
+
+The columns come back in the order in which you named them. There is a comma **between** two names and none after the
+last one. The parts of the query always stand in this order: `SELECT`, `FROM`, `ORDER BY`, `LIMIT`.
+
+A last question: how many bookings are there?
 
 ```sql
 SELECT COUNT(*) FROM bookings;
@@ -223,44 +294,59 @@ SELECT COUNT(*) FROM bookings;
 ```
 
 `COUNT(*)` counts rows instead of listing them. The answer is a tiny table: one column, one row. SQL keywords
-are not case sensitive (`select count(*) from cities` works too), but writing them in capitals makes queries easier
+are not case sensitive (`select count(*) from bookings` works too), but writing them in capitals makes queries easier
 to read.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-`SELECT * FROM cities` returns 8 rows. What does `SELECT COUNT(*) FROM cities` return?
+`SELECT * FROM buses` returns 16 rows with 4 columns. What does `SELECT COUNT(*) FROM buses` return?
 :::
-- [ ] 8 rows, each with a count
-- [x] One row with one column: 8
-- [ ] The number of columns, 3
+- [x] One row with one column: 16
+- [ ] 16 rows, each with a count
+- [ ] One row with one column: 4
 :::explain
-`COUNT(*)` turns all the rows into one number. You get a result with one row and one column named `count`.
+`COUNT(*)` turns all the rows into one number. You get a result with one row and one column named `count`. How many
+columns the table has plays no part in it.
 :::
 :::
 
 :::step{type=task task=count_cities title="Your turn: how many cities?"}
-Open `01-why-databases/q1.sql`. Below the comment, write one query that returns **how many cities** Safar serves:
-one number.
+So far your queries were gone as soon as they were answered. In the tasks of this course you keep them in a file, so you
+can run them again, and so **Check** can read them.
 
-Step by step:
+Open `01-why-databases/q1.sql` in the editor. The first lines start with `--`. Those are **comments**, notes for
+people, and SQL skips them. (`TODO` in them means: this is waiting for you.) Below them, write one query that
+returns **how many cities** Safar serves: one number.
 
-1. Leave the two comment lines (starting `--`) as they are: SQL ignores them.
-2. Below them, write the counting query from the worked example, but `FROM cities` instead of `FROM bookings`.
-3. End it with `;`. (Inside a file, `psql -f` also runs a last query without one, but the habit saves you in the
-   psql prompt.)
+The last worked example is your model. It counted the bookings; you need to count the rows of another table (`\dt`
+showed you their names). End the query with a `;`.
+
+Then run the file. This is a command for the terminal, so leave psql first with `\q`: the line must end in `$`, not in
+`safar=#`.
+
+```bash run
+cd /workspace/01-why-databases && psql -f q1.sql
+```
+
+Three new pieces are in that line. `cd` moves the terminal into a folder, here the folder of this chapter. `&&` means
+"and if that worked, do the next one". `psql -f q1.sql` runs the file (`-f` for "file") and comes straight back, instead
+of opening the `safar=#` prompt.
+
+:::tip
+Going in and out of psql gets tiring. The **+** button next to the terminal's tab opens a second terminal: keep psql
+open in one of them, and run your files in the other.
+:::
 
 The usual slips:
 
-- **`SELECT * FROM cities`** lists the eight cities instead of counting them, and Check says `returns 3 column(s);
-  the answer has 1`.
-- **The wrong table:** `FROM routes` gives 16, and Check shows `expected [[8]]` against `actual [[16]]`.
-
-Run it from the chapter's folder to see what it returns:
-
-```bash
-cd /workspace/01-why-databases && psql -f q1.sql
-```
+- **`SELECT * FROM ...`** lists the cities instead of counting them, and Check says `returns 3 column(s); the answer has
+  1`.
+- **The wrong table.** Counting `routes` gives 16, and Check tells you where the cities are.
+- **Typing the number itself.** Check looks twice. It adds a city for a moment, runs your query again, and expects the
+  answer to change.
+- **The file command typed inside psql.** Nothing happens, and the prompt turns into `safar-#`: psql waits for a `;`.
+  Press **Ctrl+C**, then `\q`, and run the command again at the `$` prompt.
 
 Press **Check**: it runs your query and compares the answer.
 :::
@@ -269,8 +355,11 @@ Press **Check**: it runs your query and compares the answer.
 Sooner or later every query has a typo. Postgres does not just fail; it tells you where, and often what you
 meant. Here is a misspelt column name:
 
+```sql
+SELECT nmae FROM cities;
+```
+
 ```text
-safar=# SELECT nmae FROM cities;
 ERROR:  column "nmae" does not exist
 LINE 1: SELECT nmae FROM cities;
                ^
@@ -283,40 +372,61 @@ Read an error in three parts:
 2. **LINE 1** and the `^`: where Postgres stopped understanding.
 3. **HINT**: Postgres's guess at what you meant. Often exactly right.
 
+Not every error has a hint. This query has a comma too many, after the last column:
+
+```sql
+SELECT name, state, FROM cities;
+```
+
+```text
+ERROR:  syntax error at or near "FROM"
+LINE 1: SELECT name, state, FROM cities;
+                            ^
+```
+
+The `^` points at `FROM`, but `FROM` is not the mistake. It is only the first word that did not fit: after a comma,
+Postgres expected another column. So when you see `syntax error at or near`, look at the place of the `^` **and at what
+stands just before it**.
+
 An error changes nothing and costs nothing: fix the query and run it again. Every engineer who writes SQL sees
 these every day.
 :::
 
 :::step{type=task task=first_trips title="Your turn: the first five trips"}
-In `01-why-databases/q2.sql`, write one query that returns the **first five trips by id**: only the columns `id`
-and `departs_at`, lowest id first.
+In `01-why-databases/q2.sql`, write one query that returns the **first five trips by id**: only their `id` and
+`departs_at`, lowest id first.
 
-Step by step:
+Everything you need is in the worked example: naming columns, sorting, and keeping only the first rows. This time the
+table is `trips`, and the rows are sorted by `id`. Try it at the `safar=#` prompt first if you like, then put the query
+that works into the file.
 
-1. `SELECT id, departs_at`: name the two columns, separated by a comma, instead of `*`.
-2. `FROM trips`, then `ORDER BY id`, then `LIMIT 5;`. The clauses always come in this order.
-3. Run it: you should see trips 1 to 5, from `2026-11-01 09:00:00` to `2026-11-01 23:30:00`.
+You are done when the file prints two columns and five rows, trips 1 to 5. The first leaves at `2026-11-01 09:00:00`,
+the fifth at `2026-11-01 23:30:00`.
+
+```bash run
+cd /workspace/01-why-databases && psql -f q2.sql
+```
 
 The usual slips:
 
 - **`SELECT *`** returns all five columns, and Check says `returns 5 column(s); the answer has 2`.
-- **`ORDER BY departs_at`** sorts by time, and the earliest buses (trips 6 and 12 leave at 06:30) are not the lowest
-  ids.
+- **Sorting by `departs_at`.** The earliest buses are not the ones with the lowest ids: trips 6 and 12 leave at 06:30.
 - **No `ORDER BY` at all.** Today the rows happen to come back in id order, so the answer looks right, but Check
   refuses it: without `ORDER BY` the order is luck (the second quick check below explains why).
 
-Run it with `psql -f q2.sql`, then press **Check**.
+Press **Check** when the five rows look right.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why does Safar store `fare_paise` as a whole number of paise instead of rupees with decimals?
 :::
-- [ ] Postgres cannot store decimals
-- [x] Whole numbers add up exactly; money with decimal fractions can pick up tiny rounding errors
-- [ ] Paise use less memory
+- [ ] Postgres has no type for numbers with decimals, so a fare has to be a whole number
+- [ ] A whole number takes far less room on the disk than a number with decimals
+- [x] Whole numbers add up exactly, with nothing to round
 :::explain
-Postgres can store exact decimals too (`numeric`), but counting money in its smallest unit is a simple habit that
+Many languages store decimal fractions only nearly, so money with decimals can pick up tiny errors when it is added up.
+Postgres does have an exact type for decimals (`numeric`), but counting money in its smallest unit is a simple habit that
 avoids rounding trouble everywhere: in the database, in Python, in JavaScript.
 :::
 :::
@@ -325,9 +435,9 @@ avoids rounding trouble everywhere: in the database, in Python, in JavaScript.
 :::question
 A query without `ORDER BY` returns trips in id order today. Can you rely on that order tomorrow?
 :::
-- [ ] Yes, rows always come back in the order they were added
-- [x] No: without `ORDER BY`, the database may return rows in any order
-- [ ] Only if the table is small
+- [ ] Yes: rows always come back in the order in which they were added
+- [x] No: without `ORDER BY`, the database may send the rows in any order
+- [ ] Yes, because the primary key keeps the table sorted by id
 :::explain
 The order of rows is not part of the answer unless you ask for it. After updates, or with a different plan, it
 can change. If the order matters, say `ORDER BY`.
@@ -338,7 +448,7 @@ can change. If the order matters, say `ORDER BY`.
 A spreadsheet is a table too, so why does every app use a database?
 
 **Many people at once.** A database lets thousands of programs read and write the same data at the same moment,
-and makes sure two bookings never take the same seat (chapter 11).
+and a rule in it makes sure that two bookings never take the same seat (chapters 9 and 11).
 
 **Rules it enforces.** A spreadsheet cell can hold anything. A database refuses a trip for a bus that does not
 exist, a missing fare, or a duplicate id (chapter 9). Bad data is stopped at the door.
@@ -346,8 +456,8 @@ exist, a missing fare, or a duplicate id (chapter 9). Bad data is stopped at the
 **It survives crashes.** Postgres writes every change to a log on disk before saying "done", so a crash or a power
 cut never leaves half a booking behind.
 
-**Size and speed.** An Excel sheet stops at 1,048,576 rows, and most spreadsheets get slow long before that. A database handles billions, and with
-indexes (chapter 12) finds one row among them in a fraction of a millisecond.
+**Size and speed.** An Excel sheet stops at 1,048,576 rows, and most spreadsheets get slow long before that. A database
+handles billions, and with indexes (chapter 12) finds one row among them in a fraction of a millisecond.
 
 **One language.** SQL works, with small differences, on Postgres, MySQL, SQLite, SQL Server, Oracle and many
 analytics tools. What you learn here works almost everywhere.

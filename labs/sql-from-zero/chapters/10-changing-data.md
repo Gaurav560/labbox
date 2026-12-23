@@ -1,7 +1,7 @@
 :::step{type=story title="Every fare on Safar is now zero"}
-It is a true story, told in many companies with different numbers. An engineer means to fix one price, types
-`UPDATE trips SET fare_paise = 0`, presses Enter, and forgets the `WHERE`. Postgres answers `UPDATE 480`. Every
-trip, every route, every day: free. The next twenty minutes are the longest of that engineer's year.
+Imagine this. An engineer means to correct the fare of one trip, types `UPDATE trips SET fare_paise = 0`, presses
+Enter, and has forgotten the `WHERE`. Postgres answers `UPDATE 480`. Every trip, every route, every day: free. The
+next twenty minutes are the longest of that engineer's year. Many companies have a story like this one.
 
 Changing data takes three commands, and they are not hard: `INSERT` adds rows, `UPDATE` changes them, `DELETE`
 removes them. What takes care is the **habit** around them: look before you change, change exactly the rows you
@@ -13,19 +13,29 @@ Put a new trip on sale, and raise one operator's fares on exactly the trips the 
 :::
 
 :::step{type=concept title="INSERT: adding rows"}
-`INSERT INTO` names a table and its columns, then gives the values in the same order:
+`INSERT INTO` names a table and its columns, then gives the values in the same order. Open psql, and add a city:
+
+```bash run
+psql
+```
+
+```sql
+INSERT INTO cities (id, name, state) VALUES (9, 'Mysuru', 'Karnataka');
+```
 
 ```text
-safar=# INSERT INTO cities (id, name, state) VALUES (9, 'Mysuru', 'Karnataka');
 INSERT 0 1
 ```
 
-`INSERT 0 1` means one row was inserted (the 0 is a leftover from older Postgres versions; ignore it). Several rows
+`INSERT 0 1` means that one row was inserted (the 0 is a leftover from older Postgres versions; ignore it). Several rows
 can go in one statement, and `RETURNING` shows what was stored:
 
+```sql
+INSERT INTO cities (id, name, state)
+VALUES (10, 'Belagavi', 'Karnataka'), (11, 'Nashik', 'Maharashtra') RETURNING *;
+```
+
 ```text
-safar=# INSERT INTO cities (id, name, state)
-safar-# VALUES (10, 'Belagavi', 'Karnataka'), (11, 'Nashik', 'Maharashtra') RETURNING *;
  id |   name   |    state
 ----+----------+-------------
  10 | Belagavi | Karnataka
@@ -35,9 +45,13 @@ safar-# VALUES (10, 'Belagavi', 'Karnataka'), (11, 'Nashik', 'Maharashtra') RETU
 INSERT 0 2
 ```
 
-Always list the columns, even when you give every one: if someone adds a column to the table next year, an
-`INSERT` without a column list breaks, and one with a list keeps working. Every rule from chapter 9 applies: a
-duplicate id, a missing `NOT NULL` value or an unknown city is refused, and nothing is stored.
+Always list the columns, even when you give every one. A reader then sees which value goes where, and the statement keeps
+its meaning when the table changes. Postgres also accepts an `INSERT` without the list, and fills the columns in the
+table's own order. That is risky: `INSERT INTO cities VALUES (12, 'Gujarat', 'Surat')` stores a city called Gujarat in a
+state called Surat, and nothing complains.
+
+Every rule from chapter 9 applies. A duplicate id, a missing `NOT NULL` value or a reference to a row that does not exist
+is refused, and nothing is stored.
 
 **Check yourself:** what do you expect from inserting `(9, 'Mysuru', 'Karnataka')` a second time? (A duplicate key
 error: `id` 9 is the primary key, and it is taken.)
@@ -48,8 +62,11 @@ error: `id` 9 is the primary key, and it is taken.)
 has been refitted as a 40-seat AC seater. First, **look** at exactly the rows you mean to change, with a `SELECT`
 using the same `WHERE`:
 
+```sql
+SELECT id, operator, kind, seats FROM buses WHERE id = 4;
+```
+
 ```text
-safar=# SELECT id, operator, kind, seats FROM buses WHERE id = 4;
  id |   operator   |     kind      | seats
 ----+--------------+---------------+-------
   4 | Deccan Rides | non-AC seater |    45
@@ -58,28 +75,54 @@ safar=# SELECT id, operator, kind, seats FROM buses WHERE id = 4;
 
 One row, the right one. Second, **change**, with the very same `WHERE`:
 
+```sql
+UPDATE buses SET kind = 'AC seater', seats = 40 WHERE id = 4;
+```
+
 ```text
-safar=# UPDATE buses SET kind = 'AC seater', seats = 40 WHERE id = 4;
 UPDATE 1
 ```
 
 `SET` lists each column and its new value, separated by commas. `UPDATE 1` is the number of rows changed: compare
 it with what you saw. Third, **look again**:
 
+```sql
+SELECT id, operator, kind, seats FROM buses WHERE id = 4;
+```
+
 ```text
-safar=# SELECT id, operator, kind, seats FROM buses WHERE id = 4;
  id |   operator   |   kind    | seats
 ----+--------------+-----------+-------
   4 | Deccan Rides | AC seater |    40
 (1 row)
 ```
 
-A new value can be computed from the old one. Route 13's fares go up by Rs 20 from 25 November; first the count
-(6 trips), then the change with `RETURNING` to see every new value at once:
+(The bus lost five seats, and there are 80 bookings for its seats 41 to 45. The database said nothing, because no rule
+connects a booking's seat number with the seats of the bus. It guards only the rules that somebody gave it. In real life,
+those passengers now need another bus.)
+
+**A new value can be computed from the old one.** Route 13's fares go up by Rs 20 for trips from 25 November on. First
+the count:
+
+```sql
+SELECT COUNT(*) FROM trips WHERE route_id = 13 AND departs_at >= '2026-11-25';
+```
 
 ```text
-safar=# UPDATE trips SET fare_paise = fare_paise + 2000
-safar-# WHERE route_id = 13 AND departs_at >= '2026-11-25' RETURNING id, fare_paise;
+ count
+-------
+     6
+(1 row)
+```
+
+Then the change with the same `WHERE`, and a `RETURNING` to see every new value at once:
+
+```sql
+UPDATE trips SET fare_paise = fare_paise + 2000
+WHERE route_id = 13 AND departs_at >= '2026-11-25' RETURNING id, fare_paise;
+```
+
+```text
  id  | fare_paise
 -----+------------
  397 |      40500
@@ -100,37 +143,63 @@ Six counted, six changed. `fare_paise = fare_paise + 2000` reads each row's curr
 :::question
 You run `UPDATE trips SET fare_paise = 0`, with no `WHERE`. What does Postgres do?
 :::
-- [ ] It refuses, because a WHERE is required
-- [ ] It asks you to confirm
-- [x] It sets every trip's fare to 0, at once, and says `UPDATE 480`
+- [x] It sets the fare of every trip to 0, at once and without asking
+- [ ] It refuses, because an `UPDATE` must have a `WHERE`
+- [ ] It asks "are you sure?" and waits for your answer
 :::explain
-No `WHERE` means every row. SQL does exactly what it is told, with no "are you sure?". The next step shows the
+No `WHERE` means every row, and Postgres answers `UPDATE 480`. SQL does exactly what it is told. The next step shows the
 safety net: a transaction you can roll back.
 :::
 :::
 
 :::step{type=try title="The missing WHERE, with a safety net"}
 Let's make the famous mistake, safely. `BEGIN` starts a **transaction**: until you say `COMMIT`, nobody else can
-see your changes, and `ROLLBACK` undoes them all. In psql:
+see your changes, and `ROLLBACK` undoes them all. Make sure that you type `BEGIN` first:
+
+```sql
+BEGIN;
+```
 
 ```text
-safar=# BEGIN;
 BEGIN
-safar=*# UPDATE trips SET fare_paise = 0;
+```
+
+The prompt has changed to `safar=*#`. The star means that a transaction is open. Now the mistake:
+
+```sql
+UPDATE trips SET fare_paise = 0;
+```
+
+```text
 UPDATE 480
-safar=*# SELECT COUNT(*) FROM trips WHERE fare_paise = 0;
+```
+
+```sql
+SELECT COUNT(*) FROM trips WHERE fare_paise = 0;
+```
+
+```text
  count
 -------
    480
 (1 row)
 ```
 
-Every trip is free (the `*` in the prompt means a transaction is open). Now undo it:
+Every trip is free. Undo it, and count again:
+
+```sql
+ROLLBACK;
+```
 
 ```text
-safar=*# ROLLBACK;
 ROLLBACK
-safar=# SELECT COUNT(*) FROM trips WHERE fare_paise = 0;
+```
+
+```sql
+SELECT COUNT(*) FROM trips WHERE fare_paise = 0;
+```
+
+```text
  count
 -------
      0
@@ -138,34 +207,61 @@ safar=# SELECT COUNT(*) FROM trips WHERE fare_paise = 0;
 ```
 
 As if it never happened. That is the professional habit for any change you are not completely sure of: `BEGIN`,
-change, look at the result, then `COMMIT` if it is right or `ROLLBACK` if it is not. Chapter 11 is all about
-transactions; for now, this one trick is a seat belt.
+change, look at the result, then `COMMIT` if it is right or `ROLLBACK` if it is not.
+
+Two warnings come with it. A change is saved **only** by `COMMIT`: if you leave psql without it, Postgres throws the
+change away. And do not walk away with the star in your prompt. While your transaction is open, other terminals that want
+to change the same rows have to wait for you. Chapter 11 is all about transactions; for now, this one trick is a seat
+belt.
 :::
 
 :::step{type=task task=add_trip title="Your turn: a new trip on sale"}
-Safar is extending into December. In `10-changing-data/add_trip.sql`, put **trip 481** on sale:
+Safar is extending into December. In `10-changing-data/add_trip.sql`, put this trip on sale:
 
 | id | route_id | bus_id | departs_at | fare_paise |
 |---|---|---|---|---|
 | 481 | 1 | 1 | 1 December 2026, 09:00 | 33000 |
 
-Write the timestamp as `'2026-12-01 09:00'`.
+Mysuru, the new city of the concept step, is your model: name the table, list its columns, and give the values in the same
+order. A date and a time are written as text in quotes, in the form of chapter 4: `'YYYY-MM-DD HH:MM'`. Numbers need no
+quotes.
 
-Step by step: `INSERT INTO trips (id, route_id, bus_id, departs_at, fare_paise) VALUES (481, 1, 1, '2026-12-01 09:00',
-33000);`. psql answers `INSERT 0 1`. Look at it with `SELECT * FROM trips WHERE id = 481;`.
+```bash run
+cd /workspace/10-changing-data && psql -f add_trip.sql
+```
 
-The usual slip: **running the file twice.** The second time, the primary key refuses: `duplicate key value violates
-unique constraint "trips_pkey"`, `Key (id)=(481) already exists`. Nothing is wrong: trip 481 is already there.
+psql answers `INSERT 0 1`. Then look at what you stored, at the `safar=#` prompt:
 
-Run it with `psql -f add_trip.sql`, look at the row, and press **Check**.
+```sql
+SELECT * FROM trips WHERE id = 481;
+```
+
+```text
+ id  | route_id | bus_id |     departs_at      | fare_paise
+-----+----------+--------+---------------------+------------
+ 481 |        1 |      1 | 2026-12-01 09:00:00 |      33000
+(1 row)
+```
+
+The usual slips:
+
+- **Running the file twice.** The second time, the primary key refuses: `duplicate key value violates unique constraint
+  "trips_pkey"`. Nothing is wrong: trip 481 is already there.
+- **A wrong value.** Check names the column. Correcting the file alone is not enough, because the wrong row is already
+  stored. Take it out with `DELETE FROM trips WHERE id = 481;`, then run the corrected file.
+
+Press **Check**.
 :::
 
 :::step{type=concept title="DELETE, and when not to"}
-`DELETE FROM` removes the rows that match its `WHERE`:
+`DELETE FROM` removes the rows that match its `WHERE`. The three new cities were only an example, so take them out again:
+
+```sql
+DELETE FROM cities WHERE id IN (9, 10, 11);
+```
 
 ```text
-safar=# DELETE FROM cities WHERE id IN (10, 11);
-DELETE 2
+DELETE 3
 ```
 
 Everything about `UPDATE` applies, doubled: a `DELETE` without `WHERE` empties the table. Look first, use the same
@@ -173,8 +269,11 @@ Everything about `UPDATE` applies, doubled: a `DELETE` without `WHERE` empties t
 
 Foreign keys protect you here too. Deleting a city that routes still point at is refused:
 
+```sql
+DELETE FROM cities WHERE id = 1;
+```
+
 ```text
-safar=# DELETE FROM cities WHERE id = 1;
 ERROR:  update or delete on table "cities" violates foreign key constraint "routes_from_city_id_fkey" on table "routes"
 DETAIL:  Key (id)=(1) is still referenced from table "routes".
 ```
@@ -191,28 +290,36 @@ customer asks you to erase.
 Godavari Coaches, whose bus 7 runs route 7 (Mumbai to Panaji), announced a **10% fare rise on that route**, for trips
 leaving **on or after 20 November 2026**. Earlier trips keep their fares, and no other route changes.
 
-In `10-changing-data/raise_fares.sql`, write the `UPDATE`. Follow the habit: first a `SELECT` with your `WHERE` to
-see how many trips it covers, then the `UPDATE` with the same `WHERE`. To add 10% to a whole number of paise, use
-`fare_paise * 110 / 100`.
+In `10-changing-data/raise_fares.sql`, write the `UPDATE`. Route 13 is your model, and the habit is the same:
 
-Step by step:
+1. **Look.** At the `safar=#` prompt, count the trips the announcement covers. Two conditions have to be true. You should
+   count 11, one trip a day from 20 to 30 November.
+2. **Change.** Put an `UPDATE` with the very same `WHERE` into the file. To add 10% to a whole number of paise, multiply
+   it by 110 and then divide by 100. (Multiply first: that keeps the whole-number division of chapter 3 from cutting
+   anything off.)
+3. **Look again.** Those 11 trips now cost 71,390 paise instead of 64,900.
 
-1. Look first: `SELECT COUNT(*) FROM trips WHERE route_id = 7 AND departs_at >= '2026-11-20';` gives 11 (one trip a
-   day from 20 to 30 November).
-2. Change with the same `WHERE`: `UPDATE trips SET fare_paise = fare_paise * 110 / 100 WHERE route_id = 7 AND
-   departs_at >= '2026-11-20';`. psql must answer `UPDATE 11`, the number you counted.
-3. Look again: those trips now cost 71390 paise (64900 times 110 is 7,139,000, divided by 100 is 71,390, exact).
-   Multiplying before dividing keeps the whole-number division of chapter 3 from cutting anything off.
+```bash run
+cd /workspace/10-changing-data && psql -f raise_fares.sql
+```
 
-Typed the worked example above too (bus 4 and route 13)? That is fine: Check only looks for the 10% rise.
+psql must answer `UPDATE 11`, the number that you counted. Run it **once**: every run raises the fares again. (Did you
+type the worked example too, with bus 4 and route 13? That is fine: Check looks only for the 10% rise.)
 
 The usual slips:
 
-- **No `route_id = 7`:** `UPDATE 176` (177 once trip 481 is on sale), and Check says `165 trip(s) on other routes went up by 10% too`.
-- **No date:** every route 7 trip goes up, and Check says `Fares before 20 November changed too`.
+- **No condition on the route:** `UPDATE 176` or more, and Check says how many trips on other routes went up by 10% too.
+- **No date:** every trip of route 7 goes up, and Check says `Fares before 20 November changed too`.
+- **Two runs:** the fares are 78,529 paise, 10% up twice.
+- **`BEGIN` in the file, but no `COMMIT`:** psql says `UPDATE 11`, and the fares are still the old ones. The change was
+  thrown away when psql closed.
 
-Running the file twice raises the fares twice. If that happens, or anything else goes wrong, press **Reset lab** to
-get Safar's data back as it was, and run the file once.
+**To start again**, put the old data back. Every table is then as it was on the first day, and your files stay as they are.
+Trip 481 is gone too, so run `add_trip.sql` once more, and then your corrected `raise_fares.sql`:
+
+```bash
+psql -f /workspace/restore.sql
+```
 
 Press **Check**: it looks at every trip's fare, on every route.
 :::
@@ -221,12 +328,12 @@ Press **Check**: it looks at every trip's fare, on every route.
 :::question
 `SELECT COUNT(*) ... WHERE x` says 6, then `UPDATE ... WHERE x` says `UPDATE 480`. What should you do?
 :::
-- [ ] Nothing, Postgres knows best
-- [x] Stop: the WHERE clauses differ. If you used BEGIN, roll back; if not, restore the rows
-- [ ] Run the UPDATE again
+- [ ] Nothing: `UPDATE` counts every row it reads, not only the changed ones
+- [x] Stop and undo it: the two `WHERE`s cannot have been the same
+- [ ] Run the `UPDATE` once more, until it answers `UPDATE 6`
 :::explain
-The count is your check. A different number means the UPDATE did not touch the rows you looked at. Inside a
-transaction, `ROLLBACK` makes it as if nothing happened.
+The count is your check. A different number means that the `UPDATE` did not touch the rows you looked at. Inside a
+transaction, `ROLLBACK` makes it as if nothing happened. Without one, the old values have to come from a backup.
 :::
 :::
 
@@ -234,9 +341,9 @@ transaction, `ROLLBACK` makes it as if nothing happened.
 :::question
 A customer cancels a booking. Why does Safar set `status = 'cancelled'` instead of deleting the row?
 :::
-- [ ] Deleting is slower
-- [x] The booking is still a real event: refunds, history and reports need it
-- [ ] Postgres cannot delete bookings
+- [ ] A deleted row leaves a gap in the ids, and ids must have no gaps
+- [ ] A `DELETE` cannot be undone, not even inside a transaction
+- [x] Refunds, the customer's history and the reports still need the booking
 :::explain
 A soft delete keeps the record and changes its meaning. Totals that count only confirmed bookings filter on
 status, as you have done since chapter 2.

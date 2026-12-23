@@ -1,10 +1,17 @@
 :::step{type=story title="Konkan Lines changes its name"}
 A letter arrives at Safar: Konkan Lines has merged with another company and will be called "Konkan Coastal Lines"
 from Monday. A simple change, surely. But the name is not stored once. It is typed out on every one of the
-operator's buses, in the `buses` table:
+operator's buses, in the `buses` table. Open psql, and look:
+
+```bash run
+psql
+```
+
+```sql
+SELECT id, operator, kind FROM buses WHERE operator = 'Konkan Lines' ORDER BY id;
+```
 
 ```text
-safar=# SELECT id, operator, kind FROM buses WHERE operator = 'Konkan Lines';
  id |   operator   |     kind
 ----+--------------+---------------
   5 | Konkan Lines | AC seater
@@ -37,7 +44,7 @@ causes three classic problems, called **anomalies**:
 |---|---|
 | Update anomaly | renaming Konkan Lines means changing every one of its buses, and missing one splits it in two |
 | Insert anomaly | a new operator signed this week, with no buses yet, has nowhere to be stored |
-| Delete anomaly | removing an operator's last bus erases the operator itself, and its contact details with it |
+| Delete anomaly | removing an operator's last bus erases the operator itself: nothing remembers that it ever existed |
 
 The fix is always the same shape: a table for the thing (`operators`), with an id, and an **id column** wherever
 the thing is used (`buses.operator_id`), protected by a foreign key.
@@ -51,20 +58,30 @@ column in a table should describe that table's thing, the whole thing, and nothi
 :::
 
 :::step{type=example title="Worked example: bus kinds get their own table"}
-`kind` is repeated on every bus too, so here is the full move on that column (an example only: you will undo it
-at the end). It takes four steps.
+`kind` is repeated on every bus too, so here is the full move on that column. It is only an example, and at the end you
+take it out again. It takes four steps.
 
 **1. Make the new table**, with an id and a unique name:
 
+```sql
+CREATE TABLE bus_kinds (
+  id   integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name text NOT NULL UNIQUE
+);
+```
+
 ```text
-safar=# CREATE TABLE bus_kinds (id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name text NOT NULL UNIQUE);
 CREATE TABLE
 ```
 
-**2. Fill it** from the values that exist today, each once, straight from a query:
+**2. Fill it** with the values that exist today, each once. `INSERT ... SELECT` stores the rows that a query returns, as
+in chapter 11, and `DISTINCT` leaves out the repeats, as in chapter 3:
+
+```sql
+INSERT INTO bus_kinds (name) SELECT DISTINCT kind FROM buses ORDER BY kind RETURNING *;
+```
 
 ```text
-safar=# INSERT INTO bus_kinds (name) SELECT DISTINCT kind FROM buses ORDER BY kind RETURNING *;
  id |     name
 ----+---------------
   1 | AC seater
@@ -75,46 +92,115 @@ safar=# INSERT INTO bus_kinds (name) SELECT DISTINCT kind FROM buses ORDER BY ki
 INSERT 0 3
 ```
 
-`INSERT ... SELECT` inserts the rows a query returns, instead of typed values.
+Nobody typed a name, so nobody could mistype one.
 
-**3. Point at it.** Add the id column with its foreign key, then fill it in by matching names, with an `UPDATE`
-that reads from a second table (`FROM bus_kinds k`):
+**3. Point at it.** Every bus gets a new column for the id of its kind, with a foreign key:
+
+```sql
+ALTER TABLE buses ADD COLUMN kind_id integer REFERENCES bus_kinds(id);
+```
 
 ```text
-safar=# ALTER TABLE buses ADD COLUMN kind_id integer REFERENCES bus_kinds(id);
 ALTER TABLE
-safar=# UPDATE buses b SET kind_id = k.id FROM bus_kinds k WHERE k.name = b.kind;
+```
+
+The new column is still empty in all sixteen rows. This `UPDATE` fills it. It reads from a second table, which stands after
+`FROM`, and its `WHERE` says which row of that table belongs to which bus: the one whose name is the bus's own kind.
+(`b` and `k` are short names for the two tables, as in the joins of chapter 5.)
+
+```sql
+UPDATE buses b SET kind_id = k.id FROM bus_kinds k WHERE k.name = b.kind;
+```
+
+```text
 UPDATE 16
 ```
 
-Sixteen buses, sixteen rows updated.
+Sixteen buses, sixteen rows. Look at the last four of them:
+
+```sql
+SELECT b.id, b.kind, b.kind_id, k.name
+FROM buses b JOIN bus_kinds k ON k.id = b.kind_id WHERE b.id > 12 ORDER BY b.id;
+```
+
+```text
+ id |     kind      | kind_id |     name
+----+---------------+---------+---------------
+ 13 | non-AC seater |       3 | non-AC seater
+ 14 | AC sleeper    |       2 | AC sleeper
+ 15 | non-AC seater |       3 | non-AC seater
+ 16 | AC sleeper    |       2 | AC sleeper
+(4 rows)
+```
 
 **4. Check, then lock it in.** No bus may be left without a kind:
 
+```sql
+SELECT COUNT(*) FROM buses WHERE kind_id IS NULL;
+```
+
 ```text
-safar=# SELECT COUNT(*) FROM buses WHERE kind_id IS NULL;
  count
 -------
      0
 (1 row)
+```
 
-safar=# ALTER TABLE buses ALTER COLUMN kind_id SET NOT NULL;
+```sql
+ALTER TABLE buses ALTER COLUMN kind_id SET NOT NULL;
+```
+
+```text
 ALTER TABLE
 ```
 
-Now renaming a kind is one row: `UPDATE bus_kinds SET name = 'AC sleeper (2+1)' WHERE name = 'AC sleeper'`
-answered `UPDATE 1`, and all seven AC sleepers saw it. In a real migration, the old text column would be dropped
-once every program reads the new one. To undo this example: `ALTER TABLE buses DROP COLUMN kind_id; DROP TABLE
-bus_kinds;`.
+(Why was the column not `NOT NULL` from the beginning? Because sixteen buses were already there, and in that moment none of
+them had a value for it. Postgres would have refused.)
+
+And what was all this good for? Renaming a kind now changes one row, however many buses there are. (2+1 is a common layout:
+two berths on one side of the aisle, and one on the other.)
+
+```sql
+UPDATE bus_kinds SET name = 'AC sleeper (2+1)' WHERE name = 'AC sleeper';
+SELECT b.id, b.operator, k.name FROM buses b JOIN bus_kinds k ON k.id = b.kind_id
+WHERE k.name = 'AC sleeper (2+1)' ORDER BY b.id;
+```
+
+```text
+UPDATE 1
+ id |     operator     |       name
+----+------------------+------------------
+  1 | Sahyadri Travels | AC sleeper (2+1)
+  3 | Deccan Rides     | AC sleeper (2+1)
+  6 | Konkan Lines     | AC sleeper (2+1)
+  9 | Kaveri Travels   | AC sleeper (2+1)
+ 12 | Deccan Rides     | AC sleeper (2+1)
+ 14 | Godavari Coaches | AC sleeper (2+1)
+ 16 | Sahyadri Travels | AC sleeper (2+1)
+(7 rows)
+```
+
+`UPDATE 1`, and all seven AC sleepers have the new name. In a real company, the old text column `kind` would be dropped as
+soon as every program reads the new one. Here, take the example out again:
+
+```sql
+ALTER TABLE buses DROP COLUMN kind_id;
+DROP TABLE bus_kinds;
+```
+
+```text
+ALTER TABLE
+DROP TABLE
+```
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 After the move, a program inserts a bus with `kind_id = 9`, and there is no kind 9. What happens?
 :::
-- [ ] The bus is stored with an unknown kind
-- [x] It is refused by the foreign key
-- [ ] Postgres creates kind 9
+- [x] The foreign key refuses it
+- [ ] The bus is stored, and its `kind_id` stays empty
+- [ ] Postgres adds a kind 9 without a name to `bus_kinds`
 :::explain
 The foreign key from chapter 9 does the guarding: a bus can only point at a kind that exists. With a text column,
 a typo like `'AC sleepr'` would have been stored without a word.
@@ -122,40 +208,102 @@ a typo like `'AC sleepr'` would have been stored without a word.
 :::
 
 :::step{type=task task=operators_table title="Your turn: an operators table"}
-In `13-designing-tables/operators.sql`, create a table called `operators` with an `id` the database fills in (the
-primary key) and a `name` that is required and **unique**. Fill it with every operator name that appears in `buses`,
-each once.
+Now the operators get a table of their own. In `13-designing-tables/operators.sql`, write two statements:
 
-Run it with `psql -f operators.sql` and look at the table: five operators.
+1. **Create the table** `operators` with two columns: an `id`, which the database fills in by itself and which is the
+   primary key, and a `name`, which is a text, must be given, and may never be there twice.
+2. **Fill it** with every operator name that appears in `buses`, each name once. Do not type the names. Let a query find
+   them.
 
-Step by step: steps 1 and 2 of the worked example, with new names. `CREATE TABLE operators (id integer GENERATED ALWAYS
-AS IDENTITY PRIMARY KEY, name text NOT NULL UNIQUE);`, then `INSERT INTO operators (name) SELECT DISTINCT operator
-FROM buses ORDER BY operator;` (psql: `INSERT 0 5`). `SELECT * FROM operators;` shows ids 1 to 5, Deccan Rides to
-Sahyadri Travels.
+Steps 1 and 2 of the worked example are your model. There, the names came from the column `kind`. Which column of `buses`
+do they come from this time?
 
-The usual slip: **running the file twice.** The second time both statements are refused (`relation "operators"
-already exists`, and the `UNIQUE` name refuses `Deccan Rides` again), and the table stays as it was: five operators.
-The rules you wrote are already protecting it.
+```bash run
+cd /workspace/13-designing-tables && psql -f operators.sql
+```
+
+psql answers `CREATE TABLE` and `INSERT 0 5`. Look at your new table, at the `safar=#` prompt:
+
+```sql
+SELECT * FROM operators ORDER BY id;
+```
+
+```text
+ id |       name
+----+------------------
+  1 | Deccan Rides
+  2 | Godavari Coaches
+  3 | Kaveri Travels
+  4 | Konkan Lines
+  5 | Sahyadri Travels
+(5 rows)
+```
+
+(Your operators may have other ids. That is fine: an id only has to be unique.)
+
+The usual slips:
+
+- **Running the file twice.** Then both statements are refused: `relation "operators" already exists`, and `duplicate key
+  value violates unique constraint "operators_name_key"`. The table stays as it was, with five operators. The rules that
+  you wrote are already protecting it.
+- **A rule is missing.** Check names it. Correcting the file alone is not enough, because the table already exists. Take it
+  away with `DROP TABLE operators CASCADE;` in psql, then run the corrected file. (`CASCADE` also takes away the foreign
+  keys that point at the table. After the next task there is one.)
 
 Press **Check**.
 :::
 
 :::step{type=task task=buses_operator_id title="Your turn: buses point at their operator"}
-In `13-designing-tables/operator_id.sql`, finish the move, the way the worked example did for kinds:
+Finish the move. In `13-designing-tables/operator_id.sql`, write three statements:
 
-1. Add an `operator_id` column to `buses` that references `operators`.
-2. Fill it in for every bus, by matching the operator's name.
-3. Check that no bus is left without one, then make the column `NOT NULL`.
+1. **Add a column** `operator_id` to `buses`: a whole number that references `operators`.
+2. **Fill it in**: every bus gets the id of its own operator.
+3. **Lock it in**: make the column `NOT NULL`.
 
-(Keep the old `operator` text column for now; the check uses it to compare.)
+Steps 3 and 4 of the worked example did the same for the kinds. For the second statement, ask yourself two things. From
+which table do you read the ids? And which two names must be equal, so that every bus finds its own operator?
 
-Step by step: step 3 and step 4 of the worked example, with `operator_id`, `operators o` and `o.name = b.operator`.
-psql should answer `ALTER TABLE`, `UPDATE 16` and `ALTER TABLE`.
+(Keep the old text column `operator` for now. Check compares with it.)
 
-The usual slip: **running this file before `operators.sql`.** The operators table is then missing, or empty: the
-`UPDATE` fills nothing (`UPDATE 0`), and the last line is refused with `column "operator_id" of relation "buses"
-contains null values`. That refusal is the `NOT NULL` rule doing its job. Run `operators.sql`, then this file again
-(its first line will say the column already exists; the other two will work).
+```bash run
+cd /workspace/13-designing-tables && psql -f operator_id.sql
+```
+
+psql answers `ALTER TABLE`, `UPDATE 16` and `ALTER TABLE`. And now the letter from the beginning of this chapter. The new
+name counts from Monday, so try it inside a transaction and take it back:
+
+```sql
+BEGIN;
+UPDATE operators SET name = 'Konkan Coastal Lines' WHERE name = 'Konkan Lines';
+SELECT b.id, o.name, b.kind FROM buses b JOIN operators o ON o.id = b.operator_id
+WHERE o.name = 'Konkan Coastal Lines' ORDER BY b.id;
+ROLLBACK;
+```
+
+```text
+BEGIN
+UPDATE 1
+ id |         name         |     kind
+----+----------------------+---------------
+  5 | Konkan Coastal Lines | AC seater
+  6 | Konkan Coastal Lines | AC sleeper
+ 13 | Konkan Coastal Lines | non-AC seater
+(3 rows)
+
+ROLLBACK
+```
+
+One row changed, and all three buses carry the new name. With three thousand buses, it would still be one row.
+
+The usual slips:
+
+- **Running this file before `operators.sql`.** Postgres answers `relation "operators" does not exist`. Do the task before
+  this one first, then run this file again.
+- **No `WHERE` in the `UPDATE`.** psql still answers `UPDATE 16`, but now all the buses have the same operator, and Check says
+  how many of them point at the wrong one. Correct the file and run it again. Its first statement is then refused, because
+  the column already exists. That is fine: the other two do their work.
+- **`NOT NULL` already in the first statement.** Postgres answers `column "operator_id" of relation "buses" contains null
+  values`, for the reason in the worked example. Add first, then fill, then lock.
 
 Press **Check**.
 :::
@@ -165,14 +313,16 @@ Normalisation is a tool, not a religion. Two honest warnings.
 
 **Not every repeated value is a problem.** `status` repeats `'confirmed'` on ten thousand bookings, but
 `'confirmed'` is not a thing with its own facts (no address, no contact person, no name that might change). A short
-fixed set of values is fine as text, ideally with a `CHECK (status IN ('confirmed', 'cancelled'))`.
+fixed set of values is fine as text, ideally with a `CHECK (status IN ('confirmed', 'cancelled'))`. By this rule, our three
+bus kinds could stay as text too. They earn their own table on the day a kind gets facts of its own, such as a photo or a
+price per kilometre.
 
 **Some copies are deliberate.** A booking stores `amount_paise`, even though the trip has a fare. That is not a
 mistake: the fare can change later (you raised fares in chapter 10), but what this passenger **paid** must never
 change. A value that records what was true **at a moment** belongs on the record of that moment.
 
-Analytics systems go further and deliberately keep wide, repeated tables (called **denormalised**), because they are
-read billions of times and almost never updated. Apps that take bookings, like Safar, keep their working tables
+Systems for reports and statistics go further and keep wide tables full of repeats on purpose (called **denormalised**),
+because they are read all the time and hardly ever changed. Apps that take bookings, like Safar, keep their working tables
 normalised, because they are updated all day and must never contradict themselves.
 :::
 
@@ -180,11 +330,12 @@ normalised, because they are updated all day and must never contradict themselve
 :::question
 A `passengers` table has columns `city_name` and `city_state`. What is the better design?
 :::
-- [ ] Keep both, they are useful
-- [x] A `city_id` pointing at `cities`, where each city's name and state live once
-- [ ] Put the city and state in one text column
+- [ ] One text column for both, such as `'Pune, Maharashtra'`
+- [ ] The same two columns, but both of them `NOT NULL`
+- [x] A `city_id` that points at `cities`
 :::explain
-The state is a fact about the city, not the passenger. Store it once in `cities`, as Safar does, and point at it.
+The state is a fact about the city, not about the passenger. Safar stores each city's name and state once, in `cities`, and
+every passenger points at the row. One text column would be worse still: then you cannot even ask for a state alone.
 :::
 :::
 
@@ -192,28 +343,29 @@ The state is a fact about the city, not the passenger. Store it once in `cities`
 :::question
 Why does `bookings` keep its own `amount_paise` instead of always reading the trip's current fare?
 :::
-- [ ] It is a design mistake
-- [x] The fare can change later, but what the passenger paid must not; the booking records a moment
-- [ ] Reading the fare would need a join
+- [ ] Reading the fare from `trips` would need a join, and joins are to be avoided
+- [x] What a passenger paid must stay as it was, even when the trip's fare changes later
+- [ ] It is a mistake in the design, and a foreign key would repair it
 :::explain
-Copies that record history are deliberate. Normalise facts that should be the same everywhere; keep snapshots of
-facts that must not change after the event.
+The booking records a moment. Copies that keep history are deliberate. Normalise the facts that should be the same
+everywhere, and keep a snapshot of the facts that must not change after the event.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: normal forms, and changing a live database"}
 **The normal forms.** First normal form: one value per cell (no "Pune, Mumbai, Goa" in one column; that is a separate
 table of rows). Second and third: every column depends on the key, the whole key, and nothing but the key, the rule
-of thumb from this chapter. Beyond third normal form there are more (Boyce-Codd, fourth and fifth), but most real designs stop at the third.
+of thumb from this chapter. Beyond third normal form there are more (Boyce-Codd, fourth and fifth), but most real
+designs stop at the third.
 
 **Migrations.** In a real app the four steps of the worked example ship as a **migration**: a versioned script the
 deploy runs once, recorded in a table so it never runs twice (tools such as Flyway, Liquibase and Alembic do this;
-LabBox's own Spring Boot course uses Flyway). Big tables are migrated in small, safe steps: add the column, fill it
+the Spring Boot course here uses Flyway). Big tables are migrated in small, safe steps: add the column, fill it
 in batches, switch the code, add `NOT NULL`, and only later drop the old column.
 
 **Views.** If old reports still expect `buses.operator` as text, a **view** can keep that shape while the data is
-normalised underneath: `CREATE VIEW bus_list AS SELECT b.id, o.name AS operator, ... FROM buses b JOIN operators o ON
-o.id = b.operator_id`. A view is a saved query that you can select from like a table.
+normalised underneath: `CREATE VIEW bus_list AS SELECT b.id, o.name AS operator, b.kind, b.seats FROM buses b JOIN
+operators o ON o.id = b.operator_id;`. A view is a saved query that you can select from like a table.
 :::
 
 :::step{type=recap}

@@ -22,16 +22,24 @@ A transaction starts with `BEGIN` and ends with one of two words:
 - `COMMIT`: make every change permanent, all at once.
 - `ROLLBACK`: throw every change away, as if none had happened.
 
-```sql
+So a booking move has this shape, whether you type it at the prompt or keep it in a file:
+
+```text
 BEGIN;
-UPDATE bookings SET status = 'cancelled' WHERE id = 936;
-INSERT INTO bookings (...) VALUES (...);
+  cancel the old booking;
+  make the new booking;
 COMMIT;
 ```
 
-Between `BEGIN` and `COMMIT`, the changes exist only for your session. If anything goes wrong in the middle (an
-error, a crash, a lost connection), the database rolls the whole transaction back by itself. There is no state
-where the first change happened and the second did not.
+Between `BEGIN` and `COMMIT`, the changes exist only for your own session (your open psql). If something goes wrong in the
+middle, two things can happen:
+
+- **The server crashes, or your connection is lost.** Then the database takes the changes back by itself. The same happens
+  when psql closes before a `COMMIT`.
+- **A statement fails with an error.** Then Postgres refuses everything else in this transaction, and waits for you to say
+  `ROLLBACK`.
+
+Either way, there is no state in which the first change happened and the second did not.
 
 These promises have a famous name, **ACID**:
 
@@ -42,7 +50,7 @@ These promises have a famous name, **ACID**:
 | **I**solated | others do not see your half-finished work | a seat map never shows a move halfway |
 | **D**urable | once committed, it survives a crash | a confirmed booking is never lost |
 
-In fact, every single statement you have run so far was a small transaction on its own: an `UPDATE` of 480 rows
+In fact, every single statement you run without a `BEGIN` is a small transaction of its own: an `UPDATE` of 480 rows
 either changes all 480 or none. `BEGIN` lets you put **several** statements into one.
 
 The idea that a transfer must be written on both sides or not at all is older than computers. In 1494 Luca Pacioli, the friar in this painting, published the first printed description of double-entry bookkeeping: every movement of money is written twice, once where it leaves and once where it arrives, so the books always balance.
@@ -51,13 +59,17 @@ The idea that a transfer must be written on both sides or not at all is older th
 Luca Pacioli, painted around 1495.
 :::
 
-**Check yourself:** the server crashes after `UPDATE` but before `COMMIT`. After the restart, is booking 936
-cancelled? (No: the transaction never committed, so its change was rolled back.)
+**Check yourself:** the server crashes after the old booking was cancelled, but before the `COMMIT`. After the restart, is
+that booking cancelled? (No: the transaction never committed, so its change was taken back.)
 :::
 
 :::step{type=example title="Worked example: a failure in the middle"}
-Here is a move that fails halfway, run as one psql script. The second statement uses a booking id that already
-exists:
+Here is a move that fails halfway. The new booking gets an id that already exists. Open psql, then copy the whole **sql**
+box and paste it there, all at once:
+
+```bash run
+psql
+```
 
 ```sql
 BEGIN;
@@ -68,8 +80,6 @@ SELECT status FROM bookings WHERE id = 940;
 ROLLBACK;
 SELECT status FROM bookings WHERE id = 940;
 ```
-
-What psql printed:
 
 ```text
 BEGIN
@@ -90,12 +100,39 @@ Line by line:
 2. `UPDATE 1`: the old booking (940) is cancelled, but only inside this transaction.
 3. The `INSERT` fails: booking id 1 is taken.
 4. Postgres now marks the whole transaction as failed. The next statement, a `SELECT`, is not even run: "current
-   transaction is aborted, commands ignored until end of transaction block". After an error, the only way forward
-   is `ROLLBACK`.
+   transaction is aborted, commands ignored until end of transaction block". When you see that sentence, look further up
+   for the first error, and type `ROLLBACK;` to go on. (In an open psql, the prompt shows `safar=!#` until you do.)
 5. `ROLLBACK`, and booking 940 is `confirmed` again. The half-move never happened.
 
 Without the transaction, booking 940 would have stayed cancelled, with no new booking: the passenger's seat lost
 between two statements.
+
+**An `INSERT` that looks something up.** Instead of `VALUES`, an `INSERT` can take its row from a `SELECT`. Whatever the
+`SELECT` returns is stored. Suppose Safar wants a trip on 2 December that is like trip 5: the same route, bus and fare. You
+could look the fare up and type it again, and one day you would type it wrong. Let the database copy it. (This trip is only
+an example, so the transaction ends with `ROLLBACK`.)
+
+```sql
+BEGIN;
+INSERT INTO trips (id, route_id, bus_id, departs_at, fare_paise)
+SELECT 490, route_id, bus_id, '2026-12-02 23:30', fare_paise FROM trips WHERE id = 5
+RETURNING *;
+ROLLBACK;
+```
+
+```text
+BEGIN
+ id  | route_id | bus_id |     departs_at      | fare_paise
+-----+----------+--------+---------------------+------------
+ 490 |        5 |      5 | 2026-12-02 23:30:00 |      72000
+(1 row)
+
+INSERT 0 1
+ROLLBACK
+```
+
+The `SELECT` finds one row, trip 5. The new id and the new time are values that you write yourself. `route_id`, `bus_id`
+and `fare_paise` have no quotes, so they are columns, copied from the row that was found.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -103,74 +140,122 @@ between two statements.
 Session A runs `BEGIN; UPDATE trips SET fare_paise = 99900 WHERE id = 5;` and has not committed yet. Session B
 now reads trip 5's fare. What does B see?
 :::
-- [ ] 99900, the new fare
-- [x] The old fare: A's change is invisible to others until A commits
-- [ ] B waits until A finishes
+- [ ] 99900, because the `UPDATE` has already run
+- [x] The old fare
+- [ ] Nothing yet: B has to wait until A has finished
 :::explain
-Isolation: uncommitted changes are private. In Postgres, a reader never waits for a writer; it sees the last
-committed value. The next step shows it happening.
+That is isolation: A's change is private until A commits. In Postgres, a reader does not wait for a writer. It sees the
+last committed value. The next step shows it happening.
 :::
 :::
 
 :::step{type=try title="Two sessions, one trip"}
-This lab ran two sessions at once on trip 5, whose fare is 72000 paise. Session A:
+Now see it with your own eyes. You play both people, each in a terminal of their own. In **terminal 1**, where psql is open,
+start a transaction and change the fare of trip 5:
 
 ```sql
 BEGIN;
 UPDATE trips SET fare_paise = 99900 WHERE id = 5;
-SELECT pg_sleep(3);
+```
+
+```text
+BEGIN
+UPDATE 1
+```
+
+Leave it like that, with the star in the prompt (`safar=*#`). Press the **+** button beside the terminal's tab to open a
+second one, and start `psql` there too. In **terminal 2**, read the fare:
+
+```sql
+SELECT fare_paise FROM trips WHERE id = 5;
+```
+
+```text
+ fare_paise
+------------
+      72000
+(1 row)
+```
+
+The old fare, and the answer came at once. Terminal 1 has changed the fare but not committed, so nobody else sees it. Go
+back to **terminal 1**, and commit:
+
+```sql
 COMMIT;
 ```
 
-`pg_sleep(3)` just waits three seconds, to keep the transaction open. Session B read the fare one second after A
-started, and again four seconds after:
-
 ```text
-B at 1s:
-72000
-B at 4s:
-99900
+COMMIT
 ```
 
-At one second, A had changed the fare but not committed, so B saw the old value, 72000. At four seconds, A had
-committed, so B saw 99900. B never saw anything in between, and never had to wait.
+And ask again in **terminal 2**:
 
-Try it yourself with two terminals (the + button): open `psql` in each, run `BEGIN;` and an `UPDATE` in the first,
-read the row in the second, then `COMMIT` in the first and read again. (Then put the fare back, or press Reset lab
-when you are done with this chapter.)
+```sql
+SELECT fare_paise FROM trips WHERE id = 5;
+```
+
+```text
+ fare_paise
+------------
+      99900
+(1 row)
+```
+
+Terminal 2 saw the old fare and then the new one. It never saw anything in between, and it never had to wait. Put the fare
+back before you go on:
+
+```sql
+UPDATE trips SET fare_paise = 72000 WHERE id = 5;
+```
+
+```text
+UPDATE 1
+```
 :::
 
 :::step{type=task task=move_booking title="Your turn: move a booking, all or nothing"}
-Passenger 398 holds **booking 936** (trip 42, seat 1). Move them to **trip 74**, two days later on the same route,
-**seat 1**, in `11-transactions/move_booking.sql`, as **one transaction**:
+Passenger 398 holds **booking 936**: trip 42, seat 1. Move them to **trip 74**, which leaves two days later on the same
+route, at the same time. Write it in `11-transactions/move_booking.sql`, as **one transaction** with two changes:
 
-1. Cancel booking 936 (set its status to `'cancelled'`; do not delete it).
-2. Insert a new booking: id `12006`, trip 74, passenger 398, seat 1, status `'confirmed'`, booked now (`now()`), and
-   an amount equal to trip 74's fare. (You can look the fare up first, or take it with `INSERT ... SELECT ... FROM
-   trips WHERE id = 74`.)
+1. **Cancel booking 936.** Its `status` becomes `'cancelled'`. The row stays, so that everybody can see what happened.
+2. **Make a new booking** with these values:
 
-Wrap both in `BEGIN;` and `COMMIT;`. Run it with `psql -f move_booking.sql`, then press **Check**. If it fails
-halfway, look: nothing changed. Fix the script and run it again.
+| id | trip_id | passenger_id | seat_no | status | booked_at | amount_paise |
+|---|---|---|---|---|---|---|
+| 12006 | 74 | 398 | 1 | `'confirmed'` | the time now: `now()` | the fare of trip 74 |
 
-Step by step:
+The first change is an `UPDATE` as in chapter 10. For the second, do not type the fare: copy it from trip 74, the way the
+worked example copied it from trip 5. List all seven columns after `INSERT INTO bookings`.
 
-1. `BEGIN;`
-2. `UPDATE bookings SET status = 'cancelled' WHERE id = 936;` (psql: `UPDATE 1`).
-3. `INSERT INTO bookings (id, trip_id, passenger_id, seat_no, status, booked_at, amount_paise)`, then on the next line
-   `SELECT 12006, 74, 398, 1, 'confirmed', now(), fare_paise FROM trips WHERE id = 74;`. An `INSERT ... SELECT`
-   stores whatever the `SELECT` returns: here one row, with trip 74's fare (113600 paise) as the amount.
-4. `COMMIT;`. psql prints `BEGIN`, `UPDATE 1`, `INSERT 0 1`, `COMMIT`.
+Then put the transaction around both of them. What stands before the first statement, and what after the last?
 
-Trip 74 is trip 42's route (route 10) on 5 November instead of 3 November, at the same time, 22:45.
+```bash run
+cd /workspace/11-transactions && psql -f move_booking.sql
+```
+
+You are done when psql prints `BEGIN`, `UPDATE 1`, `INSERT 0 1` and `COMMIT`. If a statement fails, the last line is
+`ROLLBACK` instead, and nothing has changed. Correct the file and run it again.
 
 The usual slips:
 
-- **Running the file a second time.** Booking 12006 now exists, so the `INSERT` fails, and the `COMMIT` at the end
-  answers `ROLLBACK`: Postgres will not commit a failed transaction, so the second run changed nothing. Exactly the
-  protection this chapter is about.
-- **Typing the amount** (say 33000, trip 1's fare): Check says `The new booking's amount should be trip 74's fare`.
-- **No `BEGIN` and `COMMIT`.** The end state is the same, so Check cannot see it, but the two changes are no longer
-  one unit. Keep them.
+- **No `COMMIT` at the end.** psql prints `UPDATE 1` and `INSERT 0 1`, and it looks finished. But when psql closes,
+  Postgres throws both changes away.
+- **No `BEGIN` and `COMMIT` at all.** The tables look the same afterwards, but these were two separate steps, and a crash
+  between them would have cost the passenger their seat. Postgres notes for every row which transaction wrote it, and Check
+  compares the two.
+- **A typed amount**, such as 33000: Check says that it should be trip 74's fare, 113,600 paise.
+- **Running a finished file a second time.** Booking 12006 exists now, so the `INSERT` fails, and the `COMMIT` answers
+  `ROLLBACK`: a failed transaction cannot be committed. The second run changed nothing, which is exactly the protection
+  this chapter is about.
+
+**To try again from the start** after a wrong run that was saved, take both changes back in psql:
+
+```sql
+DELETE FROM bookings WHERE id = 12006;
+UPDATE bookings SET trip_id = 42, status = 'confirmed' WHERE id = 936;
+```
+
+Press **Check**.
 :::
 
 :::step{type=concept title="Many rows, one decision"}
@@ -178,30 +263,44 @@ A transaction does not need several tables to be useful. Sometimes it is one cha
 happen together, and a second change that depends on it.
 
 Trip 100 has been called off by its operator: the bus broke down. Every booking on it must be cancelled (kept, for
-the refunds). Picture that as one `UPDATE` on 38 rows: Postgres already makes a single statement all or nothing,
-so no passenger is left half cancelled. In a real app the same transaction would also record a refund for each
-booking and an announcement to send, and all of that should happen together or not at all.
+the refunds). That is one change on 38 rows, and Postgres already makes a single statement all or nothing, so it never
+stops halfway through the bus. In a real app the same transaction would also record a refund for each booking and an
+announcement to send, and all of that should happen together or not at all.
 
 Two habits make transactions safe in daily work:
 
 - **Keep them short.** While a transaction holds changed rows, other writers that want those rows must wait. Do the
   slow work (calling a payment service, sending emails) outside it.
-- **Look before COMMIT.** Inside the transaction, a `SELECT` shows your changes. If the numbers are wrong,
+- **Look before `COMMIT`.** Inside the transaction, a `SELECT` shows your changes. If the numbers are wrong,
   `ROLLBACK` costs nothing.
 :::
 
 :::step{type=task task=refund_trip title="Your turn: the trip that was called off"}
 In `11-transactions/refund_trip.sql`, cancel **every confirmed booking on trip 100**, in a transaction. Keep the rows
-(status `'cancelled'`), and change nothing on any other trip.
+(their status becomes `'cancelled'`), and change nothing on any other trip.
 
-Before you `COMMIT`, count the rows you are about to change.
+Use the habit of chapter 10:
 
-Step by step: `SELECT COUNT(*) FROM bookings WHERE trip_id = 100 AND status = 'confirmed';` gives 38 (of the trip's
-45 bookings, 7 were already cancelled). Then `BEGIN;`, `UPDATE bookings SET status = 'cancelled' WHERE trip_id = 100
-AND status = 'confirmed';` (psql: `UPDATE 38`, the number you counted), and `COMMIT;`.
+1. **Look.** At the `safar=#` prompt, count the bookings that you are about to change. You should count 38. (The trip has
+   45 bookings, and 7 of them were cancelled before.)
+2. **Change.** Write one `UPDATE` with the very same `WHERE`, inside a transaction.
+3. **Compare.** psql must answer `UPDATE 38`, the number that you counted.
 
-The usual slip: **`DELETE` instead of `UPDATE`.** The refunds need the rows, and Check says `Trip 100's bookings were
-deleted. Cancel them instead`. Reset lab brings them back.
+```bash run
+cd /workspace/11-transactions && psql -f refund_trip.sql
+```
+
+The usual slips:
+
+- **`UPDATE 45`:** the `WHERE` names only the trip, so the 7 old cancellations were written again as well. The result is the
+  same this time. But the count did not match, and that is the moment to look twice.
+- **No `COMMIT`.** psql says `UPDATE 38`, and trip 100 still has its 38 confirmed bookings.
+- **`DELETE` instead of `UPDATE`.** The refunds need the rows, and Check says how many bookings were deleted. This is the
+  way back (it puts all of Safar's tables back as they were on the first day, so run `move_booking.sql` again too):
+
+```bash
+psql -f /workspace/restore.sql
+```
 
 Press **Check**.
 :::
@@ -210,11 +309,12 @@ Press **Check**.
 :::question
 Inside a transaction, the third of five statements fails. What happens to the first two?
 :::
-- [ ] They stay; only the failed one is undone
-- [x] Nothing is kept: after an error the transaction can only be rolled back, and all its changes go
-- [ ] They are committed automatically
+- [ ] They stay, because only the statement that failed is undone
+- [ ] They stay, and the fourth and the fifth statement still run
+- [x] They are undone together with the third, as if none of them had run
 :::explain
-That is atomicity: the transaction is one unit. Postgres refuses further statements until you `ROLLBACK`.
+That is what atomic means: the transaction is one unit. Postgres refuses the fourth and the fifth statement, and even a
+`COMMIT` at the end answers `ROLLBACK`.
 :::
 :::
 
@@ -222,12 +322,13 @@ That is atomicity: the transaction is one unit. Postgres refuses further stateme
 :::question
 Why should a transaction not call a slow payment service in the middle?
 :::
-- [ ] Transactions cannot run while a network call is open
-- [x] Rows it changed stay locked meanwhile, so other writers wait for the whole slow call
-- [ ] The payment would be rolled back too
+- [x] Others who want to change the same rows wait all that time
+- [ ] Postgres ends every transaction that is open for more than a few seconds
+- [ ] A `ROLLBACK` would then take the payment back as well
 :::explain
-A transaction holds its locks until it ends. Keep transactions short: gather what you need first, then change the
-data quickly and commit.
+A transaction keeps the rows it has changed locked until it ends. So keep transactions short: gather what you need first,
+then change the data quickly and commit. (A `ROLLBACK` undoes only what happened in the database. A payment that has gone
+out stays out, which is one more reason to keep the two apart.)
 :::
 :::
 
@@ -245,8 +346,9 @@ Read** shows the whole transaction one snapshot. **Serializable** makes concurre
 ran one after another, refusing (with an error you retry) the rare ones that cannot. Stricter levels prevent
 subtler anomalies, at the cost of more retries.
 
-**Deadlocks.** If A waits for B's row while B waits for A's, Postgres notices within a second, cancels one of them
-with a deadlock error, and the app retries. Touching rows in the same order everywhere prevents most deadlocks.
+**Deadlocks.** If A waits for B's row while B waits for A's, neither can ever go on. Postgres notices after about a second,
+stops one of them with the error `deadlock detected`, and the app tries again. Touching rows in the same order everywhere
+prevents most deadlocks.
 :::
 
 :::step{type=recap}
@@ -254,7 +356,8 @@ You can now:
 
 - group changes into one unit with `BEGIN` and `COMMIT`, and undo them with `ROLLBACK`;
 - explain ACID: atomic, consistent, isolated, durable;
-- recognise "current transaction is aborted" and recover with `ROLLBACK`;
+- recognise "current transaction is aborted" and go on with `ROLLBACK`;
+- copy values from one row into a new one with `INSERT ... SELECT`;
 - predict what other sessions see while your transaction is open, and keep transactions short.
 
 That completes Part 3. Next, Part 4 starts with chapter 12: indexes, and making slow queries fast.

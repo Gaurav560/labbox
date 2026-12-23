@@ -1,3 +1,4 @@
--- q1 (task count_cities): How many cities does Safar serve? One number.
--- Write one query below, then run it from this folder:  psql -f q1.sql
+-- TODO (task count_cities): return how many cities Safar serves: one number.
+-- Write one query below. Then run this file in the terminal, at the $ prompt:
+--   cd /workspace/01-why-databases && psql -f q1.sql
 

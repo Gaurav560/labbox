@@ -1,0 +1,293 @@
+{
+ "lab": "sql-from-zero",
+ "image": "labbox/sql-from-zero:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "PostgreSQL service",
+   "from": "postgres:16 (16.16)",
+   "to": "postgres:19 (19.0)"
+  },
+  {
+   "what": "psql in the machine",
+   "from": "16 (Ubuntu's package)",
+   "to": "19 (apt.postgresql.org)"
+  },
+  {
+   "what": "base image",
+   "from": "labbox/python:v1",
+   "to": "labbox/python:v2"
+  },
+  {
+   "what": "lab image",
+   "from": "labbox/sql-from-zero:v1",
+   "to": "labbox/sql-from-zero:v2"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "lab.yaml:61, setup/data.sh:10",
+   "was": "Only chapters 1, 2 and 12 had a setup. Reset lab in any other chapter, or opening one of them first, left a database without tables ('Did not find any relations'), and Check answered 'Reset lab if the tables are broken', which led round in a circle.",
+   "now": "Every chapter runs setup/data.sh. It fills Safar's six tables only when one of them is missing or empty, so it never takes back a learner's own changes (proved: changed fares, an extra trip and an own table stay; a dropped table, an emptied table and a dropped database are repaired; an open transaction is left alone). Chapter 12's setup calls it first and then builds the two million searches.",
+   "kind": "stuck"
+  },
+  {
+   "where": "lab.yaml:33, chapters/01-why-databases.md:232",
+   "was": "psql opened its pager 'less' for \\d trips and every longer result in the small terminal panel, and no lesson said how to leave it; the next SQL went into less (tried in a terminal of 13 rows).",
+   "now": "PAGER=cat in the machine's environment, so long results simply scroll (tested in a real terminal of 13 rows). Chapter 1 also says what a ':' or '(END)' means on other computers: press q.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-why-databases.md:141, chapters/01-why-databases.md:230, chapters/01-why-databases.md:332",
+   "was": "The course asks for no knowledge, but used the terminal, cd, &&, -f and the way out of psql without a word. A shell command typed inside psql left the prompt at safar-# and broke the next query.",
+   "now": "Chapter 1 explains the Action switch, the terminal, its prompt, a table of the two prompts ($ and safar=#), \\q, safar-# with Ctrl+C, and cd, && and -f in one sentence each; a tip shows the second terminal. Chapter 2 adds the up arrow.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01 to 14, every example",
+   "was": "SQL stood in psql transcripts (safar=# SELECT ..., safar-# ...), some of them shortened with dots, so little could be copied; most run commands were 'psql -f q1.sql' from the chapter's folder.",
+   "now": "Every query is a complete block of its own that can be copied into psql, with the real output in the block below it. Every shell command is a 'bash run' block with the full path and works from /workspace.",
+   "kind": "stuck"
+  },
+  {
+   "where": "starter/restore.sql:1, chapters/10-changing-data.md:317, chapters/11-transactions.md:298, starter/README.md, tests/check.py (RESTORE)",
+   "was": "The way back after a wrong UPDATE or DELETE was Reset lab. It deleted every query file of all chapters, and left an empty database.",
+   "now": "New file restore.sql in /workspace: 'psql -f /workspace/restore.sql' puts the six tables back as on the first day and keeps the learner's files. The setup uses the same file, so there is one source. Lessons, README and Check's messages offer it first, and Reset lab only where it is really needed (the searches table of chapter 12).",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/09-tables-and-constraints.md:218, chapters/09-tables-and-constraints.md:331",
+   "was": "The lesson had the learner drop the example table drivers, and changed that table again one step later.",
+   "now": "The table stays until the end of its last example. INSERT is explained before it is used.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/11-transactions.md:153",
+   "was": "The experiment with two sessions was a report of what we had seen; the learner's own part was one sentence at the end.",
+   "now": "A step by step experiment with terminal 1 and terminal 2, every statement in its own block, and the fare put back at the end.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/07-subqueries-and-ctes.md:200; chapters/08-window-functions.md:224",
+   "was": "'WITH loyal AS (...)' could not be run. Chapter 8 and a hint said OVER (ORDER BY day) for a name given with AS: Postgres answers 'column \"day\" does not exist'.",
+   "now": "The whole query is shown. Chapter 8 says why the expression is written out again inside OVER, and the hint says the same.",
+   "kind": "stuck"
+  },
+  {
+   "where": "all 28 starter files, starter/README.md",
+   "was": "The heads were not marked as TODO, and said 'run it from this folder: psql -f q1.sql', while every terminal opens in /workspace.",
+   "now": "Every starter has '-- TODO (task <id>): <goal>' and the exact command that runs the file. The 28 solution files have the same head.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/check.py:709, tests/check.py:741",
+   "was": "A move in two separate statements, without BEGIN and COMMIT, passed and was praised with 'in one step: never two seats, never none'.",
+   "now": "Check compares the hidden column xmin of the two rows. Two different transactions fail, with the reason and the way back. A file with a SAVEPOINT is believed.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:493",
+   "was": "A typed answer passed: SELECT 8, SELECT 1541 AS cancelled, a typed 485 for the average, a typed 131.",
+   "now": "A right answer is tried a second time with an extra row in the tables, inside a transaction that is always taken back. The message says what was added and what the query answered.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:118, tests/check.py:99, tests/check.py:154, tests/check.py:252",
+   "was": "Queries that are right only for today's rows passed: '> 21:00', '<= 2026-11-16', a missing tie-breaker that came out right by luck.",
+   "now": "A trip at exactly 21:00 and one at midnight, a changed order of equal rows and a new passenger are tried for a moment; each has its own message.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:230, tests/check.py:45",
+   "was": "The capstone's report needed only an upper limit for November, in the reference query too, and an inner join to the sales passed although the task asks for 0 where nothing was sold.",
+   "now": "Trips on 31 October and 5 December and a route without any sale are added for a moment. All three mistakes are told exactly.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:323",
+   "was": "An ORDER BY inside OVER (...) counted as the order of the result.",
+   "now": "Only an ORDER BY of the result itself counts.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:439",
+   "was": "The tasks ask for column names (from_city, revenue_paise, running_total ...), and only one of them was checked.",
+   "now": "The names are compared where the task asks for them, and the message says that every value is right and only the names are not.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:579, tests/check.py:839, tests/check.py:706",
+   "was": "reviews passed without NOT NULL on created_at, and a comment that must be given got a message about something else; operators passed without a primary key and without NOT NULL; the status 'canceled' passed, although every later query looks for 'cancelled'.",
+   "now": "Each of these rules is checked, with the missing rule and the way to make the table again in the message.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:305, tests/check.py:340, tests/check.py:614",
+   "was": "A right query was refused when a comment stood behind its semicolon or held one ('remove the extra statements'), and when it gave the day as a timestamp (date_trunc). The trial review always used booking 1, and used up ids of the learner's table.",
+   "now": "Statements are split properly (comments and quotes are understood), a day and its midnight are the same value, and the trial rows use a free booking and an id of their own.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.py:748",
+   "was": "To see whether other trips were cancelled too, Check looked at trip 101 alone: the same mistake on all the others passed, and an experiment on trip 101 was refused.",
+   "now": "It counts the confirmed bookings of all other trips.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:67, tests/check.py:268, tests/check.py:453",
+   "was": "Check's messages did not help or were not true: '(check the filter and the columns)' when only the order was wrong; 'the passenger now holds two seats' for a booking that was moved; nothing about a forgotten COMMIT.",
+   "now": "The usual wrong answers are recognised by their result and named in one or two sentences. An error of Postgres comes with one sentence of advice. A forgotten COMMIT, a file that was written but not run, and another psql with an open transaction are told apart. Check no longer hangs on a lock: after four seconds it says that another psql has a transaction open.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/01-why-databases.md:52",
+   "was": "'That is why it is called relational: the tables are related by their keys.'",
+   "now": "The word comes from mathematics: Codd called a set of rows with the same columns a relation, so a relation is a table (his paper of 1970).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-why-databases.md:129, chapters/01-why-databases.md:14, chapters/01-why-databases.md:451",
+   "was": "Postgres 'is used at Skype' (closed on 5 May 2025). Every seat is a row (only booked ones are). The rule against double booking was announced for chapter 11 (it is in 9).",
+   "now": "OpenAI (its own engineering post of 22 January 2026). 'Every booked seat'. Chapters 9 and 11.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/10-changing-data.md:48",
+   "was": "'if someone adds a column to the table next year, an INSERT without a column list breaks'.",
+   "now": "In Postgres it does not: the missing last columns get their defaults. The real danger is shown instead: without the list, 'Gujarat' and 'Surat' change places and nothing complains.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/14-capstone.md:148, chapters/14-capstone.md:207, chapters/14-capstone.md:317",
+   "was": "'COUNT(DISTINCT t.id) would also work' (it gives 26 for route 8 instead of 30, because the inner join drops empty trips). '509 for route 16'. The learner was sent to two labs that are not in the list.",
+   "now": "The guess question now asks exactly this, with the measured numbers. 498. The course 'Postgres on call'.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/14-capstone.md:12",
+   "was": "'From 1839 travellers planned their journeys with Bradshaw's railway guides, which gathered every timetable'.",
+   "now": "In 1839 he gathered the timetables of Britain's young railways into one small book, the first of its kind.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/04-text-dates-null.md:372, chapters/04-text-dates-null.md:113",
+   "was": "LIKE 'Asha%' can use an index (a plain index is not used in this database). The bus from Pune to Bengaluru, 840 km, takes about nine hours.",
+   "now": "The index has to be made for patterns (text_pattern_ops), because the database sorts text by a language's rules. About 14 hours.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/12-indexes.md:398, chapters/12-indexes.md:122, chapters/12-indexes.md:113, chapters/12-indexes.md:3, chapters/12-indexes.md:252, chapters/12-indexes.md:524",
+   "was": "A search by the date alone goes 'back to a full scan' (not since Postgres 18). 'Three or four page reads, whether the table has a thousand rows or a billion'. An index of 'a world atlas'. Two million searches 'after a few months'. The way on led to an unlisted lab.",
+   "now": "Skip scan is explained with measured numbers (1, 1 and 10 index searches). Three pages here, one more for a table a hundred times bigger. The atlas of China of 1655. Three weeks, which is what the data shows. The cost of indexes for writes is measured (200,000 rows: 0.4 to 0.8 s, with three more indexes 1.6 to 2.4 s). A warning that EXPLAIN ANALYZE really runs an UPDATE.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/13-designing-tables.md:300, chapters/13-designing-tables.md:47",
+   "was": "Running operator_id.sql too early gives 'UPDATE 0' (it gives: relation \"operators\" does not exist). Removing the last bus erases 'its contact details', which the data does not have.",
+   "now": "The real error, and what to do. The letter's rename is now done inside a transaction that is taken back, because Check compares with the old text column.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/11-transactions.md:35; chapters/07-subqueries-and-ctes.md:163; chapters/06-totals.md:237",
+   "was": "'The database rolls back by itself' and, sixty lines later, 'the only way forward is ROLLBACK'. 'Check cannot see it' (a move without a transaction), 'Check cannot tell' (a typed 485). 'More than 23 times'.",
+   "now": "A crash and an error are told apart. Check sees both now, and the lesson says so. 23.75 is 'almost 24 times'.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/03-sorting-and-shaping.md:349; chapters/09-tables-and-constraints.md:389; chapters/07-subqueries-and-ctes.md:332; starter/restore.sql:113",
+   "was": "The NULLS LAST example named the order Postgres uses anyway. The error of a rule on seat_no alone named seat 13 (it is 1). The data script said that every trip sells a share of its seats.",
+   "now": "An example in which the words change something. The error text as it comes now. Chapter 7 says openly that the script fills a bus completely or not at all, and asks the learner to notice such patterns.",
+   "kind": "untrue"
+  },
+  {
+   "where": "lab.yaml:280, lab.yaml:108",
+   "was": "Hints: OVER (ORDER BY day) fails; 'a name you choose' although Check wants cancelled; 'under a millisecond'; column names and both limits of November were missing.",
+   "now": "Corrected to what works and what Check asks for.",
+   "kind": "untrue"
+  },
+  {
+   "where": "Dockerfile, lab.yaml:36, lab.yaml:46, lab.yaml:45",
+   "was": "Postgres 16 with Ubuntu's psql 16.",
+   "now": "postgres:19 with psql 19 from the PostgreSQL project's own repository, the data path that version 18 and later need, and no parallel workers, so every learner sees the same plans.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/01 to 14, every output; most of chapters/12-indexes.md",
+   "was": "Outputs of Postgres 16.",
+   "now": "Every output was captured again on 19 and is compared by a script. The plans of chapter 12 are new (Buffers, Index Searches, rows with decimals), and the new words are explained.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/10-changing-data.md:225, chapters/10-changing-data.md:293; chapters/11-transactions.md:227, chapters/11-transactions.md:286",
+   "was": "Both tasks of chapters 10 and 11 printed every statement of the answer.",
+   "now": "Goal, the values as a table, guiding questions, a different worked example as the model (a city, route 13, a copied trip 490), the numbers to aim at, and the usual slips.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/02 to 09 and 12 to 14, all task steps; lab.yaml hints",
+   "was": "'Step by step' in nearly every task was the answer, clause by clause. The concept example of chapter 3 (three longest routes) and the first index of chapter 12 were the tasks' own answers.",
+   "now": "The technique is taught on another question first (biggest buses, states, pairs of friends, trips nobody booked, home cities, long routes per city, seats per kind of bus, an index on the time). The task gives the goal, the names, questions to think about and what will be seen. What the tasks check is unchanged.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/14-capstone.md:59, chapters/14-capstone.md:165",
+   "was": "The capstone promised 'nobody will tell you which tables to use' and then gave the first step word for word. Its numbers did not fit a database changed in chapters 10 to 13.",
+   "now": "Stages with a number to check for each, no SQL. restore.sql is offered first, so that the numbers agree.",
+   "kind": "task"
+  },
+  {
+   "where": "all 42 quick checks",
+   "was": "The right option stood in second place in 37 of 42, and was the longest in 33.",
+   "now": "14, 14 and 14, longest in 13. Silly options are replaced by mistakes people make. No explanation names an option by its place. One question of chapter 9 is new, because the old one gave away the rule for the stars.",
+   "kind": "quiz"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "starter/restore.sql:113",
+   "what": "Every trip is either completely sold or completely empty (324 full, 156 empty of 480).",
+   "why": "Changing the data changes nearly every number in 14 chapters and the reference answers. The data stays exactly as it was; chapter 7 now says it openly and makes a lesson of it."
+  },
+  {
+   "where": "chapters/12-indexes.md:538",
+   "what": "The page of handwritten notes shows times of an earlier run (84 ms).",
+   "why": "No new pictures may be made. The caption says so."
+  }
+ ],
+ "report_was_wrong": [
+  {
+   "what": "'157 of the 480 trips have none' (14-capstone)",
+   "evidence": "SELECT count(*) with a LEFT JOIN gives 156 on the original data; 157 only after trip 481 of chapter 10 has been added."
+  },
+  {
+   "what": "'I saw 160, not 165' (10-changing-data:211)",
+   "evidence": "Both are right: 165 without the worked example on route 13, about 160 with it. The number is no longer printed."
+  }
+ ],
+ "outside": [
+  {
+   "file": "quality/lesson_cmds.py (the test tool, not the product)",
+   "change": "It cannot see SQL that a lesson has the learner type at psql's prompt. For this lab work_sqlzero/sqlrun.py does that (every SQL block in one psql session, compared with the lesson). Nothing else is needed: the platform's release change (e1179282) already rebuilds old machines and sets a Postgres 16 folder aside."
+  }
+ ],
+ "tests": {
+  "validate": "✓ sql-from-zero / 1 of 1 labs valid",
+  "test_lab": "✓ sql-from-zero: starter fails every task, solution passes every task (all 14 chapters, 28 tasks)",
+  "cmds": "42 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 20/20 = 100%. (The capstone's report shows 585 bookings for route 4 instead of 623 when trip 100 was called off in chapter 11 and restore.sql was not run; the lesson says that the numbers come from the original data and how to get it back.)",
+  "answers_tried_by_hand": "276 right and wrong answers through the real Check: 133 queries, 87 for chapters 9 to 11, 24 for chapter 12, 32 for chapter 13. Not as wanted: 0.",
+  "lesson_sql": "All 171 blocks of the 14 chapters, on one machine in the order of the course (one psql session for each chapter, two in chapter 11), compared with the lesson: one difference, and none after the tester was corrected: a time above one second also prints '(00:02.128)', and the lesson now says that the first run can take two seconds. The same with every chapter alone on a fresh machine: 0 to look at. The same again pasted into psql in a real terminal of 13 rows, as the browser does it: 0 to look at. (The paste run found a trap that my own first version had put into chapter 12: '\\timing on' and a query in one block. psql then takes the query for arguments of \\timing and runs nothing. They are separate blocks now.)",
+  "reset_lab": "Reset lab done as the app does it in each of the 14 chapters, then the setup: starter 0 of 2, finished files 2 of 2 everywhere.",
+  "numbers_in_the_text": "Every number about Safar's data that stands in the prose and not in an output block was asked again on a fresh machine (work_sqlzero/prose_numbers.py): all are right."
+ },
+ "quiz": {
+  "questions": 42,
+  "longest_right_before": 33,
+  "longest_right_after": 13,
+  "places_after": [
+   14,
+   14,
+   14
+  ]
+ },
+ "model_spend_note": "No model was used."
+}

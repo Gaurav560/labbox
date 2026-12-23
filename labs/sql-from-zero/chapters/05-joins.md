@@ -3,7 +3,8 @@ Welcome to Part 2. So far every question had its answer in one table. Real quest
 
 Ask the database about trip 42 and it says: route 10, bus 10, 3 November at 22:45. That is all a trip knows: ids
 pointing at other tables. Which operator runs bus 10? What kind of bus is it? Where does route 10 go? Those facts
-live in `buses`, `routes` and `cities`, each stored **once**, on purpose (chapter 1's "one fact in one place").
+live in `buses`, `routes` and `cities`, each stored **once**, on purpose (chapter 1: rename a city in one place, and every
+route sees the change).
 
 To answer a real question, you **join** tables back together along their keys. Joins are where SQL becomes
 powerful, and also where most surprising results come from, so this chapter goes slowly: what a join really
@@ -21,10 +22,17 @@ List every route with the names of its two cities, and find the passengers who h
 :::
 
 :::step{type=concept title="JOIN: matching rows along a key"}
-Here is trip 42 on its own:
+Open psql, and look at trip 42 on its own:
+
+```bash run
+psql
+```
+
+```sql
+SELECT id, route_id, bus_id, departs_at FROM trips WHERE id = 42;
+```
 
 ```text
-safar=# SELECT id, route_id, bus_id, departs_at FROM trips WHERE id = 42;
  id | route_id | bus_id |     departs_at
 ----+----------+--------+---------------------
  42 |       10 |     10 | 2026-11-03 22:45:00
@@ -33,10 +41,13 @@ safar=# SELECT id, route_id, bus_id, departs_at FROM trips WHERE id = 42;
 
 To see the bus, put both tables in `FROM` with `JOIN`, and say **how rows match** with `ON`:
 
+```sql
+SELECT t.id, t.departs_at, b.operator, b.kind
+FROM trips t JOIN buses b ON b.id = t.bus_id
+WHERE t.id = 42;
+```
+
 ```text
-safar=# SELECT t.id, t.departs_at, b.operator, b.kind
-safar-# FROM trips t JOIN buses b ON b.id = t.bus_id
-safar-# WHERE t.id = 42;
  id |     departs_at      |    operator    |   kind
 ----+---------------------+----------------+-----------
  42 | 2026-11-03 22:45:00 | Kaveri Travels | AC seater
@@ -57,14 +68,18 @@ on an AC seater from Kaveri Travels.
 
 When both tables have a column with the same name, you must say which one you mean, or Postgres refuses:
 
+```sql
+SELECT id, name FROM routes JOIN cities ON cities.id = routes.from_city_id LIMIT 1;
+```
+
 ```text
-safar=# SELECT id, name FROM routes JOIN cities ON cities.id = routes.from_city_id LIMIT 1;
 ERROR:  column reference "id" is ambiguous
 LINE 1: SELECT id, name FROM routes JOIN cities ON cities.id = route...
                ^
 ```
 
-`routes` and `cities` both have an `id`. Write `routes.id` (or `r.id` with an alias) and the error is gone.
+"Ambiguous" means that it could be one or the other: `routes` and `cities` both have an `id`. Write `routes.id` (or `r.id`
+with an alias) and the error is gone.
 
 **Check yourself:** in `ON b.id = t.bus_id`, which side is the primary key and which the foreign key? (`b.id` is
 the bus's primary key; `t.bus_id` is the trip's foreign key pointing at it.)
@@ -98,19 +113,47 @@ LIMIT 4;
    table.
 3. `ORDER BY` and `LIMIT` work exactly as before.
 
-A query can join as many tables as it needs, one `JOIN ... ON ...` after another. A route needs **two** joins to
-`cities`, one for each end, so the `cities` table appears twice with two different aliases:
+**More than two tables.** A query can join as many tables as it needs, one `JOIN ... ON ...` after another. Trip 42 again,
+now with its bus **and** its route:
 
 ```sql
-SELECT r.id, c.name AS from_city
-FROM routes r
-JOIN cities c ON c.id = r.from_city_id
-ORDER BY r.id;
+SELECT t.id, b.operator, r.distance_km
+FROM trips t
+JOIN buses b ON b.id = t.bus_id
+JOIN routes r ON r.id = t.route_id
+WHERE t.id = 42;
 ```
 
-That gives the start city (route 1 from Pune, route 2 from Mumbai, route 3 from Pune, route 4 from Kolhapur, and
-so on). For the end
-city you join `cities` a second time, under another alias, on `to_city_id`.
+```text
+ id |    operator    | distance_km
+----+----------------+-------------
+ 42 | Kaveri Travels |         710
+(1 row)
+```
+
+**The same table twice.** Sometimes one row points at the same table two times. Suppose Safar keeps a list of friends who
+want seats side by side, as pairs of passenger ids: 1 with 2, and 3 with 4. (`VALUES` writes such a little table straight
+into the query. It is stored nowhere, which makes it handy for trying things out.) To show both names, join `passengers`
+**twice**, each time with its own alias and its own `ON`:
+
+```sql
+SELECT a.name AS first_friend, b.name AS second_friend
+FROM (VALUES (1, 2), (3, 4)) AS pairs(first_id, second_id)
+JOIN passengers a ON a.id = pairs.first_id
+JOIN passengers b ON b.id = pairs.second_id;
+```
+
+```text
+ first_friend | second_friend
+--------------+---------------
+ Arjun Menon  | Anjali Joshi
+ Ravi Khan    | Zoya Bose
+(2 rows)
+```
+
+`a` and `b` are the same table, but they stand for two different rows of it: `a` is the passenger that `first_id` points
+at, and `b` the one that `second_id` points at. One join cannot do that, because in each line of the result an alias
+stands for one row only.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -120,7 +163,7 @@ Safar has 2,000 passengers and 12,005 bookings, and every booking has a passenge
 :::
 - [ ] 2,000, one per passenger
 - [x] 12,005, one per matching pair
-- [ ] 24,010
+- [ ] 14,005, the rows of both tables together
 :::explain
 A join makes one row for every **pair** that matches. A passenger with six bookings appears six times. So the count
 is the number of bookings: 12,005. Joins multiply rows; keep that in mind whenever a total looks too big.
@@ -128,50 +171,68 @@ is the number of bookings: 12,005. Joins multiply rows; keep that in mind whenev
 :::
 
 :::step{type=task task=route_names title="Your turn: routes with city names"}
-In `05-joins/q1.sql`, list **every route** with both city names: the route's `id`, the name of the city it starts
-from as `from_city`, and the name of the city it goes to as `to_city`, ordered by route id.
+In `05-joins/q1.sql`, list **every route** with both city names, ordered by route id. Three columns: the route's `id`, the
+name of the city where it starts, called `from_city`, and the name of the city it goes to, called `to_city`.
 
-You need `cities` twice, under two aliases. Run it (16 rows), then press **Check**.
+A route points at `cities` twice, once with `from_city_id` and once with `to_city_id`. So this is the pair of friends
+again, with other tables:
 
-Step by step:
+1. Which table do you start from, and which table do you join two times?
+2. Give each of the two joins an alias that tells you which end of the route it is. What does each `ON` compare?
+3. Two of the columns get a new name with `AS`. Which table alias does each of them come from?
 
-1. `FROM routes r`.
-2. `JOIN cities f ON f.id = r.from_city_id`: `f` is the city the route starts **f**rom.
-3. `JOIN cities t ON t.id = r.to_city_id`: `t` is the city it goes **t**o. Same table, second alias, other key.
-4. `SELECT r.id, f.name AS from_city, t.name AS to_city`, then `ORDER BY r.id;`. The first rows: 1 Pune to Mumbai, 2
-   Mumbai to Pune, 3 Pune to Kolhapur.
+You should see 16 rows. The first three are 1 Pune to Mumbai, 2 Mumbai to Pune, and 3 Pune to Kolhapur.
 
-The usual slip: **one join, used for both ends.** `c.name AS from_city, c.name AS to_city` with a single
-`JOIN cities c ON c.id = r.from_city_id` gives `Pune, Pune` for route 1, and Check shows the expected
-`[1, "Pune", "Mumbai"]` beside it. A second end needs a second join.
+```bash run
+cd /workspace/05-joins && psql -f q1.sql
+```
+
+The usual slips:
+
+- **One join, used for both ends.** Then route 1 goes from Pune to Pune. Check says which city is there twice: the other
+  end needs a join of its own.
+- **The two keys swapped**: route 1 from Mumbai to Pune. Read each `ON` aloud: "the city whose id is the route's
+  `from_city_id`".
+- **`column reference "name" is ambiguous`**: both joined cities have a `name`, so write the alias in front of it.
+
+Press **Check**.
 :::
-
 
 :::step{type=concept title="LEFT JOIN: keep the rows that have no match"}
 The join you have used is an **inner join**: it keeps only pairs that match. A row with no partner simply
 disappears. Usually that is what you want. Sometimes, the rows **without** a partner are the whole point.
 
-Here is the difference on a tiny example: three passengers, and bookings for two of them (only to read; built
-inline with `VALUES`, not Safar's tables):
+Here is the difference on a tiny example: three passengers, and bookings for two of them. (Both little tables are written
+with `VALUES`, so nothing in Safar's tables changes.)
+
+```sql
+SELECT p.name, b.seat FROM (VALUES (1, 'Asha'), (2, 'Ravi'), (3, 'Meera')) AS p(id, name)
+JOIN (VALUES (1, 12), (1, 13), (3, 7)) AS b(passenger_id, seat) ON b.passenger_id = p.id
+ORDER BY p.id, b.seat;
+```
 
 ```text
-safar=# SELECT p.name, b.seat FROM (VALUES (1, 'Asha'), (2, 'Ravi'), (3, 'Meera')) AS p(id, name)
-safar-#   JOIN (VALUES (1, 12), (1, 13), (3, 7)) AS b(passenger_id, seat) ON b.passenger_id = p.id;
  name  | seat
 -------+------
- Asha  |   13
  Asha  |   12
+ Asha  |   13
  Meera |    7
 (3 rows)
 ```
 
-Ravi has no booking, so the inner join dropped him. Change `JOIN` to `LEFT JOIN`:
+Ravi has no booking, so the inner join dropped him. The same query with `LEFT JOIN` instead of `JOIN`:
+
+```sql
+SELECT p.name, b.seat FROM (VALUES (1, 'Asha'), (2, 'Ravi'), (3, 'Meera')) AS p(id, name)
+LEFT JOIN (VALUES (1, 12), (1, 13), (3, 7)) AS b(passenger_id, seat) ON b.passenger_id = p.id
+ORDER BY p.id, b.seat;
+```
 
 ```text
  name  | seat
 -------+------
- Asha  |   13
  Asha  |   12
+ Asha  |   13
  Ravi  |
  Meera |    7
 (4 rows)
@@ -180,17 +241,50 @@ Ravi has no booking, so the inner join dropped him. Change `JOIN` to `LEFT JOIN`
 `LEFT JOIN` keeps **every row of the left table** (the one before `JOIN`). When a row has no match on the right,
 it still appears once, with **NULL** in every column from the right table. Ravi's seat is NULL.
 
-That gives you a classic pattern: **find what has no match** with `LEFT JOIN` and `WHERE right_side.id IS NULL`.
-Try it on Safar's real data:
+That gives you a classic pattern: **find what has no match**, with a `LEFT JOIN` and then a `WHERE` that keeps only the
+rows whose right side is NULL. Which trips did nobody book? Start from the trips, keep all of them, and look for those
+without a booking:
+
+```sql
+SELECT t.id, t.departs_at
+FROM trips t
+LEFT JOIN bookings b ON b.trip_id = t.id
+WHERE b.id IS NULL
+ORDER BY t.id
+LIMIT 5;
+```
 
 ```text
-safar=# SELECT COUNT(*) FROM passengers p JOIN bookings b ON b.passenger_id = p.id;
+ id |     departs_at
+----+---------------------
+  1 | 2026-11-01 09:00:00
+  3 | 2026-11-01 21:30:00
+  9 | 2026-11-01 21:30:00
+ 10 | 2026-11-01 22:45:00
+ 12 | 2026-11-01 06:30:00
+(5 rows)
+```
+
+A real booking always has an id. So where `b.id` is NULL, there is no booking.
+
+Passengers can be without a booking too. Count the rows with both kinds of join:
+
+```sql
+SELECT COUNT(*) FROM passengers p JOIN bookings b ON b.passenger_id = p.id;
+```
+
+```text
  count
 -------
  12005
 (1 row)
+```
 
-safar=# SELECT COUNT(*) FROM passengers p LEFT JOIN bookings b ON b.passenger_id = p.id;
+```sql
+SELECT COUNT(*) FROM passengers p LEFT JOIN bookings b ON b.passenger_id = p.id;
+```
+
+```text
  count
 -------
  12008
@@ -209,21 +303,23 @@ An inner join keeps only matching pairs; a left join keeps every left row, with 
 Safar wants to send a welcome offer to people who signed up but never booked. In `05-joins/q2.sql`, list **the
 passengers who have never booked anything**: their `id` and `name`, ordered by id.
 
-Use a `LEFT JOIN` from `passengers` to `bookings`, and keep only the rows where the booking side is NULL.
+The trips that nobody booked are your model. Answer these before you type:
 
-Step by step:
+1. Whose rows must all stay in the result, even without a match? That table comes first, in front of `LEFT JOIN`.
+2. What connects a booking to its passenger? That is your `ON`.
+3. How do you recognise a passenger for whom no booking was found?
 
-1. `SELECT p.id, p.name FROM passengers p`.
-2. `LEFT JOIN bookings b ON b.passenger_id = p.id`: every passenger stays, with NULLs where no booking matched.
-3. `WHERE b.id IS NULL`: only those. `b.id` is a good column to test because a real booking always has an id.
-4. `ORDER BY p.id;`. You should see the three passengers the counts above promised: 304 Zoya Bose, 1075 Dev Desai and
-   1123 Ravi Kulkarni.
+You should see the three passengers that the two counts promised: 304 Zoya Bose, 1075 Dev Desai and 1123 Ravi Kulkarni.
+
+```bash run
+cd /workspace/05-joins && psql -f q2.sql
+```
 
 The usual slips:
 
-- **`JOIN` instead of `LEFT JOIN`.** The inner join has already dropped the passengers without bookings, so
-  `WHERE b.id IS NULL` finds nobody: 0 rows.
-- **`b.id = NULL`**: 0 rows again, and Check reminds you to write `IS NULL`.
+- **`JOIN` instead of `LEFT JOIN`.** The inner join has already dropped the passengers without bookings, so nobody is left
+  to find: 0 rows.
+- **`= NULL`**: 0 rows again, and Check reminds you to write `IS NULL`.
 
 Press **Check**.
 :::
@@ -233,9 +329,9 @@ Press **Check**.
 `SELECT ... FROM cities c LEFT JOIN routes r ON r.from_city_id = c.id`. A new city with no routes yet is in
 `cities`. Is it in the result?
 :::
-- [ ] No, it has no routes to match
-- [x] Yes, once, with NULL in the route columns
+- [ ] No, because there is no route that matches it
 - [ ] Yes, once for every route in the table
+- [x] Yes, once, with NULL in the route columns
 :::explain
 A left join keeps every row of the left table. The new city appears once, with NULLs on the right side, which is
 exactly how you would find "cities without routes".
@@ -248,12 +344,13 @@ A query joins `trips` (480 rows) and `bookings` (12,005 rows) on `b.trip_id = t.
 Why is the total far bigger than the sum of all fares? (We ran both: 40,155,000 paise for all 480 fares, and
 953,617,000 after the join, almost 24 times as much.)
 :::
-- [ ] Postgres adds the fares twice
-- [x] Each trip appears once per booking, so its fare is added once for every booking
-- [ ] Bookings have their own fares
+- [x] The fare of a trip is added once for each of its bookings, not once in all
+- [ ] The cancelled bookings are counted as well as the confirmed ones
+- [ ] Without a `WHERE`, every trip is paired with every booking
 :::explain
-Joins multiply rows: a trip with 30 bookings appears 30 times. Sum a value from the "one" side after joining to the
-"many" side and you count it many times. Chapter 6 shows how to total properly.
+Joins multiply rows: a trip with 30 bookings appears 30 times, and its fare is added 30 times. (Cancelled bookings are only
+one in eight, so they cannot explain so much.) Whenever you add up a value from the "one" side after joining it to the
+"many" side, you count it many times. Chapter 6 shows how to total properly.
 :::
 :::
 

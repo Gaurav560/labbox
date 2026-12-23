@@ -14,13 +14,21 @@ Rank the operators by revenue, and build November's daily revenue with a running
 :::
 
 :::step{type=concept title="OVER: a total that keeps the rows"}
-Compare two ways of counting buses. `GROUP BY` gives one row. A **window function**, any aggregate followed by
-`OVER (...)`, gives the total **on every row**:
+How many buses does Safar have, and how many seats? `COUNT(*)` and `SUM(seats)` alone give you one row, and the single
+buses are gone. A **window function** is a function followed by `OVER (...)`. It gives the total **on every row**, and
+the rows stay. Open psql, and see:
+
+```bash run
+psql
+```
+
+```sql
+SELECT id, operator, seats,
+  COUNT(*) OVER () AS all_buses, SUM(seats) OVER () AS all_seats
+FROM buses ORDER BY id LIMIT 3;
+```
 
 ```text
-safar=# SELECT id, operator, seats,
-safar-#   COUNT(*) OVER () AS all_buses, SUM(seats) OVER () AS all_seats
-safar-# FROM buses ORDER BY id LIMIT 3;
  id |     operator     | seats | all_buses | all_seats
 ----+------------------+-------+-----------+-----------
   1 | Sahyadri Travels |    30 |        16 |       590
@@ -34,9 +42,12 @@ means "the window is all the rows". Now each row can be compared with the whole:
 
 `PARTITION BY` splits the window into groups, like `GROUP BY` but without squashing:
 
+```sql
+SELECT id, operator, seats, SUM(seats) OVER (PARTITION BY operator) AS operator_seats
+FROM buses ORDER BY operator, id LIMIT 5;
+```
+
 ```text
-safar=# SELECT id, operator, seats, SUM(seats) OVER (PARTITION BY operator) AS operator_seats
-safar-# FROM buses ORDER BY operator, id LIMIT 5;
  id |     operator     | seats | operator_seats
 ----+------------------+-------+----------------
   3 | Deccan Rides     |    30 |            105
@@ -88,6 +99,28 @@ Look at how they treat the ties (routes 15 and 16 are both 840 km):
 
 Which one is right depends on the question. A league table usually wants `RANK()`. "The newest booking per
 passenger" wants `ROW_NUMBER()` with `PARTITION BY passenger_id`, then keeping row number 1.
+
+**Ranking totals.** A window can also look at groups. In a query with `GROUP BY`, the grouping happens first, and the
+window then sees one row for each group. So the thing you rank by can be a total. Which kind of bus has the most seats?
+
+```sql
+SELECT kind, SUM(seats) AS seats, RANK() OVER (ORDER BY SUM(seats) DESC) AS rank
+FROM buses
+GROUP BY kind
+ORDER BY rank;
+```
+
+```text
+     kind      | seats | rank
+---------------+-------+------
+ AC sleeper    |   210 |    1
+ AC seater     |   200 |    2
+ non-AC seater |   180 |    3
+(3 rows)
+```
+
+The `SUM(seats)` inside the `OVER` is the total of a group, the same number that stands in the second column. The last
+`ORDER BY` sorts the finished rows. The one inside the `OVER` only decides who gets which rank.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -104,33 +137,44 @@ The first two share rank 1, and `RANK()` skips the rank they used up, so the nex
 :::
 
 :::step{type=task task=rank_operators title="Your turn: the operators' league table"}
-In `08-window-functions/q1.sql`, build the league table: every **operator**, their confirmed revenue as
-`revenue_paise`, and their `rank` (1 for the most revenue), ordered by rank.
+In `08-window-functions/q1.sql`, build the league table, ordered by rank. Three columns: the `operator`, their confirmed
+revenue as `revenue_paise`, and their `rank` (1 for the most revenue).
 
-You can put a window function on top of a `GROUP BY`: rank by `SUM(amount_paise)` inside the `OVER`, in the same
-query that groups by operator (the grouping happens first, then the window).
+You have written most of it already. Chapter 6's first task (`06-totals/q1.sql`) gives the revenue of each operator: open
+your file and start from a copy of that query. (If you came here without it: join `bookings` to `trips` and `trips` to
+`buses`, keep the confirmed bookings, and group by the operator.) Then give it the third column. The kinds of bus and
+their seats are your model:
 
-Step by step:
+1. What do you rank by, and should the largest or the smallest get rank 1?
+2. The grouping comes first and the window second. So what stands inside the `OVER` is the group's total.
+3. By which column should the finished table be sorted?
 
-1. Start from chapter 6's revenue query: the three joins, `WHERE b.status = 'confirmed'`, `GROUP BY bu.operator`,
-   and `SUM(b.amount_paise) AS revenue_paise` in the `SELECT`.
-2. Add a third column: `RANK() OVER (ORDER BY SUM(b.amount_paise) DESC) AS rank`. The `SUM` inside the `OVER` is the
-   group's total, so the window ranks the five groups.
-3. End with `ORDER BY rank;`. Kaveri Travels is 1 (207,934,600 paise) and Deccan Rides is 5.
+You should see five rows: Kaveri Travels has rank 1 (207,934,600 paise), and Deccan Rides rank 5.
 
-The usual slip: **`ORDER BY SUM(b.amount_paise)`** without `DESC` inside the `OVER` gives the smallest revenue rank 1,
-and Check shows the rows in the opposite order.
+```bash run
+cd /workspace/08-window-functions && psql -f q1.sql
+```
+
+The usual slips:
+
+- **No `DESC` inside the `OVER`.** Then the smallest revenue gets rank 1, and Check says so.
+- **`ORDER BY` only inside the `OVER`.** That order decides the ranks, not the order of the rows. The rows often come out
+  right all the same, by luck, and Check asks for an `ORDER BY` at the end.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="Running totals"}
 An aggregate with `ORDER BY` inside its `OVER` becomes a **running** aggregate: for each row, it covers every row
-up to this one. A tiny example (only to read; built inline):
+up to this one. A tiny example, with a table of three rows written straight into the query:
+
+```sql
+SELECT d, n, SUM(n) OVER (ORDER BY d) AS running
+FROM (VALUES (1, 10), (2, 5), (3, 20)) AS t(d, n)
+ORDER BY d;
+```
 
 ```text
-safar=# SELECT d, n, SUM(n) OVER (ORDER BY d) AS running
-safar-# FROM (VALUES (1, 10), (2, 5), (3, 20)) AS t(d, n);
  d | n  | running
 ---+----+---------
  1 | 10 |      10
@@ -147,43 +191,75 @@ safar-# FROM (VALUES (1, 10), (2, 5), (3, 20)) AS t(d, n);
 | 3 | 20 | 35 | Rows 1 to 3: 10 + 5 + 20. |
 :::
 
-That is the climbing line the finance team wants for November. Each day needs its own total first (a
-`GROUP BY` on the day), and then a running sum **of those totals**. A window function over an aggregate looks
-odd the first time, but it reads exactly as it sounds:
+That is the climbing line the finance team wants for November. For a line day by day, each day needs its own total first
+(a `GROUP BY` on the day), and then a running sum **of those totals**. Here is such a line for another question. People
+book a seat up to two weeks before they travel: how many bookings came in on each day, and how many so far?
 
 ```sql
-SUM(SUM(b.amount_paise)) OVER (ORDER BY day)
+SELECT booked_at::date AS day, COUNT(*) AS bookings,
+       SUM(COUNT(*)) OVER (ORDER BY booked_at::date) AS so_far
+FROM bookings
+GROUP BY day
+ORDER BY day
+LIMIT 5;
 ```
 
-The inner `SUM` is the `GROUP BY` total of one day; the outer `SUM ... OVER` adds up those daily totals, in date
-order. The same trick gives a running count, a running average, or a seven-day moving average
-(`AVG(...) OVER (ORDER BY day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)`).
+```text
+    day     | bookings | so_far
+------------+----------+--------
+ 2026-10-17 |        4 |      4
+ 2026-10-18 |       39 |     43
+ 2026-10-19 |       55 |     98
+ 2026-10-20 |      106 |    204
+ 2026-10-21 |      133 |    337
+(5 rows)
+```
+
+`SUM(COUNT(*))` looks odd the first time. Read it from the inside out:
+
+1. `GROUP BY day` makes one pile of bookings for each day. (`booked_at::date` is the day without the time, chapter 4.)
+2. `COUNT(*)` is the size of one pile: 39 bookings on 18 October.
+3. `SUM(...) OVER (ORDER BY ...)` adds those sizes up, from the first day to this one: 4 + 39 = 43.
+
+Notice that `booked_at::date` is written out again inside the `OVER`. `GROUP BY` and the last `ORDER BY` know the name
+`day` that you gave it. Inside `OVER` the name does not exist yet, and Postgres would answer `column "day" does not
+exist`.
+
+The same trick gives a running average, or an average over the last seven days
+(`AVG(...) OVER (ORDER BY ... ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)`).
 :::
 
 :::step{type=task task=running_total title="Your turn: November, day by day"}
-In `08-window-functions/q2.sql`, return one row for **each day of November** (by the trip's departure date): the
-`day`, that day's confirmed revenue as `revenue_paise`, and the `running_total` of revenue so far that month,
-ordered by day.
+Now the finance team's chart. In `08-window-functions/q2.sql`, return one row for **each day of November**, by the day the
+trip **leaves**, ordered by day. Three columns:
 
-`departs_at::date` gives a trip's day. Thirty rows; the last running total is the month's revenue.
+| Column | What it holds |
+|---|---|
+| `day` | the date of departure, without the time |
+| `revenue_paise` | the confirmed revenue of that day's trips |
+| `running_total` | the confirmed revenue from 1 November up to and including that day |
 
-Step by step:
+The bookings per day are your model, with three differences to think about:
 
-1. `FROM bookings b JOIN trips t ON t.id = b.trip_id WHERE b.status = 'confirmed'`.
-2. `GROUP BY day`, where `day` is the name you give `t.departs_at::date` in the `SELECT`.
-3. Three columns: `t.departs_at::date AS day`, `SUM(b.amount_paise) AS revenue_paise`, and
-   `SUM(SUM(b.amount_paise)) OVER (ORDER BY t.departs_at::date) AS running_total`.
-4. `ORDER BY day;`. The first rows: 1 November 24,579,700, then 2 November 27,520,000 with a running total of
-   52,099,700; the last running total, on 30 November, is 833,231,200, the whole month from chapter 6.
+1. The day comes from another table than the money. Which join brings them together?
+2. You add up money instead of counting rows. So what stands where `COUNT(*)` stood, in both places?
+3. Cancelled bookings bring in nothing.
 
-The usual slip: **`SUM(b.amount_paise) OVER (...)`** with one `SUM`. After grouping, single bookings no longer exist,
-so Postgres refuses:
+You should see thirty rows. On 1 November both numbers are 24,579,700. On 2 November the day brought in 27,520,000, and the
+running total is 52,099,700. The last running total, on 30 November, is 833,231,200: the whole month, as in chapter 6.
 
-```text
-ERROR:  column "b.amount_paise" must appear in the GROUP BY clause or be used in an aggregate function
+```bash run
+cd /workspace/08-window-functions && psql -f q2.sql
 ```
 
-The window needs the day's total, which is `SUM(b.amount_paise)`, so you write `SUM(` around it.
+The usual slips:
+
+- **`column "b.amount_paise" must appear in the GROUP BY clause or be used in an aggregate function`.** There is one `SUM`
+  too few. After grouping, single bookings no longer exist. The window needs the day's total, which is a `SUM` of its own,
+  and adds those totals up with another `SUM` around it.
+- **`OVER ()` with nothing inside**: every row shows the total of the whole month. The line climbs only with an `ORDER BY`
+  in the `OVER`.
+- **`booked_at` instead of `departs_at`**: 44 rows, because people booked from the middle of October on.
 
 Press **Check**.
 :::
@@ -192,9 +268,9 @@ Press **Check**.
 :::question
 What is the difference between `GROUP BY operator` and `OVER (PARTITION BY operator)`?
 :::
-- [ ] None
-- [x] `GROUP BY` returns one row per operator; `PARTITION BY` keeps every row and adds the group's value to each
-- [ ] `PARTITION BY` is faster
+- [x] `GROUP BY` gives one row for each operator; the window keeps all the rows of the table
+- [ ] `GROUP BY` can work with every aggregate; the window can only rank the rows
+- [ ] There is none: both give one row for each operator, only the order differs
 :::explain
 Both split rows by operator. `GROUP BY` squashes each group into one row; a window keeps the rows and shows the
 group's total, rank or running value beside each one.
@@ -203,30 +279,33 @@ group's total, rank or running value beside each one.
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-You want each passenger's **first** booking. Which window function fits?
+You want each passenger's **first** booking. The plan: number the bookings with `ROW_NUMBER() OVER (...)`, and keep
+number 1. What belongs inside the brackets of the `OVER`?
 :::
-- [ ] `RANK() OVER (ORDER BY booked_at)`
-- [x] `ROW_NUMBER() OVER (PARTITION BY passenger_id ORDER BY booked_at)`, then keep row number 1
-- [ ] `SUM(1) OVER ()`
+- [ ] `ORDER BY passenger_id, booked_at`
+- [ ] `PARTITION BY booked_at ORDER BY passenger_id`
+- [x] `PARTITION BY passenger_id ORDER BY booked_at`
 :::explain
-Partition by passenger, number each passenger's bookings from the earliest, and keep number 1 (in a CTE, since a
-window function cannot go in `WHERE`).
+The window is split by passenger, and in each part the earliest booking gets number 1. Without `PARTITION BY`, the whole
+table is numbered in one go, and only one booking gets number 1. (Keep number 1 in a CTE, since a window function cannot
+stand in `WHERE`.)
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: LAG, LEAD and frames"}
 **Looking at neighbours.** `LAG(value) OVER (ORDER BY ...)` gives the value from the previous row, and
 `LEAD(value)` from the next. "How much did revenue change from yesterday?" is
-`revenue - LAG(revenue) OVER (ORDER BY day)`. The first row has no previous row, so `LAG` gives NULL there.
+`revenue - LAG(revenue) OVER (ORDER BY day)`, asked of a CTE that holds each day's revenue. The first row has no previous
+row, so `LAG` gives NULL there.
 
 **Frames.** Inside `OVER`, `ROWS BETWEEN ... AND ...` says exactly which rows the window covers: `UNBOUNDED
 PRECEDING` (from the start), `6 PRECEDING` (the six rows before), `CURRENT ROW`, `1 FOLLOWING`. That is how moving
 averages are built.
 
 **Where windows run.** Window functions run after `WHERE`, `GROUP BY` and `HAVING`, just before `ORDER BY`. So you
-cannot filter on a window's result in the same query (`HAVING RANK() OVER (...) <= 3` answers
-`ERROR: window functions are not allowed in HAVING`): wrap it in a CTE (chapter 7) and filter in the main query,
-for example `WHERE rank <= 3` for a top three.
+cannot filter on a window's result in the same query. (`WHERE RANK() OVER (...) <= 3` answers
+`window functions are not allowed in WHERE`, and `HAVING` refuses them too.) Wrap the query in a CTE (chapter 7) and
+filter in the main query, for example with `WHERE rank <= 3` for a top three.
 :::
 
 :::step{type=recap}

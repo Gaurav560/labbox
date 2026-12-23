@@ -1,5 +1,7 @@
--- q2 (task running_total): Confirmed revenue for each day of November (by departure day), with a running total: day, revenue_paise, running_total, by day.
--- Write one query below, then run it from this folder:  psql -f q2.sql
+-- q2 (task running_total): return the confirmed revenue of each day of November, by the day the trip leaves,
+--   with a running total: day, revenue_paise and running_total, by day.
+-- Run it in the terminal, at the $ prompt:
+--   cd /workspace/08-window-functions && psql -f q2.sql
 
 SELECT t.departs_at::date AS day,
        SUM(b.amount_paise) AS revenue_paise,

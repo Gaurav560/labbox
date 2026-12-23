@@ -19,7 +19,7 @@ before_you_start:
   summary: Nothing. You type your first query in chapter 1, on a real Postgres database, and every idea is explained as
     it comes.
   needs: []
-image: labbox/sql-from-zero:v1
+image: labbox/sql-from-zero:v2
 resources: s
 workspace:
   mount_path: /workspace
@@ -30,9 +30,10 @@ workspace:
     PGUSER: postgres
     PGPASSWORD: labpass
     PGDATABASE: safar
+    PAGER: cat  # psql prints long results straight into the terminal; its pager (less) traps beginners
 services:
 - name: db
-  image: postgres:16
+  image: postgres:19
   env:
     POSTGRES_PASSWORD: labpass
     POSTGRES_DB: safar
@@ -41,8 +42,8 @@ services:
     memory: 768m
     pids_limit: 256
   command: [postgres, -c, shared_buffers=64MB, -c, maintenance_work_mem=64MB, -c, work_mem=8MB, -c,
-            max_parallel_maintenance_workers=0, -c, max_parallel_workers_per_gather=1]
-  data: /var/lib/postgresql/data
+            max_parallel_maintenance_workers=0, -c, max_parallel_workers_per_gather=0]
+  data: /var/lib/postgresql  # postgres 18 and later keep each version in its own folder below this one
   ready: [pg_isready, -h, 127.0.0.1, -U, postgres]
 check:
   mode: live
@@ -57,9 +58,9 @@ chapters:
   minutes: 40
   folder: 01-why-databases
   part: Starting out
-  setup:
-  - bash
-  - /lab/setup/data.sh
+  # Every chapter has a setup, so each one works when it is the first one opened, and after Reset lab. data.sh fills
+  # Safar's six tables only when one of them is missing or empty: it never takes back what a learner changed.
+  setup: [bash, /lab/setup/data.sh]
   tasks:
   - id: count_cities
     title: count the cities Safar serves
@@ -87,9 +88,7 @@ chapters:
   file: chapters/02-asking-for-rows.md
   minutes: 40
   folder: 02-asking-for-rows
-  setup:
-  - bash
-  - /lab/setup/data.sh
+  setup: [bash, /lab/setup/data.sh]
   tasks:
   - id: q_paid_coffee
     title: the taken seats on trip 42
@@ -106,7 +105,7 @@ chapters:
     title: how many bookings were cancelled
     xp: 20
     hints:
-    - The answer is one number, in a column with a name you choose.
+    - The answer is one number, in a column named cancelled.
     - COUNT(*) counts the rows left after WHERE; AS names the column.
     - Count the bookings whose status is 'cancelled', AS cancelled.
     examples:
@@ -117,6 +116,7 @@ chapters:
   file: chapters/03-sorting-and-shaping.md
   minutes: 40
   folder: 03-sorting-and-shaping
+  setup: [bash, /lab/setup/data.sh]
   tasks:
   - id: longest_routes
     title: the three longest routes
@@ -143,6 +143,7 @@ chapters:
   file: chapters/04-text-dates-null.md
   minutes: 45
   folder: 04-text-dates-null
+  setup: [bash, /lab/setup/data.sh]
   tasks:
   - id: night_trips
     title: the night buses of 15 November
@@ -171,6 +172,7 @@ chapters:
   minutes: 45
   folder: 05-joins
   part: Many tables
+  setup: [bash, /lab/setup/data.sh]
   tasks:
   - id: route_names
     title: routes with their city names
@@ -178,8 +180,8 @@ chapters:
     hints:
     - A route has two city ids. Each name lives in cities.
     - Join cities twice, under two different aliases, one per end of the route.
-    - One alias for the start city matched on from_city_id, another for the end city matched on to_city_id; name the two name
-      columns with AS.
+    - One alias for the start city matched on from_city_id, another for the end city matched on to_city_id; the two name
+      columns become from_city and to_city with AS.
     examples:
     - call: psql -f q1.sql
       gives: 16 rows
@@ -200,6 +202,7 @@ chapters:
   file: chapters/06-totals.md
   minutes: 45
   folder: 06-totals
+  setup: [bash, /lab/setup/data.sh]
   tasks:
   - id: q_revenue_by_outlet
     title: revenue per operator
@@ -228,6 +231,7 @@ chapters:
   file: chapters/07-subqueries-and-ctes.md
   minutes: 45
   folder: 07-subqueries-and-ctes
+  setup: [bash, /lab/setup/data.sh]
   tasks:
   - id: above_average
     title: routes longer than average
@@ -255,6 +259,7 @@ chapters:
   file: chapters/08-window-functions.md
   minutes: 45
   folder: 08-window-functions
+  setup: [bash, /lab/setup/data.sh]
   tasks:
   - id: rank_operators
     title: the operators' league table
@@ -272,8 +277,8 @@ chapters:
     xp: 20
     hints:
     - Group confirmed revenue by the trip's day, then add a running sum of those daily totals.
-    - 'A window over an aggregate: SUM(SUM(...)) OVER (ORDER BY day).'
-    - GROUP BY departs_at::date, and SUM(SUM(b.amount_paise)) OVER (ORDER BY departs_at::date).
+    - 'A running sum over the daily sums: SUM(SUM(...)) OVER (ORDER BY ...). Inside the OVER, write the day out again; the name day does not exist there.'
+    - Group by departs_at::date. The running total is SUM(SUM(b.amount_paise)) OVER (ORDER BY departs_at::date). Name the three columns.
     examples:
     - call: psql -f q2.sql
       gives: 30 rows
@@ -284,6 +289,7 @@ chapters:
   minutes: 45
   folder: 09-tables-and-constraints
   part: Changing data
+  setup: [bash, /lab/setup/data.sh]
   tasks:
   - id: reviews_table
     title: the reviews table
@@ -312,6 +318,7 @@ chapters:
   file: chapters/10-changing-data.md
   minutes: 45
   folder: 10-changing-data
+  setup: [bash, /lab/setup/data.sh]
   tasks:
   - id: add_trip
     title: trip 481 on sale
@@ -340,6 +347,7 @@ chapters:
   file: chapters/11-transactions.md
   minutes: 45
   folder: 11-transactions
+  setup: [bash, /lab/setup/data.sh]
   tasks:
   - id: move_booking
     title: move a booking, all or nothing
@@ -370,9 +378,7 @@ chapters:
   minutes: 50
   folder: 12-indexes
   part: Fast and safe
-  setup:
-  - bash
-  - /lab/setup/12.sh
+  setup: [bash, /lab/setup/12.sh]
   tasks:
   - id: index_passenger
     title: fast recent searches
@@ -383,7 +389,7 @@ chapters:
     - Name the index after the table and column, and put passenger_id in the brackets.
     examples:
     - call: EXPLAIN ANALYZE ... passenger_id = 42
-      gives: Index Scan, under a millisecond
+      gives: your index in the plan, in about a millisecond
   - id: index_trip_search
     title: fast trip search
     xp: 20
@@ -399,6 +405,7 @@ chapters:
   file: chapters/13-designing-tables.md
   minutes: 45
   folder: 13-designing-tables
+  setup: [bash, /lab/setup/data.sh]
   tasks:
   - id: operators_table
     title: an operators table
@@ -426,14 +433,15 @@ chapters:
   minutes: 50
   folder: 14-capstone
   part: Capstone
+  setup: [bash, /lab/setup/data.sh]
   tasks:
   - id: monthly_report
     title: the route report
     xp: 20
     hints:
-    - One row per route. Count trips and total bookings in separate steps, so nothing multiplies.
-    - Two named steps in one WITH, one counting trips per route and one totalling sales per route, then join both to routes
-      and cities.
+    - One row per route. Count the trips in one step and add up the bookings in another, so nothing multiplies.
+    - Two named steps in one WITH, one counting trips per route and one totalling sales per route, each with both limits of
+      November. Then join both to routes and cities.
     - Join routes to its two cities and the trips step, LEFT JOIN the sales step, use COALESCE for the zeros, and sort by
       revenue then id.
     examples:
@@ -445,7 +453,7 @@ chapters:
     xp: 20
     hints:
     - Confirmed spend per passenger, with a rank beside it, and only five rows.
-    - GROUP BY the passenger; RANK() OVER (ORDER BY SUM(amount_paise) DESC).
+    - GROUP BY the passenger's id and name; RANK() OVER (ORDER BY SUM(amount_paise) DESC).
     - Sort by the spend from largest, then by the passenger's id, and keep five rows.
     examples:
     - call: psql -f q2.sql

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Chapter 12 setup: two million searches, the big table that indexes are about. Deterministic, like the rest of
-# Safar's data. No indexes except the primary key: making them is the chapter.
+# Chapter 12 setup: Safar's six tables if they are missing, then two million searches, the big table that indexes are
+# about. Deterministic, like the rest of Safar's data. No indexes except the primary key: making them is the chapter.
 set -euo pipefail
+bash /lab/setup/data.sh
 export PGDATABASE=safar
 psql -v ON_ERROR_STOP=1 -q <<'SQL'
 SET client_min_messages TO warning;

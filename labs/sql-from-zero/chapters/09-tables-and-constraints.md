@@ -30,11 +30,15 @@ which decides what kind of value it can hold:
 | `date` | a day | `'2026-11-22'` |
 | `timestamp` | a day and a time | `'2026-11-22 21:30'` |
 
-The type is already a first rule: `integer` refuses `'fourteen'` (`invalid input syntax for type integer`), `date`
-refuses `'2026-13-45'` (`date/time field value out of range`). Choose the most
-precise type that fits: a number stored as text cannot be added up or sorted properly.
+The type is already a first rule: `integer` refuses `'fourteen'` (`invalid input syntax for type integer`), and `date`
+refuses `'2026-13-45'` (`date/time field value out of range`). Choose the most precise type that fits: a number stored
+as text cannot be added up or sorted properly.
 
-The smallest useful table:
+Open psql, and make the smallest useful table. psql answers with the name of what it did:
+
+```bash run
+psql
+```
 
 ```sql
 CREATE TABLE notes (
@@ -43,13 +47,38 @@ CREATE TABLE notes (
 );
 ```
 
-It works, but it accepts anything: no id, the same id twice, an empty body. The rest of this chapter adds the
-rules.
+```text
+CREATE TABLE
+```
+
+It works, but it accepts anything. `INSERT INTO` adds rows: name the table and its columns, and after `VALUES` give each
+row's values in brackets, in the same order (chapter 10 is about it). Here come three bad notes at once: two with the
+same id, and one with no id and no text:
+
+```sql
+INSERT INTO notes (id, body) VALUES (1, 'check bus 4'), (1, 'check bus 7'), (NULL, NULL);
+```
+
+```text
+INSERT 0 3
+```
+
+`INSERT 0 3` means that three rows were added. (The 0 is left over from old versions of Postgres, and always 0 now.) No
+complaint, and three useless rows. The rest of this chapter adds the rules. This table has done its work, so remove it.
+`DROP TABLE` deletes a table with all its rows. There is no undo, so read the name twice before you press Enter:
+
+```sql
+DROP TABLE notes;
+```
+
+```text
+DROP TABLE
+```
 :::
 
 :::step{type=example title="Worked example: a table of drivers, with every rule"}
-Here is a table for Safar's bus drivers, with one rule of each kind. It is only an example (you will drop it at
-the end):
+Here is a table for Safar's bus drivers, with one rule of each kind. It is only an example, and you remove it at the end
+of the chapter:
 
 ```sql
 CREATE TABLE drivers (
@@ -62,83 +91,145 @@ CREATE TABLE drivers (
 );
 ```
 
-Read it rule by rule:
+```text
+CREATE TABLE
+```
+
+Each line is one column: its name, its type, then its rules. There is a comma between two columns, and none after the
+last. Read it rule by rule:
 
 1. `GENERATED ALWAYS AS IDENTITY`: the database fills in the id itself, 1, 2, 3, and so on, so no two programs
    can ever pick the same one. `PRIMARY KEY`: unique and never empty.
 2. `NOT NULL`: a driver must have a name.
 3. `UNIQUE`: no two drivers can share a licence number.
 4. `REFERENCES buses(id)`: a **foreign key**. `bus_id` must be a real bus (or empty, since it allows NULL here).
-5. `CHECK (years >= 0)`: any condition you like; a row where it is false is refused.
+5. `CHECK (years >= 0)`: any condition you like. A row for which it is false is refused.
 6. `DEFAULT current_date`: when no value is given, use today's date.
 
 Now a good row. `RETURNING *` makes the `INSERT` show the row it stored, defaults filled in:
 
-```text
-safar=# INSERT INTO drivers (name, licence_no, bus_id, years)
-safar-# VALUES ('Suresh Pawar', 'MH12-2011-0042', 1, 14) RETURNING *;
- id |     name     |   licence_no   | bus_id | years | joined_on
-----+--------------+----------------+--------+-------+------------
-  1 | Suresh Pawar | MH12-2011-0042 |      1 |    14 | 2026-11-29
-(1 row)
+```sql
+INSERT INTO drivers (name, licence_no, bus_id, years)
+VALUES ('Suresh Pawar', 'MH12-2011-0042', 1, 14) RETURNING *;
 ```
 
-The id (1) and the date (today: the day we ran it, 29 November 2026; yours shows your own date) were filled in by the
-database. Try to choose the id yourself and Postgres refuses with `cannot insert a non-DEFAULT value into column
-"id"`: `ALWAYS` means always.
+```text
+ id |     name     |   licence_no   | bus_id | years | joined_on
+----+--------------+----------------+--------+-------+------------
+  1 | Suresh Pawar | MH12-2011-0042 |      1 |    14 | 2026-12-23
+(1 row)
+
+INSERT 0 1
+```
+
+You gave four values, and the row has six. The database filled in the id (1) and the date. (`joined_on` is the day on
+which we ran this. Yours shows today.) Try to choose the id yourself, and Postgres refuses with `cannot insert a
+non-DEFAULT value into column "id"`: `ALWAYS` means always.
 :::
 
 :::step{type=try title="Break every rule, on purpose"}
 Now try four bad drivers and watch each rule say no. Every refused `INSERT` changes nothing. A missing name:
 
+```sql
+INSERT INTO drivers (licence_no, bus_id, years) VALUES ('MH14-2019-0007', 2, 6);
+```
+
 ```text
-safar=# INSERT INTO drivers (licence_no, bus_id, years) VALUES ('MH14-2019-0007', 2, 6);
 ERROR:  null value in column "name" of relation "drivers" violates not-null constraint
-DETAIL:  Failing row contains (2, null, MH14-2019-0007, 2, 6, 2026-11-29).
+DETAIL:  Failing row contains (2, null, MH14-2019-0007, 2, 6, 2026-12-23).
 ```
 
 A licence number that is already taken:
 
+```sql
+INSERT INTO drivers (name, licence_no, bus_id, years) VALUES ('Imran Shaikh', 'MH12-2011-0042', 3, 9);
+```
+
 ```text
-safar=# INSERT INTO drivers (name, licence_no, bus_id, years) VALUES ('Imran Shaikh', 'MH12-2011-0042', 3, 9);
 ERROR:  duplicate key value violates unique constraint "drivers_licence_no_key"
 DETAIL:  Key (licence_no)=(MH12-2011-0042) already exists.
 ```
 
 A bus that does not exist:
 
+```sql
+INSERT INTO drivers (name, licence_no, bus_id, years) VALUES ('Lata Jadhav', 'GA07-2015-0110', 99, 8);
+```
+
 ```text
-safar=# INSERT INTO drivers (name, licence_no, bus_id, years) VALUES ('Lata Jadhav', 'GA07-2015-0110', 99, 8);
 ERROR:  insert or update on table "drivers" violates foreign key constraint "drivers_bus_id_fkey"
 DETAIL:  Key (bus_id)=(99) is not present in table "buses".
 ```
 
 A negative number of years:
 
-```text
-safar=# INSERT INTO drivers (name, licence_no, bus_id, years) VALUES ('Lata Jadhav', 'GA07-2015-0110', 5, -2);
-ERROR:  new row for relation "drivers" violates check constraint "drivers_years_check"
-DETAIL:  Failing row contains (5, Lata Jadhav, GA07-2015-0110, 5, -2, 2026-11-29).
+```sql
+INSERT INTO drivers (name, licence_no, bus_id, years) VALUES ('Lata Jadhav', 'GA07-2015-0110', 5, -2);
 ```
 
-Each error names the rule that refused, and `DETAIL` shows the row that was refused. Notice one curious thing in the
-last `DETAIL`: the id is 5. Every attempt took the next id, even the refused ones, so the next good driver will be
-number 6, not 2 (we tried: Lata Jadhav with 8 years got id 6). Gaps in identity ids are normal and harmless: an id is a name, not a count.
+```text
+ERROR:  new row for relation "drivers" violates check constraint "drivers_years_check"
+DETAIL:  Failing row contains (5, Lata Jadhav, GA07-2015-0110, 5, -2, 2026-12-23).
+```
 
-`\d drivers` lists every rule in one place. When you are done, remove the example with `DROP TABLE drivers;`.
-`DROP` deletes a table and all its rows, with no undo, so read it twice before you press Enter.
+Each error names the rule that refused, and `DETAIL` shows what was wrong. Notice one curious thing in the last `DETAIL`:
+the id is 5. Every attempt took the next id, even the refused ones. So a good driver now gets number 6, not 2:
+
+```sql
+INSERT INTO drivers (name, licence_no, bus_id, years) VALUES ('Lata Jadhav', 'GA07-2015-0110', 5, 8) RETURNING *;
+```
+
+```text
+ id |    name     |   licence_no   | bus_id | years | joined_on
+----+-------------+----------------+--------+-------+------------
+  6 | Lata Jadhav | GA07-2015-0110 |      5 |     8 | 2026-12-23
+(1 row)
+
+INSERT 0 1
+```
+
+(Your number is higher if you tried more.) Gaps in such ids are normal and harmless: an id is a name, not a count.
+
+`\d drivers` lists every rule in one place, each with the name that stood in its error:
+
+```sql
+\d drivers
+```
+
+```text
+                           Table "public.drivers"
+   Column   |  Type   | Collation | Nullable |           Default
+------------+---------+-----------+----------+------------------------------
+ id         | integer |           | not null | generated always as identity
+ name       | text    |           | not null |
+ licence_no | text    |           | not null |
+ bus_id     | integer |           |          |
+ years      | integer |           |          |
+ joined_on  | date    |           | not null | CURRENT_DATE
+Indexes:
+    "drivers_pkey" PRIMARY KEY, btree (id)
+    "drivers_licence_no_key" UNIQUE CONSTRAINT, btree (licence_no)
+Check constraints:
+    "drivers_years_check" CHECK (years >= 0)
+Foreign-key constraints:
+    "drivers_bus_id_fkey" FOREIGN KEY (bus_id) REFERENCES buses(id)
+```
+
+Keep the table for now. You change it once more after the next task.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-`reviews` will have `stars integer NOT NULL CHECK (stars BETWEEN 1 AND 5)`. An app tries to save a review with
-stars = 0. What happens?
+In `drivers`, the column is `years integer CHECK (years >= 0)`. An app adds a driver and gives **no** value for `years`.
+What happens?
 :::
-- [ ] It is saved, and a report shows a 0-star review
-- [x] The `INSERT` is refused with a check constraint error, and nothing is saved
-- [ ] It is saved with stars = 1
+- [ ] The row is refused, because an empty value is not 0 or more
+- [ ] The row is saved with 0 years, the smallest value the rule allows
+- [x] The row is saved, and `years` stays empty
 :::explain
-The database never changes your data to make it fit; it refuses. The app gets an error and can tell the user.
+A `CHECK` refuses a row only when its condition is **false**. Here it compares NULL with 0, and the result is unknown
+(chapter 4), which passes. The database never makes up a value either: only a `DEFAULT` fills one in. So a column that
+must always have a value needs `NOT NULL` **and** its `CHECK`.
 :::
 :::
 
@@ -147,101 +238,174 @@ Write the `CREATE TABLE` for `reviews` in `09-tables-and-constraints/reviews.sql
 
 | Column | Rules |
 |---|---|
-| `id` | a whole number the database fills in itself; the primary key |
+| `id` | a whole number that the database fills in itself; the primary key |
 | `booking_id` | a whole number; always there; must be a real booking |
-| `stars` | a whole number; always there; from 1 to 5 |
+| `stars` | a whole number; always there; from 1 to 5, both included |
 | `comment` | text; optional |
-| `created_at` | a timestamp; always there; the current time when not given (`now()`) |
+| `created_at` | a day and a time; always there; the current time when none is given (`now()`) |
 
-Run it with `psql -f reviews.sql`. If you need to start again, `DROP TABLE reviews;` and run it again.
+You have used every one of these rules on `drivers`. For each column here, find the driver's column with the same kind of
+rule, and change what is different: the table it points at, the condition, the default. Every column here except
+`comment` needs two rules. (For "from 1 to 5" you may use `BETWEEN`, chapter 2.)
 
-Step by step: copy the shape of the `drivers` example. `id` gets `GENERATED ALWAYS AS IDENTITY PRIMARY KEY`;
-`booking_id` gets `integer NOT NULL REFERENCES bookings(id)`; `stars` gets `integer NOT NULL CHECK (stars BETWEEN 1
-AND 5)`; `comment` is plain `text`; `created_at` gets `timestamp NOT NULL DEFAULT now()`. Commas between the columns,
-none after the last, and `);` at the end. `\d reviews` should then list one primary key, one check and one foreign key.
+This runs the file:
+
+```bash run
+cd /workspace/09-tables-and-constraints && psql -f reviews.sql
+```
+
+psql answers `CREATE TABLE`. Then `\d reviews` at the `safar=#` prompt should list one primary key, one check and one
+foreign key, with `not null` beside every column except `comment`.
+
+**If something is wrong**, correct the file and run it again. If the table was already made, Postgres says `relation
+"reviews" already exists`. Then remove the old one first, with `DROP TABLE reviews;` in psql.
 
 The usual slips, and what Check says:
 
-- **No `CHECK` on stars:** `A review with 0 stars was accepted`.
-- **No `DEFAULT now()`:** `created_at should fill itself in`.
+- **No `CHECK` on the stars:** `A review with 0 stars was accepted`.
+- **No default for the time:** `created_at should fill itself in`.
+- **`syntax error at or near ")"`**: there is a comma after the last column.
 
-Press **Check**: it tries a good review and three bad ones, inside a transaction it throws away, so your table stays
-empty.
+Press **Check**: it tries a good review and two bad ones, and takes them back at once, so your table stays empty.
 :::
 
 :::step{type=concept title="Rules for a table that already exists"}
-Tables change as an app grows, so rules can be added later with `ALTER TABLE`:
+Tables change as an app grows, so rules can be added later with `ALTER TABLE`. Back to the `drivers` table of the worked
+example. (Did you remove it? Go back, and run its `CREATE TABLE` and the two good drivers, Suresh and Lata, again.)
 
 ```sql
 ALTER TABLE drivers ADD COLUMN phone text;
 ALTER TABLE drivers ADD CONSTRAINT phone_digits CHECK (phone ~ '^[0-9]{10}$');
 ```
 
-The first adds a column (empty in every existing row). The second adds a named rule: `~` is a text pattern match,
-here "exactly ten digits".
-
-When you add a rule to a table that already has data, Postgres first checks **every existing row**. If any row
-breaks the new rule, the whole `ALTER TABLE` is refused, and you must fix the data first. So before adding a rule,
-look for the rows that would break it.
-
-That matters for Safar's biggest risk: two passengers holding **the same seat on the same trip**. Today the app
-avoids it by checking first ("is seat 1 free?"), but two requests that check at the same instant can both be told
-yes, and both book.
-The database can make it impossible, with a `UNIQUE` constraint on the **pair** of columns: a trip can have many
-seats, a seat number appears on many trips, but each (trip, seat) pair may appear only once:
-
-```sql
-UNIQUE (trip_id, seat_no)
+```text
+ALTER TABLE
+ALTER TABLE
 ```
 
-Before adding it, check that no pair is taken twice today:
+The first line adds a column, which is empty in every existing row. The second adds a rule and gives it a name of your
+own choice, `phone_digits`, which will stand in its error messages. (`~` compares a text with a pattern. This one means
+"exactly ten digits".)
+
+When you add a rule to a table that already has data, Postgres first checks **every existing row**. Lata has 8 years, so
+this rule comes too late:
+
+```sql
+ALTER TABLE drivers ADD CONSTRAINT long_service CHECK (years >= 10);
+```
 
 ```text
-safar=# SELECT 1 FROM bookings GROUP BY trip_id, seat_no HAVING COUNT(*) > 1;
- ?column?
-----------
+ERROR:  check constraint "long_service" of relation "drivers" is violated by some row
+```
+
+The whole `ALTER TABLE` is refused, and nothing has changed. So before you add a rule, look for the rows that would break
+it.
+
+**A rule about two columns together.** Suppose every bus has one driver for the day and one for the night. A bus may
+stand in the table twice, and the word `day` many times. It is the **pair** of bus and shift that may appear only once.
+`UNIQUE` can take several columns, and then it looks at them together:
+
+```sql
+ALTER TABLE drivers ADD COLUMN shift text NOT NULL DEFAULT 'day';
+ALTER TABLE drivers ADD CONSTRAINT one_driver_per_shift UNIQUE (bus_id, shift);
+INSERT INTO drivers (name, licence_no, bus_id, years, shift) VALUES ('Imran Shaikh', 'MH12-2016-0311', 1, 9, 'night');
+```
+
+```text
+ALTER TABLE
+ALTER TABLE
+INSERT 0 1
+```
+
+Suresh drives bus 1 by day, and now Imran drives it by night. A second night driver for the same bus is refused:
+
+```sql
+INSERT INTO drivers (name, licence_no, bus_id, years, shift) VALUES ('Omkar Patil', 'MH12-2020-0450', 1, 5, 'night');
+```
+
+```text
+ERROR:  duplicate key value violates unique constraint "one_driver_per_shift"
+DETAIL:  Key (bus_id, shift)=(1, night) already exists.
+```
+
+That is the end of the example, so remove the table:
+
+```sql
+DROP TABLE drivers;
+```
+
+```text
+DROP TABLE
+```
+
+**Safar's biggest risk** has the same shape: two passengers holding **the same seat on the same trip**. Today the app
+avoids it by looking first ("is seat 1 free?") and then booking. But two requests that look at the same instant can both
+be told yes, and then both book. Only the database can make it impossible.
+
+The rows of `bookings` have to be clean before the rule can be added. Is any seat taken twice on one trip? Put the
+bookings of each trip and seat in a pile, and keep the piles with more than one booking (chapter 6):
+
+```sql
+SELECT trip_id, seat_no, COUNT(*) FROM bookings GROUP BY trip_id, seat_no HAVING COUNT(*) > 1;
+```
+
+```text
+ trip_id | seat_no | count
+---------+---------+-------
 (0 rows)
 ```
 
-Zero rows: the data is clean, so the rule can be added.
+No rows: the data is clean, so the rule can be added.
 :::
 
 :::step{type=task task=one_seat_one_booking title="Your turn: one seat, one booking"}
-In `09-tables-and-constraints/one_seat.sql`, add a constraint to the existing `bookings` table so that **no two
-bookings can have the same `trip_id` and `seat_no`**. Give it a name you would understand in an error message, like
+In `09-tables-and-constraints/one_seat.sql`, add a rule to the existing `bookings` table, so that **no two bookings can
+have the same `trip_id` and `seat_no`**. Give it a name that you would understand in an error message, such as
 `one_booking_per_seat`.
 
-Step by step: `ALTER TABLE bookings ADD CONSTRAINT one_booking_per_seat UNIQUE (trip_id, seat_no);`. psql answers
-`ALTER TABLE`. Then book seat 1 of trip 42 again:
+The rule about a bus and its shift is your model: one `ALTER TABLE`, with another table, another name and another pair of
+columns.
+
+```bash run
+cd /workspace/09-tables-and-constraints && psql -f one_seat.sql
+```
+
+psql answers `ALTER TABLE`. Now try to sell seat 1 of trip 42 a second time:
+
+```sql
+INSERT INTO bookings (id, trip_id, passenger_id, seat_no, status, booked_at, amount_paise)
+VALUES (99999, 42, 5, 1, 'confirmed', now(), 33000);
+```
 
 ```text
-safar=# INSERT INTO bookings (id, trip_id, passenger_id, seat_no, status, booked_at, amount_paise)
-safar-# VALUES (99999, 42, 5, 1, 'confirmed', now(), 33000);
 ERROR:  duplicate key value violates unique constraint "one_booking_per_seat"
 DETAIL:  Key (trip_id, seat_no)=(42, 1) already exists.
 ```
 
-The usual slip: **`UNIQUE (seat_no)` alone.** Seat 13 exists on hundreds of trips, so Postgres checks the existing
-rows and refuses the rule: `could not create unique index ... Key (seat_no)=(13) is duplicated`. It is the pair that
-must be unique.
+(If it answers `INSERT 0 1` instead, the rule was not there yet, and the seat has been sold twice. Take that row out again
+with `DELETE FROM bookings WHERE id = 99999;`, then go back to your file.)
+
+The usual slip: **a rule about `seat_no` alone.** Every bus has a seat 1, so that seat number stands on hundreds of trips.
+Postgres checks the existing rows and refuses: `Key (seat_no)=(1) is duplicated`. It is the pair that must be unique.
 
 One catch, worth knowing: Safar keeps cancelled bookings with their seat numbers, so with this rule a cancelled
-seat can never be sold again (we tried seat 7 of trip 42, cancelled, and the new booking was refused). The deep dive
-shows the rule a real booking system would use instead.
+seat can never be sold again. (We tried seat 7 of trip 42, which was cancelled, and the new booking was refused.) The
+deep dive shows the rule a real booking system would use instead.
 
-Run it with `psql -f one_seat.sql`, then press **Check**.
+Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why let the database fill in ids (`GENERATED ALWAYS AS IDENTITY`) instead of the app choosing the next number?
 :::
-- [ ] Database ids are shorter
-- [x] Two apps choosing "the highest id plus one" at the same moment can pick the same id; the database never does
-- [ ] Apps cannot count
+- [ ] An app has no way to find out which ids are taken already
+- [x] Two apps that ask at the same moment never get the same number
+- [ ] The ids have no gaps then, so the highest id is also the number of rows
 :::explain
-"Read the highest, add one" is check-then-act again. An identity hands out each number once, even to many
-programs at the same instant.
+An app that reads the highest id and adds one looks first and acts later. Two apps can do that at the same moment, and
+pick the same number. An identity hands out each number once, even to many programs at the same instant. Gaps are normal:
+you saw the refused drivers use up their numbers.
 :::
 :::
 
@@ -249,12 +413,12 @@ programs at the same instant.
 :::question
 You add `CHECK (fare_paise > 0)` to `trips`, but one old trip has a fare of 0. What happens?
 :::
-- [ ] The rule is added and the old trip is deleted
 - [x] The `ALTER TABLE` is refused until the bad row is fixed
-- [ ] The rule is added but only applies to new rows
+- [ ] The rule is added, and the old trip is deleted
+- [ ] The rule is added, but it applies only to rows that come later
 :::explain
-Postgres checks every existing row when a rule is added, so the table can never hold data that breaks its own
-rules. Fix the row, then add the rule.
+Postgres checks every existing row when a rule is added, so that no row in the table breaks the rule. Fix the row, then
+add the rule. (For very large tables there is an extra, `NOT VALID`, that leaves the old rows for a later check.)
 :::
 :::
 
@@ -269,7 +433,8 @@ it can never go out of date.
 **Partial unique rules.** Sometimes a rule should apply only to some rows: "a seat may be taken by at most one
 **confirmed** booking" (cancelled ones do not count). Postgres does that with a unique index with a condition:
 `CREATE UNIQUE INDEX ON bookings (trip_id, seat_no) WHERE status = 'confirmed'`. We tried it: a new confirmed
-booking for trip 42's cancelled seat 7 was accepted, and one for its taken seat 1 was still refused.
+booking for trip 42's cancelled seat 7 was accepted, and one for its taken seat 1 was still refused. (Chapter 12 explains
+what an index is.)
 
 **Deleting with foreign keys.** If a booking has reviews, Postgres refuses to delete the booking (the reviews would
 point at nothing). `REFERENCES bookings(id) ON DELETE CASCADE` deletes the reviews with it; `ON DELETE SET NULL`

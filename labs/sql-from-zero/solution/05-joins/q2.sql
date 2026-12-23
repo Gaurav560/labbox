@@ -1,5 +1,6 @@
--- q2 (task never_booked): Passengers who have never booked anything: their id and name, by id.
--- Write one query below, then run it from this folder:  psql -f q2.sql
+-- q2 (task never_booked): list the passengers who have never booked anything: id and name, by id.
+-- Run it in the terminal, at the $ prompt:
+--   cd /workspace/05-joins && psql -f q2.sql
 
 SELECT p.id, p.name
 FROM passengers p
