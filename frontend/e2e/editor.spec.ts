@@ -97,3 +97,47 @@ test("language labs have no VS Code: the Lite editor, no IDE switch", async ({ p
   await expect(page.getByRole("button", { name: "IDE", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Lite", exact: true })).toHaveCount(0);
 });
+
+test("the editor follows a file that a command changes, and never replaces a newer file silently", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("labbox.editor", JSON.stringify("classic")));
+  const r = await page.request.post("/api/auth/signup", { data: { username: `disk${Date.now() % 1_000_000_000}`, password: "secret123" } });
+  const { token } = await r.json();
+  const headers = { Authorization: `Bearer ${token}` };
+  await skipAddressQuestion(page.request, token);
+  await page.goto("/");
+  await page.evaluate((t) => localStorage.setItem("labbox.token", t), token);
+  await page.goto("/labs/python-basics");
+  await expect(page.locator(".tab.active")).toContainText("hello.py", { timeout: 60_000 });
+  await expect(page.locator(".status-label")).toHaveText("Running", { timeout: 60_000 });
+  const path = (await page.locator(".tab.active").getAttribute("title"))!;
+  const lines = page.locator(".monaco-editor .view-lines").first();
+
+  // git merge, a formatter, sed: a command writes the file that is open here.
+  await expect.poll(() => page.locator(".xterm-rows").first().innerText(), { timeout: 20_000 }).toMatch(/learner@python-basics/);
+  await page.locator(".bottom-body:not([hidden]) .xterm-helper-textarea").focus();
+  await page.keyboard.type(`sed -i '1i # from the terminal' ${path}`); // the first line: the editor draws only the lines in view
+  await page.keyboard.press("Enter");
+  await expect(lines).toContainText("# from the terminal", { timeout: 15_000 });
+  await expect(page.locator(".tab.active")).not.toHaveClass(/dirty/);
+
+  // Typed here while a command changed the file, before the page could see it: the page asks first.
+  await page.route(/\/api\/labs\/python-basics\/files$/, (route) => route.abort());
+  const onDisk = async () => (await (await page.request.get(`/api/labs/python-basics/files/content?path=${path}`, { headers })).json()).content as string;
+  const byCommand = (content: string) => page.request.put("/api/labs/python-basics/files/content", { headers, data: { path, content } });
+  const type = async (text: string) => {
+    await lines.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type(text);
+  };
+  await byCommand("# merged by git\n");
+  let asked = page.waitForEvent("dialog");
+  await Promise.all([asked.then((d) => { expect(d.message()).toContain("was changed outside this editor"); return d.dismiss(); }), type("# typed")]);
+  await expect(lines).toContainText("# merged by git");
+  expect(await onDisk()).toBe("# merged by git\n");
+
+  await byCommand("# merged again\n");
+  asked = page.waitForEvent("dialog");
+  await Promise.all([asked.then((d) => d.accept()), type("# mine")]);
+  await expect.poll(onDisk).toContain("# mine");
+  expect(await onDisk()).not.toContain("merged again");
+});

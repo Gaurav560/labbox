@@ -27,6 +27,17 @@ class FileNode(BaseModel):
     name: str
     type: Literal["file", "dir"]
     children: list["FileNode"] | None = None
+    version: str | None = None  # files: changes with every write, so the editor sees what a command in the terminal changed
+
+
+def _version(st: os.stat_result) -> str:
+    return f"{st.st_mtime_ns:x}-{st.st_size:x}"
+
+
+def version(root: Path, rel: str) -> str | None:
+    """The state of a file on disk; None when it is not there."""
+    target = safe_path(root, rel)
+    return _version(target.stat()) if target.is_file() else None
 
 
 def is_ignored(name: str) -> bool:
@@ -107,16 +118,18 @@ def list_tree(root: Path) -> list[FileNode]:
                     continue
                 if root not in target.parents or not target.is_file():
                     continue
-                if target.stat().st_size > TREE_MAX_FILE_BYTES:
+                st = target.stat()
+                if st.st_size > TREE_MAX_FILE_BYTES:
                     continue
-                nodes.append(FileNode(path=_rel(root, p), name=e.name, type="file"))
+                nodes.append(FileNode(path=_rel(root, p), name=e.name, type="file", version=_version(st)))
             elif e.is_dir(follow_symlinks=False):
                 children = walk(p, depth + 1) if depth < TREE_MAX_DEPTH else []
                 nodes.append(FileNode(path=_rel(root, p), name=e.name, type="dir", children=children))
             elif e.is_file(follow_symlinks=False):
-                if e.stat(follow_symlinks=False).st_size > TREE_MAX_FILE_BYTES:
+                st = e.stat(follow_symlinks=False)
+                if st.st_size > TREE_MAX_FILE_BYTES:
                     continue
-                nodes.append(FileNode(path=_rel(root, p), name=e.name, type="file"))
+                nodes.append(FileNode(path=_rel(root, p), name=e.name, type="file", version=_version(st)))
             else:
                 continue
             count += 1

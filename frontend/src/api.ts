@@ -168,7 +168,8 @@ export interface StepCode {
 export interface ServiceStatus { name: string; status: "running" | "starting" | "stopped" | "missing" }
 export interface WorkspaceStatus { status: MachineStatus; container?: string; services?: ServiceStatus[]; stopped_reason?: string }
 export interface SetupResult { ran: boolean; setup_done: boolean; started_at: string | null }
-export interface FileNode { path: string; name: string; type: "file" | "dir"; children?: FileNode[] }
+/** version (files): changes with every write, so the editor notices what a command in the terminal changed. */
+export interface FileNode { path: string; name: string; type: "file" | "dir"; children?: FileNode[]; version?: string }
 export interface TaskResult { task: string; title: string; passed: boolean; message: string; expected?: string | null; actual?: string | null }
 export interface Metric { name: string; value: number; target: number | null; better: "lower" | "higher" | null }
 export interface CheckResponse {
@@ -323,8 +324,10 @@ export const api = {
   workspaceStatus: (labId: string) => request<WorkspaceStatus>("GET", `/api/labs/${q(labId)}/workspace/status`),
 
   tree: (labId: string) => request<FileNode[]>("GET", `/api/labs/${q(labId)}/files`),
-  readFile: (labId: string, path: string) => request<{ path: string; content: string }>("GET", `/api/labs/${q(labId)}/files/content?path=${q(path)}`),
-  writeFile: (labId: string, path: string, content: string) => request<{ saved: boolean; bytes: number }>("PUT", `/api/labs/${q(labId)}/files/content`, { path, content }),
+  readFile: (labId: string, path: string) => request<{ path: string; content: string; version?: string | null }>("GET", `/api/labs/${q(labId)}/files/content?path=${q(path)}`),
+  /** base: the version this text was made from; 409 when the file on disk is another one now. Without it the file is replaced. */
+  writeFile: (labId: string, path: string, content: string, base?: string | null) =>
+    request<{ saved: boolean; bytes: number; version?: string | null }>("PUT", `/api/labs/${q(labId)}/files/content`, { path, content, base }),
   newEntry: (labId: string, path: string, type: "file" | "dir") => request<{ created: boolean }>("POST", `/api/labs/${q(labId)}/files/new`, { path, type }),
   rename: (labId: string, from: string, to: string) => request<{ renamed: boolean }>("POST", `/api/labs/${q(labId)}/files/rename`, { from, to }),
   deleteEntry: (labId: string, path: string) => request<{ deleted: boolean }>("DELETE", `/api/labs/${q(labId)}/files?path=${q(path)}`),

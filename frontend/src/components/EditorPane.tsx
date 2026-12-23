@@ -14,6 +14,7 @@ export interface Tab {
   path: string;
   content: string; // what is in the editor
   saved: string; // what the server has
+  version?: string | null; // the state of the file on disk that `saved` came from
   status: "idle" | "saving" | "error";
 }
 
