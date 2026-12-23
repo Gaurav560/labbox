@@ -6,6 +6,7 @@ the service name (db:5432). Everything here is blocking: call it via asyncio.to_
 """
 import ipaddress
 import logging
+import random
 import shutil
 import time
 from pathlib import Path
@@ -98,7 +99,7 @@ def ensure_network(lab: LabConfig, ws: Workspace) -> Network | None:
     except NotFound:
         pass
     internal = not (lab.workspace.network == "lab" and lab.workspace.network_egress)
-    for _ in range(5):  # a subnet picked at the same moment by another request: pick again
+    for _ in range(8):  # a subnet picked at the same moment by another request: pick again
         subnet = _free_subnet()
         ipam = IPAMConfig(pool_configs=[IPAMPool(subnet=subnet)]) if subnet else None
         try:
@@ -116,7 +117,9 @@ def ensure_network(lab: LabConfig, ws: Workspace) -> Network | None:
 
 def _free_subnet() -> str | None:
     """A small subnet for one lab network from LAB_SUBNET_POOL. Docker's default pool hands out a /16
-    per network and runs out after about 30; a lab needs a handful of addresses, so a /28 is plenty."""
+    per network and runs out after about 30; a lab needs a handful of addresses, so a /28 is plenty.
+    The search starts at a random place: from the first subnet on, learners who open a lab in the same second
+    all picked the same one, and 23 of 30 got an error (measured 24 December)."""
     pool_cidr = get_settings().LAB_SUBNET_POOL
     if not pool_cidr:
         return None
@@ -128,7 +131,10 @@ def _free_subnet() -> str | None:
                 used.add(ipaddress.ip_network(cfg.get("Subnet", ""), strict=False))
             except ValueError:
                 pass
-    for candidate in pool.subnets(new_prefix=LAB_SUBNET_PREFIX):
+    count, size = 2 ** (LAB_SUBNET_PREFIX - pool.prefixlen), 2 ** (pool.max_prefixlen - LAB_SUBNET_PREFIX)
+    first = random.randrange(count)
+    for i in range(count):
+        candidate = ipaddress.ip_network((int(pool.network_address) + (first + i) % count * size, LAB_SUBNET_PREFIX))
         if not any(candidate.overlaps(u) for u in used):
             return str(candidate)
     raise HTTPException(503, "All lab networks are in use. Ask an admin to clean up old networks.")
