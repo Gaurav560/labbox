@@ -526,6 +526,56 @@ function LabWorkspace() {
   const patchTab = (path: string, patch: (t: Tab) => Partial<Tab>) =>
     setTabs((ts) => ts.map((t) => (t.path === path ? { ...t, ...patch(t) } : t)));
 
+  /** The editor shows what is on disk now. */
+  const fromDisk = useRef(false);
+  function showFromDisk(path: string, content: string, version?: string | null) {
+    const now = { content, saved: content, version, status: "idle" as const };
+    tabsRef.current = tabsRef.current.map((t) => (t.path === path ? { ...t, ...now } : t));
+    patchTab(path, () => now);
+    // Monaco keeps its own text per file and never reads the tab again, so the new text goes in here. This is not typing:
+    // onChange must not save it back.
+    const model = monaco.editor.getModel(monaco.Uri.parse(modelUri(path)));
+    if (!model || model.getValue() === content) return;
+    const editors = monaco.editor.getEditors().filter((e) => e.getModel() === model);
+    const views = editors.map((e) => e.saveViewState());
+    fromDisk.current = true;
+    try {
+      model.setValue(content);
+    } finally {
+      fromDisk.current = false;
+    }
+    editors.forEach((e, i) => views[i] && e.restoreViewState(views[i])); // the cursor and the scroll position stay
+  }
+
+  // A command in the terminal can change a file that is open here: git switch, git merge, a formatter, a generator. The
+  // file list says so with a new version. A tab without unsaved text then shows the new file (or closes, if the file is
+  // gone); one with unsaved text is left alone, and its save asks (below).
+  const unlisted = useRef(new Set<string>());
+  useEffect(() => {
+    if (!tree.length) return;
+    const versions = new Map<string, string | undefined>();
+    const walk = (nodes: FileNode[]) => nodes.forEach((n) => (n.type === "dir" ? walk(n.children ?? []) : versions.set(n.path, n.version)));
+    walk(tree);
+    for (const tab of tabsRef.current) {
+      const listed = versions.has(tab.path);
+      if (tab.content !== tab.saved || (listed && versions.get(tab.path) === tab.version)) continue;
+      if (listed) unlisted.current.delete(tab.path);
+      else if (unlisted.current.has(tab.path)) continue; // gone, or too big for the list: one look is enough
+      else unlisted.current.add(tab.path);
+      api.readFile(labId, tab.path)
+        .then(({ content, version }) => {
+          const now = tabsRef.current.find((t) => t.path === tab.path);
+          if (now && now.content === now.saved && (now.saved !== content || now.version !== version)) showFromDisk(tab.path, content, version);
+        })
+        .catch((e) => {
+          const now = tabsRef.current.find((t) => t.path === tab.path);
+          if (e instanceof ApiError && e.status === 404 && now && now.content === now.saved) dropTabs((p) => p === tab.path);
+        });
+    }
+    // Only a new file list starts this look; the tabs are read through their ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tree]);
+
   // Saves for one path run one after another so an older write never lands last.
   const save = useCallback(
     (path: string): Promise<void> => {
@@ -537,11 +587,25 @@ function LabWorkspace() {
         if (!tab || tab.content === tab.saved) return;
         const content = tab.content;
         patchTab(path, () => ({ status: "saving" }));
+        const saved = (version?: string | null) => {
+          patchTab(path, () => ({ saved: content, version, status: "idle" }));
+          tabsRef.current = tabsRef.current.map((t) => (t.path === path ? { ...t, saved: content, version } : t));
+        };
         try {
-          await api.writeFile(labId, path, content);
-          patchTab(path, () => ({ saved: content, status: "idle" }));
-          tabsRef.current = tabsRef.current.map((t) => (t.path === path ? { ...t, saved: content } : t));
+          saved((await api.writeFile(labId, path, content, tab.version)).version);
         } catch (e) {
+          if (e instanceof ApiError && e.status === 409) {
+            // A command in the terminal (git merge, a formatter) or another window changed the file since this text was read.
+            const keep = window.confirm(`${path} was changed outside this editor: by a command in the terminal, or in another window.\n\nOK: keep the text you see here and replace the file.\nCancel: throw this edit away and show the file as it is now.`);
+            try {
+              if (keep) return saved((await api.writeFile(labId, path, content)).version);
+              const now = await api.readFile(labId, path);
+              return showFromDisk(path, now.content, now.version);
+            } catch (again) {
+              if (!keep && again instanceof ApiError && again.status === 404) return dropTabs((p) => p === path); // the command deleted it
+              e = again;
+            }
+          }
           patchTab(path, () => ({ status: "error" }));
           toast(`Could not save ${path}: ${errMsg(e)}`);
         }
@@ -556,6 +620,7 @@ function LabWorkspace() {
   const saveAll = useCallback(() => Promise.all(tabsRef.current.map((t) => save(t.path))), [save]);
 
   function onChange(path: string, value: string) {
+    if (fromDisk.current) return;
     tabsRef.current = tabsRef.current.map((t) => (t.path === path ? { ...t, content: value } : t));
     patchTab(path, () => ({ content: value }));
     const old = timers.current.get(path);
@@ -610,8 +675,8 @@ function LabWorkspace() {
       return;
     }
     try {
-      const { content } = await api.readFile(labId, path);
-      setTabs((ts) => (ts.some((t) => t.path === path) ? ts : [...ts, { path, content, saved: content, status: "idle" }]));
+      const { content, version } = await api.readFile(labId, path);
+      setTabs((ts) => (ts.some((t) => t.path === path) ? ts : [...ts, { path, content, saved: content, version, status: "idle" }]));
       if (seq === openSeq.current) setActivePath(path);
     } catch (e) {
       toast(errMsg(e));
