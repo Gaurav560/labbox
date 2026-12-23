@@ -54,8 +54,8 @@
   },
   {
    "where": "chapters/15-async.md:124",
-   "was": "new Promise(...) and resolve stand in every file of the chapter and were never explained.",
-   "now": "One paragraph explains the line, sign by sign, at its first use.",
+   "was": "new Promise(...) and resolve stand in three of the chapter's files and were never explained.",
+   "now": "One paragraph explains the line where the learner first opens a file that has it.",
    "kind": "stuck"
   },
   {
@@ -84,7 +84,7 @@
   },
   {
    "where": "chapters/16-files-and-cli.md:203",
-   "was": "The task did not say what to print for an empty playlist, for two-digit seconds, or for an error other than a missing file; a crash on any of them was the learner's surprise.",
+   "was": "The task did not say what to print for an empty playlist, for two-digit seconds, or for an error other than a missing file.",
    "now": "All of them stand in the task text, and the check asks for them.",
    "kind": "stuck"
   },
@@ -246,7 +246,7 @@
   },
   {
    "where": "chapters/06-finding-bugs.md:135",
-   "was": "The question before the task named the first bug, and both task texts printed the repaired comparison.",
+   "was": "The question before the task named the first bug, and both task texts gave the repair away.",
    "now": "A question about another loop; the texts lead to the line and leave the repair to the learner.",
    "kind": "task"
   },
@@ -318,12 +318,12 @@
  ],
  "outside": [
   {
-   "file": "labs/javascript-basics/starter/18-capstone/listening.csv and solution/18-capstone/listening.csv",
-   "change": "Inside the lab, but new files: they need git add."
+   "file": "tools/quality_report/data/fixes/javascript-basics.json",
+   "change": "Commit cd7d0a40 holds an earlier copy of this report, from before the last test results were filled in: copy it again."
   },
   {
    "file": "backend/app/progress.py (predict_states)",
-   "change": "Stored wrong picks are option indexes. After options are put in another order (or a step is added, as in chapter 1), a learner with an unsolved question can find the right option switched off. Suggestion: elif r.choice != pr.answer and r.choice not in st.wrong. Concerns every course whose quiz was reordered."
+   "change": "Nothing left to do: reordered options could switch off the right one for a learner with an unsolved question; 04c4ec77 already repairs that. It matters here too, because all 74 questions have a new order and chapter 1 has one step more."
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx",
@@ -331,10 +331,10 @@
   }
  ],
  "tests": {
-  "validate": "",
-  "test_lab": "",
-  "cmds": "",
-  "answers_tried_by_hand": ""
+  "validate": "✓ javascript-basics / 1 of 1 labs valid (strict)",
+  "test_lab": "✓ javascript-basics: starter fails every task, solution passes every task (all 19 chapters, 38 tasks, on Node 26.15.1; run twice, the second time on the final files)",
+  "cmds": "95 commands; need the real model 0; to look at 1; lost folder 0; shown output lines matched 185/202 = 92%. The lines that differ are meant to: node fixme.js run after the repair, the REPL (it waits for typing; captured by hand), and test timings. Chapter 19 again after its last edit: 5 commands, 22/22 = 100%.",
+  "answers_tried_by_hand": "256 answers tried (54 right, 202 wrong; 7 with properties in another order), 0 judged wrongly. The same answers against the old check: 24 wrong ones passed and an endless loop gave no answer at all. The capstone was also done by hand as a learner in a real machine (starter refused, first try refused with the right hint, own solution with its properties in another order passed)."
  },
  "quiz": {
   "questions": 74,

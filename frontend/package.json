@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "preview": "vite preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:labs": "playwright test -c playwright.labs.config.ts"
   },
   "dependencies": {
     "@fontsource/caveat": "5.2.5",
