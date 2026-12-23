@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, field_validator
 from sqlmodel import Session, col, select
 
 from . import containers, engagement, progress, services, shared, workspace_files
@@ -63,12 +63,39 @@ class CheckResponse(BaseModel):
     certificate: CheckCertificate | None = None
 
 
+def _as_text(value: object) -> str | None:
+    """What a check sent as message, expected or actual, as one line for the learner: a list with commas, a table of
+    names and values as "name: value". (Only text and numbers were accepted until 24 December: a check that sent a
+    list lost its whole result, and the learner read "Check could not finish this task".)"""
+    if value is None or isinstance(value, str):
+        return value
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, dict):
+        return ", ".join(f"{k}: {_as_text(v) if not isinstance(v, (dict, list)) else json.dumps(v, ensure_ascii=False)}"
+                         for k, v in value.items()) or "nothing"
+    if isinstance(value, list):
+        return ", ".join(json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else str(_as_text(v))
+                         for v in value) or "nothing"
+    return str(value)
+
+
 class _RawResult(BaseModel):
     task: str
     passed: bool
     message: str = ""
-    expected: str | int | float | None = None
-    actual: str | int | float | None = None
+    expected: str | None = None
+    actual: str | None = None
+
+    @field_validator("expected", "actual", mode="before")
+    @classmethod
+    def _any_value(cls, value: object) -> str | None:
+        return _as_text(value)
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def _any_message(cls, value: object) -> str:
+        return _as_text(value) or ""
 
 
 # ---------- one check per user at a time ----------
@@ -159,7 +186,8 @@ def parse_results(logs: str, lab: LabConfig, chapter_id: str) -> list[TaskResult
     for text in _marked(logs, RESULT_PREFIX):
         try:
             r = _RawResult.model_validate_json(text)
-        except ValidationError:
+        except ValidationError as e:
+            log.warning("%s/%s: a result line that cannot be read: %s", lab.id, chapter_id, str(e).splitlines()[0])
             continue
         prev = reported.get(r.task)
         # Any failure wins, so user code printing a fake "passed" line cannot hide a real failure.

@@ -1,5 +1,6 @@
 """Content format v2: lab.yaml v2 fields, unbuilt features, answer redaction, predict and outline routes,
 @@METRIC parsing, and solution privacy."""
+import json
 import random
 import shutil
 from pathlib import Path
@@ -166,6 +167,25 @@ def test_parse_metrics():
         ]
     )
     assert [(m.name, m.value) for m in parse_metrics(logs)] == [("p95_ms", 150), ("rps", 90)]
+
+
+def test_a_result_with_lists_or_tables_keeps_its_message():
+    """A check that sent a list as expected or actual lost its whole result, and the learner read "Check could not finish"
+    (Linux, Docker and Kubernetes, until 24 December)."""
+    lab = load_lab(LABS_DIR / LAB)
+    first = lab.chapter(CH).tasks[0].id
+
+    def one(**values) -> object:
+        line = json.dumps({"task": first, "passed": False, "message": "Two files are missing.", **values}, ensure_ascii=False)
+        return parse_results(f"@@RESULT {line}\n", lab, CH)[0]
+
+    r = one(expected=["a.pdf", "b.pdf"], actual=[])
+    assert (r.message, r.expected, r.actual) == ("Two files are missing.", "a.pdf, b.pdf", "nothing")
+    r = one(expected={"city": "Varunpur", "refresh_s": 5}, actual=[{"port": 80}, None, True])
+    assert (r.expected, r.actual) == ("city: Varunpur, refresh_s: 5", '{"port": 80}, None, true')
+    r = one(expected=1.5, actual=None)
+    assert (r.expected, r.actual) == ("1.5", None)
+    assert one(message=["one", "two"]).message == "one, two" and one(message=None).message == ""
 
 
 def test_a_result_is_found_behind_text_the_learner_left_open():

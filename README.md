@@ -393,7 +393,8 @@ By hand:
 
    Missing tasks count as failed. Messages should describe what went wrong without revealing the
    solution. Catch errors per task so one broken file does not hide the other results.
-   Optional extra fields `expected` and `actual` are shown side by side in the results drawer:
+   Optional extra fields `expected` and `actual` are shown side by side in the results drawer (text, a number, a list
+   or a table of names and values):
 
    ```
    @@RESULT {"task": "greet", "passed": false, "message": "greet('Asha') returned None",

@@ -31,6 +31,10 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - The Node base image could not start Node 26 (a library was missing); its build starts node once now, so such a fault
   stops the build.
 - Check results: the disabled "Ask the tutor" button is gone (the working tutor is in the task card).
+- Check results: a check that sent a list or a table as its expected or actual value lost its whole result, and the
+  learner read "Check could not finish this task" instead of the helpful sentence (Linux, Docker, Kubernetes; also on the
+  live site until the next release). Every kind of value is shown now, a result line that cannot be read is logged, and
+  `test-lab` fails when a task gets no result at all.
 - Tests read image tags from where they are set, so a raised tag no longer makes Docker tests skip themselves.
 - `labbox test-lab <lab> --chapters a,b` tests only the named chapters.
 - `npm run test:labs` (frontend) does every chapter of every lab in a real browser, as a learner: opens it, walks through
