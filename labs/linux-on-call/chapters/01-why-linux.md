@@ -129,40 +129,79 @@ learner@linux-on-call:/workspace$
 ```
 
 That is the **prompt**. It tells you who you are (`learner`), which machine you are on (`linux-on-call`), and which
-folder you are in (`/workspace`). The `$` means "type here". In this course, a line starting with `$ ` is a command for
-you to type (without the `$`), and the lines after it are the answer.
+folder you are in (`/workspace`). The `$` means "type here".
 
-Three commands to start. `pwd` (print working directory) says where you are. `ls` (list) shows what is in the folder.
-`cat` shows what is inside a file:
+In this course, a command for you stands in a box with a **Run in terminal** button. The button puts the command into
+the terminal but does not start it: you press **Enter** yourself, so you always see what runs. Or type the command
+yourself, which is the better way to remember it. The box below it shows what the terminal answers.
+
+Start by moving into this chapter's folder. `cd` does that; you will meet it properly in a moment:
+
+```bash run
+cd /workspace/01-why-linux
+```
+
+No answer at all? Then it worked. Most Linux tools are quiet unless they have something to say. Only the prompt has
+changed: it now ends in `/workspace/01-why-linux$`.
+
+Now your first three commands. `pwd` (print working directory) says where you are:
+
+```bash run
+pwd
+```
 
 ```text
-$ cd /workspace/01-why-linux
-$ pwd
 /workspace/01-why-linux
-$ ls
+```
+
+`ls` (list) shows what is in this folder:
+
+```bash run
+ls
+```
+
+```text
 tara
-$ ls tara
+```
+
+Most commands can take a **name to work on**. Give `ls` the name of a folder, and it looks inside that folder instead:
+
+```bash run
+ls tara
+```
+
+```text
 README.txt  dishes  observations
-$ cat tara/README.txt
+```
+
+In the terminal, `dishes` and `observations` are blue: that marks a folder. `README.txt` is an ordinary file, and `cat`
+shows what is inside a file:
+
+```bash run
+cat tara/README.txt
+```
+
+```text
 Welcome to the Tara Observatory server.
 Tara is a small radio telescope in the hills near Pune: three dishes that listen to the sky every night.
 Each dish has a folder in dishes/, and every night's observing plan is in observations/.
 ```
-
-The first line, `cd`, moved you into this chapter's folder; you will meet it properly in a moment. Notice that a command
-can take a **name to work on** (`ls tara`, `cat tara/README.txt`). Notice too that most commands answer with nothing
-but the facts: Linux tools are quiet unless they have something to say.
 :::
 
 :::step{type=concept title="Paths, folders and hidden files"}
 Every file on Linux lives in one big tree of folders, which starts at `/`, called the **root**. There are no drive
 letters like `C:`. Here is the top of Tara's tree:
 
+```bash run
+ls /
+```
+
 ```text
-$ ls /
 bin                boot  etc   lab  lib64  mnt  proc  run   sbin.usr-is-merged  sys  usr  workspace
 bin.usr-is-merged  dev   home  lib  media  opt  root  sbin  srv                 tmp  var
 ```
+
+(`ls` arranges names in columns to fit your window, so yours may stand in other places.)
 
 A few you will visit in this course: `/etc` (settings), `/var/log` (logs), `/home` (each user's own folder), `/tmp`
 (scratch space, emptied at restart), and `/workspace` (your work for this course).
@@ -181,35 +220,83 @@ A **path** names a place in that tree:
 | `..` | the folder one level up |
 | `~` | your home folder (`/home/learner`) |
 
-`cd` (change directory) moves you. Here is a walk down and back up:
+`cd` (change directory) moves you. Here is a walk down and back up. A box may hold several commands, one per line: they
+run from top to bottom. Three steps down first, then `pwd` to see where we are:
+
+```bash run
+cd /workspace/01-why-linux
+cd tara
+cd dishes
+cd dish-1
+pwd
+```
 
 ```text
-$ cd tara; cd dishes; cd dish-1; pwd; cd ..; pwd; cd ../..; pwd; cd ~; pwd; cd -
 /workspace/01-why-linux/tara/dishes/dish-1
+```
+
+One step up:
+
+```bash run
+cd ..
+pwd
+```
+
+```text
 /workspace/01-why-linux/tara/dishes
+```
+
+Two steps up at once:
+
+```bash run
+cd ../..
+pwd
+```
+
+```text
 /workspace/01-why-linux
+```
+
+To your home folder, and with `cd -` straight back to the folder you were in before. (`cd -` prints its name, so here you need no
+`pwd`.)
+
+```bash run
+cd ~
+pwd
+cd -
+```
+
+```text
 /home/learner
 /workspace/01-why-linux
 ```
 
-(The `;` lets you put several commands on one line.) `cd -` jumps back to where you were before.
-
 **Hidden files.** A file whose name starts with a dot is **hidden**: plain `ls` leaves it out, to keep listings tidy.
 Settings files are often hidden. `ls -a` (all) shows them:
 
+```bash run
+cd /workspace/01-why-linux
+ls -a tara
+```
+
 ```text
-$ ls -a tara
 .  ..  .welcome  README.txt  dishes  observations
 ```
 
+The first two names, `.` and `..`, are the two from the table above: this folder, and the one above it. Every folder has
+them.
+
 `-a` is an **option**: a small switch that changes what a command does. `ls -l` (long) is another, which shows details:
 
+```bash run
+ls -l tara
+```
+
 ```text
-$ ls -l tara
-total 4
--rw-r--r-- 1 learner learner 234 Nov 22 18:15 README.txt
-drwxr-xr-x 5 learner learner 100 Nov 22 18:15 dishes
-drwxr-xr-x 3 learner learner  60 Nov 22 18:15 observations
+total 12
+-rw-r--r-- 1 learner learner  234 Dec 23 20:50 README.txt
+drwxr-xr-x 5 learner learner 4096 Dec 23 20:50 dishes
+drwxr-xr-x 3 learner learner 4096 Dec 23 20:50 observations
 ```
 
 Read one line from left to right:
@@ -221,10 +308,12 @@ Read one line from left to right:
 | a number | `1` | how many names point at this file (a detail you can ignore for now) |
 | two names | `learner learner` | the owner, and the owner's group |
 | a number | `234` | the size in bytes: `README.txt` is 234 characters long |
-| a date | `Nov 22 18:15` | when it last changed (yours shows when your lab started) |
+| a date | `Dec 23 20:50` | when it last changed (yours shows when your lab started) |
 | the name | `README.txt` | the file itself |
 
-The first line, `total 4`, is the disk space used by the files listed, in blocks of 1,024 bytes; you can ignore it.
+The two folders both say `4096`. That is only the size of the folder's own list of names, not of everything inside it.
+(Chapter 6 adds up what is inside a folder, with `du`.) The first line, `total 12`, is the disk space used by the things
+listed, in blocks of 1,024 bytes; you can ignore it.
 
 **Check yourself:** you are in `/workspace/01-why-linux/tara/dishes`. Where does `cd ..` take you? (To
 `/workspace/01-why-linux/tara`.)
@@ -246,55 +335,85 @@ screen. Chapter 4 explains `>` properly.) Press **Check**.
 Your steps, in words: go into the chapter folder, list the `tara` folder with the option that shows hidden files, and
 `cat` the file whose name starts with a dot. You will see a whole sentence; only its last word goes in the answer.
 
-The usual slip: saving the whole sentence. Check notices the words "secret word" in your file and says it should hold
-only the word itself. (Capital or small letters do not matter here.)
+The usual slip, tried against the check: saving the whole sentence. Check sees that the word is in your file, but not alone,
+and says that the file should hold only the word itself. (Capital or small letters do not matter here.)
 :::
 
 :::step{type=example title="Worked example: reading a dish's status"}
 Here is how an operator finds out what dish 3 is doing, one step at a time:
 
+```bash run
+cd /workspace/01-why-linux
+cd tara/dishes && pwd && ls
+```
+
 ```text
-$ cd /workspace/01-why-linux
-$ cd tara/dishes && pwd && ls
 /workspace/01-why-linux/tara/dishes
 dish-1  dish-2  dish-3
-$ cat dish-3/status.txt
+```
+
+```bash run
+cat dish-3/status.txt
+```
+
+```text
 Dish 3: under repair, back on Friday
 ```
 
-1. `cd tara/dishes` used a relative path: from here, into `tara`, then into `dishes`. (`&&` runs the next command
-   only if the one before it worked.)
+1. `cd tara/dishes` used a relative path: from here, into `tara`, then into `dishes`. The `&&` between commands means:
+   run the next one only if the one before it worked. (A `;` between two commands runs the second one in any case.)
 2. `ls` showed three folders, one per dish.
 3. `cat dish-3/status.txt` read the file with a path relative to where we now are, `tara/dishes`.
 
-Relative paths always start from where you are **now**, and that catches everyone at first. We tried
-`cat tara/dishes/dish-3/status.txt` from inside `tara/dishes`, and got
-`cat: tara/dishes/dish-3/status.txt: No such file or directory`: there is no `tara` folder inside `dishes`. When in
-doubt, `pwd` tells you where you are, or give the whole absolute path,
-`cat /workspace/01-why-linux/tara/dishes/dish-3/status.txt`, which works from anywhere.
+Relative paths always start from where you are **now**, and that catches everyone at first. You are inside `tara/dishes`.
+Ask for the same file with the path that would be right one folder higher:
 
-And when you mistype? Linux tells you, plainly:
+```bash run
+cat tara/dishes/dish-3/status.txt
+```
 
 ```text
-$ cd tara/Dishes
+cat: tara/dishes/dish-3/status.txt: No such file or directory
+```
+
+There is no `tara` folder inside `dishes`. When in doubt, `pwd` tells you where you are, or give the whole absolute
+path, which works from anywhere:
+
+```bash run
+cat /workspace/01-why-linux/tara/dishes/dish-3/status.txt
+```
+
+```text
+Dish 3: under repair, back on Friday
+```
+
+And when you mistype a name? Go back up to the chapter's folder and ask for `Dishes`, with a capital D:
+
+```bash run
+cd /workspace/01-why-linux
+cd tara/Dishes
+```
+
+```text
 bash: cd: tara/Dishes: No such file or directory
 ```
 
-Names on Linux are **case sensitive**: `Dishes` and `dishes` are two different names. Two habits save a lot of typing
-and mistakes: press **Tab** to complete a name (type `cd ta`, press Tab, and it becomes `cd tara/`), and press the
-**up arrow** to bring back the last command.
+Names on Linux are **case sensitive**: `Dishes` and `dishes` are two different names. The `cd` that failed changed
+nothing: you are still in `/workspace/01-why-linux`.
+
+Two habits save a lot of typing and mistakes: press **Tab** to complete a name (type `cd ta`, press Tab, and it becomes
+`cd tara/`), and press the **up arrow** to bring back the last command.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 You are in `/workspace/01-why-linux/tara/dishes`. You type `cd ../observations`. Where are you now?
 :::
-- [ ] `/workspace/01-why-linux/tara/dishes/observations`
 - [x] `/workspace/01-why-linux/tara/observations`
-- [ ] Nowhere: the command fails, because you can only go up or down, not both
+- [ ] `/workspace/01-why-linux/tara/dishes/observations`
+- [ ] Still in `dishes`: one path cannot go up and then down again
 :::explain
-`..` goes up to `tara`, then `observations` goes down into it. A path can go up and down in one go; `pwd` would confirm
-it.
+`..` goes up to `tara`, then `observations` goes down into it. A path can go up and down in one go; `pwd` would confirm it.
 :::
 :::
 
@@ -318,12 +437,12 @@ keep any extra spaces exactly as typed.
 :::question
 Which command shows the files whose names start with a dot?
 :::
-- [ ] `ls`
 - [x] `ls -a`
-- [ ] `cat -a`
+- [ ] `ls -h`
+- [ ] `ls -l`
 :::explain
-`-a` means all. Plain `ls` hides dot files to keep listings short; nothing on Linux is truly hidden from someone who
-looks.
+`-a` means all. Plain `ls` leaves out the dot files to keep the list short; nothing on Linux is truly hidden from someone who
+looks. `-l` shows more about each file, and `-h` sounds like "hidden", but it only makes the sizes of `-l` easier to read.
 :::
 :::
 
@@ -331,12 +450,12 @@ looks.
 :::question
 What is the difference between `/workspace/01-why-linux` and `01-why-linux`?
 :::
-- [x] The first starts at the root and works from anywhere; the second starts from the folder you are in
-- [ ] None: Linux treats them the same
-- [ ] The first is a file, the second a folder
+- [ ] None: Linux finds the folder either way, wherever you are
+- [ ] The first is for the system, the second for your own files
+- [x] The first works from anywhere, the second only from `/workspace`
 :::explain
-A path starting with `/` is absolute. Without the `/`, it is relative to where you are now, so it only works from
-`/workspace`.
+A path that starts with `/` is absolute: it begins at the root. Without the `/` it is relative: it begins in the folder you are
+in, so this one leads to the right place only from `/workspace`.
 :::
 :::
 
@@ -345,41 +464,68 @@ A path starting with `/` is absolute. Without the `/`, it is relative to where y
 and runs programs. The **kernel** actually runs them on the hardware. When you type `ls`, the shell finds the program
 `/usr/bin/ls`, asks the kernel to run it, and shows you what it prints.
 
-**Built into the shell.** A few commands are part of bash itself, not separate programs:
+**Built in, an alias, or a program.** Not every command is a separate program. `type` says what bash will run for a name:
 
-```text
-$ type cd ls
-cd is a shell builtin
-ls is /usr/bin/ls
+```bash run
+type cd ls whoami
 ```
 
-(If you have already run `ls` in this terminal, the second line says `ls is hashed (/usr/bin/ls)`: bash remembers
-where it found the program, so it need not search again.)
+```text
+cd is a shell builtin
+ls is aliased to `ls --color=auto'
+whoami is /usr/bin/whoami
+```
 
-`cd` has to be built in: a separate program could not change the folder of the shell that started it.
+Three names, three kinds of answer:
 
-**Asking for help.** Every command has a manual page: `man ls` (press `q` to leave it, space for the next page).
-Most also print a short summary with `--help`:
+- `cd` is **built in**: it is a part of bash itself. It has to be, because a separate program could not change the folder
+  of the shell that started it.
+- `ls` is an **alias**: a short name for a longer command. When you type `ls`, bash runs `ls --color=auto`, the ordinary
+  `ls` program with one option added. That option makes the folders blue. (Chapter 12 shows where aliases are set.)
+- `whoami` is a **program**, the file `/usr/bin/whoami`. It prints your user name.
+
+Once you have used a program in this terminal, the answer changes a little: `type cat` now says
+`cat is hashed (/usr/bin/cat)`. Bash remembers where it found the program, so it need not search again.
+
+**Asking for help.** Almost every program has a manual page, and `man` opens it. The page fills the whole terminal, and
+your prompt is gone until you leave. So learn the way out before you go in: **press `q`** (quit), and the prompt is back.
+Inside, space shows the next page and `b` goes one page back:
+
+```bash run
+man ls
+```
+
+(Commands built into bash, like `cd`, have no page of their own; `help cd` explains them.)
+
+Most programs also print a short summary with `--help`:
+
+```bash run
+ls --help | head -3
+```
 
 ```text
-$ ls --help | head -3
 Usage: ls [OPTION]... [FILE]...
 List information about the FILEs (the current directory by default).
 Sort entries alphabetically if none of -cftuvSUX nor --sort is specified.
 ```
 
-Chapter 3 shows how to read man pages quickly.
+(`| head -3` keeps only the first three lines; chapter 4 is about that `|`.) Chapter 3 shows how to read man pages
+quickly.
 
-**About this machine.** `uname -a` prints the kernel's version, and `cat /etc/os-release` names the distribution.
-One surprise: in this lab, `uname -r` shows the kernel of the computer that hosts the lab (tonight `7.0.0-43-generic`),
-because a lab machine is a **container**, a walled-off part of that computer that shares its kernel, while the files
-and tools around it are Ubuntu's:
+**About this machine.** `cat /etc/os-release` names the distribution (here only its first two lines):
+
+```bash run
+head -2 /etc/os-release
+```
 
 ```text
-$ cat /etc/os-release | head -2
 PRETTY_NAME="Ubuntu 24.04.5 LTS"
 NAME="Ubuntu"
 ```
+
+`uname -r` prints the kernel's version, and here comes a surprise: it is not Ubuntu 24.04's own kernel. A lab machine is
+a **container**, a walled-off part of a bigger computer. The files and tools in it are Ubuntu's, but the kernel is the one
+of the computer that hosts it. When this lesson was written, that was `7.0.0-48-generic`; yours may be another.
 :::
 
 :::step{type=recap}

@@ -24,9 +24,12 @@ Answer the three on-call questions from the access log, and save each answer as 
 :::step{type=concept title="Fields: every line has the same shape"}
 Look at the first lines of the log:
 
+```bash run
+cd /workspace/05-logs
+head -5 access.log
+```
+
 ```text
-$ cd /workspace/05-logs
-$ head -5 access.log
 2026-11-19T12:00:00 10.0.0.31 POST /targets 200 32ms
 2026-11-19T12:00:09 10.0.0.12 POST /status 200 306ms
 2026-11-19T12:00:18 10.0.0.12 POST /status 200 52ms
@@ -56,14 +59,33 @@ The **duration** is how long the server took. Anything over a second feels broke
 :::step{type=try title="grep: keep the lines you care about"}
 `grep` prints the lines that contain some text. It is the most used tool on any server:
 
+```bash run
+grep /images access.log | head -3
+```
+
 ```text
-$ grep /images access.log | head -3
 2026-11-19T12:00:36 10.0.0.31 POST /images 200 122ms
 2026-11-19T12:02:51 10.0.1.7 POST /images 200 363ms
 2026-11-19T12:04:21 10.0.3.15 POST /images 200 289ms
-$ grep -c /images access.log
+```
+
+With `-c` it counts them instead. All requests for `/images`:
+
+```bash run
+grep -c /images access.log
+```
+
+```text
 58
-$ grep -c " 404 " access.log
+```
+
+All requests that were answered with "404 not found":
+
+```bash run
+grep -c " 404 " access.log
+```
+
+```text
 13
 ```
 
@@ -80,8 +102,11 @@ The options you will use every day:
 That last one is a **regular expression**: `5[0-9]{2}` means a 5 followed by exactly two digits, so any status from
 500 to 599:
 
+```bash run
+grep -E " 5[0-9]{2} " access.log | head -3
+```
+
 ```text
-$ grep -E " 5[0-9]{2} " access.log | head -3
 2026-11-19T12:00:45 10.0.1.7 POST /status 502 3263ms
 2026-11-19T12:00:54 10.0.1.7 GET /sky 503 1090ms
 2026-11-19T12:03:09 10.0.0.12 GET /sky 502 2841ms
@@ -95,15 +120,35 @@ for meaning. For meaning, there is a better tool.
 `awk` splits every line into fields, `$1` to `$6` here, and lets you test them and print them. Its programs go in single
 quotes, in the shape `'condition {action}'`:
 
+```bash run
+awk '{print $2}' access.log | head -3
+```
+
 ```text
-$ awk '{print $2}' access.log | head -3
 10.0.0.31
 10.0.0.12
 10.0.0.12
-$ awk '$5 == 404' access.log | head -2
+```
+
+There is only an action here, `{print $2}`, so it runs on every line: print the second field. The other way round, with
+only a condition, awk prints the lines where the condition is true:
+
+```bash run
+awk '$5 == 404' access.log | head -2
+```
+
+```text
 2026-11-19T12:09:27 10.0.2.9 GET /sky 404 69ms
 2026-11-19T12:11:06 10.0.4.2 POST /targets 404 116ms
-$ awk '$5 == 404 {print $4}' access.log | sort | uniq -c
+```
+
+And with both: for the lines where the status is 404, print the page. The rest of the line is chapter 4's counting:
+
+```bash run
+awk '$5 == 404 {print $4}' access.log | sort | uniq -c
+```
+
+```text
       2 /login
       4 /sky
       1 /status
@@ -111,10 +156,6 @@ $ awk '$5 == 404 {print $4}' access.log | sort | uniq -c
       2 /targets/next
       1 /tonight
 ```
-
-1. With only an action, `{print $2}` runs on every line.
-2. With only a condition, `$5 == 404`, awk prints the lines where it is true.
-3. With both: for the lines where the status is 404, print the page.
 
 Conditions can compare numbers (`$5 >= 500`), and join with `&&` (and) and `||` (or). Unlike grep, `$5 >= 500` looks
 at **the status field only**, so a duration can never be mistaken for a status.
@@ -127,12 +168,15 @@ grep or awk keeps the lines, sort and uniq count them, head keeps the top: each 
 like `/targets 200`.)
 :::
 
-:::step{type=concept title="A script is just your pipeline, saved"}
+:::step{type=concept title="A script is just your pipeline, saved" file="05-logs/count_5xx.sh" line="1-3"}
 Once a pipeline answers a question, save it as a **script**, so the next on-call person runs one command. A script is a
-text file of commands. Open `count_5xx.sh`:
+text file of commands. Here is `count_5xx.sh`, which is waiting for your pipeline (it is open in the editor too):
+
+```bash run
+cat count_5xx.sh
+```
 
 ```text
-$ cat count_5xx.sh
 #!/usr/bin/env bash
 # count_5xx.sh LOGFILE: print how many requests failed with a 5xx status (500 to 599). Just the number.
 # TODO (task count_5xx): your pipeline here. It reads the log file given as "$1".
@@ -143,22 +187,23 @@ $ cat count_5xx.sh
 3. `"$1"` is the **first argument**: when you run `bash count_5xx.sh access.log`, `"$1"` is `access.log`. Use
    `"$1"` and never a fixed name, and the script works on tomorrow's log too.
 
-Run a script with `bash count_5xx.sh access.log`. Chapter 10 is all about scripts; this is all you need today.
+You run a script with `bash` and its name, then its arguments: `bash count_5xx.sh access.log`. It prints nothing yet,
+because it has only comments. Chapter 10 is all about scripts; this is all you need today.
 :::
 
-:::step{type=task task=count_5xx title="Your turn: how many failed?"}
+:::step{type=task task=count_5xx title="Your turn: how many failed?" file="05-logs/count_5xx.sh" line="3"}
 Finish `count_5xx.sh`: it prints **just the number** of requests whose status is from **500 to 599**, for the log file
 given as `"$1"`.
 
-```bash
+```bash run
 bash count_5xx.sh access.log
 ```
 
 The check runs it on two logs it has never seen, so use `"$1"`, not `access.log`. Press **Check**. On this
 afternoon's log the answer is 60 (21 + 20 + 19, from the worked example below).
 
-Your steps, in words: on the one line under the comments, an `awk` with the condition "status is at least 500 and at
-most 599" on the file `"$1"`, piped into the tool that counts lines.
+One line under the comments is enough, and you have both pieces for it: a condition on a field, from the step about `awk` (it also
+says how to join two conditions), and the tool that counts lines, from chapter 3.
 
 The usual slips, each one tried against the check:
 
@@ -171,8 +216,12 @@ The usual slips, each one tried against the check:
 :::step{type=example title="Worked example: the status codes, ranked"}
 Before the next two scripts, here is the "sort, count, sort by count" shape from chapter 4, on the status field:
 
+```bash run
+cd /workspace/05-logs
+awk '{print $5}' access.log | sort | uniq -c | sort -rn
+```
+
 ```text
-$ awk '{print $5}' access.log | sort | uniq -c | sort -rn
     282 200
      30 201
      21 500
@@ -185,64 +234,101 @@ $ awk '{print $5}' access.log | sort | uniq -c | sort -rn
 In one line: 60 of 400 requests failed on the server's side (500, 502, 503), 15 percent. That alone explains the
 teacher's email.
 
-Swap `$5` for `$2` and the same pipeline ranks IP addresses instead, which is your next task. Add `head -3` for the top
-three, and one more `awk '{print $2}'` at the very end to drop the counts and keep only the addresses.
+Which three pages are asked for most? Another field, the same shape, and `head -3` for the top three:
+
+```bash run
+awk '{print $4}' access.log | sort | uniq -c | sort -rn | head -3
+```
+
+```text
+     64 /targets
+     58 /tonight
+     58 /images
+```
+
+Often you want the names without the counts, for example to hand them to another tool. The counts were only needed for
+the sorting. Look at the lines above with awk's eyes: the count is now field 1, and the page is field 2. So one more
+`awk` at the very end keeps the page alone:
+
+```bash run
+awk '{print $4}' access.log | sort | uniq -c | sort -rn | head -3 | awk '{print $2}'
+```
+
+```text
+/targets
+/tonight
+/images
+```
+
+The first `awk` picks a field of the log. The last one picks a field of what `uniq -c` made. They look alike, but they
+read different lines.
 :::
 
-:::step{type=task task=top_ips title="Your turn: who is hammering us?"}
+:::step{type=task task=top_ips title="Your turn: who is hammering us?" file="05-logs/top_ips.sh" line="3"}
 Finish `top_ips.sh`: it prints the **3 IP addresses with the most requests**, busiest first, one per line, and nothing
-else (no counts).
+else (no counts). It works for any log file, given as `"$1"`.
 
-```bash
+```bash run
 bash top_ips.sh access.log
 ```
+
+You should see three addresses that start with `10.0.`, and nothing beside them.
 
 Press **Check**.
 
 The usual slip, tried against the check: stopping after `head -3`. The lines still start with their counts, like
-`60 192.168.7.62`, and the task wants the addresses alone. The last `awk '{print $2}'` keeps only the second field of
-each line.
+`60 192.168.7.62`, and the task wants the addresses alone.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 What does `sort -k6 access.log` sort by?
 :::
-- [ ] The whole line
-- [x] The 6th field (the duration), but as text, so `100ms` comes before `1012ms` and `101ms`
-- [ ] The 6th field, as a number
+- [ ] The 6th field as a number, so `101ms` comes before `1012ms`
+- [x] The 6th field as text, so `1012ms` comes before `101ms`
+- [ ] The first six fields of each line, joined into one text
 :::explain
-`-k6` picks the field, but without `-n` sort compares text, character by character. As text, `1012ms` sorts before
-`101ms`. `-n` makes it compare numbers, and it reads the number at the start of `306ms` as 306.
+`-k6` picks the field, here the duration. Without `-n`, sort compares text, character by character: `1012ms` and `101ms` differ
+at the fourth one, and there `2` comes before `m`. `-n` makes it compare numbers, and it reads the number at the start of
+`306ms` as 306.
 :::
 :::
 
 :::step{type=try title="Sorting by a field"}
 See the difference `-n` makes:
 
+```bash run
+sort -k6 access.log | head -3
+```
+
 ```text
-$ sort -k6 access.log | head -3
 2026-11-19T12:15:36 10.0.0.12 GET /targets/next 200 100ms
 2026-11-19T12:10:12 10.0.1.44 POST /targets 503 1012ms
 2026-11-19T12:12:00 10.0.1.7 GET /sky 404 101ms
-$ sort -k6 -n access.log | head -2
+```
+
+```bash run
+sort -k6 -n access.log | head -2
+```
+
+```text
 2026-11-19T12:04:57 10.0.3.15 POST /targets 200 10ms
 2026-11-19T12:40:39 10.0.0.12 POST /images 200 11ms
 ```
 
-As text, the order is nonsense. As numbers, the fastest requests come first. `-r` reverses it.
+As text, the order is nonsense. As numbers, the two fastest requests come first. One more option, `-r`, turns any order
+around.
 :::
 
-:::step{type=task task=slowest title="Your turn: the slowest requests"}
-Finish `slowest.sh`: it prints the **3 slowest requests**, the whole lines, slowest first.
+:::step{type=task task=slowest title="Your turn: the slowest requests" file="05-logs/slowest.sh" line="3"}
+Finish `slowest.sh`: it prints the **3 slowest requests** of the log file given as `"$1"`: the whole lines, slowest
+first.
 
-```bash
+```bash run
 bash slowest.sh access.log
 ```
 
-Press **Check**.
-
-Your steps, in words: `sort` by field 6, as numbers, reversed, then keep the first three lines.
+On this afternoon's log, all three took almost 4 seconds. Press **Check**.
 
 The usual slip, tried against the check: `sort -k6 -r` without `-n`. It sorts the durations as text, so a `999ms`
 beats a `4992ms`, and Check shows the three lines it expected next to yours.
@@ -252,31 +338,37 @@ beats a `4992ms`, and Check shows the three lines it expected next to yours.
 :::question
 Why is `awk '$5 >= 500'` safer than `grep 5` for finding failed requests?
 :::
-- [ ] awk is faster
-- [x] awk tests only the status field; grep 5 matches a 5 anywhere, in times, addresses and durations
-- [ ] grep cannot find numbers
+- [ ] grep stops at the first match, awk reads the whole file
+- [ ] awk is much faster, and a log can have millions of lines
+- [x] awk looks at the status only, grep finds a 5 anywhere in the line
 :::explain
-grep searches the whole line for text. awk understands fields, so it can ask exactly the question you mean.
+grep searches the whole line for text, so a 5 in the time, in the address or in the duration counts too. awk understands fields,
+so it can ask exactly the question you mean.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Your script says `awk '$5 >= 500' access.log | wc -l`. What goes wrong tomorrow?
+Your script says `awk '$5 >= 500' access.log | wc -l`. Tomorrow you run it on another log: `bash count_5xx.sh new.log`. What do
+you get?
 :::
-- [ ] Nothing
-- [x] It always reads today's `access.log`, whatever file you give it
-- [ ] awk forgets the condition
+- [ ] One number for both files together
+- [x] The number for `access.log` once more
+- [ ] An error, because the script takes no file name
 :::explain
-A fixed file name ignores the argument. `"$1"` uses whatever file the person running the script gives it.
+A fixed file name ignores the argument, and nobody warns you. `"$1"` uses whatever file the person running the script gives it.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: more awk, and where real logs live"}
 **awk can do arithmetic.** `END` runs once, after the last line; `NR` is the number of lines read:
 
+```bash run
+cd /workspace/05-logs
+awk '{sum += $6} END {print sum / NR " ms on average"}' access.log
+```
+
 ```text
-$ awk '{sum += $6} END {print sum / NR " ms on average"}' access.log
 556.438 ms on average
 ```
 
@@ -304,7 +396,7 @@ You can now:
 
 Next, chapter 6: finding any file, and any line of text, on a whole server.
 
-:::photo{src="/lesson-images/linux/linux-05-notes.webp" alt="Handwritten notes about reading logs: 5xx = our fault; grep -c, -v, -i, -E; awk '$5 >= 500'; sort -k6 -n -r | head -3; scripts read '$1'" ai="true"}
+:::photo{src="/lesson-images/linux/linux-05-notes.webp" alt="Handwritten notes about reading logs: 5xx = our fault; grep -c, -v, -i, -E; awk '$5 >= 500'; sort -k6 -n -r | head -3; scripts read &quot;$1&quot;" ai="true"}
 One page of notes for this chapter.
 :::
 :::

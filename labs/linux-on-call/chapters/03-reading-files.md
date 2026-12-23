@@ -32,28 +32,56 @@ the last screenful stays. Linux has a tool for each way of looking:
 | `less file` | one screen at a time, to scroll and search | reading a long file |
 | `wc file` | counts: lines, words, bytes | how big is it? |
 
+Start with the first five lines of the observations:
+
+```bash run
+cd /workspace/03-reading-files
+head -5 observations.csv
+```
+
 ```text
-$ cd /workspace/03-reading-files
-$ head -5 observations.csv
 obs_id,dish,target,minutes,signal
 10001,dish-1,Sun,10,weak
 10002,dish-3,Cygnus A,60,strong
 10003,dish-3,Crab Nebula,30,weak
 10004,dish-3,Saturn,10,good
-$ tail -n 4 app.log
+```
+
+The first line is special: it is the **header**, the names of the columns. A `.csv` file (comma-separated values) is a
+table written as text, one row per line, columns separated by commas.
+
+Now the last four lines of the log:
+
+```bash run
+tail -n 4 app.log
+```
+
+```text
 2026-11-24 05:56:32 INFO  capture=20596 dish moved to target
 2026-11-24 05:57:39 INFO  capture=20597 calibration done
 2026-11-24 05:58:46 INFO  capture=20598 dish moved to target
 2026-11-24 05:59:53 INFO  capture=20599 capture saved
 ```
 
-The first line of `observations.csv` is special: it is the **header**, the names of the columns. A `.csv` file
-(comma-separated values) is a table written as text, one row per line, columns separated by commas.
+**less** is the one you will use most on real servers. It opens a file of any size at once, because it only reads what
+fits on the screen. It also takes over the whole terminal: there is no prompt, and what you type now goes to `less`. So
+learn its keys before you open it, and the last one first:
 
-**less**, the one you will use most on real servers, opens a file of any size instantly, because it only reads what
-fits on the screen. Inside it: **space** for the next page, **b** to go back, **/word** then Enter to search, **n** for
-the next match, **G** for the end, **g** for the start, **q** to quit. Try `less app.log` now, search for `/ERROR`, and
-press `q` when you are done.
+| Key | Does |
+|---|---|
+| **q** | quit: back to your prompt |
+| **space**, **b** | one page on, one page back |
+| **/word** then Enter | search for a word; **n** goes to the next match |
+| **G**, **g** | the end of the file, the start |
+
+Open the log. Type `/ERROR` and press Enter, press `n` a few times, and press `q` when you are done:
+
+```bash run
+less app.log
+```
+
+At the bottom of the screen `less` shows the file's name, then a `:` while there is more to read, and `(END)` on the last
+page.
 
 **Check yourself:** which command shows the first line of a file, and only that? (`head -n 1 file`, or `head -1 file`.)
 :::
@@ -61,31 +89,47 @@ press `q` when you are done.
 :::step{type=try title="How big is it?"}
 `wc` (word count) counts lines, words and bytes:
 
+```bash run
+wc observations.csv
+```
+
 ```text
-$ wc observations.csv
  1249  1951 39549 observations.csv
-$ wc -l observations.csv app.log
+```
+
+1,249 lines, 1,951 words, 39,549 bytes. `-l` asks for lines only, and you may give several files:
+
+```bash run
+wc -l observations.csv app.log
+```
+
+```text
  1249 observations.csv
   600 app.log
  1849 total
 ```
 
-1,249 lines, 1,951 words, 39,549 bytes. `-l` asks for lines only. Notice the file's name is repeated in the answer.
-When you want **just the number** (to save it, or to use it in a calculation), give `wc` the file through `<`, so it
-never learns the name:
+Notice that the file's name is repeated in the answer. When you want **just the number** (to save it, or to use it in a
+calculation), give `wc` the file through `<`, so it never learns the name:
+
+```bash run
+wc -l < observations.csv
+```
 
 ```text
-$ wc -l < observations.csv
 1249
 ```
 
 `ls -lh` shows sizes in a human-friendly way (`-h` for human):
 
+```bash run
+ls -lh
+```
+
 ```text
-$ ls -lh
 total 76K
--rw-r--r-- 1 learner learner 34K Nov 22 18:15 app.log
--rw-r--r-- 1 learner learner 39K Nov 22 18:15 observations.csv
+-rw-r--r-- 1 learner learner 34K Dec 23 20:57 app.log
+-rw-r--r-- 1 learner learner 39K Dec 23 20:57 observations.csv
 ```
 :::
 
@@ -93,8 +137,8 @@ total 76K
 :::question
 `wc -l observations.csv` says 1249. How many **observations** are in the file?
 :::
-- [ ] 1249
 - [x] 1248
+- [ ] 1249
 - [ ] 1250
 :::explain
 Every line is counted, including the header line with the column names. One line is not an observation.
@@ -105,8 +149,8 @@ Every line is counted, including the header line with the column names. One line
 How many observations did Tara record? Write **just the number** into `answer-observations.txt` in
 `/workspace/03-reading-files`. Careful with the header. Press **Check**.
 
-Your steps, in words: count the lines with `wc -l`, take one off for the header, and `echo` that number into the
-file (chapter 1's `echo ... >`).
+You have both pieces: the tool that counts lines, which you have just used, and chapter 1's `echo ... >`, which puts into a file
+whatever you tell it to.
 
 The usual slip, tried against the check: `wc -l observations.csv > answer-observations.txt`. It saves
 `1249 observations.csv`: the file's name is in it, and the header was counted. Check notices the 1249 and reminds
@@ -115,32 +159,74 @@ you about the header.
 
 :::step{type=example title="Worked example: reading a log like an engineer"}
 A log is read from the end, because the newest lines are at the bottom, and from the middle when you know what you
-are looking for. Here is the start of last night's log, then a look at line numbers, then any lines you like:
+are looking for. Here is the start of last night's log:
+
+```bash run
+cd /workspace/03-reading-files
+head -3 app.log
+```
 
 ```text
-$ head -3 app.log
 2026-11-23 20:00:00 INFO  capture=20000 data copied to archive
 2026-11-23 20:01:07 INFO  capture=20001 calibration done
 2026-11-23 20:02:14 INFO  capture=20002 data copied to archive
-$ cat -n observations.csv | head -3
-     1  obs_id,dish,target,minutes,signal
-     2  10001,dish-1,Sun,10,weak
-     3  10002,dish-3,Cygnus A,60,strong
-$ sed -n "500,502p" observations.csv
+```
+
+Every log line starts with the date and time, then a **level**: `INFO` (all is well), `WARN` (worth a look), `ERROR`
+(something failed). That shape is common to most servers' logs, though each program chooses its own exact layout. (This
+log has 23 `ERROR` lines; chapter 4 counts them with one command.)
+
+`cat -n` numbers the lines. Handy when someone says "look at line 500":
+
+```bash run
+cat -n observations.csv | head -3
+```
+
+```text
+     1	obs_id,dish,target,minutes,signal
+     2	10001,dish-1,Sun,10,weak
+     3	10002,dish-3,Cygnus A,60,strong
+```
+
+(The `|` hands the result of `cat -n` to `head -3`, which keeps three lines of it. That is a pipe, the subject of
+chapter 4.)
+
+And `sed -n "500,502p"` prints only lines 500 to 502. (`sed` can do much more; this one use is worth remembering.)
+
+```bash run
+sed -n "500,502p" observations.csv
+```
+
+```text
 10499,dish-3,Vela Pulsar,10,weak
 10500,dish-1,Pleiades,5,good
 10501,dish-1,Sun,30,weak
 ```
 
-1. Every log line starts with the date and time, then a **level**: `INFO` (all is well), `WARN` (worth a look),
-   `ERROR` (something failed). That shape is common to most servers' logs, though each program chooses its own
-   exact layout. (This log has 23 `ERROR` lines; chapter 4 counts them with one command.)
-2. `cat -n` numbers the lines. Handy when someone says "look at line 500".
-3. `sed -n "500,502p"` prints only lines 500 to 502. (`sed` can do much more; this one use is worth remembering.)
+**Watching a log live.** The most useful of all on a working server is **`tail -f`** (follow). It shows the last lines,
+then **keeps waiting**, and prints each new line the moment it is written. Engineers keep a `tail -f` open in one terminal
+during almost every incident.
 
-And the most useful of all on a live server: **`tail -f app.log`** (follow) shows the last lines, then **keeps
-waiting** and prints each new line the moment it is written. You watch the log live while you test something; `Ctrl+C`
-stops it. Engineers keep a `tail -f` open in one terminal during almost every incident.
+`app.log` is finished: nobody writes to it any more. So make a small log that can still grow, and follow it:
+
+```bash run
+echo "20:00 dish 1 moves" > live.log
+tail -f live.log
+```
+
+```text
+20:00 dish 1 moves
+```
+
+The prompt does not come back, because `tail` is waiting for more. Open a second terminal with the **+** beside the
+Terminal tab, and add a line from there (`>>` adds to the end of a file):
+
+```bash run
+echo "20:01 dish 2 moves" >> /workspace/03-reading-files/live.log
+```
+
+Look at the first terminal: the new line is there. Go back to it and press **Ctrl+C**, which stops `tail` and gives you
+the prompt again. You can close the second terminal.
 :::
 
 :::step{type=task task=last_lines title="Your turn: the end of the night"}
@@ -150,18 +236,24 @@ Anjali wants the end of the night on her desk. Save the **last 20 lines** of `ap
 `wc -l recent.log` should say 20, and `head -1 recent.log` should be a line from about 5:40 in the morning (ours:
 `2026-11-24 05:40:40 INFO  capture=20580 capture saved`). Press **Check**.
 
-Your steps, in words: `tail` with the option for 20 lines, and `>` to send the result into `recent.log` instead of
-the screen.
+Two pieces again. The table at the start of this chapter shows how to ask for the last lines, as many as you like. And the `>`
+that you used with `echo` works behind every command: what would have come to the screen goes into the file.
 
 The usual slip, tried against the check: running it a second time with `>>` instead of `>`. `>>` **adds** to the end
 of a file (chapter 4), so `recent.log` had 40 lines, and Check said so. `>` replaces the file's contents each time.
 :::
 
 :::step{type=concept title="Help when you need it: man pages"}
-Nobody remembers every option of every command. Professionals look things up, all the time, with **man** (manual):
+Nobody remembers every option of every command. Professionals look things up, all the time, with **man** (manual). A man
+page opens in `less`, so the keys are the ones you know: space for more, `/word` to search, **`q` to leave**:
+
+```bash run
+man wc
+```
+
+Its first screen (as wide as your terminal, so your lines may break in other places):
 
 ```text
-$ man wc | sed -n "1,12p"
 WC(1)                                     User Commands                                     WC(1)
 
 NAME
@@ -177,13 +269,15 @@ DESCRIPTION
 ```
 
 Every man page has the same parts: **NAME** (one line), **SYNOPSIS** (how to call it: `[...]` means optional, `...`
-means "as many as you like"), **DESCRIPTION** and the options, and at the end **EXAMPLES** on many pages. A man page
-opens in `less`, so `/word` searches it and `q` leaves.
+means "as many as you like"), **DESCRIPTION** and the options, and at the end **EXAMPLES** on many pages.
 
 Don't know the command's name? `man -k` searches the one-line descriptions:
 
+```bash run
+man -k "last part"
+```
+
 ```text
-$ man -k "last part"
 tail (1)             - output the last part of files
 ```
 
@@ -193,14 +287,14 @@ several.)
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-A log file is 4 GB. Which command opens it fastest?
+A log file is 4 GB. Which command lets you start reading it at once?
 :::
-- [ ] `cat app.log`
 - [x] `less app.log`
-- [ ] Opening it in a text editor
+- [ ] `cat app.log`
+- [ ] `nano app.log`
 :::explain
-`less` reads only the part on the screen, so it opens instantly whatever the size. `cat` would print all 4 GB, and an
-editor would try to load all of it into memory first.
+`less` reads only the part on the screen, so it opens at once, whatever the size. `cat` would send all 4 GB past your eyes, and
+an editor like `nano` reads the whole file into memory before you see the first line.
 :::
 :::
 
@@ -208,11 +302,12 @@ editor would try to load all of it into memory first.
 :::question
 You want to watch new lines arrive in `app.log` while the dishes move. Which command?
 :::
-- [ ] `tail app.log`
+- [ ] `tail -n 100 app.log`
 - [x] `tail -f app.log`
 - [ ] `head -f app.log`
 :::explain
-`-f` (follow) keeps the file open and prints each new line as it is written. `Ctrl+C` stops it.
+`-f` (follow) keeps the file open and prints each new line as it is written. `Ctrl+C` stops it. Without `-f`, `tail` prints the
+last lines of this moment and ends. New lines arrive at the end of a log, so `head` looks in the wrong place.
 :::
 :::
 

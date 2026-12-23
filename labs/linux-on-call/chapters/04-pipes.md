@@ -9,9 +9,9 @@ do one thing**, and two simple ideas for joining them: **redirection** (sending 
 (sending one tool's output straight into the next tool). Together they are the reason one line in a Linux terminal can
 replace a whole program.
 
-Pipes came from a 1964 note by **Doug McIlroy** at Bell Labs: "We should have some ways of coupling programs like a
-garden hose: screw in another segment when it becomes necessary to massage data in another way." In 1973 Ken Thompson
-added them to Unix, in one night. Oil and water have travelled the same way for a century: one long line, made of
+Pipes came from a 1964 note by **Doug McIlroy** at Bell Labs. Programs, he wrote, should connect "like garden hose":
+"screw in another segment when it becomes necessary to massage data in another way." Some eight years later Ken Thompson
+added pipes to Unix, in one night. Oil and water have travelled the same way for a century: one long line, made of
 sections joined end to end.
 
 :::photo{src="/lesson-images/linux/pipeline.webp" alt="A long silver pipeline on supports runs across green land towards distant mountains, beside a marker post numbered 562" credit="Luca Galuzzi (Lucag)" license="CC BY-SA 2.5" source="https://commons.wikimedia.org/wiki/File:Trans-Alaska_Pipeline_System_Luca_Galuzzi_2005.jpg"}
@@ -50,13 +50,29 @@ A program has one way in (0) and two ways out (1 for results, 2 for problems). R
 
 Careful with `>`: it **empties the file first**. `>>` adds to the end:
 
+```bash run
+echo one > /tmp/x.txt
+echo two >> /tmp/x.txt
+cat /tmp/x.txt
+```
+
 ```text
-$ echo one > /tmp/x.txt; echo two >> /tmp/x.txt; cat /tmp/x.txt
 one
 two
-$ echo three > /tmp/x.txt; cat /tmp/x.txt
+```
+
+Now `>` once more, on the same file:
+
+```bash run
+echo three > /tmp/x.txt
+cat /tmp/x.txt
+```
+
+```text
 three
 ```
+
+Both older lines are gone, without a question.
 
 **Check yourself:** you run `ls nope > out.txt`. The file does not exist, so `ls` complains. Is the complaint in
 `out.txt`? (No: complaints go to stream 2, and only stream 1 was redirected. You see the message on the screen, and
@@ -64,9 +80,12 @@ three
 :::
 
 :::step{type=try title="Split the build's output"}
+```bash run
+cd /workspace/04-pipes
+./build.sh
+```
+
 ```text
-$ cd /workspace/04-pipes
-$ ./build.sh
 Building target pages...
 warning: photo crab-nebula.jpg is larger than 1 MB
 Building sky pages...
@@ -79,12 +98,23 @@ Build finished with 2 errors.
 (`./build.sh` runs the program `build.sh` from this folder; chapter 7 explains the `./`.) Now send stdout into a
 file, and see what is left on the screen:
 
+```bash run
+./build.sh > /tmp/out.txt
+```
+
 ```text
-$ ./build.sh > /tmp/out.txt
 warning: photo crab-nebula.jpg is larger than 1 MB
 error: tonight.html links to a missing chart orion.png
 error: about.html has no title
-$ cat /tmp/out.txt
+```
+
+And what went into the file?
+
+```bash run
+cat /tmp/out.txt
+```
+
+```text
 Building target pages...
 Building sky pages...
 Packing photos...
@@ -113,8 +143,14 @@ stream 2 alone.
 A **pipe**, written `|`, connects stdout of the command on its left to stdin of the command on its right. No file in
 between; the data flows straight through, a line at a time.
 
+This folder has its own copy of the two files of chapter 3, `app.log` and `observations.csv`. How many errors were there
+last night?
+
+```bash run
+grep ERROR app.log | wc -l
+```
+
 ```text
-$ grep ERROR ../03-reading-files/app.log | wc -l
 23
 ```
 
@@ -129,12 +165,22 @@ Three more tools make pipes powerful:
 | `uniq` | removes repeated lines **that sit next to each other** (`-c` counts them) |
 | `cut -d, -f3` | keeps one column (`-f3`, the third) of lines split by a character (`-d,`, a comma) |
 
-`uniq` only looks at neighbours. That is why the classic pattern is **sort first, then uniq**:
+`uniq` only looks at neighbours. That is why the classic pattern is **sort first, then uniq**. Watch what happens without
+the `sort`. The list has 64 lines:
+
+```bash run
+wc -l targets.txt
+```
 
 ```text
-$ wc -l targets.txt
 64 targets.txt
-$ uniq targets.txt | wc -l
+```
+
+```bash run
+uniq targets.txt | wc -l
+```
+
+```text
 58
 ```
 
@@ -151,14 +197,28 @@ Each command reads the stream from the one before it and passes its result to th
 :::step{type=example title="Worked example: the most observed targets"}
 Here is a pipeline built one piece at a time, the way engineers really build them: run, look, add the next piece.
 
+First, `sort` puts equal lines next to each other (`head -5` shows the first five):
+
+```bash run
+cd /workspace/04-pipes
+sort targets.txt | head -5
+```
+
 ```text
-$ sort targets.txt | head -5
 Andromeda Galaxy
 Andromeda Galaxy
 Andromeda Galaxy
 Andromeda Galaxy
 Andromeda Galaxy
-$ sort targets.txt | uniq -c
+```
+
+Then `uniq -c` squeezes each group into one line, with its count in front:
+
+```bash run
+sort targets.txt | uniq -c
+```
+
+```text
       8 Andromeda Galaxy
       7 Crab Nebula
       4 Cygnus A
@@ -168,23 +228,43 @@ $ sort targets.txt | uniq -c
       2 Pleiades
      11 Saturn
       6 Vela Pulsar
-$ sort targets.txt | uniq -c | sort -rn | head -3
+```
+
+Last, `sort -rn` sorts those lines by the number, biggest first, and `head -3` keeps the top three:
+
+```bash run
+sort targets.txt | uniq -c | sort -rn | head -3
+```
+
+```text
      12 Jupiter
      11 Saturn
       8 Andromeda Galaxy
 ```
 
-1. `sort` puts equal lines next to each other.
-2. `uniq -c` squeezes each group into one line, with its count in front.
-3. `sort -rn` sorts those lines by the number, biggest first; `head -3` keeps the top three.
-
 **Sort, count, sort by count, take the top**: remember this shape. It answers "what happens most?" for any list:
 busiest IP addresses, most common errors, most observed targets. It works the same on 64 lines or 64 million.
 
-The same idea on the CSV from chapter 3, with `cut` taking the target column and `tail -n +2` skipping the header:
+The same idea on `observations.csv`, a table with the target in the third column. `cut` takes that column out:
+
+```bash run
+cut -d, -f3 observations.csv | head -3
+```
 
 ```text
-$ cut -d, -f3 ../03-reading-files/observations.csv | tail -n +2 | sort | uniq -c | sort -rn | head -3
+target
+Sun
+Cygnus A
+```
+
+The first line is the header, the column's name. `tail -n +2` skips it (start at line 2), and the rest is the shape you
+know:
+
+```bash run
+cut -d, -f3 observations.csv | tail -n +2 | sort | uniq -c | sort -rn | head -3
+```
+
+```text
     149 Andromeda Galaxy
     147 Vela Pulsar
     146 Saturn
@@ -195,12 +275,12 @@ $ cut -d, -f3 ../03-reading-files/observations.csv | tail -n +2 | sort | uniq -c
 :::question
 What does `sort targets.txt | uniq | wc -l` print?
 :::
-- [ ] 64, the number of lines in the file
-- [x] 9, the number of different targets
-- [ ] 58
+- [ ] 58, because `uniq` joins only neighbours
+- [x] 9, one for each different target
+- [ ] 64, one for each line of the file
 :::explain
-After sorting, every repeat is next to its twin, so `uniq` leaves one of each: 9 different targets. `sort -u` does
-sort and uniq in one step.
+After sorting, every repeat is next to its twin, so `uniq` leaves one of each: 9 different targets. (58 is what you get without
+the `sort`.) `sort -u` does sort and uniq in one step.
 :::
 :::
 
@@ -210,8 +290,9 @@ alphabetical order, one per line.
 
 `cat tonight-targets.txt` should show 9 lines, starting with `Andromeda Galaxy`. Press **Check**.
 
-Your steps, in words: `sort` the file, pipe it into `uniq`, and redirect the result into `tonight-targets.txt`. (Or
-`sort -u` alone, which does both.)
+You have every piece. One tool puts equal lines next to each other, another keeps one of each, a pipe joins the two, and `>` at the
+end of the line sends the result into the file. (One of the two can even do both jobs alone: the explanation of the last question
+names its option.)
 
 The usual slip, tried against the check: `uniq targets.txt > tonight-targets.txt` without sorting first. That keeps
 58 lines, many targets still repeated, and Check reminds you that `uniq` only merges neighbours.
@@ -221,7 +302,7 @@ The usual slip, tried against the check: `uniq targets.txt > tonight-targets.txt
 :::question
 Which line saves both the results and the problems of `./build.sh` into `all.txt`?
 :::
-- [ ] `./build.sh > all.txt`
+- [ ] `./build.sh 2>&1 > all.txt`
 - [ ] `./build.sh 2> all.txt`
 - [x] `./build.sh > all.txt 2>&1`
 :::explain
@@ -236,9 +317,9 @@ went where the screen used to be.
 :::question
 Why does `uniq` give a wrong answer on a file that is not sorted?
 :::
-- [ ] It only reads the first 10 lines
-- [x] It only removes repeats that sit next to each other
-- [ ] It sorts the file in the wrong order
+- [ ] It compares only the first word of every line
+- [x] It removes a repeat only when it stands right after its twin
+- [ ] It can hold only a few lines in memory at a time
 :::explain
 `uniq` compares each line with the one just before it. That makes it fast and light on memory, and it is why `sort`
 comes first.
@@ -249,8 +330,13 @@ comes first.
 **Exit codes.** Every command also ends with a number, its **exit code**: `0` means success, anything else means
 failure. The shell keeps the last one in `$?`:
 
+```bash run
+cd /workspace/04-pipes
+./build.sh > /dev/null
+echo "exit code: $?"
+```
+
 ```text
-$ ./build.sh > /dev/null; echo "exit code: $?"
 warning: photo crab-nebula.jpg is larger than 1 MB
 error: tonight.html links to a missing chart orion.png
 error: about.html has no title
@@ -262,8 +348,11 @@ builds on this.
 
 **tee**, a T-junction in a pipe: it writes what passes through into a file **and** passes it on:
 
+```bash run
+sort targets.txt | uniq | tee /tmp/t.txt | wc -l
+```
+
 ```text
-$ sort targets.txt | uniq | tee /tmp/t.txt | wc -l
 9
 ```
 

@@ -4,13 +4,16 @@ projectors ready, and a news channel has put the observatory's live status on it
 before the eclipse begins, Anjali calls you: "The status app is down. Nothing answers. Someone redeployed it this
 afternoon, from a copy on a laptop. Please, tonight of all nights."
 
-```text
-$ cd /workspace/15-capstone
-$ curl -s http://localhost:8090/health; echo "exit $?"
-exit 7
+```bash run
+cd /workspace/15-capstone
+curl http://localhost:8090/health
 ```
 
-Exit code 7: nothing is listening on port 8090. The app is not running at all.
+```text
+curl: (7) Failed to connect to localhost port 8090 after 0 ms: Couldn't connect to server
+```
+
+Nothing is listening on port 8090. The app is not running at all.
 
 This capstone has no worked example and no recipe. You have every tool you need: reading files (3), permissions (7),
 processes (8), scripts (10), the environment (12), networking (13) and cron (14). The job is the one every on-call
@@ -29,16 +32,29 @@ Bring the observatory's app back on port 8090, then write a watchdog that restar
 :::step{type=try title="Look before you touch"}
 Start, as always, by looking. Here is everything the app needs, in one folder:
 
+```bash run
+cd /workspace/15-capstone
+ls
+ls -l app
+```
+
 ```text
-$ ls
 app  watchdog.sh
-$ ls -l app
 total 16
--rw-r--r-- 1 learner learner   70 Nov 22 18:29 app.env
--rw-r--r-- 1 learner learner 1225 Nov 22 18:29 server.py
--rw-r--r-- 1 learner learner  320 Nov 22 18:29 start.sh
----------- 1 learner learner  247 Nov 22 18:29 tonight.json
-$ cat app/start.sh
+-rw-r--r-- 1 learner learner   70 Dec 23 20:57 app.env
+-rw-r--r-- 1 learner learner 1225 Dec 23 20:57 server.py
+-rw-r--r-- 1 learner learner  320 Dec 23 20:57 start.sh
+---------- 1 learner learner  247 Dec 23 20:57 tonight.json
+```
+
+`start.sh` starts the app, and `app.env` holds its settings. Read both:
+
+```bash run
+cat app/start.sh
+cat app/app.env
+```
+
+```text
 #!/usr/bin/env bash
 # start.sh: start the Tara observatory app in the background.
 # Its output goes to logs/app.log and its process id to app.pid.
@@ -47,14 +63,13 @@ set -a; . ./app.env; set +a
 nohup python3 server.py >> logs/app.log 2>&1 &
 echo $! > app.pid
 echo "Tara app started (PID $(cat app.pid)) on port $PORT"
-$ cat app/app.env
 # Settings for the Tara observatory app.
 PORT=8090
 APP_ENV=production
 ```
 
-Read every line, slowly. Something in `ls -l` should already worry you, and `start.sh` names a file in a folder that
-is not in the listing. (`set -a` exports every variable that `app.env` sets, so the app sees them: chapter 12.)
+Read every line, slowly. Two of the four lines of `ls -l` should already worry you, and `start.sh` names a file in a folder
+that is not in the listing. (`set -a` exports every variable that `app.env` sets, so the app sees them: chapter 12.)
 :::
 
 :::step{type=concept title="How on-call engineers work"}
@@ -82,14 +97,14 @@ There are **three** separate problems. Each one hides the next.
 
 :::step{type=predict title="Guess first"}
 :::question
-`start.sh` prints "Tara app started (PID 1367) on port 8090", but `curl` still gets no answer. What does that tell you?
+`start.sh` prints "Tara app started (PID 1367) on port 8090", but `curl` still gets no answer. What has most likely happened?
 :::
-- [ ] curl is broken
-- [x] The script started the app, but the app died right after; its log will say why
-- [ ] The app needs a minute to warm up
+- [x] The app was started, and ended right after that
+- [ ] The app runs, but on another port than the one it says
+- [ ] The app runs, and needs a minute before it can answer
 :::explain
 `start.sh` only launches the app in the background and prints a message; it never checks that the app stayed up. The
-app's own errors go to `logs/app.log`. "Started" is a promise, not a fact.
+app's own errors go to `logs/app.log`, so that is where to look next. "Started" is a promise, not a fact.
 :::
 :::
 
@@ -100,15 +115,26 @@ In `/workspace/15-capstone/app`, find and fix every problem, until:
 - `curl -s localhost:8090/health` answers `ok`;
 - `curl -s localhost:8090/tonight` shows tonight's plan, with the Crab Nebula in it.
 
-Do not change `server.py`: fix the server, not the code. The check copies your `app` folder and runs `./start.sh`
-itself, so the fixes must be in the files, not only in your terminal. Press **Check**.
+This is the round to walk, again and again, one fix at a time:
 
-There is no recipe here, only the method, in words: run `./start.sh`; read the **first** line of whatever it says; fix
-that one thing with a tool from the chapters named in the story; run `./start.sh` again; and after every run, check
-for real with `curl` and the app's log, not with what `start.sh` printed.
+```bash run
+cd /workspace/15-capstone/app
+./start.sh
+sleep 1
+curl -s localhost:8090/tonight | head -3
+```
+
+There is no recipe here, only the method. Read the **first** line of whatever `./start.sh` says; fix that one thing with a
+tool from the chapters named in the story; walk the round again. After every run, check for real with `curl` and the app's
+log, not with what `start.sh` printed.
+
+Two rules. Do not change `server.py`: the code is fine, the server around it is not. And give only the permissions that are
+needed: `chmod -R 777` would "work", and it lets everyone on the server rewrite the app (chapter 7), so Check refuses it. The
+check copies your `app` folder and runs `./start.sh` itself, so the fixes must be in the files, not only in your terminal. When
+something is still wrong, it tells you how far the app got. Press **Check**.
 
 One thing we saw on our own run is worth knowing before you start: at one point `start.sh` printed an error **and**
-then `Tara app started (PID 322) on port 8090`, and ended with exit code 0. A script that prints "started" whatever
+then `Tara app started (PID 489) on port 8090`, and ended with exit code 0. A script that prints "started" whatever
 happened is exactly why rule 4 exists.
 
 If you start the app several times while you work, an old copy may still hold the port: `ss -ltnp` shows it, and
@@ -117,60 +143,128 @@ If you start the app several times while you work, an old copy may still hold th
 
 :::step{type=concept title="Never again: a watchdog"}
 Fixing it tonight is half the job. Apps crash: a bad request, a full disk, a power cut at the dish. A **watchdog** is a
-small script, run every minute by cron, that checks the app and starts it again if it is down. On a real server,
-systemd's `Restart=on-failure` (chapter 14) does this for services; a watchdog script is the same idea, and it can also
-catch an app that is running but no longer answering.
+small script, run every minute by cron, that asks the app how it is, and brings it back if it does not answer. On a real
+server, systemd's `Restart=on-failure` (chapter 14) does this for services that crash. A watchdog can do one thing more: catch
+an app that is still running but no longer answers.
 
-What it needs, all from earlier chapters:
+That second kind of trouble, a **frozen** program, behaves in its own way, so meet one before you write the script. A small web
+server stands in for the app, on port 8091. It answers, then a STOP signal (chapter 8) freezes it:
+
+```bash run
+cd /workspace/15-capstone
+python3 -m http.server 8091 > /dev/null 2>&1 &
+sleep 1
+curl -s -o /dev/null --max-time 3 -w "%{http_code}\n" http://localhost:8091/
+kill -STOP $!
+curl -s -o /dev/null --max-time 3 -w "%{http_code}\n" http://localhost:8091/
+echo "exit $?"
+```
+
+```text
+[1] 540
+200
+
+[1]+  Stopped                 python3 -m http.server 8091 > /dev/null 2>&1
+000
+exit 28
+```
+
+First 200. Then the shell reports the program as `Stopped`, and there is no answer any more: curl gave up after three seconds,
+exit code 28. Without `--max-time` it would still be waiting. Now stop the frozen program, politely first, and look whether it is
+gone:
+
+```bash run
+pkill -f "[h]ttp.server 8091"
+sleep 1
+pgrep -fa "[h]ttp.server 8091"
+```
+
+```text
+540 python3 -m http.server 8091
+```
+
+Still there, and it still holds port 8091. A frozen program does nothing, so it does not act on TERM either. If you started a new
+copy now, it would find "Address already in use" (chapter 13), and stop. Only KILL needs no cooperation:
+
+```bash run
+pkill -KILL -f "[h]ttp.server 8091"
+sleep 1
+pgrep -fa "[h]ttp.server 8091" || echo "gone"
+```
+
+```text
+[1]+  Killed                  python3 -m http.server 8091 > /dev/null 2>&1
+gone
+```
+
+So this is what a good watchdog does, with pieces from earlier chapters:
 
 | Piece | From |
 |---|---|
-| ask `/health`, with a time limit, and act on the result | chapter 13's `curl` and chapter 10's `if` |
+| ask `/health`, with a time limit, and do **nothing** when all is well | chapter 13's `curl`, chapter 10's `if` |
+| clear away what is left of the old copy, frozen or not | `pkill` with KILL, chapter 8 |
 | start the app again | `app/start.sh` |
-| a line in a log, with the date and time | `date '+%Y-%m-%d %H:%M:%S'` and `>>` |
-| work from any folder, as cron starts it | `cd` to a full path first |
-| do **nothing** when all is well | so a healthy night leaves an empty log |
+| give it a moment, then ask `/health` **again**: rule 4, do not trust "started" | a few tries with `sleep 1`, chapters 8 and 11 |
+| only then, a line in a log, with the date and time | `date '+%Y-%m-%d %H:%M:%S'` and `>>`, chapter 4 |
+| work from any folder, as cron starts it | full paths, or a `cd` to one first, chapter 14 |
 
-The crontab line that runs it every minute would be:
+On a real server, one crontab line runs it every minute:
 
 ```text
 * * * * * /workspace/15-capstone/watchdog.sh
 ```
+
+cron calls the script by its name here, so the script needs an `x`, exactly like `start.sh` did. (This lab machine has no cron,
+chapter 14. In the next step you play cron yourself.)
 :::
 
-:::step{type=task task=capstone_watch title="Your turn: watchdog.sh"}
-Finish `watchdog.sh` in `/workspace/15-capstone`:
+:::step{type=task task=capstone_watch title="Your turn: watchdog.sh" file="15-capstone/watchdog.sh" line="7"}
+Finish `watchdog.sh` in `/workspace/15-capstone`, and make it executable:
 
-- if `http://localhost:8090/health` answers within 3 seconds with status 200, do **nothing** at all;
-- otherwise run `app/start.sh` to start the app again, and add one line to `watchdog.log` in this folder:
-  `YYYY-MM-DD HH:MM:SS restarted the app`.
+- When `http://localhost:8090/health` answers within 3 seconds with status 200, it does **nothing** at all.
+- Otherwise it brings the app back with `app/start.sh`, whether the app has **stopped** or is **frozen** and still holds the
+  port.
+- Once `/health` answers again, it adds one line to `watchdog.log` in this folder: `YYYY-MM-DD HH:MM:SS restarted the app`. If
+  the app does not come back, no such line, and no waiting for ever: in a minute cron runs the script again.
 
-It must work when started from any folder. Try it: stop the app (`pkill -f "python3 server.py"`), run
-`cd / && bash /workspace/15-capstone/watchdog.sh`, check that the app answers, and run it again: the log should still
-have one line. Press **Check**.
+It must work when started from any folder. Now play cron. This stops the app, and then runs your script three times, five
+seconds apart, from another folder and with cron's small environment (chapter 14):
 
-Your steps, in words: first `cd` to the full path of this folder; then an `if` on `curl -sf --max-time 3 -o /dev/null`
-with the health address (`-f` makes an error status fail, chapter 13), which simply `exit 0`s when the app is fine;
-after that, run `./app/start.sh` (its message sent to `/dev/null`) and `>>` one line with the date into the log.
+```bash run
+pkill -f "[p]ython3 server.py"
+cd /
+for i in 1 2 3; do
+  env -i HOME="$HOME" PATH=/usr/bin:/bin /bin/sh -c /workspace/15-capstone/watchdog.sh
+  sleep 5
+done
+curl -s http://localhost:8090/health
+cat /workspace/15-capstone/watchdog.log
+```
+
+You are done when the app answers `ok` again and the log got **one** new line, not three. Then try it with a frozen app: the
+same block, with `pkill -STOP -f` in its first line. Press **Check**, which tries all of this, and also an app that cannot start.
 
 The usual slips, each one tried against the check:
 
-- No `cd` at the top: run from another folder, as cron does, the script could not find `app/start.sh` and tried to
-  write `watchdog.log` in the wrong place, and Check said it did not bring the app back.
-- Writing the log line outside the "it is down" branch: on a healthy app the log still grew, and Check counted a
-  second line.
+- No `cd` at the top, and no full paths. From another folder the script does not find `app/start.sh`, and Check says it did not
+  bring the app back.
+- Only starting the app, without clearing the old copy away. For a stopped app that is enough. For a frozen one the new copy
+  finds the port taken and stops, while the log says "restarted".
+- curl without a time limit. A frozen app then freezes the watchdog too.
+- `>` instead of `>>`. Every restart wipes out the lines of the nights before.
+- The log line outside the "it is down" branch. Then the log grows every minute, on a healthy app too.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why did the app fail even after `start.sh` was executable and the `logs` folder existed?
 :::
-- [ ] The port was wrong
-- [x] The app could not read `tonight.json`: its mode was `000`, so even its owner had no read permission
-- [ ] Python was not installed
+- [ ] The copy from the afternoon was still there, and it held port 8090
+- [ ] `python3` was started without the settings from `app.env`
+- [x] Nobody, not even its owner, was allowed to read `tonight.json`
 :::explain
 The last line of the traceback in `logs/app.log` said `PermissionError: [Errno 13] Permission denied` on
-`tonight.json`. A careless copy had stripped its permissions; `chmod 644` gives them back.
+`tonight.json`. A careless copy had stripped its permissions, down to mode `000`; `chmod 644` gives them back.
 :::
 :::
 
@@ -178,12 +272,12 @@ The last line of the traceback in `logs/app.log` said `PermissionError: [Errno 1
 :::question
 Why must the watchdog do nothing at all when the app is healthy?
 :::
-- [ ] To save electricity
-- [x] Run every minute, any extra start would launch a second copy (which fails on the busy port) and fill the log with noise
-- [ ] cron requires it
+- [x] A restart would cut off a working app, and fill the log with noise
+- [ ] cron breaks off a job that has not finished when the next minute begins
+- [ ] A healthy app refuses KILL, so the script would end with an error
 :::explain
-A check that runs 1,440 times a day must be quiet when all is well, so that the one line it writes means something:
-the app fell over, at this time, and was brought back.
+It runs 1,440 times a day. A restart each time would cut off everyone who is just talking to the app. And a log is only useful when
+a line in it means something: the app fell over, at this time, and was brought back.
 :::
 :::
 
@@ -195,7 +289,7 @@ directions for later:
 `rsync` copy files to and from them.
 
 **Packages.** `apt install nginx` (Ubuntu and Debian) or `dnf install nginx` (Fedora, Red Hat) installs software with all
-it needs, and `apt upgrade` keeps it patched. Most break-ins use holes that already had a fix.
+it needs, and `apt upgrade` keeps it patched. Many break-ins use holes that already had a fix.
 
 **Containers.** Docker and Kubernetes run apps in boxes like this lab's machine: every Linux idea in this course
 (processes, signals, ports, environment variables, file permissions) works the same inside them.
@@ -217,7 +311,7 @@ You can now:
 - work an incident with a method: reproduce, read every error, fix one thing, verify for real, write it down;
 - find problems layer by layer: permissions, missing folders, the app's own log, listening ports, HTTP answers;
 - see that "started" is not "running", and check with `ps`, `ss -ltnp` and `curl`;
-- keep an app alive with a quiet watchdog run by cron.
+- keep an app alive with a quiet watchdog run by cron, one that also catches a frozen app and only logs what is true.
 
 You have finished Linux on call: from your first `ls` to bringing an observatory back on the air on the night of an
 eclipse. Well done.

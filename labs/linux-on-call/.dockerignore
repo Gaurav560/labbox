@@ -4,3 +4,5 @@ tests/
 starter/
 chapters/
 cover.*
+# except chapter 9's server folder: setup/09.sh puts it back when a learner asks for fresh practice files.
+!starter/09-disk-full/server

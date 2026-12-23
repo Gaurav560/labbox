@@ -9,6 +9,7 @@ cat > slow-report.sh <<'SH'
 echo "Report started"
 sleep 3
 echo "Last night: 41 captures, 2 lost to strong wind"
+echo "warning: dish 3 did not answer for 20 seconds" >&2
 echo "Report done"
 SH
 cat > hogger <<'SH'

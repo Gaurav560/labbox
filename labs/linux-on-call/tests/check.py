@@ -2,7 +2,8 @@
 Answer files and permissions are read in place; scripts run in a scratch copy, on fresh inputs the learner has never
 seen, so only a real solution passes. Only the tasks in LABBOX_TASKS run. Prints one @@RESULT line per task and
 never prints a solution."""
-import configparser
+import contextlib
+import ctypes
 import json
 import os
 import re
@@ -17,10 +18,14 @@ import threading
 import time
 import urllib.request
 from collections import Counter
+from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 WS = Path("/check/workspace")
+LAB = Path("/workspace")
+with contextlib.suppress(OSError):  # our own process name, so a learner's "killall python3" (chapter 15) does not stop the check
+    ctypes.CDLL(None).prctl(15, b"labcheck", 0, 0, 0)
 TMP = Path(tempfile.mkdtemp())
 WANTED = {t for t in os.environ.get("LABBOX_TASKS", "").split(",") if t}
 SIZES = {"access.log": 6327, "app.log": 2510}  # chapter 9: the logs that must survive the clean-up
@@ -48,18 +53,72 @@ def run(cmd, cwd, env=None, timeout=10, stdin=None):
         return p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired:
         return None, "", ""
+    except OSError as e:  # the command or its folder cannot be used: what a shell would say, with a shell's exit code
+        return 126 if isinstance(e, PermissionError) else 127, "", f"{cmd[0]}: {e.strerror}"
+
+
+def rebuild(n):
+    """How to get a chapter's practice files back without resetting the whole lab."""
+    return f"To build this chapter's practice files again, run: bash /lab/setup/{n}.sh"
+
+
+def mode_of(p):
+    return stat.S_IMODE(p.stat().st_mode)
+
+
+def tidy(line):
+    """An error line as the learner sees it: without the folders of this check."""
+    for old in (f"{TMP}/", "/check/workspace/"):
+        line = line.replace(old, "")
+    return line.strip()[:200]
 
 
 def last_line(err):
     lines = [l for l in err.strip().splitlines() if l.strip()]
-    return f" The error was: {lines[-1][:200]}" if lines else ""
+    return f" The error was: {tidy(lines[-1])}" if lines else ""
 
 
-def scratch(folder, name=None):
-    """A scratch copy of a chapter folder (modes kept), where scripts may write."""
-    dst = TMP / (name or folder)
-    shutil.rmtree(dst, ignore_errors=True)
-    shutil.copytree(WS / folder, dst, symlinks=True)
+def first_line(err):
+    """The first thing bash (or a tool) complained about: the later lines often only follow from it."""
+    lines = [l for l in err.strip().splitlines() if l.strip()]
+    return f" The error was: {tidy(lines[0])}" if lines else ""
+
+
+def copy_tree(src, dst):
+    """Copy a folder with its permissions. What even its owner may not read is copied as an empty file or folder with the
+    same permissions, so a script meets the same "Permission denied" here as in the learner's machine."""
+    dst.mkdir(parents=True, exist_ok=True)
+    try:
+        names = sorted(p.name for p in src.iterdir())
+    except PermissionError:
+        names = []
+    for name in names:
+        p, q = src / name, dst / name
+        try:
+            if p.is_symlink():
+                q.symlink_to(os.readlink(p))
+            elif p.is_dir():
+                copy_tree(p, q)
+            elif p.is_file():
+                try:
+                    shutil.copyfile(p, q)
+                except PermissionError:
+                    q.write_text("")
+                q.chmod(mode_of(p))
+        except PermissionError:  # a folder without x: its names are there, its files are out of reach
+            pass
+    dst.chmod(mode_of(src))
+
+
+def place(folder):
+    """A fresh copy of a chapter folder at the very path it has in the learner's machine, /workspace/<folder>. (The check
+    runs in the lab's own image, where /workspace is empty and belongs to the learner's user.) Scripts run there, so a
+    full path in them means here what it means there."""
+    dst = LAB / folder
+    if dst.exists():
+        subprocess.run(["chmod", "-R", "u+rwX", str(dst)], capture_output=True)
+        shutil.rmtree(dst, ignore_errors=True)
+    copy_tree(WS / folder, dst)
     return dst
 
 
@@ -131,8 +190,9 @@ def hidden_file():
                       "with echo and >.")
     if got.lower() == "pulsar":
         return report("hidden_file", True, "Right: pulsar. Hidden files only need ls -a; nothing on Linux is truly hidden.")
-    if "secret word" in got.lower():
-        return report("hidden_file", False, "Close: the file should hold only the word itself, not the whole sentence.", "one word", got[:80])
+    if re.search(r"\bpulsar\b", got.lower()):
+        return report("hidden_file", False, "Close: you found it. The file should hold only the word itself: no sentence, no quotes, "
+                      "no full stop.", "one word", got[:80])
     report("hidden_file", False, "That is not the word in the hidden file. ls -a in the tara folder shows files that "
            "start with a dot; cat the one you find.", "the secret word", got[:80])
 
@@ -141,10 +201,11 @@ def deep_file():
     got = answer("01-why-linux", "answer-target.txt")
     if got is None:
         return report("deep_file", False, "There is no answer-target.txt in 01-why-linux yet.")
-    if " ".join(got.lower().split()) == "crab nebula":
+    if " ".join(got.lower().split()) in ("crab nebula", "the crab nebula"):
         return report("deep_file", True, "The Crab Nebula it is. Four cd's deep, or one cd with the whole path: both work.")
     if "crab nebula" in got.lower():
-        return report("deep_file", False, "Close: the file should hold only the target's name.", "Crab Nebula", got[:80])
+        return report("deep_file", False, "Close: you found it. The file should hold only the target's name: no other words, no quotes.",
+                      "Crab Nebula", got[:80])
     report("deep_file", False, "That is not tonight's first target. The plan is in observations/2026/november/23.", "a target in the sky", got[:80])
 
 
@@ -157,7 +218,7 @@ JPGS = {f"sky-{n}.jpg" for n in range(1, 5)}
 def tidy_folder():
     d = WS / "02-files/downloads"
     if not d.is_dir():
-        return report("tidy_folder", False, "The downloads folder is gone. Machine, then Reset, brings the chapter back.")
+        return report("tidy_folder", False, "The downloads folder is gone. " + rebuild("02"))
     tmps = sorted(p.name for p in d.rglob("*.tmp"))
     inv = {p.name for p in (d / "invoices").glob("*")} if (d / "invoices").is_dir() else None
     pho = {p.name for p in (d / "photos").glob("*")} if (d / "photos").is_dir() else None
@@ -169,10 +230,14 @@ def tidy_folder():
         return report("tidy_folder", False, "invoices should hold every .pdf file, and nothing else." + hint, sorted(PDFS), sorted(inv))
     if pho != JPGS:
         return report("tidy_folder", False, "photos should hold every .jpg file, and nothing else.", sorted(JPGS), sorted(pho))
+    twice = sorted(p.name for p in d.iterdir() if p.is_file() and p.suffix in (".pdf", ".jpg"))
+    if twice:
+        return report("tidy_folder", False, "The two folders are right, and the same files still lie in downloads as well: cp makes a second copy, mv moves the file itself. "
+                      "Remove the ones that are left over.", "only notes.txt beside the two folders", twice)
     if tmps:
         return report("tidy_folder", False, "The .tmp files are still there. rm *.tmp removes them all at once.", "no .tmp files", tmps)
     if not (d / "notes.txt").is_file():
-        return report("tidy_folder", False, "notes.txt is gone: it should stay where it was. Reset brings it back.")
+        return report("tidy_folder", False, "notes.txt is gone from downloads: it should stay where it was. " + rebuild("02"))
     report("tidy_folder", True, "Tidy: invoices, photos, notes.txt, and no junk. A few commands with * handled thirteen files.")
 
 
@@ -183,7 +248,7 @@ def tree_of(root):
 def backup_copy():
     src, dst = WS / "02-files/targets", WS / "02-files/targets-backup"
     if not src.is_dir():
-        return report("backup_copy", False, "The targets folder is gone: a backup is a copy, the original stays. Reset brings it back.")
+        return report("backup_copy", False, "The targets folder is gone: a backup is a copy, the original stays. " + rebuild("02"))
     if not dst.is_dir():
         return report("backup_copy", False, "There is no folder called targets-backup in 02-files yet.")
     a, b = tree_of(src), tree_of(dst)
@@ -208,7 +273,10 @@ def count_observations():
         return report("count_observations", False, "There is no answer-observations.txt in 03-reading-files yet.")
     if got == "1248":
         return report("count_observations", True, "1,248 observations: wc -l counts 1,249 lines, minus the header. You did not miss it.")
-    if got.split()[:1] == ["1249"]:
+    if re.sub(r"[^0-9]", "", got) == "1248":
+        return report("count_observations", False, "You found the right number. The file should hold only its digits: no comma, no words.",
+                      "only digits", got[:80])
+    if got.split()[:1] in (["1249"], ["1,249"]):
         return report("count_observations", False, "So close: wc -l counts every line, and the first line of observations.csv is the "
                       "header, not an observation.", "the number of observations", got)
     if got.split()[-1:] == ["observations.csv"]:
@@ -221,7 +289,13 @@ def last_lines():
     f = WS / "03-reading-files/recent.log"
     if not f.is_file():
         return report("last_lines", False, "There is no recent.log in 03-reading-files yet.")
-    want = "".join((WS / "03-reading-files/app.log").read_text().splitlines(True)[-20:])
+    log = WS / "03-reading-files/app.log"
+    if not log.is_file():
+        return report("last_lines", False, "app.log is gone from 03-reading-files. " + rebuild("03"))
+    want = "".join(log.read_text().splitlines(True)[-20:])
+    if len(want.splitlines()) < 20:
+        return report("last_lines", False, "app.log itself has lost its lines. A > empties the file behind it before the command starts to read, so never send a command's "
+                      "output into the file it reads. " + rebuild("03"), "600 lines", f"{len(want.splitlines())} lines")
     got = f.read_text()
     if got == want:
         return report("last_lines", True, "The last 20 lines, exactly. tail and > together: your first saved result.")
@@ -242,6 +316,9 @@ def errors_only():
     if not f.is_file():
         return report("errors_only", False, "There is no errors.txt in 04-pipes yet.")
     got = f.read_text()
+    if got and got.replace(BUILD_ERR, "") == "" and got != BUILD_ERR:
+        return report("errors_only", False, "The right three lines, but more than once: >> adds to the end of a file each time you run it. "
+                      "A single > starts the file afresh.", "3 lines", f"{len(got.splitlines())} lines")
     if got == BUILD_ERR:
         return report("errors_only", True, "Only the problems, none of the progress lines. That is 2>.")
     if "Building" in got and "error:" in got:
@@ -257,7 +334,13 @@ def target_list():
     f = WS / "04-pipes/tonight-targets.txt"
     if not f.is_file():
         return report("target_list", False, "There is no tonight-targets.txt in 04-pipes yet.")
-    targets = (WS / "04-pipes/targets.txt").read_text().splitlines()
+    src = WS / "04-pipes/targets.txt"
+    if not src.is_file():
+        return report("target_list", False, "targets.txt is gone from 04-pipes. " + rebuild("04"))
+    targets = src.read_text().splitlines()
+    if len(targets) != 64:
+        return report("target_list", False, "targets.txt itself has changed: it had 64 lines. A > empties the file behind it before the command starts to read, so never send "
+                      "a command's output into the file it reads. " + rebuild("04"), "64 lines", f"{len(targets)} lines")
     want = sorted(set(targets))
     got = f.read_text().splitlines()
     if got == want:
@@ -314,10 +397,27 @@ def log_tool(task):
         got = got.strip()
         got = "\n".join(l.strip() for l in got.splitlines()) if task == "top_ips" else got
         if got != want[task]:
-            msg = f"On a log you have not seen, {task}.sh printed something else."
-            if not got:
-                msg = f"{task}.sh printed nothing." + last_line(err)
-            elif (WS / "05-logs/access.log").is_file():
+            msg = f"On a log you have not seen, {task}.sh printed something else." + first_line(err)
+            lines, right = got.splitlines(), want[task].splitlines()
+            by_time = sorted(log.read_text().splitlines(), key=lambda l: int(l.split()[5][:-2]))
+            if "awk" in err and re.search(r'awk\s+(-\S+\s+)*"[^"]*\$\d', script.read_text(errors="replace")):
+                msg = ("awk did not understand its program. In double quotes, the shell replaces $5 (and $2, and so on) before awk sees it. Put the part for awk in single quotes."
+                       + first_line(err))
+            elif not got:
+                msg = f"{task}.sh printed nothing." + first_line(err)
+            elif task == "count_5xx" and got.split()[0] == want[task]:
+                msg = "The number is right, but there is more on the line. The script should print just the number."
+            elif task == "top_ips" and [l.split()[-1] for l in lines if l] == right:
+                msg = "The right three addresses in the right order, but each line holds more than the address: the count is still in front of it."
+            elif task == "top_ips" and len(set(lines)) < len(lines):
+                msg = "One address is there twice: uniq -c counts only repeats that stand next to each other. Sort the addresses before you count them."
+            elif len(right) == 3 and sorted(lines) == sorted(right):
+                msg = "The right three lines, in another order. " + ("The busiest comes first." if task == "top_ips" else "The slowest comes first.")
+            elif task == "slowest" and lines == by_time[:3]:
+                msg = "Those are the three fastest requests. Turn the order around."
+            elif task == "slowest" and lines == sorted(by_time, key=lambda l: l.split()[5], reverse=True)[:3]:
+                msg = "The durations were compared as text, so 999ms counts as more than 4992ms. Make sort compare them as numbers."
+            elif not err.strip() and (WS / "05-logs/access.log").is_file():
                 _, own, _ = run(["bash", str(script), str(WS / "05-logs/access.log")], cwd=WS / "05-logs")
                 _, other, _ = run(["bash", str(script), str(TMP / "no-such.log")], cwd=WS / "05-logs")
                 if own.strip() and own.strip() == other.strip() == got:
@@ -360,10 +460,21 @@ def find_secret():
     got = answer("06-finding", "answer-secret.txt")
     if got is None:
         return report("find_secret", False, "There is no answer-secret.txt in 06-finding yet.")
-    got = norm(got.split(":")[0], "06-finding")
+    full = got
+    files = list(dict.fromkeys(norm(l.split(":")[0], "06-finding") for l in got.splitlines() if l.strip()))
+    got = files[0] if files else ""
+    if "server/app/legacy/settings.old.conf" in files and len(files) > 1:
+        return report("find_secret", False, f"Your answer names {len(files)} files, and only one of them holds a real password. Search for the exact text DB_PASSWORD=, with the "
+                      "equals sign.", "one path", full[:160])
+    if got == "server/app/legacy/settings.old.conf" and ":" in full:
+        return report("find_secret", False, "You found the file. The answer should hold only its path: leave out the colon and everything behind it (grep -l prints "
+                      "the path alone).", "the path alone", full[:120])
     if got == "server/app/legacy/settings.old.conf":
         return report("find_secret", True, "Found it: an old settings file with a real password in plain text. On a real server, "
                       "you would now change that password and delete the file.")
+    if "server" not in full and "DB_PASSWORD" in full:
+        return report("find_secret", False, "That is what the file says, not where it is. The answer should be the path of the file: grep -l prints the path alone.",
+                      "a path under server/", full[:120])
     if got.endswith("database.env"):
         return report("find_secret", False, "database.env has DB_PASSWORD_FILE, which only says where the password is kept. Search "
                       "for the exact text DB_PASSWORD= instead.")
@@ -373,32 +484,38 @@ def find_secret():
 
 # ---------------------------------------------------------------- chapter 7: permissions
 
-def mode_of(p):
-    return stat.S_IMODE(p.stat().st_mode)
-
-
 def make_executable():
     f = WS / "07-permissions/hello.sh"
     if not f.is_file():
-        return report("make_executable", False, "hello.sh is gone. Reset brings it back.")
+        return report("make_executable", False, "hello.sh is gone from 07-permissions. " + rebuild("07"))
     m = mode_of(f)
-    if m & 0o002:
-        return report("make_executable", False, "hello.sh can now be changed by everyone (the last w). chmod 755 hello.sh gives "
-                      "exactly: you change it, everyone runs it.", "-rwxr-xr-x", stat.filemode(f.stat().st_mode))
+    if m & 0o022:
+        who = "everyone (the last w)" if m & 0o002 else "your whole group (the w in the middle)"
+        return report("make_executable", False, f"hello.sh can now be changed by {who}. Only you should be able to change it; the "
+                      "others may only run it.", "-rwxr-xr-x", stat.filemode(f.stat().st_mode))
     if not m & stat.S_IXUSR:
         return report("make_executable", False, "hello.sh is not executable yet: ./hello.sh still says Permission denied.",
-                      "-rwx...", stat.filemode(f.stat().st_mode))
+                      "-rwxr-xr-x", stat.filemode(f.stat().st_mode))
+    if m & 0o555 != 0o555:
+        return report("make_executable", False, "You can run hello.sh now. The others on the server cannot yet, and they should: the group and the others need "
+                      "an r and an x too (bash has to read a script to run it).", "-rwxr-xr-x", stat.filemode(f.stat().st_mode))
+    code, out, err = run(["bash", "-c", "./hello.sh"], cwd=place("07-permissions"))
+    if "Hello from the Tara Observatory server" not in out:
+        return report("make_executable", False, "hello.sh may be run now, but it no longer prints its greeting." + (last_line(err) or " " + rebuild("07")),
+                      "Hello from the Tara Observatory server, learner!", out.strip()[:120] or "(nothing)")
     report("make_executable", True, "./hello.sh runs now. One letter, x, made a text file a program.")
 
 
 def private_key():
     key, d = WS / "07-permissions/keys/deploy-key.pem", WS / "07-permissions/keys"
-    if d.is_dir() and not mode_of(d) & stat.S_IXUSR:
+    if not d.is_dir():
+        return report("private_key", False, "The keys folder is gone from 07-permissions. " + rebuild("07"))
+    if not mode_of(d) & stat.S_IXUSR:
         return report("private_key", False, "The keys folder has no x for you, so even you cannot reach the files inside it (try cat "
                       "keys/deploy-key.pem). A folder you use needs r and x: 700 for a private one.",
                       "drwx------ (700)", f"{stat.filemode(d.stat().st_mode)} ({mode_of(d):o})")
     if not key.is_file():
-        return report("private_key", False, "keys/deploy-key.pem is gone. Reset brings it back.")
+        return report("private_key", False, "keys/deploy-key.pem is gone. " + rebuild("07"))
     km, dm = mode_of(key), mode_of(d)
     if km != 0o600:
         hint = "Now even you cannot read it." if not km & stat.S_IRUSR else "Others can still read it." if km & 0o077 else "Close."
@@ -456,6 +573,9 @@ def stop_hog():
     if took < 0.8:
         return report("stop_hog", False, "Both stopped, but at once: nothing got the TERM signal and a moment to clean up. "
                       "Send TERM first, wait, then KILL what is left.")
+    if took > 7:
+        return report("stop_hog", False, "Both processes stopped, but stop.sh waits too long before it sends KILL.", "at most 3 seconds of waiting",
+                      f"{took:.0f} seconds")
     report("stop_hog", True, f"TERM first, KILL only for the stubborn one, and the process called keeper untouched ({took:.1f} s).")
 
 
@@ -463,20 +583,30 @@ def run_background():
     script = WS / "08-processes/start-report.sh"
     if not script.is_file():
         return report("run_background", False, "08-processes/start-report.sh is missing.")
-    d = scratch("08-processes", "bg")
-    for f in ("report.log", "report.pid"):
+    d = place("08-processes")
+    for f in ("report.log", "report.pid", "nohup.out"):
         (d / f).unlink(missing_ok=True)
-    start = time.time()
-    code, out, err = run(["bash", "start-report.sh"], cwd=d, timeout=8)
-    took = time.time() - start
-    if code is None or took > 2:
+    # The check's own report: the same as the learner's, and it surely writes to both streams.
+    (d / "slow-report.sh").write_text('#!/usr/bin/env bash\necho "Report started"\necho "warning: one dish did not answer" >&2\n'
+                                      'sleep 3\necho "Report done"\n')
+    (d / "slow-report.sh").chmod(0o755)
+    start, code, said = time.time(), None, TMP / "start-report-said.txt"
+    with open(said, "w") as f:  # a file, not a pipe: what the report still holds open must not look like waiting
+        p = subprocess.Popen(["bash", "start-report.sh"], cwd=d, stdin=subprocess.DEVNULL, stdout=f, stderr=f)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            code = p.wait(timeout=8)
+    if code is None:
+        p.kill()
+        p.wait()
+    took, err = time.time() - start, said.read_text(errors="replace")
+    if code is None or took > 2.5:
         kill_tree_by_cwd(d)
         return report("run_background", False, "start-report.sh waited for the report to finish. An & at the end of a command "
                       "runs it in the background and comes back at once.")
     pidf = d / "report.pid"
     if not pidf.is_file():
         kill_tree_by_cwd(d)
-        return report("run_background", False, "There is no report.pid. $! holds the process id of the last background command.")
+        return report("run_background", False, "There is no report.pid. $! holds the process id of the last background command." + first_line(err))
     try:
         pid = int(pidf.read_text().strip())
     except ValueError:
@@ -499,8 +629,8 @@ def run_background():
     ign = int(next((l.split()[1] for l in Path(f"/proc/{pid}/status").read_text().splitlines() if l.startswith("SigIgn:")), "0"), 16)
     if not ign & (1 << (signal.SIGHUP - 1)) and os.getsid(pid) == os.getsid(0):
         kill_tree_by_cwd(d)
-        return report("run_background", False, "It runs in the background, but closing the terminal would stop it: start it with "
-                      "nohup, which makes it ignore the hang-up signal.")
+        return report("run_background", False, "It runs in the background, but nothing protects it from a hang-up: the process does not ignore "
+                      "the HUP signal. Start it with nohup.")
     end = time.time() + 6
     while time.time() < end and "Report done" not in ((d / "report.log").read_text() if (d / "report.log").is_file() else ""):
         time.sleep(0.2)
@@ -508,7 +638,11 @@ def run_background():
     kill_tree_by_cwd(d)
     if "Report done" not in log:
         return report("run_background", False, "report.log does not have the report's output. Send it there with > report.log 2>&1.",
-                      "Report done", log[-80:])
+                      "Report done", log[-80:] or "(empty)")
+    if "did not answer" not in log:
+        return report("run_background", False, "report.log has the results, but not the problems: the check's report also writes a warning to "
+                      "standard error (stream 2), and that went somewhere else. Send both streams into the file.",
+                      "both streams", "only stream 1")
     report("run_background", True, "Started in the background, safe from a closed terminal, output in report.log, id in report.pid.")
 
 
@@ -517,8 +651,10 @@ def run_background():
 def free_disk():
     logs = WS / "09-disk-full/server/var/log/app"
     debug = logs / "debug.log"
+    if not logs.is_dir():
+        return report("free_disk", False, "The folder server/var/log/app is gone from 09-disk-full. " + rebuild("09"))
     if not debug.exists():
-        return report("free_disk", False, "debug.log is gone. The app still has it open, so deleting it does not free the "
+        return report("free_disk", False, "debug.log is gone. On the real server the app still has it open, so deleting it would not free the "
                       "space until a restart; empty it instead. Make an empty one with: touch server/var/log/app/debug.log")
     size = debug.stat().st_size
     if size > 0:
@@ -526,7 +662,8 @@ def free_disk():
     for name, want in SIZES.items():
         f = logs / name
         if not f.is_file() or f.stat().st_size != want:
-            return report("free_disk", False, f"{name} was changed. Only the runaway log should be emptied (Reset lab restores it).")
+            return report("free_disk", False, f"{name} was changed too, and only the runaway log should be emptied. " + rebuild("09"),
+                          f"{name}: {want} bytes", f"{name}: {f.stat().st_size} bytes" if f.is_file() else f"{name} is gone")
     report("free_disk", True, "Disk space is back, and the app can keep writing to the same file.")
 
 
@@ -534,97 +671,167 @@ def fix_perms():
     script = WS / "09-disk-full/fix_perms.sh"
     if not script.is_file():
         return report("fix_perms", False, "09-disk-full/fix_perms.sh is missing.")
-    # A fresh server folder with the wrong permissions, plus a script name the learner has not seen.
-    target = TMP / "srv"
-    shutil.copytree(WS / "09-disk-full/server", target, ignore=shutil.ignore_patterns("*.log"))
-    (target / "bin/backup.sh").write_text("#!/usr/bin/env bash\necho backup\n")
-    for f in target.rglob("*"):
-        if f.is_file():
-            f.chmod(0o644)
-    code, _, err = run(["bash", str(script), str(target)], cwd=WS / "09-disk-full")
-    if code is None:
-        return report("fix_perms", False, "fix_perms.sh did not finish in 10 seconds.")
-    for sh in sorted((target / "bin").glob("*.sh")):
-        if not sh.stat().st_mode & stat.S_IXUSR:
-            unseen = " It is a script you have not seen (the check added it): a pattern, \"$1\"/bin/*.sh, catches every one." if sh.name == "backup.sh" else ""
-            return report("fix_perms", False, f"bin/{sh.name} is still not executable." + unseen + last_line(err),
-                          "-rwx", stat.filemode(sh.stat().st_mode))
-    secrets = target / "config/secrets.env"
-    mode = secrets.stat().st_mode
+    text = script.read_text(errors="replace")
+    # Fresh server folders with the wrong permissions, plus a script name the learner has not seen. The second folder has a
+    # space in its name, which only a quoted "$1" survives.
+    for folder in ("srv", "tara server"):
+        target = TMP / folder
+        shutil.rmtree(target, ignore_errors=True)
+        shutil.copytree("/lab/files/09-disk-full/server", target, ignore=shutil.ignore_patterns("*.log"))
+        (target / "bin/backup.sh").write_text("#!/usr/bin/env bash\necho backup\n")
+        for f in target.rglob("*"):
+            f.chmod(0o755 if f.is_dir() else 0o644)
+        code, _, err = run(["bash", str(script), str(target)], cwd=place("09-disk-full"))
+        if code is None:
+            return report("fix_perms", False, "fix_perms.sh did not finish in 10 seconds.")
+        problem = perms_problem(target, err)
+        if problem and not re.search(r"\$(\{?1|\{?@|\*)", re.sub(r"(?m)^\s*#.*", "", text)):
+            return report("fix_perms", False, "fix_perms.sh has no commands yet, only comments." if not re.sub(r"(?m)^\s*#.*", "", text).strip() else
+                          "fix_perms.sh does not use \"$1\", the server folder that it is given. The check gives it folders of its own, not your practice server." + first_line(err))
+        if problem and folder == "tara server":
+            return report("fix_perms", False, 'It works for a folder called srv, but not for one called "tara server", with a space in its name: the '
+                          'shell splits the name in two. Put quotes around "$1" wherever you use it.' + first_line(err))
+        if problem:
+            return report("fix_perms", False, *problem)
+    report("fix_perms", True, "Scripts run, only their owner can change them, and secrets stay secret. Works on any server folder.")
+
+
+def perms_problem(target, err):
+    """What is still wrong in a server folder after fix_perms.sh: (message, expected, actual), or None."""
+    for sh in sorted((target / "bin").glob("*.sh"), key=lambda p: (p.name == "backup.sh", p.name)):  # the scripts the learner knows come first
+        mode = sh.stat().st_mode
+        if not mode & stat.S_IXUSR:
+            why = (" It is a script you have not seen (the check added it): name them with a pattern, not one by one." if sh.name == "backup.sh" else
+                   " The * stood inside the quotes, and there it is an ordinary character. Close the quotes before the pattern." if "*.sh': No such file" in err else "")
+            return f"bin/{sh.name} is still not executable." + why + first_line(err), "-rwxr-xr-x", stat.filemode(mode)
+        if mode & 0o022:
+            return (f"bin/{sh.name} runs now, but others may change it too: anyone could put their own commands inside. Add the x, not the w.",
+                    "-rwxr-xr-x", stat.filemode(mode))
+    mode = (target / "config/secrets.env").stat().st_mode
     if mode & 0o077:
-        return report("fix_perms", False, "Other users can still read config/secrets.env.", "-rw-------", stat.filemode(mode))
-    if not mode & stat.S_IRUSR:
-        return report("fix_perms", False, "Now even the owner cannot read config/secrets.env.", "-rw-------", stat.filemode(mode))
-    report("fix_perms", True, "Scripts run, and secrets stay with their owner. Works on any server folder.")
+        return "Other users can still get at config/secrets.env." + first_line(err), "-rw-------", stat.filemode(mode)
+    if not mode & stat.S_IRUSR or not mode & stat.S_IWUSR:
+        return "Now even the owner cannot read and write config/secrets.env.", "-rw-------", stat.filemode(mode)
+    if mode & stat.S_IXUSR:
+        return "Almost: config/secrets.env is a settings file, not a program, so it needs no x.", "-rw-------", stat.filemode(mode)
+    return None
 
 
 # ---------------------------------------------------------------- chapter 10: scripts
+
+def bash_says(err):
+    """The first line in which bash itself complains ("x.sh: line 7: ..."): it names the line and the mistake."""
+    line = next((l for l in err.splitlines() if re.search(r": line \d+: |syntax error", l)), "")
+    return f' Bash says: "{tidy(line)}".' if line else ""
+
+
+def bash_slip(text, err):
+    """In plain words, what the commonest slips of a first script mean. Empty when it is none of them."""
+    if re.search(r": \[\S+: command not found", err):
+        return " [ is a command of its own: it needs a space after it, and ] needs one in front of it."
+    if "missing `]'" in err:
+        return " ] needs a space in front of it."
+    if "too many arguments" in err or "binary operator expected" in err or "ambiguous redirect" in err:
+        return " The name was split at its spaces: put it in double quotes everywhere."
+    spaced = re.search(r"^[ \t]*([A-Za-z_]\w*)([ \t]+=[ \t]*|=[ \t]+)[\"'$\w]", text, re.M)
+    if spaced:
+        return f" There is a space beside the = after {spaced[1]}: a variable is NAME=value, without spaces."
+    return ""
+
 
 def check_file():
     script = WS / "10-scripts/check_file.sh"
     if not script.is_file():
         return report("check_file", False, "10-scripts/check_file.sh is missing.")
+    text = script.read_text(errors="replace")
     d = TMP / "cf"
     d.mkdir(exist_ok=True)
     (d / "star list.txt").write_text("Vega\n")
     (d / "empty captures.csv").write_text("")
-    cases = [("star list.txt", 0, "OK: star list.txt", "out"), ("no such file.txt", 1, "MISSING: no such file.txt", "err"),
-             ("empty captures.csv", 2, "EMPTY: empty captures.csv", "err")]
-    for name, want_code, want_text, stream in cases:
+    cases = [("star list.txt", "has something in it", 0, "OK: star list.txt", "standard output"),
+             ("no such file.txt", "does not exist", 1, "MISSING: no such file.txt", "standard error"),
+             ("empty captures.csv", "is empty", 2, "EMPTY: empty captures.csv", "standard error")]
+    for name, what, want_code, want_text, stream in cases:
         code, out, err = run(["bash", str(script), name], cwd=d)
         if code is None:
-            return report("check_file", False, "check_file.sh did not finish. Does it wait for input?")
-        where, other = (out, err) if stream == "out" else (err, out)
-        if want_text not in where:
-            if want_text in other:
-                return report("check_file", False, f"For \"{name}\" the message went to the wrong stream. Errors go to standard "
-                              "error: echo ... >&2.", stream, "the other one")
-            hint = " A name with spaces needs quotes: \"$1\"." if "binary operator expected" in err or "too many arguments" in err else ""
-            return report("check_file", False, f"For a file called \"{name}\", check_file.sh printed something else.{hint}",
-                          want_text, (out + err).strip()[:120])
+            return report("check_file", False, "check_file.sh did not finish in 10 seconds. Does it wait for input?")
+        right, wrong = (out, err) if want_code == 0 else (err, out)
+        printed = tidy(" / ".join((out + err).strip().splitlines())) or "(nothing)"
+        about = f'"{name}" {what}'
+        if want_text not in [l.strip() for l in right.splitlines()]:
+            if want_text in [l.strip() for l in wrong.splitlines()]:
+                fix = "Results belong on standard output: a plain echo." if want_code == 0 else "Problems belong on standard error: echo ... >&2."
+                return report("check_file", False, f"{about}: the message is right, but it went to the wrong stream. {fix}", stream, "the other stream")
+            slip = bash_slip(text, err)
+            if not slip and want_code == 1 and "EMPTY:" in out + err:
+                slip = " -s is false for a missing file too, so ask first whether the file exists."
+            return report("check_file", False, f"{about}, and check_file.sh printed something else.{bash_says(err)}{slip}", want_text, printed)
+        if want_code and "OK:" in out:
+            return report("check_file", False, f"{about}: the right message came, and then the script went on and printed OK as well. exit ends a script "
+                          "at once.", want_text, printed)
         if code != want_code:
-            return report("check_file", False, f"For \"{name}\" the message is right but the exit code is {code}. exit {want_code} "
-                          "sets it.", want_code, code)
+            return report("check_file", False, f"{about}: the message is right, but the script ended with exit code {code}. The task asks for {want_code}.",
+                          f"exit code {want_code}", f"exit code {code}")
     report("check_file", True, "Three cases, three exit codes, errors on standard error, and names with spaces handled.")
 
 
 def safe_deploy():
-    script = WS / "10-scripts/deploy.sh"
-    if not script.is_file():
+    if not (WS / "10-scripts/deploy.sh").is_file():
         return report("safe_deploy", False, "10-scripts/deploy.sh is missing.")
-    d = scratch("10-scripts", "deploy")
-    shutil.rmtree(d / "live", ignore_errors=True)
-    (d / "live").mkdir()
-    code, out, err = run(["bash", "deploy.sh"], cwd=d, env={"TARGET": "live", "BUILD_FAILS": "1"})
+    d = place("10-scripts")
+    run(["bash", "/lab/setup/10.sh"], cwd=d)  # a fresh build.sh, site and live, whatever the learner did with theirs
+    env = {k: v for k, v in os.environ.items() if k not in ("TARGET", "BUILD_FAILS")}
+
+    def deploy(**settings):
+        try:
+            p = subprocess.run(["bash", "deploy.sh"], cwd=d, env={**env, **settings}, capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            return None, "", ""
+        return p.returncode, p.stdout, p.stderr
+
+    code, out, err = deploy(TARGET="live", BUILD_FAILS="1")
     if code is None:
         return report("safe_deploy", False, "deploy.sh did not finish in 10 seconds.")
-    if code == 0 or (d / "live/site").exists():
-        return report("safe_deploy", False, "When the build fails, deploy.sh still copies the site and says Deployed. set -e stops a "
-                      "script at the first command that fails.")
-    env = {k: v for k, v in os.environ.items() if k != "TARGET"}
+    if (d / "live/site").exists():
+        return report("safe_deploy", False, "The build failed, and deploy.sh still copied the site. It has to stop at the first command that fails." + bash_says(err),
+                      "nothing copied", tidy(" / ".join((out + err).strip().splitlines())))
+    if "Deployed" in out:
+        return report("safe_deploy", False, "The build failed and nothing was copied, but deploy.sh still said Deployed.", "no Deployed", out.strip()[:120])
+    if code == 0:
+        return report("safe_deploy", False, "When the build fails, deploy.sh stops, but with exit code 0: whoever ran it believes that all went well.",
+                      "an exit code that is not 0", "exit code 0")
     # A recording rm first on the PATH: it only notes what it was asked to delete, so we can see whether the script
     # reached the rm line with an empty TARGET (rm -rf /site, the Steam accident).
     spy = TMP / "spy"
     spy.mkdir(exist_ok=True)
     (spy / "rm").write_text(f'#!/bin/sh\necho "$@" >> {spy}/rm.log\n')
     (spy / "rm").chmod(0o755)
-    (spy / "rm.log").unlink(missing_ok=True)
-    env["PATH"] = f"{spy}:{env.get('PATH', '')}"
-    try:
-        p = subprocess.run(["bash", "deploy.sh"], cwd=d, env=env, capture_output=True, text=True, timeout=10)
-        code, out, err = p.returncode, p.stdout, p.stderr
-    except subprocess.TimeoutExpired:
-        code = None
-    if code == 0 or "Deployed" in out:
-        return report("safe_deploy", False, "Without TARGET, deploy.sh still runs (and would run rm -rf /site). set -u makes an "
-                      "unset variable an error.")
-    if "/site" in ((spy / "rm.log").read_text() if (spy / "rm.log").is_file() else ""):
-        return report("safe_deploy", False, "Without TARGET, deploy.sh stopped, but only after it ran rm -rf /site: on a server where "
-                      "that is allowed, the files would be gone. set -u stops the script before it uses an unset variable.")
-    code, out, err = run(["bash", "deploy.sh"], cwd=d, env={"TARGET": "live"})
+    for start, settings, cure in (
+            ("Without TARGET", {}, "It has to stop before a line uses TARGET."),
+            ("With an empty TARGET (TARGET= bash deploy.sh)", {"TARGET": ""},
+             "A variable that exists but holds nothing is no error for set -u: it needs a guard of its own.")):
+        (spy / "rm.log").unlink(missing_ok=True)
+        code, out, err = deploy(**settings, PATH=f"{spy}:{env.get('PATH', '')}")
+        asked = (spy / "rm.log").read_text() if (spy / "rm.log").is_file() else ""
+        if any(re.fullmatch(r"/+(site)?/*", word) for word in asked.split()):
+            return report("safe_deploy", False, f"{start}, deploy.sh still ran rm {asked.split(chr(10))[0]} at the very top of the disk. (Check only wrote it down, "
+                          f"nothing was deleted.) {cure}", "no rm at all", "rm " + asked.split("\n")[0])
+        if code == 0 and "Deployed" not in out:
+            return report("safe_deploy", False, f"{start}, deploy.sh stops, but with exit code 0: whoever ran it believes that all went well.",
+                          "an exit code that is not 0", "exit code 0")
+        if code == 0 or "Deployed" in out:
+            return report("safe_deploy", False, f"{start}, deploy.sh did not refuse to run. When nobody says where to deploy, it should stop with a message.",
+                          "an exit code that is not 0", f"exit code {code}, {out.strip().splitlines()[-1][:80] if out.strip() else 'no message'}")
+    (d / "live/site").mkdir(parents=True, exist_ok=True)
+    (d / "live/site/old-page.html").write_text("last week\n")
+    code, out, err = deploy(TARGET="live")
     if code != 0 or not (d / "live/site/index.html").is_file():
-        return report("safe_deploy", False, "Now a normal deploy fails too: TARGET=live bash deploy.sh should copy the site." + last_line(err))
-    report("safe_deploy", True, "It stops at the first failure, refuses an unset TARGET, and still deploys when all is well.")
+        return report("safe_deploy", False, "Now a normal deploy fails too: TARGET=live bash deploy.sh should copy the site." + (bash_says(err) or last_line(err)),
+                      "exit code 0, and live/site/index.html", f"exit code {code}")
+    if (d / "live/site/old-page.html").exists():
+        return report("safe_deploy", False, "A normal deploy copies the new site, but a page of the old one is still there. Keep the line that removes the old site first.",
+                      "only the new pages", "old-page.html is still in live/site")
+    report("safe_deploy", True, "It stops at the first failure, refuses to run without a TARGET, and still deploys when all is well.")
 
 
 # ---------------------------------------------------------------- chapter 11: loops
@@ -632,24 +839,38 @@ def safe_deploy():
 def rename_photos():
     d = WS / "11-loops/photos"
     if not d.is_dir():
-        return report("rename_photos", False, "The photos folder is gone. Reset brings it back.")
+        return report("rename_photos", False, "The photos folder is gone from 11-loops. " + rebuild("11"))
     want = {f"sky-{n:04d}.jpg": f"photo {n:04d}\n" for n in range(1, 13)}
-    got = {p.name: p.read_text() for p in d.iterdir() if p.is_file()}
+    got = {p.name: p.read_text(errors="replace") for p in d.iterdir() if p.is_file()}
     if got == want:
         return report("rename_photos", True, "Twelve photos renamed by one loop. A hundred would take the same three lines.")
-    left = sorted(n for n in got if n.startswith("IMG_"))
-    if left and len(left) < 12:
-        return report("rename_photos", False, f"{len(left)} photos still have their camera names.", "sky-0001.jpg ...", left[:4])
+    names, first = sorted(got), sorted(want)[:3] + ["..."]
+    left = [n for n in names if n.startswith("IMG_")]
+    outside = sorted(p.name for p in (WS / "11-loops").iterdir() if p.is_file() and re.match(r"(sky-|IMG_)", p.name))
+    if outside and len(got) < 12:
+        return report("rename_photos", False, f"{len(outside)} photos left the photos folder and are in 11-loops now: mv puts a file where its new name says, so the "
+                      "new name needs the folder in front too. Bring them back with: mv sky-* photos/", "photos/sky-0001.jpg ...", outside[:3])
+    if len(got) < 12:
+        return report("rename_photos", False, "Some photos are gone: when two get the same new name, the second mv writes over the first. " + rebuild("11"),
+                      "12 photos", f"{len(got)}: {', '.join(names[:3])}")
+    if len(left) == 12:
+        return report("rename_photos", False, "The photos still have their camera names. One loop over the names that begin with IMG_ can change them all.",
+                      first, left[:3])
+    if left:
+        return report("rename_photos", False, f"{len(left)} photos still have their camera names.", first, left[:3])
     if set(got) == set(want):
-        return report("rename_photos", False, "The names are right, but some photos ended up with another photo's contents.")
-    report("rename_photos", False, "photos should hold sky-0001.jpg to sky-0012.jpg (the number kept, lowercase .jpg).",
-           sorted(want)[:3] + ["..."], sorted(got)[:4])
+        return report("rename_photos", False, "The names are right, but some photos ended up with another photo's contents. " + rebuild("11"))
+    slip = ("The number is right, but the ending is still the camera's: .JPG should become .jpg." if {n.lower() for n in names} == set(want) and not any(".JPG.jpg" in n for n in names) else
+            "The old ending is still in the name: cut .JPG off the end before you add .jpg." if any(n.count(".") > 1 for n in names) else
+            "The camera's IMG_ is still in the names: cut it off the front." if any("IMG_" in n for n in names) else
+            "photos should hold sky-0001.jpg to sky-0012.jpg, and nothing else: the number kept, .jpg in small letters.")
+    report("rename_photos", False, slip, first, names[:3])
 
 
 def daily_report():
-    script = WS / "11-loops/report.sh"
-    if not script.is_file():
+    if not (WS / "11-loops/report.sh").is_file():
         return report("daily_report", False, "11-loops/report.sh is missing.")
+    home = place("11-loops")
     d = TMP / "captures-hidden"
     d.mkdir(exist_ok=True)
     rnd = random.Random(7)
@@ -659,18 +880,34 @@ def daily_report():
         (d / f"captures-2026-12-{day:02d}.csv").write_text("capture_id,dish,target\n" + "".join(f"{i},dish-1,Jupiter\n" for i in range(n)))
         want.append(f"2026-12-{day:02d} {n}")
     (d / "notes.txt").write_text("not a captures file\n")
-    code, out, err = run(["bash", str(script), str(d)], cwd=WS / "11-loops")
+    code, out, err = run(["bash", "report.sh", str(d)], cwd=home)
     if code is None:
-        return report("daily_report", False, "report.sh did not finish in 10 seconds. Does it read the folder given as $1?")
+        return report("daily_report", False, "report.sh did not finish in 10 seconds.")
     got = [" ".join(l.split()) for l in out.strip().splitlines()]
     if got == want:
         return report("daily_report", True, "Right for a folder it had never seen: one line per day, headers not counted.")
-    if [g.split()[0] for g in got if g] == [w.split()[0] for w in want] and all(
-            int(g.split()[-1]) == int(w.split()[-1]) + 1 for g, w in zip(got, want) if g.split()[-1].isdigit()):
-        return report("daily_report", False, "Each count is one too high: the header line is not a capture.", want, got)
     if not got:
-        return report("daily_report", False, "report.sh printed nothing." + last_line(err))
-    report("daily_report", False, "On a folder you have not seen, report.sh printed something else.", want, got[:6])
+        return report("daily_report", False, "report.sh printed nothing." + (bash_says(err) or last_line(err)))
+    shown = [tidy(g) for g in got[:6]]
+    first, last = [g.split()[0] for g in got], [g.split()[-1] for g in got]
+    numbers = [w.split()[1] for w in want]
+    _, own, _ = run(["bash", "report.sh", "captures"], cwd=home)
+    if any("*" in g for g in got):
+        slip = ("The * was taken as a plain star. Inside quotes the shell does not expand it: put only \"$1\" in quotes, and the pattern after them."
+                if re.search(r"""["'][^"'\n]*\*[^"'\n]*["']""", (home / "report.sh").read_text(errors="replace")) else "The pattern matched no file in the folder it was given.")
+    elif own.strip() and [" ".join(l.split()) for l in own.strip().splitlines()] == got:
+        slip = "report.sh prints the same whatever folder it is given: it reads your captures folder by name. Use \"$1\", the folder the script is given."
+    elif first == [w.split()[0] for w in want] and last == [str(int(n) + 1) for n in numbers]:
+        slip = "Each count is one too high: the header line is not a capture."
+    elif last == numbers and len(got[0].split()) == 2:
+        slip = "The counts are right. The first word on each line should be only the date: cut off what is before and after it."
+    elif sorted(got) == sorted(want):
+        slip = "The right lines, but not oldest first."
+    elif any("notes" in g for g in got) or len(got) == len(want) + 1:
+        slip = "There is a line too many: only files called captures-DATE.csv count, and this folder holds a notes.txt too."
+    else:
+        slip = "On a folder you have not seen, report.sh printed something else."
+    report("daily_report", False, slip + bash_says(err), want, shown)
 
 
 # ---------------------------------------------------------------- chapter 12: the environment
@@ -684,59 +921,89 @@ def env_defaults():
              ({"PORT": "8443", "APP_ENV": "production"}, "8443", "production"), ({"APP_ENV": "staging"}, "8080", "staging")]
     for extra, port, mode in cases:
         try:
-            p = subprocess.run(["bash", str(script)], env={**base, **extra}, capture_output=True, text=True, timeout=5, cwd=TMP)
+            p = subprocess.run(["bash", str(script)], env={**base, **extra}, capture_output=True, text=True, timeout=5, cwd=TMP, stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
             return report("env_defaults", False, "start.sh did not finish in 5 seconds.")
-        want = f"Starting Tara on port {port} in {mode} mode"
-        if p.stdout.strip() != want:
-            setting = " ".join(f"{k}={v}" for k, v in extra.items()) or "nothing set"
-            return report("env_defaults", False, f"With {setting}, start.sh printed something else. ${{PORT:-8080}} means PORT, or "
-                          "8080 when it is not set.", want, p.stdout.strip()[:120] or last_line(p.stderr))
+        want, got = f"Starting Tara on port {port} in {mode} mode", p.stdout.strip()
+        if got != want:
+            setting = " and ".join(f"{k}={v}" for k, v in extra.items()) + " set" if extra else "neither variable set"
+            slip = ("It printed the $ signs themselves: single quotes keep a text as it is, double quotes fill the values in." if "$" in got else
+                    "It printed nothing yet." if not got else
+                    "It printed a default although the real value was set. Does the script give the variable a value of its own?"
+                    if extra and got == "Starting Tara on port 8080 in development mode" else
+                    "A value is missing where a default should stand." + (" Between the name and its default stand two signs, a colon and a minus."
+                        if re.search(r"\$\{\w+:[^-=?+]", script.read_text(errors="replace")) else "")
+                    if not extra and re.search(r"port\s+in|in\s+mode", got) else
+                    "It printed something else.")
+            return report("env_defaults", False, f"With {setting}: {slip}{bash_says(p.stderr)}", want, got[:120] or "(nothing)")
     report("env_defaults", True, "Right with and without each variable: defaults when unset, the real value when set.")
 
 
 def path_tool():
-    env_sh, tool = WS / "12-environment/env.sh", WS / "12-environment/bin/tara-status"
+    tool = WS / "12-environment/bin/tara-status"
     if not tool.is_file():
-        return report("path_tool", False, "bin/tara-status is gone. Reset brings it back.")
+        return report("path_tool", False, "bin/tara-status is gone from 12-environment. " + rebuild("12"))
     if not mode_of(tool) & stat.S_IXUSR:
-        return report("path_tool", False, "bin/tara-status is not executable yet, so it cannot run as a command (chapter 7).")
-    if not env_sh.is_file():
+        return report("path_tool", False, "bin/tara-status is not executable yet, so it cannot run as a command (chapter 7).", "-rwxr-xr-x",
+                      stat.filemode(tool.stat().st_mode))
+    if not (WS / "12-environment/env.sh").is_file():
         return report("path_tool", False, "12-environment/env.sh is missing.")
-    text = env_sh.read_text().replace("/workspace/", "/check/workspace/").replace("~/12-environment", "/check/workspace/12-environment")
-    copy = TMP / "env.sh"
-    copy.write_text(text)
-    probe = f'source "{copy}" >/dev/null 2>&1; cd /; tara-status; ls / >/dev/null && echo LS-WORKS'
-    p = subprocess.run(["bash", "--noprofile", "--norc", "-c", probe], capture_output=True, text=True, timeout=5, cwd=WS / "12-environment",
-                       env={**os.environ, "PATH": "/usr/local/bin:/usr/bin:/bin"})
+    # Exactly what the task says: source env.sh in the chapter's folder, cd /, tara-status. PATH before it: a learner's own.
+    home, old, bin_dir = place("12-environment"), "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "/workspace/12-environment/bin"
+    probe = 'source env.sh; /usr/bin/printf "@@PATH %s\\n" "$PATH"; cd /; tara-status; ls / > /dev/null && echo LS-WORKS'
+    p = subprocess.run(["bash", "--noprofile", "--norc", "-c", probe], capture_output=True, text=True, timeout=5, cwd=home, stdin=subprocess.DEVNULL,
+                       env={"HOME": "/home/learner", "LANG": "C.UTF-8", "PATH": old})
+    path = next((l[7:] for l in p.stdout.splitlines() if l.startswith("@@PATH ")), "")
+    folders = [f.rstrip("/") for f in path.split(":")]
+    said = bash_says("\n".join(l for l in p.stderr.splitlines() if l.startswith("env.sh")))
     if "LS-WORKS" not in p.stdout:
-        return report("path_tool", False, "After source env.sh, ordinary commands like ls stopped working: the old PATH was replaced. "
-                      "Add your folder in front of $PATH, keeping the rest.")
+        return report("path_tool", False, "After source env.sh, ordinary commands like ls stopped working: " + (
+                      "the list holds the word $PATH itself, because single quotes keep it as it is. Use double quotes." if "$PATH" in path else
+                      "the old PATH was replaced. Add your folder in front of $PATH, keeping the rest."), "your folder, then the old PATH", f"PATH={path}"[:120])
     if "Crab Nebula" not in p.stdout:
-        return report("path_tool", False, "After source env.sh, tara-status is still not found from another folder. PATH needs the "
-                      "full path of the bin folder, starting with /.")
+        slip = ("The PATH has only the relative name bin, which means another folder as soon as you cd away. It needs the full path, starting with /."
+                if any(f in ("bin", "./bin") for f in folders) else
+                "~ is not your workspace: write the folder's full path, starting with /workspace." if any("12-environment" in f and not f.startswith("/workspace") for f in folders) else
+                "PATH has the file tara-status itself. It lists folders: name the bin folder." if any(f.endswith("tara-status") for f in folders) else
+                "PATH needs the full path of the bin folder, starting with /.")
+        return report("path_tool", False, "After source env.sh, tara-status is still not found from another folder. " + slip + said,
+                      f"PATH={bin_dir}:...", f"PATH={path}"[:120])
+    lost = [f for f in old.split(":") if f not in folders]
+    if lost:
+        return report("path_tool", False, f"tara-status works, but some of the old list is gone: {', '.join(lost)}. Put your folder in front of $PATH, so that all the rest stays.",
+                      "your folder, then the old PATH", f"PATH={path}"[:120])
+    if folders[0] != bin_dir:
+        return report("path_tool", False, "tara-status works, but its folder is not the first in the list. The task asks for the front: there, your own version of a command wins.",
+                      f"PATH={bin_dir}:...", f"PATH={path}"[:120])
     report("path_tool", True, "tara-status runs from any folder, and every other command still works.")
 
 
 # ---------------------------------------------------------------- chapter 13: networking
 
+SLOW = 8  # seconds the check's slow service takes to answer
+
+
 class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/slow":
-            time.sleep(5)
+            time.sleep(SLOW)
         code = 200 if self.path in ("/health", "/slow") else 500 if self.path == "/broken" else 404
-        self.send_response(code)
-        self.end_headers()
-        self.wfile.write(b"ok\n" if code == 200 else b"no\n")
+        try:
+            self.send_response(code)
+            self.end_headers()
+            self.wfile.write(b"ok\n" if code == 200 else b"no\n")
+        except OSError:  # the client gave up waiting, which is right
+            pass
 
     def log_message(self, *args):
         pass
 
 
 def health_check():
-    script = WS / "13-networking/health.sh"
-    if not script.is_file():
+    if not (WS / "13-networking/health.sh").is_file():
         return report("health_check", False, "13-networking/health.sh is missing.")
+    d = place("13-networking")
+    text = (d / "health.sh").read_text(errors="replace")
     port = free_port()
     srv = ThreadingHTTPServer(("127.0.0.1", port), _Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -744,68 +1011,140 @@ def health_check():
     cases = [(f"http://127.0.0.1:{port}/health", 0, "UP", "a healthy service"),
              (f"http://127.0.0.1:{port}/broken", 1, "DOWN", "a service that answers 500"),
              (f"http://127.0.0.1:{closed}/health", 1, "DOWN", "a port where nothing listens"),
-             (f"http://127.0.0.1:{port}/slow", 1, "DOWN", "a service that takes 5 seconds")]
+             (f"http://127.0.0.1:{port}/slow", 1, "DOWN", f"a service that takes {SLOW} seconds")]
     try:
         for url, want_code, want_text, what in cases:
-            code, out, err = run(["bash", str(script), url], cwd=WS / "13-networking", timeout=8)
+            start = time.time()
+            code, out, err = run(["bash", "health.sh", url], cwd=d, timeout=SLOW + 7)
+            took, out = time.time() - start, out.strip()
             if code is None:
-                return report("health_check", False, f"For {what}, health.sh waited too long. curl --max-time 3 gives up after 3 seconds.")
-            if out.strip() != want_text or code != want_code:
-                hint = (" curl alone does not fail on a 500 answer; check the status code (-w '%{http_code}') or use --fail."
-                        if what.endswith("500") else
-                        " A slow answer is a kind of DOWN: give curl a time limit, --max-time 3." if "5 seconds" in what else "")
-                return report("health_check", False, f"For {what}, health.sh gave something else.{hint}",
-                              f"{want_text}, exit {want_code}", f"{out.strip()[:40] or '(nothing)'}, exit {code}")
+                return report("health_check", False, f"For {what}, health.sh did not finish in {SLOW + 7} seconds. Does it use \"$1\", and does curl have a time limit?")
+            want, got = f"{want_text}, exit code {want_code}", f"{tidy(' / '.join(out.splitlines()))[:60] or '(nothing)'}, exit code {code}"
+            if out == want_text and code == want_code:
+                if took > 5:
+                    return report("health_check", False, f"For {what}, health.sh says DOWN, but only after {took:.0f} seconds. The task gives an answer 3 seconds.",
+                                  "at most 3 seconds of waiting", f"{took:.0f} seconds")
+                continue
+            if out == want_text:
+                slip = f"the word is right, {want_text}, but the script ended with exit code {code}. The task asks for {want_code}."
+            elif not out and code == 7 and re.search(r"set\s+-\w*e|errexit", text):
+                slip = ("it printed nothing and ended with 7. That is strict mode: curl fails (exit code 7), and set -e ends the script right there, before your if. "
+                        "Put || true behind the line with curl, and it goes on.")
+            elif not out:
+                slip = "it printed nothing." + (bash_says(err) or last_line(err))
+            elif want_text == "UP" and out == "DOWN" and "curl" in text and not re.search(r"-\w*o\b|--output|-\w*f|--fail|-I|--head", text):
+                slip = "it said DOWN. Is the body of the answer in your variable too? -o /dev/null throws it away, so that only the status code is left."
+            elif out == "UP" and "500" in what:
+                slip = "it said UP. curl itself is content with any answer, so its exit code does not help here: look at the status code."
+            elif out == "UP" and "seconds" in what:
+                slip = "it said UP" + (". --connect-timeout only limits how long curl may take to connect; the wait for the answer needs --max-time." if "--connect-timeout" in text and
+                                       "--max-time" not in text else ". A slow answer is a kind of DOWN: give curl a time limit.")
+            else:
+                slip = "it gave something else." + bash_says(err)
+            return report("health_check", False, f"For {what}: {slip}", want, got)
     finally:
         srv.shutdown()
+        kill_tree_by_cwd(d)
     report("health_check", True, "UP for a healthy service; DOWN for an error, a closed port and a slow answer.")
 
 
 def fetch_tonight():
-    f = WS / "13-networking/tonight-fetched.json"
+    f, source = WS / "13-networking/tonight-fetched.json", WS / "13-networking/tonight.json"
     if not f.is_file():
         return report("fetch_tonight", False, "There is no tonight-fetched.json in 13-networking yet.")
+    if not source.is_file():
+        return report("fetch_tonight", False, "tonight.json, the file the app reads, is gone from 13-networking. " + rebuild("13"))
+    text, disk = f.read_text(errors="replace"), source.read_text(errors="replace")
+    if text == disk:
+        return report("fetch_tonight", False, "This is a copy of tonight.json, the file that the app reads. The task asks for what the running app answers at /tonight, "
+                      "which is written a little differently.", "the answer to curl", "the same bytes as tonight.json")
+    want = json.loads(disk)
     try:
-        got = json.loads(f.read_text())
+        got = json.loads(text)
     except ValueError:
-        text = f.read_text()
-        hint = (" It has the HTTP headers too: curl -i shows them, plain curl does not." if text.startswith("HTTP/") else
-                " Is the app running? Start it first, in the background.")
-        return report("fetch_tonight", False, "tonight-fetched.json is not the JSON the app sends." + hint, "JSON", text[:80])
-    want = json.loads((WS / "13-networking/tonight.json").read_text())
+        slip = ("It is empty: curl got no answer. Is the app running? ss -ltnp shows it. Start it, then fetch again." if not text.strip() else
+                "It has the HTTP headers too: curl -i shows them, plain curl does not." if text.startswith("HTTP/") else
+                "It holds the app's error page: look at the address, it should end in /tonight." if "Error response" in text else
+                "It holds the answer to /health. The plan is at /tonight." if text.strip() == "ok" else
+                "curl's progress table is in it too: send only its standard output into the file, with >." if "% Total" in text else
+                "It should hold exactly what the app sends.")
+        return report("fetch_tonight", False, "tonight-fetched.json is not the JSON the app sends. " + slip, "{ ... }", text[:80] or "(an empty file)")
     if got != want:
-        return report("fetch_tonight", False, "tonight-fetched.json is JSON, but not the plan from /tonight.")
-    report("fetch_tonight", True, "Fetched from the running app over HTTP, on port 8080, byte for byte.")
+        return report("fetch_tonight", False, "tonight-fetched.json is JSON, but not the plan from /tonight.", str(want)[:120], str(got)[:120])
+    exact = text == json.dumps(want, indent=2) + "\n"
+    report("fetch_tonight", True, "Fetched from the running app over HTTP" + (", on port 8080, byte for byte." if exact else ": tonight's plan, complete."))
 
 
 # ---------------------------------------------------------------- chapter 14: services and cron
 
+def read_unit(text):
+    """{section: [(key, value), ...]} the way systemd reads it: # and ; start a comment line, a \\ at the end joins lines."""
+    sections, name = {}, None
+    for line in re.sub(r"\\\n", " ", text).splitlines():
+        line = line.strip()
+        if not line or line[0] in "#;":
+            continue
+        if re.fullmatch(r"\[[^\]]+\]", line):
+            name = line[1:-1]
+            sections.setdefault(name, [])
+        elif "=" not in line:
+            raise ValueError(f"this line is neither a [Section] nor Key=value: {line[:80]}")
+        elif name is None:
+            raise ValueError(f"this line stands before the first [Section]: {line[:80]}")
+        else:
+            key, value = line.split("=", 1)
+            sections[name].append((key.strip(), value.strip()))
+    return sections
+
+
+UNIT = [  # section, key, is this value right?, what the task asks for
+    ("Unit", "Description", lambda v: v != "", "a Description of your choice"),
+    ("Unit", "After", lambda v: "network.target" in v.split(), "the app starts after network.target"),
+    ("Service", "User", lambda v: v == "tara", "it runs as the user tara, never as root"),
+    ("Service", "WorkingDirectory", lambda v: v.rstrip("/") == "/srv/tara", "it runs in the folder /srv/tara"),
+    ("Service", "Environment", lambda v: "APP_ENV=production" in re.sub("[\"']", "", v).split(), "APP_ENV is set to production"),
+    ("Service", "ExecStart", lambda v: v.split() == ["/usr/bin/python3", "/srv/tara/server.py", "8080"], "the command, with full paths and the port"),
+    ("Service", "Restart", lambda v: v in ("on-failure", "always"), "it is started again when it fails"),
+    ("Install", "WantedBy", lambda v: "multi-user.target" in v.split(), "multi-user.target wants it, so it starts at boot"),
+]
+
+
 def unit_file():
     f = WS / "14-services/tara.service"
-    cp = configparser.ConfigParser(strict=False, interpolation=None, comment_prefixes=("#", ";"))
-    cp.optionxform = str
+    if not f.is_file():
+        return report("unit_file", False, "14-services/tara.service is missing.")
     try:
-        cp.read_string(f.read_text())
-    except (configparser.Error, OSError) as e:
-        return report("unit_file", False, f"tara.service cannot be read as a unit file: {str(e)[:120]}")
+        unit = read_unit(f.read_text(errors="replace"))
+    except ValueError as e:
+        return report("unit_file", False, f"tara.service cannot be read as a unit file: {e}")
+    if not unit:
+        return report("unit_file", False, "tara.service has no settings yet, only comments.")
     for section in ("Unit", "Service", "Install"):
-        if not cp.has_section(section):
-            return report("unit_file", False, f"tara.service has no [{section}] section.")
-    u, s, i = cp["Unit"], cp["Service"], cp["Install"]
-    want = [
-        (u.get("Description", "").strip() != "", "[Unit] needs a Description."),
-        ("network.target" in u.get("After", ""), "[Unit] should start the app After=network.target."),
-        (s.get("User", "").strip() == "tara", "[Service] should run as the user tara (User=tara), never as root."),
-        (s.get("WorkingDirectory", "").strip() == "/srv/tara", "[Service] needs WorkingDirectory=/srv/tara."),
-        ("APP_ENV=production" in s.get("Environment", ""), "[Service] needs Environment=APP_ENV=production."),
-        (s.get("ExecStart", "").split()[:2] == ["/usr/bin/python3", "/srv/tara/server.py"],
-         "[Service] ExecStart should be /usr/bin/python3 /srv/tara/server.py 8080: systemd needs full paths."),
-        (s.get("Restart", "").strip() in ("on-failure", "always"), "[Service] needs Restart=on-failure, so a crash is not the end."),
-        (i.get("WantedBy", "").strip() == "multi-user.target", "[Install] needs WantedBy=multi-user.target, so it starts at boot."),
-    ]
-    for ok, msg in want:
-        if not ok:
-            return report("unit_file", False, msg)
+        if section not in unit:
+            near = next((s for s in unit if s.lower() == section.lower()), None)
+            return report("unit_file", False, f"tara.service has no [{section}] section." + (f" systemd is strict about capital letters: you wrote [{near}]." if near else ""))
+    for section, key, right, what in UNIT:
+        values = [v for k, v in unit[section] if k == key]
+        if any(right(v) for v in values):
+            if key == "ExecStart" and len(values) > 1:
+                return report("unit_file", False, "There is more than one ExecStart line. A service like this has exactly one.", "1 line", f"{len(values)} lines")
+            continue
+        elsewhere = next((s for s, pairs in unit.items() if s != section and any(k == key for k, _ in pairs)), None)
+        near = next((k for k, _ in unit[section] if k.lower() == key.lower() and k != key), None)
+        if not values and elsewhere:
+            return report("unit_file", False, f"{key}= stands in [{elsewhere}], where systemd ignores it. It belongs in [{section}].", f"[{section}]", f"[{elsewhere}]")
+        if not values and near:
+            return report("unit_file", False, f"systemd is strict about capital letters: it does not know {near}=, only {key}=.", f"{key}=", f"{near}=")
+        if not values:
+            return report("unit_file", False, f"[{section}] has no {key}= line yet. The task: {what}.", f"{key}=...", "(no such line)")
+        slip = ""
+        if "#" in values[0]:
+            slip = " A comment needs a line of its own: here it became part of the value."
+        elif key == "ExecStart" and "8080" not in values[0]:
+            slip = " The port is missing at the end."
+        elif key == "ExecStart":
+            slip = " Give both the program and the script with their full paths, as in the task's table."
+        return report("unit_file", False, f"{key}= is there, but not with the value the task asks for: {what}.{slip}", "see the task's table", f"{key}={values[0]}"[:120])
     report("unit_file", True, "A unit systemd would accept: who, where, how, restart on failure, and start at boot.")
 
 
@@ -823,124 +1162,292 @@ def cron_field(text, lo, hi):
         if part == "*":
             a, b = lo, hi
         elif "-" in part:
-            a, b = (NAMES.get(x, None) if x in NAMES else int(x) for x in part.split("-", 1))
+            a, b = (NAMES[x] if x in NAMES else int(x) for x in part.split("-", 1))
         else:
             a = b = NAMES[part] if part in NAMES else int(part)
+        if step < 1 or not lo <= a <= b <= hi:
+            raise ValueError(part)
         out |= set(range(a, b + 1, step))
     return {0 if (hi == 7 and v == 7) else v for v in out}
+
+
+def cron_times(fields):
+    """(minutes, hours, days) of a crontab line; days are the dates of two years on which it runs. As cron does it: when both
+    day fields are restricted, one match is enough."""
+    minutes, hours, days, months = (cron_field(f, *r) for f, r in zip(fields, ((0, 59), (0, 23), (1, 31), (1, 12))))
+    weekdays, either = cron_field(fields[4], 0, 7), not fields[2].startswith("*") and not fields[4].startswith("*")
+    runs = set()
+    for n in range(731):
+        d = date(2027, 1, 1) + timedelta(days=n)
+        by_date, by_weekday = d.day in days, (d.weekday() + 1) % 7 in weekdays
+        if d.month in months and ((by_date or by_weekday) if either else (by_date and by_weekday)):
+            runs.add(d)
+    return minutes, hours, runs
 
 
 def cron_lines():
     f = WS / "14-services/crontab.txt"
     if not f.is_file():
         return report("cron_lines", False, "14-services/crontab.txt is missing.")
+    always = {date(2027, 1, 1) + timedelta(days=n) for n in range(731)}
+    want = {
+        "/srv/tara/backup.sh": (({30}, {2}, always), "every day at 02:30"),
+        "/srv/tara/report.sh": (({0}, {9}, {d for d in always if d.weekday() == 0}), "every Monday at 09:00, and at no other time"),
+        "/srv/tara/health.sh": ((set(range(0, 60, 5)), set(range(24)), always), "every 5 minutes"),
+    }
     jobs = {}
-    for line in f.read_text().splitlines():
-        if not line.strip() or line.lstrip().startswith("#"):
+    for line in f.read_text(errors="replace").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or re.match(r"[A-Za-z_]\w*\s*=", line):  # a comment, or a setting like PATH=...
             continue
         parts = line.split(None, 5)
-        if len(parts) < 6:
-            return report("cron_lines", False, f"This line needs five time fields and a command: {line.strip()[:80]}")
+        if len(parts) < 6 or not re.match(r"[\d*]", parts[0]):
+            return report("cron_lines", False, "A job needs five time fields and then the command, and this line has something else.", "minute hour day month weekday command", line[:80])
         try:
-            when = (cron_field(parts[0], 0, 59), cron_field(parts[1], 0, 23), cron_field(parts[2], 1, 31),
-                    cron_field(parts[3], 1, 12), cron_field(parts[4], 0, 7))
-        except (ValueError, KeyError, TypeError):
-            return report("cron_lines", False, f"A time field in this line is not valid cron: {line.strip()[:80]}")
-        jobs[parts[5].split()[0]] = when
-    every = lambda lo, hi: set(range(lo, hi + 1))  # noqa: E731
-    want = {
-        "/srv/tara/backup.sh": (({30}, {2}, every(1, 31), every(1, 12), every(0, 6)), "every day at 02:30: 30 2 * * *"),
-        "/srv/tara/report.sh": (({0}, {9}, every(1, 31), every(1, 12), {1}), "on Mondays at 09:00: the last time field is the day of the week, Monday is 1"),
-        "/srv/tara/health.sh": ((set(range(0, 60, 5)), every(0, 23), every(1, 31), every(1, 12), every(0, 6)), "every 5 minutes: */5 in the minute field"),
-    }
-    for cmd, (when, hint) in want.items():
+            when = cron_times(parts[:5])
+        except (ValueError, KeyError):
+            return report("cron_lines", False, "One of the five time fields of this line is not something cron understands.", "numbers in the field's range, *, */N, a-b or a,b", line[:80])
+        words = parts[5].split()
+        named = [w for w in words if w in want]
+        if not named:
+            short = next((w for w in words if any(w.endswith(cmd.rsplit("/", 1)[1]) for cmd in want)), None)
+            if short:
+                return report("cron_lines", False, f"cron does not start in the script's folder, so {short} is not found. Write its full path, starting with /srv/tara/.", "/srv/tara/...", line[:80])
+            return report("cron_lines", False, "This line runs none of the three scripts of the task.", ", ".join(want), line[:80])
+        if words[0] == "root" or (words[0] not in want and not re.fullmatch(r"(/usr/bin/env|(/usr)?/bin/(ba)?sh|(ba)?sh)", words[0])):
+            return report("cron_lines", False, f"After the five time fields comes the command. cron would try to run a program called {words[0]} here.", named[0], line[:80])
+        jobs.setdefault(named[0], []).append((when, line))
+    if not jobs:
+        return report("cron_lines", False, "crontab.txt has no jobs yet, only comments.")
+    for cmd, (when, schedule) in want.items():
         if cmd not in jobs:
-            return report("cron_lines", False, f"There is no line that runs {cmd} (with its full path).")
-        if jobs[cmd] != when:
-            return report("cron_lines", False, f"{cmd} runs at the wrong times. It should run {hint}.")
+            return report("cron_lines", False, f"There is no line that runs {cmd} yet.", schedule, "(no such line)")
+        if len(jobs[cmd]) > 1:
+            return report("cron_lines", False, f"There are {len(jobs[cmd])} lines for {cmd}: cron would run it on every one of these schedules. Keep only the right one.", "1 line", f"{len(jobs[cmd])} lines")
+        got, line = jobs[cmd][0]
+        if got != when:
+            slip = ""
+            if (got[0], got[1]) == (when[1], when[0]):
+                slip = " Minute comes first, then hour."
+            elif cmd.endswith("health.sh") and got[0] == {5}:
+                slip = " A plain 5 in the minute field means at minute 5 of every hour."
+            elif cmd.endswith("report.sh") and got[2] == always and line.split()[2] != "*":
+                slip = " When both day fields are filled in, cron runs the job if either of them matches. Leave the day of the month as a star."
+            elif cmd.endswith("report.sh") and got[2] != when[2]:
+                slip = " Look at the last time field, the day of the week: Sunday is 0."
+            return report("cron_lines", False, f"{cmd} would run at the wrong times. The task: {schedule}.{slip}", schedule, line[:80])
     report("cron_lines", True, "Three schedules cron will understand: daily, weekly and every five minutes.")
 
 
 # ---------------------------------------------------------------- chapter 15: capstone
 
 APP_PORT = 8090
+CRON_ENV = {"HOME": "/home/learner", "PATH": "/usr/bin:/bin", "SHELL": "/bin/sh", "LANG": "C.UTF-8"}
+LOG_LINE = r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} restarted the app"
+
+
+def app_pids():
+    """The running copies of the app (python3 server.py) that work in this check's copy of the folder."""
+    pids = []
+    for p in Path("/proc").iterdir():
+        if p.name.isdigit():
+            try:
+                if "server.py" in (p / "cmdline").read_text() and os.readlink(p / "cwd").startswith(str(LAB)) and pid_alive(int(p.name)):
+                    pids.append(int(p.name))
+            except OSError:
+                pass
+    return sorted(pids)
+
+
+def longest_request():
+    """For how many seconds has the oldest curl (or wget) been waiting for its answer?"""
+    now, tick, longest = float(Path("/proc/uptime").read_text().split()[0]), os.sysconf("SC_CLK_TCK"), 0
+    for p in Path("/proc").iterdir():
+        if p.name.isdigit():
+            try:
+                name, rest = (p / "stat").read_text().split("(", 1)[1].rsplit(")", 1)
+                if name in ("curl", "wget"):
+                    longest = max(longest, now - int(rest.split()[19]) / tick)
+            except (OSError, IndexError, ValueError):
+                pass
+    return longest
+
+
+def stop_app():
+    for pid in app_pids():
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+    end = time.time() + 3
+    while app_pids() and time.time() < end:
+        time.sleep(0.05)
+
+
+def answers(seconds):
+    """Does /health answer ok within so many seconds?"""
+    end = time.time() + seconds
+    while True:
+        if http_get(f"http://127.0.0.1:{APP_PORT}/health", timeout=2) == (200, "ok\n"):
+            return True
+        if time.time() > end:
+            return False
+        time.sleep(0.2)
 
 
 def start_app(d):
-    """Run the learner's app/start.sh in a scratch copy, as an operator would: ./start.sh. Returns an error or None."""
-    code, out, err = run(["./start.sh"], cwd=d / "app", timeout=8)
+    """Run the learner's app/start.sh in the copy, as an operator would: ./start.sh. Returns what is still wrong, or None."""
+    log = d / "app/logs/app.log"
+    if log.is_file():
+        log.unlink()
+    code, out, err = run(["bash", "-c", "./start.sh"], cwd=d / "app", timeout=8)
     if code is None:
         return "start.sh did not come back. The app should start in the background."
-    if code == 126 or "Permission denied" in err and "start.sh" in err:
-        return "./start.sh says Permission denied: it is not executable yet."
-    if "No such file or directory" in err:
-        return "start.sh fails before the app starts: " + last_line(err).strip() + " Read the message: what is missing?"
-    if not wait_port(APP_PORT, 5):
-        log = d / "app/logs/app.log"
-        tail = log.read_text(errors="replace").strip().splitlines()[-1:] if log.is_file() else []
-        return "start.sh ran, but nothing answers on port 8090." + (f" The app's log ends with: {tail[0][:160]}" if tail else "")
+    if code == 126 or re.search(r"start\.sh: Permission denied", err):
+        return ("./start.sh says Permission denied: start.sh cannot be run as a program yet. Does ls -l show an x for it? (bash start.sh does not need the x, "
+                "but the deploy runs ./start.sh.)")
+    if "logs/app.log: No such file or directory" in err:
+        return f"start.sh runs now, good. But it says: {tidy(err.strip().splitlines()[0])}. Read it slowly: what is missing?"
+    if not answers(5):
+        tail = [l for l in log.read_text(errors="replace").splitlines() if l.strip()][-1:] if log.is_file() else []
+        if tail:
+            return f"start.sh runs, and logs/app.log is written, good. But the app stops right after its start. The last line of its log: {tidy(tail[0])}"
+        return "start.sh ran, but nothing answers on port 8090." + (bash_says(err) or last_line(err))
     return None
 
 
 def capstone_fix():
-    plan = WS / "15-capstone/app/tonight.json"
-    if plan.is_file() and not mode_of(plan) & stat.S_IRUSR:
-        return report("capstone_fix", False, "The app cannot start: it cannot read one of its files. Its log says which. (ls -l shows "
-                      "permissions.)")
-    if not (WS / "15-capstone/app/start.sh").is_file():
-        return report("capstone_fix", False, "app/start.sh is gone. Reset brings it back.")
-    d = scratch("15-capstone", "cap1")
-    (d / "app/logs/app.log").unlink(missing_ok=True)
+    app = WS / "15-capstone/app"
+    for name in ("start.sh", "server.py", "app.env", "tonight.json"):
+        if not (app / name).is_file():
+            return report("capstone_fix", False, f"app/{name} is gone. " + rebuild("15") + " (After that, start again with the first problem.)")
+    run(["bash", "/lab/setup/15.sh"], cwd=LAB)
+    original = (LAB / "15-capstone/app/server.py").read_text()
+    d = place("15-capstone")
     try:
         problem = start_app(d)
         if problem:
             return report("capstone_fix", False, problem)
         status, body = http_get(f"http://127.0.0.1:{APP_PORT}/tonight")
         if status != 200 or "Crab Nebula" not in body:
-            return report("capstone_fix", False, "The app answers, but /tonight does not give tonight's plan.", 200, status)
+            return report("capstone_fix", False, "The app answers, but /tonight does not give tonight's plan, with the Crab Nebula in it.", "200, and the plan", f"{status}, {body.strip()[:80] or '(nothing)'}")
     finally:
-        kill_tree_by_cwd(d)
+        stop_app()
+        kill_tree_by_cwd(LAB)
+    if (app / "server.py").read_text(errors="replace") != original:
+        return report("capstone_fix", False, "The app answers, but server.py was changed. The code was fine all the time: the server around it was broken. " + rebuild("15"),
+                      "server.py as it was", "a changed server.py")
+    for p in [app, *sorted(app.rglob("*"))]:
+        if not p.is_symlink() and mode_of(p) & 0o002:
+            return report("capstone_fix", False, f"The app is back, but now everyone on the server may change {p.relative_to(WS / '15-capstone')}: the last w (chapter 7). "
+                          "Give only what is needed: an x for the script, an r for the file.", "no w for others", stat.filemode(p.stat().st_mode))
     report("capstone_fix", True, "The observatory is back on the air: ./start.sh works and /tonight answers.")
 
 
 def capstone_watch():
-    if not (WS / "15-capstone/watchdog.sh").is_file():
+    script = WS / "15-capstone/watchdog.sh"
+    if not script.is_file():
         return report("capstone_watch", False, "15-capstone/watchdog.sh is missing.")
-    plan = WS / "15-capstone/app/tonight.json"
-    if not plan.is_file() or not mode_of(plan) & stat.S_IRUSR:
-        return report("capstone_watch", False, "Fix the app first (the task before this one): the watchdog restarts it with start.sh.")
-    d = scratch("15-capstone", "cap2")
-    (d / "watchdog.log").unlink(missing_ok=True)
+    text = script.read_text(errors="replace")
+    if not [l for l in text.splitlines() if l.strip() and not l.lstrip().startswith("#")]:
+        return report("capstone_watch", False, "watchdog.sh has no commands yet, only comments.")
+    d = place("15-capstone")
+    old = "2026-11-22 03:10:00 restarted the app\n"
+    log = d / "watchdog.log"
+
+    def fail(message, expected=None, actual=None):
+        report("capstone_watch", False, message, expected, actual)
+
+    def watchdog(seconds):
+        """Run it as cron would: another folder, almost no environment. (exit code or None, its errors; after a timeout: does a request in it wait without a limit?)"""
+        errors = TMP / "watchdog-errors.txt"
+        with open(errors, "w") as f:
+            p = subprocess.Popen(["bash", str(d / "watchdog.sh")], cwd="/", env=CRON_ENV, stdout=subprocess.DEVNULL, stderr=f, stdin=subprocess.DEVNULL, start_new_session=True)
+        try:
+            code = p.wait(timeout=seconds)
+        except subprocess.TimeoutExpired:
+            endless = longest_request() > 7
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            p.wait()
+            return None, endless
+        return code, errors.read_text(errors="replace")
+
+    def new_lines():
+        """What watchdog.log holds beyond the line that was there before; None when that line is gone."""
+        now = log.read_text(errors="replace") if log.is_file() else ""
+        return now[len(old):].strip().splitlines() if now.startswith(old) else None
+
     try:
         if start_app(d) is not None:
-            kill_tree_by_cwd(d)
-            return report("capstone_watch", False, "Fix the app first (the task before this one): the watchdog restarts it with start.sh.")
-        kill_tree_by_cwd(d)
-        time.sleep(0.3)
-        text = (d / "watchdog.sh").read_text().replace("/workspace/", f"{TMP}/").replace(f"{TMP}/15-capstone", str(d))
-        (d / "watchdog.sh").write_text(text)
-        code, out, err = run(["bash", str(d / "watchdog.sh")], cwd="/", timeout=10)
+            return fail("Fix the app first (the task before this one): the watchdog brings it back with start.sh.")
+        # 1. The app has stopped, and the log already holds a line of last night.
+        stop_app()
+        log.write_text(old)
+        code, err = watchdog(25)
         if code is None:
-            return report("capstone_watch", False, "watchdog.sh did not finish in 10 seconds.")
-        if not wait_port(APP_PORT, 5):
-            return report("capstone_watch", False, "With the app down, watchdog.sh did not bring it back (it was run from another "
-                          "folder, as cron would)." + last_line(err))
-        log = d / "watchdog.log"
-        lines = log.read_text().strip().splitlines() if log.is_file() else []
-        if len(lines) != 1 or "restarted the app" not in lines[0]:
-            return report("capstone_watch", False, "The app is back, but watchdog.log should have one line like "
-                          "\"2026-11-23 12:31:00 restarted the app\".", 1, lines[:3])
-        if not re.match(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} restarted the app$", lines[0].strip()):
-            return report("capstone_watch", False, "The line should start with the date and time: date '+%Y-%m-%d %H:%M:%S'.",
-                          "YYYY-MM-DD HH:MM:SS restarted the app", lines[0][:80])
-        run(["bash", str(d / "watchdog.sh")], cwd="/", timeout=10)
-        lines = log.read_text().strip().splitlines()
-        if len(lines) != 1:
-            return report("capstone_watch", False, "With the app healthy, watchdog.sh should do nothing, but it wrote to watchdog.log "
-                          "again (or started a second copy).", 1, len(lines))
+            return fail("With the app stopped, watchdog.sh did not finish in 25 seconds.")
+        if not answers(5):
+            return fail("With the app stopped, watchdog.sh did not bring it back. (Check ran it from another folder, as cron does.)" + (bash_says(err) or last_line(err)))
+        added = new_lines()
+        if added is None:
+            return fail("The line of last night is gone from watchdog.log: > empties a file before it writes. >> adds at the end.", "the old line, then the new one",
+                        (log.read_text(errors="replace").strip()[:120] if log.is_file() else "") or "(empty)")
+        if not added:
+            slip = (" It went into app/watchdog.log instead." if (d / "app/watchdog.log").is_file() else
+                    last_line(err) if "watchdog.log" in err else
+                    " Did the script ask /health too early? The app needs a moment to start: ask a few times, a second apart." if "health" in text.split("start.sh")[-1] else "")
+            return fail("The app is back, but there is no new line in 15-capstone/watchdog.log." + slip, "1 new line", "no new line")
+        if len(added) > 1:
+            return fail("One restart, one line: watchdog.sh added more than that.", "1 new line", added[:3])
+        if not re.fullmatch(LOG_LINE, added[0].strip()):
+            return fail("The new line should be the date, the time, and the words: date '+%Y-%m-%d %H:%M:%S' prints the first two.", "YYYY-MM-DD HH:MM:SS restarted the app", added[0][:80])
+        # 2. The app is healthy: nothing at all may happen.
+        before = app_pids()
+        log.write_text(old)
+        code, err = watchdog(15)
+        if app_pids() != before:
+            return fail("The app was healthy, and watchdog.sh started it again anyway. When /health answers, it should do nothing at all.", "the same process as before", "another one")
+        if new_lines() != []:
+            return fail("The app was healthy, and watchdog.sh wrote to watchdog.log all the same. When /health answers, it should do nothing at all.", "no new line", str(new_lines())[:120])
+        # 3. The app is frozen: it runs, it holds the port, and it never answers.
+        for pid in before:
+            os.kill(pid, signal.SIGSTOP)
+        code, err = watchdog(20)
+        if code is None and err:
+            return fail("With a frozen app (it runs, it holds the port, and it never answers), watchdog.sh hangs too: it still waited after 20 seconds. Give curl a time limit.",
+                        "an end after 3 seconds of waiting", "no end")
+        if code is None and not set(before) & set(app_pids()):
+            return fail("With a frozen app, watchdog.sh did not finish in 20 seconds.", "an end", "no end after 20 seconds")
+        err = err or ""
+        back, added = answers(3), new_lines()
+        if not back and added:
+            return fail("With a frozen app, watchdog.sh wrote \"restarted the app\", and the app still does not answer. The old copy is there, and it holds the port: a frozen program "
+                        "does not act on TERM, only on KILL. And write the line only after /health has answered again.", "/health answers", "no answer")
+        if not back:
+            return fail("With a frozen app (it runs, it holds the port, and it never answers), watchdog.sh did not bring it back. A frozen program does not act on TERM, only on KILL; "
+                        "after that the port is free for a new copy." + (bash_says(err) or ""), "/health answers", "no answer")
+        if added is None or len(added) != 1:
+            return fail("The frozen app is back, but watchdog.log should have exactly one new line.", "1 new line", str(added)[:120])
+        # 4. The app cannot come back: no line may say that it did.
+        stop_app()
+        log.write_text(old)
+        (d / "app/tonight.json").chmod(0)
+        code, err = watchdog(25)
+        if new_lines():
+            return fail("The app could not start again (for this test, Check took its plan away), and watchdog.sh wrote \"restarted the app\" all the same. Ask /health again after the "
+                        "start, and write the line only when it answers.", "no new line", new_lines()[0][:80])
+        if code is None:
+            return fail("When the app cannot start again, watchdog.sh waits for ever. Ask a few times, then give up: in a minute cron runs it again.", "an end", "no end after 25 seconds")
     finally:
-        kill_tree_by_cwd(d)
-    report("capstone_watch", True, "Down: restarted and logged. Up: left alone. Run every minute from cron, this is how small "
+        stop_app()
+        kill_tree_by_cwd(LAB)
+    if not mode_of(script) & stat.S_IXUSR:
+        return fail("The script does everything right, and one thing is left: cron runs /workspace/15-capstone/watchdog.sh by its name, and it has no x yet (chapter 7).",
+                    "-rwxr-xr-x", stat.filemode(script.stat().st_mode))
+    report("capstone_watch", True, "Stopped or frozen: brought back, and logged once it answered. Healthy: left alone. Run every minute from cron, this is how small "
            "teams sleep at night.")
 
 
@@ -961,4 +1468,5 @@ finally:
         if p.poll() is None:
             p.kill()
     kill_tree_by_cwd(TMP)
+    kill_tree_by_cwd(LAB)
     shutil.rmtree(TMP, ignore_errors=True)

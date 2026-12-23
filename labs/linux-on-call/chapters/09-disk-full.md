@@ -1,7 +1,7 @@
 :::step{type=story title="No space left on device"}
 Three in the morning, and the alert is short: **disk 100% full**. The dishes keep listening, but the program that saves
-their recordings cannot write a single byte. Every minute of sky that is not saved is lost for good: tonight's Crab
-Nebula will not come back until next year.
+their recordings cannot write a single byte. Every minute of sky that is not saved is lost for good: the Crab Nebula
+rises again tomorrow, but nobody can record this night a second time.
 
 Someone switched on **debug logging** last week, to chase a bug, and forgot to switch it off. Debug logs write a line
 for every tiny step, and one log file has quietly grown until it filled the disk. And while you are in there, Anjali
@@ -10,8 +10,11 @@ adds: "The deploy scripts stopped running after the last copy, and I think the s
 When a disk fills up, Linux programs all fail in the same way, with the same words. You can see them without filling a
 real disk: `/dev/full` is a special file that always answers "full":
 
+```bash run
+echo "capture 1" > /dev/full
+```
+
 ```text
-$ echo "capture 1" > /dev/full
 bash: echo: write error: No space left on device
 ```
 
@@ -32,10 +35,13 @@ Two commands answer the two questions of every full disk.
 
 **How full is each disk?** `df` (disk free), with `-h` for human sizes:
 
+```bash run
+df -h /workspace
+```
+
 ```text
-$ df -h /workspace | head -2
 Filesystem      Size  Used Avail Use% Mounted on
-/dev/nvme0n1p2  915G  218G  652G  26% /workspace
+/dev/nvme0n1p2  915G  349G  520G  41% /workspace
 ```
 
 That is the disk of the computer that hosts this lab, so your numbers (and even the name in the first column, the
@@ -45,23 +51,39 @@ disk's device) depend on where your lab runs. `Size` is the whole disk, `Used` a
 **What is using it?** `du` (disk usage), going down one level at a time, biggest last with `sort -h` (which understands
 `K`, `M` and `G`):
 
+```bash run
+cd /workspace/09-disk-full
+du -sh server/* | sort -h
+```
+
 ```text
-$ cd /workspace/09-disk-full
-$ du -sh server/* | sort -h
-8.0K    server/bin
-8.0K    server/config
-632K    server/var
-$ du -sh server/var/log/app/*
-8.0K    server/var/log/app/access.log
-4.0K    server/var/log/app/app.log
-620K    server/var/log/app/debug.log
+12K	server/bin
+12K	server/config
+644K	server/var
+```
+
+`var` is the heavy one. Its logs are a few folders down, so look at them directly:
+
+```bash run
+du -sh server/var/log/app/*
+```
+
+```text
+8.0K	server/var/log/app/access.log
+4.0K	server/var/log/app/app.log
+620K	server/var/log/app/debug.log
 ```
 
 Three steps from "the disk is full" to "it is `debug.log`". On a real server it is the same walk from `/`, just longer:
 `du -sh /* | sort -h`, then into the biggest, and again. The tool `ncdu` does the walk interactively.
 
+What is in it?
+
+```bash run
+head -2 server/var/log/app/debug.log
+```
+
 ```text
-$ head -2 server/var/log/app/debug.log
 2026-11-19T00:00:00 DEBUG cache probe key=frame:16631 hit=yes took=6us
 2026-11-19T00:00:01 DEBUG cache probe key=frame:76229 hit=no took=9us
 ```
@@ -70,44 +92,99 @@ A line for every cache lookup, every second, all night: that is debug logging. (
 two other logs together are under 9,000.)
 :::
 
-:::step{type=concept title="The trap: deleting a file that is still open"}
+:::step{type=concept title="The trap: deleting a file that is still open" file="09-disk-full/tiny_app.sh" line="1-8"}
 The obvious fix is `rm debug.log`. On a running server it is the wrong one, and the reason is worth understanding.
 
 A file's **name** and its **data** are separate. The name is just an entry in a folder pointing at the data. When a
 program opens a file, it holds on to the data directly. `rm` removes the **name**; the kernel frees the data only when
 **no name and no open program** points at it any more.
 
-Here is that happening, with a 48 MB file held open by a small program in the background:
+See it happen. `tiny_app.sh`, open in the editor, is a very small app: it opens its log once, keeps it open, and adds a line
+every second, as real apps do. Give it a log that is already big, 48 MB:
 
-```text
-$ head -c 50000000 /dev/zero > /tmp/big.log; (exec 3>>/tmp/big.log; sleep 30) & sleep 0.5; du -h /tmp/big.log; rm /tmp/big.log; ls /tmp/big.log; lsof +L1 2>/dev/null; kill %1
-[1] 22
-48M     /tmp/big.log
-ls: cannot access '/tmp/big.log': No such file or directory
-COMMAND PID    USER   FD   TYPE DEVICE SIZE/OFF NLINK    NODE NAME
-sleep    22 learner    3w   REG  0,101 50000000     0 7878551 /tmp/big.log (deleted)
+```bash run
+cd /workspace/09-disk-full
+head -c 50000000 /dev/zero > /tmp/big.log
+./tiny_app.sh /tmp/big.log &
+sleep 1
+du -h /tmp/big.log
 ```
 
-1. The file is 48 MB, and a program (PID 22) has it open for writing.
-2. `rm` removed the name: `ls` cannot find it.
-3. But `lsof +L1` (list open files with no name left) shows the data is still there, all 50,000,000 bytes,
-   `(deleted)`, held by PID 22. The disk space is **not** back, and the program keeps writing into a file nobody can
-   see.
+```text
+[1] 43
+48M	/tmp/big.log
+```
+
+(`head -c 50000000 /dev/zero` makes 50 million empty bytes.) Now delete the log, and look for it:
+
+```bash run
+rm /tmp/big.log
+ls /tmp/big.log
+```
+
+```text
+ls: cannot access '/tmp/big.log': No such file or directory
+```
+
+The name is gone. Is the space back? `lsof` lists open files, and with `+L1` only those that have no name left:
+
+```bash run
+lsof +L1
+```
+
+```text
+COMMAND   PID    USER   FD   TYPE DEVICE SIZE/OFF NLINK     NODE NAME
+tiny_app.  43 learner    1w   REG  0,464 50000052     0 21495884 /tmp/big.log (deleted)
+sleep      49 learner    1w   REG  0,464 50000052     0 21495884 /tmp/big.log (deleted)
+```
+
+It is not back. The data is still there, all 50,000,052 bytes, marked `(deleted)`, held by the app with PID 43 (and by
+`sleep`, the helper it starts to wait a second). It even grows: the app keeps writing into a file nobody can see. Only when
+the program ends does the space come back:
+
+```bash run
+pkill -x tiny_app.sh
+sleep 1
+lsof +L1
+```
+
+Nothing without a name is open any more, so `lsof` prints nothing.
 
 :::diagram{name="linux-open-file"}
 rm removes the name. The data stays on disk while a program still holds the file open.
 :::
 
-The right fix keeps the same file and empties it: **`truncate -s 0 file`** (set its size to zero). The program keeps
-writing into the same file, now from the start, and the space is free at once:
+**The right fix keeps the same file and empties it: `truncate -s 0 file`** (set its size to zero). The space is free at
+once, and the program never notices. Three seconds of log, then the cut, then two seconds more:
 
-```text
-$ head -c 1000 /dev/zero > /tmp/t.log; (exec 3>>/tmp/t.log; sleep 30) & sleep 0.3; truncate -s 0 /tmp/t.log; ls -l /tmp/t.log; kill %1
-[1] 2619
--rw-r--r-- 1 learner learner 0 Nov 22 18:23 /tmp/t.log
+```bash run
+rm -f /tmp/t.log
+./tiny_app.sh /tmp/t.log &
+sleep 3
+ls -l /tmp/t.log
+truncate -s 0 /tmp/t.log
+ls -l /tmp/t.log
+sleep 2
+cat /tmp/t.log
+pkill -x tiny_app.sh
 ```
 
-(`> file`, a redirection with no command, empties a file the same way.)
+```text
+[1] 61
+-rw-r--r-- 1 learner learner 78 Dec 23 21:12 /tmp/t.log
+-rw-r--r-- 1 learner learner 0 Dec 23 21:12 /tmp/t.log
+21:12:10 DEBUG still here
+21:12:11 DEBUG still here
+```
+
+78 bytes, then 0, and the app carries on in the same file, from the top. (`> file`, a redirection with no command, empties
+a file the same way.)
+
+One detail to know. This works so well because the app opened its log for **adding** (`>>` in its code), so every line
+goes to the end of the file, wherever that is now. Nearly every program opens its log that way. One that opened it with a
+plain `>` remembers its old position instead. We tried it: after the cut, its next line landed 78 bytes into the empty
+file, behind 78 zero bytes. If a log jumps back to its old size right after you emptied it, that is why, and the program
+needs a restart.
 
 **Check yourself:** after `rm` on an open 10 GB log, `df` still says the disk is full. What frees the space? (Ending
 or restarting the program that holds it open; or, better next time, emptying the file instead of deleting it.)
@@ -115,14 +192,16 @@ or restarting the program that holds it open; or, better next time, emptying the
 
 :::step{type=predict title="Guess first"}
 :::question
-`debug.log` is still open in the running app. Which command frees its space **and** keeps the app writing happily?
+`debug.log` is still open in the running app, and you stand in its folder. Which command frees its space **and** lets the app go on
+writing into it?
 :::
-- [ ] `rm server/var/log/app/debug.log`
-- [x] `truncate -s 0 server/var/log/app/debug.log`
-- [ ] `mv server/var/log/app/debug.log /tmp/`
+- [x] `truncate -s 0 debug.log`
+- [ ] `rm debug.log && touch debug.log`
+- [ ] `mv debug.log /tmp/debug.log`
 :::explain
-`rm` removes only the name, and `mv` within a disk only renames it: the app holds the same data either way. `truncate`
-empties the file itself.
+`rm` removes only the name; the new file from `touch` is another file, and the app goes on writing into the old one. `mv` only gives
+the same data another name. (To a different disk, `mv` copies the file and then deletes the old name, which frees nothing
+either.) `truncate` empties the file itself.
 :::
 :::
 
@@ -130,20 +209,24 @@ empties the file itself.
 In `/workspace/09-disk-full/server/var/log/app`, one log is far bigger than the others. **Empty it** (zero bytes)
 **without deleting it**, and leave the other logs exactly as they are.
 
+(No app is running in this practice folder, so here even a wrong command would seem to work. On Tara's real server the app
+is up and holds the log open. Do it the way that is right there.)
+
 `ls -l server/var/log/app` should show `debug.log` at 0 bytes. Press **Check**.
 
-Your steps, in words: `cd` into that folder (or use the full path), confirm which log is the big one with `ls -l` or
-`du -sh *`, and empty it with the command from the concept step.
-
-The usual slip, tried against the check: `rm` on the log. Check answers that it is gone, that the app still has it
-open (so the space would not come back until a restart), and tells you how to put an empty one back with `touch`.
+The usual slip, tried against the check: `rm` on the log. Check answers that it is gone, that the real app would still have
+it open (so the space would not come back until a restart), and tells you how to put an empty one back with `touch`.
 :::
 
 :::step{type=example title="Worked example: from symptom to root cause"}
 Emptying the log buys time. A good engineer also stops it happening again tomorrow. The root cause is in the settings:
 
+```bash run
+cd /workspace/09-disk-full
+cat server/config/app.env
+```
+
 ```text
-$ cat server/config/app.env
 LOG_LEVEL=debug
 PORT=8080
 ```
@@ -176,58 +259,87 @@ of observations. That is why teams alert at 80 percent full, long before 100.
 Now Anjali's second problem. Files copied carelessly (an archive unpacked by hand, a sync from another machine) often
 lose their permissions:
 
+```bash run
+cd /workspace/09-disk-full
+ls -l server/bin server/config
+```
+
 ```text
-$ ls -l server/bin server/config
 server/bin:
 total 8
--rw-r--r-- 1 learner learner 136 Nov 22 18:15 deploy.sh
--rw-r--r-- 1 learner learner 121 Nov 22 18:15 rotate-logs.sh
+-rw-r--r-- 1 learner learner 136 Dec 23 20:03 deploy.sh
+-rw-r--r-- 1 learner learner 121 Dec 23 20:03 rotate-logs.sh
 
 server/config:
 total 8
--rw-r--r-- 1 learner learner  26 Nov 22 18:15 app.env
--rw-r--r-- 1 learner learner 105 Nov 22 18:15 secrets.env
+-rw-r--r-- 1 learner learner  26 Dec 23 20:03 app.env
+-rw-r--r-- 1 learner learner 105 Dec 23 20:03 secrets.env
 ```
 
 Two problems from chapter 7: the scripts in `bin` have no `x`, so they cannot run, and `secrets.env` can be read by
 everyone. This happens after every careless copy, so the fix belongs in a **script** that anyone can run on any server
-folder:
+folder, with the folder given as `"$1"`.
 
-```text
-$ cat fix_perms.sh
-#!/usr/bin/env bash
-# fix_perms.sh DIR: fix the permissions of a server folder.
-#   - every .sh file in DIR/bin must be executable
-#   - DIR/config/secrets.env must be readable and writable by its owner only
-# TODO (task fix_perms): your commands here. The server folder is "$1".
+A script like that needs two things at once: a folder name that comes from a variable, and a `*` pattern after it. Quotes
+decide whether that works. Try it with the logs. Put a folder's name in a variable, and keep the quotes around the
+variable **only**:
+
+```bash run
+dir=server
+ls "$dir"/var/log/app/*.log
 ```
 
-Use `"$1"` for the folder (so `"$1"/bin/*.sh` is every script in its `bin`, whatever their names), and `chmod` with the
-modes from chapter 7.
+```text
+server/var/log/app/access.log  server/var/log/app/app.log  server/var/log/app/debug.log
+```
+
+Now with the pattern inside the quotes too:
+
+```bash run
+dir=server
+ls "$dir/var/log/app/*.log"
+```
+
+```text
+ls: cannot access 'server/var/log/app/*.log': No such file or directory
+```
+
+Inside quotes, a `*` is only a star, and there is no file with that name. So: quotes around the variable, because a folder
+may be called `tara server`, with a space; no quotes around the pattern, because the shell must expand it.
 :::
 
-:::step{type=task task=fix_perms title="Your turn: fix_perms.sh"}
-Finish `fix_perms.sh` in `/workspace/09-disk-full`, so that `bash fix_perms.sh server` makes every `.sh` file in
-`server/bin` executable and `server/config/secrets.env` readable and writable by its owner only.
+:::step{type=task task=fix_perms title="Your turn: fix_perms.sh" file="09-disk-full/fix_perms.sh" line="5"}
+Finish `fix_perms.sh` in `/workspace/09-disk-full`. It gets a server folder as `"$1"`, and afterwards:
 
-The check runs it on a fresh copy of the folder, with a script name you have not seen, so use a pattern, not names.
-Press **Check**.
+1. every `.sh` file in the folder's `bin` is **executable**, and still only its owner may change it;
+2. the folder's `config/secrets.env` can be **read and written by its owner, and nobody else** can do anything with it.
 
-Your steps, in words: two `chmod` lines. One adds `x` to every `.sh` file in `"$1"/bin`, with a `*` pattern. The other
-gives `"$1/config/secrets.env"` the private-file number from chapter 7. Keep the `"$1"` in quotes, so a folder name
-with a space would still work; the `*` must stay outside the quotes, or the shell would not expand it.
+Run it on the practice server, and look:
 
-The usual slip, tried against the check: naming the two scripts you can see, `deploy.sh` and `rotate-logs.sh`. The
-check's copy also has a `backup.sh`, which stays without `x`, and Check now says it is a script you had not seen.
+```bash run
+bash fix_perms.sh server
+ls -l server/bin server/config
+```
+
+The scripts should show an `x`, and `secrets.env` should show `-rw-------`.
+
+The check runs your script on fresh server folders of its own. Their `bin` holds one more script, which you have not seen,
+and one of the folders is called `tara server`, with a space in its name. Press **Check**.
+
+The usual slips, each one tried against the check:
+
+- Naming the two scripts you can see, `deploy.sh` and `rotate-logs.sh`. The check's copy also has a `backup.sh`, which
+  stays without `x`, and Check says it is a script you had not seen.
+- `chmod 777`. The scripts run, and everyone on the server may now rewrite them, the hole of chapter 7.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 `df -h` says the disk is 100% full, but `du -sh /` adds up to much less. What is the likely reason?
 :::
-- [ ] du cannot count big files
-- [x] Deleted files are still held open by running programs; du only sees files that have names
-- [ ] df is wrong
+- [ ] du leaves out every file larger than 1 GB
+- [x] A running program still holds big files that were deleted
+- [ ] df also counts the memory of the running programs
 :::explain
 df asks the disk how much is used; du adds up the files it can find by name. The difference is very often deleted but
 still open files. `lsof +L1` lists them, and restarting the program that holds them frees the space.
@@ -238,25 +350,36 @@ still open files. `lsof +L1` lists them, and restarting the program that holds t
 :::question
 What stops tomorrow's disk from filling up the same way?
 :::
-- [ ] Emptying the log again every night by hand
-- [x] Turning debug logging off, and rotating logs automatically with logrotate
-- [ ] A bigger disk
+- [x] Debug logging off, and logrotate for every log
+- [ ] A cron job that deletes `debug.log` with `rm` every night
+- [ ] A disk of twice the size, so that the log has room
 :::explain
-A bigger disk only delays the same outage. Fix the cause (the log level), and let rotation keep every log to a known
-size.
+`rm` on a log that the app holds open frees nothing, as you saw, and a bigger disk only delays the same outage. Fix the cause (the
+log level), and let rotation keep every log to a known size.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: inodes, journald, and space reserved for root"}
 **Inodes.** The data of a file is described by an **inode** (index node), and a folder entry is a name pointing at an
-inode. A disk has a fixed number of inodes, so a disk can also be "full" with millions of tiny files while bytes are
-still free: `df -i` shows inodes.
+inode. An ext4 disk, the usual kind on Ubuntu, has a fixed number of inodes, so it can also be "full" with millions of
+tiny files while bytes are still free. `df -i` shows inodes:
+
+```bash run
+df -i /workspace
+```
+
+```text
+Filesystem       Inodes   IUsed    IFree IUse% Mounted on
+/dev/nvme0n1p2 60981248 3595741 57385507    6% /workspace
+```
 
 **Hard links.** Two names can point at the same inode (`ln file other`). The data is freed only when the last name and
 the last open program let go, which is the same rule that made the deleted log stay.
 
 **Space for root.** Ext4 disks keep about 5 percent for root by default, so the system and its administrator can still
-work when users have filled the disk. That is why a normal user can hit "No space left" while `df` shows a little free.
+work when users have filled the disk. You can see it in the `df` line at the start of this chapter: 915 GB in all, 349
+used and 520 available leave 46 GB over, and that is the reserve. So a normal user gets "No space left on device" when
+`Avail` reaches 0, although `Used` is still smaller than `Size`.
 
 **systemd's journal.** Services managed by systemd log to the journal (`journalctl`, chapter 14), which has a size limit
 of its own (`SystemMaxUse` in `/etc/systemd/journald.conf`), so it rotates itself.

@@ -22,14 +22,18 @@ cover_credit: { by: "Logos: linux", source: "devicon (MIT)" }
 before_you_start:
   summary: Nothing. You type your first command in chapter 1 and every command is explained as it appears.
   needs: []
-image: labbox/linux-on-call:v1
+image: labbox/linux-on-call:v2
 resources: xs
 workspace:
   mount_path: /workspace
   shell: /bin/bash
   network: lab
+  # Lab machines set PAGER=cat. This course teaches less and man, so here long text opens in less, as on a real server.
+  env: { PAGER: less }
 check:
   mode: live
+  # The learner's own machine image, so every tool that works in the terminal (killall, nc, jq) works in Check too.
+  image: labbox/linux-on-call:v2
   command: ["bash", "/check/tests/run_checks.sh"]
   timeout_seconds: 90
   network: none
@@ -237,9 +241,9 @@ chapters:
     title: make hello.sh a program
     xp: 10
     hints:
-    - ls -l shows the permissions. x means a file may be run as a program.
-    - chmod +x adds the x. Do not give everyone the right to change the file (w for others).
-    - Make hello.sh executable, then run it with ./hello.sh.
+    - 'What is wrong now: ls -l hello.sh shows no x, so for Linux it is a text to read, not a program to run.'
+    - 'One chmod gives it the x. Everybody may run it, and only you may change it: so no w for the group or for others.'
+    - 'In numbers: read, write and run is 7, for you. Read and run is 5, for the group and for the others.'
     examples:
     - call: ./hello.sh
       gives: Hello from the Tara Observatory server, learner!
@@ -307,9 +311,9 @@ chapters:
     title: 'fix_perms.sh: scripts that run, secrets that stay secret'
     xp: 30
     hints:
-    - 'ls -l shows permissions. x means executable; r means readable. Three groups: owner, group, others.'
-    - chmod +x makes a file executable. A number like 600 means owner read and write, nobody else anything.
-    - Use "$1" for the folder, and a * pattern so every .sh file in its bin folder gets fixed, even new ones.
+    - 'What is wrong now: ls -l server/bin shows no x on the scripts, and everyone may read config/secrets.env.'
+    - 'Two chmod lines after the comments. chmod +x makes a file executable; 600 means owner read and write, nobody else anything.'
+    - 'Quotes around "$1" only, and after them a * pattern, so every .sh file in its bin folder gets fixed, even new ones.'
     examples:
     - call: bash fix_perms.sh server
       gives: then ls -l server/bin
@@ -328,9 +332,9 @@ chapters:
     title: 'check_file.sh: OK, MISSING or EMPTY'
     xp: 20
     hints:
-    - '[ -e FILE ] tests that a file exists, [ -s FILE ] that it exists and is not empty. ! turns a test around.'
-    - echo ... >&2 writes to standard error. exit N ends the script with exit code N.
-    - 'Quote the name everywhere ("$1"): file names may contain spaces.'
+    - 'Three cases: the file is missing, it is empty, or it is fine. An if with an elif handles the first two, the last one comes after the fi.'
+    - '[ -e FILE ] is true when the file exists, [ -s FILE ] when it exists and is not empty. ! in front turns a test around. Spaces on both sides of every part.'
+    - 'Missing: echo the line with >&2 behind it, then exit 1. Empty: the same with exit 2. Quote the name everywhere: it may contain spaces.'
     examples:
     - call: bash check_file.sh deploy.sh; echo $?
       gives: 'OK: deploy.sh, then 0'
@@ -338,10 +342,9 @@ chapters:
     title: 'deploy.sh: stop at the first failure'
     xp: 20
     hints:
-    - By default a script keeps going after a command fails. One line near the top changes that.
-    - set -e stops at the first failing command; -u makes an unset variable an error; -o pipefail catches failures inside
-      pipes.
-    - Add those options as the first command of deploy.sh. Try BUILD_FAILS=1 TARGET=live bash deploy.sh.
+    - By default a script keeps going after a command fails. The first line of strict.sh changes that.
+    - 'That line also stops deploy.sh when TARGET does not exist. It does not when TARGET exists and is empty: try TARGET= bash deploy.sh.'
+    - 'So two lines before ./build.sh: strict mode, and the guard of clear_dish_guarded.sh, written for TARGET.'
     examples:
     - call: TARGET=live bash deploy.sh
       gives: Deployed to live
@@ -359,9 +362,9 @@ chapters:
     title: rename twelve photos with one loop
     xp: 20
     hints:
-    - for f in photos/IMG_*.JPG runs the loop body once for each file, with its name in $f.
-    - ${f#IMG_} cuts IMG_ from the front of a name; ${f%.JPG} cuts .JPG from the end.
-    - 'Inside photos, in the loop: move each IMG_0001.JPG to sky-0001.jpg, keeping the number.'
+    - 'It is the loop of the star charts once more, with other names: a pattern that matches all twelve photos, and mv inside.'
+    - 'You need two cuts: # takes IMG_ off the front of a name, % takes .JPG off its end. What is left is the number.'
+    - 'Build the new name around the number: the folder (unless you did cd photos), sky-, the number, .jpg. Print it with echo mv first.'
     examples:
     - call: ls photos | head -2
       gives: sky-0001.jpg sky-0002.jpg
@@ -369,9 +372,9 @@ chapters:
     title: 'report.sh: captures per day'
     xp: 30
     hints:
-    - 'Loop over "$1"/captures-*.csv: the shell sorts the names, and the dates in them sort oldest first.'
-    - basename strips the folder (and an ending you give it); ${name#captures-} strips the front.
-    - wc -l < file counts lines; $((n - 1)) does arithmetic. Print the date and the count on one line.
+    - 'One loop over the captures files of the folder in "$1". The shell sorts the names, so the dates come oldest first.'
+    - 'For the date: basename takes the folder and the ending away, a # cut takes captures- off the front.'
+    - 'For the number: catch what wc -l prints for the file with $( ), then take one away with $(( )). One echo prints both.'
     examples:
     - call: bash report.sh captures
       gives: 2026-11-17 212 and five more lines
@@ -390,8 +393,8 @@ chapters:
     xp: 20
     hints:
     - $PORT is the value of the PORT variable, or nothing when it is not set.
-    - '${PORT:-8080} means: the value of PORT, or 8080 when it is not set.'
-    - One echo with two of those, for PORT and APP_ENV. Try PORT=9000 bash start.sh.
+    - 'The lesson gives LOG_LEVEL a default with :- between the name and the value. PORT and APP_ENV each need one of their own.'
+    - 'One echo in double quotes, with ${PORT:-8080} where the port stands, and the same idea where the mode stands.'
     examples:
     - call: APP_ENV=production bash start.sh
       gives: Starting Tara on port 8080 in production mode
@@ -421,9 +424,9 @@ chapters:
     title: 'health.sh: UP or DOWN'
     xp: 30
     hints:
-    - curl -s -o /dev/null -w '%{http_code}' URL prints only the HTTP status code.
-    - --max-time 3 makes curl give up after 3 seconds. A closed port gives status 000.
-    - 'Compare the status with 200 in an if: print UP, or print DOWN and exit 1.'
+    - 'curl is content with any answer. What tells good from bad is the status code: the option -w can print it.'
+    - 'Catch the code in a variable with $( ), throw the body away with -o /dev/null, and give curl at most 3 seconds with --max-time.'
+    - 'Then an if: is the code 200? Print UP. Else print DOWN and exit 1. In strict mode, put || true behind the line with curl.'
     examples:
     - call: bash health.sh http://localhost:8080/health
       gives: UP (with the app running)
@@ -431,9 +434,9 @@ chapters:
     title: fetch tonight's plan from the running app
     xp: 20
     hints:
-    - 'Start the app in the background first: python3 server.py 8080 with an & at the end.'
-    - curl URL prints the body of the answer. ss -ltn shows which ports are listening.
-    - Fetch http://localhost:8080/tonight and send the answer into tonight-fetched.json.
+    - 'Is the app running? ss -ltnp shows who listens on port 8080. If nobody does, start it in the background: python3 server.py 8080 with an & at the end.'
+    - curl URL prints the body of the answer. With -i the headers come too, and here nobody wants them.
+    - Ask http://localhost:8080/tonight with curl, and send the answer into tonight-fetched.json with >.
     examples:
     - call: head -3 tonight-fetched.json
       gives: '{ "date": ...'
@@ -448,8 +451,8 @@ chapters:
     xp: 20
     hints:
     - 'A unit file has three sections in square brackets: [Unit], [Service] and [Install], each with Key=value lines.'
-    - 'systemd needs full paths in ExecStart. Never run an app as root: User= names its own user.'
-    - Copy the settings from the lesson's table, one per line, into the right sections.
+    - 'Look at the cron unit in the lesson: Description and After under [Unit], ExecStart and Restart under [Service], WantedBy under [Install].'
+    - 'User=, WorkingDirectory= and Environment= go under [Service] too. ExecStart= takes the whole command of the table, with its full paths and the port.'
     examples:
     - call: grep -c = tara.service
       gives: 8 settings
@@ -457,9 +460,9 @@ chapters:
     title: 'crontab.txt: three schedules'
     xp: 20
     hints:
-    - 'Five time fields: minute, hour, day of month, month, day of week. * means every.'
-    - '*/5 in the minute field means every 5 minutes. Day of week: Sunday is 0, Monday is 1.'
-    - One line each for backup.sh (daily 02:30), report.sh (Mondays 09:00), health.sh (every 5 minutes), full paths.
+    - 'Five time fields: minute, hour, day of month, month, day of week. * means every. Then the full path of the script.'
+    - 'Minute comes before hour. The day of the week is the last field: Sunday is 0, Monday is 1.'
+    - 'backup.sh: only minute and hour are fixed. report.sh: minute, hour and day of the week. health.sh: only the minute field is not a star, it is */5.'
     examples:
     - call: grep -v '^#' crontab.txt
       gives: three lines
@@ -477,9 +480,9 @@ chapters:
     title: get the app serving again
     xp: 40
     hints:
-    - Try ./start.sh in app/, then read every error message. The app's own errors go to logs/app.log.
-    - 'There are three problems: one about permissions on a script, one about a missing folder, one in the app''s log.'
-    - ls -l app shows the permissions of each file. When the app answers, curl localhost:8090/tonight shows the plan.
+    - 'Run ./start.sh inside app, and read the first line of what it says. One problem hides the next.'
+    - 'There are three: the script may not be run, the folder for its log is missing, and then the app itself stops, with its reason in logs/app.log.'
+    - 'ls -l app shows who may do what: a script needs an x, and a file that the app reads needs an r. chmod gives both, mkdir makes the folder.'
     examples:
     - call: curl -s localhost:8090/health
       gives: ok
@@ -487,10 +490,9 @@ chapters:
     title: 'watchdog.sh: restart it when it falls over'
     xp: 40
     hints:
-    - 'curl -sf --max-time 3 URL succeeds (exit code 0) only for a good answer: use it in an if.'
-    - cron runs scripts from another folder, so cd to the capstone folder (full path) first.
-    - 'When it is down: run app/start.sh, then add the date with date ''+%Y-%m-%d %H:%M:%S'' and the words to watchdog.log
-      with >>.'
+    - 'cron starts the script in another folder, so go to the capstone folder by its full path first. Then ask /health: curl -sf with a time limit succeeds only for a good answer.'
+    - 'If it fails, clear the old copy away before you start a new one. A frozen app does not act on TERM: use pkill -KILL -f with the words of its command line.'
+    - 'After start.sh, ask /health again, a few times with sleep 1 in between. Only when it answers, add the line to watchdog.log with >>. And do not forget chmod +x.'
     examples:
     - call: bash watchdog.sh; cat watchdog.log
-      gives: one line when the app was down
+      gives: one line more, when the app was down

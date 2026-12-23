@@ -1,0 +1,1249 @@
+obs_id,dish,target,minutes,signal
+10001,dish-1,Sun,10,weak
+10002,dish-3,Cygnus A,60,strong
+10003,dish-3,Crab Nebula,30,weak
+10004,dish-3,Saturn,10,good
+10005,dish-2,Sun,60,weak
+10006,dish-2,Jupiter,10,good
+10007,dish-1,Sun,30,good
+10008,dish-1,Orion Nebula,10,good
+10009,dish-1,Andromeda Galaxy,5,weak
+10010,dish-2,Vela Pulsar,30,weak
+10011,dish-3,Cygnus A,10,weak
+10012,dish-1,Crab Nebula,10,weak
+10013,dish-1,Andromeda Galaxy,30,good
+10014,dish-2,Vela Pulsar,60,weak
+10015,dish-3,Pleiades,60,good
+10016,dish-2,Saturn,15,good
+10017,dish-1,Andromeda Galaxy,60,good
+10018,dish-3,Jupiter,15,good
+10019,dish-3,Orion Nebula,10,good
+10020,dish-3,Andromeda Galaxy,15,strong
+10021,dish-1,Cygnus A,30,strong
+10022,dish-2,Orion Nebula,30,strong
+10023,dish-1,Andromeda Galaxy,30,weak
+10024,dish-1,Crab Nebula,60,good
+10025,dish-1,Vela Pulsar,60,weak
+10026,dish-3,Andromeda Galaxy,60,strong
+10027,dish-1,Andromeda Galaxy,5,strong
+10028,dish-1,Sun,5,strong
+10029,dish-2,Andromeda Galaxy,60,weak
+10030,dish-1,Crab Nebula,15,weak
+10031,dish-2,Jupiter,30,weak
+10032,dish-2,Sun,30,good
+10033,dish-3,Sun,5,good
+10034,dish-3,Andromeda Galaxy,30,good
+10035,dish-3,Saturn,15,weak
+10036,dish-2,Sun,15,good
+10037,dish-2,Crab Nebula,30,good
+10038,dish-2,Crab Nebula,30,good
+10039,dish-3,Jupiter,5,good
+10040,dish-3,Pleiades,30,weak
+10041,dish-3,Pleiades,60,good
+10042,dish-2,Cygnus A,5,good
+10043,dish-1,Crab Nebula,15,weak
+10044,dish-3,Cygnus A,15,good
+10045,dish-3,Pleiades,10,weak
+10046,dish-1,Pleiades,15,good
+10047,dish-2,Andromeda Galaxy,30,strong
+10048,dish-1,Jupiter,15,good
+10049,dish-1,Andromeda Galaxy,10,weak
+10050,dish-1,Vela Pulsar,5,strong
+10051,dish-3,Pleiades,15,good
+10052,dish-1,Cygnus A,10,strong
+10053,dish-2,Saturn,60,weak
+10054,dish-2,Saturn,5,strong
+10055,dish-3,Saturn,15,good
+10056,dish-1,Andromeda Galaxy,15,good
+10057,dish-1,Pleiades,60,strong
+10058,dish-2,Andromeda Galaxy,60,weak
+10059,dish-2,Pleiades,30,weak
+10060,dish-2,Vela Pulsar,5,weak
+10061,dish-1,Saturn,5,weak
+10062,dish-3,Sun,30,good
+10063,dish-3,Saturn,5,good
+10064,dish-2,Sun,15,good
+10065,dish-2,Saturn,5,good
+10066,dish-2,Orion Nebula,10,strong
+10067,dish-1,Sun,10,weak
+10068,dish-3,Crab Nebula,5,weak
+10069,dish-3,Orion Nebula,10,good
+10070,dish-2,Saturn,5,good
+10071,dish-3,Vela Pulsar,5,good
+10072,dish-1,Pleiades,10,weak
+10073,dish-3,Cygnus A,5,weak
+10074,dish-1,Saturn,5,good
+10075,dish-1,Jupiter,10,weak
+10076,dish-1,Crab Nebula,30,good
+10077,dish-3,Vela Pulsar,5,weak
+10078,dish-1,Andromeda Galaxy,60,good
+10079,dish-3,Vela Pulsar,5,weak
+10080,dish-2,Crab Nebula,5,strong
+10081,dish-1,Orion Nebula,5,strong
+10082,dish-2,Crab Nebula,5,good
+10083,dish-3,Cygnus A,15,strong
+10084,dish-2,Orion Nebula,15,weak
+10085,dish-3,Vela Pulsar,60,weak
+10086,dish-2,Andromeda Galaxy,10,weak
+10087,dish-2,Orion Nebula,10,good
+10088,dish-1,Vela Pulsar,5,good
+10089,dish-1,Crab Nebula,15,weak
+10090,dish-3,Sun,30,good
+10091,dish-1,Vela Pulsar,5,weak
+10092,dish-3,Cygnus A,15,weak
+10093,dish-3,Vela Pulsar,30,strong
+10094,dish-1,Saturn,60,weak
+10095,dish-3,Orion Nebula,30,strong
+10096,dish-2,Jupiter,5,weak
+10097,dish-2,Sun,15,strong
+10098,dish-2,Orion Nebula,60,weak
+10099,dish-3,Orion Nebula,15,good
+10100,dish-3,Orion Nebula,60,good
+10101,dish-1,Cygnus A,10,strong
+10102,dish-2,Crab Nebula,60,strong
+10103,dish-3,Orion Nebula,30,strong
+10104,dish-1,Pleiades,5,strong
+10105,dish-1,Cygnus A,15,good
+10106,dish-2,Orion Nebula,5,good
+10107,dish-3,Sun,10,strong
+10108,dish-3,Orion Nebula,60,strong
+10109,dish-3,Pleiades,60,strong
+10110,dish-1,Saturn,10,good
+10111,dish-1,Cygnus A,60,good
+10112,dish-2,Andromeda Galaxy,15,good
+10113,dish-2,Pleiades,60,weak
+10114,dish-1,Vela Pulsar,60,strong
+10115,dish-2,Jupiter,30,good
+10116,dish-3,Sun,30,strong
+10117,dish-3,Vela Pulsar,10,strong
+10118,dish-1,Cygnus A,30,good
+10119,dish-3,Cygnus A,60,good
+10120,dish-1,Jupiter,15,strong
+10121,dish-1,Sun,15,strong
+10122,dish-3,Sun,15,good
+10123,dish-3,Vela Pulsar,60,good
+10124,dish-3,Andromeda Galaxy,10,weak
+10125,dish-1,Andromeda Galaxy,30,weak
+10126,dish-1,Jupiter,60,weak
+10127,dish-1,Pleiades,30,strong
+10128,dish-2,Cygnus A,60,strong
+10129,dish-2,Sun,5,weak
+10130,dish-3,Orion Nebula,30,good
+10131,dish-1,Cygnus A,10,strong
+10132,dish-3,Orion Nebula,10,weak
+10133,dish-1,Saturn,15,strong
+10134,dish-1,Crab Nebula,15,strong
+10135,dish-1,Pleiades,10,weak
+10136,dish-1,Orion Nebula,5,strong
+10137,dish-2,Andromeda Galaxy,5,weak
+10138,dish-2,Pleiades,5,strong
+10139,dish-2,Pleiades,30,weak
+10140,dish-2,Orion Nebula,10,good
+10141,dish-3,Cygnus A,30,strong
+10142,dish-3,Pleiades,5,weak
+10143,dish-1,Vela Pulsar,5,weak
+10144,dish-3,Andromeda Galaxy,5,good
+10145,dish-3,Pleiades,15,weak
+10146,dish-2,Andromeda Galaxy,5,weak
+10147,dish-3,Sun,60,strong
+10148,dish-3,Cygnus A,60,weak
+10149,dish-1,Andromeda Galaxy,60,good
+10150,dish-1,Jupiter,10,weak
+10151,dish-3,Cygnus A,5,strong
+10152,dish-3,Jupiter,15,good
+10153,dish-3,Vela Pulsar,60,weak
+10154,dish-3,Jupiter,30,weak
+10155,dish-2,Jupiter,5,strong
+10156,dish-3,Jupiter,60,good
+10157,dish-3,Vela Pulsar,15,strong
+10158,dish-2,Andromeda Galaxy,30,strong
+10159,dish-1,Crab Nebula,30,good
+10160,dish-2,Saturn,60,weak
+10161,dish-2,Vela Pulsar,30,good
+10162,dish-1,Pleiades,30,strong
+10163,dish-1,Andromeda Galaxy,60,strong
+10164,dish-3,Orion Nebula,60,good
+10165,dish-1,Jupiter,10,good
+10166,dish-2,Vela Pulsar,10,good
+10167,dish-3,Jupiter,30,strong
+10168,dish-3,Sun,10,good
+10169,dish-1,Saturn,15,weak
+10170,dish-2,Crab Nebula,30,weak
+10171,dish-2,Pleiades,60,good
+10172,dish-2,Cygnus A,60,good
+10173,dish-3,Andromeda Galaxy,30,strong
+10174,dish-3,Saturn,5,strong
+10175,dish-3,Saturn,30,strong
+10176,dish-3,Cygnus A,10,strong
+10177,dish-3,Saturn,5,good
+10178,dish-3,Cygnus A,5,good
+10179,dish-2,Jupiter,10,weak
+10180,dish-1,Crab Nebula,5,weak
+10181,dish-3,Saturn,60,strong
+10182,dish-2,Sun,5,weak
+10183,dish-2,Pleiades,15,good
+10184,dish-3,Jupiter,5,good
+10185,dish-1,Orion Nebula,15,strong
+10186,dish-1,Saturn,30,good
+10187,dish-1,Cygnus A,15,strong
+10188,dish-1,Vela Pulsar,5,strong
+10189,dish-3,Jupiter,30,weak
+10190,dish-2,Orion Nebula,60,weak
+10191,dish-1,Cygnus A,15,strong
+10192,dish-2,Cygnus A,30,weak
+10193,dish-1,Cygnus A,5,good
+10194,dish-2,Pleiades,15,weak
+10195,dish-3,Pleiades,60,weak
+10196,dish-1,Crab Nebula,10,weak
+10197,dish-2,Jupiter,30,good
+10198,dish-1,Jupiter,10,strong
+10199,dish-1,Vela Pulsar,60,strong
+10200,dish-3,Crab Nebula,10,strong
+10201,dish-3,Jupiter,30,weak
+10202,dish-1,Crab Nebula,5,weak
+10203,dish-2,Pleiades,30,strong
+10204,dish-3,Crab Nebula,10,weak
+10205,dish-1,Vela Pulsar,30,strong
+10206,dish-1,Saturn,5,weak
+10207,dish-2,Saturn,10,weak
+10208,dish-3,Orion Nebula,15,strong
+10209,dish-3,Crab Nebula,15,weak
+10210,dish-2,Andromeda Galaxy,30,strong
+10211,dish-3,Andromeda Galaxy,5,weak
+10212,dish-3,Pleiades,15,strong
+10213,dish-1,Vela Pulsar,5,good
+10214,dish-3,Crab Nebula,5,strong
+10215,dish-3,Orion Nebula,5,strong
+10216,dish-3,Crab Nebula,30,strong
+10217,dish-1,Sun,15,strong
+10218,dish-2,Pleiades,30,weak
+10219,dish-3,Crab Nebula,30,weak
+10220,dish-3,Vela Pulsar,5,weak
+10221,dish-1,Vela Pulsar,5,good
+10222,dish-2,Sun,15,good
+10223,dish-3,Vela Pulsar,10,good
+10224,dish-3,Vela Pulsar,60,weak
+10225,dish-1,Pleiades,30,weak
+10226,dish-1,Cygnus A,30,weak
+10227,dish-2,Jupiter,60,good
+10228,dish-3,Vela Pulsar,30,strong
+10229,dish-1,Jupiter,5,weak
+10230,dish-1,Orion Nebula,15,strong
+10231,dish-3,Crab Nebula,60,strong
+10232,dish-2,Cygnus A,15,weak
+10233,dish-1,Orion Nebula,10,weak
+10234,dish-1,Pleiades,60,weak
+10235,dish-1,Cygnus A,5,good
+10236,dish-1,Saturn,5,strong
+10237,dish-3,Jupiter,60,strong
+10238,dish-1,Saturn,15,strong
+10239,dish-1,Sun,60,weak
+10240,dish-3,Pleiades,60,strong
+10241,dish-2,Jupiter,60,strong
+10242,dish-1,Orion Nebula,60,strong
+10243,dish-1,Saturn,15,strong
+10244,dish-1,Cygnus A,30,strong
+10245,dish-3,Orion Nebula,30,good
+10246,dish-3,Pleiades,30,good
+10247,dish-3,Cygnus A,5,weak
+10248,dish-3,Cygnus A,30,strong
+10249,dish-1,Sun,5,weak
+10250,dish-2,Orion Nebula,15,weak
+10251,dish-1,Cygnus A,5,good
+10252,dish-3,Pleiades,30,good
+10253,dish-1,Sun,10,strong
+10254,dish-2,Crab Nebula,15,strong
+10255,dish-2,Cygnus A,5,weak
+10256,dish-1,Pleiades,10,good
+10257,dish-1,Saturn,60,weak
+10258,dish-3,Sun,30,weak
+10259,dish-1,Vela Pulsar,30,weak
+10260,dish-2,Crab Nebula,15,strong
+10261,dish-1,Orion Nebula,5,good
+10262,dish-1,Andromeda Galaxy,60,good
+10263,dish-1,Cygnus A,5,strong
+10264,dish-3,Saturn,15,weak
+10265,dish-2,Crab Nebula,15,weak
+10266,dish-3,Saturn,15,strong
+10267,dish-1,Cygnus A,15,weak
+10268,dish-2,Orion Nebula,10,strong
+10269,dish-2,Andromeda Galaxy,30,good
+10270,dish-2,Jupiter,30,weak
+10271,dish-2,Cygnus A,60,good
+10272,dish-1,Pleiades,15,weak
+10273,dish-1,Cygnus A,15,weak
+10274,dish-2,Saturn,60,strong
+10275,dish-1,Jupiter,60,strong
+10276,dish-3,Crab Nebula,10,strong
+10277,dish-1,Saturn,30,weak
+10278,dish-2,Sun,5,weak
+10279,dish-1,Saturn,5,weak
+10280,dish-2,Pleiades,5,good
+10281,dish-3,Orion Nebula,30,weak
+10282,dish-2,Saturn,30,weak
+10283,dish-3,Andromeda Galaxy,15,strong
+10284,dish-1,Vela Pulsar,5,good
+10285,dish-3,Jupiter,60,strong
+10286,dish-1,Vela Pulsar,60,weak
+10287,dish-3,Jupiter,15,strong
+10288,dish-1,Crab Nebula,5,weak
+10289,dish-3,Crab Nebula,30,weak
+10290,dish-3,Sun,30,weak
+10291,dish-3,Jupiter,15,strong
+10292,dish-1,Jupiter,60,strong
+10293,dish-2,Pleiades,30,weak
+10294,dish-2,Andromeda Galaxy,30,weak
+10295,dish-3,Jupiter,60,weak
+10296,dish-1,Sun,5,weak
+10297,dish-2,Saturn,30,good
+10298,dish-3,Andromeda Galaxy,5,weak
+10299,dish-3,Sun,5,weak
+10300,dish-1,Andromeda Galaxy,15,strong
+10301,dish-2,Orion Nebula,15,strong
+10302,dish-3,Cygnus A,30,strong
+10303,dish-2,Pleiades,10,good
+10304,dish-2,Vela Pulsar,15,strong
+10305,dish-2,Saturn,5,weak
+10306,dish-2,Vela Pulsar,60,weak
+10307,dish-1,Jupiter,30,weak
+10308,dish-2,Orion Nebula,30,strong
+10309,dish-1,Orion Nebula,60,strong
+10310,dish-3,Orion Nebula,5,weak
+10311,dish-3,Orion Nebula,30,weak
+10312,dish-2,Cygnus A,15,weak
+10313,dish-3,Sun,5,strong
+10314,dish-1,Cygnus A,10,strong
+10315,dish-1,Jupiter,30,good
+10316,dish-2,Crab Nebula,10,weak
+10317,dish-1,Jupiter,10,weak
+10318,dish-1,Jupiter,10,strong
+10319,dish-3,Jupiter,60,strong
+10320,dish-2,Orion Nebula,30,weak
+10321,dish-1,Crab Nebula,15,strong
+10322,dish-1,Orion Nebula,10,weak
+10323,dish-1,Vela Pulsar,15,good
+10324,dish-1,Saturn,5,weak
+10325,dish-1,Cygnus A,10,strong
+10326,dish-2,Sun,30,strong
+10327,dish-3,Pleiades,30,strong
+10328,dish-3,Pleiades,60,good
+10329,dish-2,Vela Pulsar,30,good
+10330,dish-3,Andromeda Galaxy,30,strong
+10331,dish-3,Cygnus A,30,strong
+10332,dish-3,Andromeda Galaxy,10,weak
+10333,dish-1,Pleiades,15,strong
+10334,dish-1,Crab Nebula,60,strong
+10335,dish-2,Jupiter,5,good
+10336,dish-1,Jupiter,5,weak
+10337,dish-3,Pleiades,60,good
+10338,dish-2,Orion Nebula,30,good
+10339,dish-3,Cygnus A,15,strong
+10340,dish-3,Saturn,15,weak
+10341,dish-3,Pleiades,15,good
+10342,dish-2,Pleiades,15,weak
+10343,dish-2,Andromeda Galaxy,10,strong
+10344,dish-3,Sun,10,good
+10345,dish-2,Saturn,15,weak
+10346,dish-2,Cygnus A,10,weak
+10347,dish-2,Sun,10,good
+10348,dish-3,Sun,30,good
+10349,dish-1,Orion Nebula,30,weak
+10350,dish-3,Andromeda Galaxy,5,strong
+10351,dish-2,Vela Pulsar,10,strong
+10352,dish-2,Sun,10,strong
+10353,dish-3,Cygnus A,5,weak
+10354,dish-3,Vela Pulsar,60,weak
+10355,dish-1,Andromeda Galaxy,15,good
+10356,dish-2,Vela Pulsar,30,weak
+10357,dish-3,Orion Nebula,60,weak
+10358,dish-1,Pleiades,10,strong
+10359,dish-2,Orion Nebula,60,strong
+10360,dish-1,Orion Nebula,10,weak
+10361,dish-2,Andromeda Galaxy,10,strong
+10362,dish-1,Sun,15,good
+10363,dish-2,Pleiades,10,weak
+10364,dish-2,Orion Nebula,60,weak
+10365,dish-1,Cygnus A,10,weak
+10366,dish-2,Sun,10,strong
+10367,dish-1,Orion Nebula,30,strong
+10368,dish-2,Vela Pulsar,5,weak
+10369,dish-1,Cygnus A,15,strong
+10370,dish-2,Saturn,60,good
+10371,dish-2,Andromeda Galaxy,30,weak
+10372,dish-1,Orion Nebula,5,weak
+10373,dish-3,Pleiades,5,strong
+10374,dish-2,Cygnus A,30,good
+10375,dish-1,Pleiades,30,good
+10376,dish-1,Pleiades,10,good
+10377,dish-2,Orion Nebula,5,good
+10378,dish-3,Crab Nebula,60,good
+10379,dish-1,Orion Nebula,10,strong
+10380,dish-2,Sun,30,weak
+10381,dish-2,Cygnus A,60,strong
+10382,dish-1,Andromeda Galaxy,15,good
+10383,dish-1,Sun,15,good
+10384,dish-3,Pleiades,15,good
+10385,dish-3,Sun,10,weak
+10386,dish-1,Vela Pulsar,15,good
+10387,dish-1,Cygnus A,10,strong
+10388,dish-1,Cygnus A,5,good
+10389,dish-2,Saturn,15,strong
+10390,dish-1,Pleiades,30,strong
+10391,dish-2,Crab Nebula,10,weak
+10392,dish-2,Vela Pulsar,10,strong
+10393,dish-2,Andromeda Galaxy,15,weak
+10394,dish-1,Pleiades,5,strong
+10395,dish-1,Andromeda Galaxy,30,strong
+10396,dish-3,Jupiter,10,weak
+10397,dish-3,Saturn,10,good
+10398,dish-2,Saturn,10,good
+10399,dish-3,Vela Pulsar,60,good
+10400,dish-2,Jupiter,15,weak
+10401,dish-2,Crab Nebula,5,good
+10402,dish-2,Cygnus A,5,good
+10403,dish-1,Andromeda Galaxy,60,weak
+10404,dish-3,Cygnus A,10,weak
+10405,dish-3,Cygnus A,15,weak
+10406,dish-3,Cygnus A,10,strong
+10407,dish-3,Vela Pulsar,15,good
+10408,dish-1,Pleiades,5,weak
+10409,dish-3,Jupiter,15,weak
+10410,dish-3,Sun,10,weak
+10411,dish-2,Cygnus A,5,good
+10412,dish-2,Saturn,60,strong
+10413,dish-3,Sun,60,weak
+10414,dish-3,Andromeda Galaxy,60,weak
+10415,dish-2,Andromeda Galaxy,5,weak
+10416,dish-3,Sun,15,weak
+10417,dish-2,Pleiades,60,strong
+10418,dish-1,Andromeda Galaxy,10,good
+10419,dish-2,Orion Nebula,15,good
+10420,dish-1,Pleiades,30,strong
+10421,dish-3,Vela Pulsar,30,strong
+10422,dish-2,Sun,60,weak
+10423,dish-1,Crab Nebula,60,weak
+10424,dish-3,Saturn,10,good
+10425,dish-3,Jupiter,5,strong
+10426,dish-3,Sun,5,weak
+10427,dish-3,Sun,15,weak
+10428,dish-2,Orion Nebula,30,weak
+10429,dish-3,Pleiades,10,weak
+10430,dish-1,Saturn,5,weak
+10431,dish-2,Vela Pulsar,10,weak
+10432,dish-2,Jupiter,15,good
+10433,dish-3,Saturn,10,strong
+10434,dish-2,Pleiades,15,strong
+10435,dish-1,Jupiter,5,strong
+10436,dish-2,Pleiades,5,weak
+10437,dish-1,Jupiter,5,good
+10438,dish-2,Andromeda Galaxy,60,strong
+10439,dish-2,Cygnus A,30,good
+10440,dish-3,Vela Pulsar,30,weak
+10441,dish-2,Sun,15,good
+10442,dish-2,Jupiter,5,strong
+10443,dish-1,Vela Pulsar,5,strong
+10444,dish-1,Sun,10,good
+10445,dish-3,Pleiades,15,strong
+10446,dish-3,Sun,60,good
+10447,dish-2,Saturn,5,strong
+10448,dish-1,Orion Nebula,30,weak
+10449,dish-3,Andromeda Galaxy,10,strong
+10450,dish-3,Pleiades,60,good
+10451,dish-1,Andromeda Galaxy,10,strong
+10452,dish-3,Orion Nebula,10,strong
+10453,dish-1,Orion Nebula,60,weak
+10454,dish-3,Cygnus A,60,good
+10455,dish-3,Cygnus A,15,strong
+10456,dish-3,Crab Nebula,5,weak
+10457,dish-3,Vela Pulsar,10,strong
+10458,dish-1,Pleiades,60,good
+10459,dish-2,Pleiades,5,strong
+10460,dish-1,Vela Pulsar,5,good
+10461,dish-2,Pleiades,10,weak
+10462,dish-2,Saturn,5,weak
+10463,dish-1,Saturn,10,weak
+10464,dish-2,Orion Nebula,30,weak
+10465,dish-3,Orion Nebula,60,good
+10466,dish-3,Saturn,15,strong
+10467,dish-1,Vela Pulsar,5,good
+10468,dish-2,Saturn,10,weak
+10469,dish-3,Sun,15,good
+10470,dish-3,Vela Pulsar,10,good
+10471,dish-3,Vela Pulsar,15,strong
+10472,dish-1,Cygnus A,60,good
+10473,dish-1,Andromeda Galaxy,60,good
+10474,dish-1,Cygnus A,60,strong
+10475,dish-2,Sun,10,strong
+10476,dish-2,Sun,15,strong
+10477,dish-1,Cygnus A,5,weak
+10478,dish-1,Vela Pulsar,5,strong
+10479,dish-1,Cygnus A,60,strong
+10480,dish-1,Sun,30,strong
+10481,dish-1,Pleiades,15,weak
+10482,dish-2,Cygnus A,15,weak
+10483,dish-1,Andromeda Galaxy,60,strong
+10484,dish-2,Crab Nebula,5,good
+10485,dish-1,Saturn,5,strong
+10486,dish-3,Vela Pulsar,60,good
+10487,dish-3,Sun,10,good
+10488,dish-1,Orion Nebula,15,good
+10489,dish-3,Crab Nebula,30,strong
+10490,dish-2,Cygnus A,5,weak
+10491,dish-3,Pleiades,60,weak
+10492,dish-2,Cygnus A,15,good
+10493,dish-1,Pleiades,15,weak
+10494,dish-3,Andromeda Galaxy,30,good
+10495,dish-2,Saturn,15,strong
+10496,dish-3,Andromeda Galaxy,30,weak
+10497,dish-2,Saturn,15,good
+10498,dish-1,Saturn,60,strong
+10499,dish-3,Vela Pulsar,10,weak
+10500,dish-1,Pleiades,5,good
+10501,dish-1,Sun,30,weak
+10502,dish-2,Vela Pulsar,60,good
+10503,dish-2,Vela Pulsar,30,strong
+10504,dish-2,Vela Pulsar,15,good
+10505,dish-2,Andromeda Galaxy,60,strong
+10506,dish-1,Saturn,10,good
+10507,dish-1,Vela Pulsar,5,good
+10508,dish-2,Cygnus A,30,weak
+10509,dish-3,Sun,60,weak
+10510,dish-3,Saturn,30,weak
+10511,dish-1,Sun,10,strong
+10512,dish-1,Orion Nebula,10,weak
+10513,dish-3,Orion Nebula,5,strong
+10514,dish-3,Saturn,15,good
+10515,dish-1,Vela Pulsar,30,strong
+10516,dish-1,Saturn,30,weak
+10517,dish-2,Cygnus A,60,strong
+10518,dish-2,Sun,5,good
+10519,dish-2,Pleiades,60,weak
+10520,dish-1,Orion Nebula,15,strong
+10521,dish-1,Saturn,30,strong
+10522,dish-1,Pleiades,10,good
+10523,dish-1,Pleiades,60,weak
+10524,dish-1,Sun,10,good
+10525,dish-3,Vela Pulsar,5,good
+10526,dish-3,Andromeda Galaxy,10,strong
+10527,dish-2,Orion Nebula,15,weak
+10528,dish-1,Andromeda Galaxy,10,weak
+10529,dish-1,Saturn,60,strong
+10530,dish-2,Vela Pulsar,15,strong
+10531,dish-3,Vela Pulsar,15,good
+10532,dish-2,Sun,10,weak
+10533,dish-1,Andromeda Galaxy,15,good
+10534,dish-1,Orion Nebula,30,weak
+10535,dish-3,Pleiades,60,strong
+10536,dish-2,Orion Nebula,60,good
+10537,dish-1,Crab Nebula,10,weak
+10538,dish-2,Jupiter,10,weak
+10539,dish-1,Orion Nebula,15,good
+10540,dish-3,Orion Nebula,30,weak
+10541,dish-3,Andromeda Galaxy,5,weak
+10542,dish-2,Cygnus A,10,weak
+10543,dish-1,Orion Nebula,10,weak
+10544,dish-2,Andromeda Galaxy,30,good
+10545,dish-1,Cygnus A,30,weak
+10546,dish-2,Pleiades,5,good
+10547,dish-2,Cygnus A,60,weak
+10548,dish-3,Cygnus A,5,weak
+10549,dish-1,Andromeda Galaxy,10,strong
+10550,dish-3,Orion Nebula,10,strong
+10551,dish-3,Andromeda Galaxy,15,strong
+10552,dish-2,Sun,5,strong
+10553,dish-2,Crab Nebula,60,strong
+10554,dish-2,Jupiter,5,good
+10555,dish-3,Cygnus A,15,good
+10556,dish-2,Crab Nebula,30,good
+10557,dish-2,Sun,5,strong
+10558,dish-1,Orion Nebula,10,strong
+10559,dish-2,Orion Nebula,15,strong
+10560,dish-1,Crab Nebula,30,strong
+10561,dish-1,Sun,10,weak
+10562,dish-3,Cygnus A,60,weak
+10563,dish-2,Crab Nebula,10,good
+10564,dish-3,Crab Nebula,10,good
+10565,dish-2,Jupiter,15,weak
+10566,dish-3,Sun,30,good
+10567,dish-2,Jupiter,60,good
+10568,dish-2,Andromeda Galaxy,5,strong
+10569,dish-1,Sun,15,weak
+10570,dish-2,Saturn,60,good
+10571,dish-3,Pleiades,15,weak
+10572,dish-2,Jupiter,15,weak
+10573,dish-1,Jupiter,30,good
+10574,dish-2,Cygnus A,30,good
+10575,dish-2,Saturn,5,good
+10576,dish-2,Crab Nebula,60,good
+10577,dish-2,Cygnus A,5,good
+10578,dish-3,Cygnus A,60,good
+10579,dish-3,Andromeda Galaxy,60,weak
+10580,dish-3,Sun,30,good
+10581,dish-1,Andromeda Galaxy,5,good
+10582,dish-1,Cygnus A,30,weak
+10583,dish-3,Jupiter,10,weak
+10584,dish-3,Jupiter,60,good
+10585,dish-2,Crab Nebula,10,strong
+10586,dish-3,Saturn,30,good
+10587,dish-3,Orion Nebula,15,weak
+10588,dish-3,Saturn,60,good
+10589,dish-1,Crab Nebula,15,weak
+10590,dish-2,Cygnus A,60,strong
+10591,dish-3,Pleiades,15,strong
+10592,dish-3,Cygnus A,60,good
+10593,dish-2,Andromeda Galaxy,60,weak
+10594,dish-2,Saturn,5,strong
+10595,dish-3,Crab Nebula,15,good
+10596,dish-1,Pleiades,5,strong
+10597,dish-1,Cygnus A,10,weak
+10598,dish-1,Jupiter,15,good
+10599,dish-1,Cygnus A,60,good
+10600,dish-3,Crab Nebula,5,good
+10601,dish-1,Pleiades,10,good
+10602,dish-2,Sun,10,weak
+10603,dish-2,Vela Pulsar,10,weak
+10604,dish-2,Vela Pulsar,5,weak
+10605,dish-2,Crab Nebula,60,strong
+10606,dish-2,Vela Pulsar,15,weak
+10607,dish-1,Crab Nebula,10,strong
+10608,dish-2,Crab Nebula,30,good
+10609,dish-2,Saturn,5,weak
+10610,dish-1,Andromeda Galaxy,15,strong
+10611,dish-2,Pleiades,30,good
+10612,dish-1,Saturn,60,weak
+10613,dish-3,Saturn,30,weak
+10614,dish-3,Pleiades,15,good
+10615,dish-1,Saturn,15,good
+10616,dish-1,Saturn,10,weak
+10617,dish-2,Saturn,10,good
+10618,dish-2,Sun,60,weak
+10619,dish-1,Vela Pulsar,15,weak
+10620,dish-3,Vela Pulsar,5,strong
+10621,dish-2,Orion Nebula,10,good
+10622,dish-3,Pleiades,15,weak
+10623,dish-2,Vela Pulsar,60,weak
+10624,dish-1,Pleiades,60,strong
+10625,dish-2,Pleiades,60,weak
+10626,dish-3,Saturn,10,good
+10627,dish-3,Vela Pulsar,10,good
+10628,dish-3,Saturn,60,strong
+10629,dish-2,Andromeda Galaxy,30,strong
+10630,dish-3,Orion Nebula,5,good
+10631,dish-3,Crab Nebula,60,weak
+10632,dish-1,Sun,60,weak
+10633,dish-2,Pleiades,10,good
+10634,dish-3,Jupiter,15,strong
+10635,dish-2,Vela Pulsar,15,good
+10636,dish-1,Jupiter,60,weak
+10637,dish-1,Saturn,15,strong
+10638,dish-3,Cygnus A,5,good
+10639,dish-2,Vela Pulsar,5,good
+10640,dish-2,Pleiades,30,weak
+10641,dish-2,Vela Pulsar,5,weak
+10642,dish-1,Orion Nebula,15,weak
+10643,dish-3,Orion Nebula,15,good
+10644,dish-1,Saturn,60,good
+10645,dish-2,Andromeda Galaxy,10,good
+10646,dish-3,Pleiades,30,strong
+10647,dish-1,Crab Nebula,10,strong
+10648,dish-3,Saturn,5,strong
+10649,dish-2,Jupiter,60,strong
+10650,dish-1,Vela Pulsar,60,weak
+10651,dish-1,Orion Nebula,15,strong
+10652,dish-2,Vela Pulsar,10,strong
+10653,dish-1,Orion Nebula,5,good
+10654,dish-3,Andromeda Galaxy,10,strong
+10655,dish-2,Jupiter,5,good
+10656,dish-2,Orion Nebula,30,good
+10657,dish-3,Jupiter,10,strong
+10658,dish-1,Cygnus A,15,weak
+10659,dish-3,Crab Nebula,10,good
+10660,dish-2,Pleiades,5,good
+10661,dish-1,Jupiter,60,strong
+10662,dish-2,Orion Nebula,10,strong
+10663,dish-1,Jupiter,60,weak
+10664,dish-3,Saturn,60,weak
+10665,dish-1,Andromeda Galaxy,5,weak
+10666,dish-1,Sun,30,strong
+10667,dish-1,Vela Pulsar,60,good
+10668,dish-3,Jupiter,10,good
+10669,dish-3,Andromeda Galaxy,5,strong
+10670,dish-2,Vela Pulsar,5,good
+10671,dish-2,Orion Nebula,10,good
+10672,dish-2,Jupiter,5,strong
+10673,dish-2,Crab Nebula,10,strong
+10674,dish-2,Pleiades,30,good
+10675,dish-2,Andromeda Galaxy,5,strong
+10676,dish-2,Crab Nebula,5,weak
+10677,dish-2,Crab Nebula,5,strong
+10678,dish-2,Orion Nebula,5,weak
+10679,dish-3,Cygnus A,5,weak
+10680,dish-3,Vela Pulsar,5,weak
+10681,dish-2,Jupiter,60,weak
+10682,dish-1,Orion Nebula,15,good
+10683,dish-2,Sun,30,strong
+10684,dish-2,Andromeda Galaxy,5,good
+10685,dish-3,Saturn,30,good
+10686,dish-3,Orion Nebula,30,weak
+10687,dish-1,Sun,60,weak
+10688,dish-3,Saturn,10,strong
+10689,dish-3,Vela Pulsar,30,good
+10690,dish-3,Andromeda Galaxy,10,strong
+10691,dish-3,Crab Nebula,10,strong
+10692,dish-3,Cygnus A,15,good
+10693,dish-3,Vela Pulsar,60,weak
+10694,dish-3,Cygnus A,60,good
+10695,dish-2,Vela Pulsar,60,weak
+10696,dish-2,Orion Nebula,60,good
+10697,dish-3,Pleiades,5,strong
+10698,dish-2,Vela Pulsar,15,good
+10699,dish-2,Andromeda Galaxy,5,strong
+10700,dish-2,Cygnus A,10,strong
+10701,dish-3,Vela Pulsar,30,strong
+10702,dish-3,Cygnus A,15,strong
+10703,dish-3,Andromeda Galaxy,15,strong
+10704,dish-1,Saturn,5,strong
+10705,dish-2,Vela Pulsar,60,weak
+10706,dish-3,Vela Pulsar,30,strong
+10707,dish-1,Crab Nebula,30,weak
+10708,dish-2,Orion Nebula,10,strong
+10709,dish-3,Jupiter,15,strong
+10710,dish-3,Pleiades,15,good
+10711,dish-1,Andromeda Galaxy,15,good
+10712,dish-1,Andromeda Galaxy,30,weak
+10713,dish-1,Saturn,30,good
+10714,dish-3,Crab Nebula,15,strong
+10715,dish-1,Saturn,15,good
+10716,dish-2,Orion Nebula,30,good
+10717,dish-2,Crab Nebula,30,strong
+10718,dish-2,Cygnus A,60,strong
+10719,dish-3,Vela Pulsar,10,strong
+10720,dish-2,Sun,5,strong
+10721,dish-1,Orion Nebula,10,strong
+10722,dish-1,Pleiades,15,weak
+10723,dish-3,Crab Nebula,30,strong
+10724,dish-1,Pleiades,5,weak
+10725,dish-3,Saturn,30,strong
+10726,dish-2,Jupiter,15,weak
+10727,dish-3,Pleiades,5,strong
+10728,dish-2,Orion Nebula,15,strong
+10729,dish-2,Saturn,5,strong
+10730,dish-2,Sun,15,good
+10731,dish-2,Sun,15,good
+10732,dish-1,Vela Pulsar,5,strong
+10733,dish-1,Orion Nebula,60,strong
+10734,dish-2,Pleiades,10,strong
+10735,dish-1,Sun,5,good
+10736,dish-1,Saturn,15,good
+10737,dish-2,Saturn,5,good
+10738,dish-1,Vela Pulsar,5,strong
+10739,dish-2,Andromeda Galaxy,5,weak
+10740,dish-2,Pleiades,15,good
+10741,dish-2,Pleiades,60,weak
+10742,dish-3,Orion Nebula,15,good
+10743,dish-3,Saturn,15,good
+10744,dish-2,Saturn,60,weak
+10745,dish-2,Saturn,15,strong
+10746,dish-2,Orion Nebula,60,weak
+10747,dish-3,Jupiter,15,good
+10748,dish-1,Crab Nebula,15,strong
+10749,dish-3,Andromeda Galaxy,5,strong
+10750,dish-2,Pleiades,15,strong
+10751,dish-3,Cygnus A,10,strong
+10752,dish-2,Sun,15,good
+10753,dish-3,Sun,10,good
+10754,dish-2,Pleiades,30,good
+10755,dish-1,Vela Pulsar,10,good
+10756,dish-1,Andromeda Galaxy,60,strong
+10757,dish-1,Sun,5,weak
+10758,dish-2,Andromeda Galaxy,15,weak
+10759,dish-1,Andromeda Galaxy,30,good
+10760,dish-1,Crab Nebula,5,good
+10761,dish-2,Orion Nebula,60,strong
+10762,dish-3,Jupiter,60,weak
+10763,dish-1,Andromeda Galaxy,15,good
+10764,dish-2,Crab Nebula,30,strong
+10765,dish-1,Vela Pulsar,60,good
+10766,dish-2,Andromeda Galaxy,15,strong
+10767,dish-2,Crab Nebula,10,good
+10768,dish-1,Jupiter,10,strong
+10769,dish-3,Orion Nebula,30,strong
+10770,dish-2,Vela Pulsar,60,weak
+10771,dish-1,Orion Nebula,15,good
+10772,dish-3,Andromeda Galaxy,60,weak
+10773,dish-1,Saturn,60,strong
+10774,dish-3,Cygnus A,60,weak
+10775,dish-3,Crab Nebula,30,weak
+10776,dish-3,Pleiades,10,weak
+10777,dish-1,Pleiades,5,weak
+10778,dish-2,Sun,30,weak
+10779,dish-2,Orion Nebula,5,good
+10780,dish-3,Andromeda Galaxy,10,good
+10781,dish-1,Andromeda Galaxy,30,weak
+10782,dish-2,Cygnus A,5,good
+10783,dish-2,Andromeda Galaxy,5,weak
+10784,dish-2,Andromeda Galaxy,10,good
+10785,dish-2,Jupiter,10,weak
+10786,dish-1,Sun,15,strong
+10787,dish-3,Crab Nebula,5,good
+10788,dish-2,Vela Pulsar,15,good
+10789,dish-3,Vela Pulsar,60,weak
+10790,dish-2,Pleiades,30,good
+10791,dish-3,Crab Nebula,60,weak
+10792,dish-3,Orion Nebula,10,good
+10793,dish-1,Jupiter,15,weak
+10794,dish-1,Saturn,15,good
+10795,dish-3,Vela Pulsar,15,weak
+10796,dish-2,Saturn,5,good
+10797,dish-1,Cygnus A,5,weak
+10798,dish-3,Andromeda Galaxy,30,strong
+10799,dish-1,Orion Nebula,15,strong
+10800,dish-1,Jupiter,60,good
+10801,dish-3,Saturn,60,strong
+10802,dish-3,Cygnus A,30,weak
+10803,dish-1,Sun,15,good
+10804,dish-2,Pleiades,15,good
+10805,dish-3,Sun,10,weak
+10806,dish-2,Jupiter,15,good
+10807,dish-2,Saturn,30,good
+10808,dish-2,Cygnus A,30,strong
+10809,dish-1,Crab Nebula,30,good
+10810,dish-2,Cygnus A,60,good
+10811,dish-2,Pleiades,15,weak
+10812,dish-2,Crab Nebula,15,strong
+10813,dish-1,Crab Nebula,5,strong
+10814,dish-2,Pleiades,30,good
+10815,dish-2,Pleiades,5,strong
+10816,dish-1,Andromeda Galaxy,60,good
+10817,dish-2,Andromeda Galaxy,60,weak
+10818,dish-1,Pleiades,30,weak
+10819,dish-1,Cygnus A,10,strong
+10820,dish-3,Saturn,10,strong
+10821,dish-3,Andromeda Galaxy,30,weak
+10822,dish-3,Jupiter,60,weak
+10823,dish-1,Vela Pulsar,30,good
+10824,dish-2,Andromeda Galaxy,10,strong
+10825,dish-2,Orion Nebula,15,strong
+10826,dish-1,Vela Pulsar,5,good
+10827,dish-2,Jupiter,30,good
+10828,dish-3,Crab Nebula,5,good
+10829,dish-2,Cygnus A,30,weak
+10830,dish-1,Andromeda Galaxy,5,strong
+10831,dish-3,Andromeda Galaxy,60,weak
+10832,dish-2,Saturn,5,good
+10833,dish-2,Sun,60,strong
+10834,dish-2,Andromeda Galaxy,60,strong
+10835,dish-2,Sun,30,good
+10836,dish-1,Crab Nebula,15,weak
+10837,dish-2,Pleiades,30,good
+10838,dish-3,Jupiter,15,weak
+10839,dish-2,Saturn,60,weak
+10840,dish-1,Jupiter,60,weak
+10841,dish-3,Saturn,15,good
+10842,dish-1,Pleiades,10,weak
+10843,dish-3,Saturn,60,strong
+10844,dish-1,Orion Nebula,60,good
+10845,dish-3,Sun,60,weak
+10846,dish-3,Orion Nebula,60,strong
+10847,dish-3,Saturn,60,good
+10848,dish-2,Vela Pulsar,60,weak
+10849,dish-2,Saturn,60,weak
+10850,dish-1,Vela Pulsar,30,strong
+10851,dish-1,Vela Pulsar,30,strong
+10852,dish-1,Pleiades,15,strong
+10853,dish-1,Pleiades,15,strong
+10854,dish-1,Sun,30,strong
+10855,dish-2,Pleiades,60,weak
+10856,dish-2,Vela Pulsar,30,good
+10857,dish-3,Vela Pulsar,10,weak
+10858,dish-2,Sun,30,weak
+10859,dish-3,Andromeda Galaxy,5,strong
+10860,dish-2,Sun,60,strong
+10861,dish-1,Orion Nebula,15,weak
+10862,dish-2,Andromeda Galaxy,10,good
+10863,dish-1,Cygnus A,60,weak
+10864,dish-3,Sun,60,weak
+10865,dish-3,Cygnus A,60,strong
+10866,dish-1,Saturn,10,good
+10867,dish-2,Pleiades,30,good
+10868,dish-3,Jupiter,15,good
+10869,dish-2,Pleiades,10,strong
+10870,dish-2,Crab Nebula,60,weak
+10871,dish-1,Orion Nebula,60,strong
+10872,dish-2,Pleiades,10,good
+10873,dish-2,Crab Nebula,5,weak
+10874,dish-3,Saturn,60,strong
+10875,dish-3,Pleiades,60,good
+10876,dish-1,Orion Nebula,15,good
+10877,dish-3,Pleiades,10,weak
+10878,dish-3,Orion Nebula,30,weak
+10879,dish-3,Orion Nebula,10,strong
+10880,dish-1,Saturn,60,good
+10881,dish-3,Vela Pulsar,5,good
+10882,dish-3,Orion Nebula,5,weak
+10883,dish-2,Crab Nebula,15,weak
+10884,dish-1,Jupiter,15,good
+10885,dish-2,Pleiades,30,good
+10886,dish-2,Sun,15,weak
+10887,dish-3,Vela Pulsar,5,weak
+10888,dish-2,Orion Nebula,60,weak
+10889,dish-1,Crab Nebula,15,strong
+10890,dish-1,Orion Nebula,15,good
+10891,dish-1,Cygnus A,10,good
+10892,dish-3,Andromeda Galaxy,5,good
+10893,dish-3,Jupiter,15,good
+10894,dish-1,Sun,5,good
+10895,dish-2,Cygnus A,60,strong
+10896,dish-2,Sun,5,weak
+10897,dish-3,Saturn,15,weak
+10898,dish-1,Cygnus A,30,weak
+10899,dish-2,Cygnus A,60,strong
+10900,dish-3,Pleiades,5,strong
+10901,dish-1,Orion Nebula,60,strong
+10902,dish-1,Sun,60,weak
+10903,dish-1,Saturn,10,good
+10904,dish-3,Jupiter,60,strong
+10905,dish-2,Orion Nebula,10,weak
+10906,dish-2,Jupiter,30,weak
+10907,dish-1,Crab Nebula,10,good
+10908,dish-3,Pleiades,60,weak
+10909,dish-2,Sun,60,weak
+10910,dish-2,Sun,5,good
+10911,dish-3,Crab Nebula,15,good
+10912,dish-1,Vela Pulsar,30,strong
+10913,dish-1,Jupiter,10,strong
+10914,dish-2,Andromeda Galaxy,5,good
+10915,dish-1,Jupiter,30,strong
+10916,dish-3,Vela Pulsar,5,strong
+10917,dish-2,Saturn,30,good
+10918,dish-3,Andromeda Galaxy,60,good
+10919,dish-3,Crab Nebula,10,weak
+10920,dish-3,Cygnus A,30,strong
+10921,dish-2,Sun,10,good
+10922,dish-1,Vela Pulsar,10,weak
+10923,dish-3,Orion Nebula,60,good
+10924,dish-3,Cygnus A,15,good
+10925,dish-1,Saturn,10,weak
+10926,dish-3,Saturn,5,good
+10927,dish-1,Saturn,30,weak
+10928,dish-2,Andromeda Galaxy,15,strong
+10929,dish-1,Andromeda Galaxy,10,weak
+10930,dish-3,Sun,15,good
+10931,dish-3,Vela Pulsar,30,good
+10932,dish-3,Pleiades,10,good
+10933,dish-2,Vela Pulsar,10,weak
+10934,dish-3,Jupiter,15,strong
+10935,dish-3,Andromeda Galaxy,5,weak
+10936,dish-2,Orion Nebula,5,good
+10937,dish-1,Jupiter,60,weak
+10938,dish-1,Saturn,5,good
+10939,dish-2,Andromeda Galaxy,60,strong
+10940,dish-1,Vela Pulsar,10,strong
+10941,dish-3,Andromeda Galaxy,15,weak
+10942,dish-1,Cygnus A,15,good
+10943,dish-2,Saturn,10,weak
+10944,dish-1,Jupiter,30,weak
+10945,dish-3,Pleiades,30,weak
+10946,dish-3,Vela Pulsar,15,weak
+10947,dish-1,Crab Nebula,30,weak
+10948,dish-3,Andromeda Galaxy,30,good
+10949,dish-3,Orion Nebula,10,good
+10950,dish-2,Sun,5,strong
+10951,dish-1,Andromeda Galaxy,10,strong
+10952,dish-2,Jupiter,15,strong
+10953,dish-3,Andromeda Galaxy,15,weak
+10954,dish-1,Pleiades,10,weak
+10955,dish-3,Pleiades,60,good
+10956,dish-2,Crab Nebula,30,weak
+10957,dish-3,Cygnus A,15,good
+10958,dish-1,Jupiter,5,good
+10959,dish-2,Jupiter,60,weak
+10960,dish-3,Vela Pulsar,15,strong
+10961,dish-1,Orion Nebula,60,good
+10962,dish-1,Pleiades,5,good
+10963,dish-2,Vela Pulsar,15,strong
+10964,dish-3,Sun,10,strong
+10965,dish-3,Andromeda Galaxy,30,good
+10966,dish-1,Cygnus A,60,weak
+10967,dish-1,Sun,10,strong
+10968,dish-1,Vela Pulsar,60,strong
+10969,dish-3,Andromeda Galaxy,15,good
+10970,dish-2,Jupiter,15,good
+10971,dish-1,Saturn,10,strong
+10972,dish-2,Sun,30,strong
+10973,dish-3,Jupiter,15,good
+10974,dish-3,Cygnus A,5,good
+10975,dish-2,Orion Nebula,30,good
+10976,dish-3,Saturn,10,weak
+10977,dish-3,Saturn,60,strong
+10978,dish-1,Jupiter,15,strong
+10979,dish-1,Pleiades,30,strong
+10980,dish-1,Jupiter,10,weak
+10981,dish-1,Vela Pulsar,15,good
+10982,dish-3,Saturn,10,good
+10983,dish-3,Saturn,5,strong
+10984,dish-2,Saturn,60,strong
+10985,dish-2,Jupiter,10,weak
+10986,dish-1,Orion Nebula,60,weak
+10987,dish-2,Crab Nebula,5,good
+10988,dish-1,Crab Nebula,10,weak
+10989,dish-1,Andromeda Galaxy,5,good
+10990,dish-3,Orion Nebula,30,weak
+10991,dish-3,Orion Nebula,10,good
+10992,dish-3,Vela Pulsar,5,strong
+10993,dish-3,Vela Pulsar,5,weak
+10994,dish-3,Crab Nebula,10,good
+10995,dish-2,Andromeda Galaxy,10,good
+10996,dish-2,Cygnus A,15,good
+10997,dish-2,Cygnus A,60,good
+10998,dish-3,Crab Nebula,30,weak
+10999,dish-2,Cygnus A,60,good
+11000,dish-3,Cygnus A,15,strong
+11001,dish-3,Pleiades,60,strong
+11002,dish-2,Saturn,10,weak
+11003,dish-3,Andromeda Galaxy,60,weak
+11004,dish-2,Sun,15,weak
+11005,dish-2,Crab Nebula,5,strong
+11006,dish-1,Pleiades,60,good
+11007,dish-3,Vela Pulsar,10,strong
+11008,dish-3,Saturn,10,strong
+11009,dish-3,Orion Nebula,10,weak
+11010,dish-3,Jupiter,5,weak
+11011,dish-3,Sun,10,good
+11012,dish-1,Sun,5,good
+11013,dish-1,Saturn,10,strong
+11014,dish-3,Pleiades,60,weak
+11015,dish-1,Orion Nebula,5,weak
+11016,dish-1,Vela Pulsar,60,good
+11017,dish-2,Jupiter,15,good
+11018,dish-3,Cygnus A,15,weak
+11019,dish-3,Cygnus A,5,good
+11020,dish-1,Vela Pulsar,5,strong
+11021,dish-1,Jupiter,30,strong
+11022,dish-3,Orion Nebula,60,strong
+11023,dish-3,Cygnus A,30,strong
+11024,dish-2,Cygnus A,5,weak
+11025,dish-1,Jupiter,30,strong
+11026,dish-1,Vela Pulsar,15,good
+11027,dish-3,Jupiter,5,weak
+11028,dish-2,Orion Nebula,15,good
+11029,dish-3,Pleiades,10,good
+11030,dish-2,Pleiades,30,weak
+11031,dish-2,Orion Nebula,5,strong
+11032,dish-2,Jupiter,30,weak
+11033,dish-1,Vela Pulsar,10,weak
+11034,dish-3,Orion Nebula,30,weak
+11035,dish-2,Andromeda Galaxy,5,weak
+11036,dish-3,Andromeda Galaxy,15,weak
+11037,dish-2,Pleiades,5,weak
+11038,dish-1,Cygnus A,5,strong
+11039,dish-2,Pleiades,10,good
+11040,dish-2,Crab Nebula,15,good
+11041,dish-1,Vela Pulsar,5,weak
+11042,dish-2,Andromeda Galaxy,5,good
+11043,dish-3,Saturn,15,good
+11044,dish-2,Crab Nebula,60,strong
+11045,dish-2,Jupiter,15,strong
+11046,dish-2,Jupiter,10,good
+11047,dish-1,Crab Nebula,60,weak
+11048,dish-3,Crab Nebula,60,good
+11049,dish-1,Pleiades,60,good
+11050,dish-3,Orion Nebula,5,strong
+11051,dish-2,Andromeda Galaxy,30,weak
+11052,dish-1,Saturn,15,weak
+11053,dish-2,Jupiter,15,weak
+11054,dish-3,Sun,10,strong
+11055,dish-2,Cygnus A,60,strong
+11056,dish-3,Andromeda Galaxy,30,weak
+11057,dish-2,Orion Nebula,10,good
+11058,dish-3,Vela Pulsar,30,weak
+11059,dish-2,Pleiades,15,weak
+11060,dish-3,Saturn,15,strong
+11061,dish-1,Saturn,30,strong
+11062,dish-3,Pleiades,60,good
+11063,dish-1,Andromeda Galaxy,5,strong
+11064,dish-1,Crab Nebula,5,weak
+11065,dish-2,Sun,15,good
+11066,dish-1,Andromeda Galaxy,15,weak
+11067,dish-2,Jupiter,10,good
+11068,dish-3,Andromeda Galaxy,5,good
+11069,dish-1,Vela Pulsar,60,weak
+11070,dish-1,Cygnus A,30,weak
+11071,dish-1,Vela Pulsar,60,weak
+11072,dish-3,Jupiter,5,weak
+11073,dish-1,Cygnus A,60,weak
+11074,dish-2,Crab Nebula,10,good
+11075,dish-2,Orion Nebula,15,strong
+11076,dish-3,Vela Pulsar,10,strong
+11077,dish-3,Andromeda Galaxy,10,good
+11078,dish-1,Andromeda Galaxy,30,weak
+11079,dish-1,Crab Nebula,10,strong
+11080,dish-3,Vela Pulsar,10,strong
+11081,dish-3,Crab Nebula,60,strong
+11082,dish-3,Jupiter,30,strong
+11083,dish-2,Sun,15,strong
+11084,dish-1,Orion Nebula,10,good
+11085,dish-2,Saturn,5,good
+11086,dish-3,Jupiter,5,weak
+11087,dish-3,Saturn,10,weak
+11088,dish-2,Crab Nebula,5,strong
+11089,dish-1,Crab Nebula,5,weak
+11090,dish-3,Jupiter,15,strong
+11091,dish-2,Cygnus A,5,weak
+11092,dish-1,Sun,30,strong
+11093,dish-3,Sun,60,strong
+11094,dish-2,Crab Nebula,15,good
+11095,dish-3,Orion Nebula,15,strong
+11096,dish-1,Andromeda Galaxy,15,strong
+11097,dish-3,Vela Pulsar,15,weak
+11098,dish-2,Sun,30,good
+11099,dish-3,Saturn,5,strong
+11100,dish-2,Orion Nebula,10,weak
+11101,dish-3,Crab Nebula,10,strong
+11102,dish-1,Saturn,15,good
+11103,dish-3,Orion Nebula,60,strong
+11104,dish-3,Jupiter,15,weak
+11105,dish-3,Orion Nebula,30,weak
+11106,dish-2,Pleiades,15,strong
+11107,dish-2,Andromeda Galaxy,15,strong
+11108,dish-1,Vela Pulsar,5,good
+11109,dish-3,Sun,5,good
+11110,dish-3,Orion Nebula,15,weak
+11111,dish-2,Cygnus A,10,good
+11112,dish-1,Crab Nebula,5,strong
+11113,dish-1,Andromeda Galaxy,10,strong
+11114,dish-2,Orion Nebula,15,good
+11115,dish-3,Vela Pulsar,60,weak
+11116,dish-2,Sun,15,good
+11117,dish-1,Cygnus A,60,weak
+11118,dish-1,Crab Nebula,60,strong
+11119,dish-1,Andromeda Galaxy,30,strong
+11120,dish-1,Pleiades,60,weak
+11121,dish-2,Jupiter,15,good
+11122,dish-2,Pleiades,5,good
+11123,dish-2,Jupiter,15,good
+11124,dish-3,Crab Nebula,15,weak
+11125,dish-1,Andromeda Galaxy,30,strong
+11126,dish-2,Jupiter,5,weak
+11127,dish-3,Cygnus A,10,good
+11128,dish-3,Orion Nebula,30,good
+11129,dish-1,Jupiter,30,strong
+11130,dish-2,Orion Nebula,5,strong
+11131,dish-2,Saturn,5,weak
+11132,dish-2,Vela Pulsar,30,weak
+11133,dish-3,Orion Nebula,5,strong
+11134,dish-1,Vela Pulsar,15,strong
+11135,dish-3,Vela Pulsar,15,good
+11136,dish-1,Orion Nebula,10,weak
+11137,dish-1,Crab Nebula,5,strong
+11138,dish-1,Jupiter,15,good
+11139,dish-2,Saturn,15,good
+11140,dish-2,Orion Nebula,15,weak
+11141,dish-1,Crab Nebula,30,weak
+11142,dish-3,Vela Pulsar,30,good
+11143,dish-1,Andromeda Galaxy,30,weak
+11144,dish-3,Orion Nebula,10,weak
+11145,dish-3,Crab Nebula,15,strong
+11146,dish-2,Andromeda Galaxy,15,good
+11147,dish-2,Andromeda Galaxy,60,weak
+11148,dish-1,Cygnus A,15,good
+11149,dish-2,Saturn,5,weak
+11150,dish-3,Pleiades,60,strong
+11151,dish-2,Saturn,10,good
+11152,dish-2,Sun,60,good
+11153,dish-1,Andromeda Galaxy,5,good
+11154,dish-3,Cygnus A,15,weak
+11155,dish-2,Pleiades,30,weak
+11156,dish-3,Vela Pulsar,30,weak
+11157,dish-2,Saturn,5,good
+11158,dish-2,Jupiter,60,weak
+11159,dish-3,Sun,10,strong
+11160,dish-3,Saturn,10,weak
+11161,dish-1,Orion Nebula,30,weak
+11162,dish-3,Crab Nebula,60,weak
+11163,dish-3,Sun,10,weak
+11164,dish-3,Jupiter,30,weak
+11165,dish-2,Jupiter,15,strong
+11166,dish-1,Andromeda Galaxy,15,good
+11167,dish-1,Saturn,15,weak
+11168,dish-2,Cygnus A,10,strong
+11169,dish-1,Vela Pulsar,15,weak
+11170,dish-1,Jupiter,60,good
+11171,dish-2,Cygnus A,5,good
+11172,dish-2,Vela Pulsar,30,good
+11173,dish-3,Saturn,10,strong
+11174,dish-3,Sun,15,strong
+11175,dish-2,Pleiades,10,good
+11176,dish-1,Andromeda Galaxy,60,good
+11177,dish-2,Jupiter,10,strong
+11178,dish-1,Andromeda Galaxy,15,weak
+11179,dish-1,Saturn,60,strong
+11180,dish-3,Pleiades,15,weak
+11181,dish-2,Andromeda Galaxy,10,strong
+11182,dish-2,Crab Nebula,60,strong
+11183,dish-2,Andromeda Galaxy,5,weak
+11184,dish-2,Andromeda Galaxy,15,good
+11185,dish-3,Saturn,30,good
+11186,dish-1,Vela Pulsar,10,good
+11187,dish-3,Saturn,60,weak
+11188,dish-3,Sun,60,weak
+11189,dish-2,Vela Pulsar,5,strong
+11190,dish-3,Pleiades,5,weak
+11191,dish-2,Sun,15,strong
+11192,dish-1,Andromeda Galaxy,5,weak
+11193,dish-1,Cygnus A,15,strong
+11194,dish-2,Jupiter,5,strong
+11195,dish-3,Cygnus A,10,weak
+11196,dish-1,Vela Pulsar,15,weak
+11197,dish-3,Cygnus A,10,good
+11198,dish-2,Crab Nebula,15,good
+11199,dish-1,Sun,5,strong
+11200,dish-2,Saturn,10,good
+11201,dish-1,Vela Pulsar,10,good
+11202,dish-1,Crab Nebula,60,good
+11203,dish-2,Saturn,5,good
+11204,dish-2,Crab Nebula,5,strong
+11205,dish-3,Andromeda Galaxy,15,strong
+11206,dish-2,Pleiades,5,weak
+11207,dish-3,Sun,15,strong
+11208,dish-1,Saturn,30,good
+11209,dish-2,Vela Pulsar,30,strong
+11210,dish-1,Jupiter,30,strong
+11211,dish-2,Jupiter,30,weak
+11212,dish-1,Orion Nebula,10,good
+11213,dish-2,Orion Nebula,10,weak
+11214,dish-1,Pleiades,10,strong
+11215,dish-1,Orion Nebula,15,good
+11216,dish-2,Pleiades,30,good
+11217,dish-3,Cygnus A,60,weak
+11218,dish-2,Andromeda Galaxy,15,strong
+11219,dish-1,Orion Nebula,30,good
+11220,dish-1,Cygnus A,30,weak
+11221,dish-3,Vela Pulsar,5,weak
+11222,dish-3,Andromeda Galaxy,5,strong
+11223,dish-2,Jupiter,30,weak
+11224,dish-2,Crab Nebula,60,strong
+11225,dish-3,Jupiter,5,weak
+11226,dish-1,Jupiter,5,weak
+11227,dish-1,Andromeda Galaxy,60,good
+11228,dish-1,Sun,5,weak
+11229,dish-2,Sun,10,strong
+11230,dish-2,Crab Nebula,30,good
+11231,dish-3,Pleiades,10,weak
+11232,dish-1,Vela Pulsar,5,weak
+11233,dish-2,Saturn,15,good
+11234,dish-2,Crab Nebula,10,good
+11235,dish-3,Orion Nebula,15,strong
+11236,dish-2,Cygnus A,10,weak
+11237,dish-2,Andromeda Galaxy,60,strong
+11238,dish-1,Jupiter,5,strong
+11239,dish-2,Pleiades,10,weak
+11240,dish-2,Vela Pulsar,10,strong
+11241,dish-2,Cygnus A,10,good
+11242,dish-1,Vela Pulsar,10,strong
+11243,dish-3,Cygnus A,15,weak
+11244,dish-3,Crab Nebula,60,good
+11245,dish-3,Saturn,30,weak
+11246,dish-1,Orion Nebula,5,strong
+11247,dish-1,Jupiter,15,weak
+11248,dish-1,Andromeda Galaxy,60,weak
