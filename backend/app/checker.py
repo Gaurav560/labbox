@@ -29,7 +29,7 @@ MAX_METRICS = 20
 OUTPUT_TAIL_CHARS = 4000
 MAX_COPY_BYTES = 50 * 1024 * 1024  # a few programs built with `go build` fit too
 CHECK_PIDS_LIMIT = 1024  # upper bound; a check gets min(this, the lab's own pids_limit)
-NO_RESULT = "No result reported (did your code crash?)"
+NO_RESULT = "Check could not finish this task: the program stopped before it was done. The reason is in Output."
 
 
 class TaskResult(BaseModel):
@@ -145,13 +145,20 @@ def copy_workspace(src: Path, dst: Path) -> None:
 # ---------- parsing ----------
 
 
+def _marked(logs: str, prefix: str) -> Iterator[str]:
+    """What follows the prefix, for every line that has it. Not only at the start of a line: code under test may have
+    left its last line open (print(x, end=" "), process.stdout.write), and the result then stands right behind that text."""
+    for line in logs.split("\n"):
+        _, mark, rest = line.partition(prefix)
+        if mark:
+            yield rest
+
+
 def parse_results(logs: str, lab: LabConfig, chapter_id: str) -> list[TaskResult]:
     reported: dict[str, _RawResult] = {}
-    for line in logs.splitlines():
-        if not line.startswith(RESULT_PREFIX):
-            continue
+    for text in _marked(logs, RESULT_PREFIX):
         try:
-            r = _RawResult.model_validate_json(line[len(RESULT_PREFIX):])
+            r = _RawResult.model_validate_json(text)
         except ValidationError:
             continue
         prev = reported.get(r.task)
@@ -180,11 +187,9 @@ def parse_results(logs: str, lab: LabConfig, chapter_id: str) -> list[TaskResult
 def parse_metrics(logs: str) -> list[Metric]:
     """@@METRIC lines; a name reported twice keeps its last value."""
     found: dict[str, Metric] = {}
-    for line in logs.splitlines():
-        if not line.startswith(METRIC_PREFIX):
-            continue
+    for text in _marked(logs, METRIC_PREFIX):
         try:
-            m = Metric.model_validate_json(line[len(METRIC_PREFIX):])
+            m = Metric.model_validate_json(text)
         except ValidationError:
             continue
         m.name = m.name[:64]

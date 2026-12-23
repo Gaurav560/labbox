@@ -38,6 +38,18 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - Quiz options may be reordered by a release: a stored wrong pick never switches off the option that is right today.
 - Listing machines no longer fails when another learner's machine is removed at that moment.
 - A chapter whose setup takes minutes (Kubernetes) says so instead of "a few seconds".
+- Pages ask again when a read meets no network or a restarting server for a moment (never for a change).
+- A learner's break (the machine stops ten minutes after the page closes):
+  - Docker and Kubernetes machines came back without Docker from the second break on, in the live version too: dockerd
+    met its own old pid file. The machine removes it at every start and starts Docker again if it ever ends. Tested with
+    three breaks each.
+  - A chapter whose setup keeps programs running (Postgres sessions that hold locks) says `setup_every_start: true`; its
+    setup runs again when the learner comes back. Before, the incident was silently gone.
+- The Lite editor follows the disk: a file that `git merge`, a formatter or any command changes shows its new text within
+  five seconds, and a deleted one closes. Before, the tab kept the old text, and one more keystroke wrote it over the new
+  one. If both sides changed, the page asks which text to keep.
+- Check finds a result also when the learner's code left its last line open (`print(x, end=" ")`): right code was refused
+  with "No result reported".
 
 ## 10 December: Caddy carries the VS Code and Preview websockets (pre-launch item 3)
 

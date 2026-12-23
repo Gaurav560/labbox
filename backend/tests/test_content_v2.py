@@ -9,7 +9,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from app import containers, labs
-from app.checker import parse_metrics
+from app.checker import parse_metrics, parse_results
 from app.config import get_settings
 from app.db import init_db
 from app.labs import LabError, load_lab, load_labs
@@ -166,6 +166,21 @@ def test_parse_metrics():
         ]
     )
     assert [(m.name, m.value) for m in parse_metrics(logs)] == [("p95_ms", 150), ("rps", 90)]
+
+
+def test_a_result_is_found_behind_text_the_learner_left_open():
+    """print(x, end=" ") or process.stdout.write in the learner's code: the result then does not start its line. Right code
+    was refused for that. A line separator inside a message (JavaScript does not escape it) must not cut the result either."""
+    lab = load_lab(LABS_DIR / LAB)
+    first, second = (t.id for t in lab.chapter(CH).tasks[:2])
+    logs = (f'5 10 @@RESULT {{"task": "{first}", "passed": true, "message": "ok"}}\r\n'
+            f'@@RESULT {{"task": "{second}", "passed": true, "message": "two\u2028lines"}}\n'
+            '99% @@METRIC {"name": "rps", "value": 90}')
+    assert [r.passed for r in parse_results(logs, lab, CH)][:2] == [True, True]
+    assert [m.name for m in parse_metrics(logs)] == ["rps"]
+    # A failure still wins over a "passed" line that the learner's own code printed.
+    logs += f'\nx @@RESULT {{"task": "{first}", "passed": false, "message": "no"}}'
+    assert not parse_results(logs, lab, CH)[0].passed
 
 
 # ---------- routes ----------
