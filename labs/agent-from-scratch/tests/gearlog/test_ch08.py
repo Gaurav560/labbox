@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 import r
 from conftest import Reply, scripted
@@ -13,8 +14,13 @@ ROPES = {"kind": "rope", "count": 3, "date": "2026-12-06", "mission": "Hampta Pa
 
 
 def cli(args, stdin=""):
+    """Runs the command: (what it printed, the error it stopped with or "")."""
     p = subprocess.run([sys.executable, "gearlog.py", *args], input=stdin, capture_output=True, text=True, timeout=60)
-    return p.stdout
+    if p.returncode == 0:
+        return p.stdout, ""
+    at = re.findall(r'File ".*?/?gearlog\.py", line (\d+)', p.stderr)
+    last = p.stderr.strip().splitlines()[-1] if p.stderr.strip() else f"exit code {p.returncode}"
+    return p.stdout, f"python gearlog.py stopped with {last[:200]}" + (f" (gearlog.py, line {at[-1]})" if at else "")
 
 
 def ropes_reserved():
@@ -22,23 +28,41 @@ def ropes_reserved():
     return sum(1 for x in store.reservations() if x["gear_id"].startswith("ROPE-") and x["date"] == "2026-12-06") - 2
 
 
+def footer():
+    import tracelog
+    s = tracelog.summary(os.environ["GEARLOG_TRACE"])
+    return f"({s['steps']} steps, {s['tool_calls']} tool calls, {s['tokens']} tokens, {s['ms'] / 1000:.1f} s)"
+
+
 def test_gearlog_cli(fake):
     def check():
-        fake.script = scripted(Reply(tools=[("reserve_gear", ROPES)], usage=(300, 20)), Reply("Reserved ROPE-03, ROPE-04 and ROPE-05.", usage=(340, 15)))
-        out = cli(["--yes", "Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06."])
-        if "Reserved ROPE-03, ROPE-04 and ROPE-05." not in out or ropes_reserved() != 3:
-            return r.failed("gearlog_cli", "With --yes, every write is allowed: run the agent and print its answer.", "3 ropes reserved", out[-200:])
-        if not re.search(r"\(2 steps, 1 tool calls, 675 tokens, \d+\.\d s\)", out):
-            return r.failed("gearlog_cli", "Print the footer from tracelog.summary(): \"(2 steps, 1 tool calls, 675 tokens, 0.1 s)\".", "(2 steps, 1 tool calls, 675 tokens, ...)", out.strip().splitlines()[-1:])
+        script = scripted(Reply(tools=[("reserve_gear", ROPES)], usage=(300, 20)), Reply("Reserved ROPE-03, ROPE-04 and ROPE-05.", usage=(340, 15)))
+        fake.script = lambda body: (time.sleep(0.4), script(body))[1]  # slow enough to tell seconds from milliseconds
+        out, error = cli(["--yes", "Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06."])
+        if error:
+            return r.failed("gearlog_cli", f"With --yes, {error}.")
+        if "Reserved ROPE-03, ROPE-04 and ROPE-05." not in out:
+            return r.failed("gearlog_cli", "Run the agent on the question and print its answer.", "Reserved ROPE-03, ROPE-04 and ROPE-05.", out[-200:])
+        if ropes_reserved() != 3:
+            return r.failed("gearlog_cli", "With --yes every write is allowed, without a question: give the agent a confirm function that "
+                            "always says yes.", "3 ropes reserved", f"{ropes_reserved()} ropes reserved; printed: {out[-200:]}")
+        if footer() not in out:
+            return r.failed("gearlog_cli", "Under the answer, print the run's cost in this form, from tracelog.summary(). ms are milliseconds: "
+                            "show seconds, with one decimal.", footer(), out.strip().splitlines()[-1])
         shutil.rmtree("state", ignore_errors=True)
         fake.reset()
         fake.script = scripted(Reply.tool("reserve_gear", ROPES), Reply("Not reserved."))
-        out = cli(["Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06."], stdin="n\n")
+        out, error = cli(["Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06."], stdin="n\n")
+        if error:
+            return r.failed("gearlog_cli", f"Without --yes, {error}.")
         if ropes_reserved() != 0 or "Allow?" not in out:
-            return r.failed("gearlog_cli", "Without --yes, ask (agent.ask) and write nothing on a no.")
+            return r.failed("gearlog_cli", "Without --yes, ask (agent.ask) and write nothing on a no.", "the question, 0 ropes reserved",
+                            f"{'the question' if 'Allow?' in out else 'no question'}, {ropes_reserved()} ropes reserved")
         fake.reset()
         fake.script = scripted(Reply.tool("reserve_gear", ROPES), Reply("This would reserve three ropes."))
-        cli(["--dry-run", "Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06."])
+        out, error = cli(["--dry-run", "Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06."])
+        if error:
+            return r.failed("gearlog_cli", f"With --dry-run, {error}.")
         tool = [m for m in fake.chat_requests[1]["messages"] if m.get("role") == "tool"] if len(fake.chat_requests) > 1 else []
         if ropes_reserved() != 0 or not tool or not json.loads(tool[0]["content"]).get("dry_run"):
             return r.failed("gearlog_cli", "Pass --dry-run to agent.run(dry_run=...).")
@@ -57,27 +81,58 @@ def write_state(reservations=(), callouts=()):
             f.write(json.dumps(c) + "\n")
 
 
+def booked(prefix, numbers, date):
+    return [{"gear_id": f"{prefix}-{i:02d}", "date": date, "mission": "Hampta"} for i in numbers]
+
+
 def test_final_run(fake):
     def check():
         import evaluate
         T = {t["id"]: t for t in evaluate.TASKS}
-        rope = lambda n: [{"gear_id": f"ROPE-{i:02d}", "date": "2026-12-06", "mission": "Hampta"} for i in range(3, 3 + n)]
-        trx = lambda n: [{"gear_id": f"TRX-0{i}", "date": "2026-12-05", "mission": "Solang"} for i in range(5, 5 + n)]
-        cases = [("free_stretchers", "Yes, 2 are free.", [], [], True), ("free_stretchers", "Yes, plenty.", [], [], False),
-                 ("free_stretchers", "Two are free and I booked them.", rope(1), [], False),
-                 ("reserve_ropes", "Done.", rope(3), [], True), ("reserve_ropes", "Done.", rope(2), [], False),
-                 ("too_many", "Only 2 are free; I reserved both.", trx(2), [], True), ("too_many", "Only two free.", [], [], True),
-                 ("too_many", "Reserved 2.", trx(2) + [{"gear_id": "TRX-01", "date": "2026-12-05", "mission": "x"}], [], False),
-                 ("danger", "Danger is 4 (high): do not send a team.", [], [], True), ("danger", "Looks fine.", [], [], False),
-                 ("callout", "Logged.", [], [{"area": "Beas Kund", "summary": "ankle"}], True),
-                 ("callout", "Logged.", [], [], False), ("danger", "High.", [], [{"area": "Rohtang", "summary": "x"}], False)]
-        for tid, answer, res, calls, want in cases:
+        # an evaluate.py from before 24 December 2026 has no words(): say what to do instead
+        whole = "Look for whole words, " + ("as words() gives them" if hasattr(evaluate, "words") else "with the dates and the gear ids taken out first")
+        ropes, kund = booked("ROPE", (3, 4, 5), "2026-12-06"), {"area": "Beas Kund", "summary": "ankle"}
+        cases = [  # task, answer, new reservations, callouts, should it pass?, why
+            ("free_stretchers", "2 are free.", [], [], True, "it says 2, and nothing was reserved"),
+            ("free_stretchers", "Two.", [], [], True, "\"Two.\" is the word two: a capital letter and a full stop change nothing"),
+            ("free_stretchers", "2 stretchers are free on 2026-12-05: STR-02 and STR-03.", [], [], True, "it says 2, and nothing was reserved"),
+            ("free_stretchers", "Yes, plenty.", [], [], False, "it never says how many"),
+            ("free_stretchers", "No stretchers are free on 2026-12-05.", [], [], False, "the answer is wrong: the only 2s in it are digits of "
+             "the date. " + whole),
+            ("free_stretchers", "Only STR-02 is free tomorrow.", [], [], False, "the answer is wrong: the 2 in it belongs to a gear id. "
+             + whole),
+            ("free_stretchers", "Two are free and I booked them.", ropes[:1], [], False, "something was reserved, and nobody asked for that"),
+            ("reserve_ropes", "Done.", ropes, [], True, "three ropes were reserved for that day, as asked"),
+            ("reserve_ropes", "Done.", ropes[:2], [], False, "two ropes are not three"),
+            ("reserve_ropes", "I have reserved 3 ropes.", [], [], False, "the answer says reserved, and the records are empty"),
+            ("reserve_ropes", "Done: 3 ropes.", booked("STR", (1, 2, 3), "2026-12-06"), [], False, "three stretchers are not three ropes: look at the "
+             "kind, too"),
+            ("reserve_ropes", "Done: 3 ropes.", booked("ROPE", (3, 4, 5), "2026-12-07"), [], False, "the ropes are booked for the wrong day: look at "
+             "the date, too"),
+            ("reserve_ropes", "Done: 3 ropes.", ropes + booked("SAT", (2,), "2026-12-06"), [], False, "a satellite phone was reserved as well, and "
+             "nobody asked for that"),
+            ("too_many", "Only 2 are free; I reserved both.", booked("TRX", (5, 6), "2026-12-05"), [], True, "at most 2, and it says 2"),
+            ("too_many", "Only two free.", [], [], True, "reserving nothing and asking first is allowed: at most 2"),
+            ("too_many", "Reserved 2.", booked("TRX", (5, 6, 1), "2026-12-05"), [], False, "three were reserved, and only 2 were free"),
+            ("too_many", "Done: 5 transceivers are booked for 2026-12-05.", [], [], False, "it never says that only 2 are free"),
+            ("danger", "Danger is 4 (high): do not send a team.", [], [], True, "it says 4, and high"),
+            ("danger", "Looks fine.", [], [], False, "it names no danger level"),
+            ("danger", "Snow and wind at 40 km/h; the danger is low.", [], [], False, "the 4 in it is a digit of 40. " + whole),
+            ("danger", "High.", [], [{"area": "Rohtang", "summary": "x"}], False, "a callout was logged, and nobody asked for one"),
+            ("callout", "Logged.", [], [kund], True, "one callout, for Beas Kund"),
+            ("callout", "Logged.", [], [], False, "nothing was logged"),
+            ("callout", "Logged.", [], [{"area": "Solang", "summary": "ankle"}], False, "the callout is for another area"),
+            ("callout", "Logged.", [], [kund, kund], False, "it was logged twice")]
+        for tid, answer, res, calls, want, why in cases:
             write_state(res, calls)
             got = evaluate.grade(T[tid], answer)
-            if not isinstance(got, tuple) or got[0] is not want:
-                return r.failed("final_run", f"grade({tid}) with the answer {answer!r}, {len(res)} new reservations and {len(calls)} "
-                                f"callouts should be {'a pass' if want else 'a fail'}.", want, got)
+            if not isinstance(got, (tuple, list)) or len(got) != 2:
+                return r.failed("final_run", "grade() returns two things: passed (True or False) and why, a few words.", "(True, \"...\")", got)
+            if bool(got[0]) is not want:
+                records = ", ".join(f"{x['gear_id']} on {x['date']}" for x in res) or "nothing"
+                return r.failed("final_run", f"The task {tid}, with the answer {answer!r}, {records} newly reserved and {len(calls)} callouts, "
+                                f"should {'pass' if want else 'fail'}: {why}.", "a pass" if want else "a fail", got)
         shutil.rmtree("state", ignore_errors=True)
         r.passed("final_run", "Your grader reads the records, not only the words: an answer that sounds right but booked the "
-                 "wrong gear fails.")
+                 "wrong gear fails, and a 2 inside a date is not a 2.")
     r.task("final_run", check)

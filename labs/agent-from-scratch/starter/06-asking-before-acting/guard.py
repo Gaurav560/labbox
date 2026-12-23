@@ -18,10 +18,8 @@ def parsed(arguments: str):
 def gate(name: str, arguments: str, confirm=None, dry_run: bool = False) -> str | None:
     if name not in WRITES:
         return None
-    # TODO (task dry_run): in a dry run nothing is written: return JSON {"dry_run": True, "would_call": name,
-    # TODO (task dry_run): "arguments": parsed(arguments), "note": "a dry run: nothing was written. Tell the person what
-    # TODO (task dry_run): would have been done."}.
-    # TODO (task confirm_writes): otherwise ask: confirm(name, parsed(arguments)) returns True or False. With no confirm
-    # TODO (task confirm_writes): function, or a False, return JSON {"error": "not done: the quartermaster said no to
-    # TODO (task confirm_writes): <name>. Do not try again; tell the person it was not done."}. True: return None.
+    # TODO (task dry_run): a dry run still writes. When dry_run is on, let nothing run and ask nobody: return the four
+    # TODO (task dry_run): fields from the lesson's table, as JSON text.
+    # TODO (task confirm_writes): this lets every write run. Let a person decide first: without a yes, or with nobody to
+    # TODO (task confirm_writes): ask, return the error from the lesson's table, as JSON text.
     return None

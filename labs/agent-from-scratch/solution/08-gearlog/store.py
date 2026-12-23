@@ -49,13 +49,12 @@ def reserve_gear(kind: str, count: int, date: str, mission: str) -> dict:
 
 
 def weather(area: str, date: str) -> dict:
-    """The mountain weather bulletin for an area and a date."""
+    """The mountain weather bulletin for an area and a date. A day without a bulletin is an answer, not an error."""
     bulletins = _load("weather.json")
     if area not in bulletins:
         raise ValueError(f"no bulletin for {area!r}: the areas are {', '.join(bulletins)}")
-    if date not in bulletins[area]:
-        raise ValueError(f"no bulletin for {date}: bulletins cover {', '.join(bulletins[area])}")
-    return {"area": area, "date": date, "bulletin": bulletins[area][date]}
+    bulletin = bulletins[area].get(date, f"none for this date: bulletins cover {', '.join(bulletins[area])}")
+    return {"area": area, "date": date, "bulletin": bulletin}
 
 
 def log_callout(area: str, summary: str) -> dict:

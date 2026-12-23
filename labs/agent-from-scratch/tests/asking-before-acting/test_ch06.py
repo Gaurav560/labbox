@@ -17,8 +17,19 @@ def run_with(fake, **kw):
     return len(store.reservations()) - before, json.loads(results[0] or "{}")
 
 
+def not_text(guard, **kw):
+    """What gate() gave back for a write, when that is neither None nor JSON text."""
+    out = guard.gate("reserve_gear", json.dumps(RESERVE), **kw)
+    return None if out is None or isinstance(out, str) else out
+
+
 def test_confirm_writes(fake):
     def check():
+        import guard
+        bad = not_text(guard, confirm=lambda name, args: False)
+        if bad is not None:
+            return r.failed("confirm_writes", "gate() returns None or JSON text. The model reads text, not a Python dictionary: "
+                            "json.dumps(...).", "JSON text", bad)
         asked = []
         added, result = run_with(fake, confirm=lambda name, args: asked.append((name, args)) or False)
         if asked != [("reserve_gear", RESERVE)]:
@@ -28,14 +39,16 @@ def test_confirm_writes(fake):
             return r.failed("confirm_writes", "A no must stop the write, and the model must be told: {\"error\": \"not done: the "
                             "quartermaster said no to reserve_gear. Do not try again; tell the person it was not done.\"}.", "0 written, an error", f"{added} written, {result}")
         fake.reset()
-        added, _ = run_with(fake, confirm=lambda name, args: True)
+        asked.clear()
+        added, _ = run_with(fake, confirm=lambda name, args: asked.append(name) or True)
         if added != 2:
             return r.failed("confirm_writes", "A yes lets the tool run.", 2, added)
+        if len(asked) != 1:
+            return r.failed("confirm_writes", "Ask the person once for each write.", 1, len(asked))
         fake.reset()
         added, result = run_with(fake)
         if added:
             return r.failed("confirm_writes", "With no confirm function at all, nothing may be written: the safe default is no.")
-        import guard
         if guard.gate("check_stock", json.dumps({"kind": "rope", "date": "2026-12-07"}), confirm=lambda *a: 1 / 0) is not None:
             return r.failed("confirm_writes", "Tools that only read run without asking.")
         r.passed("confirm_writes", "No yes, no write: the model can ask for anything, and your code decides what happens.")
@@ -44,6 +57,12 @@ def test_confirm_writes(fake):
 
 def test_dry_run(fake):
     def check():
+        import guard
+        bad = not_text(guard, dry_run=True)
+        if bad is not None:
+            return r.failed("dry_run", "gate() returns None or JSON text. The model reads text, not a Python dictionary: "
+                            "json.dumps(...).", "JSON text", bad)
+
         def never(name, args):
             raise AssertionError("asked")
         try:

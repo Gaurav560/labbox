@@ -21,7 +21,7 @@ class ScriptedModel:
         self.requests: list[list[dict]] = []  # the messages of every call, in order
 
     def __call__(self, messages: list[dict], tools: list[dict] | None = None) -> dict:
-        # TODO (task scripted_tests): keep a copy of messages (a new list) in self.requests, then return the next reply
-        # TODO (task scripted_tests): from self.replies (the first one left); when none are left, return
-        # TODO (task scripted_tests): text("(the script has ended)").
+        # TODO (task scripted_tests): this always gives an empty answer. Keep what the agent sent (a copy: the agent goes on
+        # TODO (task scripted_tests): adding to its list), then play the next reply of the script. When the script is over,
+        # TODO (task scripted_tests): answer "(the script has ended)" every time.
         return text("")

@@ -20,10 +20,9 @@ def parse(argv=None):
 
 def main(argv=None) -> None:
     args = parse(argv)
-    # TODO (task gearlog_cli): confirm is a function that always allows when args.yes, else agent.ask. Run
-    # TODO (task gearlog_cli): agent.run(the question words joined with spaces, confirm=..., dry_run=args.dry_run), print
-    # TODO (task gearlog_cli): the answer, then one footer line from tracelog.summary():
-    # TODO (task gearlog_cli): "(3 steps, 2 tool calls, 1840 tokens, 4.2 s)" (ms shown as seconds, one decimal).
+    # TODO (task gearlog_cli): this only repeats the question. Give it to the agent, with every write allowed after --yes,
+    # TODO (task gearlog_cli): a question to the person before each write otherwise, and nothing written after --dry-run.
+    # TODO (task gearlog_cli): Print the answer, and under it one line with what the run cost, in the form the lesson shows.
     print(" ".join(args.question))
 
 

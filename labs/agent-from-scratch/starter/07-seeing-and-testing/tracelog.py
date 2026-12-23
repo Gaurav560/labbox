@@ -22,15 +22,14 @@ def read(path: str = PATH) -> list[dict]:
 
 
 def record(event: dict) -> None:
-    # TODO (task step_trace): append the event to PATH as one line of JSON, with "t" (time.time() rounded to 3 places)
-    # TODO (task step_trace): first.
+    # TODO (task step_trace): this drops the event. Add it to the end of the trace as one line of JSON, together with the
+    # TODO (task step_trace): time, "t", as start() does.
     pass
 
 
 def summary(path: str = PATH) -> dict:
-    # TODO (task step_trace): from read(path): {"steps": the number of "model" events, "tool_calls": the number of "tool"
-    # TODO (task step_trace): events, "errors": tool events whose result (JSON text) has an "error", "tokens": the sum of
-    # TODO (task step_trace): the model events' tokens, "ms": the sum of every event's ms, rounded}.
+    # TODO (task step_trace): this sums up nothing. Read the trace back and return the five numbers from the lesson's
+    # TODO (task step_trace): table: steps, tool_calls, errors, tokens and ms.
     return {}
 
 

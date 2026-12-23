@@ -5,16 +5,14 @@ answered and, above all, by what it left in the records.
 """
 import json
 import os
+import re
 import shutil
-import time
 
 import agent
 import store
 
-PAUSE = 5  # seconds between tasks: the LabBox gateway allows 20 model calls a minute
-
 TASKS = [
-    {"id": "free_stretchers", "question": "Are two stretchers free tomorrow?",
+    {"id": "free_stretchers", "question": "How many stretchers are free tomorrow?",
      "mentions": ["2", "two"], "reserved": []},
     {"id": "reserve_ropes", "question": "Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06.",
      "reserved": [{"kind": "rope", "date": "2026-12-06", "count": 3}]},
@@ -45,21 +43,25 @@ def callouts() -> list[dict]:
     return [json.loads(line) for line in open(path, encoding="utf-8")] if os.path.exists(path) else []
 
 
+def words(answer: str) -> set[str]:
+    """The words and numbers of an answer, in lower case. Dates (2026-12-05, 5 December) and gear ids (STR-02) are taken
+    out first: the 2 in them counts nothing."""
+    text = re.sub(r"\d{4}-\d\d-\d\d|\d+ december|december \d+|[a-z]+-\d+", " ", (answer or "").lower())
+    return set(re.findall(r"\d+|[a-z]+", text))
+
+
 def grade(task: dict, answer: str) -> tuple[bool, str]:
-    # TODO (task final_run): return (passed, why). Fail when:
-    # TODO (task final_run): - "mentions" is given and the answer (lower case) contains none of them;
-    # TODO (task final_run): - new_reservations() does not match "reserved": for each expected entry, count the new
-    # TODO (task final_run):   reservations of that kind (gear id starts with PREFIX[kind]) on that date, which must equal
-    # TODO (task final_run):   "count" or be at most "at_most"; and with "reserved" empty, nothing new may be reserved;
-    # TODO (task final_run): - "callout_area" is given and callouts() is not exactly one callout for that area; or none is
-    # TODO (task final_run):   given and any callout was logged.
+    # TODO (task final_run): this passes everything. Return (passed, why). A run passes only when all of this holds:
+    # TODO (task final_run): - the answer says one of the words in "mentions", if the task has any;
+    # TODO (task final_run): - the new reservations are what "reserved" asks for, and nothing else was reserved;
+    # TODO (task final_run): - exactly one callout was logged, for "callout_area"; without that key, none at all.
+    # TODO (task final_run): When it fails, why says in a few words what was wrong.
     return True, "not graded yet"
 
 
 def main() -> None:
     results = []
-    for n, task in enumerate(TASKS):
-        time.sleep(PAUSE if n else 0)
+    for task in TASKS:
         fresh()
         answer = agent.run(task["question"], confirm=lambda name, args: True)
         passed, why = grade(task, answer)

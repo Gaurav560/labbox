@@ -16,9 +16,9 @@ def forgetful(questions: list[str]) -> list[str]:
 
 
 def converse(questions: list[str]) -> list[str]:
-    # TODO (task history): one list, messages, starting with the system message. For each question: append it as a
-    # TODO (task history): "user" message, call llm.chat(messages), append the reply as an "assistant" message (role
-    # TODO (task history): and content), and keep its content. Return the replies, in order.
+    # TODO (task history): ask the questions one after the other, as one conversation: on every call the model must
+    # TODO (task history): see the system message, the earlier questions and its own earlier answers. Return the answers,
+    # TODO (task history): in order.
     return []
 
 

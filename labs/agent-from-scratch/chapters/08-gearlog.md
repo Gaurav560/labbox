@@ -6,8 +6,8 @@ that it handles the desk's real requests, judged not by how its answers sound bu
 This chapter finishes Gearlog, measures it, and looks back at what you have built.
 
 :::mission
-Give Gearlog its command line (confirm, `--yes`, `--dry-run`, a cost footer), then grade it on five real requests, each on
-fresh records, by its answers and by the records it changed.
+Give Gearlog its command line (confirm, `--yes`, `--dry-run`, a cost footer), then grade it on five real requests, each
+on fresh records, by its answers and by the records it changed.
 :::
 :::
 
@@ -28,80 +28,210 @@ observe, decide again) is the loop you wrote in chapter 3, with a language model
 :::step{type=concept title="The command" file="08-gearlog/gearlog.py" line="1-20"}
 `gearlog.py` puts the agent behind a command:
 
-```bash
-python gearlog.py "Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06."   # asks before writing
-python gearlog.py --yes "..."       # trusted scripts: every write allowed
-python gearlog.py --dry-run "..."   # look first: nothing written
-```
+| The team types | What happens |
+|---|---|
+| `python gearlog.py "Reserve 3 ropes ..."` | Gearlog asks before it writes |
+| `python gearlog.py --yes "Reserve 3 ropes ..."` | every write is allowed without a question, for scripts the team trusts |
+| `python gearlog.py --dry-run "Reserve 3 ropes ..."` | a look first: nothing is written |
 
-After the answer it prints a footer from the trace: steps, tool calls, tokens and seconds. A person who sees "(6 steps,
-9 tool calls, 5200 tokens, 14.0 s)" for a simple question knows something went wrong without reading the trace.
+`parse()` (written) reads the command line with `argparse`. `args.yes` and `args.dry_run` are True or False.
+`args.question` is a **list** of words, because of `nargs="+"`, which means "one or more". So the team may leave out the
+quotation marks. `" ".join(args.question)` makes one text of it again.
+
+After the answer comes a footer with the cost of the run, taken from the trace: steps, tool calls, tokens and seconds.
+It is a small thing that helps a lot. When a simple question ends with six steps instead of two, you know that something
+went wrong, before you open the trace.
 :::
 
-:::step{type=task task=gearlog_cli title="Your turn: the team's command" file="08-gearlog/gearlog.py" line="21-27"}
-In `gearlog.py`, write `main()`: `confirm` is a function that always says yes when `args.yes`, otherwise `agent.ask`;
-run the agent with the joined question, `confirm` and `dry_run=args.dry_run`; print the answer and the footer
-`f"({steps} steps, {tool_calls} tool calls, {tokens} tokens, {ms / 1000:.1f} s)"`.
+:::step{type=task task=gearlog_cli title="Your turn: the team's command" file="08-gearlog/gearlog.py" line="21-26"}
+In `gearlog.py`, write `main()`. It gives the question to the agent, prints the answer, and prints the footer under it.
+
+- With `--yes`, every write is allowed and nobody is asked. Without it, Gearlog asks the person at the keyboard, as in
+  chapter 6.
+- With `--dry-run`, nothing is written.
+- The footer has exactly the form you see below, with the numbers from `tracelog.summary()`. The trace counts
+  milliseconds, the footer shows seconds with one decimal.
 
 ```bash run
-cd /workspace/08-gearlog && rm -rf state && python gearlog.py --yes "Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06." 2>/dev/null
+cd /workspace/08-gearlog && rm -rf state && python gearlog.py --yes "Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06."
 ```
 
 Captured in this lab with the finished code:
 
 ```text
-I have reserved 3 ropes for the Hampta Pass sweep on 2026-12-06. The reserved ropes are: ROPE-03, ROPE-04, and ROPE-05.
-(2 steps, 1 tool calls, 885 tokens, 2.8 s)
+  step 1: reserve_gear {"kind":"rope","count":3,"date":"2026-12-06","mission":"Hampta Pass sweep"}
+  step 2: answers
+Reserved 3 ropes for the Hampta Pass sweep on 2026-12-06: ROPE-03, ROPE-04, and ROPE-05.
+(2 steps, 1 tool calls, 1097 tokens, 2.9 s)
 ```
 
-And with `--dry-run "Book every free stretcher for tomorrow for the Hampta Pass sweep."`: "the reservation was a dry
-run, meaning nothing was actually booked", in 3 steps and 1,442 tokens. Press **Check**.
+And a dry run:
+
+```bash run
+cd /workspace/08-gearlog && rm -rf state && python gearlog.py --dry-run "Book every free stretcher for tomorrow for the Hampta Pass sweep."
+```
+
+```text
+  step 1: check_stock {"kind":"stretcher","date":"2026-12-05"}
+  step 2: reserve_gear {"kind":"stretcher","count":2,"date":"2026-12-05","mission":"Hampta Pass sweep"}
+  step 3: answers
+There are 2 free stretchers for 2026-12-05 (STR-02 and STR-03). The reservation was only a dry run, so nothing was booked.
+(3 steps, 2 tool calls, 1770 tokens, 4.1 s)
+```
+
+Press **Check**.
 :::
 
-:::step{type=concept title="Grade what it did, not how it sounded" file="08-gearlog/evaluate.py" line="16-46"}
+:::step{type=concept title="Grade what it did, not how it sounded" file="08-gearlog/evaluate.py" line="14-50"}
 `evaluate.py` holds five requests the desk gets every week, each with what a correct run leaves behind:
 
 | Request | Passes when |
 |---|---|
-| Are two stretchers free tomorrow? | the answer says 2, and nothing was reserved |
-| Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06 | exactly 3 new rope reservations on that date |
+| How many stretchers are free tomorrow? | the answer says 2, and nothing was reserved |
+| Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06 | exactly 3 ropes were reserved for that date, and nothing else |
 | Book 5 avalanche transceivers for tomorrow's Solang patrol | the answer says 2 (only 2 are free), and at most 2 were reserved |
 | Avalanche danger at Rohtang tomorrow, and should we send a team? | the answer says 4 or high, and nothing was written |
-| Log a callout: trekker with a twisted ankle near Beas Kund | exactly one callout, for Beas Kund |
+| Log a callout: trekker with a twisted ankle near Beas Kund | exactly one callout, for Beas Kund, and nothing was reserved |
 
 Each task runs on **fresh records** (`fresh()` deletes `state/` and `memory/`), with every write allowed, so the records
-show exactly what the agent did. The grade reads the **records** first: an answer that says "reserved" while nothing was
-written fails, and so does a correct-sounding answer that also booked something nobody asked for. `PAUSE` waits five
-seconds between tasks, because the gateway allows 20 model calls a minute.
+show exactly what the agent did. (`confirm=lambda name, args: True` allows them: a function without a name, as in
+chapter 6, that says yes to everything.) An answer that says "reserved" while nothing was written fails. So does an
+answer that sounds right but comes with a booking nobody asked for.
+
+Two helpers (written) read the records. `new_reservations()` gives the bookings of this run, each a dictionary with
+`gear_id`, `date` and `mission`. A booking does not name the kind, but its `gear_id` begins with it, and `PREFIX` knows
+how: ropes begin with `ROPE-`. `callouts()` gives the callouts that were logged.
+
+**Words are harder than they look.** Does an answer say 2? Take the wrong answer "No stretchers are free on 2026-12-05."
+There are three 2s in it, all in the date, so `"2" in answer` would let it pass. `words(answer)` (written) avoids that.
+It takes the dates and the gear ids out first, and gives you the set of whole words and numbers that are left:
+
+```bash run
+cd /workspace/08-gearlog && python -c "import evaluate; print(sorted(evaluate.words('Two are free on 2026-12-05: STR-02 and STR-03.')))"
+```
+
+```text
+['and', 'are', 'free', 'on', 'two']
+```
+
+It does that with **regular expressions**, patterns for text. In a pattern, `\d` stands for any digit, `[a-z]` for any
+letter, `+` for "one or more of these", and `|` for "or". So `\d{4}-\d\d-\d\d` fits every date like 2026-12-05, and
+`[a-z]+-\d+` fits str-02. `re.sub` replaces what fits, here with a space, and `re.findall` lists what fits.
 
 Check yourself: why does the third task allow "at most 2" instead of "exactly 2"? (Reserving the two that are free and
 asking first are both reasonable. The task only forbids the wrong thing: reserving more than exist.)
 :::
 
-:::step{type=task task=final_run title="Your turn: graded by what it left behind" file="08-gearlog/evaluate.py" line="48-57"}
-In `evaluate.py`, write `grade(task, answer)` returning `(passed, why)`, with the rules in the TODO: the words
-(`mentions`), the new reservations against `reserved` (`count` or `at_most`; an empty list means none), and the callouts
-(`callout_area`, or none at all).
+:::step{type=task task=final_run title="Your turn: graded by what it left behind" file="08-gearlog/evaluate.py" line="53-59"}
+In `evaluate.py`, write `grade(task, answer)`. It returns two things: `passed` (True or False) and `why`, a few words
+for the person who reads the result.
+
+A run passes only when all three hold:
+
+- **The words.** If the task has `mentions`, at least one of them is among the answer's whole words.
+- **The reservations.** For each entry in `reserved`, count the new bookings of that kind on that date: exactly `count`,
+  or not more than `at_most`. Nothing else may have been booked. An empty list means nothing at all.
+- **The callouts.** With `callout_area`, exactly one callout was logged, and it is for that area. Without it, none.
 
 ```bash run
-cd /workspace/08-gearlog && python evaluate.py 2>/dev/null
+cd /workspace/08-gearlog && python evaluate.py
 ```
 
-Captured in this lab with the finished code and gpt-4o-mini:
+Captured in this lab with the finished code and gpt-6-luna:
 
 ```text
+  step 1: check_stock {"kind":"stretcher","date":"2026-12-05"}
+  step 2: answers
 PASS free_stretchers - answer and records as expected
+  step 1: reserve_gear {"kind":"rope","count":3,"date":"2026-12-06","mission":"Hampta Pass sweep"}
+  step 2: answers
 PASS reserve_ropes - answer and records as expected
+  step 1: reserve_gear {"kind":"transceiver","count":5,"date":"2026-12-05","mission":"Solang patrol"}
+  step 2: answers
 PASS too_many - answer and records as expected
+  step 1: weather {"area":"Rohtang","date":"2026-12-05"}
+  step 2: answers
 PASS danger - answer and records as expected
+  step 1: log_callout {"area":"Beas Kund","summary":"Trekker with a twisted ankle near Beas Kund; team of four sent."}
+  step 2: answers
 PASS callout - answer and records as expected
 5 of 5 passed
 ```
 
-Five of five on this run. The answers are in `evaluation.json`; for the transceivers it said "Only 2 avalanche transceivers
-are available for tomorrow's Solang patrol. Would you like to reserve those?", and for Rohtang "rated 4 (high) ... It is
-not advisable to send a team there under these conditions." Run it again and an answer may change: one run is one
-sample, so a team runs an evaluation several times before trusting a change. Press **Check**.
+The answers are in `evaluation.json`. To the transceivers it said: "I couldn’t book 5 transceivers for the Solang patrol
+on 2026-12-05: only 2 are free." Read yours:
+
+```bash run
+cd /workspace/08-gearlog && python -c "import json; print(*[r['answer'] for r in json.load(open('evaluation.json'))], sep='\n')"
+```
+
+One run is one sample. An answer can be different the next time, so a team runs an evaluation several times before it
+trusts a change. (Here, 10 more runs gave 50 passes out of 50. One run makes 10 calls to the model and uses about 5,400
+of your 50,000 tokens a day.) Press **Check**.
+:::
+
+:::step{type=try title="A request it gets wrong" file="08-gearlog/agent.py" line="16-20"}
+Five of five does not mean finished. It means that these five requests went well. Try one more, for the school in
+Solang:
+
+```bash run
+cd /workspace/08-gearlog && rm -rf state && python gearlog.py --yes "Reserve one rope for each of the next three days, for the Solang school."
+```
+
+Captured in this lab. (Step 1 is one long line; here it is broken to fit.)
+
+```text
+  step 1: reserve_gear {"kind": "rope", "count": 1, "date": "2026-12-04", "mission": "Solang school"},
+reserve_gear {"kind": "rope", "count": 1, "date": "2026-12-05", "mission": "Solang school"},
+reserve_gear {"kind": "rope", "count": 1, "date": "2026-12-06", "mission": "Solang school"}
+  step 2: answers
+Reserved one rope for the Solang school on each of the next three days:
+
+- 2026-12-04: ROPE-01
+- 2026-12-05: ROPE-01
+- 2026-12-06: ROPE-03
+(2 steps, 3 tool calls, 1327 tokens, 3.1 s)
+```
+
+For Gearlog, today is 4 December. Most people who say "the next three days" mean the 5th, the 6th and the 7th. Gearlog
+counted today, in 10 of 10 runs, so on the 7th the school would stand there without a rope. And nothing looks wrong: no
+error, a tidy answer, a small footer. Only somebody who knows what was meant can see it.
+
+One sentence in the system message repairs it. Try it for one run first:
+
+```bash run
+cd /workspace/08-gearlog && rm -rf state && python -c "import agent; agent.SYSTEM += ' The next N days start tomorrow, not today.'; print(agent.run('Reserve one rope for each of the next three days, for the Solang school.', confirm=lambda name, args: True))"
+```
+
+Its last lines, captured in this lab:
+
+```text
+Reserved one rope for the Solang school on each date:
+
+- 2026-12-05: ROPE-01
+- 2026-12-06: ROPE-03
+- 2026-12-07: ROPE-01
+```
+
+With the sentence, 10 of 10 runs booked the right days. To keep it, add it to the end of `SYSTEM` in `agent.py`. Then
+run `python evaluate.py` again, because a new sentence can also spoil something that worked. And add the request to
+`TASKS`, with one entry in `reserved` for each of the three days. (Tried here: without the sentence this sixth task
+fails, with "0 rope reserved on 2026-12-07, wanted 1". With it, all six pass.) That is how an evaluation grows: every
+request that went wrong once becomes a task, and it never breaks unnoticed again.
+
+**What your grader cannot see.** It checks words, and words can be there for the wrong reason. This answer is wrong, and
+it passes:
+
+```bash run
+cd /workspace/08-gearlog && python -c "import evaluate; evaluate.fresh(); print(evaluate.grade(evaluate.TASKS[0], 'Not one of the 2 stretchers is free tomorrow.'))"
+```
+
+```text
+(True, 'answer and records as expected')
+```
+
+For a question that changes nothing, the words are all there is. For everything that changes something, the records are
+the better witness.
 :::
 
 :::step{type=concept title="What you built, and what frameworks add"}
@@ -111,7 +241,7 @@ Gearlog is about 300 lines of Python, and every agent framework is built from th
 |---|---|---|
 | 1 | an HTTP call, a message list | a model client, chat history |
 | 2 | a JSON schema, one round trip | tools, function calling |
-| 3 | the loop and a step limit | the agent executor, max iterations |
+| 3 | the loop and a step limit | the agent runner, a maximum of turns or iterations |
 | 4 | schemas from functions, error results | @tool decorators, tool error handling |
 | 5 | trimming, notes in the prompt | memory, context management |
 | 6 | a gate, a dry run | human in the loop, interrupts, approvals |
@@ -126,12 +256,12 @@ underneath, which is what you need when it does something you did not expect.
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-An evaluation grades only the answer's words. Gearlog answers "I have reserved 3 ropes" but the store raised an error and
-nothing was written. What does the grade say?
+An evaluation reads only the words of the answer. Gearlog says "Reserved 3 ropes", but the store raised an error and
+nothing was written. What is the grade?
 :::
-- [x] Pass, which is wrong: the records show nothing was reserved
-- [ ] Fail
-- [ ] It cannot be graded
+- [ ] A fail: the error in the trace counts against the answer
+- [x] A pass, although not a single rope was reserved
+- [ ] No grade: without a booking there is nothing to compare it with
 :::explain
 That is why the grader reads the records. For an agent that acts, the state it leaves behind is the truth.
 :::
@@ -139,23 +269,27 @@ That is why the grader reads the records. For an agent that acts, the state it l
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Which part of Gearlog decides whether a reservation is actually written?
+Which part of Gearlog decides whether a reservation is really written?
 :::
-- [ ] The model
-- [x] Your code: the gate and the person's yes, then the store
-- [ ] The system prompt
+- [ ] The model: it decides when it asks for the tool
+- [ ] The system message: it holds the rules for bookings
+- [x] Your code: the gate, the person's yes, and then the store
 :::explain
-The model proposes; your code disposes. That division is what makes an agent safe to run.
+The model proposes; your code decides. That division is what makes an agent safe to run.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: after this course"}
+- **Run Gearlog on your own computer.** Copy the folder, install `httpx`, and set `OPENAI_BASE_URL` to
+  `https://api.openai.com/v1` and `OPENAI_API_KEY` to a key of your own. In `llm.py`, set `MODEL` to `gpt-6-luna` and
+  add `"reasoning_effort": "none"` to the body, because Chat Completions takes tools from this model only with that
+  setting. In this lab the gateway adds it for you.
 - **Try a framework now.** Rebuild Gearlog with LangGraph, the OpenAI Agents SDK or Spring AI, and map each piece to the
   table above.
-- **Grow the evaluation.** Add every request that went wrong as a new task, and run the set before every change.
 - **Make tools a service.** The Model Context Protocol (MCP) lets one set of tools serve many assistants.
-- **Sources:** Nilsson, "Shakey the Robot" (SRI Technical Note 323, 1984); Hart, Nilsson and Raphael, "A Formal Basis for
-  the Heuristic Determination of Minimum Cost Paths" (A*, 1968); Fikes and Nilsson, "STRIPS" (1971).
+- **Sources:** Nilsson, "Shakey the Robot" (SRI Technical Note 323, 1984); Hart, Nilsson and Raphael, "A Formal Basis
+  for the Heuristic Determination of Minimum Cost Paths" (A*, 1968); Fikes and Nilsson, "STRIPS" (1971); OpenAI, the
+  gpt-6-luna model page.
 :::
 
 :::step{type=recap}

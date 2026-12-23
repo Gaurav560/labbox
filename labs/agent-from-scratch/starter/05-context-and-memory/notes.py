@@ -18,14 +18,14 @@ def load() -> list[str]:
 @tool
 def remember(note: str) -> dict:
     """Save a short note for future sessions: a fact about the team's gear that a later conversation will need."""
-    # TODO (task notes_memory): add the note to load() (once: skip it if it is already there), write the list back to
-    # TODO (task notes_memory): NOTES as JSON (make the memory folder first), and return {"saved": note}.
+    # TODO (task notes_memory): this says "saved" and forgets the note at once. Keep it in the NOTES file, where load()
+    # TODO (task notes_memory): finds it again. A note that is already there is not saved a second time.
     return {"saved": note}
 
 
 def system_prompt(base: str) -> str:
-    # TODO (task notes_memory): no notes: base unchanged. Otherwise base, then a blank line, then
-    # TODO (task notes_memory): "Notes from earlier sessions:" and one line "- <note>" per note.
+    # TODO (task notes_memory): this leaves the saved notes out, so no session ever sees them. Put them under base, in
+    # TODO (task notes_memory): the form the lesson shows. Without notes, the prompt is base and nothing more.
     return base
 
 

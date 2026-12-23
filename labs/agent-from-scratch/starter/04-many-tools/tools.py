@@ -1,6 +1,6 @@
 """Gearlog's tools, as plain Python functions. @tool reads each function's name, type hints and docstring and builds
-the JSON schema the model sees, so a tool is written once. run_tool() runs a call and never raises: every problem comes
-back as {"error": ...}, which the model reads like any other result.
+the JSON schema the model sees, so a tool is written once. run_tool() runs a call; a mistake that the model can fix
+comes back as {"error": ...}, which the model reads like any other result.
 
   python tools.py      (prints the schemas)
 """
@@ -15,11 +15,10 @@ JSON_TYPES = {str: "string", int: "integer", float: "number", bool: "boolean"}
 
 
 def tool(fn):
-    # TODO (task registry): build the schema from fn: "name" is fn.__name__, "description" is inspect.getdoc(fn) on one
-    # TODO (task registry): line (its words joined with single spaces); each
-    # TODO (task registry): parameter of inspect.signature(fn) becomes a property {"type": JSON_TYPES[its type hint]}
-    # TODO (task registry): (typing.get_type_hints(fn)); parameters without a default are "required"; add
-    # TODO (task registry): "additionalProperties": False. Store (fn, schema) in TOOLS under the name; return fn.
+    # TODO (task registry): this keeps every function with an empty schema, so the model would have to guess what to
+    # TODO (task registry): send. Fill the schema in from the function itself: its docstring on one line, one property
+    # TODO (task registry): per parameter with the JSON name of its type, and the list of parameters that must be given.
+    # TODO (task registry): No other arguments are allowed. The lesson's table says where Python keeps each of these.
     TOOLS[fn.__name__] = (fn, {"type": "function", "function": {"name": fn.__name__, "parameters": {"type": "object", "properties": {}}}})
     return fn
 
@@ -50,9 +49,9 @@ def reserve_gear(kind: str, count: int, date: str, mission: str) -> dict:
 
 
 def run_tool(name: str, arguments: str) -> str:
-    # TODO (task error_results): never raise; return JSON text. An unknown name, arguments that are not valid JSON,
-    # TODO (task error_results): missing required arguments or unknown ones, and a ValueError or TypeError from the
-    # TODO (task error_results): function all become {"error": "<what went wrong, so the model can fix it>"}.
+    # TODO (task error_results): today every mistake of the model stops the whole program. Turn each one into a result
+    # TODO (task error_results): that says what is wrong, as JSON text: a tool that does not exist, arguments that are not
+    # TODO (task error_results): JSON, missing or unknown arguments, and what the function itself complains about.
     fn, _ = TOOLS[name]
     return json.dumps(fn(**json.loads(arguments)))
 

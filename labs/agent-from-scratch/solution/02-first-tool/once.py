@@ -6,9 +6,9 @@ import llm
 import tools
 
 SYSTEM = (
-    "You are Gearlog, the equipment desk of the Beas Valley Rescue Team in Manali. Today is Friday 4 December 2026. "
-    "Answer questions about the team's gear and the mountain weather. Use the tools to look things up; never guess a "
-    "number. Dates are YYYY-MM-DD. Be brief."
+    "You are Gearlog, the equipment desk of the Beas Valley Rescue Team in Manali. For you, today is always Friday "
+    "4 December 2026; tomorrow is 2026-12-05. Ignore any other current date. Answer questions about the team's gear and "
+    "the mountain weather. Use the tools to look things up; never guess a number. Dates are YYYY-MM-DD. Be brief."
 )
 
 
@@ -25,4 +25,4 @@ def answer_once(question: str) -> str:
 
 
 if __name__ == "__main__":
-    print(answer_once("Are two stretchers free tomorrow?"))
+    print(answer_once("How many stretchers are free tomorrow?"))

@@ -1,6 +1,6 @@
 """Chapter 5: trim() keeps the system message and the newest whole units within a budget; notes survive sessions."""
+import copy
 import json
-import os
 
 import r
 from conftest import Reply, scripted
@@ -29,17 +29,40 @@ def conversation():
     return msgs
 
 
+def reason(context, msgs, got, want, budget):
+    """Why got is not the conversation that should be sent, in words."""
+    if not got or got[0] != msgs[0]:
+        return "the system message comes first, always"
+    if len(got) == 1:
+        return "the newest unit is missing. Keep it even when it alone is over the budget: it holds the question"
+    if got[1].get("role") == "tool":
+        return "a tool result was kept without the assistant message that asked for it. Walk back unit by unit, not message by message"
+    if got[1:] != msgs[len(msgs) - len(got) + 1:]:
+        return ("the kept messages must be the newest ones, in their old order and without a hole: stop at the first unit that does "
+                "not fit")
+    if len(got) > len(want):
+        return f"{sum(map(context.tokens, got))} tokens is too much. The system message counts towards the budget as well"
+    return "one more unit would have fitted"
+
+
 def test_trim_context(fake):
     def check():
         import context
         msgs = conversation()
-        for budget in (100000, 600, 350, 200, 60):
-            got, want = context.trim(msgs, budget), reference(context, msgs, budget)
+        before = copy.deepcopy(msgs)
+        for budget in (100000, *range(1200, 40, -7)):
+            want = reference(context, msgs, budget)
+            if want != reference(context, msgs, budget - 1):
+                continue  # a unit fills this budget to the last token: both readings of "fits" are fine
+            got = context.trim(msgs, budget)
+            if msgs != before:
+                return r.failed("trim_context", "trim() changed the list it was given. Build a new list instead: the agent keeps the "
+                                "full conversation for the later steps.", f"{len(before)} messages in the old list", f"{len(msgs)} messages")
+            if not isinstance(got, list):
+                return r.failed("trim_context", "trim() returns a list of messages.", "a list", type(got).__name__)
             if got != want:
-                why = ("keep the system message first" if not got or got[0] != msgs[0] else
-                       "a tool result must never be kept without the assistant message that asked for it" if got[1]["role"] == "tool" else
-                       "keep the newest whole units that fit, and always the newest one")
-                return r.failed("trim_context", f"With budget {budget}: {why}.", f"{len(want)} messages", f"{len(got)} messages")
+                return r.failed("trim_context", f"With a budget of {budget} tokens: {reason(context, msgs, got, want, budget)}.",
+                                f"{len(want)} messages", f"{len(got)} messages")
         r.passed("trim_context", "The system message always stays, the newest turns fit the budget, and no tool result is cut "
                  "from the call that asked for it.")
     r.task("trim_context", check)
@@ -56,9 +79,12 @@ def test_notes_memory(fake):
         agent.run("Remember: ROPE-07 has a frayed sheath, do not issue it.")
         if notes.load() != [note]:
             return r.failed("notes_memory", "remember() should save the note in memory/notes.json.", [note], notes.load())
-        notes.remember(note)
+        back = notes.remember(note)
         if notes.load() != [note]:
             return r.failed("notes_memory", "Saving the same note twice keeps it once.", [note], notes.load())
+        if back != {"saved": note}:
+            return r.failed("notes_memory", "remember() returns {\"saved\": note}, also when the note was there already: that is what the "
+                            "model reads as the tool's result.", {"saved": note}, back)
         fake.reset()
         fake.script = scripted(Reply("Eight ropes are free, but not ROPE-07."))
         agent.run("Which ropes can we issue tomorrow?")

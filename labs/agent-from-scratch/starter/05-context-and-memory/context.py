@@ -23,10 +23,10 @@ def units(messages: list[dict]) -> list[list[dict]]:
 
 
 def trim(messages: list[dict], budget: int) -> list[dict]:
-    # TODO (task trim_context): keep messages[0] (the system message) always. Walk units(messages[1:]) from the newest
-    # TODO (task trim_context): back, keeping whole units while the total of tokens() (system message included) stays
-    # TODO (task trim_context): within budget; stop at the first unit that does not fit. Always keep the newest unit.
-    # TODO (task trim_context): Return the system message followed by the kept messages, oldest first.
+    # TODO (task trim_context): this sends everything, however long the conversation is. Send the system message and as
+    # TODO (task trim_context): many of the newest units as the budget allows, in their old order. Never split a unit,
+    # TODO (task trim_context): never leave a hole between two units, and keep the newest one even when it is too big.
+    # TODO (task trim_context): Build a new list: the agent still needs the full one.
     return messages
 
 

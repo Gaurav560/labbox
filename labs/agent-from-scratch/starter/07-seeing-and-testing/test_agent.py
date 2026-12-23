@@ -36,11 +36,10 @@ def test_answers_from_stock(monkeypatch):
     assert json.loads(tool_messages[0]["content"])["free"] == 2
 
 
-# TODO (task scripted_tests): test_recovers_from_an_error: the script asks reserve_gear for 5 stretchers on 2026-12-05
-# TODO (task scripted_tests): (only 2 are free), then for 2, then answers. Run with confirm=lambda name, args: True.
-# TODO (task scripted_tests): Assert the first reserve's result reached the model as an error, and that the books now
-# TODO (task scripted_tests): hold exactly 2 new stretcher reservations on 2026-12-05 (store.reservations()).
+# TODO (task scripted_tests): test_recovers_from_an_error: a model asks for more stretchers than are free, reads the
+# TODO (task scripted_tests): error, and asks for as many as there are. Prove two things: the error reached the model, and
+# TODO (task scripted_tests): the books hold the second request and nothing else.
 
-# TODO (task scripted_tests): test_stops_after_max_steps: a script that only ever calls check_stock (ten times); run
-# TODO (task scripted_tests): with max_steps=3. Assert the answer starts with "Stopped after 3 steps" and the model was
-# TODO (task scripted_tests): called exactly 3 times (len(model.requests)).
+# TODO (task scripted_tests): test_stops_after_max_steps: a model never stops asking for a tool. Prove two things: the
+# TODO (task scripted_tests): agent gives up with its message, and it called the model as often as it was allowed to, not
+# TODO (task scripted_tests): once more.

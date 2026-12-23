@@ -8,9 +8,10 @@ import pytest
 
 sys.path.insert(0, os.getcwd())
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the checks' own helpers, never the workspace copy
+import r  # noqa: E402
 from fake_openai import FakeOpenAI, Reply  # noqa: E402
 
-FAKE = FakeOpenAI()
+FAKE = r.FAKE = FakeOpenAI()
 os.environ["OPENAI_BASE_URL"] = FAKE.base_url
 os.environ["OPENAI_API_KEY"] = "check-key"
 os.environ["GEARLOG_TRACE"] = os.path.join(os.getcwd(), "trace.jsonl")

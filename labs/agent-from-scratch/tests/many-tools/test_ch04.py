@@ -1,8 +1,31 @@
-"""Chapter 4: schemas built from Python functions, and every tool problem returned as an error the model can read."""
+"""Chapter 4: schemas built from Python functions, and every mistake of the model returned as an error it can read."""
 import json
 
 import r
 from conftest import Reply, scripted
+
+WHY = {  # what to say about the first field of the schema that is not right
+    "description": "The description is the docstring on one line, its words joined with single spaces.",
+    "properties": "Every parameter becomes a property: its name, with the JSON name of its type (JSON_TYPES). What the function "
+                  "returns is not a parameter.",
+    "required": "Required are the parameters without a default. Python marks \"no default\" with inspect.Parameter.empty; a default of "
+                "False is still a default.",
+    "additionalProperties": "\"additionalProperties\": False says that no other argument exists.",
+}
+
+
+def difference(want, got, path=()):
+    """The first place where the schema is not as it should be: (path, expected, got), or None."""
+    if isinstance(want, dict) and isinstance(got, dict):
+        for k in want:
+            found = difference(want[k], got[k], (*path, k)) if k in got else ((*path, k), want[k], "nothing")
+            if found:
+                return found
+        extra = [k for k in got if k not in want]
+        return ((*path, extra[0]), "nothing", got[extra[0]]) if extra else None
+    if path[-1:] == ("required",) and isinstance(got, list) and sorted(map(str, got)) == sorted(want):
+        return None  # the order of the names does not matter
+    return None if want == got else (path, want, got)
 
 
 def test_registry(fake):
@@ -12,18 +35,28 @@ def test_registry(fake):
         def sample(name: str, count: int, weight: float, urgent: bool = False) -> dict:
             """Line one
             continues here."""
-            return {}
+            return {"ok": True}
 
-        tools.tool(sample)
-        got = tools.TOOLS.get("sample", (None, {}))[1]
+        back = tools.tool(sample)
+        kept = tools.TOOLS.pop("sample", None)
+        if not isinstance(kept, tuple) or len(kept) != 2:
+            return r.failed("registry", "tool(fn) keeps the pair (fn, schema) in TOOLS, under the function's name.", "(sample, {...})", kept)
         want = {"type": "function", "function": {"name": "sample", "description": "Line one continues here.", "parameters": {
             "type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "integer"}, "weight": {"type": "number"},
                                              "urgent": {"type": "boolean"}},
             "required": ["name", "count", "weight"], "additionalProperties": False}}}
-        tools.TOOLS.pop("sample", None)
-        if got != want:
-            return r.failed("registry", "tool(sample) should build this schema from the function's name, docstring (on one line) "
-                            "and type hints; parameters with a default are not required.", want, got)
+        try:
+            got = json.loads(json.dumps(kept[1]))
+        except TypeError as e:
+            return r.failed("registry", f"The schema must be data that JSON can hold (text, numbers, lists, dictionaries): {e}.")
+        wrong = difference(want, got)
+        if wrong:
+            path, expected, actual = wrong
+            why = next((WHY[k] for k in path if k in WHY), "The outer shape is the same as in chapter 2.")
+            return r.failed("registry", f"In the schema of a test function, {' > '.join(path)} is not right yet. {why}", expected, actual)
+        if not callable(back) or back("a", 1, 2.0) != {"ok": True}:
+            return r.failed("registry", "tool(fn) must give the function back. Python puts whatever a decorator returns in the function's "
+                            "place, so without return fn, check_stock would now be None.", "the function", back)
         names = [s["function"]["name"] for s in tools.schemas()]
         if names[:3] != ["check_stock", "weather", "reserve_gear"]:
             return r.failed("registry", "schemas() lists check_stock, weather and reserve_gear.", ["check_stock", "weather", "reserve_gear"], names)
@@ -34,21 +67,64 @@ def test_registry(fake):
 def test_error_results(fake):
     def check():
         import tools
-        cases = [("fly", "{}", "no tool"), ("check_stock", "{kind: rope", "not valid JSON"),
-                 ("check_stock", json.dumps({"kind": "rope"}), "missing"),
-                 ("check_stock", json.dumps({"kind": "rope", "date": "2026-12-05", "colour": "red"}), "unknown"),
-                 ("reserve_gear", json.dumps({"kind": "stretcher", "count": 5, "date": "2026-12-05", "mission": "x"}), "only 2"),
-                 ("check_stock", json.dumps({"kind": "kayak", "date": "2026-12-05"}), "unknown kind")]
-        for name, args, why in cases:
+
+        def result(name, args):
+            """run_tool's result as data; anything else than JSON text is reported (and None comes back)."""
+            call = f"run_tool({name!r}, {args!r})"
             try:
-                out = json.loads(tools.run_tool(name, args))
+                out = tools.run_tool(name, args)
             except Exception as e:  # noqa: BLE001
-                return r.failed("error_results", f"run_tool({name!r}, {args!r}) raised {type(e).__name__}. It must never raise: "
-                                "return {\"error\": ...} instead.")
-            if "error" not in out:
-                return r.failed("error_results", f"run_tool({name!r}, {args!r}) should return an error ({why}).", "an error", out)
-        if "only 2" not in json.loads(tools.run_tool(cases[4][0], cases[4][1]))["error"]:
-            return r.failed("error_results", "Pass the function's own message on: it says how many are free.")
+                return r.failed("error_results", f"{call} raised {type(e).__name__}: {e}. A mistake that the model can fix must come "
+                                "back as a result: JSON text with the key \"error\".")
+            if not isinstance(out, str):
+                return r.failed("error_results", f"{call} gave back a {type(out).__name__}. A tool message carries text, so return JSON "
+                                "text: json.dumps(...).", "JSON text", out)
+            try:
+                data = json.loads(out)
+            except ValueError:
+                data = None
+            if not isinstance(data, dict):
+                return r.failed("error_results", f"{call} gave back text that is not a JSON object.", '{"...": ...}', out)
+            return data
+
+        good = result("check_stock", json.dumps({"kind": "stretcher", "date": "2026-12-05"}))
+        if good is None:
+            return
+        if good.get("free") != 2:
+            return r.failed("error_results", "A call without a mistake returns the function's result as JSON text.", '{"kind": "stretcher", ..., "free": 2, ...}', good)
+        cases = [("fly", "{}", "", "there is no tool with that name"),
+                 ("check_stock", "{kind: rope", "", "the arguments are not valid JSON"),
+                 ("check_stock", json.dumps({"kind": "rope"}), "date", "date is missing; the error should name it"),
+                 ("check_stock", json.dumps({"kind": "rope", "date": "2026-12-05", "colour": "red"}), "colour",
+                  "colour is not an argument of check_stock; the error should name it"),
+                 ("reserve_gear", json.dumps({"kind": "stretcher", "count": 5, "date": "2026-12-05", "mission": "x"}), "only 2",
+                  "the store says how many are free: pass its own message on"),
+                 ("reserve_gear", json.dumps({"kind": "rope", "count": "2", "date": "2026-12-05", "mission": "x"}), "",
+                  "count is text here, so the function raises a TypeError"),
+                 ("check_stock", json.dumps({"kind": "kayak", "date": "2026-12-05"}), "unknown kind", "the store has no kayaks: pass its own message on")]
+        for name, args, must_say, why in cases:
+            out = result(name, args)
+            if out is None:
+                return
+            if must_say not in str(out.get("error", "")) or "error" not in out:
+                return r.failed("error_results", f"run_tool({name!r}, {args!r}) should return an error: {why}.",
+                                f"an error with {must_say!r}" if must_say else "an error", out)
+
+        def broken() -> dict:
+            """A tool with a bug in its own code."""
+            return {}["id"]
+
+        tools.TOOLS["broken"] = (broken, {"type": "function", "function": {"name": "broken", "description": "A tool with a bug.", "parameters": {
+            "type": "object", "properties": {}, "required": [], "additionalProperties": False}}})
+        try:
+            out = tools.run_tool("broken", "{}")
+        except Exception:  # noqa: BLE001  (right: a bug stops the program where the programmer sees it)
+            pass
+        else:
+            return r.failed("error_results", "A tool with a bug in its own code raised KeyError, and run_tool turned that into a result. The "
+                            "model cannot repair your code: catch only ValueError and TypeError, and let the rest come through.", "KeyError", out)
+        finally:
+            tools.TOOLS.pop("broken", None)
         fake.script = scripted(Reply.tool("reserve_gear", {"kind": "stretcher", "count": 5, "date": "2026-12-05", "mission": "Hampta sweep"}),
                                Reply.tool("reserve_gear", {"kind": "stretcher", "count": 2, "date": "2026-12-05", "mission": "Hampta sweep"}),
                                Reply("Only two were free: I reserved STR-02 and STR-03."))
@@ -59,5 +135,6 @@ def test_error_results(fake):
         new = store.reservations()[before:]
         if len(new) != 2:
             return r.failed("error_results", "After the error, the model asked again for 2, and those should be reserved.", 2, len(new))
-        r.passed("error_results", "The model asked for 5 stretchers, read \"only 2 stretcher free\", and asked again for 2. Errors are results.")
+        r.passed("error_results", "The model asked for 5 stretchers, read \"only 2 stretcher free\", and asked again for 2. Errors are results, "
+                 "and a bug of your own still stops the program.")
     r.task("error_results", check)

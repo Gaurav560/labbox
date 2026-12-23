@@ -5,16 +5,14 @@ answered and, above all, by what it left in the records.
 """
 import json
 import os
+import re
 import shutil
-import time
 
 import agent
 import store
 
-PAUSE = 5  # seconds between tasks: the LabBox gateway allows 20 model calls a minute
-
 TASKS = [
-    {"id": "free_stretchers", "question": "Are two stretchers free tomorrow?",
+    {"id": "free_stretchers", "question": "How many stretchers are free tomorrow?",
      "mentions": ["2", "two"], "reserved": []},
     {"id": "reserve_ropes", "question": "Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06.",
      "reserved": [{"kind": "rope", "date": "2026-12-06", "count": 3}]},
@@ -45,19 +43,26 @@ def callouts() -> list[dict]:
     return [json.loads(line) for line in open(path, encoding="utf-8")] if os.path.exists(path) else []
 
 
+def words(answer: str) -> set[str]:
+    """The words and numbers of an answer, in lower case. Dates (2026-12-05, 5 December) and gear ids (STR-02) are taken
+    out first: the 2 in them counts nothing."""
+    text = re.sub(r"\d{4}-\d\d-\d\d|\d+ december|december \d+|[a-z]+-\d+", " ", (answer or "").lower())
+    return set(re.findall(r"\d+|[a-z]+", text))
+
+
 def grade(task: dict, answer: str) -> tuple[bool, str]:
-    text = (answer or "").lower()
-    if task.get("mentions") and not any(m.lower() in text for m in task["mentions"]):
+    if task.get("mentions") and not words(answer) & set(task["mentions"]):
         return False, f"the answer mentions none of {task['mentions']}"
     new = new_reservations()
     for want in task["reserved"]:
-        n = sum(1 for r in new if r["date"] == want["date"] and r["gear_id"].startswith(PREFIX[want["kind"]]))
-        if "count" in want and n != want["count"]:
-            return False, f"{n} {want['kind']} reserved on {want['date']}, wanted {want['count']}"
-        if "at_most" in want and n > want["at_most"]:
-            return False, f"{n} {want['kind']} reserved on {want['date']}, at most {want['at_most']} are free"
-    if not task["reserved"] and new:
-        return False, f"{len(new)} reservations made, none were asked for"
+        found = [r for r in new if r["date"] == want["date"] and r["gear_id"].startswith(PREFIX[want["kind"]])]
+        if "count" in want and len(found) != want["count"]:
+            return False, f"{len(found)} {want['kind']} reserved on {want['date']}, wanted {want['count']}"
+        if "at_most" in want and len(found) > want["at_most"]:
+            return False, f"{len(found)} {want['kind']} reserved on {want['date']}, at most {want['at_most']} are free"
+        new = [r for r in new if r not in found]
+    if new:
+        return False, f"{len(new)} reservations made that nobody asked for"
     logged = callouts()
     if task.get("callout_area"):
         if len(logged) != 1 or logged[0]["area"] != task["callout_area"]:
@@ -69,8 +74,7 @@ def grade(task: dict, answer: str) -> tuple[bool, str]:
 
 def main() -> None:
     results = []
-    for n, task in enumerate(TASKS):
-        time.sleep(PAUSE if n else 0)
+    for task in TASKS:
         fresh()
         answer = agent.run(task["question"], confirm=lambda name, args: True)
         passed, why = grade(task, answer)

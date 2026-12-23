@@ -1,6 +1,6 @@
 """Gearlog's tools, as plain Python functions. @tool reads each function's name, type hints and docstring and builds
-the JSON schema the model sees, so a tool is written once. run_tool() runs a call and never raises: every problem comes
-back as {"error": ...}, which the model reads like any other result.
+the JSON schema the model sees, so a tool is written once. run_tool() runs a call; a mistake that the model can fix
+comes back as {"error": ...}, which the model reads like any other result.
 
   python tools.py      (prints the schemas)
 """

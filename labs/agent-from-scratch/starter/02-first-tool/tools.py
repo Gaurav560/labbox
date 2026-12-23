@@ -5,10 +5,10 @@ import json
 
 import store
 
-# TODO (task tool_schema): describe check_stock for the model: "type": "function", and a "function" with its "name",
-# TODO (task tool_schema): a "description" a model can choose by, and "parameters": a JSON schema object whose
-# TODO (task tool_schema): "properties" are kind (a string, one of store.KINDS, as an "enum") and date (a string,
-# TODO (task tool_schema): YYYY-MM-DD), both "required", with "additionalProperties": False.
+# TODO (task tool_schema): this tells the model only a name. Describe check_stock so that a model knows when to use it
+# TODO (task tool_schema): and what to send: what it returns, the kind of gear (one of the kinds the store has, nothing
+# TODO (task tool_schema): else) and the date. Both must be given, and no other argument exists. The lesson has a
+# TODO (task tool_schema): finished schema of another tool to go by.
 CHECK_STOCK = {"type": "function", "function": {"name": "check_stock", "description": "",
                                                 "parameters": {"type": "object", "properties": {}}}}
 

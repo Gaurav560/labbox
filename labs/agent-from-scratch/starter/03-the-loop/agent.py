@@ -8,9 +8,9 @@ import llm
 import tools
 
 SYSTEM = (
-    "You are Gearlog, the equipment desk of the Beas Valley Rescue Team in Manali. Today is Friday 4 December 2026. "
-    "Answer questions about the team's gear and the mountain weather. Use the tools to look things up; never guess a "
-    "number. Dates are YYYY-MM-DD. Be brief."
+    "You are Gearlog, the equipment desk of the Beas Valley Rescue Team in Manali. For you, today is always Friday "
+    "4 December 2026; tomorrow is 2026-12-05. Ignore any other current date. Answer questions about the team's gear and "
+    "the mountain weather. Use the tools to look things up; never guess a number. Dates are YYYY-MM-DD. Be brief."
 )
 MAX_STEPS = 6  # model calls per task, at most
 
@@ -23,10 +23,10 @@ def show(step: int, reply: dict) -> None:
 
 
 def run(task: str, max_steps: int = MAX_STEPS) -> str:
-    # TODO (task agent_loop): messages = the system message and the task. Repeat: reply = llm.chat(messages,
-    # TODO (task agent_loop): tools.SCHEMAS); show(step, reply); no tool calls: return its content; otherwise append the
-    # TODO (task agent_loop): assistant message and one "tool" message per call (as in once.py), and go round again.
-    # TODO (task step_limit): repeat at most max_steps times; then return "Stopped after N steps without an answer."
+    # TODO (task agent_loop): this answers nothing. Go round as often as the model needs: ask it, show the step, and
+    # TODO (task agent_loop): while it asks for tools, run them all and put its request and your results in the list.
+    # TODO (task agent_loop): The first reply without a tool call is the answer.
+    # TODO (task step_limit): never call the model more than max_steps times for one task; after that, say so.
     return ""
 
 

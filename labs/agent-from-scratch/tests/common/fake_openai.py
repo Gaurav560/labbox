@@ -1,12 +1,10 @@
 """A fake OpenAI-compatible server for the checks: it records every request and answers from a script.
-No network, no model, no cost, the same answer every time."""
+No network, no model, no cost, the same answer every time. It refuses what the real API refuses (a body that is not JSON,
+a tool result without its call, a call without its result), with the real API's words, and keeps the reason in refused."""
 import json
 import threading
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-
-
-
 
 
 @dataclass
@@ -26,6 +24,7 @@ class FakeOpenAI:
         self.chat_requests: list[dict] = []
         self.embedding_requests: list[dict] = []
         self.headers: list[dict] = []
+        self.refused: list[str] = []
         self.script = lambda body: Reply("Hello from the fake model.")
         fake = self
 
@@ -34,11 +33,20 @@ class FakeOpenAI:
                 pass
 
             def do_POST(self):
-                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+                raw = self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}"
                 fake.headers.append({k.lower(): v for k, v in self.headers.items()})
-                if not self.path.endswith("/chat/completions"):
-                    return self.send(404, {"error": {"message": f"no such path {self.path}"}})
+                if self.path != "/v1/chat/completions":
+                    return self.refuse(404, f"there is nothing at {self.path}. The address is OPENAI_BASE_URL, then "
+                                            "/chat/completions.")
+                try:
+                    body = json.loads(raw)
+                except ValueError:
+                    return self.refuse(400, "the body is not JSON. Give the dictionary to httpx with json=body: that turns it "
+                                            "into JSON. (data=body sends it as a web form.)")
                 fake.chat_requests.append(body)
+                wrong = conversation_error(body.get("messages") or [])
+                if wrong:
+                    return self.refuse(400, wrong)
                 reply = fake.script(body)
                 if isinstance(reply, int):  # a script can answer with an HTTP error code
                     return self.send(reply, {"error": {"message": f"test error {reply}"}})
@@ -47,6 +55,13 @@ class FakeOpenAI:
                 if body.get("stream"):
                     return self.stream(reply)
                 self.send(200, fake.completion(reply))
+
+            def do_GET(self):
+                self.refuse(405, f"a GET arrived at {self.path}. A model call is a POST: httpx.post(...).")
+
+            def refuse(self, code, why):
+                fake.refused.append(why)
+                self.send(code, {"error": {"message": why}})
 
             def send(self, code, obj):
                 data = json.dumps(obj).encode()
@@ -92,6 +107,7 @@ class FakeOpenAI:
         self.chat_requests.clear()
         self.embedding_requests.clear()
         self.headers.clear()
+        self.refused.clear()
         self.script = lambda body: Reply("Hello from the fake model.")
 
     def stop(self):
@@ -122,6 +138,35 @@ class FakeOpenAI:
     @staticmethod
     def tool_names(request: dict) -> list[str]:
         return [t["function"]["name"] for t in request.get("tools", [])]
+
+
+def conversation_error(messages) -> str | None:
+    """What the real API says about a conversation whose tool calls and tool results do not match (24 December 2026)."""
+    if not isinstance(messages, list) or not all(isinstance(m, dict) for m in messages):
+        return "messages must be a list of dictionaries, each with a role and a content."
+    waiting: list[str] = []  # ids of the calls that have no result yet
+    asked = False  # is there a tool call just before?
+    for i, m in enumerate(messages):
+        if m.get("role") == "tool":
+            if not asked:
+                return "messages with role 'tool' must be a response to a preceeding message with 'tool_calls'."
+            if m.get("tool_call_id") not in waiting:
+                return f"'tool_call_id' of '{m.get('tool_call_id')}' not found in 'tool_calls' of previous message."
+            if isinstance(m.get("content"), dict):
+                return (f"Invalid type for 'messages[{i}].content': expected one of a string or array of objects, but got an "
+                        "object instead. (A tool's result is sent as text: json.dumps(...).)")
+            if not isinstance(m.get("content"), (str, list)):
+                return f"the content of a tool message must be text, and messages[{i}] has {m.get('content')!r}."
+            waiting.remove(m["tool_call_id"])
+            continue
+        if waiting:
+            break
+        asked = bool(m.get("role") == "assistant" and m.get("tool_calls"))
+        waiting = [c.get("id") for c in m["tool_calls"] if isinstance(c, dict)] if asked else []
+    if waiting:
+        return ("An assistant message with 'tool_calls' must be followed by tool messages responding to each 'tool_call_id'. "
+                f"The following tool_call_ids did not have response messages: {', '.join(map(str, waiting))}")
+    return None
 
 
 def _usage(reply: Reply) -> dict:
