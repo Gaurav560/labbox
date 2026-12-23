@@ -1,5 +1,31 @@
 # Changelog
 
+## 24 December: full quality test of every lab, and the repairs it led to
+
+Owner (by voice): test every lab against the best courses on the internet, run all its code with the real AI model, make
+sure that what a learner writes is accepted, bring everything to the latest version, and pick another model because
+gpt-4o-mini is being switched off. What was measured, lab by lab: `reports/LabBox quality report.html`. Why each choice
+was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixes`), not deployed.
+
+**The platform**
+
+- Many learners at once: with 30 learners opening a lab at the same moment, 23 got an error, because every request tried
+  the same free subnet first. The search starts at a random subnet now; 60 at once all start (slowest 3.1 s).
+- Check after `mvn package`: the jar in `target/` made every later Check fail with "workspace is larger than 20 MB".
+  Build folders stay out of the copy now, and the limit is 50 MB with a message that names the largest files.
+- The terminal no longer traps a learner in `less`: `PAGER=cat` in every lab machine.
+- The AI model: gpt-6-luna for labs, tutor and design grading, gpt-6.1-terra for custom labs. The gateway translates what
+  newer models refuse (`max_tokens`, `stop`, penalties, tools with reasoning). 60 calls a minute instead of 20.
+- Custom labs: generated checks accept a right answer whose object properties stand in another order, or whose decimal
+  number differs in the last digit.
+- Base images on current versions, each with its own tag (`images/tags`); every image carries a fingerprint of its
+  sources, and a release builds only the images that are missing (`scripts/build_lab_images.sh --missing`).
+- The Node base image could not start Node 26 (a library was missing); its build starts node once now, so such a fault
+  stops the build.
+- Check results: the disabled "Ask the tutor" button is gone (the working tutor is in the task card).
+- Tests read image tags from where they are set, so a raised tag no longer makes Docker tests skip themselves.
+- `labbox test-lab <lab> --chapters a,b` tests only the named chapters.
+
 ## 10 December: Caddy carries the VS Code and Preview websockets (pre-launch item 3)
 
 - Owner: "go with caddy" (why Caddy and not nginx: `DECISIONS.md`, a new file for important decisions). A websocket to
