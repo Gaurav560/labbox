@@ -1,0 +1,377 @@
+{
+ "lab": "express-api",
+ "chapters": [
+  {
+   "id": "welcome",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "MDN's Express/Node introduction, and Express's own Getting started and Basic routing pages",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/01-welcome.md:301-302",
+     "quote": "a different path**, such as `/apiary` or `/Apiaries`. Paths must match exactly, and Check says `GET /apiaries should answer 200, but it answered 404`.",
+     "what_happens": "False for capitals and for a slash at the end: Express ignores both by default. With the route written as /Apiaries, GET /apiaries answers 200 and Check passes; /APIARIES, /apiaries/ and /HEALTH/ answer 200 as well. No later chapter corrects it, so the learner keeps a wrong rule about routing.",
+     "fix": "Use only /apiary as the slip, and add one sentence: Express ignores capital letters and a final slash unless you switch on `case sensitive routing` and `strict routing`."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/01-welcome.md:339-340",
+     "quote": "It prints `Completed running 'server.js'. Waiting for file changes before restarting...` when the program stops, for example after a startup error",
+     "what_happens": "After a startup error node --watch prints: Failed running 'server.js'. Waiting for file changes before restarting... Completed is for a program that ends without an error.",
+     "fix": "Give both words: Completed after a normal end, Failed after an error."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "starter/01-welcome/data.js:11-17",
+     "quote": "status: \"weak\"",
+     "what_happens": "MR-03 is weak with 9 frames, while MR-02 with 6 frames is strong. A curious reader looks for the rule and finds none.",
+     "fix": "One comment line: the status is the keeper's judgement at the last visit, not a count of frames; or swap the numbers."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/01-welcome.md:274",
+     "quote": "Error: listen EADDRINUSE: address already in use :::3000",
+     "what_happens": "The extra colons look like a typing mistake; they are the IPv6 way to write every address of this machine.",
+     "fix": "Half a sentence in brackets."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "task hello_route",
+     "quote": "hives.length",
+     "what_happens": "A typed 7 instead of a count from the array passes, though the lesson (line 253) asks for the count.",
+     "fix": "Say in the pass message that the number should come from the array, or leave it: it is the first task."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 5,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "first_run",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "hello_route",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "hello_route",
+    "what": "app.route(\"/health\").get(function ...) with a counting loop, and res.send(array) instead of res.json",
+    "accepted": true,
+    "message": "PASS (both parts of the task)"
+   },
+   "wrong_answer": {
+    "task": "hello_route",
+    "what": "hives: hives, the whole array instead of its length",
+    "refused": true,
+    "message": "Not yet: hives should be the number of hives: hives.length counts them (7).",
+    "helps": true
+   }
+  },
+  {
+   "id": "auth",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The OWASP Authentication and Password Storage cheat sheets, and Full Stack Open part 4 (token authentication)",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/15-auth.md:13-16 and starter/15-auth/routes/apiaries.js:13",
+     "quote": "protect the routes that change data: 401 for a stranger",
+     "what_happens": "After both tasks pass (Check says: anyone reads, keepers add, only admins delete) a request with no token to POST /apiaries still answers 201: I added an apiary called \"Hiker was here\". The lesson (line 153) says only that hives.js and harvests.js already ask for the middleware and never names apiaries.js. The route stays open in the starters of all later chapters (16 to 21), so also in the finished service.",
+     "fix": "Put requireAuth on it in the starter from chapter 15 on, name it in the rules at line 7, and let Check try it without a token. A version with requireAuth there passes today's checks."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/15-auth.md:123-124 and 109",
+     "quote": "It sounds helpful, but it tells an attacker which emails are real.",
+     "what_happens": "The two messages are the same, but the time is not: an unknown email is answered in 3 to 6 ms, a real one in 45 to 79 ms, because `!keeper ||` skips the hash. So an attacker still learns which emails are real. The chapter teaches a comparison in constant time, but never mentions this (OWASP warns about exactly this quick exit).",
+     "fix": "Check the password against a fixed dummy hash when no keeper is found (three lines), or at least say it in Go deeper."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "task require_role, Check message when next() is forgotten",
+     "quote": "the request never got an answer (it waited 3 seconds). Every path through the code must end the response: res.end(...), res.send(...) or res.json(...)",
+     "what_happens": "In a middleware the forgotten line is next(), and the message does not name it. It sends the learner to add a res.json where none belongs.",
+     "fix": "Add: or, in a middleware, call next()."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "task require_role",
+     "quote": "WWW-Authenticate: Bearer",
+     "what_happens": "The fuller header Bearer realm=\"hivelog\" is refused, though it is the form RFC 6750, section 3, asks for. The lesson's `scheme === \"Bearer\"` also turns away a client that writes bearer in small letters; scheme names ignore case.",
+     "fix": "Accept any value that begins with Bearer; mention the case in one line."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/15-auth.md:120-121",
+     "quote": "slow enough to make guessing expensive, fast enough that nobody notices",
+     "what_happens": "Node's default cost (N=16384, r=8, p=1) is a fifth of OWASP's minimum for that N (p=5). The stored text does not hold the cost either, so it cannot be raised later without breaking old passwords.",
+     "fix": "One deep-dive sentence: real systems store N, r and p next to the salt, so the cost can grow."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/15-auth.md:177-178",
+     "quote": "`{\"error\":\"only an <role> may do this\"}`",
+     "what_happens": "For any role but admin it reads: only an keeper may do this.",
+     "fix": "Write: this needs the role <role>."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "login_token",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "require_role",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "login_token",
+    "what": "a login that also hashes for unknown emails; for require_role, middleware with startsWith and slice, and errors thrown with a status for the error handler",
+    "accepted": true,
+    "message": "PASS (both tasks)"
+   },
+   "wrong_answer": {
+    "task": "require_role",
+    "what": "the token is decoded but its signature is not checked; and in login_token, the await before verifyPassword is missing",
+    "refused": true,
+    "message": "Not yet: DELETE with a token signed with the wrong secret should answer 401, but it answered 204. And: POST /login with a wrong password should answer 401, but it answered 200.",
+    "helps": true
+   }
+  },
+  {
+   "id": "performance",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 2,
+   "compared_with": "Node's own guide Don't Block the Event Loop, and Node.js Design Patterns (the chapters on the event loop and on scaling)",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "task unblock_loop (chapters/19-performance.md:71-72)",
+     "quote": "also measures `/health` behind five logins",
+     "what_happens": "The limit is fixed at 120 ms of real time. The same correct code passed the first time and was then refused 6 times in 36 while this laptop was overloaded (load 29 to 40 on 16 CPUs; 120, 122, 125, 125, 169 and 263 ms), with the message: something still blocks the event loop. At a load of 15 to 21 it passed 30 of 30. A learner with right code is then told it is wrong and has nothing left to fix.",
+     "fix": "Compare the order instead of milliseconds: /health must answer before the second login does. Or take the best of three runs, and measure the machine's own scrypt time first."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/19-performance.md:34-43 and 205",
+     "quote": "We measured it on the lab's limits (one CPU): five logins sent at once, then `GET /health` right behind them.",
+     "what_happens": "The recap says the learner can measure the effect of a blocking call, but no command for this measurement is given, and the learner never sees the freeze. Who writes one meets chapter 16's login limit: from the sixth login on, the answers are 429, /health looks fast, and the old code seems fine.",
+     "fix": "Give the few lines of shell (five curl in the background, then a timed curl to /health), to run before and after the fix, and say to restart the server in between."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/19-performance.md:190-191",
+     "quote": "A healthy server stays at a few milliseconds",
+     "what_happens": "monitorEventLoopDelay with its default settings shows a mean of 10.4 ms and a minimum of 10.0 ms on a server that does nothing: its own sampling step of 10 ms is part of the number. With { resolution: 1 } it showed 1.3 ms. The learner would think an idle server is ill. The value is also in nanoseconds, which is not said.",
+     "fix": "Write: with the default settings an idle server shows about 10 ms (in nanoseconds); look for jumps far above that."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/19-performance.md:187",
+     "quote": "`node --cpu-prof server.js` records where the time goes",
+     "what_happens": "Stopped with Ctrl+C, as this lab stops every server, it writes no file at all. The profile appears only when the process ends by itself.",
+     "fix": "Add how to stop it: call process.exit() in a SIGINT handler, or profile through node --inspect."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/19-performance.md:3-4",
+     "quote": "The cooperative's server is not busy; its CPU graph barely moves.",
+     "what_happens": "It reads as if the freeze used no CPU, but hashing is pure CPU work: 40 logins at once with scryptSync froze Node for 1,307 ms, with one CPU 98% busy all that time. The sentence is true only for a graph that averages over a minute or over many CPUs, and the chapter never says so.",
+     "fix": "Add half a sentence: for those seconds one CPU is full, but a graph drawn once a minute hides it."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/19-performance.md:187-188",
+     "quote": "`clinic` and Chrome's DevTools",
+     "what_happens": "clinic's own README says it is no longer actively maintained and that its results may be wrong; its last release is from June 2023.",
+     "fix": "Name only DevTools, and perhaps 0x."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/19-performance.md:82-99",
+     "quote": "autocannon",
+     "what_happens": "The real output also has a Bytes/Sec row and two more lines; they were taken out without a sign.",
+     "fix": "Mark the cut with ..., as other chapters do."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/19-performance.md:6-7 and 65-66",
+     "quote": "The cause is one line.",
+     "what_happens": "The story names the file, the wrong call and the right one, and the task repeats all three. A promising search for what freezes Hivelog becomes a replacement of one word.",
+     "fix": "Let the learner measure two routes first and find the call; keep the file name for a hint."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 5,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "unblock_loop",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "The first press passed. Pressed again with the same correct code, it was refused 6 times in 36 on a busy laptop (time limit of 120 ms).",
+     "fault": "check",
+     "used_hints": false
+    },
+    {
+     "id": "etag",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "unblock_loop",
+    "what": "a Promise written by hand around crypto.scrypt with its callback; for etag, Cache-Control set by a small middleware on that route, also in the order max-age=60, public",
+    "accepted": true,
+    "message": "PASS (both tasks)"
+   },
+   "wrong_answer": {
+    "task": "unblock_loop",
+    "what": "await crypto.scryptSync(...): await in front of the call that still blocks",
+    "refused": true,
+    "message": "Not yet: auth/passwords.js still calls crypto.scryptSync: while it runs, no other request is answered. Use the asynchronous scrypt (await scrypt(...)).",
+    "helps": true
+   }
+  },
+  {
+   "id": "capstone",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Full Stack Open part 4 and the Node.js Testing Best Practices guide: neither makes the learner's own tests catch planted bugs, and neither shows the wrong SQL answers beside the right ones",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "starter/21-capstone/routes/apiaries.js:15 (and chapters/21-capstone.md:276)",
+     "quote": "router.post(\"/\", async (req, res) => {",
+     "what_happens": "In the finished Hivelog a stranger can still add an apiary (201 without a token), although the closing table lists signed tokens and roles. Same hole as in chapter 15, which is where it must be fixed.",
+     "fix": "requireAuth on this route, and one more test in the learner's test file: a stranger who posts an apiary gets 401."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/21-capstone.md:157 and 237",
+     "quote": "Put the SQL from the step before into a constant named `SEASON`",
+     "what_happens": "The step before shows the wrong count; the right SQL is three steps back. In the same way \"the data table two steps back\" is five steps back.",
+     "fix": "Name the steps by their titles."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/21-capstone.md:83 and 89",
+     "quote": "GROUP BY a.id",
+     "what_happens": "a.name and a.village are selected but not grouped. A learner of SQL from zero (chapter 6) was taught that this is an error; it works here because a.id is the primary key, which is not said.",
+     "fix": "One sentence about the primary key."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/21-capstone.md:152-165",
+     "quote": "Step by step:",
+     "what_happens": "The schema, the SQL and the route are all printed, so the first task is putting them together. The second task, the tests, makes up for it.",
+     "fix": "Keep the SQL, and let the learner write the route from the rules: seven earlier chapters taught it."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "season_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "report_tests",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "season_report",
+    "what": "two queries put together in JavaScript, extract(year from ...), Number() and a sort of my own, a schema with a regex and pipe; for report_tests, describe and it with one assert per field",
+    "accepted": true,
+    "message": "PASS (both tasks)"
+   },
+   "wrong_answer": {
+    "task": "season_report",
+    "what": "the year filter in a WHERE instead of in the LEFT JOIN's ON",
+    "refused": true,
+    "message": "Not yet: Manghar Ridge has 3 hives in 2026. A WHERE on the harvest date throws away the rows where the LEFT JOIN found no harvest ...; put the date condition in the LEFT JOIN's ON instead.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "The capstone: a season report with two SQL traps shown with their real wrong numbers, then the learner's own tests must fail on four planted bugs, and Check has a precise message for each mistake.",
+ "weakest_thing": "The promise of chapter 15 is not kept: with every task passed, a stranger can still add an apiary, up to the finished service. Close behind: the 120 ms limit in chapter 19 can refuse right code on a busy machine.",
+ "world_class": "almost",
+ "why": "The explanations, the real outputs and the Check messages are as good as the best free courses, and the last chapter is better than most. Three things stand in the way: a false rule about paths in the very first chapter, a route that stays open after the lesson on protecting routes, and a check that depends on how busy the machine is. All three are small repairs."
+}

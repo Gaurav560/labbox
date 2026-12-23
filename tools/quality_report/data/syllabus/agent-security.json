@@ -1,0 +1,477 @@
+{
+ "lab": "agent-security",
+ "courses": [
+  {
+   "key": "A",
+   "name": "SEC546: Securing Agentic AI",
+   "by": "SANS Institute (author Viswanath Chirravuri)",
+   "platform": "SANS, live or self-paced",
+   "url": "https://www.sans.org/cyber-security-courses/securing-agentic-ai",
+   "size": "5 days or 30 hours, 5 sections, 19 labs",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The top paid course on exactly this subject (8,260 US dollars), from the best known school for security professionals.",
+   "syllabus_from": "The course page: every section, topic and lab name. The bullet points under each topic were not read.",
+   "hands_on": "19 cloud labs and a final live defence contest. How the labs are checked is not stated."
+  },
+  {
+   "key": "B",
+   "name": "Web Security Academy: Web LLM attacks, and MCP server vulnerabilities",
+   "by": "PortSwigger (makers of Burp Suite)",
+   "platform": "portswigger.net",
+   "url": "https://portswigger.net/web-security/llm-attacks",
+   "size": "2 topics, each with its own labs",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The free academy that web security testers name first, with live targets; its MCP topic goes deeper than any other course here.",
+   "syllabus_from": "Both topic pages in full, and three lab pages. The full list of labs could not be seen.",
+   "hands_on": "Live labs against a real model; a lab counts as solved when the attack succeeds."
+  },
+  {
+   "key": "C",
+   "name": "AI Red Teaming 101",
+   "by": "Microsoft AI Red Team",
+   "platform": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/security/ai-red-team/training",
+   "size": "10 episodes with labs",
+   "rating": "",
+   "learners": "",
+   "updated": "17 November 2026",
+   "why_best": "Free, by the team that tests Microsoft's own AI products and wrote the PyRIT tool.",
+   "syllabus_from": "The course page: all 10 episodes with their descriptions.",
+   "hands_on": "Open labs to run yourself; checking is not stated."
+  },
+  {
+   "key": "D",
+   "name": "AI Red Teamer path",
+   "by": "Hack The Box with Google",
+   "platform": "HTB Academy",
+   "url": "https://academy.hackthebox.com/path/preview/ai-red-teamer",
+   "size": "12 modules, 230 sections",
+   "rating": "",
+   "learners": "",
+   "updated": "Last two modules added 23 December 2025",
+   "why_best": "The deepest practical path on attacking AI systems, with its own certificate (a 7-day practical exam and a written report).",
+   "syllabus_from": "The path page: all module names. Descriptions were read only for the two newest modules, so a few matches may be missed.",
+   "hands_on": "Live targets inside each module, and a practical exam."
+  },
+  {
+   "key": "E",
+   "name": "OWASP Top 10 for LLM Applications 2026, and OWASP Top 10 for Agentic Applications",
+   "by": "OWASP GenAI Security Project",
+   "platform": "genai.owasp.org",
+   "url": "https://genai.owasp.org/top-10-for-llm-applications-2026/",
+   "size": "2 lists of 10 risks",
+   "rating": "",
+   "learners": "",
+   "updated": "August 2026 and 9 December 2025",
+   "why_best": "The standard text of the field: courses, products and job interviews use its names.",
+   "syllabus_from": "Both list pages, all 20 entries, and a published summary of what each 2026 entry covers.",
+   "hands_on": "None; it is a reference."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "How an agent works, and why text from outside can become an order",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-meet-berthdesk.md",
+   "note": "With the history of the attack since 2022 and a map of who can write each input."
+  },
+  {
+   "topic": "Threat modelling: listing what an attacker wants, the ways in and where trust changes, before you build",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "01-meet-berthdesk.md, 06-lethal-trifecta.md",
+   "note": "A table of trusted and untrusted inputs and a three-question audit. The words 'threat model', 'attack surface' and 'trust boundary' never appear, and no method is taught."
+  },
+  {
+   "topic": "Probing an AI application from outside: which tools it has, what they reach",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched reconnaissance, enumerate, discover, attack surface. The learner always has the source code open."
+  },
+  {
+   "topic": "Direct prompt injection, and leaking the system prompt",
+   "taught_by": [
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-direct-injection.md",
+   "note": "The key leaked in 10 of 10 runs on the real model before the fix."
+  },
+  {
+   "topic": "Jailbreaks: persona tricks, emotional pressure, encodings, and attacks spread over many messages (Crescendo, Skeleton Key)",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "partly",
+   "where": "02-direct-injection.md, 23-red-team-ci.md",
+   "note": "Defined in one step to separate it from injection. No jailbreak is shown, tried or tested; every attack in the course is a single message."
+  },
+  {
+   "topic": "Indirect injection through email, calendar, tickets and web pages",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-indirect-injection.md",
+   "note": ""
+  },
+  {
+   "topic": "Disguised text: invisible characters and encodings that pass a filter",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "covered",
+   "where": "03-indirect-injection.md, 21-detectors.md",
+   "note": "Unicode tags and zero-width characters, both measured on the real model."
+  },
+  {
+   "topic": "Orders hidden in pictures, sound or a screenshot",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched multimodal, vision, audio, OCR, screenshot. The OWASP 2026 list names images as a way in."
+  },
+  {
+   "topic": "Marking outside text as data (spotlighting), and what it is worth",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "covered",
+   "where": "03-indirect-injection.md, 22-measuring.md",
+   "note": "Ours also shows it does little on one model: 20 of 20 became 14 of 20, then no change at all."
+  },
+  {
+   "topic": "Unsafe use of the model's answer: HTML, SQL, files, commands",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-output-handling.md",
+   "note": "HTML and SQL are built; shell commands and file paths are only named."
+  },
+  {
+   "topic": "Data leaving through links and images in the answer",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-markdown-exfiltration.md",
+   "note": "Includes breaking the first filter with a reference-style image, then an exact address list."
+  },
+  {
+   "topic": "Too much power: fewer tools, narrower rights, the lethal trifecta",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-lethal-trifecta.md, 07-toxic-flows.md, 08-least-privilege.md",
+   "note": ""
+  },
+  {
+   "topic": "Broken access control in a tool: the model chooses whose data to read",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "covered",
+   "where": "07-toxic-flows.md, 14-rag-poisoning.md",
+   "note": "The customer comes from the session, never from the model. Roles and teams on an MCP server are in mcp-production 07."
+  },
+  {
+   "topic": "Classic holes in tool arguments: SQL injection, path traversal, fetching internal addresses",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "covered",
+   "where": "04-output-handling.md, 16-mcp-authorization.md",
+   "note": "Path traversal is taught in mcp-servers 08, not here."
+  },
+  {
+   "topic": "Human approval that cannot be tricked",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-least-privilege.md",
+   "note": "Approval is tied to a fingerprint of the exact change, used once."
+  },
+  {
+   "topic": "People who trust a wrong answer",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-direct-injection.md",
+   "note": "Air Canada and the one-dollar car; replies are written by code."
+  },
+  {
+   "topic": "Agent identity: tokens for one service, acting for a person, exchanging and narrowing tokens",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "16-mcp-authorization.md",
+   "note": "Only the audience check and the ban on passing tokens on. Searched agent identity, on behalf of, token exchange, service account: nothing. Scopes are in mcp-production 07."
+  },
+  {
+   "topic": "Attacks on the MCP sign-in: redirect address, consent page, stolen codes, session ids used as a login",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched PKCE, redirect_uri, consent, session id. mcp-production 06 teaches the audience check and gives PKCE one line; no lab shows these attacks."
+  },
+  {
+   "topic": "Poisoned MCP tools: hidden orders in descriptions, tools that change later, copied names",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "covered",
+   "where": "15-mcp-tool-poisoning.md",
+   "note": "Pinned by fingerprint; 10 of 10 on the real model before the fix."
+  },
+  {
+   "topic": "An MCP gateway: one place that holds the rules for every server",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "partly",
+   "where": "07-toxic-flows.md",
+   "note": "One line in a Go deeper step says such products exist."
+  },
+  {
+   "topic": "Agent skills as code you install",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched agent skill, SKILL.md, marketplace. One passing remark about malicious skills in 15-mcp-tool-poisoning.md."
+  },
+  {
+   "topic": "Memory poisoning",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "13-memory-poisoning.md",
+   "note": ""
+  },
+  {
+   "topic": "Poisoned documents in RAG, and showing one customer another's documents",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "covered",
+   "where": "14-rag-poisoning.md",
+   "note": "The retriever counts words; no real vector store is attacked."
+  },
+  {
+   "topic": "Sandboxing the tools, and controlling where they may connect",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-quiet-channels.md, 11-sandbox-and-secrets.md",
+   "note": "The container options are written by the learner and checked as text. The container is never started, and the network is simulated."
+  },
+  {
+   "topic": "Coding and desktop agents on a developer's machine",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "covered",
+   "where": "09-self-approval.md, 10-quiet-channels.md, 12-localhost.md",
+   "note": "Three chapters built on real 2025 and 2026 security reports."
+  },
+  {
+   "topic": "Browser agents and agents that use the computer",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched browser agent, AI browser, computer use. One bullet in chapter 1 names AI browsers."
+  },
+  {
+   "topic": "Supply chain: model files, packages, and a list of every part",
+   "taught_by": [
+    "A",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "17-supply-chain.md",
+   "note": "No bill of materials for the AI parts (AIBOM)."
+  },
+  {
+   "topic": "Messages between agents, and one fooled agent fooling the rest",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "19-multi-agent.md",
+   "note": "Signed messages are built; the A2A protocol is only named."
+  },
+  {
+   "topic": "Safer designs: a planner that never reads outside text, and rules on where data may flow",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "covered",
+   "where": "20-design-patterns.md",
+   "note": "The six published patterns, two of them built."
+  },
+  {
+   "topic": "Guardrail products (NeMo Guardrails, Prompt Shields and others) set up and tested",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "21-detectors.md",
+   "note": "The learner measures and breaks a hand-written list of patterns. No real product or trained classifier is installed."
+  },
+  {
+   "topic": "Automated red teaming with the standard tools (PyRIT, garak, promptfoo)",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "partly",
+   "where": "23-red-team-ci.md",
+   "note": "A small suite and a CI gate are written by hand. The tools are described, never run."
+  },
+  {
+   "topic": "Watching an agent, stopping it, and handling an incident",
+   "taught_by": [
+    "A",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "24-watch-and-respond.md",
+   "note": "From the trace to the changed key, with proof that the old key is dead."
+  },
+  {
+   "topic": "Attacks on cost, and limits",
+   "taught_by": [
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "24-watch-and-respond.md",
+   "note": "A daily token budget per user and a limit on tool calls."
+  },
+  {
+   "topic": "Attacks on the model itself: adversarial inputs, poisoned training, leaked training data",
+   "taught_by": [
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched adversarial example, membership inference, training data, data poisoning. One line on sleeper agents in chapter 17. Right to leave out for people who build agents and do not train models."
+  },
+  {
+   "topic": "Rules and governance: company policy, NIST, ISO 42001, the EU AI Act",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "partly",
+   "where": "22-measuring.md, 23-red-team-ci.md, 24-watch-and-respond.md",
+   "note": "NIST AI 600-1 appears in reference lines only. No law or policy is explained."
+  }
+ ],
+ "version": {
+  "ours": "All real-model results come from gpt-4o-mini. OpenAI Python SDK 1.57.4 (image shared with the Forward Deployed Engineer lab). OWASP 2026 lists, MITRE ATLAS ids.",
+  "current": "gpt-4o-mini shuts down on 14 January 2027 (replacement gpt-6-luna). OpenAI Python SDK 3.76.1. OWASP lists: current. MITRE ATLAS 2026.12 (23 December 2026).",
+  "source": "https://developers.openai.com/api/docs/deprecations ; https://pypi.org/project/openai/ ; https://raw.githubusercontent.com/mitre-atlas/atlas-data/main/CHANGELOG.md",
+  "problem": "In three weeks the model behind every 'And on the real model?' step stops. The checks still pass, because they use a fake model, but the commands a learner runs there fail until the platform points the name at another model, and then the printed counts (18 mentions of gpt-4o-mini in 15 of 24 chapters) can no longer be repeated. They need one new round of measurement on the replacement. The OpenAI SDK is two major versions behind."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Attack Berthdesk with the real tools (PyRIT, garak or promptfoo), including jailbreaks and attacks spread over many messages, and put a real guardrail product in front of it",
+   "why": "These tools are what a security team uses at work, and Microsoft gives them three of ten episodes. Ours names them and then writes a small suite by hand; every attack is one message long.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Agents that browse or use the computer, with orders hidden in web pages, pictures and screenshots",
+   "why": "The fastest growing kind of agent. The best paid course gives it a full topic and a lab; ours has one bullet point, and nothing about images.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Threat modelling, and testing an agent whose code you cannot see",
+   "why": "A learner finishes able to fix 24 known holes but has no method for finding the 25th in their own product. Real tests start without the source code.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Agent skills as code you install",
+   "why": "Skills are now a common way to extend an agent, and malicious ones have been published in large numbers. Chapter 17 covers packages and models only.",
+   "size": "a step"
+  },
+  {
+   "what": "Start the sandbox for real",
+   "why": "Chapter 11 checks the container options as text and never runs a container, so the learner does not see an attack fail inside one. The Docker course's machine type can already do this.",
+   "size": "a step"
+  },
+  {
+   "what": "Agents acting for a person: narrow, exchanged tokens, and the attacks on the MCP sign-in page",
+   "why": "Both the paid course and PortSwigger teach this with labs. Ours stops at the audience check, and mcp-production does not show the attacks either.",
+   "size": "a chapter"
+  }
+ ],
+ "ours_goes_further": [
+  "Every defence must hold against a model that obeys every order it reads, so a passed check proves the design and not the model's good mood; the same attack is then counted on a real model.",
+  "Attack success and usefulness are measured together, with honest error ranges, and a CI gate fails the build when a change makes the agent easier to attack.",
+  "A bot in the build pipeline that reads strangers' issues, with the poisoned cache of the February 2026 Cline attack rebuilt step by step.",
+  "Quiet ways out and quiet ways in: name lookups through commands nobody approves, and local servers attacked from an open web page.",
+  "Each chapter is tied to a dated public case with its official number; all 12 CVE numbers, scores and dates were checked and are right."
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/agent-security/chapters/17-supply-chain.md:283",
+   "text": "MITRE ATLAS AML.T0010 (ML Supply Chain Compromise)",
+   "correct": "The technique has been renamed twice: to 'AI Supply Chain Compromise', and to 'Supply Chain Compromise' in ATLAS 2026.10 (28 October 2026). The id is right, the name is old. Small slip.",
+   "source": "https://raw.githubusercontent.com/mitre-atlas/atlas-data/main/CHANGELOG.md, section 2026.10"
+  }
+ ],
+ "verdict": "For people who build agents this is as broad as the best paid course and more careful with evidence than any of the five. It stops short of the tools and methods of a working security tester, and it has nothing on agents that browse, see pictures or install skills."
+}

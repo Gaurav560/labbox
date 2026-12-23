@@ -1,5 +1,56 @@
 # Changelog
 
+## 24 December: full quality test of every lab, and the repairs it led to
+
+Owner (by voice): test every lab against the best courses on the internet, run all its code with the real AI model, make
+sure that what a learner writes is accepted, bring everything to the latest version, and pick another model because
+gpt-4o-mini is being switched off. What was measured, lab by lab: `reports/LabBox quality report.html`. Why each choice
+was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixes`), not deployed.
+
+**The platform**
+
+- Many learners at once: with 30 learners opening a lab at the same moment, 23 got an error, because every request tried
+  the same free subnet first. The search starts at a random subnet now; 60 at once all start (slowest 3.1 s).
+- Check after `mvn package`: the jar in `target/` made every later Check fail with "workspace is larger than 20 MB".
+  Build folders stay out of the copy now, and the limit is 50 MB with a message that names the largest files.
+- The terminal no longer traps a learner in `less`: `PAGER=cat` in every lab machine.
+- The AI model: gpt-6-luna for labs, tutor and design grading, gpt-6.1-terra for custom labs. The gateway translates what
+  newer models refuse (`max_tokens`, `stop`, penalties, tools with reasoning). 60 calls a minute instead of 20.
+- The backend says at start-up when a setting names an OpenAI model with an end date (the caption model of Jarvis and the
+  image model for covers have one in February 2027).
+- The tutor and the design grader answered well with the new model: three tutor questions (no solution given away, also
+  when asked for one) and design reviews that gave a strong answer 10 of 10, a weak one 1 of 10 and empty words 0.
+- Custom labs: generated checks accept a right answer whose object properties stand in another order, or whose decimal
+  number differs in the last digit.
+- Base images on current versions, each with its own tag (`images/tags`); every image carries a fingerprint of its
+  sources, and a release builds only the images that are missing (`scripts/build_lab_images.sh --missing`).
+- Learners who already started a lab get a release's new versions the next time they open it: untouched starter files
+  become today's, the machine is rebuilt from the new image with their own files, a database of an older Postgres starts
+  anew (the old files are kept for two weeks). What a learner changed is never replaced. A release fetches new database
+  images before it goes live.
+- The Node base image could not start Node 26 (a library was missing); its build starts node once now, so such a fault
+  stops the build.
+- Check results: the disabled "Ask the tutor" button is gone (the working tutor is in the task card).
+- Tests read image tags from where they are set, so a raised tag no longer makes Docker tests skip themselves.
+- `labbox test-lab <lab> --chapters a,b` tests only the named chapters.
+- `npm run test:labs` (frontend) does every chapter of every lab in a real browser, as a learner: opens it, walks through
+  every scene, saves the solution, runs its commands in the terminal, presses Check.
+- Quiz options may be reordered by a release: a stored wrong pick never switches off the option that is right today.
+- Listing machines no longer fails when another learner's machine is removed at that moment.
+- A chapter whose setup takes minutes (Kubernetes) says so instead of "a few seconds".
+- Pages ask again when a read meets no network or a restarting server for a moment (never for a change).
+- A learner's break (the machine stops ten minutes after the page closes):
+  - Docker and Kubernetes machines came back without Docker from the second break on, in the live version too: dockerd
+    met its own old pid file. The machine removes it at every start and starts Docker again if it ever ends. Tested with
+    three breaks each.
+  - A chapter whose setup keeps programs running (Postgres sessions that hold locks) says `setup_every_start: true`; its
+    setup runs again when the learner comes back. Before, the incident was silently gone.
+- The Lite editor follows the disk: a file that `git merge`, a formatter or any command changes shows its new text within
+  five seconds, and a deleted one closes. Before, the tab kept the old text, and one more keystroke wrote it over the new
+  one. If both sides changed, the page asks which text to keep.
+- Check finds a result also when the learner's code left its last line open (`print(x, end=" ")`): right code was refused
+  with "No result reported".
+
 ## 10 December: Caddy carries the VS Code and Preview websockets (pre-launch item 3)
 
 - Owner: "go with caddy" (why Caddy and not nginx: `DECISIONS.md`, a new file for important decisions). A websocket to

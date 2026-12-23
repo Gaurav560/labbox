@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from image_names import base, of_lab, service
+
 pytestmark = pytest.mark.docker
 
 docker = pytest.importorskip("docker")
@@ -24,7 +26,7 @@ API_LAB = "fastapi-first-api"
 def _ready() -> bool:
     try:
         c = docker.from_env()
-        for image in ("labbox/postgres-indexing-incident:v1", "labbox/fastapi-first-api:v2", "labbox/checker:v1", "postgres:16"):
+        for image in (of_lab("postgres-indexing-incident"), of_lab("fastapi-first-api"), base("checker"), service("postgres-indexing-incident", "db")):
             c.images.get(image)
         return True
     except Exception:
@@ -116,7 +118,7 @@ def test_services_private_network_and_security(client: TestClient, pg_user):
 
     # Database files live next to the workspace, never inside /workspace or the file tree.
     data = get_settings().VOLUMES_DIR / f"u{uid}" / f"{PG_LAB}.services" / "db"
-    assert (data / "PG_VERSION").is_file()
+    assert list(data.glob("*/docker/PG_VERSION"))  # from Postgres 18 on, each version keeps its files in its own folder
     tree = client.get(f"/api/labs/{PG_LAB}/files", headers=h).json()
     assert sorted(n["name"] for n in tree) == ["README.md", "checkout.sql"]
 

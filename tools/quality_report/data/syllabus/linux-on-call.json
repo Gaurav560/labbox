@@ -1,0 +1,563 @@
+{
+ "lab": "linux-on-call",
+ "courses": [
+  {
+   "key": "A",
+   "name": "Complete Linux Training Course to Get Your Dream IT Job 2026",
+   "by": "Imran Afzal",
+   "platform": "Udemy",
+   "url": "https://www.udemy.com/course/complete-linux-training-course-to-get-your-dream-it-job/",
+   "size": "13 sections, 299 lectures (hours not shown on the page read)",
+   "rating": "4.7 of 5 (45,612 ratings)",
+   "learners": "267,455",
+   "updated": "January 2026",
+   "why_best": "The paid Linux course with the most learners of those whose numbers I could see; it aims at a first Linux administrator's job.",
+   "syllabus_from": "https://www2.ctgoodjobs.hk/Learning/1531636911/udemy/complete-linux-training-course-to-get-your-dream-it-job-2026, a course-listing site: the 13 section names and the author's full topic list for modules 1 to 10. The 299 lecture titles were not shown. Udemy itself was not opened.",
+   "hands_on": "The learner installs a virtual machine; quizzes, homework and handouts in most modules. Nothing seen about automatic checks."
+  },
+  {
+   "key": "B",
+   "name": "Introduction to Linux (LFS101)",
+   "by": "The Linux Foundation",
+   "platform": "Linux Foundation Education, also on edX",
+   "url": "https://training.linuxfoundation.org/training/introduction-to-linux/",
+   "size": "18 chapters, 60 hours",
+   "rating": "4.6 of 5 on the Foundation's page; 4.4 of 5 from 190 reviews on edX",
+   "learners": "over 1,000,000 (edX page's own words)",
+   "updated": "course page changed 28 May 2026; no edition date shown",
+   "why_best": "The free official beginner course of the foundation behind Linux.",
+   "syllabus_from": "The course page (full list of 18 chapter titles) and, for the sections inside them, the Foundation's own outline PDF of 2017 on edX. A topic is marked for B only where a title shows it, so B may teach a little more than is marked.",
+   "hands_on": "Hands-on labs and assignments, and a final exam in the 2017 outline. The page does not say how labs are checked."
+  },
+  {
+   "key": "C",
+   "name": "Learning Linux Basics Course & Labs",
+   "by": "KodeKloud",
+   "platform": "KodeKloud",
+   "url": "https://kodekloud.com/courses/the-linux-basics-course",
+   "size": "79 lessons in 10 modules, 5.25 h of video, plus labs",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The closest in form to our lab: a beginner course for DevOps work, told as a story, with checked labs on a real machine in the browser.",
+   "syllabus_from": "The course page: full list of modules and lessons.",
+   "hands_on": "Browser labs after most lessons, checked automatically with feedback on what went wrong; the last lab is a broken environment to repair."
+  },
+  {
+   "key": "D",
+   "name": "The Linux Command Line, 3rd edition",
+   "by": "William Shotts",
+   "platform": "Book, No Starch Press; also a free PDF",
+   "url": "https://nostarch.com/linux-command-line-3e",
+   "size": "36 chapters, 544 pages in print",
+   "rating": "",
+   "learners": "over 150,000 readers (publisher's words)",
+   "updated": "February 2026 in print; free edition 25.12A, 18 July 2026",
+   "why_best": "The standard beginner's book on the command line, free to read and brought up to date this year.",
+   "syllabus_from": "The publisher's full list of chapters, and the detailed contents inside the free PDF (headings of chapters 1 to 20).",
+   "hands_on": "The reader types along on a machine of their own; nothing is checked."
+  },
+  {
+   "key": "E",
+   "name": "SadServers",
+   "by": "SadServers",
+   "platform": "sadservers.com",
+   "url": "https://sadservers.com/scenarios",
+   "size": "150 scenarios (38 easy, 89 medium, 23 hard), about 10 to 60 minutes each",
+   "rating": "",
+   "learners": "\"thousands of engineers\" (the site's own words)",
+   "updated": "13 December 2026",
+   "why_best": "Broken real servers to repair, the nearest thing to on-call practice; It's FOSS (October 2025) calls it one of a kind. It is practice, not a taught course.",
+   "syllabus_from": "The scenarios page: full list with every description.",
+   "hands_on": "Each scenario starts a real server in the browser; a Check My Solution button runs a test script or compares a checksum."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "What Linux is: kernel, distributions and where it came from",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "01-why-linux.md",
+   "note": ""
+  },
+  {
+   "topic": "The shell: commands, options, arguments, and finding help (man, --help)",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "01-why-linux.md, 03-reading-files.md",
+   "note": ""
+  },
+  {
+   "topic": "The folder tree, paths, hidden files and kinds of file",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "01-why-linux.md, 02-files.md",
+   "note": ""
+  },
+  {
+   "topic": "Making, copying, moving and deleting files; wildcards",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "02-files.md",
+   "note": ""
+  },
+  {
+   "topic": "Hard links and symbolic links",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "09-disk-full.md (Go deeper)",
+   "note": "One sentence on hard links. Symbolic links, the kind met every day in /etc and in deploy folders, are never mentioned (searched symlink, symbolic, soft link, ln -s)."
+  },
+  {
+   "topic": "Reading files and logs: less, head, tail, following a live log, where logs are kept",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-reading-files.md, 05-logs.md",
+   "note": ""
+  },
+  {
+   "topic": "Redirection and pipes",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "04-pipes.md",
+   "note": ""
+  },
+  {
+   "topic": "Sorting, counting, cutting and comparing text",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-pipes.md, 05-logs.md",
+   "note": "sort, uniq and cut are taught well; diff and tr are used once each; paste, join and comm are not there."
+  },
+  {
+   "topic": "Searching text with grep",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-logs.md, 06-finding.md",
+   "note": ""
+  },
+  {
+   "topic": "Regular expressions",
+   "taught_by": [
+    "D"
+   ],
+   "ours": "partly",
+   "where": "05-logs.md",
+   "note": "One pattern only, 5[0-9]{2} (05-logs.md:80). No line start or end, no alternatives, no character classes. Red Hat's RHCSA exam asks for them by name."
+  },
+  {
+   "topic": "Working on columns and changing text: awk and sed",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "05-logs.md (awk), 03-reading-files.md (sed)",
+   "note": "awk is taught properly. sed only prints a range of lines; replacing text (s/old/new/) never appears."
+  },
+  {
+   "topic": "Finding files: find, -exec, xargs, locate",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-finding.md",
+   "note": ""
+  },
+  {
+   "topic": "Editing a file in the terminal (nano or vim)",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched vim, vi, nano, emacs, editor: only the words of a quiz answer (03-reading-files.md:200). The lab's own editor hides the need, but a server reached over SSH has nothing else."
+  },
+  {
+   "topic": "Keyboard shortcuts and command history",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "01-why-linux.md",
+   "note": "Tab and the up arrow only. No history, no Ctrl+R, no jumping to the start or end of a line."
+  },
+  {
+   "topic": "Permissions: rwx, numbers, chmod, umask",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-permissions.md, 09-disk-full.md",
+   "note": ""
+  },
+  {
+   "topic": "Owners and special permissions: chown, setuid, setgid, sticky bit, ACLs",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "07-permissions.md (Go deeper)",
+   "note": "chown is shown only being refused; the sticky bit gets one sentence; setuid, setgid and ACLs are never mentioned."
+  },
+  {
+   "topic": "Users, groups and sudo: creating accounts, giving admin rights",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "07-permissions.md",
+   "note": "Users, groups, /etc/passwd and the idea of sudo are explained. Nobody is ever created: useradd, usermod, groupadd, passwd and a sudoers rule never appear, and the learner has no root on the lab machine."
+  },
+  {
+   "topic": "Processes: ps, top, signals, background jobs, priorities",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-processes.md",
+   "note": "nice and ulimit are in no lab; memory and processor limits for containers are in docker-start-to-ship."
+  },
+  {
+   "topic": "A full disk: df, du, deleted files still open, log rotation",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-disk-full.md",
+   "note": "Deeper than A, which only lists df. E has the same case as a scenario (Cordoba)."
+  },
+  {
+   "topic": "Disks: partitions, filesystems, mounting, swap and LVM",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched mount, fstab, mkfs, partition, lsblk, LVM, swap: nothing here, and no other lab has fstab, mkfs, lsblk or LVM either."
+  },
+  {
+   "topic": "Archives, compression and backups you can restore (tar, gzip, rsync)",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "14-services.md (Go deeper), 03-reading-files.md (Go deeper)",
+   "note": "tar has one example and no task; rsync is one word; no archive is ever unpacked or restored. The backup task uses cp -r, and cp -a, which also keeps dates, owners and permissions, is not mentioned."
+  },
+  {
+   "topic": "Environment variables, PATH, start-up files, aliases",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "12-environment.md",
+   "note": ""
+  },
+  {
+   "topic": "Shell scripts: variables, quotes, arguments, if, loops, functions, case",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "10-scripts.md, 11-loops.md",
+   "note": "Arrays, reading the keyboard, here-documents and trap are not there."
+  },
+  {
+   "topic": "Scripts that fail safely, and finding the bug in one",
+   "taught_by": [
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-scripts.md",
+   "note": "Strict mode with a real accident. shellcheck is only named, and bash -x is not there."
+  },
+  {
+   "topic": "Addresses, ports, what is listening, HTTP with curl",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "13-networking.md, 15-capstone.md",
+   "note": ""
+  },
+  {
+   "topic": "Finding network faults: DNS, ping, routes, packet capture",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "13-networking.md (Go deeper)",
+   "note": "dig, getent and /etc/hosts are named in one paragraph. ping, traceroute, ip route and tcpdump never appear, and every task stays on localhost."
+  },
+  {
+   "topic": "SSH: logging in to a server, keys, copying files (scp)",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "07-permissions.md (Go deeper), 15-capstone.md (Go deeper)",
+   "note": "Two paragraphs (07-permissions.md:259, 15-capstone.md:194). ssh is not installed on the lab machine. No other lab teaches it."
+  },
+  {
+   "topic": "Protecting a server: firewall, SELinux or AppArmor, hardening",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "13-networking.md (Go deeper), 07-permissions.md",
+   "note": "ufw and nftables are named, no rule is written. Least privilege is taught well in 07. SELinux and AppArmor are never mentioned in this lab."
+  },
+  {
+   "topic": "Services with systemd: unit files, start, enable, restart, journalctl",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "14-services.md",
+   "note": "A real unit is read and one is written, but the file is only checked as text: the machine has no systemd (14-services.md:66), so no service is ever started, enabled or repaired and journalctl is never run."
+  },
+  {
+   "topic": "Jobs on a schedule: cron, timers",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "14-services.md",
+   "note": "The crontab is also checked as text, never run."
+  },
+  {
+   "topic": "How a machine boots, and rescuing one that does not",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "14-services.md",
+   "note": "Only that the kernel starts PID 1 and that multi-user.target is reached. No boot loader, no rescue mode."
+  },
+  {
+   "topic": "Installing and updating software (apt, dnf, repositories)",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "15-capstone.md (Go deeper)",
+   "note": "One paragraph (15-capstone.md:197)."
+  },
+  {
+   "topic": "Memory and slow disks: free, vmstat, iostat, the OOM killer",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched free, vmstat, iostat, OOM, swap, dmesg: the %MEM column of top is all there is. The OOM killer for containers is in docker-start-to-ship."
+  },
+  {
+   "topic": "Working an incident: reproduce, read the error, change one thing, verify",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "15-capstone.md",
+   "note": ""
+  },
+  {
+   "topic": "Web servers, certificates, databases and containers that break",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "docker-start-to-ship, kubernetes-from-zero, rate-limiter (nginx), postgres-transactions-and-locks",
+   "note": ""
+  }
+ ],
+ "version": {
+  "ours": "Ubuntu 24.04 LTS (every lab machine is built from ubuntu:24.04)",
+  "current": "Ubuntu 26.04 LTS (23 April 2026; 26.04.1 is out). The newest in-between release is 26.10.",
+  "source": "https://ubuntu.com/about/release-cycle and https://documentation.ubuntu.com/release-notes/26.04/summary-for-lts-users/",
+  "problem": "One long-term release behind, but supported until May 2029, and no command taught here is gone. Moving to 26.04 changes outputs printed in the lessons, because the basic commands now come from rust-coreutils (cp, mv and rm are still GNU), sudo is sudo-rs and /tmp is kept in memory. Seen on a 26.04.1 machine: the first lines of ls --help (01-why-linux.md:366), the mkdir error (02-files.md:44) and the man page of wc (03-reading-files.md:164) are all different."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "SSH: log in to a second machine with a key, copy files with scp or rsync",
+   "why": "The lab promises \"a real server you look after\", and every real server is reached this way. At least four of the five teach it; ours has two Go deeper paragraphs and no ssh program on the machine.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Services that really run: start, enable and restart one, then find out from journalctl why another will not start",
+   "why": "Chapter 14 checks a unit file and a crontab as text. This is the centre of on-call work, and KodeKloud and SadServers have learners do it on a live machine. It needs a lab machine with systemd.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Users, groups and sudo: create a person, create a service account, give one admin command",
+   "why": "All five touch it. Our learner never has root, so half of a server's daily work cannot be practised at all.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Memory trouble: free, vmstat, iostat, dmesg and the OOM killer",
+   "why": "The lab shows a busy processor and a full disk; the third classic night call, a server out of memory, is missing.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Installing software with apt, and editing a file with nano or vim",
+   "why": "All four teaching courses give each of them its own lesson; ours has one paragraph on apt and no terminal editor.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Disks and networks beyond one folder and localhost: mount, fstab and LVM; dig, ping, routes and a firewall rule",
+   "why": "All five teach disks and all five teach network faults. Ours never mounts a disk and never talks to another machine.",
+   "size": "several chapters"
+  }
+ ],
+ "ours_goes_further": [
+  "Why deleting a log that a program still holds open frees nothing: shown with lsof, fixed with truncate, and checked as a task. In the outlines I read, only SadServers has it.",
+  "A stop script that asks first (TERM), waits, and only then kills, tested on a program that refuses to stop.",
+  "Strict mode taught through a deploy script that says \"Deployed\" after a failed build, and the 2015 Steam accident.",
+  "A health check with a time limit, where slow counts as down, and a watchdog that stays quiet when all is well.",
+  "A final incident with three faults that hide one another, where the start script claims success although the app is dead."
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/linux-on-call/chapters/14-services.md:148",
+   "text": "A job runs when all five match.",
+   "correct": "Not when both day fields are set. If day of the month and day of the week are both restricted, cron runs the job when either one matches: 0 9 1 * 1 runs on the 1st and also every Monday. A well-known trap that this sentence teaches the wrong way round.",
+   "source": "https://man7.org/linux/man-pages/man5/crontab.5.html"
+  },
+  {
+   "where": "labs/linux-on-call/chapters/08-processes.md:250-251",
+   "text": "the average number of processes running or waiting for the processor",
+   "correct": "On Linux it also counts processes waiting for a disk (uninterruptible state). A high load with an idle processor therefore points to slow storage, which the lesson's reading (compare with the number of cores) would miss.",
+   "source": "https://man7.org/linux/man-pages/man1/uptime.1.html"
+  },
+  {
+   "where": "labs/linux-on-call/chapters/09-disk-full.md:101-102",
+   "text": "The program keeps writing into the same file, now from the start",
+   "correct": "Only if the program opened the log for appending, as the lesson's example does with >>. Otherwise it carries on at its old position: in a small test ls -l showed the full old size again as soon as the program wrote its next line, although du showed 4 KB.",
+   "source": "https://man7.org/linux/man-pages/man2/open.2.html (O_APPEND), and a test run on 24 December 2026"
+  },
+  {
+   "where": "labs/linux-on-call/chapters/14-services.md:68-69",
+   "text": "The `status` output above and the unit file below come from a real Ubuntu 24.04 server",
+   "correct": "The status output has an Invocation line (14-services.md:45), which systemctl prints only since systemd 256. Ubuntu 24.04 has systemd 255, so the output comes from a newer system, and a learner on 24.04 will not see that line.",
+   "source": "systemd NEWS, changes with 256 (https://raw.githubusercontent.com/systemd/systemd/v257/NEWS); Ubuntu 26.04 release notes (systemd 255 to 259)"
+  },
+  {
+   "where": "labs/linux-on-call/chapters/07-permissions.md:233",
+   "text": "New files get `644` and new folders `755`, because of the **umask**",
+   "correct": "True on the lab machine (umask 0022). An ordinary user who logs in to an Ubuntu server gets umask 0002, so new files are 664 and new folders 775.",
+   "source": "man pam_umask (usergroups, switched on by USERGROUPS_ENAB in /etc/login.defs); seen on Ubuntu 26.04.1"
+  }
+ ],
+ "verdict": "As a first course in the command line, scripts, permissions, processes and a full disk, it teaches what the best beginner courses teach, with more practice on real trouble than most of them. As \"Linux on call\" it stops before a real server begins: the learner works in a container without root, systemd or SSH, so logging in, users, packages, running services and memory trouble are missing or only described."
+}

@@ -6,6 +6,8 @@ from collections.abc import Iterator
 
 import pytest
 
+from image_names import base, of_lab
+
 pytestmark = pytest.mark.docker
 docker = pytest.importorskip("docker")
 
@@ -14,8 +16,8 @@ def _ready() -> bool:
     try:
         c = docker.from_env()
         c.ping()
-        c.images.get("labbox/python-basics:v1")
-        c.images.get("labbox/egress:v1")
+        c.images.get(of_lab("python-basics"))
+        c.images.get(base("egress"))
         return True
     except Exception:
         return False
@@ -128,3 +130,12 @@ def test_reset_removes_the_proxy(client, learner):
         ws = containers.get_workspace(s, s.get(User, uid), lab)
         services.remove_services(lab, ws, wipe_data=False)
     assert docker_cli("ps", "-aq", "--filter", f"name={ws.container_name}-packages") == ""
+
+
+def test_long_output_never_opens_a_pager():
+    """psql and git send long output to `less`, which waits at ":" in the small terminal panel. Machines say PAGER=cat; a lab
+    that teaches the pager says otherwise in its workspace.env."""
+    lab = get_lab(LAB)
+    plain = containers.machine_env(lab, None)
+    taught = containers.machine_env(lab.model_copy(update={"workspace": lab.workspace.model_copy(update={"env": {"PAGER": "less"}})}), None)
+    assert plain["PAGER"] == "cat" and taught["PAGER"] == "less"

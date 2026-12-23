@@ -10,6 +10,8 @@ from collections.abc import Iterator
 
 import pytest
 
+from image_names import of_lab
+
 pytestmark = pytest.mark.docker
 
 docker = pytest.importorskip("docker")
@@ -19,8 +21,8 @@ def _docker_ready() -> bool:
     try:
         c = docker.from_env()
         c.ping()
-        c.images.get("labbox/python-basics:v1")
-        c.images.get("labbox/java-basics:v1")
+        c.images.get(of_lab("python-basics"))
+        c.images.get(of_lab("java-basics"))
         return True
     except Exception:
         return False

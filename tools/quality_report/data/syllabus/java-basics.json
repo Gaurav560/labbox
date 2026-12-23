@@ -1,0 +1,570 @@
+{
+ "lab": "java-basics",
+ "courses": [
+  {
+   "key": "A",
+   "name": "Java Programming I and II",
+   "by": "University of Helsinki, Agile Education Research group",
+   "platform": "mooc.fi (free)",
+   "url": "https://java-programming.mooc.fi/",
+   "size": "14 parts in two courses, about 5 to 20 hours each",
+   "rating": "",
+   "learners": "",
+   "updated": "The site calls it a legacy course that is no longer updated or maintained, and it gives no credits any more",
+   "why_best": "A real first-year university course, free, where the learner codes in every section",
+   "syllabus_from": "Full section list of parts 1 to 14 from its public repository, https://github.com/rage/java-programming (folder data), and eleven of its pages opened on java-programming.mooc.fi",
+   "hands_on": "Exercises in every section, written in a real editor and checked by the automatic testing service Test My Code"
+  },
+  {
+   "key": "B",
+   "name": "Java Masterclass",
+   "by": "Tim Buchalka",
+   "platform": "Udemy",
+   "url": "https://coursecouponclub.com/java-programming-masterclass-for-software-developers/",
+   "size": "135 hours (as listed by coursecouponclub.com)",
+   "rating": "4.6 from 200,917 ratings (as listed by coursecouponclub.com, 3 November 2026)",
+   "learners": "879,943 (as listed by coursecouponclub.com)",
+   "updated": "Covers Java 17; opencourser.com quotes it as saying that Java 21 features are coming soon",
+   "why_best": "The paid Java course with the most learners I found",
+   "syllabus_from": "Not read on Udemy itself. Section list 1 to 27 (October 2026) from a learner's public repository, https://github.com/LuisBretonesVillegas/JAVA-MASTERCLASS; the numbers are from the listing page given as the address. Section titles only, not lecture titles",
+   "hands_on": "Not stated in the lists I read, and neither is whether work is checked automatically"
+  },
+  {
+   "key": "C",
+   "name": "Computer Science: Programming with a Purpose",
+   "by": "Robert Sedgewick and Kevin Wayne, Princeton University",
+   "platform": "Coursera (free, no certificate)",
+   "url": "https://www.coursera.org/learn/cs-programming-java",
+   "size": "10 modules, 2 months at 10 hours a week",
+   "rating": "4.7 from 1,397 reviews",
+   "learners": "513,459 enrolled",
+   "updated": "",
+   "why_best": "Princeton's first programming course, taught in Java, with very detailed automatic feedback",
+   "syllabus_from": "https://www.coursera.org/learn/cs-programming-java (full module list)",
+   "hands_on": "Programming assignments checked by an autograder that reports on correctness, style and sometimes speed"
+  },
+  {
+   "key": "D",
+   "name": "Learn Java, the official tutorials",
+   "by": "Oracle",
+   "platform": "dev.java (free)",
+   "url": "https://dev.java/learn/",
+   "size": "",
+   "rating": "",
+   "learners": "",
+   "updated": "Getting started page updated on 16 September 2026, for JDK 27",
+   "why_best": "The official tutorial, and already on the newest Java",
+   "syllabus_from": "https://dev.java/learn/ and its pages first-steps, language and api, with the page lists of each section",
+   "hands_on": "None checked: the reader types the examples"
+  },
+  {
+   "key": "E",
+   "name": "Java Programming for Complete Beginners",
+   "by": "Ranga Karanam, in28Minutes",
+   "platform": "Udemy",
+   "url": "https://github.com/in28minutes/java-a-course-for-beginners",
+   "size": "60.5 hours (as listed by courselens.net)",
+   "rating": "4.5 from 54,551 reviews (as listed by courselens.net)",
+   "learners": "320,580 (as listed by courselens.net)",
+   "updated": "6 May 2026 (as listed by courselens.net)",
+   "why_best": "A very large paid course made only for beginners, with its whole step list in public",
+   "syllabus_from": "Not read on Udemy itself. Full step list from the README of the instructor's public repository, https://github.com/in28minutes/java-a-course-for-beginners (written for JDK 16 and 17); numbers from https://courselens.net/en/course/java-programming-tutorial-for-beginners/",
+   "hands_on": "Coding challenges with tests and worked solutions (as listed by courselens.net)"
+  }
+ ],
+ "topics": [
+  {
+   "topic": "Print text, write comments, compile and run a program",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-first-program.md",
+   "note": ""
+  },
+  {
+   "topic": "Install Java and use an editor (IDE) on your own computer",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: install, JDK, IDE, IntelliJ, Eclipse, your own computer. The nearest is one sentence about debuggers in big Java editors, in the Go deeper step of 06-finding-bugs.md."
+  },
+  {
+   "topic": "Ask the user to type something and answer back (Scanner, or IO.readln since Java 25)",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: Scanner, System.in, Console, readln, BufferedReader, user input. No hit in the lessons, the starter code or the solutions. The nearest is command-line arguments in 15-files-and-cli.md."
+  },
+  {
+   "topic": "Variables, number types, casts and formatting",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-variables-and-types.md",
+   "note": ""
+  },
+  {
+   "topic": "Decisions: if, else, and, or, not, switch, the ternary",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-decisions.md",
+   "note": "Short-circuit evaluation is in the Go deeper step. What the chapter says about = inside a condition is wrong (see factual_errors)."
+  },
+  {
+   "topic": "for loops and for-each loops",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-loops.md",
+   "note": ""
+  },
+  {
+   "topic": "while, do-while, break, continue, and a loop inside a loop",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "05-loops.md, 15-files-and-cli.md",
+   "note": "One while example and one sentence on break and continue, in the optional Go deeper step. continue is explained again when 15-files-and-cli.md uses it. do-while and a loop inside a loop are nowhere, in lessons or solutions (checked with a script). No task needs while."
+  },
+  {
+   "topic": "Methods: parameters and return values",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-methods.md",
+   "note": "Overloading, a main lesson in A, is in the Go deeper step."
+  },
+  {
+   "topic": "Strings: methods, equals against ==, StringBuilder",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-strings.md",
+   "note": ""
+  },
+  {
+   "topic": "Arrays, references and copies, arrays of arrays",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-arrays.md",
+   "note": "Arrays of arrays get two lines in the Go deeper step. A, B and C teach them as a main topic."
+  },
+  {
+   "topic": "Classes and objects: fields, constructors, private, getters, static",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-classes-and-objects.md",
+   "note": "The access word protected is never mentioned. Package-private is in the Go deeper step of 16-packages-and-maven.md."
+  },
+  {
+   "topic": "A class that holds other objects, such as a library with a list of its books",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "13-exceptions.md, 16-packages-and-maven.md, 18-capstone.md",
+   "note": "Three ready-made types hold a list or a map of plain values (SumResult, Catalog, MonthlyReport). The learner fills or moves them, but no lesson explains the idea and no class in the course holds objects of another class."
+  },
+  {
+   "topic": "Inheritance: extends, super, overriding",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-interfaces.md",
+   "note": "One concept step with a program to run (Member and Student). Both tasks of the chapter are about interfaces, so inheritance is never practised."
+  },
+  {
+   "topic": "Abstract classes",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "10-interfaces.md",
+   "note": "Two sentences in the Go deeper step, no code."
+  },
+  {
+   "topic": "Interfaces and polymorphism",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-interfaces.md",
+   "note": ""
+  },
+  {
+   "topic": "Records, sealed types and switch with patterns",
+   "taught_by": [
+    "D"
+   ],
+   "ours": "covered",
+   "where": "09-classes-and-objects.md, 12-generics-records-enums.md",
+   "note": "Of the five lists I read, only the official tutorial's has them."
+  },
+  {
+   "topic": "Enums",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "12-generics-records-enums.md",
+   "note": ""
+  },
+  {
+   "topic": "Generics",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "12-generics-records-enums.md",
+   "note": "Wildcards are in the Go deeper step."
+  },
+  {
+   "topic": "Lists, maps, sets and wrapper classes",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-collections.md",
+   "note": ""
+  },
+  {
+   "topic": "Sorted maps, counting and grouping",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-collections.md, 14b-sorted-maps.md",
+   "note": ""
+  },
+  {
+   "topic": "Sort your own objects with Comparable and Comparator",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "14-lambdas-and-streams.md, 14b-sorted-maps.md",
+   "note": "Comparators are explained well, but only strings, numbers and map entries are ever sorted, never a list of the learner's own objects (books by pages, for example). Comparable is named twice and never written."
+  },
+  {
+   "topic": "equals and hashCode",
+   "taught_by": [
+    "A",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "18-capstone.md, 09-classes-and-objects.md",
+   "note": ""
+  },
+  {
+   "topic": "Exceptions: try, catch, finally, throw, your own exception",
+   "taught_by": [
+    "A",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "13-exceptions.md",
+   "note": "try-with-resources is in the Go deeper step."
+  },
+  {
+   "topic": "Lambdas, method references and streams",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "14-lambdas-and-streams.md",
+   "note": "Optional and collectors are in the Go deeper step."
+  },
+  {
+   "topic": "Read text and CSV files",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "15-files-and-cli.md",
+   "note": ""
+  },
+  {
+   "topic": "Write files: save what the program knows",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "15-files-and-cli.md",
+   "note": "One sentence with two calls in the Go deeper step. The chapter opens with the problem that Shelf forgets everything when it closes, but Shelf never saves anything."
+  },
+  {
+   "topic": "Dates, times and random numbers",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: LocalDate, java.time, Instant, Duration, Random, Math.random. No hit in lessons, starter or solutions. The project is about loans and late fines, yet the number of days late is always handed in as a ready number."
+  },
+  {
+   "topic": "Regular expressions",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "07-strings.md",
+   "note": "Only split with \\s+, with a short explanation of what a regular expression is."
+  },
+  {
+   "topic": "Recursion, and searching and sorting by hand",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: recurs, calls itself, binary search, linear search, bubble."
+  },
+  {
+   "topic": "Find bugs: read error messages, print values, use a debugger",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "01-first-program.md, 06-finding-bugs.md",
+   "note": "The debugger itself is one paragraph in the Go deeper step."
+  },
+  {
+   "topic": "Automated tests with JUnit",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "17-testing.md",
+   "note": ""
+  },
+  {
+   "topic": "Packages, jars, Maven and outside libraries",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "16-packages-and-maven.md",
+   "note": "Dependencies are described, but the learner never adds a library."
+  },
+  {
+   "topic": "Threads",
+   "taught_by": [
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: thread, concurrency, parallel. 18-capstone.md names threads as a next topic, which is a fair choice at this level. Parallel streams get a short note in the Go deeper step of 14-lambdas-and-streams.md."
+  },
+  {
+   "topic": "Windows, drawing and sound (JavaFX or a drawing library)",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: JavaFX, Swing, AWT. The lab does not promise it, so this is a matter of taste, not a fault."
+  },
+  {
+   "topic": "Use a database or a web service from Java",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "elsewhere",
+   "where": "spring-boot-first-api (database chapters 19 to 24, calling services in 29), sql-from-zero",
+   "note": ""
+  }
+ ],
+ "version": {
+  "ours": "Java 21 (Eclipse Temurin 21 JDK), Maven 3.9.9, JUnit Jupiter 5.11.4",
+  "current": "Java 27 is the newest release and Java 25 the newest long-term release; JUnit 6.1.3 (and 5.14.5 in the 5 line); Maven 3.10.3",
+  "source": "https://adoptium.net/support/ , https://github.com/junit-team/junit-framework/releases , https://maven.apache.org/download.cgi ; the lab's versions from images/java/Dockerfile and labs/java-basics/warm/pom.xml",
+  "problem": "One long-term release behind, although Java 21 is still supported (Temurin until at least September 2031). It matters for this course because Java 25 made a much shorter first program permanent: void main() { IO.println(...); } with IO.readln for input, and no class written around it (https://docs.oracle.com/en/java/javase/25/language/compact-source-files-instance-main-methods.html). The lesson never mentions it and says that in Java all code lives in a class (01-first-program.md:142). From Java 22 the extra compile step in 10-interfaces.md:90 is not needed either, as the lesson itself says. JUnit is one major version behind. I saw nothing taught here that newer Java has removed."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Ask the user a question and use the answer (Scanner now, IO.readln after a move to Java 25)",
+   "why": "All five courses teach it in their first lessons. A learner who finishes this course has never written a program that talks to a person.",
+   "size": "a step"
+  },
+  {
+   "what": "Teach while, do-while, break, continue and a loop inside a loop in the main lesson, with a task",
+   "why": "All five teach them as core. Here while is optional reading, no task needs it, and a loop inside a loop never appears.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Practise inheritance and abstract classes, and build a class that holds other objects (a library with its books)",
+   "why": "Four of the five teach inheritance and abstract classes, and two of them give these topics whole parts. Here inheritance has no task, abstract classes get two sentences, and Shelf never gets a library object that owns its books.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Dates and random numbers",
+   "why": "All five teach at least one of them. A library app that lends for 21 days and fines late books never works out a due date.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Save Shelf's data to a file, and sort a list of your own objects",
+   "why": "The files chapter opens by saying that Shelf forgets everything when it closes, and then never fixes it. Four of five teach writing files and sorting your own objects.",
+   "size": "a step"
+  },
+  {
+   "what": "How to install Java and an editor at home, and run Shelf there",
+   "why": "All five teach it at the start. Without it the learner has to work out alone how to carry on outside the lab machine.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "The learner's own JUnit tests must catch three planted bugs, not just pass",
+  "Modern Java: records that refuse bad values, sealed types and switch with patterns, which only the official tutorial also lists",
+  "A real command-line tool that reads a messy CSV, reports errors to System.err and sets exit codes",
+  "Nearly every task lists the usual slips with the exact compiler message or wrong answer each one gives, which I did not see in the pages of the others that I read",
+  "A capstone on inherited code: repair an equals and hashCode bug, then write a report that lists the line numbers of bad rows"
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/java-basics/chapters/04-decisions.md:76",
+   "text": "In some languages that mistake silently compiles and causes bugs for years. In Java it cannot. (about = instead of == in a condition; line 272 repeats it: Trust Java to reject `=` where a condition belongs.)",
+   "correct": "Java refuses it only when the variable is not a boolean. With a boolean, if (late = true) compiles and always takes the branch. I ran exactly that on JDK 25. The value of an assignment has the type of the variable, and if only asks for a boolean.",
+   "source": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-15.html (15.26, assignment) and https://docs.oracle.com/javase/specs/jls/se21/html/jls-14.html (14.9, the if statement)"
+  },
+  {
+   "where": "labs/java-basics/chapters/16-packages-and-maven.md:104",
+   "text": "Folder without the line, or the line without the folder, and `javac` complains. (line 47 calls it a strict rule)",
+   "correct": "The package line without the matching folder does compile when javac is given both files by name: exit code 0, and the program ran (tried with javac 25, not through Maven). The folders matter when javac has to look for a class by itself, and as the layout every Java tool expects.",
+   "source": "https://docs.oracle.com/en/java/javase/21/docs/specs/man/javac.html"
+  },
+  {
+   "where": "labs/java-basics/chapters/01-first-program.md:143",
+   "text": "the class name must match the file name: `First` lives in `First.java`.",
+   "correct": "A small simplification: the rule is for public classes compiled with javac. With java First.java, the way this chapter runs its programs, the first class in the file runs whatever its name is (tried on JDK 25 with a class called Different in X.java).",
+   "source": "https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html (source-file mode)"
+  },
+  {
+   "where": "labs/java-basics/chapters/18-capstone.md:57",
+   "text": "the hash code it inherited from `Object`, which is different for every object.",
+   "correct": "Small: nearly always different, not guaranteed. The documentation says distinct integers for distinct objects only as far as is reasonably practical.",
+   "source": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Object.html"
+  },
+  {
+   "where": "labs/java-basics/chapters/18-capstone.md:8",
+   "text": "the seventeen chapters behind you (and line 271: all eighteen chapters)",
+   "correct": "Small: the course has 19 chapters, 18 of them before the capstone. The count was not changed when the sorted maps chapter was added.",
+   "source": "labs/java-basics/lab.yaml"
+  }
+ ],
+ "verdict": "The core language, collections, streams, exceptions, Maven and testing are taught as well as in the best beginner courses, and modern Java better than in most. But everyday basics are missing or optional: asking the user for input, while loops, practice with inheritance, dates and random numbers, saving to a file, and running Java at home."
+}

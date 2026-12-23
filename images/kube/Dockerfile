@@ -1,9 +1,9 @@
 # labbox/kube: labbox/docker plus a one-node Kubernetes (k3s) for the Kubernetes course. Runs only under Sysbox
 # (runtime: sysbox). k3s uses the machine's own Docker (--docker), so an image the learner builds with `docker build`
 # runs in a pod as it is, with no registry. kubectl and helm work for the learner without sudo.
-FROM labbox/docker:v1
+FROM labbox/docker:v2
 USER root
-ARG K3S_VERSION=v1.37.3+k3s1
+ARG K3S_VERSION=v1.37.4+k3s1
 ARG HELM_VERSION=v4.3.3
 # socat: `kubectl port-forward` needs it on the node when k3s runs on Docker.
 RUN apt-get update && apt-get install -y --no-install-recommends socat && rm -rf /var/lib/apt/lists/*

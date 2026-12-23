@@ -1,0 +1,514 @@
+{
+ "lab": "rate-limiter",
+ "courses": [
+  {
+   "key": "A",
+   "name": "System Design Interview: Design a Rate Limiter",
+   "by": "Alex Xu",
+   "platform": "ByteByteGo (also a chapter of the book System Design Interview: An Insider's Guide)",
+   "url": "https://bytebytego.com/courses/system-design-interview/design-a-rate-limiter",
+   "size": "1 chapter of a 31-lesson course",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The best known interview text on exactly this problem; it sets out the five algorithms the other courses also teach.",
+   "syllabus_from": "The chapter page itself, read in full",
+   "hands_on": "Reading only: no code to write and nothing is checked"
+  },
+  {
+   "key": "B",
+   "name": "Design a Distributed Rate Limiter",
+   "by": "Evan King",
+   "platform": "Hello Interview (free)",
+   "url": "https://www.hellointerview.com/learn/system-design/problem-breakdowns/distributed-rate-limiter",
+   "size": "1 long breakdown",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The deepest free treatment of the production side: 1 million requests a second, sharding, hot keys, failure modes and live rule changes.",
+   "syllabus_from": "The breakdown page itself, read in full",
+   "hands_on": "No code to write; a short quiz"
+  },
+  {
+   "key": "C",
+   "name": "Grokking Modern System Design Interview, rate limiter module",
+   "by": "Educative",
+   "platform": "Educative",
+   "url": "https://www.educative.io/courses/grokking-the-system-design-interview",
+   "size": "5 of 218 lessons; the whole course is listed at 26 h",
+   "rating": "4.68 of 5 from 2,919 ratings",
+   "learners": "",
+   "updated": "18 December 2026",
+   "why_best": "The highest rated paid system design course that treats this problem as a module of its own.",
+   "syllabus_from": "The course page, plus the heading lists of 3 of the 5 lessons (requirements, design, algorithms). The lesson bodies are cut off, so only headings and page summaries were used",
+   "hands_on": "Quizzes; no limiter is written"
+  },
+  {
+   "key": "D",
+   "name": "Build Your Own Rate Limiter",
+   "by": "Coding Challenges",
+   "platform": "codingchallenges.fyi (free)",
+   "url": "https://codingchallenges.fyi/challenges/challenge-rate-limiter",
+   "size": "6 steps",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The clearest build-it-yourself challenge found: token bucket, fixed window, both sliding windows, then two servers sharing Redis.",
+   "syllabus_from": "The challenge page itself, read in full",
+   "hands_on": "The learner writes everything and tests it by hand with Postman and curl; nothing is checked automatically"
+  },
+  {
+   "key": "E",
+   "name": "Build 5 Rate Limiters with Redis",
+   "by": "William Johnston, Redis",
+   "platform": "Redis official tutorials (free)",
+   "url": "https://redis.io/tutorials/howtos/ratelimiting/",
+   "size": "1 long tutorial with a demo app; the docs repeat it for Python, Java, Go and others",
+   "rating": "",
+   "learners": "",
+   "updated": "20 March 2026",
+   "why_best": "The vendor's own guide: all five algorithms as working Lua scripts, each with its memory cost and its best use.",
+   "syllabus_from": "The tutorial page itself, read in full",
+   "hands_on": "A ready made demo app to click through; the learner does not have to write code and nothing is checked"
+  }
+ ],
+ "topics": [
+  {
+   "topic": "Why APIs need limits: floods, fair sharing, cost and overload",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-why-limits.md",
+   "note": "Shown with a measured flood, not only described."
+  },
+  {
+   "topic": "Requirements and numbers first: how many keys, requests a second, a latency target, memory",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "01-why-limits.md, 02-fixed-window.md, 03-sliding-window.md",
+   "note": "The database's 250 a second and measured memory per key are there. No step writes down requirements or estimates load, latency and Redis memory for a stated scale."
+  },
+  {
+   "topic": "Who is counted: API key, user, network address",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-why-limits.md, 09-one-time-codes.md",
+   "note": ""
+  },
+  {
+   "topic": "Where the limiter lives: client, app, middleware, gateway, sidecar, edge",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "05-shared-limit.md",
+   "note": "One bullet in Go deeper names nginx limit_req and API gateways. The trade-offs are not compared."
+  },
+  {
+   "topic": "Fixed window counter and the burst at its edge",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-why-limits.md, 02-fixed-window.md",
+   "note": ""
+  },
+  {
+   "topic": "Sliding window log",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-sliding-window.md, 09-one-time-codes.md",
+   "note": "Built twice: in memory, then in Redis with a sorted set."
+  },
+  {
+   "topic": "Sliding window counter",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-sliding-window.md",
+   "note": "Built in memory only, never in Redis."
+  },
+  {
+   "topic": "Token bucket with lazy refill",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-token-bucket.md, 06-atomic-limits.md",
+   "note": ""
+  },
+  {
+   "topic": "Leaky bucket as a queue that lets requests out at a steady rate (traffic shaping)",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "04-token-bucket.md",
+   "note": "A short paragraph in the history step; not built, no numbers."
+  },
+  {
+   "topic": "Choosing between the algorithms by accuracy, memory and burst",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-sliding-window.md, 04-token-bucket.md",
+   "note": ""
+  },
+  {
+   "topic": "Refusing well: 429 and an exact Retry-After",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-why-limits.md, 02-fixed-window.md",
+   "note": ""
+  },
+  {
+   "topic": "Rate limit headers on every answer",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-quotas-and-headers.md",
+   "note": ""
+  },
+  {
+   "topic": "Clients that wait well: backoff and jitter",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "08-quotas-and-headers.md",
+   "note": "The compared courses give one line each; the lab runs a real client."
+  },
+  {
+   "topic": "One shared count in Redis with INCR and EXPIRE",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-shared-limit.md",
+   "note": ""
+  },
+  {
+   "topic": "Several servers, one limit: why local counts multiply",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "05-shared-limit.md",
+   "note": ""
+  },
+  {
+   "topic": "Race conditions and one atomic step",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-atomic-limits.md",
+   "note": ""
+  },
+  {
+   "topic": "Lua scripts in Redis: writing and reading them",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-atomic-limits.md, 07-global-limit.md, 09-one-time-codes.md",
+   "note": ""
+  },
+  {
+   "topic": "Spreading the counts over many Redis servers: sharding, consistent hashing, Redis Cluster",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "partly",
+   "where": "05-shared-limit.md, 06-atomic-limits.md",
+   "note": "Two bullets in Go deeper steps (sharding, hash tags)."
+  },
+  {
+   "topic": "Hot keys: one client too busy for one Redis server",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: hot key, hot shard, hot partition, celebrity, one key too busy."
+  },
+  {
+   "topic": "Counting locally and syncing later, and what accuracy that costs",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "partly",
+   "where": "05-shared-limit.md",
+   "note": "One bullet in Go deeper."
+  },
+  {
+   "topic": "Several data centres or regions",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: region, data centre, data center, geograph, edge location."
+  },
+  {
+   "topic": "Rules as configuration: per endpoint and per kind of client, read from a file or a service",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "07-global-limit.md",
+   "note": "Plans are a Python dict and a key's plan sits in Redis. There is no rule file and no matching of rules to endpoints."
+  },
+  {
+   "topic": "Changing limits without a restart: polling or pushing new rules",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "partly",
+   "where": "07-global-limit.md",
+   "note": "A key can change plan live. The limits themselves are constants in the code, and the lesson does not discuss changing them."
+  },
+  {
+   "topic": "Queueing or delaying extra requests instead of refusing them",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "04-token-bucket.md",
+   "note": "One sentence."
+  },
+  {
+   "topic": "Hard and soft limits",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "08-quotas-and-headers.md",
+   "note": "One bullet in Go deeper."
+  },
+  {
+   "topic": "Layers of limits together: key, plan, everyone",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-global-limit.md",
+   "note": ""
+  },
+  {
+   "topic": "When the limiter's store fails: timeouts, fail open, fail closed",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "10-redis-down.md",
+   "note": "Built and tested by pausing Redis. Circuit breaker and local fallback are described, not built."
+  },
+  {
+   "topic": "Replicas and failover for the limiter's Redis",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "partly",
+   "where": "10-redis-down.md",
+   "note": "One bullet in Go deeper."
+  },
+  {
+   "topic": "Keeping the check fast: round trips and connection pooling",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "partly",
+   "where": "05-shared-limit.md",
+   "note": "Round trips are measured well. Connection pools are never mentioned."
+  },
+  {
+   "topic": "Metrics, alerts and tuning the limits after launch",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "partly",
+   "where": "07-global-limit.md, 10-redis-down.md",
+   "note": "Bullets in two Go deeper steps; nothing is counted or graphed."
+  },
+  {
+   "topic": "Proving a limit under simultaneous load",
+   "taught_by": [
+    "D"
+   ],
+   "ours": "covered",
+   "where": "every chapter",
+   "note": "k6 load tests before and after each change; the automatic checks run them too."
+  },
+  {
+   "topic": "Limiting requests in progress at the same time, and load shedding",
+   "taught_by": [],
+   "ours": "partly",
+   "where": "01-why-limits.md, 07-global-limit.md",
+   "note": "Not in the five courses. Three of the four limiters Stripe describes are of this kind: https://stripe.com/blog/rate-limiters"
+  },
+  {
+   "topic": "Trying a new limit in watch-only mode before it refuses anyone (dark launch), and an off switch",
+   "taught_by": [],
+   "ours": "missing",
+   "where": "",
+   "note": "Not in the five courses. Stripe advises both: https://stripe.com/blog/rate-limiters . Searched: dark launch, shadow, dry run, log only, kill switch, feature flag."
+  },
+  {
+   "topic": "Quotas for a day, and charging by the work a request causes",
+   "taught_by": [],
+   "ours": "covered",
+   "where": "04-token-bucket.md, 08-quotas-and-headers.md",
+   "note": ""
+  },
+  {
+   "topic": "Limits on actions that cost money (sign-in codes), and trusting X-Forwarded-For",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "covered",
+   "where": "09-one-time-codes.md",
+   "note": "Course A only shows a login rule of 5 a minute."
+  }
+ ],
+ "version": {
+  "ours": "Redis 7.4 image, redis-py 5.2.1, FastAPI 0.115.6, k6 0.55.0, nginx 1.27.4",
+  "current": "Redis 8.12.2 (8 December 2026), redis-py 8.2.1, FastAPI 0.168.4, k6 2.4.0, nginx 1.30.9 and 1.31.11",
+  "source": "https://github.com/redis/redis/releases ; https://pypi.org/project/redis/ ; https://pypi.org/project/fastapi/ ; https://github.com/grafana/k6/releases ; https://endoflife.date/nginx",
+  "problem": "Redis 8.8 (May 2026) added INCREX, one command that counts, caps and sets the expiry together, and its page gives this very window counter as the use for it, so chapter 5's INCR plus EXPIRE transaction is now the older way and the lab never mentions the new one (https://redis.io/docs/latest/commands/increx/). Redis 7.4 still gets fixes. nginx 1.27 reached its end of life in June 2025. k6 changed its end-of-test summary in 1.0 and removed the old format in 2.0, so every captured k6 output must be captured again when k6 is updated (https://grafana.com/docs/k6/v2.3.x/results-output/end-of-test.md)."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Scaling the limiter itself: spreading keys over several Redis servers, one key that is too busy, connection pools, a second region",
+   "why": "It is the main deep dive of the best free course and what a senior system design interview asks next. Here it is three bullets, and hot keys, pools and regions are absent.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Rules as configuration, and changing them while the servers run (polling or pushing)",
+   "why": "Three of the five courses teach it, and real limiters are run this way. Pinpoint's limits are constants in Python, so changing one means a restart.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Where the limiter should live: in the app, middleware, a gateway, a sidecar or the edge",
+   "why": "Three of the five courses open with this decision. The lab already runs nginx, so its built-in limit_req could be tried next to the learner's own limiter.",
+   "size": "a step"
+  },
+  {
+   "what": "Requirements and an estimate before the first line of code: keys, requests a second, latency target, Redis memory",
+   "why": "The lab is sold as system design, and three of the five courses start here. The learner never practises it.",
+   "size": "a step"
+  },
+  {
+   "what": "Counting what the limiter refuses, an alert, and a watch-only mode for a new limit",
+   "why": "Two courses teach monitoring and Stripe advises a dark launch for each limiter. Without them nobody can choose a safe number.",
+   "size": "a step"
+  },
+  {
+   "what": "The leaky bucket as a queue, built once",
+   "why": "It is one of the five standard algorithms in three of the courses. The lab describes it in one paragraph.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "The learner writes every limiter and it is checked with real simultaneous load through two servers and a load balancer. None of the five checks the learner's code automatically.",
+  "Fail open and fail closed are built and tested against a paused Redis, one choice for each endpoint. The courses only discuss them.",
+  "One script that takes from the key's bucket and everyone's bucket together, or from neither, with weighted costs for bulk requests.",
+  "Limits chosen from money: sign-in codes by phone and by address, with the X-Forwarded-For trap shown.",
+  "A daily quota that resets at a local midnight, and a client that waits with backoff and jitter."
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/rate-limiter/chapters/06-atomic-limits.md:182",
+   "text": "The first time each process calls it, Redis does not know the hash yet, answers `NOSCRIPT`, and the client loads the full script once",
+   "correct": "The script cache belongs to the Redis server and is shared by every client. Only the first call after Redis starts, or after SCRIPT FLUSH, gets NOSCRIPT. The second copy of the app finds the script already loaded.",
+   "source": "https://redis.io/docs/latest/develop/programmability/eval-intro/ (Script cache)"
+  },
+  {
+   "where": "labs/rate-limiter/chapters/01-why-limits.md:53",
+   "text": "**2017** Stripe and Cloudflare publish how they limit requests at scale, both with Redis-style shared counters.",
+   "correct": "Cloudflare's post describes Memcached behind Twemproxy and says it was held to the memcached protocol. Stripe used Redis, with a token bucket.",
+   "source": "https://blog.cloudflare.com/counting-things-a-lot-of-different-things/"
+  },
+  {
+   "where": "labs/rate-limiter/chapters/08-quotas-and-headers.md:150",
+   "text": "recent ones (draft 11, May 2026) use two structured fields, `RateLimit-Policy` for the limits and `RateLimit` for what is left",
+   "correct": "Out of date rather than wrong: draft 12 of 20 November 2026 is current and adds a third field, RateLimit-Partition.",
+   "source": "https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/"
+  }
+ ],
+ "verdict": "As a build-it-yourself course this is stronger than all five we compared: every algorithm but the queue is written, shared through Redis and proven under real load. As a system design course it stops early, because scaling the limiter, configurable rules, placement and monitoring get only a few lines, and it does not yet show Redis's own INCREX command."
+}

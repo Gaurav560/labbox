@@ -1,0 +1,403 @@
+{
+ "lab": "linux-on-call",
+ "chapters": [
+  {
+   "id": "why-linux",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Linux Command Line (William Shotts), chapters 1 to 3. The same ground in the same order, with a better reason to care; the book explains more of what each listing shows.",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/01-why-linux.md:353 (note at 356)",
+     "quote": "ls is /usr/bin/ls",
+     "what_happens": "In the learner's terminal `type cd ls` answers: ls is aliased to `ls --color=auto'. The note below offers only one other answer, `ls is hashed (/usr/bin/ls)`, and that is not it either. Aliases first come up in chapter 12, so a careful learner thinks something is wrong with the machine.",
+     "fix": "Use `type cd cat` (it prints `cat is /usr/bin/cat`), or show the real line and say in one sentence what an alias is."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/01-why-linux.md:209-212 and 227",
+     "quote": "total 4",
+     "what_happens": "The learner sees total 12, and 4096 for both folders where the lesson shows 100 and 60. The text explains the size column with the file only, so the folder numbers stay a small puzzle.",
+     "fix": "Capture the listing again on the lab machine, and say that a folder's size is not the size of what is in it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-why-linux.md:187",
+     "quote": "$ cd tara; cd dishes; cd dish-1; pwd; cd ..; pwd; cd ../..; pwd; cd ~; pwd; cd -",
+     "what_happens": "Eleven commands on one line for someone typing their first commands ever. Matching them to the five answers below takes a second and a third reading, and the `;` is explained only after the block.",
+     "fix": "One command per line, each with its answer."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "chapters/01-why-linux.md:306",
+     "quote": "Save the name of the **first** target into `answer-target.txt`",
+     "what_happens": "`The Crab Nebula` is refused with: Close: the file should hold only the target's name. Check's own praise for the right answer says: The Crab Nebula it is. In the first task, `\"pulsar\"` with the quotes, or `pulsar.` with a full stop, gets: That is not the word in the hidden file. It is the word.",
+     "fix": "Accept a leading `The`, and answer the right word in the wrong form with: Close, only the word itself."
+    }
+   ],
+   "commands": {
+    "ran": 22,
+    "worked": 21,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "hidden_file",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false,
+     "note": "The hints were on screen by accident while I read the start of lab.yaml. I did not need them."
+    },
+    {
+     "id": "deep_file",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false,
+     "note": "The hints were on screen by accident while I read the start of lab.yaml. I did not need them."
+    }
+   ],
+   "different_answer": {
+    "task": "deep_file",
+    "what": "printf 'crab nebula' in lower case with no final newline; also the name with extra spaces. PULSAR in capitals was accepted for hidden_file.",
+    "accepted": true,
+    "message": "The Crab Nebula it is. Four cd's deep, or one cd with the whole path: both work."
+   },
+   "wrong_answer": {
+    "task": "hidden_file",
+    "what": "Saved the whole sentence instead of the one word. (Also tried: the wrong target, and the answer saved in the wrong folder; both messages were just as helpful.)",
+    "refused": true,
+    "message": "Close: the file should hold only the word itself, not the whole sentence.",
+    "helps": true
+   }
+  },
+  {
+   "id": "scripts",
+   "clarity": 3,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Linux Command Line, part 4 (writing shell scripts), and MIT's Missing Semester lecture on shell tools and scripting. As practical as both on quoting and exit codes. `[[ ]]` and `trap` are missing from the whole course, and the cases where `set -e` does not stop a script get half a sentence.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/10-scripts.md:177 (task at 236-241)",
+     "quote": "an unset variable is an error (no silent empty values)",
+     "what_happens": "`set -u` stops an unset variable, not one that is set but empty, and an empty value is what a missing setting often looks like when a build system passes it on. My finished deploy.sh, with the one line the task asks for and Check's approval, still runs `rm -rf /site` when started as `TARGET= bash deploy.sh` (seen with bash -x). The history step (line 161-163) names the right guard for an empty variable, `${VAR:?message}`, but the task then says that the single strict-mode line covers everything. The recap itself is fair: `set -e` does stop the real Steam line, because its `cd` fails inside the assignment (tested).",
+     "fix": "In the table: an unset variable is an error; an empty one is not. In the task, ask for `: \"${TARGET:?TARGET is not set}\"` as a second line, and let Check try an empty TARGET too."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/10-scripts.md:59",
+     "quote": "$ bash /tmp/args.sh Jupiter \"Crab Nebula\"",
+     "what_happens": "The file does not exist on the learner's machine: bash: /tmp/args.sh: No such file or directory (exit 127). Its content is not shown either, so the learner cannot make it, and this is the only example of arguments.",
+     "fix": "Ship args.sh in the 10-scripts folder, or show its four echo lines and let the learner create it."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/10-scripts.md:183",
+     "quote": "$ bash /tmp/e.sh; echo \"exit $?\"",
+     "what_happens": "Same: the file does not exist. The learner sees `exit 127` where the lesson shows `step 1` and `exit 1`, in the one example that demonstrates `set -e`.",
+     "fix": "Ship e.sh in the 10-scripts folder, or show its four lines and let the learner create it."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/10-scripts.md:10",
+     "quote": "$ BUILD_FAILS=1 TARGET=live bash deploy.sh; echo \"exit $?\"",
+     "what_happens": "The first command of the chapter puts two settings in front of a command. What that means is first explained in chapter 12 (12-environment.md:69), yet this chapter's second task depends on it.",
+     "fix": "One sentence here: NAME=value in front of a command sets that variable for this one command only."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/10-scripts.md:192",
+     "quote": "$ bash -c \"set -u; echo \\\"target: \\$TARGET\\\"\"; echo \"exit $?\"",
+     "what_happens": "`bash -c` is explained only in chapter 12 (12-environment.md:66). A backslash has been shown once, before a space in a file name (02-files.md:90), never before a quote or a `$`. The exit code shown is 127, while the same mistake inside a script gives 1, which is not said.",
+     "fix": "`bash -c 'set -u; echo \"target: $TARGET\"'` prints the same (tested) and uses the single quotes this chapter has just taught. Better still: a two-line script file, which also gives the exit code 1 the learner will meet."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/10-scripts.md:95 (Check message of task check_file)",
+     "quote": "The spaces inside the brackets are required",
+     "what_happens": "The two commonest slips of a beginner, `[! -e \"$file\"]` and `file = \"$1\"`, both get only: For a file called \"no such file.txt\", check_file.sh printed something else. Bash's own line (`[!: command not found`) says exactly what is wrong, and Check does not show it.",
+     "fix": "Show what the script printed, what was expected, and the first line bash wrote to standard error."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/10-scripts.md:143-144",
+     "quote": "the test receives four words instead of one",
+     "what_happens": "`no such file.txt` is three words.",
+     "fix": "Three words instead of one."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/10-scripts.md:213 (again at 244)",
+     "quote": "(harmless here only because a normal user may not delete at the root)",
+     "what_happens": "/site does not exist on this machine, so there was nothing to delete; permissions never came into it.",
+     "fix": "Say: harmless here, because there is no /site, and a normal user could not delete it anyway."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-scripts.md:176",
+     "quote": "stop the script when a command fails",
+     "what_happens": "A learner who tries `set -e` at the prompt, as with every other command of the course, loses the terminal at the next command that fails (tested in an interactive bash). Nothing warns about it.",
+     "fix": "One sentence: put it in scripts, not in your terminal."
+    },
+    {
+     "kind": "broken",
+     "severity": "low",
+     "where": "chapters/10-scripts.md:290",
+     "quote": "`shellcheck` reads a script and points out missing quotes",
+     "what_happens": "shellcheck is not on the machine: command not found. It is the tool that would help most in this chapter. Also: `test` (line 115) is used without saying it is `[` by another name, and CI (line 267) is not explained.",
+     "fix": "Install shellcheck in the lab image and let the learner run it on deploy.sh."
+    }
+   ],
+   "commands": {
+    "ran": 21,
+    "worked": 19,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "check_file",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "safe_deploy",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "safe_deploy",
+    "what": "No strict mode at all: an `if [ \"$TARGET\" = \"\" ]` that exits 1, and `./build.sh || exit 1`. Also `: \"${TARGET:?...}\"` with `if ./build.sh; then`, and `set -o errexit` with `set -o nounset`. For check_file, `[[ ]]` with a function, and `test ... || { ...; }`, were accepted too.",
+    "accepted": true,
+    "message": "It stops at the first failure, refuses an unset TARGET, and still deploys when all is well."
+   },
+   "wrong_answer": {
+    "task": "check_file",
+    "what": "`[! -e \"$file\"]`, without the space after the bracket. (Other slips got messages that help: no quotes around $1, no >&2, no exit codes, exit codes swapped, only set -e, only set -u, set after the build.)",
+    "refused": true,
+    "message": "For a file called \"no such file.txt\", check_file.sh printed something else.",
+    "helps": false
+   }
+  },
+  {
+   "id": "networking",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Linux Command Line, chapter 16, and the networking chapter of the UNIX and Linux System Administration Handbook. HTTP and the health check go deeper than the first; DNS and firewalls are prose only, and ping, routes, ssh and scp, and the difference between listening on 127.0.0.1 and on 0.0.0.0 are never tried.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/13-networking.md:217",
+     "quote": "put the status code in a variable with `$(curl ...)`",
+     "what_happens": "Chapter 10 said that most professional scripts start with strict mode. With `set -euo pipefail` at the top, curl's exit code 7 for a closed port ends health.sh at that very line: it prints nothing and exits with 7. Check says only: For a port where nothing listens, health.sh gave something else. `|| true`, the usual way out, appears nowhere in the course.",
+     "fix": "Add it to the usual slips: under `set -e` write `code=$(curl ...) || true` (tested: the script goes on, with 000). And let the message say that the script printed nothing and ended with 7."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/13-networking.md:212 (Check message of task health_check)",
+     "quote": "print `DOWN` and exit with 1",
+     "what_happens": "My script printed DOWN correctly and lacked only `exit 1`. Check said: For a service that answers 500, health.sh gave something else. curl alone does not fail on a 500 answer; check the status code (-w '%{http_code}') or use --fail. That sends the learner to a line that is right. Forgetting `-o /dev/null` gives only: For a healthy service, health.sh gave something else.",
+     "fix": "Compare the text and the exit code separately, and show both: it printed DOWN, but ended with 0; the task asks for 1."
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/13-networking.md:231 (also 237 and the recap at 285)",
+     "quote": "`curl` says \"Failed to connect to localhost port 8080: Connection refused\" (exit code 7).",
+     "what_happens": "The curl on this machine says: curl: (7) Failed to connect to localhost port 9999 after 0 ms: Couldn't connect to server. The words Connection refused, which the recap says the learner can now recognise, never appear in curl's answer here, only in nc's.",
+     "fix": "Quote today's text, and say that older versions of curl, and other programs, say Connection refused."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/13-networking.md:150",
+     "quote": "save the answer's **body** into `tonight-fetched.json`",
+     "what_happens": "`cp tonight.json tonight-fetched.json` passes, with the praise: Fetched from the running app over HTTP, on port 8080, byte for byte. The copied file is not even the same bytes as the answer.",
+     "fix": "Compare with the exact body the app sends."
+    },
+    {
+     "kind": "broken",
+     "severity": "low",
+     "where": "chapters/13-networking.md:256",
+     "quote": "`dig example.com` or `getent hosts example.com` shows",
+     "what_happens": "dig is not installed, and getent prints nothing because the machine has no internet, so the one part of the chapter about DNS cannot be tried.",
+     "fix": "Say that both need the internet, so the learner does not take the silence for a mistake."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/13-networking.md:58",
+     "quote": "`-t` TCP",
+     "what_happens": "TCP is explained only at line 259, in the optional step. UNKNOWN, /8, /28 and ::1 in the output at line 44 are not explained at all.",
+     "fix": "Half a sentence for each at first sight."
+    }
+   ],
+   "commands": {
+    "ran": 21,
+    "worked": 19,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "fetch_tonight",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "health_check",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "health_check",
+    "what": "No status code at all: `if curl -sf --max-time 3 -o /dev/null \"$1\"`. Also `timeout 3 curl` with a case, and a one-line `[ ... ] && echo UP || { ...; }`. For fetch_tonight, `curl -o`, `jq .` and a Python fetch were accepted.",
+    "accepted": true,
+    "message": "UP for a healthy service; DOWN for an error, a closed port and a slow answer."
+   },
+   "wrong_answer": {
+    "task": "health_check",
+    "what": "Prints DOWN but forgets `exit 1`. (Trusting curl's exit code, no --max-time, and saving `curl -i` got messages that help.)",
+    "refused": true,
+    "message": "For a service that answers 500, health.sh gave something else. curl alone does not fail on a 500 answer; check the status code (-w '%{http_code}') or use --fail.",
+    "helps": false
+   }
+  },
+  {
+   "id": "capstone",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "SadServers scenarios and the Linux Upskill Challenge. A good story and a sound method, but three small faults, two of them pointed at by the lesson before the learner starts; no full disk, taken port, wrong PATH or runaway process, though the course taught all four.",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/15-capstone.md:56 (task at 96-104)",
+     "quote": "Something in `ls -l` should already worry you",
+     "what_happens": "Check crashes in the middle of the capstone. With nothing fixed it says: The app cannot start: it cannot read one of its files. The learner does that (`chmod 644 tonight.json`), presses Check again, and BOTH tasks show: The check could not finish: PermissionError: [Errno 13] Permission denied: './start.sh'. It reads as a broken platform. The same happens to a learner who starts the app with `bash start.sh` and already has the right answer from curl. Seen on three separate machines. Hint 2 mentions a script's permissions, so the hints are a way out.",
+     "fix": "Catch it and say: ./start.sh cannot be run directly yet. Does ls -l show an x for it?"
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/15-capstone.md:121-122",
+     "quote": "it can also catch an app that is running but no longer answering.",
+     "what_happens": "The watchdog the lesson describes does not do this. I froze the app (kill -STOP) and ran it twice: it wrote `restarted the app` twice, and the app stayed dead (curl exit 28; app.log: OSError: [Errno 98] Address already in use), because the old copy still holds the port. A log that says restarted while the site is down breaks the chapter's own rule 4, do not trust started.",
+     "fix": "Tested: `pkill -9 -f \"[p]ython3 server.py\"` first (a plain pkill did not end the frozen copy), wait a second, start, wait a second, ask /health again, and write the line only if it answers. That brought the frozen app back, and Check accepts it. Let Check try a frozen app. Otherwise take the sentence out."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/15-capstone.md:137",
+     "quote": "* * * * * /workspace/15-capstone/watchdog.sh",
+     "what_happens": "watchdog.sh comes without the x permission (644). The command of this crontab line, run by hand, gives Permission denied (exit 126), so cron would fail the same way every minute (I did not wait for cron itself). The lesson and Check never mention it, and Check passes the task.",
+     "fix": "Ask for `chmod +x watchdog.sh` in the task and check it, or write `bash /workspace/15-capstone/watchdog.sh` in the crontab line."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/15-capstone.md:144",
+     "quote": "answers within 3 seconds with status 200",
+     "what_happens": "A watchdog with no time limit passes, so it would hang on exactly the kind of app the lesson warns about. A `>` instead of `>>` passes too, although the task says to add one line.",
+     "fix": "Test against a server that takes 5 seconds (chapter 13's check already has one), and start with a line already in watchdog.log."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/15-capstone.md:103 (Check message of task capstone_fix)",
+     "quote": "The check copies your `app` folder and runs `./start.sh`",
+     "what_happens": "With nothing fixed, Check says: Its log says which. There is no log yet, and no logs folder; that is one of the three faults. The same message comes back after the first two faults are fixed, so the learner sees no progress.",
+     "fix": "Say how far it got: start.sh runs; logs/app.log is written; the app stops because ..."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/15-capstone.md:103",
+     "quote": "so the fixes must be in the files",
+     "what_happens": "`chmod -R 777 app` passes, though chapter 7 calls 777 a warning sign.",
+     "fix": "Refuse files that everyone may write, with chapter 7's reason."
+    }
+   ],
+   "commands": {
+    "ran": 16,
+    "worked": 15,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "capstone_fix",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "capstone_watch",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "capstone_fix",
+    "what": "`mkdir -p logs` inside start.sh instead of a folder made by hand, chmod 700 and 400; also a rewritten start.sh that waits and checks. For the watchdog: a status code with dirname and pkill, full paths without cd, and a function with tee were accepted.",
+    "accepted": true,
+    "message": "The observatory is back on the air: ./start.sh works and /tonight answers."
+   },
+   "wrong_answer": {
+    "task": "capstone_fix",
+    "what": "Everything fixed except the x permission, and the app started with `bash start.sh`. (No cd, the log line outside the branch, the default date format and a missing logs folder got messages that help.)",
+    "refused": true,
+    "message": "The check could not finish: PermissionError: [Errno 13] Permission denied: './start.sh'",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "It is real work on a real machine, and the slips named under each task (tried against the check) are the ones people make. Of 20 different right answers I tried, 19 were accepted.",
+ "weakest_thing": "Check messages that hide what the script printed (it gave something else), one check that crashes in the middle of the capstone, and two examples that run files the learner does not have.",
+ "world_class": "almost",
+ "why": "The lessons are honest and practical, and all eight tasks passed on my first try. But a learner in the capstone can meet a Python error from Check itself, two examples in the scripts chapter cannot be run, and two safety claims (strict mode, the watchdog) promise more than they do. Those are small repairs; the networking and capstone chapters also need more to do before they stand beside the best."
+}

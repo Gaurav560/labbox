@@ -1,1 +1,1 @@
-FROM labbox/node:v1
+FROM labbox/node:v2

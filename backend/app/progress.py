@@ -162,15 +162,16 @@ def predict_states(session: Session, user_id: int, lab: LabConfig, chapter_id: s
     steps = lab.chapter_steps(chapter_id)
     states: dict[int, PredictState] = {}
     for r in rows:
-        if not (0 <= r.step_index < len(steps) and steps[r.step_index].predict):
+        pr = steps[r.step_index].predict if 0 <= r.step_index < len(steps) else None
+        if pr is None:
             continue  # the chapter changed since this answer
         st = states.setdefault(r.step_index, PredictState())
         if st.solved:
             continue
         if r.correct:
-            pr = steps[r.step_index].predict
-            assert pr is not None
             st.solved, st.answer, st.explain = True, pr.answer, pr.explain
-        elif r.choice not in st.wrong:
+        elif r.choice != pr.answer and r.choice not in st.wrong:
+            # A wrong pick is an option's place in the list. A release may put the options in another order: the option
+            # that is right today must never be switched off by a pick from before.
             st.wrong.append(r.choice)
     return states

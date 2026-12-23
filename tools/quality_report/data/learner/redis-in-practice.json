@@ -1,0 +1,489 @@
+{
+ "lab": "redis-in-practice",
+ "chapters": [
+  {
+   "id": "why-redis",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 3,
+   "compared_with": "Redis University RU101 (opening week), Redis in Action chapter 1, The Little Redis Book. Measuring 1.5 seconds against 0.017 ms on your own machine in the first five minutes is a stronger opening than any of the three.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/01-why-redis.md:392-394",
+     "quote": "its default settings can lose the last second or so of writes in a crash",
+     "what_happens": "False for Redis as it ships. The default is appendonly no with snapshots only (redis.conf 7.4: save 3600 1 300 100 60 10000), so a crash loses everything since the last snapshot: minutes, and up to an hour when little changes. The official persistence page says to be prepared to lose the latest minutes of data. One second is right only after the append-only file is switched on, as it is in this lab. Someone who trusts this line and starts a normal Redis in production thinks the data is far safer than it is. Chapter 15 never states the defaults either.",
+     "fix": "Say: 'with its default settings Redis only takes a snapshot now and then, so a crash can lose minutes of writes, up to an hour. Switching on the append-only file brings that down to about one second (chapter 15). This lab's Redis has it switched on.'"
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/01-why-redis.md:94 and chapters/01-why-redis.md:345",
+     "quote": "Each rung down the ladder is roughly a thousand times slower than the one above it.",
+     "what_happens": "The table 20 lines above says otherwise: the steps are 200, 1,500, 3.3, 20 and 15 times. I went back to the table to find what I had misread. The quiz explanation at line 345 repeats the claim, so it is what the learner takes away.",
+     "fix": "Say what the table shows: RAM is about 200 times slower than the CPU's own cache, an SSD about 1,500 times slower than RAM, and a spinning disk about 70 times slower than an SSD."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/01-why-redis.md:112-113",
+     "quote": "forgot everything when it restarted, and could not count, queue, rank or sort anything for you",
+     "what_happens": "memcached could count: it has the commands incr and decr, and they are already in the protocol.txt of version 1.2.0 (2006), three years before Redis. A reader who has used memcached stops trusting the history.",
+     "fix": "Drop 'count': 'It could add to a number, but it stored only plain text values, forgot everything when it restarted, and could not queue, rank or sort anything for you.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/01-why-redis.md:258-260 against chapters/01-why-redis.md:41",
+     "quote": "Most of those 80 microseconds are the trip, not the work",
+     "what_happens": "Earlier in the same chapter a complete GET from Python over the same network took 17 microseconds, so the trip cannot be most of 80. redis-cli sends a ping, sleeps 10 ms and sends the next, and most of the 80 is its own program being woken up again. The official redis-cli page says so: the average is overestimated because of the kernel scheduler, and 0.19 'may easily be 0.01 or less'. I saw the same gap: 0.053 ms in compare.py, 0.32 ms from --latency; in Python a PING took 0.051 ms in a tight loop and about 0.33 ms with 10 ms pauses. Lines 254-255 are off too: 'max: 1' does not mean one answer took about a millisecond. This redis-cli times each ping in whole milliseconds, so it only means the clock ticked over during that ping.",
+     "fix": "After the output add: 'compare.py was faster (0.017 ms) because it asked without pausing. redis-cli rests 10 ms between pings, and waking up again is most of what you see here.'"
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/01-why-redis.md:206 (then :212 and :222)",
+     "quote": "0% (no cache)",
+     "what_happens": "'Cache' is the chapter's main idea and is never explained. It first appears in a table cell, then in the quiz question at line 222. The definition comes in chapter 7 (07-caching.md:8).",
+     "fix": "One sentence before the table: 'A fast store that keeps copies of slow answers is called a cache; here Redis is Basket's cache.'"
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/01-why-redis.md:32",
+     "quote": "cd 01-why-redis && python3 compare.py",
+     "what_happens": "The first command of the course works once. Press Run again and it answers 'cd: 01-why-redis: No such file or directory', because the terminal is already in that folder. The lesson invites a second run (lines 45-46: 'We ran it again', 'moves a little from run to run').",
+     "fix": "cd /workspace/01-why-redis && python3 compare.py, as chapters 7 and 17 do."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-why-redis.md:345-346",
+     "quote": "Data in memory skips the slow rungs entirely.",
+     "what_happens": "Redis is another server, so by this same table a request to it costs a round trip (500 microseconds), more than a read from a local SSD (150). A learner who thinks about the ladder will ask why Redis is worth it, and gets no answer.",
+     "fix": "Add that the 500 microseconds is an old figure for a whole data centre, that this lab measured 17 microseconds, and that a database on another server pays the same trip and then its own work."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-why-redis.md:90-91",
+     "quote": "a database, which keeps its data safe on disk, can never be as quick as something that keeps its data in memory",
+     "what_happens": "Databases keep their busy pages in memory too, so a hot row is usually not read from disk. The real difference is the work per request, which lines 312-315 explain correctly.",
+     "fix": "'...which is why a database that has to go to disk is so much slower', and leave the rest to lines 312-315."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-why-redis.md:180-183",
+     "quote": "half a second of delay caused a 20% drop",
+     "what_happens": "The slower page also showed 30 results instead of 10, so delay was not the only change. Google's own controlled test (2009) added 100 to 400 ms and found 0.2% to 0.6% fewer searches.",
+     "fix": "Add the second study in one sentence: smaller number, honest test, still money at Google's size."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-why-redis.md:73",
+     "quote": "a blink: 5 milliseconds",
+     "what_happens": "A real blink takes 100 to 400 ms.",
+     "fix": "Use 'a camera flash', or just '5 milliseconds'."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/01-why-redis.md:265 and chapters/01-why-redis.md:322",
+     "quote": "redis-cli SET bench:latency_ms 0.08",
+     "what_happens": "Copying the lesson's own numbers (0.08, 203665, 195312) passes both tasks, so the chapter can be finished without measuring anything.",
+     "fix": "Compare with a quick measurement made during Check (within ten times is enough), or refuse exactly the printed values and say why."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/01-why-redis.md:45 and chapters/01-why-redis.md:307",
+     "quote": "We ran it again tonight",
+     "what_happens": "The author's diary. The word 'tonight' appears 23 times in the course and tells the learner nothing.",
+     "fix": "'Another run gave ...'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-why-redis.md:290",
+     "quote": "redis-benchmark -t get,set -n 100000 -q",
+     "what_happens": "The benchmark leaves a key called key:__rand_int__ behind. The learner meets it in the next chapters without knowing where it came from.",
+     "fix": "One sentence, or delete it at the end of the step."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "measure_latency",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "measure_redis",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "measure_redis",
+    "what": "Numbers written another way: .32 for the latency, 54975.26 and 33760.97 with their decimals",
+    "accepted": true,
+    "message": "Accepted; the check also said how many requests a day the number adds up to."
+   },
+   "wrong_answer": {
+    "task": "measure_redis",
+    "what": "54,975 with a thousands comma, and '0.32 ms' with the unit",
+    "refused": true,
+    "message": "bench:get_per_sec should be a plain number of requests per second, like 85000. / bench:latency_ms should be just the number of milliseconds, like 0.21.",
+    "helps": true
+   }
+  },
+  {
+   "id": "performance",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "The Redis documentation page 'Diagnosing latency issues' and Redis University RU301 (Running Redis at Scale).",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/13-measuring-redis.md:70-71",
+     "quote": "(`-t set,get -n 20000 -q -d 100000`)",
+     "what_happens": "The lesson's fourth benchmark kills the lab's Redis. It happened 9 times out of 9: 5 on a very busy laptop, then 4 more at a normal load, two of them the first run on a fresh machine. The learner sees 'Error: Connection reset by peer', and after that every command and Check say 'Could not connect to Redis at redis:6379: Temporary failure in name resolution'. The container has 256 MB. Redis itself uses under 50 MB, but the append-only file gets 2 GB of values, the unwritten part counts as the container's memory, and it is stopped (OOMKilled, exit 137). When the page starts Redis again, the slow log is empty and its settings are back to normal, and the chapter's setup does not run a second time, so the slow entry that task 1 asks for no longer exists. Only Reset lab brings it back, at the cost of all the learner's files, and nothing tells the learner that this is the way.",
+     "fix": "Tested on real machines: switch the append-only file off for this run (redis-cli CONFIG SET appendonly no, then back to yes): 8 of 8 survived. Or use -n 1000: 8 of 8 survived. Not enough: -n 2000 (died on the 2nd and the 4th run in a row) and 512 MB of memory (died on the first run). Also let the chapter's setup run again when the slow log is empty."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/13-measuring-redis.md:121-122 (also :131-132 and :150)",
+     "quote": "`ZRANGE report:2025 0 99` for the top 100",
+     "what_happens": "ZRANGE starts at the lowest score. On the lab's data it returns the 100 smallest orders (order:1, order:2, order:3 ...), not the top 100. Chapter 5 teaches this correctly (05-sets-and-sorted-sets.md:163 and :167: 'reverse it', ZREVRANGE), so a learner who paid attention is confused and one who did not ships a wrong leaderboard.",
+     "fix": "ZRANGE report:2025 0 99 REV (or ZREVRANGE report:2025 0 99), and the same in the commandstats example."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/13-measuring-redis.md:78-82",
+     "quote": "it depends on how fast the machine copies memory at that moment",
+     "what_happens": "Copying memory is not the reason. The lesson's own table shows it: reading the same 100 KB values runs at 41,841 a second, writing them at 7,358. The difference is the append-only file, which writes every value to disk. I switched it off and SETs went from between 800 and 19,000 a second to between 17,000 and 32,000. The chapter teaches 'measure, do not guess', and here it guesses.",
+     "fix": "Say that this Redis logs every write to disk (chapter 15), so 20,000 values of 100 KB are 2 GB of log, and let the learner see the number change with appendonly no."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/13-measuring-redis.md:280-282",
+     "quote": "Check (which accepts anything from 1 to 10,000) cannot tell you that is not what you meant",
+     "what_happens": "The task says 'careful with the unit', and the typical mistake with the unit, slowlog-log-slower-than 10, passes: 'every command slower than 0.01 ms is kept'. So does 1. The learner is told the mistake is right, although the text above calls it a slip.",
+     "fix": "Refuse values under 1000 with: 'That is 10 microseconds, so almost every command is logged. The unit is microseconds: 10 ms is 10000.'"
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/13-measuring-redis.md:129-141",
+     "quote": "The counters were reset (`CONFIG RESETSTAT`), then 200 `GET`s of existing keys and two `ZRANGE`s",
+     "what_happens": "There is a Run button, but not the commands that produce the example. I saw one line (cmdstat_zrange:calls=1,usec=6277) and no get line at all, so nothing of 'Read each line' could be followed.",
+     "fix": "Give the preparation as a command to run: CONFIG RESETSTAT, a loop of 200 GETs, the two ZRANGEs."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/13-measuring-redis.md:173-179 and chapters/13-measuring-redis.md:232",
+     "quote": "It still holds what it caught",
+     "what_happens": "SLOWLOG GET shows only the newest 10 entries, and the lesson never says it. With 41 entries I saw 10. The chapter then recommends keeping 1,000, so in real work the slowest one is usually out of view, and the learner would report the wrong culprit.",
+     "fix": "One sentence and a command: SLOWLOG GET 10 is the default; SLOWLOG GET -1 (or a number) shows more, and SLOWLOG LEN says how many there are."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/13-measuring-redis.md:84-89",
+     "quote": "| 50 clients, 100 KB values (SET) | 7,358 |",
+     "what_happens": "The column says 'GETs per second' and the last row is a SET. The like-for-like number is 41,841, so the table makes big values look six times worse than they are.",
+     "fix": "Use 41,841, or add a SET column."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/13-measuring-redis.md:161-169",
+     "quote": "- [ ] Other commands that ran at the same time",
+     "what_happens": "Lines 30-31 have just taught that commands wait behind each other, so this answer is partly right, yet it is marked wrong without a word.",
+     "fix": "Say in the explanation why it is not the best answer: waiting would show up as spikes, not on every GET."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/13-measuring-redis.md:116",
+     "quote": "O(log N)",
+     "what_happens": "O(1) and O(N) were explained in chapter 1, O(log N) was not.",
+     "fix": "'(the cost grows very slowly: a million members need about 20 steps)'."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/13-measuring-redis.md:204-212 and chapters/13-measuring-redis.md:234-237",
+     "quote": "2) \"report:2025\"",
+     "what_happens": "The lesson's sample output already contains the answer to the task, with the longest duration, so it can be copied without opening the slow log.",
+     "fix": "Print the sample with other key names."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/13-measuring-redis.md:55-71",
+     "quote": "Now **one** client (`-c 1`)",
+     "what_happens": "Only the first of the four runs is a command with a Run button; for the other three the learner has to put the command together from bits in brackets.",
+     "fix": "Print all four commands in full."
+    }
+   ],
+   "commands": {
+    "ran": 20,
+    "worked": 19,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "slow_key_found",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "slowlog_config",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "slow_key_found",
+    "what": "The command name in small letters (zrange); for the other task max-len 5000 and a threshold of 5000",
+    "accepted": true,
+    "message": "Accepted, as the lesson promises."
+   },
+   "wrong_answer": {
+    "task": "slow_key_found",
+    "what": "The newest entry instead of the slowest (report:pages, LRANGE)",
+    "refused": true,
+    "message": "report:pages is in the slow log, but it is not the slowest entry. Compare the durations (the third field, in microseconds).",
+    "helps": true
+   }
+  },
+  {
+   "id": "11-persistence",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 3,
+   "task": 2,
+   "compared_with": "The official Redis persistence page and Redis University RU301. The official page explains how a save schedule is written, how much a snapshot-only server can lose and how to switch the append-only file on without losing data; this chapter leaves all three out.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/15-persistence.md:24-51",
+     "quote": "You can check what is on with `CONFIG GET appendonly` (AOF) and `CONFIG GET save` (the snapshot schedule; an empty value means no automatic snapshots).",
+     "what_happens": "The chapter never says what a normal Redis does by default (append-only file off, snapshots at 3600 1 300 100 60 10000), nor how to read or write a schedule. Chapter 1 gives the default wrongly. After both tasks CONFIG GET save is still empty, although line 49 recommends running both, so the learner leaves the server without automatic snapshots and is told all is well.",
+     "fix": "Add a short table of the defaults, explain 'save 300 100' in words, and make setting a schedule part of the task."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/15-persistence.md:143-144 (also :246 and :272)",
+     "quote": "`CONFIG REWRITE` writes the running settings back to `redis.conf`",
+     "what_happens": "It is recommended three times, once as the right quiz answer. Whoever tries it in the lab gets '(error) ERR The server is running without a config file', with no warning.",
+     "fix": "Say that this lab's Redis is started with options instead of a file, so the command answers with that error here, and show what it does on a server that has one."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/15-persistence.md:219-222",
+     "quote": "Take a fresh snapshot **without blocking** Redis",
+     "what_happens": "The blocking command SAVE passes: 'A fresh snapshot is on disk.' The one thing the task stresses is not checked, and the learner who made the mistake is praised.",
+     "fix": "Look at cmdstat_save in INFO commandstats and refuse with: 'SAVE stopped every client while it wrote. Use BGSAVE.'"
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/15-persistence.md:111-146",
+     "quote": "You cannot restart the lab's Redis yourself, so this restart was run once, by us, on the same setup.",
+     "what_happens": "Losing data in a restart and then not losing it is the whole point of the subject, and the learner only reads about it. What is left to do is one CONFIG SET (appendfsync is already everysec) and one BGSAVE.",
+     "fix": "Give a safe way to restart (a button, or a small second Redis started in the learner's own machine), let them lose a cart, then switch the log on and keep it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/15-persistence.md:49",
+     "quote": "Many teams run **both**",
+     "what_happens": "Not said: with both on, Redis loads the append-only file at start. Nor the known trap that the official page warns about: writing appendonly yes into the config file and restarting can lose the data; it has to be switched on with CONFIG SET on the running server first.",
+     "fix": "Two sentences in the 'both' paragraph."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/15-persistence.md:129, :199 and :215",
+     "quote": "We ran this again tonight on a copy of the lab's Redis",
+     "what_happens": "The author's diary again, four times in this chapter. It interrupts the explanation.",
+     "fix": "Give the result only."
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 11,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "aof_on",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fresh_snapshot",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "aof_on",
+    "what": "Both settings in one command: CONFIG SET appendonly yes appendfsync everysec; and BGSAVE SCHEDULE for the snapshot",
+    "accepted": true,
+    "message": "Accepted."
+   },
+   "wrong_answer": {
+    "task": "aof_on",
+    "what": "appendfsync always, because it sounds safest",
+    "refused": true,
+    "message": "appendfsync is always, which waits for the disk on every write.",
+    "helps": true
+   }
+  },
+  {
+   "id": "13-production-capstone",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 2,
+   "compared_with": "The observability exercises of Redis University RU301 and the incident scenarios of SadServers, where the learner has to find the culprit alone.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/17-capstone.md:190-192",
+     "quote": "a blocking delete fails the task (Reset lab lets you try again)",
+     "what_happens": "After the typical slip, DEL analytics:raw, there is no way back except Reset lab, and that deletes all of the learner's files from the whole course (chapters 6 to 17). Neither the lesson nor the message says so; the page asks for confirmation, and then the choice is to lose the work or leave the task red. The setup script cannot be read or run by the learner. And SLOWLOG RESET after a DEL makes the same mistake pass.",
+     "fix": "Give a one-line command that builds analytics:raw again (a redis-cli EVAL loop with ZADD) in the message and the lesson, and count only a DEL that is newer than the key."
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/17-capstone.md:26 and chapters/17-capstone.md:44",
+     "quote": "redis-cli SLOWLOG GET 5",
+     "what_happens": "The lesson says to ask the app 'a few times'. Each request adds a KEYS entry at the top, so after five requests all five lines are KEYS, and the second culprit (ZRANGE analytics:raw, needed for task 2) is out of view. After ten requests a plain SLOWLOG GET does not show it either.",
+     "fix": "SLOWLOG GET 50, or look at the slow log before the app is started and again after it."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/17-capstone.md:73-88 and chapters/17-capstone.md:140-141",
+     "quote": "Two culprits:",
+     "what_happens": "A capstone that names both causes, then gives the exact call to type (r.scan_iter(match=\"session:*\", count=1000) and sum(1 for _ in ...)). The learner changes one line and types one command; UNLINK was already a task in chapter 14. Nothing from caching, locks, streams, persistence or replication comes back, although line 12 says 'from this whole course'.",
+     "fix": "Give the symptoms only, let the learner store the two culprits as an answer first, then fix them, and add one part from an earlier chapter (a missing TTL, or the append-only file that is off)."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/17-capstone.md:227",
+     "quote": "or rename it with `rename-command` on servers",
+     "what_happens": "Outdated advice. The redis.conf of 7.4 puts this under 'Command renaming (DEPRECATED)' and tells people to use ACLs instead.",
+     "fix": "'or take it away from the app's user with an ACL: ACL SETUSER app -keys'."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/17-capstone.md:135-138",
+     "quote": "in steps of about 1000",
+     "what_happens": "count=1000000 passes with 'in small steps, without blocking anyone', although one such step blocks as long as KEYS did. For task 2, EXPIRE analytics:raw 1 passes as well.",
+     "fix": "Read the count in the slow log or in the file, and refuse more than about 10,000."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/17-capstone.md:6",
+     "quote": "The first people to do this for a living were NASA's flight controllers",
+     "what_happens": "Nothing supports 'the first': power station and telephone network operators did it decades earlier.",
+     "fix": "'NASA's flight controllers made this way of working famous'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/17-capstone.md:186-193",
+     "quote": "Check says: Open chapter 17 first: its setup has not run.",
+     "what_happens": "This is the message when the sessions are gone too (after a FLUSHALL). The learner is in chapter 17 and its setup has run, so the advice leads nowhere.",
+     "fix": "'The 30,000 sessions are gone too. Did you run FLUSHALL? Only the analytics key had to go.'"
+    }
+   ],
+   "commands": {
+    "ran": 11,
+    "worked": 11,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "scan_not_keys",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "unlink_culprit",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "scan_not_keys",
+    "what": "A hand-written cursor loop with r.scan() that collects the keys in a set, instead of scan_iter",
+    "accepted": true,
+    "message": "Accepted. Also accepted: scan_iter with the default count, and removing the big key in pieces with ZREMRANGEBYRANK."
+   },
+   "wrong_answer": {
+    "task": "scan_not_keys",
+    "what": "r.scan() called once, without following the cursor",
+    "refused": true,
+    "message": "The count of active sessions is wrong. (expected 30000, actual 1000)",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "Everything is measured on a real Redis in front of the learner, and Check looks into the server itself (the slow log, the command counters), so its messages say what really happened, for example that DEL froze Redis and the slow log caught it.",
+ "weakest_thing": "The last part is thin: persistence is one setting and one BGSAVE with a restart you only read about, and the capstone names both culprits and gives the call to type. And one of the lesson's own commands kills the lab's Redis and takes the evidence for the next task with it.",
+ "world_class": "almost",
+ "why": "The teaching is clear, honest about numbers and more hands-on than the well-known Redis courses, and every task passed on my first try. It is not there yet because a few things it states are false in ways that matter at work (what Redis loses by default, ZRANGE for a top 100), one benchmark breaks the lab, and the capstone does not ask the learner to find anything alone."
+}

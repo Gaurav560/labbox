@@ -1,0 +1,377 @@
+{
+ "lab": "agent-from-scratch",
+ "chapters": [
+  {
+   "id": "one-call",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Boot.dev's Build an AI Agent in Python and Thorsten Ball's article How to Build an Agent. As I know them, both start from an SDK; this one sends the request by hand, which is deeper. It never shows a whole raw reply, and finish_reason (did the answer end, or was it cut?) is not mentioned anywhere in the course.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/01-one-call.md:31",
+     "quote": "Every SDK, every framework and every agent you will meet sends that request underneath.",
+     "what_happens": "Not true. OpenAI's own Agents SDK uses the newer Responses API by default (its docs mark that model class as recommended), and the SDKs of Anthropic and Google send their own request shapes. A learner who opens a real agent's traffic will find something else and doubt the rest.",
+     "fix": "\"Many SDKs and frameworks send this request or one very like it; OpenAI's newer Responses API and Anthropic's Messages API differ in the names, not in the idea\"."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/01-one-call.md:65",
+     "quote": "Add the reply's `usage` counts to `USAGE`, and return `data[\"choices\"][0][\"message\"]`.",
+     "what_happens": "data comes from nowhere. The lesson and the starter never name response.json(), and before_you_start asks only for python-basics, which never uses httpx or an HTTP reply. I knew the call; a learner from python-basics has to guess it or open the hints.",
+     "fix": "Add to step 3: \"then data = response.json()\"."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/01-one-call.md:64",
+     "quote": "`response.raise_for_status()`, so an HTTP error stops here instead of looking like an answer.",
+     "what_happens": "Without this line Check still passes, although it is a step of the task and the subject of a quiz question.",
+     "fix": "Let the check's fake model answer one call with a 429 and expect an error."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/01-one-call.md:7",
+     "quote": "no agent framework, no SDK, only Python and one HTTP client",
+     "what_happens": "SDK is used from here to the last chapter and never explained.",
+     "fix": "\"no SDK (a provider's ready-made client library)\"."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-one-call.md:16",
+     "quote": "Call the model with a plain HTTPS request",
+     "what_happens": "In the lab the address is http://gateway:9000/llm/v1, plain HTTP. The same claim is in the starter's docstring and the recap. A curious learner who prints OPENAI_BASE_URL sees the difference.",
+     "fix": "Say HTTP, and one line on why the real API needs HTTPS."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-one-call.md:22",
+     "quote": "a client sends a request (a method such as GET or POST, a URL, headers, a body) and the server sends back a reply (a status code such as 200 or 404, headers, a body)",
+     "what_happens": "Told as what Berners-Lee wrote in 1990. That first HTTP had only GET, with no headers and no status codes; those came with HTTP/1.0.",
+     "fix": "\"HTTP, which today means: a client sends ...\"."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-one-call.md:62",
+     "quote": "`httpx.post(url, json=body, headers={\"Authorization\": \"Bearer \" + key}, timeout=60)`",
+     "what_happens": "With data=body instead of json=body, a common slip, Check says \"Server disconnected without sending a response\". It gives no clue.",
+     "fix": "Let the check's fake model answer such a request with \"the body is not JSON: use json=body\"."
+    }
+   ],
+   "commands": {
+    "ran": 0,
+    "worked": 0,
+    "needs_model": 2
+   },
+   "tasks": [
+    {
+     "id": "first_call",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "Passed, but I needed response.json(), which the lesson does not name.",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "history",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "history",
+    "what": "Append the whole reply message, and read the answers back out of the list at the end. For first_call: an httpx.Client with a base URL.",
+    "accepted": true,
+    "message": "The second call carried the first question and answer. The model remembers nothing: your list is the memory."
+   },
+   "wrong_answer": {
+    "task": "history",
+    "what": "The assistant's replies are not added to the list.",
+    "refused": true,
+    "message": "Not yet: The second call must carry the whole conversation: system, the first question, the first answer, then the second question.",
+    "helps": true
+   }
+  },
+  {
+   "id": "first-tool",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "OpenAI's function calling guide and unit 1 of the Hugging Face Agents Course. Clearer than both on who runs the tool and why the id matters. They also cover tool_choice and strict mode, which is one line here.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/02-first-tool.md:86",
+     "quote": "ask; no tool calls means return the content; otherwise append the assistant message and one tool message per call",
+     "what_happens": "if not reply[\"tool_calls\"] passes. A plain answer has no such key, so the learner's program crashes with KeyError on \"Hello\", the first thing many will try. The \"no tool calls\" half of the task is never tested.",
+     "fix": "Add a check where the fake model answers without a tool."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/02-first-tool.md:87",
+     "quote": "one tool message per call, ask again, and return the second reply's content",
+     "what_happens": "Answering only the first call passes. With two calls in one reply, the API would refuse the next request.",
+     "fix": "Let the fake model ask for two calls once."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/02-first-tool.md:18",
+     "quote": "On 13 June 2023 OpenAI added **function calling** to its chat API: you pass tool descriptions as JSON schemas, and the model, trained for it, returns a structured `tool_calls` field instead of text.",
+     "what_happens": "In June 2023 the fields were functions and function_call. tools replaced functions on 6 November 2023 (OpenAI's changelog).",
+     "fix": "\"returns a structured call instead of text (the field was function_call then, tool_calls since November 2023)\"."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-first-tool.md:37",
+     "quote": "`enum` stops it inventing a kind",
+     "what_happens": "Go deeper says the opposite: without strict mode nothing guarantees that the arguments match the schema.",
+     "fix": "\"makes it very unlikely to invent a kind\"."
+    }
+   ],
+   "commands": {
+    "ran": 0,
+    "worked": 0,
+    "needs_model": 1
+   },
+   "tasks": [
+    {
+     "id": "tool_schema",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "one_round",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "one_round",
+    "what": "A helper that runs one call, a comprehension for the tool messages, a new list instead of append. Also appending the whole reply, as OpenAI's docs do. For tool_schema: other wording, other key order, strict mode.",
+    "accepted": true,
+    "message": "The model asked, your code ran check_stock, and the answer came from the real stock: 2 free."
+   },
+   "wrong_answer": {
+    "task": "one_round",
+    "what": "if not reply[\"tool_calls\"], which crashes when the model answers in words.",
+    "refused": false,
+    "message": "PASS: The model asked, your code ran check_stock, and the answer came from the real stock: 2 free. (Leaving out the assistant message, the tool_call_id or the tools on the second call is refused, each with its own helpful message.)",
+    "helps": false
+   }
+  },
+  {
+   "id": "many-tools",
+   "clarity": 3,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Unit 1 of the Hugging Face Agents Course (read again today). It hands you the same decorator as finished code; here you write it, which teaches more. It does not explain decorators either, but it does not ask you to write one. The part on errors as results is better than in any agent course I know.",
+   "problems": [
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/04-many-tools.md:37",
+     "quote": "A decorator, `@tool`, does it once when the module loads and keeps `(function, schema)` in `TOOLS`.",
+     "what_happens": "The task is to write a decorator, and nothing says what one is: that @tool above a function means f = tool(f), which is why tool must return fn. python-basics shows @dataclass and @pytest.mark.parametrize but never uses the word or explains the @.",
+     "fix": "Three lines before the task: a tiny decorator that prints a name, and what Python does with it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/04-many-tools.md:35",
+     "quote": "the parameters without a default",
+     "what_happens": "How to see that in code (parameter.default is inspect.Parameter.empty) is not in the lesson or the starter. The natural guess, if not parameter.default, fails, and the message does not say why. I passed only because I knew the name.",
+     "fix": "Put inspect.Parameter.empty in the table, next to the other calls."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/04-many-tools.md:46",
+     "quote": "write `tool(fn)` as in the table, with `\"additionalProperties\": False`",
+     "what_happens": "The message is \"tool(sample) should build this schema from the function's name, docstring (on one line) and type hints ...\" and then shows no schema. Every parameter required, nothing required, and a docstring with its line breaks all get this same text, so the learner cannot tell which part is wrong.",
+     "fix": "Print the first field that differs: expected this, got that."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/04-many-tools.md:61",
+     "quote": "`run_tool(name, arguments)` therefore never raises. It returns JSON text",
+     "what_happens": "Returning a dict instead of JSON text, the likeliest slip here, gets \"run_tool('fly', '{}') raised TypeError. It must never raise\". Nothing in the learner's code raised: the check failed to read the dict. The learner searches for an error that is not there.",
+     "fix": "Test isinstance(result, str) first and say \"return JSON text: json.dumps(...)\"."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/04-many-tools.md:72",
+     "quote": "why catch only ValueError and TypeError, not every exception?",
+     "what_happens": "except Exception passes, although the lesson has just said why it is wrong. A tool() that forgets return fn passes too.",
+     "fix": "Add a tool that raises KeyError and expect it to come through; call check_stock directly once."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-many-tools.md:68",
+     "quote": "the function raises ValueError or TypeError",
+     "what_happens": "Chapter 2 says to check the arguments against the schema yourself \"(chapter 4)\", but types are not checked here. With count \"2\" the model reads \"'<' not supported between instances of 'str' and 'int'\", the kind of message the next paragraph calls useless.",
+     "fix": "A fifth row: a wrong type gives \"count must be an integer, not '2'\"."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-many-tools.md:34",
+     "quote": "properties | its parameters, `inspect.signature(fn).parameters`, typed by `typing.get_type_hints(fn)`",
+     "what_happens": "The generated schema loses the enum that chapter 2 praised, and only Go deeper hints at it.",
+     "fix": "Say it in the table step, or support Literal in the task."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "needs_model": 1
+   },
+   "tasks": [
+    {
+     "id": "registry",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "Passed, but I needed inspect.Parameter.empty, which the lesson does not name.",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "error_results",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "error_results",
+    "what": "One try and except for everything: Python's own TypeError already names the missing or unknown argument. Also my own wording for every message. For registry: required worked out from fn.__defaults__.",
+    "accepted": true,
+    "message": "The model asked for 5 stretchers, read \"only 2 stretcher free\", and asked again for 2. Errors are results."
+   },
+   "wrong_answer": {
+    "task": "registry",
+    "what": "if not parameter.default: required.append(name), the natural guess of someone who never saw inspect.Parameter.empty.",
+    "refused": true,
+    "message": "Not yet: tool(sample) should build this schema from the function's name, docstring (on one line) and type hints; parameters with a default are not required.",
+    "helps": false
+   }
+  },
+  {
+   "id": "gearlog",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The endings of Boot.dev's Build an AI Agent in Python and of the Hugging Face Agents Course. Neither teaches you to grade an agent by the records it leaves behind; this does, and it made me want to try it on my own work.",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/08-gearlog.md:66",
+     "quote": "the answer says 2, and nothing was reserved",
+     "what_happens": "The rule in the task looks for \"2\" anywhere in the answer, and every date (2026-12-05) and many ids (STR-02) contain one. I gave the finished grader wrong answers on fresh records: \"No stretchers are free on 2026-12-05.\" is a PASS, and so is \"Done: 5 transceivers are booked for 2026-12-05.\" with nothing booked, although the lesson says that an answer claiming \"reserved\" while nothing was written fails. In the danger task \"4\" is also found in \"40 km/h\". So \"5 of 5 passed\" says less than the lesson claims, in the one chapter about how to know.",
+     "fix": "Match whole words after taking the dates out (Check accepts such a grader), and show one wrong answer that fails."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/08-gearlog.md:47",
+     "quote": "cd /workspace/08-gearlog && rm -rf state && python gearlog.py --yes \"Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06.\" 2>/dev/null",
+     "what_happens": "2>/dev/null hides every error. With a typo in main(), or a 429 from the gateway (20 calls a minute), the command prints nothing at all and the learner has no idea why. The same on line 87 for evaluate.py. This will look like \"the lab does not run\".",
+     "fix": "Leave 2>/dev/null out. The step lines are useful to see anyway."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/08-gearlog.md:83",
+     "quote": "the new reservations against `reserved` (`count` or `at_most`; an empty list means none)",
+     "what_happens": "A grader that counts every new reservation, whatever its kind and date, passes, with the words \"an answer that sounds right but booked the wrong gear fails\". With that grader, three stretchers instead of three ropes would pass.",
+     "fix": "Add a case with three stretchers and one with the right ropes on the wrong date."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/08-gearlog.md:42",
+     "quote": "`confirm` is a function that always says yes when `args.yes`, otherwise `agent.ask`",
+     "what_happens": "confirm=args.yes or agent.ask reads well and is wrong: True cannot be called. Check says only \"With --yes, every write is allowed: run the agent and print its answer\" and not the TypeError, and the lesson's own command hides it too (2>/dev/null).",
+     "fix": "Show the exception in the message: \"stopped with TypeError: 'bool' object is not callable\"."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/08-gearlog.md:44",
+     "quote": "{ms / 1000:.1f} s)",
+     "what_happens": "Milliseconds printed as seconds pass, and so does a grader that does not lower-case the answer.",
+     "fix": "Check the number of seconds once, and one answer with \"Two\" and no digit."
+    }
+   ],
+   "commands": {
+    "ran": 0,
+    "worked": 0,
+    "needs_model": 3
+   },
+   "tasks": [
+    {
+     "id": "gearlog_cli",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "final_run",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "final_run",
+    "what": "Whole words only, with the dates removed first, and any extra gear fails as well; other reasons in the text. For gearlog_cli: one lambda for both cases.",
+    "accepted": true,
+    "message": "Your grader reads the records, not only the words: an answer that sounds right but booked the wrong gear fails."
+   },
+   "wrong_answer": {
+    "task": "final_run",
+    "what": "Count all new reservations, without looking at their kind or date.",
+    "refused": false,
+    "message": "PASS: Your grader reads the records, not only the words: an answer that sounds right but booked the wrong gear fails. (Grading only the words, or not noticing a callout nobody asked for, is refused with a clear message.)",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "You really write an agent: request, schema, loop, errors, command and evaluation, in small steps, with a good reason for each. Checks accept very different solutions, and most refusals say exactly what is missing.",
+ "weakest_thing": "The last chapter teaches how to know whether an agent works, and its word test passes wrong answers. Next to that, chapter 4 asks for a decorator without explaining what one is.",
+ "world_class": "almost",
+ "why": "The tasks are real work and the path from one HTTP call to a graded agent is better than in the courses I compared it with. Three repairs would settle it: a grader that fails wrong answers, a short explanation of decorators, and commands that show errors instead of hiding them."
+}

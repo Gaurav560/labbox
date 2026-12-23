@@ -3,6 +3,67 @@
 Important technical decisions, newest first: what was chosen, what else was considered, and why. Each entry says who
 decided and when. Change a decision only with the owner, and add a new entry rather than editing an old one.
 
+## 24 December 2026: models, versions and machine rules from the full quality test
+
+The owner asked for a full quality test of every lab and gave the direction ("choose another model yourself, one that
+does not cost much", "everything on the latest version", "no learner may ever say that a lab does not work"). The
+coding agent chose the details below and measured them; the owner can overrule any of them.
+
+**1. gpt-6-luna behind every chat alias, instead of gpt-4o-mini.** OpenAI switches gpt-4o-mini (and gpt-4o, gpt-4.1,
+gpt-4.1-mini) off on 14 January 2027; every AI lab, the tutor and the design grader would have stopped that day.
+
+- Why this one: it is the cheapest current OpenAI chat model ($0.10 in and $0.50 out per million tokens, against $0.15
+  and $0.60), it reads text and images, knows the world until May 2026, and answered in every AI lab.
+- Considered: gpt-6.1-terra (better answers, ten times the price: too much for every learner's every call); a dated
+  snapshot (there is none for luna); models of other companies (a second paid key, which needs the owner).
+- What it costs us: newer models refuse `max_tokens`, `stop` and the two penalties, and accept tools in Chat
+  Completions only with `reasoning_effort: none`. The gateway translates such requests (`fit_model`) and cuts at the
+  stop texts itself (`StopCutter`), so older SDKs and the lessons' code keep working.
+- When to look again: when OpenAI announces an end date for luna, or when a model at this price answers better.
+
+**2. gpt-6.1-terra writes custom labs, instead of gpt-4.1.** Three test labs passed their own checks at the first try,
+at about 3 cents each (gpt-4.1: about 70 cents). luna was cheaper still (0.3 cents) but explained less well, and a
+Pro learner gets only two custom labs a month, so the better text wins.
+
+**3. 60 model calls a minute per learner (`LLM_RPM`), instead of 20.** One command in the evals course sends 30 calls.
+The daily token budget stays the real limit on cost.
+
+**4. The newest stable or long-term versions, with two exceptions.** Java 25 LTS, Node 26 LTS, Go 1.27.5, Rust 1.100.1,
+Spring Boot 4.2.1, Spring AI 2.1.1, current Python packages, Docker 29.10.2, k3s 1.37.4, k6 2.4.0.
+
+- Python stays at 3.12, the version of Ubuntu 24.04 LTS, which every lab machine runs: it gets security fixes until
+  2028, and a second Python beside the system's would make `python3` and `pip` in lessons ambiguous.
+- Kubernetes 1.38 came out on 16 December; k3s has no release of it yet.
+
+**5. Every base image has its own tag, in one file (`images/tags`).** A raised tag builds a new image beside the old
+one, so a server or a laptop that still runs the last release keeps working until the new release starts, and a
+rollback finds its old images.
+
+**6. Lab networks start at a random subnet.** All workers used to try the subnets in the same order; when 30 learners
+opened a lab at the same moment, 23 failed. A lock over all workers was considered: it would make learners wait in a
+line, while a random start needs no coordination and let 60 open at once (the slowest took 3.1 seconds).
+
+**7. `PAGER=cat` in every lab machine.** The terminal panel shows about 12 rows, so psql and git opened `less`, which
+waited at `:` and took what the learner typed next. A lab that teaches the pager sets `PAGER: less` in its
+`workspace.env` (Linux on call does).
+
+**8. Check leaves build folders out of its copy** (`target/` beside a `pom.xml` or `Cargo.toml`, `build/` beside a
+`build.gradle`), and the limit is 50 MB instead of 20. After one `mvn package` every later Check was refused, because
+the jar alone is up to 137 MB. Checks build for themselves, so nothing they need is lost.
+
+**9. A release reaches learners who already started a lab.** Their machine kept the image it was made from, and starter
+files were only ever added, never replaced. With new images that breaks: an old `pom.xml` asks for libraries the new
+image does not have, and Postgres 19 refuses the files of Postgres 16. Now, the next time such a learner opens the lab:
+
+- a starter file that is still exactly as some earlier release gave it becomes today's version; a file the learner
+  changed in any way is never touched (`labs/.starter-history.json`, made by every release from the Git history);
+- the machine is rebuilt from the new image, with `/workspace` and the learner's own files in the home folder;
+- a database of an older Postgres is set aside for two weeks and starts anew, and the chapter setups fill it again.
+- Considered: `pg_upgrade` (both versions in one image, 1 GB more, for practice data that a setup makes in seconds);
+  keeping old images for old learners (two sets of lessons to support, and the old images would never go away);
+  overwriting every starter file (it would take a learner's work).
+- Check never rebuilds a machine that runs: it judges what is there.
+
 ## 10 December 2026: Caddy, not nginx, carries the VS Code and Preview websockets
 
 Decided by the owner ("go with caddy"), on this recommendation. Pre-launch item 3 (`ROADMAP.md`).

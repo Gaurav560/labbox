@@ -1,0 +1,516 @@
+{
+ "lab": "langchain",
+ "courses": [
+  {
+   "key": "A",
+   "name": "Foundation: Introduction to LangChain (Python), with Quickstart: LangChain Essentials (Python)",
+   "by": "LangChain",
+   "platform": "LangChain Academy",
+   "url": "https://academy.langchain.com/courses/foundation-introduction-to-langchain-python",
+   "size": "30 lessons with 1.5 h of video, plus 18 lessons with 1 h",
+   "rating": "",
+   "learners": "",
+   "updated": "not shown; it teaches create_agent and middleware, so it is a LangChain 1.x course",
+   "why_best": "The makers' own free course, and the only one of the five built entirely around create_agent and middleware.",
+   "syllabus_from": "Both course pages on academy.langchain.com: the full lesson lists.",
+   "hands_on": "Notebooks and three projects (a personal chef, a wedding planner, an email assistant). The pages mention no checking of the learner's work."
+  },
+  {
+   "key": "B",
+   "name": "LangChain and LangGraph AI Engineer (specialization)",
+   "by": "Eden Marco",
+   "platform": "Coursera; the same teacher's older edition is on Udemy",
+   "url": "https://www.coursera.org/specializations/langchain-ai-engineer",
+   "size": "6 courses, about 60 h by the page's list (its FAQ says about 40); the Udemy edition has 179 lectures, 19 h",
+   "rating": "none shown on Coursera; the Udemy edition shows 4.6 from about 51,669 ratings on a topic page in search results",
+   "learners": "",
+   "updated": "December 2026",
+   "why_best": "From the teacher of the most rated LangChain course found; DataCamp's 2026 list of LangChain courses says his Udemy edition was re-recorded for LangChain 1.2 and later.",
+   "syllabus_from": "The Coursera pages of courses 1 (AI Agent Foundations), 2 (LangGraph), 3 (RAG to Agentic RAG) and 4 (Agent Harnesses, Skills and Middleware): the full lists of videos, readings and assignments. Courses 5 and 6: titles and summaries only. The Udemy page itself was not opened.",
+   "hands_on": "Code-along projects, practice quizzes, graded quizzes and hands-on assignments (34 in course 1, some graded by AI). No checked coding environment is listed."
+  },
+  {
+   "key": "C",
+   "name": "LangChain documentation: LangChain section and tutorials",
+   "by": "LangChain",
+   "platform": "Official docs",
+   "url": "https://docs.langchain.com/oss/python/langchain/overview",
+   "size": "about 60 pages on LangChain itself, plus tutorials",
+   "rating": "",
+   "learners": "",
+   "updated": "living docs, current with LangChain 1.7 (15 December 2026)",
+   "why_best": "The reference all the others follow, and the only one that covers every feature of the current version.",
+   "syllabus_from": "The docs' own page index (all titles with descriptions), and the pages on models, tools, middleware, context engineering, guardrails, testing, streaming, chunking and retrieval, whose headings were read.",
+   "hands_on": "Programs to copy and run. No exercises and no checking."
+  },
+  {
+   "key": "D",
+   "name": "AI Agents and Applications: With LangChain, LangGraph, and MCP",
+   "by": "Roberto Infante",
+   "platform": "Manning (book)",
+   "url": "https://www.manning.com/books/ai-agents-and-applications",
+   "size": "14 chapters and 5 appendixes, 448 pages",
+   "rating": "",
+   "learners": "",
+   "updated": "2026 (the publisher's page says February, shops say March)",
+   "why_best": "The newest full-length book on LangChain, LangGraph and MCP together from a large technical publisher.",
+   "syllabus_from": "Chapter titles only, as web search results show them from shop listings; the shops refused a direct read and the publisher's page did not show the contents list. Topics are credited to this book only where a chapter title names them.",
+   "hands_on": "Not visible from the pages read."
+  },
+  {
+   "key": "E",
+   "name": "AI Engineer's Guide to LangChain (on YouTube: LangChain Mastery in 2025, full 5 hour course)",
+   "by": "James Briggs and Joshua, Aurelio AI",
+   "platform": "aurelio.ai, YouTube and GitHub (free)",
+   "url": "https://www.aurelio.ai/course/langchain",
+   "size": "11 lessons, about 11 h with the exercises; the video is 5 h",
+   "rating": "",
+   "learners": "",
+   "updated": "2025; the video's title says LangChain v0.3, so it is behind",
+   "why_best": "A free, complete course by one of the five YouTubers Deepgram recommends for LangChain. Used here for its topics, not for freshness.",
+   "syllabus_from": "The course page: the full lesson list; the chapter folder of its public repository (aurelio-labs/langchain-course) confirms it.",
+   "hands_on": "Notebooks and a capstone app. No checking."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "How a language model works: tokens, context window, sampling, cost",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "covered",
+   "where": "02-tokens.md, 03-embeddings.md, 04-transformers.md, 09-hallucinations.md",
+   "note": "Much deeper than any of the five."
+  },
+  {
+   "topic": "Calling a chat model: messages, roles, switching the provider",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-raw-http.md, 06-openai-sdk.md, 07-first-app.md",
+   "note": ""
+  },
+  {
+   "topic": "Settings such as temperature, and streaming the words of an answer",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-parameters.md",
+   "note": ""
+  },
+  {
+   "topic": "Reasoning models: reasoning effort, reasoning tokens, switching them off",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched reasoning effort, reasoning token, reasoning model, thinking, o1, o3, gpt-5. Two sentences exist elsewhere (langchain4j: 10-parameters.md, 24-local-models.md). It matters now because the model that replaces gpt-4o-mini is a reasoning model."
+  },
+  {
+   "topic": "Prompt templates, chains and LCEL (prompt | model | parser)",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched LCEL, pipe, runnable, prompt template, output parser. No lab of the platform teaches it. The current docs no longer have a page for it, but most existing LangChain code is written this way."
+  },
+  {
+   "topic": "Prompting techniques: few-shot examples, step by step reasoning, clear instructions",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "09-hallucinations.md, 12-tools.md, 23-custom-middleware.md",
+   "note": "A grounding prompt, tool descriptions and a prompt built per member are taught. Few-shot examples and chain of thought are never mentioned here. In the other labs few-shot is a side note (spring-ai 02-prompts.md, langchain4j 14-templates.md) and chain of thought appears nowhere."
+  },
+  {
+   "topic": "Structured output",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "13-structured.md",
+   "note": ""
+  },
+  {
+   "topic": "Designing tools: names, descriptions, types, who is asking",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-agent-loop.md, 12-tools.md",
+   "note": ""
+  },
+  {
+   "topic": "Writing the agent loop yourself (reason, act, observe)",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-agent-loop.md",
+   "note": ""
+  },
+  {
+   "topic": "create_agent, and reading the messages of a run",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "11-create-agent.md",
+   "note": ""
+  },
+  {
+   "topic": "A tool that calls a live web API or a web search",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched tavily, web search, requests, httpx, external API, and every @tool in the solution: they all read Python data in the same file. No other lab builds a search tool either."
+  },
+  {
+   "topic": "Short-term memory: checkpointer and thread",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "15-memory.md",
+   "note": ""
+  },
+  {
+   "topic": "Keeping long conversations short",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "22-middleware.md",
+   "note": "With SummarizationMiddleware; trimming by hand is in 02-tokens.md."
+  },
+  {
+   "topic": "Long-term memory across conversations",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "27-capstone.md",
+   "note": ""
+  },
+  {
+   "topic": "Streaming an agent's steps",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "16-streaming.md",
+   "note": "Teaches the older output shapes, still the default. The docs' streaming and human-in-the-loop pages now use version=\"v2\", which the lab never mentions."
+  },
+  {
+   "topic": "Images and files in a message",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "14-images.md",
+   "note": "Images only; no PDF or audio input."
+  },
+  {
+   "topic": "Your own fields in the agent's state, read and written by tools",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "12-tools.md, 23-custom-middleware.md",
+   "note": "One sentence each in Go deeper. The run context (who is asking) is taught fully."
+  },
+  {
+   "topic": "Loading real documents: PDF, web pages, crawling a site",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "17-documents.md",
+   "note": "The learner writes a loader for .txt files. PDFs are one Go deeper paragraph, and rag-vector-databases has no PDF at all; only spring-ai 13-etl.md goes further, in Java."
+  },
+  {
+   "topic": "Splitting documents into chunks",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "17-documents.md, 20-retrieval-quality.md",
+   "note": ""
+  },
+  {
+   "topic": "Embeddings and searching by meaning",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "03-embeddings.md, 18-vector-stores.md",
+   "note": ""
+  },
+  {
+   "topic": "A vector database that keeps its data",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "18-vector-stores.md; rag-vector-databases: 08-qdrant.md",
+   "note": "InMemoryVectorStore only, with pgvector named in Go deeper. The other lab uses Qdrant, but also in memory; keeping it on disk is a Go deeper line there. No lab stores vectors in a database that outlives the program."
+  },
+  {
+   "topic": "RAG: search first, or let the agent decide when to search",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "19-rag.md",
+   "note": "The agent version is built. The fixed, always-search version is a table row and a Go deeper paragraph; course B builds both and compares them."
+  },
+  {
+   "topic": "Better retrieval: query rewriting, metadata filters, keyword plus meaning, re-ranking",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "20-retrieval-quality.md; rag-vector-databases: 08-qdrant.md, 09-hybrid.md, 10-rerank.md",
+   "note": "Query rewriting and titled chunks are built and measured here. Filters, hybrid search and re-ranking are one paragraph here and full chapters in the other lab."
+  },
+  {
+   "topic": "Corrective, self-checking and adaptive RAG",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "elsewhere",
+   "where": "langgraph: 15-agentic-rag.md",
+   "note": ""
+  },
+  {
+   "topic": "MCP: using tools from another program",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "21-mcp.md",
+   "note": ""
+  },
+  {
+   "topic": "Built-in middleware: tool errors, limits, retries, a second model",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "22-middleware.md",
+   "note": "Tool errors, call limits and summaries are built. Retries and falling back to another model are one Go deeper paragraph."
+  },
+  {
+   "topic": "Writing your own middleware; a prompt made at run time",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "23-custom-middleware.md",
+   "note": ""
+  },
+  {
+   "topic": "Choosing the model and the tools at run time",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "07-first-app.md, 23-custom-middleware.md",
+   "note": "Only a passing mention of a cheaper model. The academy has a lesson on it (Dynamic Agents), and LangChain 1.5 and 1.6 added ModelRouterMiddleware and ToolSearchMiddleware."
+  },
+  {
+   "topic": "Guardrails: personal data and refused requests",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "24-guardrails.md",
+   "note": "Prompt injection is not mentioned anywhere in this lab, although chapters 19 and 21 feed the model text from documents and other programs. It has a whole lab of its own: agent-security."
+  },
+  {
+   "topic": "A person approves a risky tool call",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "25-human-in-the-loop.md",
+   "note": ""
+  },
+  {
+   "topic": "Several agents, sub-agents, deep agents and skills",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "elsewhere",
+   "where": "langgraph: 17-multi-agent.md, 22-deep-agents.md",
+   "note": "Not one mention in this lab, so a learner is not told where to go next."
+  },
+  {
+   "topic": "Tracing and debugging a run (LangSmith or similar)",
+   "taught_by": [
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "evals-and-observability: 02-spans-by-hand.md, 03-collector.md",
+   "note": "Taught there with OpenTelemetry and Phoenix. Here LangSmith is one sentence, while four of the five courses use it from the start."
+  },
+  {
+   "topic": "Testing and measuring an agent",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "covered",
+   "where": "26-evals.md",
+   "note": "Evals with a golden set and a judge. The learner never writes a test with a fake model; langgraph 20-testing.md does."
+  },
+  {
+   "topic": "Serving the agent, with a chat screen",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "27-capstone.md",
+   "note": "Served as a FastAPI service. No chat screen here or in any other lab (searched streamlit, gradio, useStream, chat ui)."
+  },
+  {
+   "topic": "Running an open model on your own machine",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "05-raw-http.md, 07-first-app.md",
+   "note": "Ollama is named, never used. langchain4j 24-local-models.md teaches it in Java."
+  }
+ ],
+ "version": {
+  "ours": "langchain 1.5.2, langchain-core 1.8.4, langchain-openai 1.8.5, langgraph 1.2.24, fastmcp 4.2.5, openai 3.57.0, Python 3.12; the lab's model ai-chat is gpt-4o-mini",
+  "current": "langchain 1.7.1 (21 December 2026), langchain-core 1.9.6, langchain-openai 1.8.11, langgraph 1.3.6 (22 December 2026), fastmcp 4.2.11, openai 3.76.1, Python 3.15.3; gpt-4o-mini is deprecated and stops on 14 January 2027",
+  "source": "https://pypi.org/project/langchain/ ; https://docs.langchain.com/oss/python/releases/changelog ; https://docs.langchain.com/oss/python/migrate/event-streaming ; https://github.com/langchain-ai/langchain-community/issues/674 ; https://developers.openai.com/api/docs/deprecations ; https://developers.openai.com/api/docs/guides/latest-model/gpt-6-astra.md ; https://developers.openai.com/api/docs/models/gpt-6-luna ; https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create",
+  "problem": "Urgent: OpenAI shuts down gpt-4o-mini, the model behind ai-chat, on 14 January 2027 (notice of 14 October 2026) and names gpt-6-luna as the replacement. That is a reasoning model: OpenAI says it takes tool calls in Chat Completions only with reasoning_effort none (its default is medium) and that temperature must be removed at any other effort. Chapter 8 teaches temperature and chapters 10 to 27 use tools, so the gateway must send reasoning_effort none. The gateway also adds max_tokens to every request that has no limit. OpenAI now calls that parameter deprecated and says some reasoning models reject it (its pages do not say whether gpt-6-luna does), so max_completion_tokens is the safer name. Chapters 2, 4, 5, 9, 14 and 26 quote gpt-4o-mini's name, its 128,000 token window, its prices or its image token count. The library itself is two minor versions behind, which breaks nothing because every package is pinned, but three texts are out of date: 17-documents.md:29 sends learners to langchain-community, which its makers sunset on 22 May 2026 (repository archived on 19 June 2026); 16-streaming.md:162-164 presents stream_events version v3 as the newer choice, and LangChain 1.7.0 deprecated it on 15 December 2026 in favour of stream(); and the lab never mentions the version=\"v2\" output format that the docs' streaming and human-in-the-loop pages now use."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Reasoning models: what reasoning effort and reasoning tokens are, what they cost, and which settings stop working",
+   "why": "The lab never mentions them, and from January its own model has to be one. A learner who follows chapter 8 with a current model and its default effort gets an error for temperature.",
+   "size": "a step"
+  },
+  {
+   "what": "A tool that calls a real web service, with a timeout and a clear error for the model",
+   "why": "All tools here read a Python dictionary. The academy and the best paid course build a web search agent as their first project. A small HTTP service inside the lab would teach the same without open internet.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Prompt templates, few-shot examples and the older chain style, prompt | model | parser (LCEL)",
+   "why": "Most LangChain code a learner meets at work, in tutorials and in interviews is written this way, and no lab of the platform explains it.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Loading a real PDF and a web page",
+   "why": "A learner's own documents are rarely .txt files. Course B gives it a whole module, and neither this lab nor rag-vector-databases shows it in Python.",
+   "size": "a step"
+  },
+  {
+   "what": "Seeing a run as a trace, with LangSmith or an open tool",
+   "why": "Four of the five courses do this early and use it in every later lesson. Here the learner reads printed messages only, with no pointer to the lab that teaches tracing.",
+   "size": "a step"
+  },
+  {
+   "what": "Your own fields in the agent's state, and choosing tools or model at run time",
+   "why": "The academy gives these two lessons (Context and State, Dynamic Agents). Here they are single sentences in Go deeper.",
+   "size": "a chapter"
+  }
+ ],
+ "ours_goes_further": [
+  "Four chapters explain what happens inside the model before any library: tokens, embeddings, attention and sampling, with numbers the learner computes.",
+  "The same request is written three times, over plain HTTP, with the OpenAI SDK and with LangChain, so the learner sees what the library adds.",
+  "Every coding task is checked automatically and offline; the five courses offer quizzes, notebooks or nothing.",
+  "Search quality is measured with a golden set before and after each change, and answers are scored by rules and by a judge model.",
+  "One capstone joins search, memory, approval, guards and long-term facts behind a web service."
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/langchain/chapters/11-create-agent.md:171-173 (repeated in the notes text at line 190 and in 22-middleware.md:5)",
+   "text": "In the lab's LangGraph (1.2.24) the default is **10,007**, unless the environment variable `LANGGRAPH_DEFAULT_RECURSION_LIMIT` sets another",
+   "correct": "True for a plain LangGraph graph, not for the agent this chapter builds: create_agent sets its own limit of 9,999 steps, and the environment variable does not change that. The advice to pass your own limit stays right.",
+   "source": "https://docs.langchain.com/oss/python/langchain/agents (create_agent sets that limit to 9,999 steps); langchain 1.5.2, langchain/agents/factory.py line 1902"
+  },
+  {
+   "where": "labs/langchain/chapters/09-hallucinations.md:204",
+   "text": "With gpt-4o-mini that is about /bin/bash.00004 an answer.",
+   "correct": "about $0.00004 an answer, as line 140 of the same chapter says. A shell replaced $0 with its own name when the text was written; it is the only such place in the labs.",
+   "source": "labs/langchain/chapters/09-hallucinations.md:140"
+  }
+ ],
+ "verdict": "On agents, middleware, memory, search and approval this lab teaches what the official academy teaches and goes deeper on how models work and how to measure answers. Its real gaps are tools that call a live service, the prompt and chain style most existing LangChain code uses, real document formats, tracing and reasoning models, and the model it runs on is switched off on 14 January 2027."
+}

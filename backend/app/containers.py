@@ -1,10 +1,14 @@
 """ALL docker logic lives here. Every function is blocking: call it via asyncio.to_thread."""
+import copy
 import filecmp
+import hashlib
+import io
 import json
 import logging
 import shutil
 import shlex
 import socket
+import tarfile
 import time
 import uuid
 from datetime import datetime
@@ -160,6 +164,7 @@ def get_workspace(session: Session, user: User, lab: LabConfig, chapter_id: str 
                 session.commit()
     else:
         top_up(lab, ws, upto)
+        refresh_untouched(lab, ws)
     return ws
 
 
@@ -185,6 +190,7 @@ def seed(lab: LabConfig, folder: Path, upto: int | None = None) -> None:
     workspace_files.chown_tree(folder)
     _write_record(folder, files)
     _mark_tidied(folder)  # made under plan A: nothing to put away later
+    _mark_edition(folder, edition(lab))
     log.info("Seeded %s with %d starter files of %s", folder, len(files), lab.id)
 
 
@@ -327,6 +333,82 @@ def _mark_tidied(folder: Path) -> None:
         pass
 
 
+# ---------- a new release of a course the learner already started ----------
+# A release can change starter files (a pom.xml on a newer Spring Boot) together with the lab's image. A learner who
+# got the old files would then build against libraries the new image does not have. So each file that is still exactly
+# as some earlier release gave it is replaced by today's; a file the learner changed in any way stays theirs.
+# What earlier releases gave is listed in labs/.starter-history.json (scripts/labbox starter-history, run by every
+# release from the repository's history).
+
+HISTORY_FILE = ".starter-history.json"
+
+
+def file_id(data: bytes) -> str:
+    """Git's own id for a file with this content (its blob id): the history file is made from Git's log."""
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+@lru_cache(maxsize=256)
+def _edition_cached(starter_dir: str) -> str:
+    h = hashlib.sha256()
+    for rel in _starter_files_cached(starter_dir):
+        p = Path(starter_dir) / rel
+        h.update(f"{rel} {file_id(p.read_bytes()) if p.is_file() and not p.is_symlink() else '-'}\n".encode())
+    return h.hexdigest()[:16]
+
+
+def edition(lab: LabConfig) -> str:
+    """One short name for the lab's starter files as they are now (labs load at startup, so this is cached)."""
+    return _edition_cached(str(lab.starter_dir))
+
+
+@lru_cache(maxsize=4)
+def _history_cached(path: str) -> dict[str, dict[str, list[str]]]:
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}  # development, or a release without it: nothing is replaced
+
+
+def _mark_edition(folder: Path, name: str) -> None:
+    try:
+        Path(f"{folder}.edition").write_text(name, encoding="utf-8")
+    except OSError:
+        pass
+
+
+def refresh_untouched(lab: LabConfig, ws: Workspace) -> list[str]:
+    """Bring the starter files this learner never changed to today's version (once per release of the lab's files).
+    Returns the files replaced."""
+    folder, now = Path(ws.volume_path), edition(lab)
+    mark = Path(f"{folder}.edition")
+    try:
+        if mark.read_text(encoding="utf-8") == now:
+            return []  # the usual case: one small file read
+    except OSError:
+        pass
+    history = _history_cached(str(Path(lab.starter_dir).parent.parent / HISTORY_FILE)).get(lab.id, {})
+    fresh: list[str] = []
+    with shared.lock(f"{ws.container_name}:seed"):
+        root = folder.resolve()
+        for rel in starter_files(lab):
+            dst, src = folder / rel, lab.starter_dir / rel
+            if rel not in history or dst.is_symlink() or not dst.is_file() or src.is_symlink():
+                continue
+            if not dst.parent.resolve().is_relative_to(root):
+                continue  # never through a link the learner made out of their folder
+            mine = file_id(dst.read_bytes())
+            if mine not in history[rel] or mine == file_id(src.read_bytes()):
+                continue
+            shutil.copy2(src, dst)
+            workspace_files.chown(dst)
+            fresh.append(rel)
+        _mark_edition(folder, now)
+    if fresh:
+        log.info("Brought %d untouched starter files of %s in %s to today's version: %s", len(fresh), lab.id, folder, ", ".join(fresh))
+    return fresh
+
+
 def touch(session: Session, ws: Workspace, force: bool = True) -> None:
     now = utcnow()
     if not force and (now - ws.last_active_at).total_seconds() < TOUCH_MIN_SECONDS:
@@ -387,6 +469,14 @@ def llm_env(lab: LabConfig, ws: Workspace) -> dict[str, str]:
     }
 
 
+def machine_env(lab: LabConfig, ws: Workspace | None) -> dict[str, str]:
+    """What a lab machine's programs find in their environment. PAGER: psql, git and others send long output to `less`,
+    which fills the small terminal panel, waits at ":" and swallows what the learner types next (24 December). A lab that
+    teaches the pager sets PAGER: less in its workspace.env."""
+    return {"PAGER": "cat", **lab.workspace.env, **(llm_env(lab, ws) if ws else {}), **services.proxy_env(lab),
+            "HOME": "/home/learner", "TERM": "xterm-256color"}
+
+
 def _create(lab: LabConfig, ws: Workspace) -> Container:
     mount = lab.workspace.mount_path
     c = client().containers.run(
@@ -403,8 +493,7 @@ def _create(lab: LabConfig, ws: Workspace) -> Container:
         stdin_open=True,
         command=None if sysbox(lab) else ["sleep", "infinity"],  # a Sysbox image starts its own Docker first
         init=True,  # tini as PID 1: stops in milliseconds (sleep ignores SIGTERM as PID 1) and reaps zombies
-        environment={**lab.workspace.env, **llm_env(lab, ws), **services.proxy_env(lab), "HOME": "/home/learner",
-                     "TERM": "xterm-256color"},
+        environment=machine_env(lab, ws),
         **{**security_options(lab), **_ide_memory(lab)},
     )
     if lab.uses_lab_network and lab.workspace.network == "bridge":
@@ -421,9 +510,11 @@ def services_upto(session: Session, user: User, lab: LabConfig, chapter_id: str 
     return max(reached(session, user.id, lab), lab.chapter_index(chapter_id) if chapter_id else 0)
 
 
-def ensure_workspace(session: Session, user: User, lab: LabConfig, chapter_id: str | None = None) -> Workspace:
+def ensure_workspace(session: Session, user: User, lab: LabConfig, chapter_id: str | None = None,
+                     rebuild: bool = True) -> Workspace:
     """Make sure the user's container for this lab exists and is running. chapter_id: the chapter being set up or
-    checked, so a service that starts at that chapter (from_chapter) is up for it."""
+    checked, so a service that starts at that chapter (from_chapter) is up for it. rebuild=False (Check): what runs is
+    judged as it is, even if a release has just changed the lab's image; it is rebuilt when the lab is opened next."""
     ws = get_workspace(session, user, lab)
     upto = services_upto(session, user, lab, chapter_id)
     if container_status(ws.container_name) != "running":
@@ -441,9 +532,11 @@ def ensure_workspace(session: Session, user: User, lab: LabConfig, chapter_id: s
         c = _get(ws.container_name)
         try:
             # Services first, so the database already answers when the learner's code starts.
-            if lab.uses_lab_network:
-                services.ensure_services(lab, ws, upto)
-            if c is not None and _on_old_network(c, lab):
+            lost = lab.uses_lab_network and services.ensure_services(lab, ws, upto, rebuild)
+            if c is not None and (rebuild or c.status != "running") and _on_old_image(c, lab):
+                _recreate(c, lab, ws, f"from {lab.image}", upto)
+                lost = lost or sysbox(lab)  # such a machine holds a Docker and a cluster of its own: gone with it
+            elif c is not None and _on_old_network(c, lab):
                 # The lab moved to its private network (item 5, 5 December: no open internet; package registries
                 # through the proxy): a machine built on Docker's network is rebuilt once on the private one.
                 _recreate(c, lab, ws, "on its private network", upto)
@@ -459,12 +552,25 @@ def ensure_workspace(session: Session, user: User, lab: LabConfig, chapter_id: s
                 from . import limits
 
                 limits.clear_reason(ws.container_name)  # running again: the old "why it stopped" is history
+            if lost:
+                _setups_again(session, ws)
         except docker.errors.ImageNotFound:
             raise HTTPException(500, f"Lab image {lab.image} is not built. Run scripts/build_lab_images.sh")
         except APIError as e:
             log.exception("Could not start %s", ws.container_name)
             raise HTTPException(500, f"Could not start your machine: {e.explanation or e}")
     return ws
+
+
+def _setups_again(session: Session, ws: Workspace) -> None:
+    """A service (or a machine with a Docker of its own) was built anew for a new release: what the chapters' setups had
+    put there is gone, so each runs again when its chapter is opened next. Passed tasks and timers stay. Not for a machine
+    that only got a new image: its setups build files in /workspace (a Git repository), which are the learner's now."""
+    for cp in session.exec(select(ChapterProgress).where(
+            ChapterProgress.user_id == ws.user_id, ChapterProgress.lab_id == ws.lab_id, ChapterProgress.setup_done)).all():
+        cp.setup_done = False
+        session.add(cp)
+    session.commit()
 
 
 def chapter_services(session: Session, user: User, lab: LabConfig, chapter_id: str) -> None:
@@ -476,7 +582,8 @@ def chapter_services(session: Session, user: User, lab: LabConfig, chapter_id: s
     if container_status(ws.container_name) != "running" or services.all_running(lab, ws, upto):
         return  # it starts with the machine, or is already up
     with shared.lock(ws.container_name):
-        services.ensure_services(lab, ws, upto)
+        if services.ensure_services(lab, ws, upto):
+            _setups_again(session, ws)
 
 
 def stop_workspace(name: str) -> None:
@@ -498,6 +605,12 @@ def stop_group(session: Session, user: User, lab: LabConfig) -> str:
     return ws.container_name
 
 
+def _on_old_image(c: Container, lab: LabConfig) -> bool:
+    """A release gave the lab a new image tag: the lessons and Check speak of its programs and libraries, so a machine
+    from the old image is rebuilt once."""
+    return (c.attrs.get("Config") or {}).get("Image") != lab.image
+
+
 def _on_old_network(c: Container, lab: LabConfig) -> bool:
     """Built on Docker's own network, while the lab now wants only its private network (or the other way round for the
     package proxy's settings)."""
@@ -515,14 +628,13 @@ def _has_ide(c: Container) -> bool:
 
 def _recreate(c: Container, lab: LabConfig, ws: Workspace, why: str, upto: int | None = None) -> None:
     """Replace a machine built for another setup (called under the machine's lock). /workspace lives on the host
-    and the learner's home folder is copied across, so nothing of theirs is lost."""
+    and what the learner changed in their home folder is copied across, so nothing of theirs is lost."""
     home = None
     try:
         if c.status != "running":
             c.start()
-        home, _ = c.get_archive("/home/learner")
-        home = b"".join(home)
-    except (APIError, docker.errors.NotFound):
+        home = _own_home(c)
+    except (APIError, docker.errors.NotFound, tarfile.TarError):
         log.warning("Could not copy the home folder of %s; it starts fresh", ws.container_name)
     c.remove(force=True)
     log.info("Recreating %s %s", ws.container_name, why)
@@ -531,6 +643,30 @@ def _recreate(c: Container, lab: LabConfig, ws: Workspace, why: str, upto: int |
     new = _create(lab, ws)
     if home:
         new.put_archive("/home", home)
+
+
+def _own_home(c: Container) -> bytes | None:
+    """The files in /home/learner that the learner added or changed, as a tar. What came with the image stays behind: a
+    new image brings its own (a Maven settings file for its own libraries)."""
+    changed = {d["Path"] for d in c.diff() or [] if d["Kind"] in (0, 1)}  # 0 changed, 1 added, 2 deleted
+    if not any(p.startswith("/home/learner/") for p in changed):
+        return None
+    stream, _ = c.get_archive("/home/learner")
+    out, kept = io.BytesIO(), set()
+    with tarfile.open(fileobj=io.BytesIO(b"".join(stream))) as old, tarfile.open(fileobj=out, mode="w") as new:
+        for m in old:
+            if f"/home/{m.name}".rstrip("/") not in changed:
+                continue
+            if m.islnk() and m.linkname not in kept:  # a second name for a file that stays behind: carry the content
+                data = old.extractfile(m)
+                body = data.read() if data else b""
+                m = copy.copy(m)
+                m.type, m.linkname, m.size = tarfile.REGTYPE, "", len(body)
+                new.addfile(m, io.BytesIO(body))
+            else:
+                new.addfile(m, old.extractfile(m) if m.isreg() else None)
+            kept.add(m.name)
+    return out.getvalue()
 
 
 def upgrade_for_ide(session: Session, user: User, lab: LabConfig) -> None:
@@ -571,7 +707,7 @@ def reset_workspace(session: Session, user: User, lab: LabConfig) -> Workspace:
 
 
 def running_workspace_containers() -> dict[str, Container]:
-    found = mine(client().containers.list(filters={"label": label_filter("labbox.kind=workspace")}))
+    found = mine(client().containers.list(ignore_removed=True, filters={"label": label_filter("labbox.kind=workspace")}))
     return {c.name: c for c in found}
 
 
@@ -604,7 +740,7 @@ def stop_idle(session: Session, older_than: datetime) -> list[str]:
 
 def remove_old_check_containers(max_age_seconds: float) -> list[str]:
     removed = []
-    for c in mine(client().containers.list(all=True, filters={"label": label_filter("labbox.kind=check")})):
+    for c in mine(client().containers.list(ignore_removed=True, all=True, filters={"label": label_filter("labbox.kind=check")})):
         created = datetime.fromisoformat(c.attrs["Created"].split(".")[0].rstrip("Z"))
         if (utcnow() - created).total_seconds() > max_age_seconds:
             c.remove(force=True)

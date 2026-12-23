@@ -1,0 +1,556 @@
+{
+ "lab": "rust-basics",
+ "courses": [
+  {
+   "key": "A",
+   "name": "The Rust Programming Language (the Book)",
+   "by": "The Rust project (Steve Klabnik, Carol Nichols, Chris Krycho)",
+   "platform": "Free official book, doc.rust-lang.org",
+   "url": "https://doc.rust-lang.org/book/",
+   "size": "21 chapters and 7 appendices",
+   "rating": "",
+   "learners": "",
+   "updated": "written for Rust 1.98 (August 2026) or later, edition 2024",
+   "why_best": "The official book, and the standard starting point that almost every Rust learning guide names first.",
+   "syllabus_from": "SUMMARY.md in the book's public GitHub repository: the full table of contents, every section.",
+   "hands_on": "The reader types the programs along, with three projects. No automatic check."
+  },
+  {
+   "key": "B",
+   "name": "Comprehensive Rust",
+   "by": "Google",
+   "platform": "Free web course, google.github.io",
+   "url": "https://google.github.io/comprehensive-rust/",
+   "size": "4 days of fundamentals, a macros part, and deep dives (concurrency, unsafe, idiomatic Rust, Android, Chromium, bare metal)",
+   "rating": "33.8k GitHub stars",
+   "learners": "",
+   "updated": "kept in an active public repository",
+   "why_best": "The course Google teaches its own engineers with; the most complete free course by a company.",
+   "syllabus_from": "SUMMARY.md in the public repository: the full table of contents.",
+   "hands_on": "An exercise after every segment, with solutions. Made for a classroom; no automatic check seen."
+  },
+  {
+   "key": "C",
+   "name": "100 Exercises To Learn Rust",
+   "by": "Luca Palmieri, Mainmatter",
+   "platform": "Free, rust-exercises.com",
+   "url": "https://rust-exercises.com/100-exercises/",
+   "size": "8 chapters, about 100 lessons, each with an exercise",
+   "rating": "9.7k GitHub stars",
+   "learners": "",
+   "updated": "kept in a public repository; asks for the latest stable Rust",
+   "why_best": "Recommended in corrode.dev's 2026 list of Rust resources: one growing ticket system, every lesson checked by tests.",
+   "syllabus_from": "SUMMARY.md in the public repository: the full table of contents.",
+   "hands_on": "Every exercise has tests; the wr tool checks each solution before you go on."
+  },
+  {
+   "key": "D",
+   "name": "Rustlings",
+   "by": "The Rust project",
+   "platform": "Free, GitHub",
+   "url": "https://github.com/rust-lang/rustlings",
+   "size": "24 topics of small exercises, plus quizzes",
+   "rating": "65.2k GitHub stars",
+   "learners": "",
+   "updated": "kept by the Rust project",
+   "why_best": "The official exercises, made to be done next to the Book.",
+   "syllabus_from": "The exercises folder of the public repository: the full list of topics (not each exercise's text).",
+   "hands_on": "Small broken programs to fix on your own computer; a watch mode reruns each one when you save it: it must compile, and some have tests that must pass."
+  },
+  {
+   "key": "E",
+   "name": "Learn to Code with Rust",
+   "by": "Boris Paskhaver",
+   "platform": "Udemy; also on Coursera through Packt",
+   "url": "https://www.coursera.org/specializations/packt-learn-to-code-with-rust",
+   "size": "4 courses, 27 modules, about 71 h of video",
+   "rating": "4.7 from 2,209 reviews on Udemy (as shown by Comidoc)",
+   "learners": "20.3K on Udemy (as shown by Comidoc)",
+   "updated": "not stated",
+   "why_best": "The highest rated large paid Rust course for beginners, and the most detailed.",
+   "syllabus_from": "The four course pages on Coursera: every module and every video title. Udemy itself was not opened.",
+   "hands_on": "A project with a solution video in most modules, and graded quizzes. No automatic check of code seen."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "First program, Cargo, rustfmt, Clippy, documentation comments",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-why-rust.md, 04-functions.md",
+   "note": "Cargo is taught in full; rustfmt, Clippy and cargo doc are Go deeper notes."
+  },
+  {
+   "topic": "Starting your own project: install Rust, cargo new, cargo add, publishing a crate, features",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "01-why-rust.md, 16-error-types.md",
+   "note": "rustup is named and Cargo.toml dependencies are explained. cargo new, cargo init, cargo add and cargo publish never appear."
+  },
+  {
+   "topic": "Variables, mut, shadowing, constants, number types, overflow, casts",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-variables.md, 03-types.md",
+   "note": ""
+  },
+  {
+   "topic": "Functions, expressions, if and loops",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-functions.md, 05-control-flow.md",
+   "note": ""
+  },
+  {
+   "topic": "Stack and heap, ownership, moves, Copy and Clone",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-ownership.md",
+   "note": ""
+  },
+  {
+   "topic": "References and the borrowing rules",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-borrowing.md",
+   "note": ""
+  },
+  {
+   "topic": "Slices, String and &str, UTF-8",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-slices-and-strings.md",
+   "note": ""
+  },
+  {
+   "topic": "Structs, methods, associated functions",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-structs.md",
+   "note": ""
+  },
+  {
+   "topic": "Enums with data, and Option",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-enums.md",
+   "note": ""
+  },
+  {
+   "topic": "Pattern matching: match, guards, if let, let else",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-match.md",
+   "note": ""
+  },
+  {
+   "topic": "Modules, privacy, re-exports",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "12-modules.md",
+   "note": ""
+  },
+  {
+   "topic": "Vec, HashMap, HashSet, BTreeMap",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "13-vec-and-string.md, 14-hashmap.md",
+   "note": ""
+  },
+  {
+   "topic": "Result, the ? operator, own error types, thiserror and anyhow",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "15-errors.md, 16-error-types.md",
+   "note": "Two full chapters. A has no section on making your own error types."
+  },
+  {
+   "topic": "Generics and trait bounds",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "17-generics.md",
+   "note": "Const generics is one line in Go deeper."
+  },
+  {
+   "topic": "Traits, default methods, trait objects",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "18-traits.md",
+   "note": ""
+  },
+  {
+   "topic": "Standard traits by hand: Display, PartialEq, Ord, Default, operators",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "18-traits.md, 09-structs.md",
+   "note": "Display has a task and derive is explained. Operator overloading and Default are one line each in Go deeper; comparing by your own rule (PartialEq, Ord) is absent."
+  },
+  {
+   "topic": "Conversions: From, Into, TryFrom, FromStr, AsRef",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: From, Into, TryFrom, FromStr, AsRef. Only thiserror's #[from] is named. The code uses .into() in chapters 9, 18, 24 and 25 with no explanation."
+  },
+  {
+   "topic": "Traits in depth: associated types, supertraits, writing your own iterator",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "21-iterators.md",
+   "note": "One sentence says you can implement Iterator. Associated types and supertraits are absent (searched: associated type, supertrait, type Item, type Output)."
+  },
+  {
+   "topic": "Lifetimes",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "19-lifetimes.md",
+   "note": ""
+  },
+  {
+   "topic": "Closures: capturing, move, Fn, FnMut, FnOnce",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "20-closures.md",
+   "note": ""
+  },
+  {
+   "topic": "Iterators: adapters, consumers, laziness",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "21-iterators.md",
+   "note": ""
+  },
+  {
+   "topic": "Smart pointers: Box, Rc, RefCell, Weak",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "24-smart-pointers.md",
+   "note": "Weak is in Go deeper."
+  },
+  {
+   "topic": "Drop and Deref: what a smart pointer does",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "06-ownership.md, 24-smart-pointers.md",
+   "note": "A sentence each in Go deeper; no impl Drop or impl Deref is shown."
+  },
+  {
+   "topic": "Threads, scoped threads, channels",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "25-threads.md",
+   "note": ""
+  },
+  {
+   "topic": "Shared state between threads: Arc, Mutex, RwLock, Send and Sync",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "25-threads.md, 28-capstone.md",
+   "note": "Send and Sync are explained. Arc<Mutex> is a three-line Go deeper note, then appears in the capstone with the whole line given. RwLock is absent."
+  },
+  {
+   "topic": "Async and await, tasks, timeouts with Tokio",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "26-async.md",
+   "note": ""
+  },
+  {
+   "topic": "Async in depth: streams, select, Pin, blocking the runtime",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "26-async.md",
+   "note": "select! and spawn_blocking are Go deeper notes; streams, Pin and the Future trait are absent."
+  },
+  {
+   "topic": "Tests: unit, integration, errors, documentation tests",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "22-testing.md",
+   "note": "should_panic, doc tests and property tests are in Go deeper."
+  },
+  {
+   "topic": "A command-line program that reads files",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "23-cli.md, 15-errors.md",
+   "note": "With clap, csv and serde, which none of the compared courses' lists name."
+  },
+  {
+   "topic": "Reading what a user types",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: stdin, read_line, keyboard, user input. The Book's first project (a guessing game) is built on it."
+  },
+  {
+   "topic": "Writing your own macros",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: macro_rules, procedural, declarative, write your own macro. Chapter 1 only says what a macro is."
+  },
+  {
+   "topic": "Unsafe Rust, raw pointers, calling C",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: unsafe, raw pointer, extern, FFI. The word unsafe appears once, in a quiz answer in chapter 1."
+  },
+  {
+   "topic": "Design patterns: newtype, builder, state",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "09-structs.md",
+   "note": "The newtype is one Go deeper note; the builder is only named."
+  },
+  {
+   "topic": "A web service",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "28-capstone.md",
+   "note": "axum, JSON, shared state and tests without a network. A builds a small server from sockets instead; C asks for a REST API as an open last exercise, without teaching one."
+  },
+  {
+   "topic": "Speed: release builds, measuring, avoiding copies",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "covered",
+   "where": "27-speed.md, 21-iterators.md",
+   "note": "Goes further than A."
+  }
+ ],
+ "version": {
+  "ours": "Rust 1.100.0, edition 2024 (images/rust/Dockerfile); axum 0.8.9, tokio 1.54.1, clap 4.6.9, serde 1.0.229, serde_json 1.0.154",
+  "current": "Rust 1.100.1, 27 November 2026; axum 0.8.9, tokio 1.55.0, clap 4.6.10, serde 1.0.230, serde_json 1.0.157",
+  "source": "https://blog.rust-lang.org/releases/, https://static.rust-lang.org/dist/channel-rust-stable.toml, https://index.crates.io/se/rd/serde, https://rustsec.org/advisories/RUSTSEC-2026-0650.html (also 0649 and 0659)",
+  "problem": "serde 1.0.229, pinned in the lab, has been withdrawn (yanked) from crates.io, so the lab image cannot be rebuilt and a learner who copies chapter 23 or 28 to their own computer gets an error. Move to 1.0.230 (the project's ROADMAP.md already lists this). In the same rebuild move serde_json to 1.0.157: three security advisories of 6 December 2026 (RUSTSEC-2026-0649, 0650 and 0659) cover 1.0.154, one of them a crash by stack overflow on hostile JSON. The lab's own code does not use the affected calls, but learners copy these pins. Rust itself is one patch behind; the next version, 1.101, is due about now by the six-week rhythm but was not announced when checked."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Conversions: From, Into, TryFrom and FromStr, with a task",
+   "why": "Every Rust programmer uses them daily; B, C and D each teach them. The lab's own code calls .into() in four chapters and never says what it does.",
+   "size": "a step"
+  },
+  {
+   "what": "Shared state between threads: Arc, Mutex and RwLock, taught before the capstone with a task of its own",
+   "why": "A, B and C treat it as half of Rust concurrency. Here it is a three-line note, and then the capstone hands the learner the finished line.",
+   "size": "a step"
+  },
+  {
+   "what": "Unsafe Rust and writing macros: what each is for, one small example of each",
+   "why": "The Book and Google's course teach both, Rustlings teaches macros, and learners meet both words in the first real project they read. The lab teaches neither.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Traits in depth: operator overloading, ordering by your own rule, associated types, implementing Iterator",
+   "why": "Four of the five courses teach these. Without them much library code is hard to read.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Starting your own project: installing Rust, cargo new, cargo add, and reading a line the user types",
+   "why": "The course runs in a ready-made workspace, so a learner who finishes 28 chapters has never created a project or added a crate.",
+   "size": "a step"
+  },
+  {
+   "what": "Async beyond the first step: select!, streams, not blocking the runtime",
+   "why": "A, B and C cover these, and real async services need them; here they are short notes or absent.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "A taught and tested web service with axum as the capstone. The Book builds a server from raw sockets, C only asks for a REST API as an open last exercise, and B, D and E have none.",
+  "A chapter on speed with measured results: slices against copies, release against debug, Rust against Python.",
+  "The crates real tools use (clap, csv, serde, thiserror, anyhow) taught together in a working command-line program.",
+  "The learner's own tests are run against code with a planted mistake, so weak tests fail.",
+  "Each idea comes with the problem it solved and who solved it, which no compared course does chapter by chapter."
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/rust-basics/chapters/02-variables.md:89",
+   "text": "2010 Rust: immutable by default, mut when needed.",
+   "correct": "In the first Rust versions a plain let variable could be changed: the Rust 0.1 tutorial does let x = 5; and then x += x - 3;. let mut became required in Rust 0.2, released on 29 March 2012.",
+   "source": "https://www.mail-archive.com/rust-dev@mozilla.org/msg01499.html and https://raw.githubusercontent.com/rust-lang/rust/0.1/doc/tutorial.md"
+  },
+  {
+   "where": "labs/rust-basics/chapters/28-capstone.md:105",
+   "text": "Status 422 comes from WebDAV (2007), an extension of HTTP for editing files on a server",
+   "correct": "WebDAV defined 422 in 1999 (RFC 2518, section 10.3, February 1999). 2007 is the date of its later revision, RFC 4918.",
+   "source": "https://datatracker.ietf.org/doc/html/rfc2518"
+  }
+ ],
+ "verdict": "The strongest of the language courses reviewed here: it covers everything the core of the official book covers, with a real command-line tool, async and a web service on top. The true gaps are conversions, shared state, macros and unsafe Rust, plus one urgent technical fix, the withdrawn serde version."
+}

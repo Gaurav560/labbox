@@ -1,0 +1,345 @@
+{
+ "lab": "rate-limiter",
+ "chapters": [
+  {
+   "id": "why-limits",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Alex Xu, 'System Design Interview', the rate limiter chapter, and Stripe's 2017 post on rate limiters. Those describe the flood; here the learner causes it, sees the polite partner wait 1.24 s, writes a few lines and sees 20.75 ms (my numbers, close to the printed ones).",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/01-why-limits.md:289",
+     "quote": "It sends 8 lookups from one fresh key within one second, then 3 from another.",
+     "what_happens": "A limiter that never starts a new count passes both tasks. I left the second out of the key (count per API key only): after 5 lookups that key is refused for ever, still 429 three seconds later, and Check says 'The flood is stopped before it reaches the database.' The lesson says just before the task 'The key is never blocked for good', so Check should prove it.",
+     "fix": "Wait for the next second and send one more lookup with the first key: it must get 200. Message: 'This key is still refused a second later: put the current second in the count's key.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "starter/01-why-limits/run.sh:7-11",
+     "quote": "echo \"Pinpoint is running on port 8001 (errors go to /tmp/pinpoint-8001.log). Try:\"",
+     "what_happens": "With a typing error in limiter.py the app does not start, but run.sh waits about 13 seconds and then prints 'Pinpoint is running on port 8001'. Check then says 'Nothing answers on port 8001. In the terminal, in this chapter's folder, run: bash run.sh', so the learner runs it again, in a circle. The real reason (SyntaxError: expected ':') is only in /tmp/pinpoint-8001.log. Chapters 1 to 4 share this file. Chapters 5 to 10 use a two-server version with the same gap; that one I read but did not try.",
+     "fix": "After the loop, ask /health once more. If it does not answer, print 'Pinpoint did not start:' and the last 5 lines of the log, and exit 1. Let the Check message name the log too."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check of count_per_key",
+     "quote": "",
+     "what_happens": "When the right code is saved but the app was not restarted, Check gives a wrong diagnosis: 'allow() lets everything pass. Count the key's requests in the current second and allow at most LIMIT.' The learner looks for a mistake in code that is right. The lesson does name the slip (forgetting to restart the app), but Check does not. The same can happen in every chapter, because Check tests the running app.",
+     "fix": "End the message with 'Already written? Restart with bash run.sh in this chapter's folder.' Better: let /health report its folder and start time, and compare them with the file."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-why-limits.md:53",
+     "quote": "both with Redis-style shared counters",
+     "what_happens": "Stripe used Redis. Cloudflare's 2017 design kept its counters in memcached behind Twemproxy. Source: https://blog.cloudflare.com/counting-things-a-lot-of-different-things/",
+     "fix": "Write 'both with counters shared by many servers (Stripe in Redis, Cloudflare in memcached)'."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "count_per_key",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "answer_429",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "count_per_key",
+    "what": "A deque of timestamps per key instead of one count per second. (Also tried: a Counter with a text key, and for answer_429 a JSONResponse with other words in detail. Accepted too.)",
+    "accepted": true,
+    "message": "5 of 8 went through in one second and the other 3 were refused, while a second key kept its own count. The flood is stopped before it reaches the database."
+   },
+   "wrong_answer": {
+    "task": "count_per_key",
+    "what": "Counting per key without the second, so nothing ever starts again. (Also tried: one count for everybody, < instead of <=, Retry-After as a number, no Retry-After. All four refused with a message that names the mistake.)",
+    "refused": false,
+    "message": "PASS: 5 of 8 went through in one second and the other 3 were refused, while a second key kept its own count. The flood is stopped before it reaches the database.",
+    "helps": false
+   }
+  },
+  {
+   "id": "fixed-window",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Alex Xu, 'System Design Interview', fixed window counter, and the rate limiter pattern in the Redis documentation for INCR. Both name the burst at the window's edge; here the learner produces it: 12 of 12 through in 0.38 s with a limit of 6.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/02-fixed-window.md:121",
+     "quote": "Run `bash run.sh` and the command from the try step again.",
+     "what_happens": "Same cause as in chapter 1: Check tests the running app and does not notice when that is an older one. With right code saved but not restarted it says 'window_number() still counts 1-second windows: divide by WINDOW', to a learner who has just done that. The same message comes when bash run.sh was typed in another chapter's folder, for example after coming back to chapter 1 (line 96 does name the right folder, so a learner who only follows the lesson is safe). I tried both.",
+     "fix": "End the Check message with 'Already written? Restart with bash run.sh in this chapter's folder', or let Check compare the running app's folder and start time with the file."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "starter/02-fixed-window/run.sh:7-11",
+     "quote": "echo \"Pinpoint is running on port 8001 (errors go to /tmp/pinpoint-8001.log). Try:\"",
+     "what_happens": "Same file as in chapter 1: it says the app is running when the app crashed at the start.",
+     "fix": "See chapter 1."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/02-fixed-window.md:188",
+     "quote": "Round **up**, with `math.ceil`",
+     "what_happens": "Leaving math.ceil out passes, because the starter's app.py (line 36) already rounds up. So the step the lesson stresses most changes nothing the learner can see.",
+     "fix": "Let app.py send the number it gets, or say in the lesson that too_many() rounds up as well and why both do it."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/02-fixed-window.md:271",
+     "quote": "Fixed windows are the most common limiter in the world",
+     "what_happens": "No source is given and I found none. 'Because they are the cheapest' is right.",
+     "fix": "Write 'Fixed windows are very common because they are the cheapest'."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "window_any_size",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "retry_after_exact",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "retry_after_exact",
+    "what": "math.ceil(WINDOW - now % WINDOW) instead of the end of the window minus now. (Also tried: divmod, and rounding up with a double minus. Accepted too.)",
+    "accepted": true,
+    "message": "Retry-After said 4, then 2: the seconds left in the window. A client that waits that long gets through on its first try."
+   },
+   "wrong_answer": {
+    "task": "retry_after_exact",
+    "what": "Rounding down. (Also tried: int(now / WINDOW * WINDOW), always WINDOW, and the time since the window began. All refused with a message that names the mistake.)",
+    "refused": true,
+    "message": "Refused 0.5 s into a 4-second window, the answer said Retry-After: 3. The window ends about 3.5 s later, so it should say 4: the end of the window minus now, rounded UP (rounding down sends the partner back too early).",
+    "helps": true
+   }
+  },
+  {
+   "id": "atomic-limits",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 3,
+   "compared_with": "The scripting pages of the Redis documentation, Stripe's published token bucket script, and Martin Kleppmann, 'Designing Data-Intensive Applications', on lost updates. As exact as those, and the race is real: with a limit of 10 I saw 40 and 37 of 40 get through, then 10 three times in a row after the change.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/06-atomic-limits.md:182-183",
+     "quote": "The first time each process calls it, Redis does not know the hash yet, answers",
+     "what_happens": "The scripts are remembered in Redis, not in the app, and every app shares them. I emptied that memory, started both servers and counted: one NOSCRIPT and one SCRIPT LOAD for the two processes together. As written, the learner expects one for each server, and does not learn when it really happens again: after Redis restarts or SCRIPT FLUSH.",
+     "fix": "Write: 'The first call after Redis starts gets NOSCRIPT, because Redis does not know the script yet. The client loads it once, and from then on every server can use it.'"
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/06-atomic-limits.md:297-298",
+     "quote": "A server whose clock is 2 seconds ahead would refill buckets with 20",
+     "what_happens": "The bucket holds at most 10 (the script's math.min), so it can gain at most 10 tokens, not 20.",
+     "fix": "Write 'would fill an empty bucket at once'."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/06-atomic-limits.md:128-154",
+     "quote": "0.5",
+     "what_happens": "In the lab's terminal redis-cli prints types and quotes: (integer) 1 and \"0.5\", and HGETALL (lines 214 to 220) prints 1) \"tokens\". The lesson shows the plain values. A learner wonders for a moment, most of all at \"0.5\", where text or number is the whole point.",
+     "fix": "Show what the terminal prints; the quotes even help to explain 'returned as text'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/06-atomic-limits.md:101",
+     "quote": "Two classic",
+     "what_happens": "The text says two ways and the table lists three.",
+     "fix": "Write 'Three ways'."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/06-atomic-limits.md:307-308",
+     "quote": "with `SCRIPT KILL`; by then the damage is done.",
+     "what_happens": "SCRIPT KILL works only while the script has not written anything. After a write (and this chapter's script writes) only SHUTDOWN NOSAVE stops it. Source: https://redis.io/docs/latest/commands/script-kill/ . Not tried here.",
+     "fix": "Add one sentence: 'A script that has already written cannot be killed; then only SHUTDOWN NOSAVE helps, and the newest data is lost.'"
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/06-atomic-limits.md:178",
+     "quote": "wait = await bucket(keys=[\"bucket:alice\"], args=[10, 10, 1])",
+     "what_happens": "The learner reads the best script of the course but never writes a line of Lua: the call is printed here, and the two tasks change two short places in Python.",
+     "fix": "Leave one line of the script for the learner, for example the refill or the wait."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "atomic_bucket",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "atomic_cost",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "atomic_bucket",
+    "what": "WATCH and MULTI with a retry loop in Python, no script at all. (Also tried: r.eval with the script's text. Accepted too.)",
+    "accepted": true,
+    "message": "40 requests at the same moment, through two servers: 10 went through. Redis ran each bucket update as one step, so no two requests spent the same token."
+   },
+   "wrong_answer": {
+    "task": "atomic_bucket",
+    "what": "An asyncio.Lock in the app, which protects only one of the two servers. (Also tried: float() forgotten, the script called once per PIN code, a key without 'bucket:', the old lines kept. All refused with a message that names the mistake.)",
+    "refused": true,
+    "message": "40 requests for one key arrived at the same moment and 15 went through; a full bucket holds 10. Requests read the same tokens before any wrote them back: let the Lua script read, decide and write in one step.",
+    "helps": true
+   }
+  },
+  {
+   "id": "redis-down",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Michael Nygard, 'Release It!', the AWS Builders' Library article on timeouts, retries and backoff, and Stripe's post. The choice 'lookups fail open, paid messages fail closed' is taught better here than in any of them; retries, which decide how long a failure really takes, are missing.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/10-redis-down.md:71-72",
+     "quote": "It makes them **fail**, after 0.2 seconds",
+     "what_happens": "True only for the old client in the lab's image (redis-py 5.2.1). Since version 6 the client tries again by itself, so the same settings wait much longer. Measured with CLIENT PAUSE and exactly the lesson's two settings: 5.2.1 fails after 0.2 s, 6.0.0 after 6.0 s, 7.0.0 after 8.8 s, 8.2.1 (current) after 6.6 s. A learner who takes this to work builds the very outage the chapter is about: every request hangs for more than 6 seconds. The image's other libraries are as old (FastAPI 0.115.6, starlette 0.41.3, uvicorn 0.32.1, k6 0.55.0), and updating redis-py without changing this lesson would break this chapter's Check. Source: https://redis.io/docs/latest/develop/clients/redis-py/produsage/",
+     "fix": "Teach the third setting with the two timeouts: retry=Retry(NoBackoff(), 0), with 'from redis.asyncio.retry import Retry' and 'from redis.backoff import NoBackoff'. Tested: 0.2 s on both 5.2.1 and 8.2.1. Then update the image, and add two sentences on why retries make a timeout longer."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/10-redis-down.md:162-163",
+     "quote": "The usual slip: catching every `Exception`.",
+     "what_happens": "This slip passes, and it does more harm than the lesson says. A 429 is an exception too, so guard() swallows it and the limiter is off for good: with a healthy Redis 40 of 40 lookups for one key went through (right code: 11 through, 29 refused). The log even says 'limiter unavailable, letting n7688 through: HTTPException(status_code=429 ...)'. Both tasks show PASS.",
+     "fix": "After the pause, send 40 lookups with one key and expect refusals. Add to the lesson: 'It would also swallow your own 429, and then nobody is limited.'"
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/10-redis-down.md:179",
+     "quote": "the outbox count stays 0",
+     "what_happens": "sms:outbox is never emptied. Line 41 prints 1, line 150 prints 0; I saw 1, then 2, 2, 2, then 3, and a learner who comes from chapter 9 already has more. A number that is not 0 looks as if a code had been sent, which is the one thing this task must prevent.",
+     "fix": "Start the command with redis-cli DEL sms:outbox, or write 'the count does not go up'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-redis-down.md:142-143",
+     "quote": "You need `import logging` and a logger",
+     "what_happens": "All three lines are already in the starter's app.py (lines 12, 16 and 22). The learner searches for what is missing.",
+     "fix": "Write 'The imports and the logger are already there'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-redis-down.md:173-177",
+     "quote": "exactly as before",
+     "what_happens": "Steps 1 and 3 ask for both checks inside the try and both decisions after it. Then a request that the phone's limit refuses also uses up one of the network's 10 tries. In the starter the second check did not run in that case, so it is not exactly as before.",
+     "fix": "Say so in one sentence, or keep the first refusal between the two checks."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "fail_open",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fail_closed",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "fail_open",
+    "what": "asyncio.timeout(0.2) around the limits instead of the client's own timeouts. (Also tried for fail_closed: a small helper that raises the 503. Accepted too.)",
+    "accepted": true,
+    "message": "Redis stopped answering for 2.5 s and a lookup still got 200 in 0.22 s. A broken limiter must not take the whole API down."
+   },
+   "wrong_answer": {
+    "task": "fail_open",
+    "what": "except Exception in guard(), the slip the lesson itself warns about. (Also tried: a timeout of 200, meant as milliseconds, the wrong exception class, and a 503 without Retry-After. All three refused with a message that names the mistake.)",
+    "refused": false,
+    "message": "PASS: Redis stopped answering for 2.5 s and a lookup still got 200 in 0.22 s. A broken limiter must not take the whole API down.",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "Every idea is felt before it is explained: real load, real numbers before and after, and Check messages that name the exact mistake (for example 15 of 40 through with a lock in each server).",
+ "weakest_thing": "Check accepts two broken limiters: one that blocks a key for ever and one that never limits anybody. And the last chapter's promise of 0.2 seconds is false with any current version of the Redis client.",
+ "world_class": "almost",
+ "why": "I know no book or course that teaches this subject so practically. It needs three repairs: the retry setting in chapter 10, two extra requests in the checks, and a run.sh that says when the app did not start."
+}

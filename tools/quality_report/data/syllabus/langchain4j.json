@@ -1,0 +1,524 @@
+{
+ "lab": "langchain4j",
+ "courses": [
+  {
+   "key": "A",
+   "name": "LangChain4j documentation and tutorials, version 1.25.0",
+   "by": "The LangChain4j team",
+   "platform": "docs.langchain4j.dev",
+   "url": "https://docs.langchain4j.dev/",
+   "size": "36 tutorial pages",
+   "rating": "",
+   "learners": "",
+   "updated": "10 December 2026 (release 1.25.0)",
+   "why_best": "The official source, always at the current version, and the widest syllabus of all",
+   "syllabus_from": "The full page index at https://docs.langchain4j.dev/llms.txt , and every heading of 28 tutorial pages",
+   "hands_on": "Free text with code; no checking"
+  },
+  {
+   "key": "B",
+   "name": "Building Agentic AI Systems with Java: Quarkus LangChain4j Workshop",
+   "by": "The Quarkus project",
+   "platform": "quarkus.io",
+   "url": "https://quarkus.io/quarkus-workshop-langchain4j/",
+   "size": "3 sections, 27 steps",
+   "rating": "",
+   "learners": "",
+   "updated": "uses gpt-5.4-mini; no date on the page",
+   "why_best": "The deepest free hands-on course on LangChain4j that we found: it goes on to agents that need approval, survive a restart and are tested",
+   "syllabus_from": "The full list of steps, and the text of 13 of them",
+   "hands_on": "The reader builds two growing apps on their own computer; the finished code of each step is on GitHub; no checking"
+  },
+  {
+   "key": "C",
+   "name": "GenAI for Busy Java Developers (Video Course)",
+   "by": "Frank Greco",
+   "platform": "InformIT (Addison-Wesley, Pearson)",
+   "url": "https://www.informit.com/store/genai-for-busy-java-developers-video-course-9780135498262",
+   "size": "12 lessons",
+   "rating": "",
+   "learners": "",
+   "updated": "19 November 2025",
+   "why_best": "The paid course closest in plan to ours: from neurons and tokens to RAG and agents, for Java developers",
+   "syllabus_from": "The shop page: all 12 lessons with their sub-topics",
+   "hands_on": "Video; the page shows no exercises"
+  },
+  {
+   "key": "D",
+   "name": "Building AI-enabled Java Applications with LangChain4j",
+   "by": "Laurentiu Spilca",
+   "platform": "Pluralsight",
+   "url": "https://www.pluralsight.com/courses/building-ai-enabled-java-applications-langchain4j",
+   "size": "5 modules, 2 h 2 min",
+   "rating": "",
+   "learners": "",
+   "updated": "16 December 2026",
+   "why_best": "The most recently updated paid course on LangChain4j that we found, by the author of Spring Start Here",
+   "syllabus_from": "The course page: full table of contents",
+   "hands_on": "Video; no checking seen"
+  },
+  {
+   "key": "E",
+   "name": "LangChain4j for Beginners",
+   "by": "Microsoft",
+   "platform": "GitHub",
+   "url": "https://github.com/microsoft/LangChain4j-for-Beginners",
+   "size": "5 modules and a testing guide",
+   "rating": "587 GitHub stars",
+   "learners": "",
+   "updated": "video series March 2026; code on LangChain4j 1.24.1",
+   "why_best": "The best known free course for beginners, from a large vendor, kept up to date",
+   "syllabus_from": "All module pages, every heading, and the testing guide",
+   "hands_on": "Run and change ready Spring Boot apps in a cloud editor; no checking"
+  }
+ ],
+ "topics": [
+  {
+   "topic": "How AI works inside: a neuron, predicting the next word, attention",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "covered",
+   "where": "01-ai-basics.md, 02-neurons.md, 03-language-models.md, 06-transformers.md",
+   "note": ""
+  },
+  {
+   "topic": "Tokens, the context window, token usage and cost",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-tokens.md, 12-usage.md",
+   "note": "The prices are those of a model that ends on 14 January 2027, see version"
+  },
+  {
+   "topic": "Embeddings, embedding stores and search by meaning",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-embeddings.md, 22-embedding-stores.md",
+   "note": ""
+  },
+  {
+   "topic": "Calling a model over plain HTTP and with the provider's own SDK",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "07-raw-http.md, 08-openai-sdk.md",
+   "note": "C shows the HTTP call, A the SDK. Our SDK code is for version 4 and does not compile on version 5, see version"
+  },
+  {
+   "topic": "First app with ChatModel: messages, roles, system message",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-first-app.md",
+   "note": ""
+  },
+  {
+   "topic": "Model parameters: temperature, token limit, stop words",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "10-parameters.md",
+   "note": ""
+  },
+  {
+   "topic": "Reasoning models and reasoning effort",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "10-parameters.md:155-156",
+   "note": "Two sentences in Go deeper; the words reasoning effort never appear"
+  },
+  {
+   "topic": "Wrong answers: why models make things up, and how facts in the prompt help",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-hallucinations.md",
+   "note": ""
+  },
+  {
+   "topic": "AI Services: a Java interface that calls the model",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "13-ai-services.md",
+   "note": ""
+  },
+  {
+   "topic": "Prompt templates",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "14-templates.md",
+   "note": ""
+  },
+  {
+   "topic": "Prompt techniques: examples in the prompt, chain of thought, self-check",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "14-templates.md:43-61, 181-182",
+   "note": "Examples in the prompt get a history paragraph and two sentences; chain of thought and self-check are not there"
+  },
+  {
+   "topic": "Structured output into Java records",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "15-structured.md",
+   "note": ""
+  },
+  {
+   "topic": "Checking the model's answer and asking again when it is wrong",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "15-structured.md:203-207, 25-guardrails.md:229-231",
+   "note": "Go deeper only: 'add Bean Validation' and one paragraph on reprompt, no task"
+  },
+  {
+   "topic": "Streaming answers",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "16-streaming.md",
+   "note": ""
+  },
+  {
+   "topic": "Conversation memory, one per user",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "17-memory.md",
+   "note": ""
+  },
+  {
+   "topic": "Data that survives a restart: pgvector for the index, stored conversations",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "17-memory.md:93-94, 22-embedding-stores.md:219-220, 30-capstone.md:254-259",
+   "note": "Named in three chapters; every task keeps its data in memory. B and D teach pgvector, A both"
+  },
+  {
+   "topic": "The assistant as a web API with Spring Boot",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "18-rest-api.md, 30-capstone.md",
+   "note": "B does it with Quarkus, which our lab only names"
+  },
+  {
+   "topic": "Tools: the model calls your Java methods",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "19-tools.md",
+   "note": ""
+  },
+  {
+   "topic": "A person approves before a tool or an agent acts",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "partly",
+   "where": "28-workflows.md:246-247, 19-tools.md:154-155",
+   "note": "One paragraph in Go deeper and one quiz answer. spring-ai 08-tool-safety.md teaches it for Spring AI"
+  },
+  {
+   "topic": "Using an MCP server from Java",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "20-mcp-client.md",
+   "note": ""
+  },
+  {
+   "topic": "Writing your own MCP server in Java",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "21-mcp-server.md",
+   "note": "Over stdio only, and the lesson wrongly says the library cannot do HTTP, see factual_errors"
+  },
+  {
+   "topic": "Loading and splitting documents: text, PDF, Word",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "23-rag.md",
+   "note": "Tasks read text files only; PDF and Word are one sentence (23:89-91)"
+  },
+  {
+   "topic": "RAG: answers from your own documents, with their sources",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "23-rag.md, 30-capstone.md",
+   "note": ""
+  },
+  {
+   "topic": "Better RAG: rewriting the question, choosing the store, re-ranking, several searches",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "partly",
+   "where": "23-rag.md:235-237",
+   "note": "One paragraph in Go deeper. B only changes how the found text is put into the prompt"
+  },
+  {
+   "topic": "Local models, and routing each question to a cheap or a strong model",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "24-local-models.md",
+   "note": ""
+  },
+  {
+   "topic": "Guardrails and prompt injection",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "25-guardrails.md",
+   "note": ""
+  },
+  {
+   "topic": "When the provider fails: timeouts, retries, a fallback answer",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "partly",
+   "where": "07-raw-http.md:255-267, 09-first-app.md:208-209, 28-workflows.md:240-241",
+   "note": "Go deeper only, no task; no fallback model or answer. B has a full step on it, A the settings"
+  },
+  {
+   "topic": "Seeing every call: a listener with tokens and duration",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "26-observability.md",
+   "note": ""
+  },
+  {
+   "topic": "Metrics, traces and a dashboard",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "partly",
+   "where": "26-observability.md:219-224",
+   "note": "One paragraph names the Micrometer module; traces appear in the history step only"
+  },
+  {
+   "topic": "Evaluation: a golden set, a second model as judge",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "26-observability.md",
+   "note": "The judge is one paragraph in Go deeper"
+  },
+  {
+   "topic": "Automated tests with a fake model (JUnit, mocks)",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "26-observability.md:93-103",
+   "note": "Explained, but learners never write one; the words JUnit and mock do not appear"
+  },
+  {
+   "topic": "Agents and workflows: in sequence, by condition, in a loop, in parallel",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "27-agents.md, 28-workflows.md",
+   "note": "C explains agents only"
+  },
+  {
+   "topic": "A supervisor agent that chooses the next agent",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "29-supervisor.md",
+   "note": ""
+  },
+  {
+   "topic": "Agents in production: skills, agents on other servers (A2A), saving state and carrying on after a crash",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "partly",
+   "where": "29-supervisor.md:213-214",
+   "note": "A2A is one sentence; skills and saved state are not there. Searched: skill, checkpoint, resume, persist, recover"
+  },
+  {
+   "topic": "Pictures and speech as input",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "elsewhere",
+   "where": "spring-ai: 15-vision.md",
+   "note": "Pictures there, in Spring AI. Speech is taught nowhere on the platform's Java labs; here only class names (08:158, 09:217)"
+  }
+ ],
+ "version": {
+  "ours": "LangChain4j 1.24.0 (agents and MCP server 1.24.0-beta34), openai-java 4.111.0, Spring Boot 4.2.0, chat model gpt-4o-mini",
+  "current": "LangChain4j 1.25.0 (10 December 2026), openai-java 5.12.1 (23 December 2026), Spring Boot 4.2.1 (18 December 2026)",
+  "source": "https://github.com/langchain4j/langchain4j/releases , https://github.com/openai/openai-java/blob/main/CHANGELOG.md , https://github.com/spring-projects/spring-boot/releases , https://developers.openai.com/api/docs/deprecations",
+  "problem": "URGENT: OpenAI shuts down gpt-4o-mini in its API on 14 January 2027 (replacement: gpt-6-luna). The lessons name it 31 times in 10 chapters, with prices, token counts and real answers. The new model takes temperature, and tools on the Chat Completions API, only with reasoning effort none (https://docs.langchain4j.dev/tutorials/model-parameters , https://developers.openai.com/api/docs/models/gpt-6-luna), and the solution code of 16 chapters sets temperature, so the gateway or the code must send that setting. SECOND: chapter 8 teaches openai-java 4; version 5 (6 December 2026) changed the getters, so the lesson's choices().get(0).message().content().orElse(\"\") no longer compiles there (https://github.com/openai/openai-java/blob/v5.0.0/docs/v5-migration/README.md). THIRD: LangChain4j is one minor version behind; 1.24.1 brought security fixes (media from URLs, parser limits, SQL filters) and 1.25.0 added tool approval, tool guardrails and resuming agents."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Move the course to a current model, and teach reasoning effort next to temperature",
+   "why": "The course's model stops on 14 January 2027. With its replacement, chapter 10's temperature lesson works only when reasoning is switched off, and the lab gives reasoning models two sentences. Courses A, C and E all teach them.",
+   "size": "a chapter"
+  },
+  {
+   "what": "A person approves before a tool or an agent acts",
+   "why": "The lab says 'ask a human before anything that spends money' and never shows how. The workshop has a full step on it, and LangChain4j 1.25 made tool approval a main feature.",
+   "size": "a chapter"
+  },
+  {
+   "what": "When the provider fails: timeouts, retries, and what the passenger sees",
+   "why": "It is the first thing that breaks in a live app. The lab has it only in optional steps: the streaming tasks pass an error on, but no task sets a timeout, a retry or a fallback.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Data that survives a restart: pgvector for the index and stored conversations",
+   "why": "Three of the five courses build on PostgreSQL with pgvector. In our capstone everything is lost when the app restarts.",
+   "size": "a chapter"
+  },
+  {
+   "what": "JUnit tests with a fake model, then metrics and traces",
+   "why": "Four of the five courses teach how to test this code. Here the checks are written for the learner, who never writes a test, and tracing is only named.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Better RAG: rewrite follow-up questions, read PDF files, re-rank",
+   "why": "Real documents are PDFs and real users ask follow-up questions. The lab names the classes in one paragraph.",
+   "size": "a chapter"
+  }
+ ],
+ "ours_goes_further": [
+  "The learner builds a neuron, a next-word model, softmax and attention in plain Java before any library; of the five only C touches this theory.",
+  "Raw HTTP and the provider's SDK come before the framework, so the learner sees what LangChain4j does for them.",
+  "Real MCP messages on the wire are shown, including how a client tries the 2026 protocol first and then falls back to the older one.",
+  "Real wrong answers are shown and then fixed, for example a model that chooses worse among 14 tools than among 2.",
+  "All 60 tasks are checked automatically against a fake model; none of the five courses does this."
+ ],
+ "factual_errors": [
+  {
+   "where": "chapters/21-mcp-server.md:216",
+   "text": "For a shared service, use Streamable HTTP; the community module does not offer it",
+   "correct": "The community module offers it: JdkHttpMcpServerTransport and McpHttpHandler serve stateless Streamable HTTP, and both are in 1.24.0-beta34, the version the lab uses",
+   "source": "https://docs.langchain4j.dev/tutorials/mcp-stdio-server , section Streamable HTTP servers; source jar of langchain4j-community-mcp-server 1.24.0-beta34 on Maven Central"
+  },
+  {
+   "where": "chapters/25-guardrails.md:231",
+   "text": "configured maximum (2 retries by default: `MAX_RETRIES_DEFAULT = 2` in the 1.24 jar)",
+   "correct": "The 2 counts the first answer too, so the default is one retry or reprompt",
+   "source": "https://docs.langchain4j.dev/tutorials/guardrails , section Configuration; the comment on MAX_RETRIES_DEFAULT in OutputGuardrailsConfig.java of 1.24.0 says the same"
+  },
+  {
+   "where": "chapters/10-parameters.md:155",
+   "text": "**Reasoning models.** Newer \"reasoning\" models think before answering and often ignore temperature",
+   "correct": "OpenAI's current models do not ignore it: they accept temperature only when reasoning effort is none",
+   "source": "https://docs.langchain4j.dev/tutorials/model-parameters"
+  }
+ ],
+ "verdict": "The lab teaches more of the ground under LangChain4j than any of the five courses, and covers the library's main parts from AI Services to a supervisor. It stops short of production: no approval, no failure handling, no database, no tests written by the learner, and its model must be replaced before 14 January 2027."
+}

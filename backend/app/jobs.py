@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import time
@@ -23,7 +24,7 @@ from pathlib import Path
 from docker.errors import APIError, ImageNotFound, NotFound
 from sqlalchemy.engine import make_url
 
-from . import containers, services, shared
+from . import containers, limits, services, shared
 from .config import get_settings
 from .labs import CHECKER_IMAGE, all_labs
 from .leagues import leagues_job
@@ -78,7 +79,7 @@ def run(name: str) -> JobResult:
 
 def wanted_images() -> dict[str, bool]:
     """Every image the labs use, and whether it is built here (True) or pulled from a registry (False)."""
-    out: dict[str, bool] = {CHECKER_IMAGE: True, services.RELAY_IMAGE: False}
+    out: dict[str, bool] = {CHECKER_IMAGE: True, services.EGRESS_IMAGE: True, services.RELAY_IMAGE: False}
     for lab in all_labs():
         out[lab.image] = True
         if lab.check.image:
@@ -146,7 +147,7 @@ def networks_job(min_age: float = NETWORK_MIN_AGE_SECONDS) -> tuple[bool, str]:
         machine = containers.container_name(int(user), lab)
         # The same lock as starting the machine, so a learner arriving right now is never cut off.
         with shared.lock(machine, wait=30):
-            group = containers.mine(client.containers.list(all=True, filters={"label": [f"labbox.user={user}", f"labbox.lab={lab}"]}))
+            group = containers.mine(client.containers.list(ignore_removed=True, all=True, filters={"label": [f"labbox.user={user}", f"labbox.lab={lab}"]}))
             if group:
                 continue
             try:
@@ -241,9 +242,28 @@ def _rotate(folder: Path, keep: int) -> int:
     return min(len(backups), keep)
 
 
+# ---------- database files of an older version ----------
+
+OLD_DATA_DAYS = 14
+
+
+def old_data_job() -> tuple[bool, str]:
+    """Remove the database files that a release set aside (services.ensure_services) two weeks ago or more. No machine
+    reads them: the lab's database started again on the new version, filled by the chapter setups."""
+    removed, freed, limit = 0, 0.0, time.time() - OLD_DATA_DAYS * 86400
+    for folder in get_settings().VOLUMES_DIR.glob("u*/*.services"):
+        for old in services.old_data_folders(folder):
+            if (old / services.OLD_DATA_MARK).stat().st_mtime < limit:
+                freed += limits.folder_mb(old)
+                shutil.rmtree(old, ignore_errors=True)
+                removed += 1
+    return True, f"removed {removed} old database folders ({freed:.0f} MB)" if removed else "nothing to remove"
+
+
 JOBS: dict[str, Callable[[], tuple[bool, str]]] = {
     "images": images_job,
     "networks": networks_job,
     "backup": backup_job,
     "leagues": leagues_job,  # the league week's results (6 December; app/leagues.py)
+    "old_data": old_data_job,
 }

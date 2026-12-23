@@ -6,7 +6,7 @@ import os
 import shutil
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -27,9 +27,9 @@ RESULT_PREFIX = "@@RESULT "
 METRIC_PREFIX = "@@METRIC "
 MAX_METRICS = 20
 OUTPUT_TAIL_CHARS = 4000
-MAX_COPY_BYTES = 20 * 1024 * 1024
+MAX_COPY_BYTES = 50 * 1024 * 1024  # a few programs built with `go build` fit too
 CHECK_PIDS_LIMIT = 1024  # upper bound; a check gets min(this, the lab's own pids_limit)
-NO_RESULT = "No result reported (did your code crash?)"
+NO_RESULT = "Check could not finish this task: the program stopped before it was done. The reason is in Output."
 
 
 class TaskResult(BaseModel):
@@ -94,21 +94,41 @@ async def check_slot(user_id: int) -> AsyncIterator[None]:
 # ---------- preparing the throwaway copy ----------
 
 
+# What a build tool makes again from the source: never copied for a check. The jar of one Spring Boot chapter can be
+# over 100 MB, and after the lesson's own `mvn package` every Check was refused (24 December).
+BUILD_FOLDERS = {"target": {"pom.xml", "Cargo.toml"}, "build": {"build.gradle", "build.gradle.kts"}}
+
+
+def _walk_for_check(src: Path) -> Iterator[tuple[Path, list[str], list[str]]]:
+    """os.walk over what a check gets: without ignored files and build folders, never through symlinks."""
+    for dirpath, dirnames, filenames in os.walk(src, followlinks=False):
+        names = set(dirnames) | set(filenames)
+        built = {folder for folder, marks in BUILD_FOLDERS.items() if marks & names}
+        dirnames[:] = [d for d in dirnames if d not in built and not workspace_files.is_ignored(d)]
+        yield Path(dirpath), dirnames, [f for f in filenames if not workspace_files.is_ignored(f)]
+
+
+def _too_big(src: Path) -> str:
+    """Says which files to look at, so the learner can do something about it."""
+    files = [(p.stat().st_size, p.relative_to(src)) for here, _, names in _walk_for_check(src) for n in names
+             if (p := here / n).is_file() and not p.is_symlink()]
+    largest = sorted(files, key=lambda f: f[0], reverse=True)[:3]
+    listed = ", ".join(f"{path} ({size / 1024 / 1024:.0f} MB)" for size, path in largest)
+    return (f"Your files are larger than {MAX_COPY_BYTES // 1024 // 1024} MB together, so Check cannot copy them. The largest: {listed}. "
+            f"Delete what you do not need, for example with `rm {largest[0][1]}`, and press Check again.")
+
+
 def copy_workspace(src: Path, dst: Path) -> None:
-    """Copy the user's files, skipping ignored folders and never following symlinks. Caps total size."""
+    """Copy the user's files, skipping ignored and build folders and never following symlinks. Caps total size."""
     total = 0
     src = src.resolve()
-    for dirpath, dirnames, filenames in os.walk(src, followlinks=False):
-        dirnames[:] = [d for d in dirnames if not workspace_files.is_ignored(d)]
-        here = Path(dirpath)
+    for here, dirnames, filenames in _walk_for_check(src):
         out_dir = dst / here.relative_to(src)
         out_dir.mkdir(parents=True, exist_ok=True)
         for d in dirnames:
             if (here / d).is_symlink():
                 os.symlink(os.readlink(here / d), out_dir / d)
         for name in filenames:
-            if workspace_files.is_ignored(name):
-                continue
             p = here / name
             if p.is_symlink():
                 # Copy the link itself. Inside the check container it can only point at that container's files.
@@ -118,20 +138,27 @@ def copy_workspace(src: Path, dst: Path) -> None:
                 continue
             total += p.stat().st_size
             if total > MAX_COPY_BYTES:
-                raise HTTPException(413, "Your workspace is larger than 20 MB, delete some files and try again")
+                raise HTTPException(413, _too_big(src))
             shutil.copyfile(p, out_dir / name, follow_symlinks=False)
 
 
 # ---------- parsing ----------
 
 
+def _marked(logs: str, prefix: str) -> Iterator[str]:
+    """What follows the prefix, for every line that has it. Not only at the start of a line: code under test may have
+    left its last line open (print(x, end=" "), process.stdout.write), and the result then stands right behind that text."""
+    for line in logs.split("\n"):
+        _, mark, rest = line.partition(prefix)
+        if mark:
+            yield rest
+
+
 def parse_results(logs: str, lab: LabConfig, chapter_id: str) -> list[TaskResult]:
     reported: dict[str, _RawResult] = {}
-    for line in logs.splitlines():
-        if not line.startswith(RESULT_PREFIX):
-            continue
+    for text in _marked(logs, RESULT_PREFIX):
         try:
-            r = _RawResult.model_validate_json(line[len(RESULT_PREFIX):])
+            r = _RawResult.model_validate_json(text)
         except ValidationError:
             continue
         prev = reported.get(r.task)
@@ -160,11 +187,9 @@ def parse_results(logs: str, lab: LabConfig, chapter_id: str) -> list[TaskResult
 def parse_metrics(logs: str) -> list[Metric]:
     """@@METRIC lines; a name reported twice keeps its last value."""
     found: dict[str, Metric] = {}
-    for line in logs.splitlines():
-        if not line.startswith(METRIC_PREFIX):
-            continue
+    for text in _marked(logs, METRIC_PREFIX):
         try:
-            m = Metric.model_validate_json(line[len(METRIC_PREFIX):])
+            m = Metric.model_validate_json(text)
         except ValidationError:
             continue
         m.name = m.name[:64]
@@ -323,7 +348,12 @@ def run_check(session: Session, user: User, lab: LabConfig, chapter_id: str, onl
     lab.chapter(chapter_id)  # 404 if unknown
     if lab.check.mode in ("live", "machine"):
         containers.get_workspace(session, user, lab, chapter_id)  # this chapter's starter folder is in (plan A)
-        ws = containers.ensure_workspace(session, user, lab, chapter_id)  # the system must be running to be checked
+        ws = containers.ensure_workspace(session, user, lab, chapter_id, rebuild=False)  # it must be running to be checked
+        if lab.chapter(chapter_id).setup and not progress.chapter_progress(session, user.id, lab.id, chapter_id).setup_done:
+            # A release gave the lab a new database while this page was open: the chapter's data goes in before it is judged.
+            from . import lab_setup
+
+            lab_setup.run_setup(session, user, lab, chapter_id)
         res = check_running(lab, chapter_id, ws)
     else:
         ws = containers.get_workspace(session, user, lab, chapter_id)

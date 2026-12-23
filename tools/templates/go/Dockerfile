@@ -1,1 +1,1 @@
-FROM labbox/go:v1
+FROM labbox/go:v2

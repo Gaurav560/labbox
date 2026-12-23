@@ -6,6 +6,7 @@ import subprocess
 from collections.abc import Iterator
 
 import pytest
+from image_names import base
 from sqlmodel import Session
 
 from app import containers, services
@@ -32,7 +33,7 @@ def get_lab(lab_id: str):
 def sysbox_lab(packages: list[str] | None = None, root=None):
     lab = get_lab(LAB)
     ws = lab.workspace.model_copy(update={"network": "lab", "packages": packages or []})
-    update = {"runtime": "sysbox", "image": "labbox/docker:v1", "workspace": ws, "ide": False}
+    update = {"runtime": "sysbox", "image": base("docker"), "workspace": ws, "ide": False}
     if root is not None:  # a machine-mode lab whose tests are in `root`/tests
         update |= {"root": root, "check": lab.check.model_copy(update={"mode": "machine", "command": ["sh", "/check/tests/run.sh"],
                                                                          "timeout_seconds": 60})}
@@ -56,8 +57,8 @@ def _sysbox_ready() -> bool:
         import docker
 
         c = docker.from_env()
-        return "sysbox-runc" in c.info().get("Runtimes", {}) and bool(c.images.get("labbox/docker:v1")) \
-            and bool(c.images.get("labbox/egress:v1"))
+        return "sysbox-runc" in c.info().get("Runtimes", {}) and bool(c.images.get(base("docker"))) \
+            and bool(c.images.get(base("egress")))
     except Exception:
         return False
 
@@ -149,7 +150,7 @@ def _kube_ready() -> bool:
     try:
         import docker
 
-        return _sysbox_ready() and bool(docker.from_env().images.get("labbox/kube:v1"))
+        return _sysbox_ready() and bool(docker.from_env().images.get(base("kube")))
     except Exception:
         return False
 
@@ -159,7 +160,7 @@ def kube_machine() -> Iterator[str]:
     init_db()
     uid = random.randint(10_000_000, 99_000_000)
     lab = sysbox_lab(["docker"])
-    lab = lab.model_copy(update={"image": "labbox/kube:v1",
+    lab = lab.model_copy(update={"image": base("kube"),
                                  "resources": lab.resources.model_copy(update={"memory": "2g", "pids_limit": 2048})})
     with Session(engine) as s:
         user = User(id=uid, username=f"kube{random.randint(0, 10**9)}", password_hash="x")
@@ -278,3 +279,37 @@ def test_the_learners_terminal_can_use_docker(machine: str):
         assert b"DOCKER_42" in seen, seen.decode(errors="replace")[-400:]
     finally:
         containers.close_shell(ws.container_name, raw, session_file)
+
+
+def breaks(name: str, times: int = 3) -> None:
+    """The learner's breaks: the platform stops an idle machine and starts it again when they come back."""
+    for _ in range(times):
+        c = containers.client().containers.get(name)
+        c.stop(timeout=10)
+        c.start()
+        assert containers.wait_machine_ready(name), sh(name, "tail -n 5 /var/log/dockerd.log").stdout
+
+
+@pytest.mark.docker
+@needs_sysbox
+def test_docker_comes_back_after_every_break(machine: str):
+    """Docker ends without tidying up when the machine stops, and its pid file survives in /run. The number in it soon
+    belongs to another process, and dockerd then refused to start: from the second break on, a machine without Docker."""
+    assert containers.wait_machine_ready(machine)
+    sh(machine, "mkdir -p /tmp/b && cd /tmp/b && printf 'FROM scratch\\nCOPY hi.txt /\\n' > Dockerfile && echo hello > hi.txt "
+                "&& docker build -q -t kept .")
+    breaks(machine)
+    out = sh(machine, "docker info --format '{{.ServerVersion}}'; docker images --format '{{.Repository}}'")
+    assert out.returncode == 0 and "kept" in out.stdout.split(), out.stdout + out.stderr  # and what the learner built is there
+
+
+@pytest.mark.docker
+@pytest.mark.skipif(not _kube_ready(), reason="Sysbox or labbox/kube not available")
+def test_kubernetes_comes_back_after_every_break(kube_machine: str):
+    """The cluster comes back, with what the learner made in it."""
+    assert containers.wait_machine_ready(kube_machine)
+    out = sh(kube_machine, "kubectl create configmap kept --from-literal=a=b")
+    assert out.returncode == 0, out.stderr
+    breaks(kube_machine)
+    out = sh(kube_machine, "kubectl get node lab --no-headers; kubectl get configmap kept -o jsonpath='{.data.a}'", timeout=150)
+    assert " Ready " in out.stdout and out.stdout.endswith("b"), out.stdout + out.stderr

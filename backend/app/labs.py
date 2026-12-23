@@ -50,7 +50,7 @@ SERVICE_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 RESERVED_SERVICE_NAMES = {"workspace", "gateway", "checker"}
 # Extra capabilities a service may ask for (only when it runs as the image's own user).
 SERVICE_CAPS = {"CHOWN", "SETUID", "SETGID", "FOWNER", "DAC_OVERRIDE"}
-CHECKER_IMAGE = "labbox/checker:v1"
+CHECKER_IMAGE = "labbox/checker:v2"
 COVER_TYPES = {".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 COVER_MAX_BYTES = 512 * 1024
 
@@ -78,7 +78,7 @@ class CheckConfig(_Strict):
     # machine, against its own Docker; the tests are copied to /check/tests for the run and the learner's folder is
     # the working directory.
     mode: Literal["fresh", "live", "machine"] = "fresh"
-    image: str | None = None  # live mode: checker image (default labbox/checker:v1)
+    image: str | None = None  # live mode: checker image (default labbox/checker:v2)
     mount_workspace: Literal["ro"] | None = None  # live mode: also mount the learner's files read-only
 
 
@@ -209,6 +209,9 @@ class Chapter(_Strict):
     # root (default) or learner. Lab containers drop every capability, so root cannot write the
     # learner's files; setups that build files in /workspace (a git repo, say) run as the learner.
     setup_user: Literal["root", "learner"] = "root"
+    # The setup starts programs that must keep running (database sessions that hold a lock, say). They end with the
+    # machine, which stops a few minutes after the learner leaves: with this, the setup runs again when they come back.
+    setup_every_start: bool = False
 
 
 class Need(_Strict):
@@ -316,6 +319,8 @@ class LabConfig(_Strict):
         for c in self.chapters:
             if c.setup and c.setup_target != "workspace" and c.setup_target not in names:
                 raise ValueError(f"chapter {c.id}: setup_target {c.setup_target!r} is not a service")
+            if c.setup_every_start and not c.setup:
+                raise ValueError(f"chapter {c.id}: setup_every_start needs a setup")
         return self
 
     def services_upto(self, upto: int | None) -> list["Service"]:

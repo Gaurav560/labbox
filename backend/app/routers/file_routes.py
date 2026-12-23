@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
@@ -20,11 +20,21 @@ router = APIRouter(prefix="/api/labs/{lab_id}/files", tags=["files"], dependenci
 class FileContent(BaseModel):
     path: str
     content: str
+    version: str | None = None
+
+
+class FileSave(BaseModel):
+    path: str
+    content: str
+    # The version the editor last had. If the file on disk is another one now (git merge, a formatter, a second window),
+    # nothing is written and the answer is 409: an old text must not silently replace a newer one.
+    base: str | None = None
 
 
 class Saved(BaseModel):
     saved: bool
     bytes: int
+    version: str | None = None
 
 
 class NewEntry(BaseModel):
@@ -65,14 +75,17 @@ def tree(ws: Workspace = Depends(workspace)) -> list[wf.FileNode]:
 
 @router.get("/content", response_model=FileContent)
 def read(path: str = Query(...), ws: Workspace = Depends(active_workspace)) -> FileContent:
-    return FileContent(path=path, content=wf.read_file(root(ws), path, get_settings().MAX_FILE_BYTES))
+    version = wf.version(root(ws), path)  # before the text: a change in between is then noticed at the next look
+    return FileContent(path=path, content=wf.read_file(root(ws), path, get_settings().MAX_FILE_BYTES), version=version)
 
 
 @router.put("/content", response_model=Saved)
-def write(body: FileContent, ws: Workspace = Depends(active_workspace)) -> Saved:
+def write(body: FileSave, ws: Workspace = Depends(active_workspace)) -> Saved:
     limits.check_disk(ws.user_id)  # over the quota: saving is refused, deleting still works
+    if body.base is not None and wf.version(root(ws), body.path) != body.base:
+        raise HTTPException(409, "The file was changed outside the editor")
     n = wf.write_file(root(ws), body.path, body.content, get_settings().MAX_FILE_BYTES)
-    return Saved(saved=True, bytes=n)
+    return Saved(saved=True, bytes=n, version=wf.version(root(ws), body.path))
 
 
 @router.post("/new", response_model=Flag, response_model_exclude_none=True)

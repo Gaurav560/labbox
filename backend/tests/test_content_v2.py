@@ -9,7 +9,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from app import containers, labs
-from app.checker import parse_metrics
+from app.checker import parse_metrics, parse_results
 from app.config import get_settings
 from app.db import init_db
 from app.labs import LabError, load_lab, load_labs
@@ -168,6 +168,21 @@ def test_parse_metrics():
     assert [(m.name, m.value) for m in parse_metrics(logs)] == [("p95_ms", 150), ("rps", 90)]
 
 
+def test_a_result_is_found_behind_text_the_learner_left_open():
+    """print(x, end=" ") or process.stdout.write in the learner's code: the result then does not start its line. Right code
+    was refused for that. A line separator inside a message (JavaScript does not escape it) must not cut the result either."""
+    lab = load_lab(LABS_DIR / LAB)
+    first, second = (t.id for t in lab.chapter(CH).tasks[:2])
+    logs = (f'5 10 @@RESULT {{"task": "{first}", "passed": true, "message": "ok"}}\r\n'
+            f'@@RESULT {{"task": "{second}", "passed": true, "message": "two\u2028lines"}}\n'
+            '99% @@METRIC {"name": "rps", "value": 90}')
+    assert [r.passed for r in parse_results(logs, lab, CH)][:2] == [True, True]
+    assert [m.name for m in parse_metrics(logs)] == ["rps"]
+    # A failure still wins over a "passed" line that the learner's own code printed.
+    logs += f'\nx @@RESULT {{"task": "{first}", "passed": false, "message": "no"}}'
+    assert not parse_results(logs, lab, CH)[0].passed
+
+
 # ---------- routes ----------
 
 
@@ -219,6 +234,28 @@ def test_predict_flow(client: TestClient):
     progress = client.get(f"/api/labs/{LAB}/chapters/{CH}/progress", headers=h).json()
     assert progress["predicts"][str(PREDICT_STEP)]["solved"] is True
     assert client.get(f"/api/labs/{LAB}/chapters/{CH}/progress", headers=auth(client)).json()["predicts"] == {}
+
+
+def test_a_wrong_pick_from_before_never_switches_off_todays_right_option(client: TestClient):
+    """A release may put a question's options in another order (24 December: many answers had always been the longest
+    option). Stored picks are places in the list, so an old wrong pick can now point at the right answer."""
+    from sqlmodel import Session
+
+    from app.db import engine
+    from app.models import PredictAnswer
+
+    h = auth(client)
+    uid = client.get("/api/me", headers=h).json()["id"]
+    answer = _ch1_steps()[PREDICT_STEP].predict.answer
+    other = next(i for i in range(4) if i != answer)
+    with Session(engine) as s:
+        for choice in (answer, other):
+            s.add(PredictAnswer(user_id=uid, lab_id=LAB, chapter_id=CH, step_index=PREDICT_STEP, choice=choice, correct=False))
+        s.commit()
+    progress = client.get(f"/api/labs/{LAB}/chapters/{CH}/progress", headers=h).json()
+    assert progress["predicts"][str(PREDICT_STEP)]["wrong"] == [other]
+    r = client.post(f"/api/labs/{LAB}/chapters/{CH}/predict", json={"step": PREDICT_STEP, "choice": answer}, headers=h).json()
+    assert r["solved"] is True
 
 
 def test_predict_bad_input(client: TestClient):

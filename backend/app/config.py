@@ -36,12 +36,15 @@ class Settings(BaseSettings):
     PAYWALL: bool = True  # false: every lab open to every account (tests; a local dev server if wanted)
     # Custom labs (owner, 9 December; app/custom_labs.py): Pro learners, 2 a month, a stronger model, a daily spend cap.
     CUSTOM_LABS_DIR: Path = Path("/srv/labbox/custom-labs")
-    CUSTOM_LAB_MODEL: str = "gpt-4.1"
-    CUSTOM_LAB_PRICE_IN: float = 2.0  # USD per million tokens (gpt-4.1)
-    CUSTOM_LAB_PRICE_OUT: float = 8.0
+    # Was gpt-4.1 (OpenAI switches it off on 14 January 2027). gpt-6.1-terra wrote three test labs that passed their own
+    # checks at the first try, for half the price a token (DECISIONS.md, 24 December).
+    CUSTOM_LAB_MODEL: str = "gpt-6.1-terra"
+    CUSTOM_LAB_PRICE_IN: float = 1.0  # USD per million tokens
+    CUSTOM_LAB_PRICE_OUT: float = 5.0
     CUSTOM_LAB_MONTHLY: int = 2
     CUSTOM_LAB_DAILY_USD: float = 10.0  # the whole site, per India day
     CUSTOM_LAB_FIX_ROUNDS: int = 3
+    CUSTOM_LAB_REASONING: str = "medium"  # how long a gpt-5 or newer model thinks first: none, low, medium, high
     CUSTOM_LAB_PROVIDER: str = "openai"  # fake in tests: a canned spec, no OpenAI
     CUSTOM_LAB_INLINE: bool = False  # build in the request (tests) instead of a background thread
     SERVICE_DATA_MAX_MB: int = 1024  # one lab's databases (seeded data included)
@@ -112,15 +115,16 @@ class Settings(BaseSettings):
     # OpenAI for every alias (owner, 23 November: "use open ai" for the tutor; Ollama no longer runs on this
     # laptop). ai-chat and ai-embed are the Spring AI course's; lab-chat-smart is the tutor and the design grader.
     # Every call still goes through the gateway's budget and log. lab-code (editor ghost text) needs a
-    # fill-in-the-middle model, which gpt-4o-mini is not; since 1 December (owner: "turn it on") code_complete asks it
-    # in chat form for the text at the cursor instead, within the completion bucket's own limits.
+    # fill-in-the-middle model, which OpenAI's chat models are not; since 1 December (owner: "turn it on") code_complete
+    # asks one in chat form for the text at the cursor instead, within the completion bucket's own limits.
+    # gpt-6-luna since 24 December: OpenAI switches gpt-4o-mini off on 14 January 2027 (DECISIONS.md).
     LLM_MODELS: str = (
-        "lab-chat=openai/gpt-4o-mini,lab-chat-smart=openai/gpt-4o-mini,lab-embed=openai/text-embedding-3-small,lab-code=openai/gpt-4o-mini,"
-        "ai-chat=openai/gpt-4o-mini,ai-embed=openai/text-embedding-3-small"
+        "lab-chat=openai/gpt-6-luna,lab-chat-smart=openai/gpt-6-luna,lab-embed=openai/text-embedding-3-small,lab-code=openai/gpt-6-luna,"
+        "ai-chat=openai/gpt-6-luna,ai-embed=openai/text-embedding-3-small"
     )
     OLLAMA_URL: str = "http://127.0.0.1:11434"
     LLM_DAILY_TOKENS: int = 50_000  # per user, per UTC day, all labs and the tutor together
-    LLM_RPM: int = 20  # requests per minute per user
+    LLM_RPM: int = 60  # requests per minute per user (20 until 24 December: one command of the evals course makes 30 calls)
     LLM_MAX_TOKENS: int = 1024  # cap on the reply length of one request
     LLM_TIMEOUT_SECONDS: float = 120
     # VS Code in the lab (openvscode-server, downloaded once by scripts/openvscode.sh and mounted

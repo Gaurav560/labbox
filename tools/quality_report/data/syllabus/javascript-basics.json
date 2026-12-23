@@ -1,0 +1,579 @@
+{
+ "lab": "javascript-basics",
+ "courses": [
+  {
+   "key": "A",
+   "name": "The Complete JavaScript Course",
+   "by": "Jonas Schmedtmann",
+   "platform": "Udemy",
+   "url": "https://github.com/jonasschmedtmann/complete-javascript-course",
+   "size": "21 sections, 332 lectures, 71 h 10 m (as listed by onlinecourseing.com)",
+   "rating": "4.7 from 234,353 ratings (as listed by onlinecourseing.com, checked 14 October 2026)",
+   "learners": "1,045,002 (as listed by onlinecourseing.com)",
+   "updated": "October 2025 (as listed by onlinecourseing.com)",
+   "why_best": "The JavaScript course with the most learners I found, more than a million",
+   "syllabus_from": "Not read on Udemy itself. All 18 section folders of the instructor's public repository (the address given here), and the lesson titles in the code of sections 1, 2, 3, 8, 9, 10, 12, 14, 16 and 17; numbers from https://onlinecourseing.com/best-javascript-courses/",
+   "hands_on": "A project in most sections and coding challenges; I found no statement that work is checked automatically"
+  },
+  {
+   "key": "B",
+   "name": "Foundations and JavaScript courses",
+   "by": "The Odin Project, open source community",
+   "platform": "theodinproject.com (free)",
+   "url": "https://www.theodinproject.com/paths/foundations/courses/foundations",
+   "size": "",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "Free and open source, and built around projects made on the learner's own computer",
+   "syllabus_from": "https://www.theodinproject.com/paths/foundations/courses/foundations and https://www.theodinproject.com/paths/full-stack-javascript/courses/javascript (full lesson lists), five lesson pages, and the public exercises at https://github.com/TheOdinProject/javascript-exercises",
+   "hands_on": "Small exercises that must pass ready-made Jest tests, run by the learner, and projects such as rock paper scissors, a to-do list and Battleship that learners check themselves"
+  },
+  {
+   "key": "C",
+   "name": "The Modern JavaScript Tutorial",
+   "by": "Ilya Kantor",
+   "platform": "javascript.info (free)",
+   "url": "https://javascript.info/",
+   "size": "Three parts: the language, the browser, and extra articles",
+   "rating": "",
+   "learners": "",
+   "updated": "22 December 2026",
+   "why_best": "Very complete and still being updated; onlinecourseing.com calls it the most thorough free JavaScript course on the web",
+   "syllabus_from": "https://javascript.info/ (full table of contents)",
+   "hands_on": "Tasks with solutions at the end of articles; some open in a sandbox with automatic tests"
+  },
+  {
+   "key": "D",
+   "name": "JavaScript Certification (v9)",
+   "by": "freeCodeCamp",
+   "platform": "freecodecamp.org (free)",
+   "url": "https://www.freecodecamp.org/learn/javascript-v9/",
+   "size": "31 modules and an exam of 50 questions",
+   "rating": "",
+   "learners": "",
+   "updated": "Announced on 8 December 2025",
+   "why_best": "Free, very hands-on, with automatic tests in every lab: the closest match to our own format",
+   "syllabus_from": "The course page did not render for me; full module and lab list from its public repository, https://raw.githubusercontent.com/freeCodeCamp/freeCodeCamp/main/curriculum/structure/superblocks/javascript-v9.json, and the announcement at https://www.freecodecamp.org/news/freecodecamps-new-javascript-certification-is-now-live/",
+   "hands_on": "Workshops and labs that must pass automatic tests, quizzes of 20 questions, five projects and an exam"
+  },
+  {
+   "key": "E",
+   "name": "Learn web development: Dynamic scripting with JavaScript",
+   "by": "Mozilla, MDN",
+   "platform": "developer.mozilla.org (free)",
+   "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting",
+   "size": "23 tutorials and challenges",
+   "rating": "",
+   "learners": "",
+   "updated": "27 August 2026",
+   "why_best": "The course that goes with MDN, the standard reference for JavaScript",
+   "syllabus_from": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting (full list), and six of its pages",
+   "hands_on": "Test your skills pages and challenges; I saw no automatic checks. It expects some HTML first"
+  }
+ ],
+ "topics": [
+  {
+   "topic": "Print with console.log, write comments and run a file",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-hello-js.md",
+   "note": ""
+  },
+  {
+   "topic": "Variables, types, numbers, converting and rounding",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-functions.md, 03-values-and-types.md",
+   "note": ""
+  },
+  {
+   "topic": "Strings, template literals and string methods",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-functions.md, 07-strings.md",
+   "note": ""
+  },
+  {
+   "topic": "Decisions: if, else, ===, and, or, truthy and falsy values",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-decisions.md",
+   "note": ""
+  },
+  {
+   "topic": "switch, the ternary and ??",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "04-decisions.md, 10-counting.md",
+   "note": "switch and the ternary are only in the optional Go deeper step, one line of code each. ?? is explained in the main lesson of 10-counting.md."
+  },
+  {
+   "topic": "for and for...of loops",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-loops.md",
+   "note": ""
+  },
+  {
+   "topic": "while, do...while, break, continue, and a loop inside a loop",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "05-loops.md, 16-files-and-cli.md",
+   "note": "One line with while and one sentence on break and continue, in the Go deeper step. continue is used again in 16-files-and-cli.md. do...while and a loop inside a loop are nowhere, in lessons or solutions (checked with a script). No task needs while."
+  },
+  {
+   "topic": "Functions: parameters, return values, default values, rest parameters",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-functions.md",
+   "note": "Default values are in the Go deeper step. Rest parameters (...names) are nowhere."
+  },
+  {
+   "topic": "Arrow functions, and handing a function to another function",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-array-methods.md",
+   "note": ""
+  },
+  {
+   "topic": "Scope, hoisting, var and strict mode",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "02-functions.md, 09-objects.md, 11b-closures.md",
+   "note": "Two sentences on scope, one on strict mode and a paragraph on var, all in Go deeper steps. Hoisting is nowhere."
+  },
+  {
+   "topic": "Arrays, references and copies",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-arrays.md",
+   "note": ""
+  },
+  {
+   "topic": "Array methods: map, filter, reduce, find, sort",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-array-methods.md",
+   "note": "E teaches only map and filter."
+  },
+  {
+   "topic": "Objects, references and copies",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-objects.md",
+   "note": ""
+  },
+  {
+   "topic": "Spread, destructuring and optional chaining",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "08-arrays.md, 09-objects.md, 13-errors.md, 16-files-and-cli.md",
+   "note": "Taking properties out of an object, const { title } = song, is explained only in the Go deeper step of 09-objects.md, although later code such as const { test } = require(\"node:test\") depends on it."
+  },
+  {
+   "topic": "Map and Set, and counting things",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "10-counting.md",
+   "note": ""
+  },
+  {
+   "topic": "Closures",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "11b-closures.md",
+   "note": ""
+  },
+  {
+   "topic": "Classes: constructor, private fields, getters, extends",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "14-classes.md",
+   "note": ""
+  },
+  {
+   "topic": "The word this, why it gets lost, and bind",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "14-classes.md",
+   "note": ""
+  },
+  {
+   "topic": "Prototypes",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "14-classes.md",
+   "note": "Three sentences in the Go deeper step."
+  },
+  {
+   "topic": "Errors: try, catch, finally, throw",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "13-errors.md",
+   "note": ""
+  },
+  {
+   "topic": "Find bugs: read errors, print values, use a debugger",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-finding-bugs.md",
+   "note": "In the terminal with Node. The browser's developer tools, where the five courses teach it, are not shown."
+  },
+  {
+   "topic": "JSON",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "12-modules-and-json.md",
+   "note": ""
+  },
+  {
+   "topic": "Modules with import and export, and packages from npm",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "12-modules-and-json.md",
+   "note": "The lesson, the examples and the tasks use require. import and export get one table row and one sentence. npm gets two sentences in the Go deeper step, although the lab machine can reach the npm registry. express-api (03-npm-and-packages.md) teaches npm well, but with require too."
+  },
+  {
+   "topic": "Timers and the event loop",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "15-async.md",
+   "note": "setInterval is nowhere."
+  },
+  {
+   "topic": "Promises, async and await",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "15-async.md",
+   "note": "E uses promises with then in its page on network requests."
+  },
+  {
+   "topic": "Get real data from a server with fetch",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: fetch(, axios, XMLHttpRequest, HTTP, API. The downloads in 15-async.md are imitated with timers. No other lab teaches it in JavaScript."
+  },
+  {
+   "topic": "Change a web page: the DOM and events",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: DOM, document, querySelector, addEventListener. One sentence in the last Go deeper step (18-capstone.md) names it as a next step. No other lab teaches it. The lab promises that no HTML is needed, so leaving it out is a choice, but all five of the best courses teach it."
+  },
+  {
+   "topic": "Ask the user for something, with prompt or a form",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: prompt, alert, form, readline, process.stdin. readline is named once, for big files, and forms are only mentioned as a place where text comes from. The nearest is command-line arguments in 16-files-and-cli.md."
+  },
+  {
+   "topic": "Remember things in the browser: localStorage",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: localStorage, storage, cookie. It belongs with the web page gap."
+  },
+  {
+   "topic": "Dates and times",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: Date, date, Intl.DateTimeFormat. new Date(0) appears once, to show what JSON does with a date. The capstone file has a date column that is never read as a date."
+  },
+  {
+   "topic": "Random numbers",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: Math.random, random, shuffle. 01-hello-js.md line 6 promises that Mixtape will have shuffles. The only trace is a field called shuffle in 12-modules-and-json.md."
+  },
+  {
+   "topic": "Regular expressions",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "07-strings.md, 16-files-and-cli.md",
+   "note": "Two small patterns, each explained where it is used."
+  },
+  {
+   "topic": "Recursion, searching and sorting by hand, data structures",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: recurs, calls itself, binary search, bubble, linked list, stack (only the stack trace and the call stack)."
+  },
+  {
+   "topic": "Automated tests",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "17-testing.md",
+   "note": ""
+  },
+  {
+   "topic": "Set up your own computer: Node, an editor, a formatter and a linter",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: install, editor, VS Code, ESLint, Prettier, lint. VS Code is named once, for its debugger."
+  }
+ ],
+ "version": {
+  "ours": "Node.js 22.23.5",
+  "current": "Node.js 26.15.1, the newest release and the active long-term line; the newest 22 release is 22.24.0 (7 December 2026)",
+  "source": "https://nodejs.org/en/about/previous-releases and https://github.com/nodejs/release ; the lab's version from images/node/Dockerfile",
+  "problem": "Node 22 gets no more fixes after 30 April 2027, about four months from now, and two newer long-term lines exist (24 and 26). I did not run the lessons on Node 26. I saw nothing taught here that newer Node has removed, but the lesson on modules describes Node as it was before 22.7 (see factual_errors)."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "A web page: change it with the DOM, react to a click, read a form (as a second part of this course or a follow-up lab)",
+   "why": "All five courses teach it. A learner who finishes here has never made anything happen in a browser, the place JavaScript was made for, and no other lab teaches it.",
+   "size": "several chapters"
+  },
+  {
+   "what": "Get real JSON from a server with fetch",
+   "why": "All five teach it. The async chapter only imitates downloads with timers. The machine has no open internet, so the lesson needs a small server on the machine.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Teach import and export as the main way to share code, and install and use one npm package, with a task",
+   "why": "Four of five teach it, and the lesson itself says that new projects use it. Its reason for using require, that it works without any setup, is no longer special to require.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Move while, break, continue, a loop inside a loop, switch and the ternary into the main lesson, with a task",
+   "why": "All five teach them as core. Here they are optional reading and no task needs them.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Random numbers (the shuffle promised in the first lesson), dates and setInterval",
+   "why": "All five teach random numbers and three teach dates. The first lesson promises shuffles and the course never writes one.",
+   "size": "a chapter"
+  },
+  {
+   "what": "How to install Node and an editor at home, with a formatter and a linter",
+   "why": "Three of five teach it. Without it the learner has to work out alone how to carry on outside the lab machine.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "The learner's own tests must catch three planted bugs, not just pass",
+  "Files and a real command-line tool, with errors on standard error and exit codes",
+  "Quiet failures as a theme: NaN, undefined, and empty text turning into 0, up to a capstone that reports the line numbers of bad rows",
+  "Closures shown through the three places a learner might put the variable, and the ['10', '10', '10'].map(parseInt) puzzle",
+  "Nearly every task lists the usual slips with the exact error or wrong answer each one gives, which I did not see in the pages of the others that I read"
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/javascript-basics/chapters/12-modules-and-json.md:65",
+   "text": "Node supports both (`.mjs` files, or `\"type\": \"module\"` in `package.json`). This course uses `require`, which works in every `.js` file without any setup.",
+   "correct": "Since Node 22.7 a plain .js file with import or export also runs without any setup, because Node detects the syntax. I ran two such files on Node 22 with no package.json and they worked.",
+   "source": "https://nodejs.org/docs/latest-v22.x/api/packages.html (Syntax detection: enabled by default in v22.7.0)"
+  },
+  {
+   "where": "labs/javascript-basics/chapters/18-capstone.md:211",
+   "text": "LabBox's **Express** lab builds a small order-tracking web API with Node",
+   "correct": "The Express lab now builds Hivelog, the hive records API of a beekeepers' cooperative, in 21 chapters.",
+   "source": "labs/express-api/lab.yaml"
+  },
+  {
+   "where": "labs/javascript-basics/chapters/03-values-and-types.md:135",
+   "text": "(Any other number divided by zero gives `Infinity`.)",
+   "correct": "Small: a negative number divided by zero gives -Infinity (I ran -5 / 0).",
+   "source": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Division"
+  },
+  {
+   "where": "labs/javascript-basics/chapters/18-capstone.md:7",
+   "text": "everything from the last seventeen chapters (and line 233: all eighteen chapters)",
+   "correct": "Small: the course has 19 chapters, 18 of them before the capstone. The count was not changed when the closures chapter was added.",
+   "source": "labs/javascript-basics/lab.yaml"
+  },
+  {
+   "where": "labs/javascript-basics/chapters/16-files-and-cli.md:249",
+   "text": "and `for await` (chapter 16) walks through them.",
+   "correct": "Small: chapter 16 (15-async.md) never mentions for await, and neither does any other chapter.",
+   "source": "labs/javascript-basics/chapters/15-async.md (searched)"
+  }
+ ],
+ "verdict": "As a course in the language itself it is as careful as the best ones, and it adds testing and a command-line tool that most of them skip. But all five of the best courses put JavaScript to work in the browser, and here a learner finishes without changing a web page, fetching real data or writing import and export."
+}

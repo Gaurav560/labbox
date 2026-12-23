@@ -1,0 +1,552 @@
+{
+ "lab": "spring-ai",
+ "courses": [
+  {
+   "key": "A",
+   "name": "From Java Dev to AI Engineer: Spring AI Fast Track",
+   "by": "Madan Reddy (Eazy Bytes)",
+   "platform": "Udemy",
+   "url": "https://www.udemy.com/course/java-spring-ai/",
+   "size": "10 sections, about 14 h",
+   "rating": "4.8 from 333 ratings (class-listing snapshot, date not shown)",
+   "learners": "",
+   "updated": "code branch 2.x last pushed 1 November 2026",
+   "why_best": "The best rated Spring AI course on Udemy that we found, and its code is kept on Spring AI 2",
+   "syllabus_from": "https://opencourser.com/course/g9193a/from-java-dev-to-ai-engineer-spring-ai-fast-track (all section names with their bullet points, not the full lecture list), checked against the code folders at https://github.com/eazybytes/spring-ai . The Udemy page itself was not opened",
+   "hands_on": "Follow-along projects from section to section; no automatic checking seen"
+  },
+  {
+   "key": "B",
+   "name": "Build AI Apps with Spring AI, OpenAI, Ollama & SpringBoot",
+   "by": "Dilip Sundarraj, published by Packt",
+   "platform": "Coursera (also on Udemy)",
+   "url": "https://www.coursera.org/learn/packt-build-ai-apps-with-spring-ai-openai-ollama-springboot-1rieb",
+   "size": "16 modules, about 9 h 24 min of video",
+   "rating": "",
+   "learners": "",
+   "updated": "March 2026 (from a search snippet)",
+   "why_best": "Named in the Spring AI community's own course list, and the longest full syllabus on Coursera",
+   "syllabus_from": "The Coursera page: full list of modules and videos",
+   "hands_on": "Follow-along code; 17 graded assignments, which are quizzes"
+  },
+  {
+   "key": "C",
+   "name": "Spring AI in Action (book)",
+   "by": "Craig Walls",
+   "platform": "Manning",
+   "url": "https://www.manning.com/books/spring-ai-in-action",
+   "size": "12 chapters, 320 pages",
+   "rating": "",
+   "learners": "",
+   "updated": "November 2025",
+   "why_best": "The standard book on the subject, by the author of Spring in Action; code uses Spring AI 1.0.3",
+   "syllabus_from": "Chapter list on https://www.perlego.com/book/5473747/spring-ai-in-action-pdf , and the code of every chapter at https://github.com/habuma/spring-ai-in-action-examples . The section list inside each chapter was not visible",
+   "hands_on": "The reader types and runs one growing app (Board Game Buddy); no checking"
+  },
+  {
+   "key": "D",
+   "name": "Spring AI reference documentation, version 2.1.1",
+   "by": "The Spring team",
+   "platform": "docs.spring.io",
+   "url": "https://docs.spring.io/spring-ai/reference/index.html",
+   "size": "",
+   "rating": "",
+   "learners": "",
+   "updated": "17 December 2026 (release 2.1.1)",
+   "why_best": "The official source, always at the current version",
+   "syllabus_from": "The full navigation, plus the pages on concepts, prompt patterns, MCP server, sessions, retry, agents, OpenAI chat and upgrading",
+   "hands_on": "Free text with code; four tutorials to follow; no checking"
+  },
+  {
+   "key": "E",
+   "name": "Spring AI for Beginners",
+   "by": "Microsoft",
+   "platform": "GitHub",
+   "url": "https://github.com/microsoft/Spring-AI-for-Beginners",
+   "size": "6 modules",
+   "rating": "95 GitHub stars",
+   "learners": "",
+   "updated": "4 December 2026 (last push)",
+   "why_best": "The best free course found that is kept up to date by a large vendor",
+   "syllabus_from": "All six module pages, every heading",
+   "hands_on": "Run and change ready sample apps in a cloud editor; no checking"
+  }
+ ],
+ "topics": [
+  {
+   "topic": "What a language model is, tokens, token usage and the cost of a call",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-why-ai.md, 03-options.md, 18-production.md",
+   "note": "Prices shown are those of a model that ends on 14 January 2027, see version"
+  },
+  {
+   "topic": "Inside a model: attention and the context window",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "langchain4j: 04-tokens.md, 06-transformers.md",
+   "note": "The words 'context window' never appear in this lab; attention only in the history step of 01"
+  },
+  {
+   "topic": "First app with ChatClient",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-why-ai.md",
+   "note": ""
+  },
+  {
+   "topic": "ChatModel, changing provider, several models in one app",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "01-why-ai.md, 16-evaluation.md",
+   "note": "One sentence in 01; a second ChatClient appears only as the judge in 16"
+  },
+  {
+   "topic": "Local models with Ollama",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "elsewhere",
+   "where": "langchain4j: 24-local-models.md",
+   "note": "Only named here (01, 11)"
+  },
+  {
+   "topic": "Roles, system prompts and prompt templates",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-prompts.md",
+   "note": ""
+  },
+  {
+   "topic": "Prompt techniques: examples in the prompt, step by step reasoning, self-check",
+   "taught_by": [
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "02-prompts.md:259-261",
+   "note": "Few-shot gets one paragraph in Go deeper; nothing on chain of thought or self-check"
+  },
+  {
+   "topic": "Options: temperature and a token limit",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "03-options.md",
+   "note": "Taught as the main control of a model; newer models refuse temperature, see gaps_to_fix"
+  },
+  {
+   "topic": "Reasoning models and reasoning effort",
+   "taught_by": [
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: reasoning effort, reasoning model, thinking model, gpt-5, gpt-6"
+  },
+  {
+   "topic": "Streaming answers",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-streaming.md",
+   "note": ""
+  },
+  {
+   "topic": "Structured output into Java records",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "05-structured.md",
+   "note": "Native JSON mode and self-correction are in Go deeper"
+  },
+  {
+   "topic": "When the provider fails: retries, timeouts, rate limit errors, error handler, second model",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "B and C teach an error handler only, A and D retries too. Here only passing words (01:345, 11:105, 12:181, 17:216). Searched: retry, timeout, 429, rate limit, fallback, circuit"
+  },
+  {
+   "topic": "Conversation memory, one per user",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-memory.md",
+   "note": "Uses the new session memory, which replaces the ChatMemory classes that A and C still teach"
+  },
+  {
+   "topic": "Memory kept in a database",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "06-memory.md:201-207",
+   "note": "One table row and one paragraph, no task"
+  },
+  {
+   "topic": "Tool calling, with tool context, errors and direct return",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-tools.md, 08-tool-safety.md",
+   "note": ""
+  },
+  {
+   "topic": "A person approves before a tool acts",
+   "taught_by": [
+    "D"
+   ],
+   "ours": "covered",
+   "where": "08-tool-safety.md",
+   "note": ""
+  },
+  {
+   "topic": "Advisors: built-in ones and your own",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "09-advisors.md",
+   "note": ""
+  },
+  {
+   "topic": "Your app as an MCP server",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-mcp.md",
+   "note": "Shows the older protocol with initialize and a session id; the current revision removed both, see version"
+  },
+  {
+   "topic": "Your app as an MCP client",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "mcp-servers: 10-client.md, 14-whole-team.md",
+   "note": "A concept step only here"
+  },
+  {
+   "topic": "Embeddings and search by meaning",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-embeddings.md, 12-vector-store.md",
+   "note": ""
+  },
+  {
+   "topic": "A real vector database (Qdrant, pgvector)",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "12-vector-store.md, 20-live.md",
+   "note": "Go deeper only; every task uses the in-memory SimpleVectorStore"
+  },
+  {
+   "topic": "Reading documents, chunking and metadata",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "13-etl.md",
+   "note": ""
+  },
+  {
+   "topic": "Loading PDF and Word files",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "13-etl.md:39-40, 210",
+   "note": "Reader classes are named; tasks read Markdown only"
+  },
+  {
+   "topic": "RAG: answers from your own documents, with sources",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "14-rag.md",
+   "note": ""
+  },
+  {
+   "topic": "Better RAG: query rewriting, filters, re-ranking, own retriever",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "14-rag.md:244-255, 20-live.md:132-140",
+   "note": "Go deeper only; the capstone shows a follow-up question failing for lack of it"
+  },
+  {
+   "topic": "Semantic cache: reuse an answer for a similar question",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: semantic cache, cache, similar question. Only 'cache it' is said (03:119, 18:131)"
+  },
+  {
+   "topic": "Pictures as input",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "15-vision.md",
+   "note": ""
+  },
+  {
+   "topic": "Making pictures; speech to text and text to speech",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "15-vision.md:248-250",
+   "note": "One sentence naming the model classes"
+  },
+  {
+   "topic": "Evaluation: a golden set and a model as judge",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "16-evaluation.md",
+   "note": ""
+  },
+  {
+   "topic": "Automated tests for AI code: JUnit, a fake model, Testcontainers",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "16-evaluation.md:239",
+   "note": "One sentence"
+  },
+  {
+   "topic": "Guardrails, prompt injection, moderation",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "17-guardrails.md",
+   "note": "Moderation models are only named"
+  },
+  {
+   "topic": "Metrics for calls and tokens",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "18-production.md",
+   "note": ""
+  },
+  {
+   "topic": "Traces and dashboards (Prometheus, Grafana, Jaeger)",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "18-production.md:146-148, 279-281",
+   "note": "Named, not shown"
+  },
+  {
+   "topic": "Workflow patterns: routing, chaining, parallel, review loop",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "19-agents.md",
+   "note": "Routing and the review loop are tasks; the others are a table"
+  },
+  {
+   "topic": "Agents that choose their own steps, agent graphs, subagents",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "19-agents.md",
+   "note": "One table row and one paragraph; langchain4j chapters 27 to 29 teach agents in Java"
+  }
+ ],
+ "version": {
+  "ours": "Spring AI 2.1.0, Spring Boot 4.2.0, chat model gpt-4o-mini behind the ai-chat alias",
+  "current": "Spring AI 2.1.1 (17 December 2026), Spring Boot 4.2.1 (18 December 2026)",
+  "source": "https://github.com/spring-projects/spring-ai/releases , https://github.com/spring-projects/spring-boot/releases , https://developers.openai.com/api/docs/deprecations",
+  "problem": "URGENT: OpenAI shuts down gpt-4o-mini in its API on 14 January 2027 (replacement: gpt-6-luna), and the gateway defaults in backend/app/config.py:118-119 send ai-chat to it. The lessons name the model 10 times in 6 chapters, with its prices and picture token costs. The new model is not a drop-in: on the Chat Completions API it takes tools (chapters 7, 8 and 20) and temperature (chapter 3) only with reasoning effort none (https://developers.openai.com/api/docs/models/gpt-6-luna , https://docs.langchain4j.dev/tutorials/model-parameters), and current OpenAI models want max_completion_tokens (https://docs.spring.io/spring-ai/reference/integrations/models/openai/chat.html), while the gateway adds max_tokens when a request sets neither (backend/app/llm_gateway.py:141-147). SECOND: chapter 10 shows initialize and Mcp-Session-Id with protocol 2025-06-18; the current MCP revision 2026-07-28 removed both, and the lesson never says so or names protocol=MODERN. MINOR: Spring AI and Spring Boot are one patch release behind."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Move the course to a current model, and teach reasoning models and reasoning effort",
+   "why": "The course's model stops on 14 January 2027. Chapter 3 and its check demand temperature 0.2, but the Spring AI 2.1 docs say GPT-5.2 and GPT-5.4 take temperature only with reasoning effort none and GPT-6.2 not at all. A learner who uses a new model at work meets reasoning effort, which this lab never mentions.",
+   "size": "a chapter"
+  },
+  {
+   "what": "When the provider fails: timeouts, retries, rate limit errors, a clear error to the visitor, a second model",
+   "why": "It is the first thing that breaks in a live app. Course A and the reference documentation teach retries, B and C an error handler. The lab has no lesson or task on any of it.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Better RAG: rewrite follow-up questions, filter by metadata, re-rank",
+   "why": "The capstone itself shows Atlas failing on a follow-up question and calls the fix the first thing to add after opening day. Learners never build it.",
+   "size": "a chapter"
+  },
+  {
+   "what": "A real database behind the app: pgvector or Qdrant for vectors, JDBC for conversations",
+   "why": "All data in the tasks is lost at restart. Courses A, B and C all build search on a real vector database, and A and C also store the conversations in one.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Tests in the build with a fake model, and traces on a dashboard",
+   "why": "Java teams expect JUnit tests for this code and a trace of a slow answer; the lab gives each about one sentence.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Speech in and out, and making a picture",
+   "why": "Four of the five courses have it, and a museum guide that listens and speaks is a natural fit. The lab names the classes only.",
+   "size": "a chapter"
+  }
+ ],
+ "ours_goes_further": [
+  "A person confirms a booking before the tool runs, with the conversation paused and continued: only the reference documentation also has it.",
+  "Conversation memory uses the new session classes with compaction of long chats; the code of courses A and C still uses the classes deprecated in Spring AI 2.1.",
+  "The cost of a photo is measured, and cut by making the picture smaller first.",
+  "Search quality is measured on a golden set, with real misses shown and explained.",
+  "Every task is checked automatically against a fake model; we saw no such checking in any of the five (B has quizzes)."
+ ],
+ "factual_errors": [
+  {
+   "where": "chapters/06-memory.md:203",
+   "text": "in PostgreSQL, MySQL, MariaDB or H2 (the databases the Spring AI 2.1 reference lists)",
+   "correct": "The reference lists six: PostgreSQL, MySQL, MariaDB, Microsoft SQL Server, H2 and HSQLDB",
+   "source": "https://docs.spring.io/spring-ai/reference/integrations/stores/session-jdbc.html"
+  },
+  {
+   "where": "chapters/19-agents.md:11",
+   "text": "In 1907, every telephone call went first to an operator at a switchboard",
+   "correct": "Not every call: the first automatic exchange, with no operator, opened to the public in La Porte, Indiana, on 3 November 1892. 'Most calls' would be right",
+   "source": "https://en.wikipedia.org/wiki/Strowger_switch"
+  },
+  {
+   "where": "chapters/18-production.md:107",
+   "text": "2,000 visitors in May, three questions each, is 6,000 answers, about 25 cents a day",
+   "correct": "The sum only works for 2,000 visitors a day in May: 6,000 answers cost about 25 cents in total, so 'a day' needs 'visitors a day'",
+   "source": "Own arithmetic from the lesson's own figures (0.003 to 0.005 US cents an answer)"
+  }
+ ],
+ "verdict": "The lab covers the core of Spring AI as fully as the best courses and is more careful about safety, memory and measuring than most of them. It is behind them on current reasoning models, provider failures, real databases, better retrieval, tests and speech, and its model must be replaced before 14 January 2027."
+}

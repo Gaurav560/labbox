@@ -1,0 +1,483 @@
+{
+ "lab": "git-without-fear",
+ "image": "labbox/git-without-fear:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "Git in the lab machine",
+   "from": "2.43.0 (Ubuntu 24.04)",
+   "to": "2.98.0 (kernel.org source, SHA-256 pinned)"
+  },
+  {
+   "what": "lab image",
+   "from": "labbox/git-without-fear:v1",
+   "to": "labbox/git-without-fear:v2"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "chapters/03-history.md:71",
+   "was": "Long output opens the pager less, which waits at ':'; no chapter said to press q. In a terminal of 12 rows, 9 of 14 commands of chapter 3 stopped there. Same in 02:59, 03:146, 13:154 and others.",
+   "now": "Chapter 2 teaches the pager at the first long output (git diff): what ':' and (END) mean, Space, b, arrows, q, git --no-pager, and the way out after a command was typed into it by mistake (Enter, then q; tried with 27 commands). A short reminder of q stands where it matters again (chapters 1, 2, 3, 6, 13). lab.yaml sets PAGER=less, LESS=FRX and LESSSECURE=1, so only long output opens it. Tested with a real terminal of 12 rows.",
+   "kind": "stuck"
+  },
+  {
+   "where": "lab.yaml:18",
+   "was": "before_you_start promises that the first chapter shows how to type commands; the prompt, $, cd and ls -a were never explained (01:124).",
+   "now": "Chapter 1 explains the prompt, $, Enter, the Run button, cd, ls, -a, hidden files, '.' and '..', Tab, arrow up and Ctrl+C before they are needed. before_you_start says exactly what chapter 1 covers.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-why-version-control.md:139, 188-209, 253",
+   "was": "The example used the same folder and the same files as the two tasks, so a learner who typed along found 'nothing to commit' at the task.",
+   "now": "Every chapter with an example has its own practice repository next to trails (made by the setup). Examples run there, tasks run in trails, and Check never looks in practice.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-why-version-control.md:201",
+   "was": "Without -m the learner lands in nano; not said, nor how to leave.",
+   "now": "One paragraph: what opens, Ctrl+O, Enter, Ctrl+X, and that an empty message stops the commit.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/03-history.md:229",
+   "was": "'you test and say git bisect good or bad': the first command then answers 'You need to start by git bisect start', and nobody said how to get back.",
+   "now": "A real bisect in five commands on this repository: start, bad, good, two tests, and git bisect reset with the reason for it. Every output captured.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/14-capstone.md:138",
+   "was": "A tag that was pushed on the wrong commit had no way out: Check said 'Push main too' although main was pushed, tagging again failed, and no chapter taught how to replace a pushed tag.",
+   "now": "Chapter 13 teaches it on another example (delete on the server, delete here, tag, push) and says when not to do it. The capstone names the slip, and Check says which commit the tag marks and gives the way out.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/09-remotes.md:131",
+   "was": "git pull --no-edit on diverged branches: on a learner's own computer this stops with 'fatal: Need to specify how to reconcile divergent branches'. It worked only because the lab had set pull.rebase=false without saying so.",
+   "now": "The hidden setting is gone. The learner meets Git's question, reads what it means, answers with --no-rebase once, and then sets pull.rebase false for good.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/11-rebase.md:209",
+   "was": "git rebase --continue opens nano for the message; not said.",
+   "now": "Said, with the key that leaves nano.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/02-commits.md:215 (and 04, 06, 08, 11, 14)",
+   "was": "The only way to begin again was Reset lab, which empties all 14 chapters.",
+   "now": "bash /lab/setup/NN.sh makes one chapter new. Named in the lessons and in every Check message where a mistake cannot be taken back. Tried for chapters 2, 4, 7, 9, 11 and 14.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/08-stash.md:19-57",
+   "was": "The try step sent the learner to main with the unfinished work of the coming task in the folder.",
+   "now": "The try step runs in the practice repository.",
+   "kind": "stuck"
+  },
+  {
+   "where": "setup/09.sh:15 (and other setups)",
+   "was": "Errors of the setup were hidden with 2>/dev/null, and commands were joined with && so that set -e did not see a failure.",
+   "now": "No hidden errors, one command per line.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/*.md, all chapters",
+   "was": "Commands stood in text blocks with '$ ', together with their output, and many were marked 'only to read'.",
+   "now": "Commands that a learner runs stand in bash run blocks and their output in a text block of its own. The first command of every step is a full-path cd.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-why-version-control.md:159",
+   "was": "'git status now says On branch main': true only because the lab sets init.defaultBranch.",
+   "now": "The deep dive names the settings the lab has made, says that Git 2.98 still starts with master, that Git 3.0 will use main, and how to set it.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-why-version-control.md:116",
+   "was": "'The very first README called it the information manager from hell'.",
+   "now": "It is the message of Git's first commit.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-why-version-control.md:246",
+   "was": "git log shown without (HEAD -> main).",
+   "now": "Shown as it is, with half a sentence about it.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/02-commits.md:109-124",
+   "was": "Output of git log without labels, and an example that could not be run.",
+   "now": "Captured again from the practice repository, with labels.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/03-history.md:203",
+   "was": "'Without --, Git usually guesses right too': option 1 fails because options must come before file names.",
+   "now": "Says so, with the real error message.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/03-history.md:97",
+   "was": "'Ravi changed Kalsubai's season from February to March'.",
+   "now": "He changed the end of the season.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/05-merge-conflicts.md:46-57, 139-150",
+   "was": "git status during a merge as in Git 2.43 ('git commit').",
+   "now": "As in Git 2.98: 'git merge --continue'; the lesson says that git commit does the same.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/05-merge-conflicts.md:2",
+   "was": "The two measurements were made on the same evening, but the commits are from two days.",
+   "now": "'The next morning'.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-undo-local.md:242",
+   "was": "'you can get them back for weeks'.",
+   "now": "'for about a month': the reflog keeps such entries for 30 days, the same number as in chapter 7.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/07-undo-shared.md:148, 218-220",
+   "was": "'Git keeps its entries for about 90 days'.",
+   "now": "At least 30 days for commits that no branch leads to (the case of this lesson), 90 for the others.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/07-undo-shared.md:7-8",
+   "was": "After a forced push over shared history 'the next pull would tangle the team in confusing merges'. Tried with Git 2.98: after an amend the pull stops with an error, and after a reset it says 'Already up to date' and the next push brings the bad commit back.",
+   "now": "Says exactly these outcomes.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/09-remotes.md:52, 166, 238",
+   "was": "'git pull is fetch plus merge'.",
+   "now": "A fetch, then a fast-forward; when both sides moved, Git asks how to join them.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/11-rebase.md:209",
+   "was": "'you resolve the file as in chapter 5': in a rebase the two sides are swapped, so a learner would throw away their own work.",
+   "now": "A real conflict in a repository of its own (folder conflict): the top part is main, the bottom part is your commit, and why.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/11-rebase.md:153",
+   "was": "'reset --soft gives the same result': the author's name is lost.",
+   "now": "The example uses --author, says why, and names it as a reason to prefer rebase -i for other people's commits. Same in 14:81.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/11-rebase.md:126-138",
+   "was": "The todo list as Git 2.43 prints it, and cut off in the middle of a sentence.",
+   "now": "Captured again from 2.98 (pick HASH # subject), ends at a full sentence.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/11-rebase.md:213",
+   "was": "Autosquash 'with rebase -i'.",
+   "now": "Works without -i since Git 2.44 (tried).",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/12-inside-git.md:37",
+   "was": "'This chain of hashes is called a Merkle tree'.",
+   "now": "Structures in which a hash is made from other hashes are called Merkle trees.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/12-inside-git.md:213",
+   "was": "SHA-256 only as a possibility.",
+   "now": "One true sentence: from Git 3.0 the standard for new repositories, with 64 characters. The same for reftable in chapter 4.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/13-good-habits.md:125",
+   "was": "The Zero Mile Stone is 'treated as the centre of India'.",
+   "now": "Disputed (the official tourism page says it may not be the centre). The text now says what is certain: distances are carved into it.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/13-good-habits.md:228",
+   "was": "Global ignore file needs core.excludesFile.",
+   "now": "Git reads ~/.config/git/ignore by itself (tried).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/10-pull-request.md:182",
+   "was": "Merging is always the author's last step, 'exactly what the button does'.",
+   "now": "Often the author's last step; the result on the server is the same.",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/check.py:444 (chapter 11:93)",
+   "was": "A finished branch that was merged into main before Check: 'has 0 commits ahead of main. Make them one.'",
+   "now": "Accepted. The checks measure from the fixed commit 181b8a1.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.py:410-416",
+   "was": "Squashing first and then rebasing got the diagnosis of another mistake, and 'Reset lab'.",
+   "now": "While the branch does not start from the latest main, Check says only that. The right result in the other order passes.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.py:381, 393",
+   "was": "The branch deleted after the merge, as step 5 of the lesson says: refused.",
+   "now": "Accepted when its work is on the server's main and this copy was once on the branch.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.py:171, 189",
+   "was": "The same in chapter 4 after git branch -d.",
+   "now": "Accepted.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.py:544",
+   "was": "feature/maps deleted after the merge: refused.",
+   "now": "Check looks for the maps page on main, not for the branch.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.py:102",
+   "was": "Only the first line of the message counted.",
+   "now": "The whole message counts.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.py:248",
+   "was": "Only the exact line secrets.env in .gitignore was accepted; *.env and /secrets.env were refused.",
+   "now": "git check-ignore decides, with the committed .gitignore only.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.py:139",
+   "was": "'Ravi <ravi@trails.example>': 'That is not who changed the line'.",
+   "now": "'Right person. Now write just the first name'. And 'Learner' (line already corrected) gets its own explanation.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/check.py:524-537",
+   "was": "Pushing the key first and hiding it with a forced push passed; a changed tips.md passed.",
+   "now": "Check looks for commit a0aa73b among the server's objects, and compares tips.md with the original. The task text says that tips.md stays as it is.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:357-368",
+   "was": "Conflict markers on the server, Ravi's trail lost while resolving, or a section with a missing line passed.",
+   "now": "Each has its own message, with the way to repair it.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:212",
+   "was": "Both distances kept passed.",
+   "now": "Refused with the line to delete.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:93-106",
+   "was": "git add . with all three files in the rules' commit passed, although the task says 'only that file'.",
+   "now": "The commit that adds rules.md must hold nothing else.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:493",
+   "was": "build.log as a pattern passed, although the task says every .log file. Rules in .git/info/exclude passed as well.",
+   "now": "Another log file is tried too, and the rule must stand in the committed .gitignore.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:384",
+   "was": "Torna without its difficulty passed.",
+   "now": "All lines of the task count.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/check.py:554",
+   "was": "'Push main too', although main was pushed and the tag marked the wrong commit.",
+   "now": "Says which commit v2.0 marks and how to replace the tag.",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/check.py:182",
+   "was": "'main is untouched', also when it was not.",
+   "now": "'The monsoon page lives on its own branch.'",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/check.py, all tasks",
+   "was": "Paused merges, staged but not committed files, answer files in the wrong place, a moved main and others got a general message; Reset lab was often the only advice.",
+   "now": "The message names what is wrong now and a way out that was tried. 200 answers tried by hand, right and wrong, see tests.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/03-history.md:187, 56",
+   "was": "The task printed its own answer (hash 0912977), and an example printed the other one (Ravi).",
+   "now": "Removed. The example shows Asha's commits, the search shows another word.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/01:158, 253; 02:155, 211; 04:124-129, 193; 05:191-199, 238; 06:165-169, 200; 07:109, 172-173; 08:125-132, 172; 09:105, 186; 10:39, 158-164, 196; 11:114, 164-168; 12:120, 170-176; 13:108-111, 180; 14:112-138",
+   "was": "'Step by step' gave each task away line by line.",
+   "now": "Removed in all 28 tasks. The technique is shown before on another example; the task says what must be true at the end and names the usual slips.",
+   "kind": "task"
+  },
+  {
+   "where": "lab.yaml, hints of all 28 tasks",
+   "was": "Many second hints held the full command.",
+   "now": "Hints climb: what is wrong now, where to work, almost the answer. Written as plain text.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/14-capstone.md:72-86",
+   "was": "The capstone promised no recipe and then gave the tool, the commands and their order.",
+   "now": "Five questions first; the plan stands in a closed 'Go deeper' box to compare with.",
+   "kind": "task"
+  },
+  {
+   "where": "solution/apply.sh",
+   "was": "One script for all chapters.",
+   "now": "One apply.sh per chapter in plain commands, so that chapters can be tested alone and the AI tutor protects the real answers.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/03-history.md:2",
+   "was": "The reader's complaint (51 km) was never answered.",
+   "now": "The chapter ends by correcting the line, with a message that names the commit that broke it.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/05-merge-conflicts.md:223",
+   "was": "git checkout --ours and --theirs.",
+   "now": "git restore --ours and --theirs, with the old form named once.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/06-undo-local.md:84-136",
+   "was": "The example amended a harmless commit and never showed git rm --cached, which only the task gave away.",
+   "now": "The learner commits a private file by accident and repairs it: rm --cached, .gitignore, --amend, reset --soft, restore.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/07-undo-shared.md:128-143",
+   "was": "The reflog example could not be run.",
+   "now": "The learner loses a commit in practice and finds it again.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/09-remotes.md:111-158, 10-pull-request.md:55-127",
+   "was": "The refused push and the whole review cycle were 'only to read'.",
+   "now": "Both run for real: the learner plays Meera and Ravi in their own copies, and reviewer and author of a tips page.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/11-rebase.md:122-155",
+   "was": "Interactive rebase only described.",
+   "now": "Done in practice on a branch with three commits, with fixup.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/02-commits.md:247",
+   "was": "git add -p only described; short status letters explained in one sentence.",
+   "now": "git add -p runs in practice; a table explains the two columns of git status --short.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/04-branches.md:80, 233",
+   "was": "Not said that an open editor tab keeps the old text after git switch, which would write it back. Detached HEAD only described.",
+   "now": "A short warning where files first change behind the editor (and again in chapters 5 and 6); detached HEAD tried for real.",
+   "kind": "other"
+  },
+  {
+   "where": "Dockerfile",
+   "was": "Git 2.43.0 of Ubuntu 24.04, from 2023.",
+   "now": "Git 2.98.0, built from the kernel.org source with its SHA-256 in a build stage; FROM labbox/base:v1 stays. Every output was captured again.",
+   "kind": "version"
+  },
+  {
+   "where": "setup/common.sh:14",
+   "was": "advice.detachedHead=false and pull.rebase=false were set in secret.",
+   "now": "Only name, address, first branch and editor are set, and chapter 1 names them. A learner's own settings are never overwritten.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/*.md, 42 quick checks",
+   "was": "The right option was the longest in 37 of 42 (88%) and stood in the middle in 33.",
+   "now": "The longest in 6 of 42 (14%); places 14, 14, 14. Wrong options are real mistakes. No explanation names an option by its place.",
+   "kind": "quiz"
+  },
+  {
+   "where": "starter/README.md, solution/README.md",
+   "was": "Said Reset lab for everything.",
+   "now": "Explain practice, trails, server and how to begin one chapter again.",
+   "kind": "other"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "frontend, Lite editor",
+   "what": "An open tab keeps the old text after Git changed the file on disk.",
+   "why": "It lies outside the lab. The lessons warn where it matters; see outside."
+  },
+  {
+   "where": "learners who already have a machine",
+   "what": "They keep the old image with Git 2.43 and without the practice folders until they press Reset lab.",
+   "why": "The platform never replaces an existing machine. Chapter 1 and the README in the folder say what to do."
+  },
+  {
+   "where": "chapters/03-history.md and 14-capstone.md",
+   "what": "No practice folder there.",
+   "why": "On purpose: chapter 3 only reads, and the capstone has no worked example."
+  }
+ ],
+ "report_was_wrong": [
+  {
+   "what": "03:71, second half: set core.pager cat in the lab image for safety.",
+   "evidence": "Not done, on the task's instruction to teach the pager. With PAGER=less and LESS=FRX short output never stops; long output stops as at work, and the lesson before has explained the keys."
+  },
+  {
+   "what": "26 commands flagged in cmds/git-without-fear.json.",
+   "evidence": "Most were not wrong: edits described in prose, folders of 'scratch copies' that existed only for the author. They are gone, because every example now runs in a real practice repository."
+  }
+ ],
+ "outside": [
+  {
+   "file": "frontend/src/pages/LabPage.tsx",
+   "change": "In the Lite editor, read an open file again when it changed on disk (git switch, merge, restore), or warn before saving over it."
+  },
+  {
+   "file": "deploy (release.sh, AWS server)",
+   "change": "The new image labbox/git-without-fear:v2 compiles Git: the build needs mirrors.edge.kernel.org or www.kernel.org and 1 to 4 minutes. Or copy the image with docker save, as for new base images."
+  },
+  {
+   "file": "backend or frontend",
+   "change": "A learner with a machine of image v1 is not told that a newer image exists. A small notice ('this lab was updated, Reset lab gives you the new machine') would help every lab whose image tag rises."
+  },
+  {
+   "file": "frontend/tools/home-shots.mjs:32, frontend/src/components/HeroTour.tsx:129",
+   "change": "They show this lab with /workspace/kitchen and menu.txt, a project it no longer has. The project is Trails."
+  }
+ ],
+ "tests": {
+  "validate": "✓ git-without-fear; 1 of 1 labs valid",
+  "test_lab": "14 chapters: starter 0/2 passed and solution 2/2 passed in each; ✓ git-without-fear: starter fails every task, solution passes every task",
+  "cmds": "161 commands; need the real model 0; to look at 1; lost folder 0; shown output lines matched 556/590 = 94%. The one to look at is git rebase -i main, which waits in nano for the learner, as the lesson says. Exit codes other than 0 only where the lesson means them: git status before git init, grep -c with 0 matches, two conflicts, the refused push, the pull on diverged branches, the tag that already exists. The lines that do not match are hashes, dates and sizes of the learner's own commits.",
+  "answers_tried_by_hand": "200 cases for the 28 tasks (right, right in another way, wrong, and each way out that Check names), run in the real machine and judged by the lab's own checker, repeated with the final check.py: all as wanted, after two expectations of my own were corrected. Fresh machines opened directly at history, merge-conflicts, undo-shared, remotes and rebase: the first commands work and all 10 tasks pass. Terminal of 12 rows with a real pty: ':' appears for git diff, Space, q and /word work, and Enter then q (at most twice) leads out after each of 27 commands typed into the pager by mistake."
+ },
+ "quiz": {
+  "questions": 42,
+  "longest_right_before": 37,
+  "longest_right_after": 6,
+  "places_after": [
+   14,
+   14,
+   14
+  ]
+ },
+ "model_spend_note": "No model calls: this is not an AI lab."
+}

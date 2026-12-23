@@ -354,9 +354,29 @@ Keep the titles and the voice exactly as they are; change the depth. Every cours
 - Hints climb a ladder: a nudge, then the tool to use, then nearly the answer (never a solution line;
   the validator refuses those).
 
+Rules from the full quality test (24 December), each one a fault that real testers met in our own labs:
+
+- **Every right answer passes.** Try at least three: another loop, other names for private helpers, other wording of free
+  text. A check looks at what the code does, not at how it is written; text that a model or a person words freely is never
+  compared letter by letter.
+- **No wrong answer passes.** A search for "2" anywhere in the answer also accepts "none are free on 2026-12-05": compare
+  whole words, whole records, and the order when the task asks for one.
+- **A task needs nothing that is taught later.** Read the task with only the chapters before it in mind. A small piece that
+  comes from a later chapter (an `if` guard, a library call) is shown before the task.
+- **The learner can see their own code work before Check**: every task names a command that really calls it.
+- **A try-out line at the bottom of the file** that stops the program gets its own message: the error's text and its line.
+- **Every chapter works alone**: opened first from the course page, or after Reset lab. A chapter that builds on an earlier
+  one gets that state from its setup.
+- **Quiz options have the same length and tone.** The right one is not the longest, and its place changes.
+- **A model does not know what day it is.** A lab about dates tells the model the date in the prompt, or its answers change
+  with the calendar.
+- **Quoted model answers name nothing that the learner's run must repeat.** Say which parts change from run to run.
+
 ## 6. Done means
 
 - `scripts/labbox validate <lab> --strict` passes, and `scripts/labbox test-lab <lab>`: the starter
   fails every task and the solution passes every task.
 - Every typical wrong answer was run and fails with its lesson.
+- `cd frontend && LABBOX_LABS=<lab> npm run test:labs` passes: a real browser opens every chapter, walks through every
+  scene, saves the solution, runs in the terminal what the tasks need and presses Check.
 - The chapter was read in the browser at the default text size, in the dark and light themes.

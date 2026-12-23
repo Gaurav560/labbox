@@ -1,0 +1,369 @@
+{
+ "lab": "fastapi-first-api",
+ "chapters": [
+  {
+   "id": "01-menu-api",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "the official FastAPI tutorial, First Steps and Path Parameters: this chapter explains more to a beginner (what an API is, status codes, the command's options, what goes wrong) and has a checked exercise, which the official pages do not",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/01-first-api.md:243",
+     "quote": "chapter 13 of the Python course explains `raise`",
+     "what_happens": "Chapter 13 of the Python course is Functions in depth and never uses raise. Errors is chapter 14 since a chapter was added in December. The learner who needs this pointer is sent to the wrong place. (The same slip in 15-testing.md:31: testing is now chapter 18, not 17.)",
+     "fix": "Write: chapter 14 (Errors). Name chapters by title as well as number, so an added chapter cannot break the pointer."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-first-api.md:59-63",
+     "quote": "Look at London's lost-property office. [...] You go to the counter",
+     "what_happens": "The Baker Street office in the photo stopped serving customers on 21 October 2019; since 2023 the office is in West Ham.",
+     "fix": "Put it in the past tense, or add to the caption: at Baker Street until 2019."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "check of menu",
+     "quote": "Not yet: GET /items should give back every item in FOUND, in id order, under the key \"items\".",
+     "what_happens": "An answer with one more key, {\"items\": [...], \"total\": 4}, is refused with this message, although it does exactly that. The lesson (lines 194 and 195) has just said that keys like a total can be added without breaking anyone.",
+     "fix": "Compare only the items key, or say: only the key items for now."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "menu",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "price",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "price",
+    "what": "async functions with other names, the parameter called number, try and except KeyError around FOUND[number], own words in detail; menu built with a loop over sorted ids",
+    "accepted": true,
+    "message": "PASS: A path parameter with a type, and a real 404: every program that calls Lostdesk can now tell found from not found."
+   },
+   "wrong_answer": {
+    "task": "price",
+    "what": "return {\"error\": \"not found\"} instead of raising",
+    "refused": true,
+    "message": "Not yet: GET /items/99 gave status 200, for an item that does not exist. Raise HTTPException(status_code=404).",
+    "helps": true
+   }
+  },
+  {
+   "id": "security",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "the official FastAPI tutorial's security pages (Simple OAuth2 with Password and Bearer; Password hashing, JWT tokens) and OAuth 2 in Action",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/16-security.md:106-108",
+     "quote": "the standard behind \"sign in\" on most of the web. Its simplest form, the \"password flow\"",
+     "what_happens": "The learner leaves thinking the password flow is a normal OAuth2 choice. The current security standard, RFC 9700 (January 2025), section 2.4, says this grant MUST NOT be used, because it gives the user's password to the client. For a service's own login form it is common practice, but the lesson never says that it is this one case. FastAPI's own pages do not say it either; a world-class course should.",
+     "fix": "Two sentences in Go deeper: fine for your own app talking to your own API; for anyone else's app use the authorization code flow with PKCE, or Sign in with Google."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/16-security.md:70",
+     "quote": "(checking `DUMMY_HASH` for unknown usernames)",
+     "what_happens": "I left the dummy check out and Check said PASS for both tasks. A whole step teaches it, the task asks for it, and the learner walks away with the hole still open.",
+     "fix": "Count the calls of verify_password (or of password_hash.verify) for an unknown username: it must be one."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/16-security.md:50",
+     "quote": "Each hash took about 46 ms on the lab machine",
+     "what_happens": "On my lab machine one hash took 190 to 300 ms, six runs. It needs about 150 ms of processor time and the machine is limited to half a processor, so 46 ms cannot happen there. The number is used three times.",
+     "fix": "Measure inside a machine with the lab's limits, or say: about a third of a second here, much less on a real server."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/16-security.md:54",
+     "quote": "`authenticate` has one subtle line in the solution:",
+     "what_happens": "The learner has no solution to look at (also With the solution at line 124, and 17-current-user.md:72, 21-capstone.md:65 and 78). It reads as a note between authors.",
+     "fix": "Write: your authenticate needs one subtle line; when your route is done, you will see this."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/16-security.md:154",
+     "quote": "give back a `Token` with `create_access_token(...)`",
+     "what_happens": "The function that makes the token is already written, and the text never opens it: jwt.encode, the 30 minutes and ALGORITHM are only in the file and in one line of the diagram. A learner can finish the chapter without knowing how a token is made.",
+     "fix": "Open lines 51 to 53 in the step A token is a ticket and read them aloud; or make them part of the task."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/16-security.md:157",
+     "quote": "Start this chapter's server from `/workspace/16-security`",
+     "what_happens": "The long command (host, port, root-path) was last printed two chapters ago for another folder layout. The learner has to go back and look for it. Chapter 17 (line 37) is the same, and chapter 21 does not mention starting the server for its tasks at all.",
+     "fix": "Print it in every chapter as a runnable block, as chapters 1 to 3 do."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/16-security.md:162-193",
+     "quote": "- [ ] It is shorter",
+     "what_happens": "The three quick checks have two options each, so a guess is right half the time, and some wrong options are silly. Mostly the same in chapters 17 and 21.",
+     "fix": "Three believable options, each a mistake a beginner makes."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "hash_passwords",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "login_token",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "hash_passwords",
+    "what": "one verify call for both cases, against the stored hash or DUMMY_HASH; the login as an async route with response_model, a dictionary as answer and other words in the 401",
+    "accepted": true,
+    "message": "PASS: Argon2 hashes with a fresh salt each time: even you cannot read the passwords you store."
+   },
+   "wrong_answer": {
+    "task": "hash_passwords",
+    "what": "verify_password compares hash_password(password) == hashed",
+    "refused": true,
+    "message": "Not yet: verify_password should be True for the right password and False for any other: use password_hash.verify.",
+    "helps": true
+   }
+  },
+  {
+   "id": "current-user",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "the official FastAPI tutorial, Get Current User and Password hashing with JWT: same ground, but here every bad token was tried and shown, and the check forges, expires and breaks tokens like a real attacker",
+   "problems": [
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/17-current-user.md:89",
+     "quote": "user: CurrentUser",
+     "what_happens": "CurrentUser first appears here and in quick check 2, but the text never says that it is a short name for Annotated[dict, Depends(get_current_user)], written at line 66 of the file.",
+     "fix": "Show that line once in the step Checking the token."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of supervisor_only",
+     "quote": "Not yet: Meera, a clerk, deleted item 1. Only a supervisor may: answer 403.",
+     "what_happens": "A beginner who writes return HTTPException(...) instead of raise gets this, looks at the code and sees a 403 there. The difference between return and raise is not named.",
+     "fix": "When require_supervisor gives back an HTTPException, say: raise it, do not return it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of current_user",
+     "quote": "Not yet: GET /me with Arjun's token gave status 401, but it should be 200.",
+     "what_happens": "Forgetting algorithms=[ALGORITHM] makes jwt.decode refuse every token, and the learner's own except hides the reason. The message does not help to find it.",
+     "fix": "Decode a good token once outside the except and show PyJWT's sentence."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "current_user",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "supervisor_only",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "supervisor_only",
+    "what": "the guard as a parameter of the route instead of in the decorator, match for the role, other words; get_current_user with options require and one except for InvalidTokenError and KeyError",
+    "accepted": true,
+    "message": "PASS: 401 for who are you, 403 for you may not: authentication and authorisation, kept apart."
+   },
+   "wrong_answer": {
+    "task": "supervisor_only",
+    "what": "wrote require_supervisor correctly but forgot to put it on the DELETE route",
+    "refused": true,
+    "message": "Not yet: Meera, a clerk, deleted item 1. Only a supervisor may: answer 403.",
+    "helps": true
+   }
+  },
+  {
+   "id": "capstone",
+   "clarity": 4,
+   "depth": 2,
+   "interest": 3,
+   "task": 3,
+   "compared_with": "TestDriven.io's FastAPI courses and the official Full Stack FastAPI Template, which end with sign-in, migrations, tests and a real deployment",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/21-capstone.md:35-36",
+     "quote": "a column whose value must be the id of a row in another table. The database itself then guards the link.",
+     "what_happens": "Not in this app. SQLite checks foreign keys only after PRAGMA foreign_keys=ON, which nothing sets. I saved Claim(item_id=999, report_id=999) with the chapter's own engine and it was accepted; PRAGMA foreign_keys gave 0.",
+     "fix": "Switch it on for every connection (a small event listener on the engine) and show the refused row, or say that PostgreSQL guards the link and SQLite does not by default."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/21-capstone.md:117-118",
+     "quote": "PostgreSQL: `LOSTDESK_DATABASE_URL=postgresql://...`, no code change.",
+     "what_happens": "The app does not start with that setting: first ModuleNotFoundError: No module named 'psycopg', and with the driver installed (tried outside the machine with the same engine line), ProgrammingError: invalid connection option \"check_same_thread\", because line 46 of main.py passes a SQLite-only option to every database. Chapter 12 (lines 240 to 242) says the same: only the URL and a driver package change.",
+     "fix": "Pass check_same_thread only when the URL starts with sqlite, name the driver to install (pip install \"psycopg[binary]\"), and then the sentence is true."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/21-capstone.md:11",
+     "quote": "matches an item to a report in one safe step",
+     "what_happens": "Two clerks who claim one item at the same moment both succeed: 39 times in 40 on the lab machine, with the code the lesson gives (check first, then change, one commit). One commit is all or nothing, but it does not stop two requests from both reading held. The pass message says: refuses double claims with 409. The chapter then advises more workers, which makes it more likely.",
+     "fix": "Teach the fix, it is one line and a fine ending: UPDATE item SET status='claimed' WHERE id=... AND status='held' and look at the row count (Check accepts it), or a unique constraint on the claim. At least a Go deeper paragraph with these numbers."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/21-capstone.md:60-62",
+     "quote": "an unknown item or report gives 404; [...] or a report that is not `open`, gives 409 [...] commit once",
+     "what_happens": "Three stated rules are not checked. No test for an unknown report: Check passes and the route answers 500. No test for a report already matched: Check passes. Two commits instead of one: Check passes and praises \"three rows in one commit\", the main idea of the chapter.",
+     "fix": "Try report 999, try a second item with the same report, and count commits (or make the claim row fail and look whether the item is still held)."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "starter/21-capstone/main.py:71-77",
+     "quote": "def log_item(item: Item, session: SessionDep) -> Item:",
+     "what_happens": "The app the learner is given answers 500 Internal Server Error to POST /items with {}, and saves an item with an empty title and station (201). It uses the table class as the request body, against chapters 12 and 13, which teach a separate input model with a title of 3 to 60 characters.",
+     "fix": "Bring ItemCreate and ReportCreate with their rules into the capstone."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/21-capstone.md:7",
+     "quote": "an app that uses a database, settings and a guard on every route",
+     "what_happens": "The guard is the shared desk key again, the one chapter 16 replaced because everyone shares it and the logs can never say who. Chapter 1 promised that by the last chapter Lostdesk lets staff sign in, checks every input and streams new finds; the final app does none of the three, and has no routers and no test written by the learner. It feels like chapter 13 with two more routes.",
+     "fix": "Let the clerk's token make the claim (Claim.made_by) and only a supervisor undo one, in the app package of chapter 14, and end with one test the learner writes."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/21-capstone.md:54",
+     "quote": "the rule from chapter 14 of the JavaScript course and chapter 8 here",
+     "what_happens": "A Python learner has not taken the JavaScript course.",
+     "fix": "Keep only chapter 8 here."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/21-capstone.md:131",
+     "quote": "`GET /health` (chapter 2) for the load balancer",
+     "what_happens": "The table says this is what Lostdesk does. The capstone has no such route, and with the guard on every route it would answer 401 to the load balancer (tried).",
+     "fix": "Put the guard on a router and leave /health outside it, a useful small lesson."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/21-capstone.md:97-115",
+     "quote": "Both saw \"no item table\", both tried to create it, one lost the race, and the whole server stopped.",
+     "what_happens": "True, but I saw it in one of three starts with a fresh database. A learner who tries once will probably see a normal start.",
+     "fix": "Add: it does not happen every time; delete lostdesk.db and try again."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 7,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "claim_flow",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "collect_item",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "claim_flow",
+    "what": "two UPDATE statements with the old status in WHERE, then the row counts, rollback and 409; own words in every detail",
+    "accepted": true,
+    "message": "PASS: A claim that changes three rows in one commit, and refuses double claims with 409."
+   },
+   "wrong_answer": {
+    "task": "claim_flow",
+    "what": "checked only the item and forgot to test whether the report exists, so an unknown report gives 500",
+    "refused": false,
+    "message": "PASS: A claim that changes three rows in one commit, and refuses double claims with 409.",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "Chapters 1 and 17: every output is real and came out the same, the usual slips were tried and are described, and the checks test like an attacker (forged, expired, broken tokens) and answer in sentences that name the mistake.",
+ "weakest_thing": "The capstone. It is two small routes in one file with the shared key that chapter 16 had retired, it says three things about its database that are not true, and its check lets three of its own rules through.",
+ "world_class": "almost",
+ "why": "The first chapter and the two security chapters are as good as or better than the official tutorial for a beginner, with fair checks. A course is remembered by its ending, and this ending teaches a double claim bug as one safe step and does not bring the parts together. With a real capstone it would be world class."
+}

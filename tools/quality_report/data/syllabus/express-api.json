@@ -1,0 +1,535 @@
+{
+ "lab": "express-api",
+ "courses": [
+  {
+   "key": "A",
+   "name": "NodeJS: The Complete Guide (MVC, REST APIs, GraphQL, Deno)",
+   "by": "Maximilian Schwarzmueller (Academind)",
+   "platform": "Paid video course, academind.com and Udemy",
+   "url": "https://academind.com/courses/nodejs-the-complete-guide-mvc-rest-apis-graphql-deno",
+   "size": "36 sections, 536 lectures, 39 h 48 min",
+   "rating": "4.6 on Udemy (53,880 ratings, as shown by a class-listing site)",
+   "learners": "293,765 on Udemy (same listing)",
+   "updated": "11/2025 (same listing)",
+   "why_best": "The best-selling complete Node and Express course found, and named among the top two by several 2026 course rankings.",
+   "syllabus_from": "The course page on academind.com: the full list of 36 sections, with the lecture titles read for 18 of them. Rating and learners from ctgoodjobs.hk; Udemy itself was not opened.",
+   "hands_on": "Code along with the videos, plus some assignments with a solution video. No automatic check is mentioned."
+  },
+  {
+   "key": "B",
+   "name": "NodeJS (Full Stack JavaScript path)",
+   "by": "The Odin Project",
+   "platform": "Free open-source course, theodinproject.com",
+   "url": "https://www.theodinproject.com/paths/full-stack-javascript/courses/nodejs",
+   "size": "8 sections, 21 lessons and 9 projects",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The free project-based path that 2026 course rankings name next to the paid ones; nine projects, from a message board to a social network.",
+   "syllabus_from": "The course page (every lesson and project) and the text of 19 lessons.",
+   "hands_on": "Nine projects built on the learner's own computer and shared in a public list. No automatic check."
+  },
+  {
+   "key": "C",
+   "name": "Express guide and advanced topics (5.x)",
+   "by": "The Express project, OpenJS Foundation",
+   "platform": "Free official documentation, expressjs.com",
+   "url": "https://expressjs.com/en/guide/routing.html",
+   "size": "10 guide pages, 3 advanced pages, 2 migration guides, the API reference",
+   "rating": "",
+   "learners": "",
+   "updated": "documents Express 5.x",
+   "why_best": "The official source for the version this lab uses, with the project's own advice for production.",
+   "syllabus_from": "The site's full menu, and the pages on security, performance, databases, debugging, health checks and graceful shutdown.",
+   "hands_on": "Code examples to read and copy. Nothing is checked."
+  },
+  {
+   "key": "D",
+   "name": "Full Stack Open, parts 3, 4 and 9",
+   "by": "University of Helsinki",
+   "platform": "Free university course, fullstackopen.com",
+   "url": "https://fullstackopen.com/en/part3",
+   "size": "3 of its parts: Node and Express, testing and user accounts, TypeScript",
+   "rating": "",
+   "learners": "",
+   "updated": "its text uses Express 5.1 and Node 22.3",
+   "why_best": "A free university course with credits and a certificate; it teaches route tests with supertest and a test database step by step.",
+   "syllabus_from": "The full text of parts 3a to 3d, 4a to 4d and 9a to 9c in the course's public GitHub repository.",
+   "hands_on": "Many numbered exercises that grow two back ends. Learners push code to GitHub and mark the exercises as done themselves."
+  },
+  {
+   "key": "E",
+   "name": "API Design in Node.js, v5",
+   "by": "Scott Moss",
+   "platform": "Paid workshop, master.dev (formerly Frontend Masters)",
+   "url": "https://master.dev/courses/api-design-nodejs-v5/",
+   "size": "10 sections, 9 h 58 min",
+   "rating": "4.9",
+   "learners": "",
+   "updated": "29 September 2025",
+   "why_best": "The closest match to this lab: one tested, secured API with Express and Postgres, taught the way teams build it today (TypeScript, Zod, an ORM).",
+   "syllabus_from": "The course page: every section and lesson title.",
+   "hands_on": "One habit-tracking API built along with the video. No automatic check is mentioned."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "HTTP by hand: requests, responses and a server in plain Node",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-how-the-web-works.md",
+   "note": "With curl -v and a hand-written server; clearer than most."
+  },
+  {
+   "topic": "npm: package.json, version ranges and the lockfile",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "03-npm-and-packages.md",
+   "note": ""
+  },
+  {
+   "topic": "Routes, route parameters and query strings",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-routes.md, 05-request-and-response.md",
+   "note": ""
+  },
+  {
+   "topic": "Middleware and its order",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-middleware.md",
+   "note": ""
+  },
+  {
+   "topic": "Routers and project structure",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-routers.md, 12-data-layer.md",
+   "note": ""
+  },
+  {
+   "topic": "REST design, status codes and pages of results",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-rest-design.md",
+   "note": "Only A also teaches pages. Cursor paging and API versions are in Go deeper."
+  },
+  {
+   "topic": "Checking input with a schema or a validator",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-validation.md",
+   "note": "zod 4, for bodies and for query strings."
+  },
+  {
+   "topic": "One error handler, and errors in async routes",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-errors.md",
+   "note": "Explains well what Express 5 changed."
+  },
+  {
+   "topic": "SQL from Node: a connection pool and parameters",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-postgres.md",
+   "note": ""
+  },
+  {
+   "topic": "Related tables and joined results",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "14-static-files.md, 21-capstone.md",
+   "note": "D teaches the same idea with MongoDB references."
+  },
+  {
+   "topic": "An ORM or a query builder",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "11-postgres.md, 21-capstone.md",
+   "note": "Two short paragraphs in Go deeper that name Prisma, Drizzle, Knex and others. No code."
+  },
+  {
+   "topic": "Migrations and starting data",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "13-migrations.md",
+   "note": "The learner writes the runner."
+  },
+  {
+   "topic": "MongoDB with Mongoose",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "No mention at all (searched mongo, mongoose, nosql, document database). A fair choice for a Postgres course, but the lab never says so."
+  },
+  {
+   "topic": "Static files, downloads and streams",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "14-static-files.md",
+   "note": "Streams only in Go deeper."
+  },
+  {
+   "topic": "File uploads",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "No mention (searched multer, multipart, upload, busboy)."
+  },
+  {
+   "topic": "HTML pages from templates, and form posts",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "No mention of EJS, Pug or res.render; express.urlencoded has one line in Go deeper. A choice for an API course."
+  },
+  {
+   "topic": "Password hashing and login",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "15-auth.md",
+   "note": "scrypt from Node itself."
+  },
+  {
+   "topic": "Signed tokens and protected routes",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "15-auth.md",
+   "note": "A two-part token made by hand."
+  },
+  {
+   "topic": "Standard JSON Web Tokens with a library, expiry and revoking",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "15-auth.md",
+   "note": "The four courses use a real JWT library. Ours only names jose in Go deeper; refresh and revoked tokens get one sentence."
+  },
+  {
+   "topic": "Cookies, sessions and CSRF",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "15-auth.md",
+   "note": "Three lines on sessions in Go deeper; CSRF is never named."
+  },
+  {
+   "topic": "Who may change which record: roles and ownership",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "15-auth.md",
+   "note": "The admin role is a task. A check that a record belongs to the caller is never taught: the lab's own rule lets any signed-in keeper add a harvest to any hive. POST /apiaries has no sign-in check at all (see factual_errors)."
+  },
+  {
+   "topic": "Sign-in with Google or GitHub (OAuth)",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "partly",
+   "where": "15-auth.md",
+   "note": "One sentence in Go deeper. In B it is part of the final project."
+  },
+  {
+   "topic": "E-mail and password reset",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Never taught (searched nodemailer, smtp, password reset, forgot). Chapter 16 names password reset once, as a route to rate-limit."
+  },
+  {
+   "topic": "Security headers, CORS and rate limits",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "16-security.md",
+   "note": "B and D teach CORS only, A headers and CORS."
+  },
+  {
+   "topic": "Route tests against a test database",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "17-testing.md",
+   "note": "node:test and supertest, and the learner's tests are run against planted bugs."
+  },
+  {
+   "topic": "Settings from the environment",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "18-config-logging.md",
+   "note": "Checked with zod at start-up."
+  },
+  {
+   "topic": "Logging",
+   "taught_by": [
+    "A",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "06-middleware.md, 18-config-logging.md",
+   "note": "JSON lines with request ids; the others print plain request lines."
+  },
+  {
+   "topic": "Debugging with breakpoints",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "The word breakpoint or debugger never appears; node --inspect is named once, for measuring speed."
+  },
+  {
+   "topic": "The event loop and blocking code",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "19-performance.md",
+   "note": "Measured, not only explained."
+  },
+  {
+   "topic": "Caching and compression",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "19-performance.md",
+   "note": "Compression only in Go deeper."
+  },
+  {
+   "topic": "Worker threads and running on every CPU core",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "partly",
+   "where": "19-performance.md",
+   "note": "One sentence each."
+  },
+  {
+   "topic": "Health checks and graceful shutdown",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "covered",
+   "where": "20-deploy.md",
+   "note": ""
+  },
+  {
+   "topic": "Putting the API online: host, container, automatic tests on push",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "20-deploy.md",
+   "note": "An image recipe marked as not run in this lab, and one paragraph on CI. Containers are taught in docker-start-to-ship."
+  },
+  {
+   "topic": "Express with TypeScript",
+   "taught_by": [
+    "A",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "08-validation.md, 21-capstone.md",
+   "note": "One paragraph in Go deeper. No other lab teaches TypeScript."
+  },
+  {
+   "topic": "Live updates with WebSockets, and GraphQL",
+   "taught_by": [
+    "A"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "No mention (searched websocket, socket.io, server-sent, graphql, apollo)."
+  }
+ ],
+ "version": {
+  "ours": "Express 5.3.0, Node 22.23.5, pg 8.23.1, zod 4.6.7, helmet 8.3.0, pino 10.4.0, supertest 7.3.2, express-rate-limit 8.7.5, Postgres 19",
+  "current": "Express 5.3.0, Node 22.24.0 (the active LTS line is 26, at 26.15.1), pg 8.23.1, zod 4.6.7, helmet 9.0.0, pino 10.4.0, supertest 7.3.2, express-rate-limit 8.7.6",
+  "source": "https://registry.npmjs.org (each package), https://nodejs.org/dist/index.json, https://nodejs.org/en/blog/vulnerability/december-2026-security-releases, https://github.com/nodejs/release, https://expressjs.com/en/advanced/best-practice-performance.html, https://osv.dev",
+  "problem": "Express is the newest. Node 22.24.0 (9 December 2026) fixes 14 known vulnerabilities in the 22 line, 4 of them high, and the image has 22.23.5. The 22 line is in maintenance until 30 April 2027, and Express's own advice is the latest LTS, now 26. helmet 9.0.0 (8 December 2026) is a new major version; its breaking changes are in options this lab does not use, but it was not run here. The OSV database listed no known vulnerability for the ten pinned packages on 24 December 2026."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Sign-in the way real projects do it: a standard JWT library or cookie sessions with CSRF protection, and a check that a person may change only their own records",
+   "why": "All four courses with sign-in use one of these. Ours teaches a hand-made token, lets any signed-in keeper add a harvest to any hive, and leaves POST /apiaries open to strangers to the end of the course. A missing check on each record is the first item on OWASP's list of API risks (2023 edition).",
+   "size": "a chapter"
+  },
+  {
+   "what": "Express with TypeScript",
+   "why": "Three of five courses teach it, and the API course from 2025 is in TypeScript throughout. Ours has one paragraph in the last Go deeper step, and no other lab teaches TypeScript.",
+   "size": "a chapter"
+  },
+  {
+   "what": "One ORM or query builder in code (Drizzle or Prisma), next to the SQL",
+   "why": "Four of five courses teach or show one. Ours only lists names.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Putting the API online: build the image, run the tests on push, deploy",
+   "why": "Four of five courses put the app on a real host. Ours shows an image recipe that is not run.",
+   "size": "a chapter"
+  },
+  {
+   "what": "File uploads: multipart bodies, size and type limits, where files live",
+   "why": "A common need in real APIs, taught in both of the broadest courses, and never mentioned in ours.",
+   "size": "a step"
+  },
+  {
+   "what": "Debugging with breakpoints (node --inspect, the editor's debugger)",
+   "why": "Four of five courses teach it. Ours never shows how to stop inside a route and look.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "Transactions: a half-saved harvest is reproduced, then fixed on one connection. No compared syllabus lists the topic.",
+  "Health checks and a graceful shutdown are checked tasks, with a login that survives the stop. Only the official docs describe them.",
+  "The learner's own tests must fail on planted bugs, so weak tests are caught.",
+  "Structured JSON logs with a request id that also reaches the client.",
+  "Measured performance: a blocked event loop before and after, and a load test read line by line."
+ ],
+ "factual_errors": [
+  {
+   "where": "15-auth.md:14-15",
+   "text": "then protect the routes that change data: 401 for a stranger, 403 for someone without the right role.",
+   "correct": "One route that changes data is never protected. POST /apiaries, written in chapter 10, has no requireAuth in the starter or the solution of chapters 15 to 21, so anyone can add an apiary to the finished app. No lesson says so.",
+   "source": "The lab's own code, read and not run: solution/21-capstone/routes/apiaries.js:15 and solution/21-capstone/app.js:61"
+  },
+  {
+   "where": "01-welcome.md:78-79, 93",
+   "text": "Express 1.0 was published on npm on 29 December 2010.",
+   "correct": "Express 1.0.0 is dated 16 November 2010 in its own changelog; 29 December 2010 is the date of 1.0.1. The npm record gives ten versions, 0.14.0 to 1.0.1, the same second on 29 December, so it is not a release date.",
+   "source": "https://raw.githubusercontent.com/expressjs/express/2.0.0/History.md and https://registry.npmjs.org/express"
+  },
+  {
+   "where": "20-deploy.md:218-219, 222",
+   "text": "The `kill` command, despite its name, sends SIGTERM (number 15) unless told otherwise: \"please stop\" was the default from the start",
+   "correct": "Not from the start. In the Fifth and Sixth Edition of Unix (1974 and 1975) `kill` sent signal 9 by default, the one that cannot be caught. Signal 15 became the default in the Seventh Edition (1979).",
+   "source": "https://www.tuhs.org/cgi-bin/utree.pl?file=V6/usr/source/s1/kill.s (signo: 9.) and the Seventh Edition manual page kill(1), https://raw.githubusercontent.com/dspinellis/unix-history-repo/Research-V7/usr/man/man1/kill.1"
+  }
+ ],
+ "verdict": "For a plain JavaScript and Postgres API this lab is as complete as the best courses, and deeper than all of them on transactions, tests, logs and shutdown. What keeps it from matching how teams work today is TypeScript, standard sign-in with ownership checks, an ORM and a real deployment, and its Node version needs a security update now."
+}

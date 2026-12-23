@@ -1,0 +1,385 @@
+{
+ "lab": "javascript-basics",
+ "chapters": [
+  {
+   "id": "hello-js",
+   "clarity": 3,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "javascript.info (Hello, world! and Developer console) and the first chapters of Eloquent JavaScript. Better than both on reading a first error; but it assumes the terminal, and the sister course Python from zero, which gives the terminal a whole step, is much kinder to a beginner.",
+   "problems": [
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/01-hello-js.md:96-99",
+     "quote": "const playlist = [\"Monsoon Drive\", \"Neon Lanes\"]; ... playlist.length ... playlist[5] ... next.toUpperCase()",
+     "what_happens": "Two steps after the very first program, six new things come at once: const, the = sign, a list in square brackets, .length, an item by its number and .toUpperCase(). Only the item by number gets half a sentence. const is explained in chapter 3, lists in chapter 8. The course promises to explain every term the first time it appears. The error is explained well; the code that makes it is not.",
+     "fix": "Add one short line for each of the six under the code, as chapter 2 does for the parts of a function."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/01-hello-js.md:56",
+     "quote": "In the **terminal** below (the panel where you type commands), type this and press Enter",
+     "what_happens": "This is all a complete beginner gets about the terminal. The prompt, folders, and what cd does before they type it are missing, and in Read mode, where a first visit opens, there is no terminal below until they press Run.",
+     "fix": "Copy the step Meet the terminal from Python from zero, chapter 1."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-hello-js.md:88",
+     "quote": "using a name that does not exist, or asking nothing for something",
+     "what_happens": "I read it three times. It only makes sense after the next step.",
+     "fix": "Say: or asking for something that is not there."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/01-hello-js.md:175",
+     "quote": "the check shows what you printed next to what it wanted",
+     "what_happens": "It shows only what was printed, on one line, with \\n in the middle, which a beginner has not met: node mixtape.js printed \"Hello! I am mixtape\\nI will play your songs\", but it should print the two lines exactly, capitals and full stops included.",
+     "fix": "Show the first line that differs, and the line that was wanted."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/01-hello-js.md:21-36",
+     "quote": "had to travel to the server and back ... A big update adds classes, arrow functions, `let` and `const`, and promises",
+     "what_happens": "The course says no knowledge of websites is needed, then uses server and four language terms in its second step.",
+     "fix": "Say in brackets what a server is; end the timeline with: a big update makes the language much nicer to write."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-hello-js.md:155",
+     "quote": "Open `mixtape.js` and make it print exactly these two lines",
+     "what_happens": "Nothing says how to save. The editor saves by itself after a moment, but a beginner does not know that.",
+     "fix": "Add: your file is saved as you type."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "hello_mixtape",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fix_first_errors",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "hello_mixtape",
+    "what": "Single quotes and no semicolons; then one text in backticks that runs over two lines",
+    "accepted": true,
+    "message": "Mixtape said its first words: two console.log lines, run from top to bottom. Every program starts like this."
+   },
+   "wrong_answer": {
+    "task": "hello_mixtape",
+    "what": "A small m in Mixtape and the full stops missing",
+    "refused": true,
+    "message": "Not yet: node mixtape.js printed \"Hello! I am mixtape\\nI will play your songs\", but it should print the two lines exactly, capitals and full stops included.",
+    "helps": true
+   }
+  },
+  {
+   "id": "01-first-program",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "javascript.info (Functions) and Eloquent JavaScript, chapter 3. The surprises (NaN, undefined, a missing return) are shown better here; what happens to variables inside a function gets two sentences where they give pages.",
+   "problems": [
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/02-functions.md:57",
+     "quote": "return `${title} (${minutesOf(seconds)} min)`;",
+     "what_happens": "The learner opens and runs this line one step before backticks and ${...} are explained, and here they hold a call inside the text.",
+     "fix": "Move the worked example (welcome) before this step."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-functions.md:119 (check of greet)",
+     "quote": "Mind the comma, the space and the !",
+     "what_happens": "With ordinary quotes the result is Hello, ${name}! and the check still talks about the comma. The lesson names this slip; the check does not recognise it.",
+     "fix": "When the result contains ${, say: use backticks, not quotes."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-functions.md:95",
+     "quote": "Template literals use **backticks** (the key above Tab)",
+     "what_happens": "True on many keyboards, but not on German, French, Spanish or Italian ones, or on most European Macs.",
+     "fix": "Add: on another keyboard, copy one from this page the first time."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/02-functions.md:147",
+     "quote": "This is the most common function bug in JavaScript",
+     "what_happens": "Said as a fact, with nothing behind it.",
+     "fix": "Say: one of the most common."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "greet",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "total_minutes",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "greet",
+    "what": "Arrow functions, text joined with +, a running total; then other parameter names and exports written one by one",
+    "accepted": true,
+    "message": "Your first function: it takes a name and gives back new text. A template literal (`Hello, ${name}!`) built it."
+   },
+   "wrong_answer": {
+    "task": "greet",
+    "what": "console.log inside the function instead of return",
+    "refused": true,
+    "message": "Not yet: greet(\"Asha\") gave undefined, but it should be \"Hello, Asha!\". The function has no return: add return before the text.",
+    "helps": true
+   }
+  },
+  {
+   "id": "files-and-cli",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "The files and command-line pages of the official Node.js guides, and the files chapters of Automate the Boring Stuff with Python. Better than most on standard error and exit codes; weaker on CSV, and weaker there than the Python course next door.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "chapters/16-files-and-cli.md:106 (check of read_playlist)",
+     "quote": "an array of `{ title, seconds }` objects",
+     "what_happens": "songs.push({ seconds: Number(seconds), title }) is refused. The same songs with the same values, only written in the other order: gave [{\"seconds\":100,\"title\":\"Alpha\"}, ...], but it should be [{\"title\":\"Alpha\",\"seconds\":100}, ...]. In JavaScript the order of an object's properties does not matter here, node library.js prints the right songs, and cli.js built on it passes. The learner has nothing left to fix, and lesson, hints and message never mention order.",
+     "fix": "Compare the values, not their text: turn both sides into plain data with JSON.parse(JSON.stringify(x)), then util.isDeepStrictEqual. (I tried six cases: this accepts any property order and still refuses wrong values. isDeepStrictEqual alone would start to refuse objects made from a class, which pass today.)"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/16-files-and-cli.md:174-184 (check of playlist_cli)",
+     "quote": "4 songs, 17:36 in all",
+     "what_happens": "The starter asks for <m>:<ss>. A tool that prints 3:5 instead of 3:05 passes, because the check's playlist adds up to 5:15. The lesson does not mention the two digits either; padStart was in an optional step of chapter 7 and in an example of chapter 13.",
+     "fix": "Give the check's playlist a total such as 5:05, and point to padStart in the task."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/16-files-and-cli.md:72",
+     "quote": "`const [title, seconds] = line.split(\",\");` cuts a row into its two values",
+     "what_happens": "A value may hold a comma inside quotes. With the row \"Rain, Rain\",200 the finished tool drops the song without a word: 1 songs, 3:05 in all. The Python course says about this very method: Never split CSV by hand. Here a learner takes it to be how CSV is read.",
+     "fix": "Say it in two sentences: this works because no title has a comma; for files from a bank or a spreadsheet use a CSV package such as csv-parse."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/16-files-and-cli.md:189 (check of playlist_cli)",
+     "quote": "catch that one, and let any other error go on",
+     "what_happens": "A tool that calls every error File not found passes.",
+     "fix": "Give the check a folder in place of a file: that error is not ENOENT."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/16-files-and-cli.md:89",
+     "quote": "if (!title || !/^\\d+$/.test((seconds ?? \"\").trim())) {",
+     "what_happens": "The hardest line of the chapter. ^, \\d, + and $ are explained only as a whole, and the line needs a second reading.",
+     "fix": "Split it: const digitsOnly = /^\\d+$/; and const text = (seconds ?? \"\").trim();"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/16-files-and-cli.md:174",
+     "quote": "then the longest song",
+     "what_happens": "With only a header line in the file, my tool, which passes, prints 0 songs and then crashes with a stack trace: Cannot read properties of undefined (reading 'title'). The mission promises friendly messages when something is missing.",
+     "fix": "Say what an empty playlist should print, and check it."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/16-files-and-cli.md:249",
+     "quote": "`for await` (chapter 16) walks through them",
+     "what_happens": "for await does not appear in chapter 16, or anywhere else in the course.",
+     "fix": "Drop the chapter number, or show it in chapter 16."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "read_playlist",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "playlist_cli",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "read_playlist",
+    "what": "My passing answer with seconds written before title in each object, and nothing else changed. (Another way to solve it, with map and filter and title first, was accepted; so was a CLI with existsSync, process.exit and other usage words.)",
+    "accepted": false,
+    "message": "Not yet: readPlaylist(\"/tmp/labbox-cli-SIoK1u/mix.csv\") gave [{\"seconds\":100,\"title\":\"Alpha\"},{\"seconds\":215,\"title\":\"Gamma\"}], but it should be [{\"title\":\"Alpha\",\"seconds\":100},{\"title\":\"Gamma\",\"seconds\":215}]."
+   },
+   "wrong_answer": {
+    "task": "read_playlist",
+    "what": "Testing the seconds with Number.isNaN(Number(seconds)), which lets -5 through",
+    "refused": true,
+    "message": "Not yet: readPlaylist(\"/tmp/labbox-cli-s7BGvv/mix.csv\") gave [{\"title\":\"Alpha\",\"seconds\":100},{\"title\":\"Gamma\",\"seconds\":215},{\"title\":\"Delta\",\"seconds\":-5}], but it should be [{\"title\":\"Alpha\",\"seconds\":100},{\"title\":\"Gamma\",\"seconds\":215}]. Skip the header, blank lines, and seconds that are not a whole number (abc, -5).",
+    "helps": true
+   }
+  },
+  {
+   "id": "13-capstone",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 3,
+   "task": 2,
+   "compared_with": "The project chapters of Eloquent JavaScript and the project chapters of Python Crash Course. Looking at the data first and planning in words is taught well; but the work is two functions, and classes, closures, async code, tests and command-line arguments are not used.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "chapters/18-capstone.md:136-144 (check of monthly_report)",
+     "quote": "make `monthlyReport(path)` give back: `total`, `count`, `average`, `perCategory`, `badLines`",
+     "what_happens": "My passing answer with count written before total, and nothing else changed, is refused; so is badLines before perCategory, and so are the categories put biggest first. node report.js prints exactly what the lesson shows. The message puts two objects with the same values side by side. A learner is stuck on correct code in the last task of the course, and nothing says that order counts.",
+     "fix": "The same fix as for read_playlist in chapter 17: compare the values, not their text."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "chapters/18-capstone.md:109 (check of read_totals)",
+     "quote": "give back an object of each category to its total",
+     "what_happens": "The right totals in another order are refused: gave {\"travel\":40.5,\"food\":200}, but it should be {\"food\":200,\"travel\":40.5}. The advice that follows, skip the header, blank lines and amounts that are not numbers, is about something the learner already did.",
+     "fix": "The same fix."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/18-capstone.md:140-143",
+     "quote": "total divided by count, rounded to 2 decimals",
+     "what_happens": "An answer that rounds nothing at all passes: node report.js prints average 733.8048780487804 where the lesson shows 733.8.",
+     "fix": "Ask for exactly 733.8 as the average of expenses.csv, and add a category whose total needs rounding, such as 0.1 + 0.2."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/18-capstone.md:2",
+     "quote": "Mixtape is a small company now, and small companies spend money: rent, food, travel, subscriptions.",
+     "what_happens": "Seventeen chapters built a playlist app, and the finale has no songs in it. It is the expenses file of the Python course, with the same rows and the same three bad lines.",
+     "fix": "Use a month of listening: date, song, minutes. The same skills, and Mixtape gets its ending."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/18-capstone.md:7 and :233",
+     "quote": "the last seventeen chapters ... all eighteen chapters",
+     "what_happens": "The course has 19 chapters since the closures chapter was added; the starter file itself says Chapter 19.",
+     "fix": "Eighteen and nineteen."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/18-capstone.md:211",
+     "quote": "LabBox's **Express** lab builds a small order-tracking web API with Node",
+     "what_happens": "That lab is now a 21-chapter course about a beekeepers' cooperative.",
+     "fix": "Describe the course as it is today."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/18-capstone.md:17",
+     "quote": "Two classic terminal tools help",
+     "what_happens": "The command under it uses four: wc, cut, sort and uniq.",
+     "fix": "Say: four classic terminal tools."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "read_totals",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "monthly_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "monthly_report",
+    "what": "My passing answer with count written before total in the returned object, and nothing else changed",
+    "accepted": false,
+    "message": "Not yet: monthlyReport(\"five.csv\") gave {\"count\":2,\"total\":18120,\"average\":9060,\"perCategory\":{\"food\":120,\"rent\":18000},\"badLines\":[3,4]}, but it should be {\"total\":18120,\"count\":2,\"average\":9060,\"perCategory\":{\"food\":120,\"rent\":18000},\"badLines\":[3,4]}."
+   },
+   "wrong_answer": {
+    "task": "monthly_report",
+    "what": "Testing the amount with Number.isNaN alone, so the empty amount counts as 0",
+    "refused": true,
+    "message": "Not yet: monthlyReport(\"gap.csv\") gave {\"total\":10,\"count\":2,\"average\":5,\"perCategory\":{\"food\":10},\"badLines\":[]}, but it should be {\"total\":10,\"count\":1,\"average\":10,\"perCategory\":{\"food\":10},\"badLines\":[3]}. A row with an empty amount is a bad line too, even though Number(\"\") gives 0 (chapter 14).",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "The slips. Each task names the mistakes a beginner really makes, with the exact output, and every one I tried came out as written. The check often recognises the slip and says what to change.",
+ "weakest_thing": "Check refuses right answers when an object's properties stand in another order. It happened in 3 of the 8 tasks of these chapters, and also in three tasks outside them that I tried for the same fault: word_counts (chapters/10-counting.md:89), safe_sum (chapters/13-errors.md:188) and with_discount (chapters/09-objects.md:155).",
+ "world_class": "no",
+ "why": "The lessons are good and every command showed what the page shows, but a course cannot be world class while its final task refuses correct code and gives the learner nothing to fix. The first chapter also breaks the promise to explain every term. With the comparison fixed, and the terminal and the new words of chapter 1 explained, it would be almost there; the capstone should also be about Mixtape."
+}

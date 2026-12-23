@@ -90,19 +90,19 @@ def test_switched_off(client: TestClient, monkeypatch):
 
 
 def test_a_chat_model_completes_at_the_cursor_within_the_completion_budget(client: TestClient, monkeypatch):
-    """Owner, 1 December: completion on with OpenAI gpt-4o-mini, a chat model: it is asked for the text at <CURSOR>."""
-    monkeypatch.setattr(get_settings(), "LLM_MODELS", get_settings().LLM_MODELS.replace("lab-code=fake/code", "lab-code=openai/gpt-4o-mini"))
+    """Owner, 1 December: completion on with an OpenAI chat model: it is asked for the text at <CURSOR>."""
+    monkeypatch.setattr(get_settings(), "LLM_MODELS", get_settings().LLM_MODELS.replace("lab-code=fake/code", "lab-code=openai/gpt-6-luna"))
     seen = {}
 
     async def fake_post(provider, model, path, body):
         seen.update(provider=provider, model=model, path=path, body=body)
-        return {"choices": [{"message": {"content": "```python\nreturn a + b\n```"}}], "usage": {"prompt_tokens": 30, "completion_tokens": 5}}
+        return {"choices": [{"message": {"content": "```python\nreturn a * b + 7\n```"}}], "usage": {"prompt_tokens": 30, "completion_tokens": 5}}
 
     monkeypatch.setattr(llm_gateway, "upstream_post", fake_post)
     h, uid = login(client)
-    r = client.post(URL, headers=h, json={"path": "add.py", "prefix": "def add(a, b):\n    ", "suffix": "\n"})
-    assert r.status_code == 200 and r.json()["text"] == "return a + b"
-    assert (seen["provider"], seen["model"], seen["path"]) == ("openai", "gpt-4o-mini", "/chat/completions")
+    r = client.post(URL, headers=h, json={"path": "add.py", "prefix": "def seats(a, b):\n    ", "suffix": "\n"})
+    assert r.status_code == 200 and r.json()["text"] == "return a * b + 7"
+    assert (seen["provider"], seen["model"], seen["path"]) == ("openai", "gpt-6-luna", "/chat/completions")
     assert "<CURSOR>" in seen["body"]["messages"][1]["content"] and seen["body"]["max_tokens"] == 80
     with Session(engine) as s:
         row = s.exec(select(LlmRequest).where(LlmRequest.user_id == uid)).one()

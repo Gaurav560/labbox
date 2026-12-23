@@ -54,6 +54,9 @@ build() {
   ln -sfn "$PROD/shared/.env" "$DIR/backend/.env"
   say "Frontend build"
   (cd "$DIR/frontend" && npm ci --no-audit --no-fund --loglevel=error && npm run build --silent)
+  # Learners who already started a lab get its changed starter files, except those they edited (app/containers.py).
+  say "Starter files that earlier releases had"
+  (live_env && cd "$DIR" && scripts/labbox starter-history)
   # The content standard first; the images are checked after the image step, which builds a new image version
   # (validate with Docker fails on a tag that is not built yet). Only the failures are printed.
   say "Labs meet the standard"
@@ -63,44 +66,35 @@ build() {
 
 images() {
   [ -n "$PREV" ] || { say "First release: lab images as built on this machine"; return; }
-  local changed
-  changed="$(git -C "$SRC" diff --name-only "$PREV" "$SHA" -- images labs)"
-  # The package proxy (images/egress, item 5) is not a base of any lab: it is built on its own, when it changed or is
-  # not on this machine yet, and never makes every lab image rebuild.
-  if grep -q '^images/egress/' <<<"$changed" || ! docker image inspect labbox/egress:v1 >/dev/null 2>&1; then
-    say "Image labbox/egress:v1"
-    docker build -q -t labbox/egress:v1 "$DIR/images/egress" >/dev/null
-  fi
-  # images/docker and images/kube (Sysbox machines, Phase F) are bases only for the Docker and Kubernetes labs: like any base, each is
-  # copied from the laptop when a lab on it first ships (the loop below says so), and never rebuilds every lab image.
-  changed="$(grep -v -e '^images/egress/' -e '^images/docker/' -e '^images/kube/' <<<"$changed" || true)"
-  if grep -q '^images/' <<<"$changed"; then
-    say "Base images changed: building every image"
-    "$DIR/scripts/build_lab_images.sh"
+  # Every image carries a fingerprint of its sources (label labbox.source, scripts/image_source.sh): only images that
+  # this machine does not have, or has from other sources, are built, bases first. New images get new tags
+  # (images/tags, lab.yaml), so the live release keeps its own while they build. A small server needs an hour or more
+  # when a base changed; images copied from the laptop beforehand are recognised and not built again
+  # (deploy/aws/README.md, "New lab images").
+  local missing
+  missing="$("$DIR/scripts/build_lab_images.sh" --list)"
+  if [ -z "$missing" ]; then
+    say "Every image is already on this machine"
     return
   fi
-  # A lab image holds only what its Dockerfile puts in it: the Dockerfile, warm/ and setup/ (lessons, starters,
-  # tests and lab.yaml are read from the release folder). So an image is built only when one of those changed, or
-  # when its tag is not on this machine yet (a new version, like rate-limiter:v2). The AWS server has the lab
-  # images copied from the laptop but not their base images, and its two small CPUs would take hours anyway.
-  local lab image base
-  for lab in $(ls "$DIR/labs"); do
-    [ -f "$DIR/labs/$lab/Dockerfile" ] || continue
-    image="$(grep -E '^image:' "$DIR/labs/$lab/lab.yaml" | awk '{print $2}')"
-    if docker image inspect "$image" >/dev/null 2>&1 \
-        && ! grep -qE "^labs/$lab/(Dockerfile|\.dockerignore|warm/|setup/)" <<<"$changed"; then
-      continue
-    fi
-    for base in $(awk 'toupper($1) == "FROM" {print $2}' "$DIR/labs/$lab/Dockerfile" | grep '^labbox/'); do
-      if ! docker image inspect "$base" >/dev/null 2>&1; then
-        say "$image needs the base image $base, which is not on this machine. Copy it from the laptop:"
-        say "  docker save $base | zstd | ssh <server> 'zstd -d | docker load'   (deploy/aws/README.md, step 3)"
-        return 1
-      fi
-    done
-    say "Image $image"
-    docker build -q -t "$image" "$DIR/labs/$lab" >/dev/null
-  done
+  say "Images to build: $(wc -l <<<"$missing") ($(tr '\n' ' ' <<<"$missing"))"
+  # A full disk in the middle of a build would hurt the live site too, so look first: all 41 images take 14.3 GB (24
+  # December), about 0.35 GB each, and building needs some room of its own. The old release keeps its images meanwhile.
+  local free need
+  free="$(df -BG --output=avail "$(docker info -f '{{.DockerRootDir}}')" | tail -1 | tr -dc 0-9)"
+  need=$(( $(wc -l <<<"$missing") * 35 / 100 + 6 ))
+  if [ "$free" -lt "$need" ]; then
+    say "NOT ENOUGH DISK for the new images: $free GB free, about $need GB needed. Make the disk larger or remove old images (deploy/aws/README.md), then deploy again."
+    return 1
+  fi
+  "$DIR/scripts/build_lab_images.sh" --missing
+}
+
+service_images() {
+  # Databases and other services of the labs (postgres:19, redis:8.12.2) come from their registries. They are fetched before
+  # the switch: right after it, a learner's machine would have to wait for a download.
+  say "Service images"
+  (live_env && cd "$DIR" && scripts/labbox jobs --run images)
 }
 
 migrate() {
@@ -160,6 +154,7 @@ trap on_exit EXIT
 
 STEP=build; build
 STEP="lab images"; images
+STEP="service images"; service_images
 STEP="lab images check"; say "Every lab image is here"
 (live_env && cd "$DIR" && scripts/labbox validate --strict | awk '!/^✓/')
 STEP=migrations; migrate

@@ -1,0 +1,585 @@
+{
+ "lab": "docker-start-to-ship",
+ "courses": [
+  {
+   "key": "A",
+   "name": "Docker Mastery: with Kubernetes +Swarm from a Docker Captain",
+   "by": "Bret Fisher",
+   "platform": "Udemy (paid)",
+   "url": "https://www.udemy.com/course/docker-mastery/",
+   "size": "29 sections, 225 lectures, 22 h 59 min",
+   "rating": "4.6 (66,643 ratings)",
+   "learners": "343,666",
+   "updated": "9/2025 on the class listing; its code repository last changed on 23 November 2026",
+   "why_best": "The Docker course with the most learners that I found, by a Docker Captain, and still maintained.",
+   "syllabus_from": "All 29 section titles on a class-listing page (https://www2.ctgoodjobs.hk/Learning/1524919244/udemy/docker-mastery-with-kubernetes--swarm-from-a-docker-captain) plus the command notes for most sections in the course's public repository (https://github.com/BretFisher/udemy-docker-mastery). The Udemy page itself was not opened, so lecture titles of the GitHub Actions, security and 2022 image sections were not seen.",
+   "hands_on": "Assignments and quizzes on the learner's own computer; I saw no automatic checking of the work."
+  },
+  {
+   "key": "B",
+   "name": "Docker Training Course for the Absolute Beginner",
+   "by": "Mumshad Mannambeth",
+   "platform": "KodeKloud (paid)",
+   "url": "https://kodekloud.com/courses/docker-for-the-absolute-beginner",
+   "size": "11 modules, 55 topics, 3.72 h of video",
+   "rating": "4.5 (167 reviews) for its Coursera edition",
+   "learners": "12,768 enrolled in the Coursera edition",
+   "updated": "",
+   "why_best": "The best known beginner course with browser labs, so the closest in form to ours.",
+   "syllabus_from": "The full list of modules and topics on the KodeKloud course page (titles only); rating and learners from https://www.coursera.org/learn/docker-for-the-absolute-beginner",
+   "hands_on": "A browser lab after most modules, with each answer checked automatically."
+  },
+  {
+   "key": "C",
+   "name": "DevOps with Docker",
+   "by": "University of Helsinki",
+   "platform": "Free university course (courses.mooc.fi)",
+   "url": "https://courses.mooc.fi/org/uh-cs/courses/devops-with-docker-spring-2026/",
+   "size": "3 parts, 38 exercises, 1 to 3 ECTS credits",
+   "rating": "",
+   "learners": "",
+   "updated": "A spring 2026 edition is running; the public source I read last changed on 5 March 2025",
+   "why_best": "A free university course with credits, built around exercises on real projects.",
+   "syllabus_from": "Every chapter of the course's public source (https://github.com/docker-hy/docker-hy.github.io), the full list. The 2026 pages need a browser and could not be read.",
+   "hands_on": "Exercises on the learner's own computer, handed in as files and links; not checked by a machine."
+  },
+  {
+   "key": "D",
+   "name": "Docker Learn: Get started with Docker containers; Build and share your own images; Secure your software supply chain",
+   "by": "Docker, Inc.",
+   "platform": "docs.docker.com (free)",
+   "url": "https://docs.docker.com/learn/paths/",
+   "size": "3 paths, 15 guides",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The maker's own current course; it took the place of the old getting-started workshop.",
+   "syllabus_from": "All 15 guides, read in full.",
+   "hands_on": "Commands to type on the learner's own computer, with short questions to check understanding in some guides; no automatic checking of the work seen."
+  },
+  {
+   "key": "E",
+   "name": "Complete Docker Course, From BEGINNER to PRO",
+   "by": "Sid Palas (DevOps Directive)",
+   "platform": "YouTube and its own site (free)",
+   "url": "https://courses.devopsdirective.com/docker-beginner-to-pro",
+   "size": "14 modules",
+   "rating": "",
+   "learners": "",
+   "updated": "Video from 25 April 2023; the course code was last fixed on 13 August 2025",
+   "why_best": "The most complete free video course I found, with a public repository of 3.4k stars.",
+   "syllabus_from": "The full list of modules and lessons on the course site, and every module's text and code in https://github.com/sidpalas/devops-directive-docker-course",
+   "hands_on": "Code to run on the learner's own computer; no exercises checked."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "What a container is, how it differs from a virtual machine, and where containers came from",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "00-why-containers.md",
+   "note": "With the 2014 IBM start-time measurements, which I checked in the paper."
+  },
+  {
+   "topic": "Installing Docker on your own computer (Docker Desktop on Mac and Windows, Docker Engine on Linux)",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "00-why-containers.md",
+   "note": "One paragraph in a deep dive (lines 550-554). The lab machine has Docker ready, so a learner never installs it."
+  },
+  {
+   "topic": "Running, listing, stopping, starting and removing containers, and reading their logs",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "00-why-containers.md",
+   "note": ""
+  },
+  {
+   "topic": "Opening a shell inside a container: docker run -it, docker exec -it, attach",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "03-debugging.md, 04-volumes.md",
+   "note": "The only -it in the course is in a deep dive (03-debugging.md:316). Everywhere else exec sends one command, or a file with -i."
+  },
+  {
+   "topic": "What a container is made of: namespaces, cgroups and the parts of Docker",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-namespaces-cgroups.md",
+   "note": "Deeper than all five: the learner reads the namespaces and the cgroup files. A only names both features."
+  },
+  {
+   "topic": "Images: layers, history, tags and digests",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-images-are-layers.md",
+   "note": "The learner unpacks a saved image and pins it by digest."
+  },
+  {
+   "topic": "Finding out why a container fails: exit codes, logs, inspect",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "03-debugging.md",
+   "note": "The five spread this over other lessons; ours gives it a chapter with two broken containers to repair."
+  },
+  {
+   "topic": "Keeping data: named volumes, bind mounts, read-only and in-memory mounts",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-volumes.md",
+   "note": ""
+  },
+  {
+   "topic": "Publishing ports, container networks and finding containers by name",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-networking.md",
+   "note": ""
+  },
+  {
+   "topic": "Writing a first Dockerfile, the build context and .dockerignore",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-first-dockerfile.md",
+   "note": "Good chapter, but its explanation of the build context is out of date: see factual_errors."
+  },
+  {
+   "topic": "Fast builds: the order of instructions, the layer cache and cache mounts",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-layer-cache.md",
+   "note": "Of the five, I saw cache mounts only in E."
+  },
+  {
+   "topic": "CMD and ENTRYPOINT, in their exec and shell forms",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "07-pid1-signals.md",
+   "note": "CMD's two forms are taught in depth. ENTRYPOINT with CMD gets four lines in a deep dive (387-390) and no task; A gives it a whole section with two assignments, C an exercise."
+  },
+  {
+   "topic": "Process 1, stop signals, zombies and an init process",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "07-pid1-signals.md",
+   "note": "Far deeper than A and C, with measured stop times."
+  },
+  {
+   "topic": "Settings from outside the image: environment variables, env files and build arguments",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-configuration.md",
+   "note": "Not taught: Compose's own .env file and ${NAME} values. No Compose file in the lessons or solutions uses one. I did not see them in the five courses' visible material either, but the Compose docs teach them (https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/)."
+  },
+  {
+   "topic": "Multi-stage builds for small images, and a test stage",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-multi-stage.md",
+   "note": ""
+  },
+  {
+   "topic": "Choosing a base image: slim, Alpine, distroless, scratch, hardened",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "09-multi-stage.md, 19-supply-chain.md",
+   "note": "Slim against full is measured. Distroless, hardened images and scratch are only in a deep dive (09-multi-stage.md:290-302); Alpine's trade-offs are not discussed. C and D have the learner move an image to a smaller or hardened base."
+  },
+  {
+   "topic": "Putting apps in several languages into images, including a front end with a build step",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "06-layer-cache.md, 09-multi-stage.md",
+   "note": "All practice is Python. Node, Go and Java get one paragraph each in deep dives (06:284-286, 09:300-302). C uses Ruby, Java Spring, Go and a JavaScript front end; E uses Node, Go and React."
+  },
+  {
+   "topic": "Docker Compose: several services described in one file",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-compose.md",
+   "note": ""
+  },
+  {
+   "topic": "Health checks and starting services in the right order",
+   "taught_by": [
+    "A",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "12-healthchecks.md",
+   "note": ""
+  },
+  {
+   "topic": "Databases and caches in containers: first-run scripts, migrations, persistence",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "13-postgres-redis.md",
+   "note": "Ours runs migrations as a separate one-off job; I did not see that in the others (C runs them while the image is built)."
+  },
+  {
+   "topic": "The development loop: live reload, override files, Compose Watch, profiles",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "14-dev-loop.md",
+   "note": ""
+  },
+  {
+   "topic": "Attaching a debugger to a program in a container, and Dev Containers",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "partly",
+   "where": "14-dev-loop.md",
+   "note": "Three lines in a deep dive (263-265). E sets up working debuggers for Node and Go."
+  },
+  {
+   "topic": "A reverse proxy in front, and several copies of a service behind it",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "11-compose.md, 22-prod-compose.md",
+   "note": ""
+  },
+  {
+   "topic": "Restart policies, memory and CPU limits",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "15-restarts-limits.md",
+   "note": "C covers only restart policies."
+  },
+  {
+   "topic": "Running with less power: non-root user, read-only files, dropped capabilities",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "17-lock-down.md",
+   "note": "Ours also proves why membership of the docker group equals root."
+  },
+  {
+   "topic": "Secrets during a build and at run time",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "18-secrets.md",
+   "note": "The learner recovers a deleted token from a layer first, then fixes the build."
+  },
+  {
+   "topic": "Scanning images for known vulnerabilities, and the software bill of materials",
+   "taught_by": [
+    "A",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "19-supply-chain.md",
+   "note": ""
+  },
+  {
+   "topic": "Signing images, provenance, and refusing unsigned images",
+   "taught_by": [
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "19-supply-chain.md, 21-bake.md",
+   "note": "Explained in a deep dive (19-supply-chain.md:259-266), never done. D gives it four guides: sign by digest, attest, verify, admission policy. E only names docker trust."
+  },
+  {
+   "topic": "How registries work: names, pushing, manifests, running your own, deploying by digest",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "20-registries.md",
+   "note": ""
+  },
+  {
+   "topic": "Publishing to a hosted registry: account, access token, docker login, private repository",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "20-registries.md",
+   "note": "Every push goes to localhost:5000. docker login is named once (252) and hosted registries get two lines (254-255), both in a deep dive."
+  },
+  {
+   "topic": "Images for more than one kind of CPU, Buildx and Bake",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "21-bake.md",
+   "note": "C and E only touch it. Bake is in none of the five."
+  },
+  {
+   "topic": "A CI pipeline that builds, tests, scans and pushes the image",
+   "taught_by": [
+    "A",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "05-first-dockerfile.md, 06-layer-cache.md, 19-supply-chain.md, 21-bake.md",
+   "note": "Only remarks in deep dives. There is no workflow file in this lab, and no other lab builds an image in CI: forward-deployed-engineer chapter 21 shows a workflow that only runs tests."
+  },
+  {
+   "topic": "Putting the release on another machine: a server or a cloud service",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "22-prod-compose.md",
+   "note": "The production Compose file, backup and update are practised on the same machine. Shipping to a server is three lines in a deep dive (237-239). C deploys to a cloud service twice, E to Railway, a Swarm server and Kubernetes."
+  },
+  {
+   "topic": "Docker Swarm",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Only named (15:43, 18:231, 18:256). A fair choice in 2026: Kubernetes is the usual next step, and C also only names Swarm. Not listed as a gap."
+  },
+  {
+   "topic": "A first look at Kubernetes",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "kubernetes-from-zero",
+   "note": "23-ship.md introduces it and hands over."
+  }
+ ],
+ "version": {
+  "ours": "Docker Engine 29.10.1 (00-why-containers.md:44; the base image was built on 9 December 2026), Compose v5.8.1, Trivy 0.77.0",
+  "current": "Docker Engine 29.10.2 (10 December 2026), Compose v5.8.1, Trivy v0.77.0",
+  "source": "https://docs.docker.com/engine/release-notes/29/ ; https://github.com/docker/compose/releases ; https://github.com/aquasecurity/trivy/releases",
+  "problem": "One patch behind: 29.10.2 is mainly security fixes (BuildKit, Go runtime), so rebuild the Docker base image. Two things named in the text are retired: Promtail (16-logs.md:243) reached end of life on 2 March 2026 (https://grafana.com/docs/loki/latest/send-data/promtail/), and cgroup v1, which 01-namespaces-cgroups.md:441 says Docker supports, is deprecated since Engine 29.0 (https://docs.docker.com/engine/deprecated/)."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "A CI pipeline that builds, tests, scans and pushes the image on every change",
+   "why": "Four of the five courses teach it with GitHub Actions. Ours only mentions CI in deep dives, so a learner finishes 'from zero to ship' having shipped by hand, and no other lab builds an image in CI.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Publish an image to a hosted registry: access token, docker login, private repository, pull it back",
+   "why": "At least four of the five teach it, and it is a daily task at work. Ours pushes only to localhost:5000 and names docker login once (20-registries.md:252).",
+   "size": "a step"
+  },
+  {
+   "what": "Put the release on another machine",
+   "why": "A, C and E end with the app running somewhere else. Ours practises everything on one machine, so copying files and secrets over, pulling by digest there and updating it are described but never done.",
+   "size": "a step"
+  },
+  {
+   "what": "Build an image for a program that is not Python: a Node or Java service, and a front end with a build step",
+   "why": "Every Dockerfile task is Python. A Java or JavaScript learner gets one paragraph on their own case, while C and E have them build several languages.",
+   "size": "a chapter"
+  },
+  {
+   "what": "ENTRYPOINT together with CMD, with its own task",
+   "why": "All five teach it, A as a full section with two assignments. Learners meet it in almost every official image, and ours leaves it to four lines in a deep dive.",
+   "size": "a step"
+  },
+  {
+   "what": "A shell inside a container: docker run -it and docker exec -it",
+   "why": "All five teach it in the first lessons, and it is how most people look around in a container. Ours shows it once, in a deep dive.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "Process 1, stop signals and zombies as a full chapter: a slow stop is measured, explained and fixed.",
+  "Recovering a 'deleted' token from an image's layers, then removing the cause with build secrets.",
+  "Hardening proved step by step: why the docker group equals root, then non-root, read-only files, no capabilities and no new privileges together.",
+  "Production habits: JSON logs with rotation, a memory leak met under a limit, a backup proved by restoring it, and a 31-point release checklist.",
+  "All 48 tasks run on the learner's own Docker Engine and are checked automatically; of the five, only KodeKloud checks work this way."
+ ],
+ "factual_errors": [
+  {
+   "where": "05-first-dockerfile.md:72-73 and the quiz at 344-352",
+   "text": "The whole folder is sent to the builder before any instruction runs [...] Yes: without it, the whole 2 GB is sent as build context on every build, even though no instruction uses it",
+   "correct": "BuildKit, the builder the lesson uses, transfers only the files the build needs, and only the changed ones on later builds. In the quiz's case the 2 GB folder is not sent, so the answer marked wrong is the right one. A .dockerignore still matters for COPY . . and for safety.",
+   "source": "https://docs.docker.com/build/buildkit/ : 'Detect and skip transferring unused files in your build context'"
+  },
+  {
+   "where": "22-prod-compose.md:104-105 (also 23-ship.md:193-194)",
+   "text": "Real zero-downtime rollouts, with automatic rollback when the new version is unhealthy, are what orchestrators do: Kubernetes' Deployments (the next course) do exactly that, one replica at a time, by default.",
+   "correct": "A Deployment stops a bad rollout but never rolls back by itself; a person or another tool runs the rollback. The default pace is 25% of the replicas, not one at a time.",
+   "source": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/ : 'Kubernetes takes no action on a stalled Deployment other than to report a status condition with reason: ProgressDeadlineExceeded'"
+  },
+  {
+   "where": "16-logs.md:54-55",
+   "text": "`journald`, `syslog` [...] `journald` only; `awslogs`, `gcplogs`, `fluentd`, ... [...] mostly not",
+   "correct": "docker logs works with every logging driver: Docker keeps a local copy of the lines when the driver cannot read them back.",
+   "source": "https://docs.docker.com/engine/logging/dual-logging/ : 'You can use the docker logs command to read container logs regardless of the configured logging driver or plugin.'"
+  },
+  {
+   "where": "04-volumes.md:119 (also the quiz at 330-338)",
+   "text": "a folder in memory, never written to disk [...] anything secret that must not touch a disk",
+   "correct": "A tmpfs mount can be written to the machine's swap file, so 'never' is too strong for secrets unless swap is off.",
+   "source": "https://docs.docker.com/engine/storage/tmpfs/ : 'the temporary data may be written to a swap file, and thereby persisted to the filesystem'"
+  },
+  {
+   "where": "03-debugging.md:326-328",
+   "text": "It needs a paid Docker subscription and Docker Desktop",
+   "correct": "docker debug has been free for all users since Docker Desktop 4.50 (12 November 2025). It still needs Docker Desktop.",
+   "source": "https://www.docker.com/blog/docker-desktop-4-50/"
+  },
+  {
+   "where": "19-supply-chain.md:161-164",
+   "text": "For about twelve hours on 19 and 20 March, someone [...] published a Trivy binary (version 0.69.4) and rewrote 75 of the 76 version tags of its GitHub Action",
+   "correct": "The project's advisory says 76 of 77 version tags. The twelve hours apply to the GitHub Action; the binary was online for about three hours.",
+   "source": "https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23"
+  },
+  {
+   "where": "16-logs.md:243",
+   "text": "A collector container (Fluent Bit, Vector, Promtail, the OpenTelemetry Collector)",
+   "correct": "Promtail reached end of life on 2 March 2026; Grafana Alloy takes its place.",
+   "source": "https://grafana.com/docs/loki/latest/send-data/promtail/"
+  },
+  {
+   "where": "23-ship.md:200",
+   "text": "LabBox's Kubernetes course, in preparation, runs a real one-node cluster",
+   "correct": "The Kubernetes course exists now, so 'in preparation' is out of date.",
+   "source": "labs/kubernetes-from-zero"
+  }
+ ],
+ "verdict": "For learning Docker on one machine this lab is at or above the level of all five courses, and it goes deeper on signals, secrets, hardening and backups. To earn the word 'ship' it still needs a CI pipeline, a hosted registry, a second machine and an image that is not Python, and its wrong statements about the build context, rollbacks and docker logs must be corrected."
+}

@@ -1,0 +1,425 @@
+{
+ "lab": "forward-deployed-engineer",
+ "chapters": [
+  {
+   "id": "the-role",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "The Pragmatic Engineer's article on forward deployed engineers and Palantir's own posts about the role; for the data part, the first exercises of a good pandas course",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/01-the-role.md:215",
+     "quote": "$ python baseline.py",
+     "what_happens": "The terminal opens in /workspace, so the chapter's first command fails as written: python: can't open file '/workspace/baseline.py': [Errno 2] No such file or directory. After cd 01-the-role it works. No chapter of this lab (0 of 22) says cd or has a Run in terminal button, while python-basics, langchain, agent-security and evals-and-observability say it in every chapter. It is the first thing a learner does in this course.",
+     "fix": "Write it as a runnable block with the folder, as the other courses do: ```bash run / cd /workspace/01-the-role && python baseline.py```, and put the output in its own block. Same in all 22 chapters."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/01-the-role.md:257-259",
+     "quote": "Claims cost 10.8 adjuster hours every week, and a quarter of them could be halved\" is a budget line.",
+     "what_happens": "10.8 hours is about a quarter of one person's week. Halving a quarter of it (the pilot of chapter 3 is 57 of 240 claims) saves about 1.3 hours a week for an eight-week engagement, so a learner who does the sum sees that the case does not pay. Also, nothing so far says that a quarter could be halved.",
+     "fix": "Give the insurer a believable size (for example: this export is one office of forty, so 430 hours a week), or say plainly that hours alone do not pay for this and that the waiting days do. Move the claim about a quarter to chapter 3, where it is found."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/01-the-role.md:226-273",
+     "quote": "Work out claims per week: `len(claims) / weeks`. Multiply by `minutes_per_claim`, divide by 60, and round to 1 decimal place.",
+     "what_happens": "The formula is given three times (the concept step, the task, the TODO), so the second task is typing, for a course marked intermediate. The first task keeps one real decision (open claims, and .days against total_seconds).",
+     "fix": "Give the question and the expected number, and let the learner find the formula; or ask for the median as well as the average, which the lesson then talks about anyway."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-the-role.md:23-50",
+     "quote": "What a forward deployed engineer is",
+     "what_happens": "The question most people ask first is not answered: how is this different from a consultant, a solutions engineer or a support engineer? Only the product engineer is compared.",
+     "fix": "Add a small table: who pays, who writes production code, who stays until it runs."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/01-the-role.md:38",
+     "quote": "MCP servers, sub-agents and agent skills",
+     "what_happens": "None of the three is explained for someone who knows Python and a little about models; the same for CI gate in the table at line 122.",
+     "fix": "Half a sentence each, or leave the names out until chapter 12."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-the-role.md:290",
+     "quote": "for 89 families, \"too slow\" meant more than 14 days",
+     "what_happens": "The 89 claims include commercial vehicles; the data has claims, not families.",
+     "fix": "Write: 89 customers waited more than 14 days."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 1,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "baseline_days",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "adjuster_hours",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "baseline_days",
+    "what": "datetime.fromisoformat in a private helper, dividing by timedelta(days=1), a plain loop with continue, statistics.fmean",
+    "accepted": true,
+    "message": "PASS: 12.5 days is the number every later chapter is measured against. Without it, \"faster\" means nothing."
+   },
+   "wrong_answer": {
+    "task": "baseline_days",
+    "what": "returned gap.days, which drops the hours",
+    "refused": true,
+    "message": "Not yet: 12 hours should be 0.5 days: use total_seconds() / 86400, not .days (which drops the hours).",
+    "helps": true
+   }
+  },
+  {
+   "id": "discovery",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "The Mom Test (Rob Fitzpatrick) and Continuous Discovery Habits (Teresa Torres) on finding the real problem",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/02-discovery.md:150",
+     "quote": "$ python discovery.py",
+     "what_happens": "The terminal opens in /workspace, so the chapter's first command fails as written: python: can't open file '/workspace/discovery.py': [Errno 2] No such file or directory. After cd 02-discovery it works.",
+     "fix": "Write it as a runnable block with the folder, as the other courses do: ```bash run / cd /workspace/02-discovery && python discovery.py```, and put the output in its own block. Same in all 22 chapters."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/02-discovery.md:225",
+     "quote": "Meera's guess was the most common kind, not the costliest.",
+     "what_happens": "The table just above says the opposite: photos are the most common kind (12 emails), status comes second (9). A careful reader stops and reads the table again.",
+     "fix": "Write: Meera's guess was the second most common kind and one of the cheapest. Or change the sample so that status really comes first by count."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/02-discovery.md:15-17",
+     "quote": "find the kind that costs the most time, not the one that shows up the most",
+     "what_happens": "In this sample they are the same kind. I ranked by number of emails instead of minutes and got exactly the lesson's last line, costliest: ('photos', 44.6). So the one idea of the chapter (count is not cost, lines 177 to 198 and the first quick check) is said but never seen in the data.",
+     "fix": "Change the 40 emails so that status is first by count (say 14) and photos are first by minutes. Then the wrong ranking gives a visibly different answer."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/02-discovery.md:236-237",
+     "quote": "If Claimdesk checks a claim's photos and asks for exactly the missing one, the first time, we attack the largest pile first.",
+     "what_happens": "This is the conclusion of discovery, and the course never builds it. No rule in chapters 13, 21 or 22 uses photos_attached, and 5 of the 17 golden claims drafted pay (E-04, E-09, E-14, E-23, E-28) have no photos. The learner is taught to solve the biggest pile and then solves another one.",
+     "fix": "Add the reason \"no photos: ask for them\" to the rules in chapter 13, with a drafted request for the photo that is missing, or let chapter 3 say honestly why the pilot starts elsewhere."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/02-discovery.md:168",
+     "quote": "Join `email[\"subject\"]` and `email[\"body\"]` with a space",
+     "what_happens": "Reading only the subject passes Check, although the learner's table is then wrong: documents 4 emails and 22 minutes, other 4 and 20, where the next step shows 5 and 27, 3 and 15.",
+     "fix": "Test one email whose keyword is only in the body (M-316: subject Documents, body Sending PAN and cancelled cheque), or compare the five counts on the real inbox."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-discovery.md:21-38",
+     "quote": "Discovery has three sources, and you need all three",
+     "what_happens": "Interviews and watching get one table row each. How to ask (about the last claim, not about opinions), whom to ask and how to write a process down are left out; only the data source is taught and practised.",
+     "fix": "One step with five good interview questions and one real answer that changes the plan."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/02-discovery.md:90",
+     "quote": "the RC book, licence, invoice, estimate, PAN card",
+     "what_happens": "RC is explained only at line 133, PAN never. Fine in India, a puzzle elsewhere.",
+     "fix": "Explain both in the table."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 1,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "classify_email",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "costliest_kind",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "classify_email",
+    "what": "a table of rules with regular expressions and next(), with word boundaries around rc and pan as the lesson's own tip suggests; costliest with sorted() and its own total",
+    "accepted": true,
+    "message": "PASS: Simple rules, in a careful order, sorted 40 real emails. Discovery starts with counting, not with a model."
+   },
+   "wrong_answer": {
+    "task": "costliest_kind",
+    "what": "took the kind with the most emails instead of the most minutes",
+    "refused": true,
+    "message": "Not yet: Two quick status emails (4 minutes) cost less than one photo email (10 minutes): rank by minutes, not by count.",
+    "helps": true
+   }
+  },
+  {
+   "id": "extraction",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "DeepLearning.AI's short course on structured LLM output and OpenAI's own Structured Outputs guide",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/09-extraction.md:135",
+     "quote": "$ python extract.py",
+     "what_happens": "The terminal opens in /workspace, so the chapter's first command fails as written: python: can't open file '/workspace/extract.py': [Errno 2] No such file or directory. After cd 09-extraction it works.",
+     "fix": "Write it as a runnable block with the folder, as the other courses do: ```bash run / cd /workspace/09-extraction && python extract.py```, and put the output in its own block. Same in all 22 chapters."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/09-extraction.md:169-176",
+     "quote": "except ValidationError: return None, \"the answer did not match the claim fields\"",
+     "what_happens": "The step just before the task prints the whole body of safe_extract, so the second task is copying six lines. Hints may not contain solution lines, but the lesson does.",
+     "fix": "Show the pattern on another function (a file reader that never raises, say) and keep the two kinds of failure in the table."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-extraction.md:77",
+     "quote": "The model's answer is guaranteed to have the shape your program expects",
+     "what_happens": "Quick check 2 (line 244) says: Strict mode makes a correct shape very likely, not certain. Both cannot be true on first reading.",
+     "fix": "Say once: guaranteed for a finished answer; a refusal or a cut-off answer is the exception."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of safe_extract",
+     "quote": "An answer that is not the claim JSON raises ValidationError: catch it and return (None, \"the answer did not match the claim fields\").",
+     "what_happens": "A learner who wrote both except clauses in the wrong order (Exception first) gets this message, but they do catch it. The real mistake, the order, is not named.",
+     "fix": "When the reason comes back as \"the model call failed: ValidationError\", say: put except ValidationError before except Exception."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of safe_extract",
+     "quote": "Not yet: the check stopped with ValidationError: 1 validation error for ClaimFields (main.py, line 847)",
+     "what_happens": "Every learner who presses Check after task 1, as told, sees this for task 2. main.py is pydantic's file, not theirs.",
+     "fix": "Report the last line in the learner's own file, or say: safe_extract must not raise; catch ValidationError."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "check of extract_claim",
+     "quote": "AttributeError: 'Completions' object has no attribute 'parse' (extract.py, line 49)",
+     "what_happens": "openai.chat.completions.parse(response_format=ClaimFields) is how OpenAI's own guide does this with pydantic. The task names create, so refusing it is defensible, but the lesson never mentions parse, nor the refusal field of the message, and the message looks like a broken library.",
+     "fix": "Mention both in Go deeper and say why the course sends the schema by hand; let the check answer: use create here."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/09-extraction.md:119-131",
+     "quote": "It is hard to say; it has to pick a year from somewhere",
+     "what_happens": "The right answer to a guess is that it is hard to say, while null, which the prompt asks for, is marked wrong.",
+     "fix": "Ask what the real model did, with null, 2023 and 2026 as options."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/09-extraction.md:215",
+     "quote": "The email attached an FIR copy, not photos.",
+     "what_happens": "FIR is explained only in chapter 10, and E-02 is not shown in this chapter.",
+     "fix": "Write: a police report (FIR), and show E-02."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 0,
+    "needs_model": 1
+   },
+   "tasks": [
+    {
+     "id": "extract_claim",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "safe_extract",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "safe_extract",
+    "what": "one except with isinstance, two variables and one return at the end; extract_claim with json.loads and ClaimFields(**data) instead of model_validate_json",
+    "accepted": true,
+    "message": "PASS: One unreadable email can no longer stop a batch of five hundred: it is set aside with its reason."
+   },
+   "wrong_answer": {
+    "task": "safe_extract",
+    "what": "except Exception written before except ValidationError",
+    "refused": true,
+    "message": "Not yet: An answer that is not the claim JSON raises ValidationError: catch it and return (None, \"the answer did not match the claim fields\").",
+    "helps": false
+   }
+  },
+  {
+   "id": "second-customer",
+   "clarity": 3,
+   "depth": 3,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "Architecture Patterns with Python (Percival and Gregory) on ports and adapters, and SVPG's article on forward deployed engineers for project against product",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "chapters/22-second-customer.md:125",
+     "quote": "with a policy: registration and policy period, as in chapter 13;",
+     "what_happens": "The rules written from this text crash on the chapter's own command: python product.py prints Konkan's ten claims, then TypeError: '<=' not supported between instances of 'str' and 'NoneType', because golden claims E-12 and E-24 have no incident date. Check says PASS for the same code. Neither the lesson nor the docstring says what to do with a missing date; only a TODO in chapter 13's starter says \"when known\". The adapter's own spec also returns None for an empty date.",
+     "fix": "Say it in step 2 and in the docstring (better: a missing date gives its own reason, \"no incident date\", because today such a claim can be drafted pay with the period never checked), and call rules with incident_date None in the check."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/22-second-customer.md:86",
+     "quote": "$ python product.py",
+     "what_happens": "The terminal opens in /workspace, so the chapter's first command fails as written: python: can't open file '/workspace/product.py': [Errno 2] No such file or directory. After cd 22-second-customer it works.",
+     "fix": "Write it as a runnable block with the folder, as the other courses do: ```bash run / cd /workspace/22-second-customer && python product.py```, and put the output in its own block. Same in all 22 chapters."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check of customer_rules",
+     "quote": "Not yet: Take the limit, the always-refer kinds and the policy pattern from config, and keep the order in the docstring.",
+     "what_happens": "The same sentence comes for almost every mistake: one word wrong in a reason, the registration rule forgotten, a format reason and unknown policy together. I took everything from config and still got it. Eight possible reasons, and no word about which claim failed.",
+     "fix": "Name the case: for a claim with registration MH12X, expected [...], got [...]."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/22-second-customer.md:211-213",
+     "quote": "the measured number from the live weeks",
+     "what_happens": "The goal of chapter 3 (12.2 to 5 days by 31 December) is never measured. This chapter is set in February and still gives no number, so the learner never finds out whether the goal you can win or lose was won. Chapter 1 (line 332) also promises that chapter 22 writes the return on investment report; it does not.",
+     "fix": "Give the learner the live weeks' data, let baseline_days from chapter 1 measure it, and write the field report with that number and the cost in rupees. That would be a real ending."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/22-second-customer.md:121-127",
+     "quote": "`rules(fields, policy, config)` checks, in order:",
+     "what_happens": "The keys of policy (vehicle_reg, start_date, end_date) are never named, and four of the eight exact reason texts stand only in the docstring or in the output of the next step. I had to open data/konkan_policies.json.",
+     "fix": "Show one policy as a dictionary and list all eight texts in the step."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "check of customer_rules",
+     "quote": "re.fullmatch",
+     "what_happens": "re.match (which accepts KM/26/0045123, seven digits), >= for the limit and < instead of <= for the dates all pass.",
+     "fix": "Add three edge cases: one digit too many, exactly the limit, the first day of the policy."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/22-second-customer.md:178-179",
+     "quote": "In 1968 the International Organization for Standardization published standard container sizes and corner fittings.",
+     "what_happens": "The sizes are from 1968 (ISO 668); the corner fittings came in January 1970 (ISO/R 1161).",
+     "fix": "Write: standard sizes in 1968 and the corner fittings in 1970."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/22-second-customer.md:3",
+     "quote": "last November's export of ten claims",
+     "what_happens": "The program and its output (lines 87 and 147) say: from last night's export.",
+     "fix": "Use one of the two."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 0,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "from_konkan",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "customer_rules",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "Check passed at once, but python product.py crashed with TypeError on a golden claim with no incident date; fixed with one more condition",
+     "fault": "lesson",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "customer_rules",
+    "what": "a list of (failed, reason) pairs filtered at the end; the adapter with strptime, isalnum and Decimal with ROUND_HALF_UP",
+    "accepted": true,
+    "message": "PASS: One rules function, two customers, the differences in config. That is a product."
+   },
+   "wrong_answer": {
+    "task": "customer_rules",
+    "what": "a badly written policy number gave two reasons, the format and unknown policy",
+    "refused": true,
+    "message": "Not yet: Take the limit, the always-refer kinds and the policy pattern from config, and keep the order in the docstring.",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "Honesty with real data: every number in the four chapters came out exactly as printed, and the first model run is shown with its two mistakes (the year 2023, an FIR read as photos) instead of a clean demo. Konkan needing no model at all is a lesson few AI courses dare to teach.",
+ "weakest_thing": "The story does not close: discovery finds photos, the product never handles them, and the goal of 5 days is never measured. Most tasks spell out every line, so an intermediate learner types more than they think, and no chapter says which folder its command runs in.",
+ "world_class": "almost",
+ "why": "The subject, the voice and the checks of the first chapters can stand beside the best articles on the role, and I know no other hands-on course that does this. It is not there yet because the first command fails in every chapter, the last chapter passes a program that crashes, and the tasks ask for copying where the job asks for judgement."
+}

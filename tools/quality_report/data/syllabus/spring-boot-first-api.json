@@ -1,0 +1,555 @@
+{
+ "lab": "spring-boot-first-api",
+ "courses": [
+  {
+   "key": "A",
+   "name": "Spring Boot 4, Spring 7 & Hibernate for Beginners",
+   "by": "Chad Darby",
+   "platform": "Udemy",
+   "url": "https://www.udemy.com/course/spring-hibernate-tutorial/",
+   "size": "419 lectures in 14 sections, 35.5 h",
+   "rating": "4.6 of 5 from 95,824 ratings (as listed on 24 November 2026)",
+   "learners": "469,016",
+   "updated": "November 2026",
+   "why_best": "The most taken and most often recommended Spring course we found, and already on Spring Boot 4.2.",
+   "syllabus_from": "All 14 section names on a class-listing site (https://www2.ctgoodjobs.hk/Learning/1374485713/udemy/spring-boot-4-spring-7-hibernate-for-beginners) and every lesson folder of the course's public code (https://github.com/darbyluv2code/spring-boot-4-spring-7-hibernate-for-beginners). The lecture titles themselves were not visible. Numbers from https://onlinecourseing.com/spring-boot-courses/",
+   "hands_on": "The learner types the code along with the videos, with starter and finished projects to compare; no automatic check was seen"
+  },
+  {
+   "key": "B",
+   "name": "Master Spring Boot and Spring Framework with Java",
+   "by": "in28Minutes (Ranga Karanam)",
+   "platform": "Udemy",
+   "url": "https://github.com/in28minutes/master-spring-and-spring-boot",
+   "size": "462 lectures, about 42 h",
+   "rating": "4.6 of 5 from 12,237 ratings (as listed on 24 November 2026)",
+   "learners": "75,822",
+   "updated": "August 2026 (code: 25 November 2026)",
+   "why_best": "The broadest of the well rated beginner courses: from the first bean to JWT, a React front end, Docker and AWS.",
+   "syllabus_from": "The full lecture list in the README of the course's public repository, and its page on Spring Boot 4 features. Numbers from https://onlinecourseing.com/spring-boot-courses/",
+   "hands_on": "Step by step code along with the videos; no automatic check was seen"
+  },
+  {
+   "key": "C",
+   "name": "Spring Academy: Spring Certified Professional path (Spring Framework Essentials and Spring Boot), with Building a REST API and Securing a REST API with OAuth 2.0",
+   "by": "The Spring team (Broadcom)",
+   "platform": "Spring Academy (free, official)",
+   "url": "https://spring.academy/learning-path",
+   "size": "48 + 45 + 20 + 27 lessons, about 31 h",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The makers' own school, and the course their certificate is based on.",
+   "syllabus_from": "The course site shows nothing without a browser and a sign-in. Read instead: the complete objective list of the official exam guide (https://docs.broadcom.com/doc/vmw-spring-professional-develop-exam-guide, dated 26 January 2024) and the lab folders, tasks and commit history of the official code (https://github.com/vmware-tanzu-learning/core-spring-3.3-code, https://github.com/vmware-tanzu-learning/course-spring-brasb-build-a-rest-api-code, https://github.com/vmware-tanzu-learning/course-secure-rest-api-oauth2-code). The public code is on Spring Boot 3.3; the current lessons may be newer. Sizes from https://onlinecourseing.com/spring-boot-courses/",
+   "hands_on": "Labs in the browser; each lab ships unit tests that the learner switches on and makes pass"
+  },
+  {
+   "key": "D",
+   "name": "Java Backend Developer (Spring Boot)",
+   "by": "Hyperskill, with JetBrains",
+   "platform": "Hyperskill",
+   "url": "https://hyperskill.org/courses/12",
+   "size": "436 topics and 49 projects, 230 h in all; 80 topics are Spring Boot",
+   "rating": "4.6 of 5",
+   "learners": "61K (as the page rounds it)",
+   "updated": "3 weeks before 24 December 2026",
+   "why_best": "Well rated, updated this month, and, as in this lab, the platform itself tests the learner's Spring code.",
+   "syllabus_from": "The Spring Boot part of its public knowledge map (https://hyperskill.org/knowledge-map/1236?track=12 and the pages of its groups) and its project list. A few group pages name fewer topics than they count, so a handful of titles were not visible",
+   "hands_on": "Coding problems and staged projects done in a JetBrains editor and tested by the platform"
+  },
+  {
+   "key": "E",
+   "name": "Official Spring Boot reference and how-to guides",
+   "by": "The Spring team",
+   "platform": "docs.spring.io (free)",
+   "url": "https://docs.spring.io/spring-boot/index.html",
+   "size": "About 75 reference pages and 25 how-to pages",
+   "rating": "",
+   "learners": "",
+   "updated": "Covers Spring Boot 4.2 (November 2026)",
+   "why_best": "The current truth about every feature, and the only one of the five that covers migrations.",
+   "syllabus_from": "The full section list, and the pages on servlet web apps, SQL databases, database initialisation, Actuator endpoints and AOP",
+   "hands_on": "Examples to read; nothing is checked"
+  }
+ ],
+ "topics": [
+  {
+   "topic": "What Spring and Spring Boot are and why they exist; the project itself: Maven, starters, the runnable jar, DevTools",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "00-what-is-spring-boot.md, 02-maven-and-the-project.md",
+   "note": "Gradle, start.spring.io and DevTools appear only in Go deeper steps (02 and 27)."
+  },
+  {
+   "topic": "HTTP, JSON and REST as ideas, tried from the client side first",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "01-how-the-web-works.md",
+   "note": "A whole chapter with curl before any controller is written."
+  },
+  {
+   "topic": "Controllers: JSON answers; reading the path, the query, headers and the body; separate shapes for input and output (DTOs)",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-first-endpoints.md, 11-reading-the-request.md, 12-request-bodies.md",
+   "note": ""
+  },
+  {
+   "topic": "All the verbs and the right status codes: 201 with Location, PUT, PATCH, DELETE",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "13-status-codes.md, 15-updating-and-deleting.md",
+   "note": ""
+  },
+  {
+   "topic": "How a request travels: DispatcherServlet, JSON converters, content negotiation, filters and interceptors",
+   "taught_by": [
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-how-spring-handles-requests.md, 18-filters-and-interceptors.md",
+   "note": "The learner writes one filter and registers one interceptor."
+  },
+  {
+   "topic": "Beans, component scanning and dependency injection: constructor, @Primary, @Qualifier, @Bean",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-app-startup.md, 05-beans.md, 06-dependency-injection.md, 08-auto-configuration.md",
+   "note": ""
+  },
+  {
+   "topic": "Bean scopes and life cycle",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "09-bean-lifecycle.md",
+   "note": "Lazy beans are in the Go deeper step. Bean post-processors, an exam objective in C, are absent."
+  },
+  {
+   "topic": "Settings: properties and YAML, typed settings, environment variables, profiles, secrets",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-app-startup.md, 07-configuration-and-profiles.md",
+   "note": ""
+  },
+  {
+   "topic": "Auto-configuration: how it decides, its report, overriding it, writing your own",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "08-auto-configuration.md",
+   "note": "Of the courses, only C also lets the learner write one. This chapter changes most with Spring Boot 4 (see version)."
+  },
+  {
+   "topic": "Layers: controller, service, repository",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "14-layers.md",
+   "note": ""
+  },
+  {
+   "topic": "Validation of input, and a rule of your own",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "16-validation.md",
+   "note": "A rule of your own, which A builds, is only described in the Go deeper step."
+  },
+  {
+   "topic": "Errors: one handler, one error format",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "17-errors.md",
+   "note": "Uses Spring's standard ProblemDetail; A and B write an error class of their own."
+  },
+  {
+   "topic": "JPA entities and Spring Data repositories",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "19-database.md, 20-repositories.md",
+   "note": "A and B first use the EntityManager by hand; the lab never names it."
+  },
+  {
+   "topic": "Custom queries, paging and sorting",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "20-repositories.md, 22-paging.md",
+   "note": ""
+  },
+  {
+   "topic": "One-to-many relations, lazy loading and the N+1 problem",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "21-relationships.md",
+   "note": ""
+  },
+  {
+   "topic": "One-to-one and many-to-many relations, join tables",
+   "taught_by": [
+    "A",
+    "D"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: ManyToMany, OneToOne, many-to-many, one-to-one, join table. Only an error message and one remark in 21 name them. A gives them 12 of its 23 mapping projects; D has a topic called JPA relationships whose text we did not see."
+  },
+  {
+   "topic": "Transactions: commit, rollback rules, propagation",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "23-transactions.md",
+   "note": "Propagation and isolation are in the Go deeper step."
+  },
+  {
+   "topic": "Database migrations with Flyway or Liquibase",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "covered",
+   "where": "24-migrations.md",
+   "note": ""
+  },
+  {
+   "topic": "A real database server, MySQL or PostgreSQL",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "19-database.md, 26-testing-data.md",
+   "note": "Everything runs on H2 in memory; PostgreSQL gets a short paragraph in two Go deeper steps. A uses MySQL in 66 of its projects. The platform's express-api already gives each learner a PostgreSQL service."
+  },
+  {
+   "topic": "Plain SQL from Spring (JdbcTemplate, JdbcClient), and NoSQL stores",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: JdbcTemplate, JdbcClient, Mongo, NoSQL. JDBC is explained only as the database's address (19). D has one MongoDB project."
+  },
+  {
+   "topic": "Tests of one layer: controllers with MockMvc and mocks, repositories with @DataJpaTest",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "25-testing-controllers.md, 26-testing-data.md",
+   "note": "B teaches only JUnit and Mockito; A sells testing as a separate course."
+  },
+  {
+   "topic": "Tests of the whole app, and Testcontainers",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "25-testing-controllers.md, 26-testing-data.md",
+   "note": "A short explanation of @SpringBootTest and one paragraph on Testcontainers. The learner writes neither."
+  },
+  {
+   "topic": "Security basics: who you are, what you may do, HTTP Basic, roles, CSRF",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "28-security.md",
+   "note": ""
+  },
+  {
+   "topic": "Real accounts: users in a database, hashed passwords, rules on methods, each user sees only their own data",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "28-security.md",
+   "note": "One Go deeper step. The learner's users live in memory with plain text passwords, and no step decides whose data a user may see, which C tests in its first security lab."
+  },
+  {
+   "topic": "Login with tokens: JWT and OAuth2",
+   "taught_by": [
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "28-security.md",
+   "note": "Two short paragraphs. mcp-production chapters 6 and 7 build it with Spring Security, for a tool server. fastapi-first-api 16 and 17 and express-api 15 teach token login in other languages."
+  },
+  {
+   "topic": "CORS: letting a web page on another address call the API",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: CORS, CrossOrigin, cross-origin, allowedOrigins. The platform teaches it in fastapi-first-api 19 and express-api."
+  },
+  {
+   "topic": "API documentation with OpenAPI (Swagger)",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: OpenAPI, Swagger, springdoc, REST Docs, api doc."
+  },
+  {
+   "topic": "API versioning",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "10-how-spring-handles-requests.md",
+   "note": "The reason for /api/v1 is explained and the prefix is used. No second version is ever served, and the versioning built into Spring Boot 4 is absent."
+  },
+  {
+   "topic": "Logging, Actuator and health checks",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-maven-and-the-project.md, 27-logging-and-health.md",
+   "note": "A health check of your own, an exam objective in C, is absent."
+  },
+  {
+   "topic": "Your own metrics, and tracing with OpenTelemetry",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "27-logging-and-health.md",
+   "note": "One bullet and two sentences. langchain4j 26 and mcp-production 10 do it on Spring Boot 4."
+  },
+  {
+   "topic": "Aspects (AOP): writing your own",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "18-filters-and-interceptors.md, 23-transactions.md",
+   "note": "The proxy behind it is explained well for transactions. AOP itself gets one sentence. A builds 24 small projects on it."
+  },
+  {
+   "topic": "Calling other services over HTTP, with time limits",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "29-calling-services.md",
+   "note": "C and D use the older RestTemplate. Retries, circuit breakers and HTTP interfaces are in the Go deeper step."
+  },
+  {
+   "topic": "Caching, scheduled jobs, async methods and application events",
+   "taught_by": [
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: Cacheable, EnableCaching, cache, Scheduled, Async, ApplicationEvent, background. Only single words in passing."
+  },
+  {
+   "topic": "Shipping the app: a Docker image, the cloud",
+   "taught_by": [
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "docker-start-to-ship, kubernetes-from-zero",
+   "note": "Both use a Python app; a Java build gets one sentence (docker-start-to-ship 09, line 301). Here the runnable jar and settings from outside are taught."
+  },
+  {
+   "topic": "Web pages made on the server: Thymeleaf or JSP, forms, a login page",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "03-first-endpoints.md",
+   "note": "Two sentences, and on purpose: this is an API course. A and B spend several sections on it."
+  }
+ ],
+ "version": {
+  "ours": "Spring Boot 3.4.1 with Spring Framework 6.2.1, Java 21 and Maven 3.9.9, in all 63 pom.xml files",
+  "current": "Spring Boot 4.2.1 (18 December 2026), with Spring Framework 7.1",
+  "source": "https://github.com/spring-projects/spring-boot/releases ; https://endoflife.date/spring-boot ; https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide",
+  "problem": "Free security fixes for Spring Boot 3.4 ended on 31 December 2025, so the course teaches a version that has been without them for almost a year, and four newer lines have followed it (3.5, 4.0, 4.1 and 4.2). The code of courses A and B is on 4.2.0, and so are this platform's own spring-ai, langchain4j, mcp-servers and mcp-production labs, so a learner who goes on to those meets different names. What changes on Spring Boot 4: (1) spring-boot-starter-web is deprecated; its new name is spring-boot-starter-webmvc (00, lines 231, 246 and 267; 02, lines 79 to 130; every pom.xml). (2) JSON is handled by Jackson 3, and defining an ObjectMapper bean no longer replaces Spring's own, so the quiz in 08 (lines 289 to 300) would teach a wrong answer. (3) The one large auto-configuration jar is split into small modules, so the explanation in 08 and its count of 153 classes (lines 70 to 73, 97 and 337) no longer hold. (4) flyway-core alone is not enough; spring-boot-starter-flyway replaces it (24, line 73). (5) RestClient.Builder needs spring-boot-starter-restclient (29, line 39). (6) @MockBean is gone, and the test starters are split by technology (25, lines 215 and 276). (7) Health probes are on without being asked for (27, lines 269 to 270). New and absent here: built-in API versioning and the OpenTelemetry starter. We did not try the upgrade."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "A real login: users in a database with hashed passwords, tokens (JWT), rules about whose data a user may see, and CORS for a browser front end",
+   "why": "Four of the five courses teach database users and four teach tokens. Here the learner's users sit in memory with plain text passwords. The platform's own FastAPI course already teaches hashed passwords, tokens, rules per user and CORS.",
+   "size": "several chapters"
+  },
+  {
+   "what": "A real database server: run the Shop on PostgreSQL, then test the whole app from HTTP to the table, with Testcontainers explained",
+   "why": "A builds on MySQL, B has optional MySQL lessons, and C, D and E test the whole app. The lesson itself says that H2 is not production (26, line 214), yet the learner never leaves it.",
+   "size": "a chapter"
+  },
+  {
+   "what": "API documentation with OpenAPI (Swagger UI), and a second version of one endpoint with the versioning built into Spring Boot 4",
+   "why": "Both top paid courses teach both. The document is how front-end and partner teams learn an API, and the lab never mentions one.",
+   "size": "a chapter"
+  },
+  {
+   "what": "One-to-one and many-to-many relations with a join table, for example products and tags",
+   "why": "They are everyday table designs, and the top course gives them 12 projects. The lab stops at one-to-many.",
+   "size": "a step"
+  },
+  {
+   "what": "Work outside the request: caching, a scheduled job, an async method, an event",
+   "why": "D and the official docs teach all four, a shop needs them early, and the lab teaches none.",
+   "size": "a chapter"
+  },
+  {
+   "what": "AOP: one aspect written by the learner, for example timing every service method",
+   "why": "A, B and C give it a section or a lab, and it is part of the official exam. The lab already explains proxies in chapter 23, so one step would finish the story.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "All 61 tasks are checked automatically on the learner's own project. A and B only show code to type along, C ships unit tests to make pass, and only D also checks work online.",
+  "The tests the learner writes are themselves tested: chapters 25 and 26 run them again on a broken version of the app, where they must fail.",
+  "The N+1 problem is seen in the SQL log, and the check counts the statements sent to the database (21).",
+  "A slow supplier must turn into a 503 in under two seconds, and errors follow the RFC 9457 format (17 and 29). The code of A and B uses neither.",
+  "Flyway migrations get a full chapter (24); of the five, only the official docs cover them."
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/spring-boot-first-api/chapters/04-app-startup.md:35",
+   "text": "`run` does not return until the application shuts down. The program sits inside it, serving requests.",
+   "correct": "`run` returns as soon as start-up is done and hands back the running application context; a thread of the web server keeps the program alive. Chapter 5 (line 149) says that `run` returns the context and uses it, so the two chapters contradict each other.",
+   "source": "https://docs.spring.io/spring-boot/api/java/org/springframework/boot/SpringApplication.html (Returns: a running ApplicationContext)"
+  },
+  {
+   "where": "labs/spring-boot-first-api/chapters/28-security.md:176 (repeated at line 313)",
+   "text": "That protection only makes sense when the login travels in a **cookie** that the browser attaches by itself. An API where every client sends its credentials explicitly in the `Authorization` header (like ours, with Basic, or with tokens) is not exposed to that attack.",
+   "correct": "True for tokens that the client's own code adds, not for HTTP Basic: a browser that has logged in with Basic sends the name and password again by itself, just like a cookie. Turning CSRF protection off is right for an API that only programs call, not browsers.",
+   "source": "https://docs.spring.io/spring-security/reference/features/exploits/csrf.html (\"Applications that use basic authentication are also vulnerable to CSRF attacks\")"
+  },
+  {
+   "where": "labs/spring-boot-first-api/chapters/16-validation.md:233",
+   "text": "Put `@Validated` on the controller class, and then rules like `@RequestParam @Min(0) int maxPrice` work too.",
+   "correct": "Since Spring Framework 6.1 (the lab has 6.2.1) such rules work without it and answer 400. With `@Validated` on the class, Spring takes the older route: a ConstraintViolationException, which ends as a 500 unless the app handles it, against the clear 400 promised in chapter 11 (line 301). The advice should be to leave it out.",
+   "source": "https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-validation.html ; the 500 is shown in https://howtodoinjava.com/spring-rest/request-body-parameter-validation"
+  },
+  {
+   "where": "labs/spring-boot-first-api/chapters/23-transactions.md:191 (repeated at line 260)",
+   "text": "because of the proxy, `@Transactional` only works on **public** methods called by other beans.",
+   "correct": "Since Spring Framework 6.0, protected and package-visible methods work too when the proxy is class-based, which is Spring Boot's default. Private methods and calls inside the same object still do not.",
+   "source": "https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html ; https://docs.spring.io/spring-boot/reference/features/aop.html"
+  },
+  {
+   "where": "labs/spring-boot-first-api/chapters/07-configuration-and-profiles.md:306",
+   "text": "With the Actuator (chapter 2) and its `env` and `configprops` endpoints exposed, you can see every setting and where its value came from.",
+   "correct": "You see the name of every setting and where it came from, but each value is shown as ****** until show-values is changed for that endpoint.",
+   "source": "https://docs.spring.io/spring-boot/3.4/reference/actuator/endpoints.html (Sanitize Sensitive Values)"
+  }
+ ],
+ "verdict": "The core of a REST API (beans, auto-configuration, controllers, errors, data, transactions, tests of one layer) is taught as fully as in the best courses, and checked far more than in the two top paid ones. But it runs on Spring Boot 3.4.1, whose free support ended almost a year ago, and it stops before a real login, a real database server and API documentation, which the best courses teach."
+}

@@ -1,0 +1,401 @@
+{
+ "lab": "rust-basics",
+ "chapters": [
+  {
+   "id": "why-rust",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Rust Programming Language, chapter 1 (installation, hello world, hello Cargo)",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/01-why-rust.md:76-82",
+     "quote": "| `cargo run` | builds it if anything changed, then runs it |",
+     "what_happens": "The table of Cargo commands has no `cargo new`, and no other chapter has it either (searched all 28; `cargo add` and how to install Rust at home are missing too). After the whole course a learner cannot start a project of their own. Also, plain `cargo run` in this chapter's folder stops with: could not determine which binary to run.",
+     "fix": "Add `cargo new windwatch` to the table and try it once; in chapter 28 add three lines on going on at home: rustup.rs, cargo new, cargo add. Say that this folder holds two programs, so it needs --bin."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-why-rust.md:62-63",
+     "quote": "Every Rust project is a **crate** with a `Cargo.toml` file that names it",
+     "what_happens": "The thing with a Cargo.toml is a package; this very folder is one package with two binary crates. The Rust Book teaches the difference, here the word package first appears in chapter 12's deep dive.",
+     "fix": "Say: a project is a package (it has a Cargo.toml); each program or library in it is a crate."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-why-rust.md:39",
+     "quote": "the developers' most admired language in Stack Overflow's survey every year since 2016",
+     "what_happens": "True up to 2025. In the 2026 survey (6 October 2026) the table of admired languages has Elm 94.1% (17 people), Odin 82.4% (34 people) and Rust 67.4%.",
+     "fix": "Write: every year from 2016 to 2025, and in 2026 the most admired of the widely used languages."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-why-rust.md:240",
+     "quote": "Editors run it for you as you type.",
+     "what_happens": "rust-analyzer runs cargo check when you save the file, not while you type.",
+     "fix": "Write: each time you save."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/01-why-rust.md:148-168",
+     "quote": "let rated_mw = 2.5",
+     "what_happens": "`let`, `{turbines}` and `{}` are on the screen in the error message and in the task before a word is said about them; `{}` is explained only after the task (line 200), `let` in chapter 2.",
+     "fix": "One line above the error: let gives a value a name, and {} or {name} inside the quotes is where the value goes."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/01-why-rust.md:184-185",
+     "quote": "add the missing semicolon, add the `!` to `println`, and multiply `turbines as f64` by `rated_mw`",
+     "what_happens": "The task is meant to train reading the compiler, but it names all three fixes before the learner has read one error.",
+     "fix": "Ask for the three fixes without naming them; keep the list for the hints."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "task fix_first_errors",
+     "quote": "Fix the three mistakes",
+     "what_happens": "A program that only prints the two finished lines, with no variables and no multiplication, passes.",
+     "fix": "Fine for a first chapter; if wanted, look for `rated_mw` in the println line."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/01-why-rust.md:174",
+     "quote": "we ran it tonight on Rust 1.100",
+     "what_happens": "\"Tonight\" is the author's evening, not the reader's. The word stands on 16 lines in 13 chapters of this course (13 twice, 16 once).",
+     "fix": "Remove it, or give the version only: checked on Rust 1.100."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 9,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "hello_windwatch",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fix_first_errors",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "fix_first_errors",
+    "what": "let capacity = f64::from(turbines) * rated_mw; and one println! for both lines with \\n and {capacity}",
+    "accepted": true,
+    "message": "It compiles and prints exactly what was asked."
+   },
+   "wrong_answer": {
+    "task": "fix_first_errors",
+    "what": "the lesson's own slip: turbines * rated_mw as i32, which prints 80 MW",
+    "refused": true,
+    "message": "Not yet: the program runs, but prints something else. Compare the two outputs line by line, spaces and capitals included. (with expected and actual shown)",
+    "helps": true
+   }
+  },
+  {
+   "id": "vec-and-string",
+   "clarity": 3,
+   "depth": 3,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Rust Programming Language, chapter 8 (vectors and strings)",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/13-vec-and-string.md:25",
+     "quote": "for `f64`, `v.sort_by(\\|a, b\\| a.total_cmp(b))`",
+     "what_happens": "The cure does not compile on the vector the lesson shows. With `let mut v = vec![1.0, 2.0];` from the same table (and with the program behind the shown error, whose text says {float}), rustc answers E0599: no method named `total_cmp` found for reference `&{float}`, and advises `partial_cmp`, which gives a second error (expected Ordering, found Option<Ordering>). main.rs works only because moving_average(&log, 3) comes first and fixes the type.",
+     "fix": "Write the type in the table and the example: `let mut v: Vec<f64> = vec![1.0, 2.0];`, with one sentence: Rust must know it is an f64 before it can find total_cmp."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/13-vec-and-string.md:44-45",
+     "quote": "`total_cmp` gives one, with NaN at the end",
+     "what_happens": "Only a positive NaN goes last; a negative one goes first. f64::NAN and a literal 0.0 / 0.0 do go last. But the NaN a learner really meets, the average of an empty list, computed while the program runs, sorted to the FRONT in a debug build on this lab's machine (x86_64): [NaN, 1650.0, 2100.0]; in a release build the same program puts it last. `sorted[0]` as the lowest reading is then NaN in one build and right in the other.",
+     "fix": "Write: it puts NaN at one end, a positive one last, a negative one first, so remove NaN before you read the lowest or highest."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/13-vec-and-string.md:105-107",
+     "quote": ":::diagram{name=\"rs-windows\"}",
+     "what_happens": "The picture that shows how windows(3) slides, step by step with the averages, stands in the step about building a String, after the task that needs it. Before that task there is only one table row on windows (line 27) and no worked example.",
+     "fix": "Move the diagram above the moving_average task and add four lines of code that print [10, 20, 30, 40].windows(2)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/13-vec-and-string.md:193",
+     "quote": "create, grow, sort and search a `Vec`",
+     "what_happens": "Searching is never shown, nor are contains, pop, insert, remove or changing items in place, here or in a neighbour chapter. The Book's chapter 8 has most of them.",
+     "fix": "Add contains, pop, insert, remove and `for kw in &mut log` to the table, or take the word search out of the recap."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/13-vec-and-string.md:70-71",
+     "quote": "The trick behind all of them is the same: keep spare room, and when it runs out, double it.",
+     "what_happens": "Java's ArrayList, named in the same sentence, grows by half (old size + old size / 2), not by doubling.",
+     "fix": "Write: make it one and a half times or twice as big."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/13-vec-and-string.md:36-40",
+     "quote": "the trait bound `{float}: Ord` is not satisfied",
+     "what_happens": "Trait and Ord meet the reader five chapters before traits (18), with no word of help.",
+     "fix": "Add: Ord is the ability to be put in order; chapter 18 explains traits."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/13-vec-and-string.md:145-151",
+     "quote": "Guess first",
+     "what_happens": "This guess comes after the lesson has already said that six readings and a window of three give four averages (line 136). In chapters 16 and 28 the text just before nearly gives the answer away too.",
+     "fix": "Put the question before the first run, or call it a quick check."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 3,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "moving_average",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "as_sentence",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "as_sentence",
+    "what": "format!(\"{} and {last}\", rest.join(\", \")), and moving_average with windows().map().collect(); then a second version with index loops and no windows at all",
+    "accepted": true,
+    "message": "Commas between, \"and\" before the last: a String built piece by piece."
+   },
+   "wrong_answer": {
+    "task": "as_sentence",
+    "what": "\", \" pushed before every id, without the i > 0 test (and in moving_average, total started outside the loop)",
+    "refused": true,
+    "message": "Not yet: as_sentence([\"T07\", \"T12\"]), expected \"T07 and T12\", actual \", T07 and T12\"",
+    "helps": true
+   }
+  },
+  {
+   "id": "error-types",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "The Rust Programming Language, chapter 9; Rust for Rustaceans, chapter 4 (error handling); Zero to Production in Rust, chapter 8",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/16-error-types.md:185-186",
+     "quote": "`#[error(\"cannot read the log\")] Io(#[from] std::io::Error)` lets `?` turn an I/O error into your enum automatically.",
+     "what_happens": "Added to this chapter's enum it does not compile: E0369, binary operation == cannot be applied to type &std::io::Error, because the enum derives PartialEq and io::Error has none.",
+     "fix": "Say so: an I/O error cannot be compared, so take PartialEq off the derive first."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/16-error-types.md:143-144",
+     "quote": "With an enum, that code is easy to write: `Err(ReadingError::TooMuchPower { .. }) => glitches += 1`.",
+     "what_happens": "The chapter's reason for the enum is that code can react to the kind of error, yet the learner never writes such a match. The line shown works only inside load; written on the result of load, as a nightly report would, it fails (expected `Error`, found `ReadingError`), and downcast_ref is not mentioned anywhere in the course.",
+     "fix": "Make it a small third task: count_glitches(text) matches on parse_reading's error, counts TooMuchPower and passes the others on. Mention downcast_ref for errors that anyhow already holds."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/16-error-types.md:153-156",
+     "quote": "anyhow's error can be made from any type that implements `Error`, and `?` converts it automatically",
+     "what_happens": "implements, `Error` and `From::from` come two chapters before traits. Chapter 15 (line 67) promises that this chapter explains the word Error; it only says that the derive makes a real error type (line 45).",
+     "fix": "Two sentences at line 45: Rust has a common ability called Error, for types that can be printed as a problem and name their cause; the derive gives it to your enum. Leave From for chapter 18."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "task load_with_context",
+     "quote": "`fs::read_to_string(path).with_context(|| format!(\"cannot read {path}\"))?`",
+     "what_happens": "A message in other words, \"could not open the log <path>\", is refused, though the text never says the words are checked. The Check message then says exactly what it wants.",
+     "fix": "Say in the task that the words cannot read are checked, or accept any message that holds the path and the cause."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/16-error-types.md:51-52 and 104-106",
+     "quote": "Add the variant `TooMuchPower { kw: f64 }` with `#[error(\"power {kw} kW is more than the turbine's 2500 kW\")]`",
+     "what_happens": "Both tasks print every line of the answer, and the TODO comments in the starter print them again: the learner types what is shown.",
+     "fix": "Give the rule and the wanted message, and keep the code for the hints."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 5,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "error_enum",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "load_with_context",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "load_with_context",
+    "what": "BufReader and lines(), a counter of its own, match, and anyhow::Error::new(e).context(...); also one flat message made with anyhow!",
+    "accepted": true,
+    "message": "Errors that say where (file, line) and why (the cause underneath)."
+   },
+   "wrong_answer": {
+    "task": "load_with_context",
+    "what": "? without with_context (and >= instead of > in error_enum)",
+    "refused": true,
+    "message": "Not yet: The error should say the file and line, then the cause: with_context(|| format!(\"{path}, line {}\", n + 1)).",
+    "helps": true
+   }
+  },
+  {
+   "id": "capstone",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 2,
+   "compared_with": "The Rust Programming Language's final project (a web server with a thread pool, built from nothing) and Zero to Production in Rust, chapters 3 to 5",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/28-capstone.md:59-70, task post_reading",
+     "quote": "add the reading under its turbine: `store.lock().unwrap().entry(reading.turbine.clone()).or_default().push(reading);`",
+     "what_happens": "Three wrong versions pass both tasks: insert(id, vec![reading]), which throws away every earlier reading of the turbine (chapter 14's own usual slip); no test for power below 0; and >= 2_500.0, although the text says exactly 2,500 kW is allowed.",
+     "fix": "Post two readings of one turbine and count both; post -50 (422) and 2500 (201)."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/28-capstone.md:136-138, task summary_route",
+     "quote": "r.power_kw < 0.8 * expected_kw(r.wind_ms)",
+     "what_happens": "The comparison turned round (more than 80% instead of less) passes, because the test data has one weak and one good reading, so both ways count 1.",
+     "fix": "Use three readings with one weak one."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/28-capstone.md:131-150",
+     "quote": "Finish `summary` with the lines above",
+     "what_happens": "The last chapter of the course prints the complete body of both handlers (and the TODO prints the first one again). The learner copies about 14 lines: no decision, no test, no error type of their own, though chapters 16 and 22 taught both. A capstone should show what the learner can do alone.",
+     "fix": "Give the rules, the types and the example requests; move the code to the hints; ask for one more route without code (for example GET /turbines) and one test with oneshot."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/28-capstone.md:105",
+     "quote": "Status **422** comes from WebDAV (**2007**)",
+     "what_happens": "422 was defined in the first WebDAV standard, RFC 2518, section 10.3, in February 1999. 2007 is the second edition, RFC 4918.",
+     "fix": "Write 1999."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/28-capstone.md:61-70",
+     "quote": "store.lock().unwrap()",
+     "what_happens": "Why can lock fail, and why is unwrap fine here? No chapter says it (the word poisoned is nowhere in the course), nor the rule that matters most with async: never keep this lock across an .await. Mutex itself was met only in two lines of chapter 25's deep dive.",
+     "fix": "Two sentences: lock fails only if another request panicked while holding it, so stopping is right; and let go of the lock before any .await."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/28-capstone.md:257",
+     "quote": "`.layer(TimeoutLayer::new(...))`",
+     "what_happens": "Deprecated since tower-http 0.6.7: a learner who tries it gets a warning.",
+     "fix": "Use TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, ...)."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "post_reading",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "summary_route",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "summary_route",
+    "what": "match instead of ?, one loop instead of two iterators; in add_reading !(0.0..=2_500.0).contains(..), or_insert_with(Vec::new) and a return type that carries a text with the 422",
+    "accepted": true,
+    "message": "The control room's question, answered as JSON over HTTP."
+   },
+   "wrong_answer": {
+    "task": "post_reading",
+    "what": "insert(reading.turbine.clone(), vec![reading]): every new reading replaces the turbine's list",
+    "refused": false,
+    "message": "PASS: POST /readings stored the good reading and refused the glitch.",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "The compiler's real messages, copied exactly (every error text, number and even the 28 and 44 bytes of a String matched on the machine) and read together with the learner; Check names the line, what it expected and what it got.",
+ "weakest_thing": "The capstone: two handlers whose full code is printed in the lesson, and a check that passed four wrong versions of them.",
+ "world_class": "no",
+ "why": "It is accurate, warm and it runs: all eight tasks passed on the first try and no command of the main lessons failed. But the tasks mostly ask the learner to retype code that is on the page, each of the four chapters stays thinner than the Rust Book's, and the course ends without ever showing cargo new. The capstone proves too little, for the learner and for Check."
+}

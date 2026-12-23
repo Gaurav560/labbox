@@ -1,0 +1,529 @@
+{
+ "lab": "evals-and-observability",
+ "courses": [
+  {
+   "key": "A",
+   "name": "AI Evals For Engineers & PMs",
+   "by": "Hamel Husain and Shreya Shankar",
+   "platform": "Maven",
+   "url": "https://maven.com/parlance-labs/evals",
+   "size": "8 weeks, 3 to 5 h a week, 34 live sessions and 10 lessons",
+   "rating": "4.7 (1,195 reviews)",
+   "learners": "The page speaks of 6,000 students",
+   "updated": "Next cohort 30 January to 27 March 2027",
+   "why_best": "The best known evals course, by the two teachers whose method our own lab follows and quotes. Price 4,500 US dollars.",
+   "syllabus_from": "The course page: every week with its lesson and one-line description. The detailed syllabus is a Google document that could not be read without signing in.",
+   "hands_on": "Six optional coding homeworks with solutions and video walkthroughs, study groups and office hours. No automatic checking is mentioned."
+  },
+  {
+   "key": "B",
+   "name": "Evaluating and Improving Agentic Applications",
+   "by": "DeepLearning.AI with Arize, taught by Laurie Voss",
+   "platform": "DeepLearning.AI",
+   "url": "https://www.deeplearning.ai/courses/evaluating-and-improving-agentic-applications",
+   "size": "5 modules, 28 videos, 15 h 7 m",
+   "rating": "",
+   "learners": "",
+   "updated": "11 November 2026",
+   "why_best": "The newest full course on the subject from a leading school, and it uses Phoenix as our lab does.",
+   "syllabus_from": "The course page: the full list of modules, videos and labs.",
+   "hands_on": "Six code labs and ten graded assignments, with a Pro membership."
+  },
+  {
+   "key": "C",
+   "name": "Introduction to LangSmith",
+   "by": "LangChain",
+   "platform": "LangChain Academy",
+   "url": "https://academy.langchain.com/courses/intro-to-langsmith",
+   "size": "6 sections, 43 lessons, 7.5 h of video",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The free course of the maker of one of the most used eval and tracing platforms.",
+   "syllabus_from": "The course page: the full list of modules and lessons.",
+   "hands_on": "Exercises in your own LangSmith account, after a set-up lesson. No quizzes or automatic checks are mentioned."
+  },
+  {
+   "key": "D",
+   "name": "AI Agents Course, bonus unit 2: observability and evaluation",
+   "by": "Hugging Face",
+   "platform": "Hugging Face Learn (free)",
+   "url": "https://huggingface.co/learn/agents-course/bonus-unit2/introduction",
+   "size": "One unit: introduction, theory, one notebook, a quiz",
+   "rating": "",
+   "learners": "",
+   "updated": "",
+   "why_best": "The best known free course on agents. Its unit on this subject is short, so it is a floor, not a ceiling.",
+   "syllabus_from": "The unit's own pages: introduction, theory, notebook and quiz, all read.",
+   "hands_on": "One notebook with Langfuse; five quiz questions, ungraded."
+  },
+  {
+   "key": "E",
+   "name": "Evals for AI Engineers (book) and its authors' free evals FAQ",
+   "by": "Shreya Shankar and Hamel Husain",
+   "platform": "O'Reilly, and hamel.dev",
+   "url": "https://hamel.dev/blog/posts/evals-faq/",
+   "size": "Book: 10 chapters, 225 pages. FAQ: about 60 questions",
+   "rating": "",
+   "learners": "",
+   "updated": "Book: October 2026. FAQ: 28 November 2026",
+   "why_best": "The standard text on evals, from the teachers of course A.",
+   "syllabus_from": "The FAQ page, all question headings and a summary of its second half. The book's ten chapter titles were seen only in search results of the publisher's preview, marked not yet final; the publisher's site refuses automated reading.",
+   "hands_on": "None in the FAQ; the book's exercises were not seen."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "Why 'it worked when we tried it' proves nothing; the kinds of evaluation",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-first-wrong-answer.md",
+   "note": "A real wrong answer caught by the learner's own test."
+  },
+  {
+   "topic": "Traces and spans: recording every model and tool call",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-spans-by-hand.md, 03-collector.md",
+   "note": "By hand first, then with the OpenAI instrumentation library."
+  },
+  {
+   "topic": "OpenTelemetry as the common format, and a Collector that feeds several tools",
+   "taught_by": [
+    "D"
+   ],
+   "ours": "covered",
+   "where": "03-collector.md",
+   "note": "Deeper than any of the five: the learner writes the Collector's configuration."
+  },
+  {
+   "topic": "Tokens, money and waiting time per answer",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-tokens-and-money.md",
+   "note": "Median and 95th percentile are taught; time to first word is explained but not measured."
+  },
+  {
+   "topic": "Following one conversation and one user through the traces",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "05-sessions-and-pii.md",
+   "note": ""
+  },
+  {
+   "topic": "Personal data in traces: what to record, what to hide",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-sessions-and-pii.md",
+   "note": ""
+  },
+  {
+   "topic": "Choosing which conversations to read",
+   "taught_by": [
+    "A",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-week-of-traffic.md, 21-live-traffic.md",
+   "note": "Random and targeted samples are kept apart."
+  },
+  {
+   "topic": "Error analysis: reading conversations, writing notes, naming and counting failures",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-open-coding.md, 08-axial-coding.md",
+   "note": "The centre of course A as well; ours adds a matrix of where each failure starts."
+  },
+  {
+   "topic": "Letting a model help with the reading and grouping",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "08-axial-coding.md",
+   "note": "One line in Go deeper. A has a bonus session on a tool for it (Quail)."
+  },
+  {
+   "topic": "Human labels: a review screen, and how far two reviewers agree",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-open-coding.md",
+   "note": "Cohen's kappa by hand. The review screen is a terminal program; web review queues are not shown."
+  },
+  {
+   "topic": "A fixed test set built from requirements and real failures",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-golden-set.md",
+   "note": ""
+  },
+  {
+   "topic": "Made-up test messages before real users exist",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "09-golden-set.md",
+   "note": "With the real model, and an honest look at what it got wrong."
+  },
+  {
+   "topic": "Checks written in code",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-assertions.md",
+   "note": ""
+  },
+  {
+   "topic": "A model as judge: one question, pass or fail, with the facts beside it",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-writing-a-judge.md",
+   "note": ""
+  },
+  {
+   "topic": "Checking the judge against people",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "12-judging-the-judge.md",
+   "note": "Two error rates, three splits, and one run on the frozen test split."
+  },
+  {
+   "topic": "Correcting a pass rate for the judge's own mistakes",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "covered",
+   "where": "13-correcting-the-pass-rate.md",
+   "note": ""
+  },
+  {
+   "topic": "Error bars, and how many examples are enough",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "covered",
+   "where": "14-error-bars.md",
+   "note": "The strongest treatment of all the compared courses."
+  },
+  {
+   "topic": "Comparing two versions side by side",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "11-writing-a-judge.md, 14-error-bars.md, 20-the-gate.md",
+   "note": ""
+  },
+  {
+   "topic": "Search quality and grounded answers in a RAG assistant",
+   "taught_by": [
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "15-retrieval-metrics.md, 16-faithfulness.md",
+   "note": ""
+  },
+  {
+   "topic": "Judging an agent's tool calls and the path it took",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "17-tool-calls.md",
+   "note": ""
+  },
+  {
+   "topic": "Judging the result it left behind, not its words",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "17-tool-calls.md, 18-every-time.md",
+   "note": ""
+  },
+  {
+   "topic": "Conversations of several turns, and simulated users",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "19-conversations.md",
+   "note": ""
+  },
+  {
+   "topic": "Evals in CI: stop a release that breaks something",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "20-the-gate.md",
+   "note": "A gate per failure mode. The GitHub Actions file is given, not written or run."
+  },
+  {
+   "topic": "Watching live answers after release",
+   "taught_by": [
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "21-live-traffic.md",
+   "note": ""
+  },
+  {
+   "topic": "Dashboards and alerts",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "22-dashboards.md",
+   "note": "The numbers and the alert rules are done well, but no dashboard is ever drawn and no Prometheus server runs: both are named only in text. No lab of the platform has a Grafana task."
+  },
+  {
+   "topic": "Feedback from users, and A/B tests on live traffic",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "23-feedback-and-ab.md",
+   "note": "The week's thumbs are simulated, and the lesson says so."
+  },
+  {
+   "topic": "Attacks and guardrails",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "24-injection-evals.md, 25-guardrails.md",
+   "note": "Includes the price of refusing too much."
+  },
+  {
+   "topic": "Improving the assistant from what the evals show, round after round",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "partly",
+   "where": "20-the-gate.md",
+   "note": "The learner repairs one tool. The better prompt (v2) and the final candidate (v3) are handed over ready; the learner never writes a new prompt, measures it and tries again. A and B both give this a full unit."
+  },
+  {
+   "topic": "The same quality for less money: cheaper models, routing, caching",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched for cascade, cheaper model, smaller model, routing, router, caching: chapter 4 measures the bill, and only its Go deeper mentions cached input. A has a lesson on it, E a chapter."
+  },
+  {
+   "topic": "Choosing or changing the model with evidence",
+   "taught_by": [
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched for model choice, model selection, switch the model, stronger model, fallback model. Chapter 9 says the model may change one day; no chapter does it."
+  },
+  {
+   "topic": "Prompts as managed things: versions, a playground, a shared store",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "12-judging-the-judge.md, 14-error-bars.md",
+   "note": "Prompts are files with a hash and names v1 and v2. Searched for playground, registry, prompt hub: nothing."
+  },
+  {
+   "topic": "Working inside an eval platform: datasets, experiments and labels in its own screens",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "03-collector.md, 05-sessions-and-pii.md",
+   "note": "Phoenix is used only to look at traces. Its datasets, experiments and annotations, which jobs ask for, are never opened."
+  },
+  {
+   "topic": "Public benchmarks and what they can tell you",
+   "taught_by": [
+    "D",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "11-writing-a-judge.md, 17-tool-calls.md, 18-every-time.md",
+   "note": "MT-Bench, HumanEval and tau-bench appear as history; none is run."
+  },
+  {
+   "topic": "Evals for coding agents, images and long documents",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched for coding agent, SWE-bench, multimodal, scanned, voice, audio."
+  },
+  {
+   "topic": "Presenting the results so that others can decide",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "26-release-review.md",
+   "note": ""
+  }
+ ],
+ "version": {
+  "ours": "Phoenix 22.1.0; OpenTelemetry Python 1.45.3 with opentelemetry-instrumentation-openai-v2 2.4b0 and opentelemetry-util-genai 1.1b0; OpenTelemetry Collector 0.166.0; promtool 3.8.0; Ragas 0.4.4; judgy 0.1.0; OpenAI Python SDK 1.57.4 (from images/ai-python/Dockerfile); every recorded answer from gpt-4o-mini",
+  "current": "Phoenix 23.2.0 (19 December 2026); OpenTelemetry Python 1.46.2; opentelemetry-instrumentation-openai-v2 2.4b0; opentelemetry-util-genai 1.4b0; Collector 0.167.0 (9 December 2026); Prometheus 3.17.0; Ragas 0.4.4; judgy 0.1.0; OpenAI Python SDK 3.76.1; GenAI conventions 0.1.0 (21 November 2026)",
+  "source": "https://pypi.org/pypi/<package>/json for each package; https://github.com/Arize-ai/phoenix/releases; https://github.com/open-telemetry/opentelemetry-collector/releases; https://prometheus.io/download/; https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/main/CHANGELOG.md; https://developers.openai.com/api/docs/deprecations; https://blog.github.com/changelog/2026-09-24-node-20-is-no-longer-available-in-github-actions/; https://github.com/actions/checkout/releases; https://github.com/actions/setup-python/releases",
+  "problem": "1) Urgent: OpenAI shuts down gpt-4o-mini on 14 January 2027 (replacement: gpt-6-luna). The recorded answers keep working offline, but chapters 9, 11 and 12 call the real model, and after that date the recorded corpus can never be extended or recorded again. The course should also say that its model is retired. 2) The OpenAI SDK is from 13 December 2024, two major versions behind. 3) The GenAI conventions 0.1.0 no longer allow message content as a JSON string on spans, and that is how the learner's code in chapters 5 and 6 records it (json.dumps into gen_ai.input.messages). 4) Phoenix is one major version behind, by two weeks. 5) The CI file the learner gets in chapter 20 (starter and solution, 20-the-gate/evals.yml) uses actions/checkout@v4 and actions/setup-python@v5, both made for Node 20, which GitHub removed from its runners in September 2026; GitHub tells users to move to versions made for Node 24 (the latest are v7.0.1 and v7.1.0). The notice does not say whether the old ones still run."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Change the model with evidence: run the golden set, the code checks and the judge on a new model against gpt-4o-mini, read what it fixes and breaks, and decide",
+   "why": "It is the commonest reason to have evals at all, no chapter does it, and it is about to be real for every learner because gpt-4o-mini is shut down on 14 January 2027. The course already has every tool it needs.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Improve the assistant yourself: write a new prompt from the failures, measure it, read what broke, refine it, measure again",
+   "why": "A and B spend their final units on this. Here the improved prompt v2 and the final candidate v3 arrive ready made, so the learner measures improvements but never makes one with the prompt.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Lower the bill at the same quality: a cheaper model first and a stronger one for hard questions, shorter prompts, cached input, each checked by the evals",
+   "why": "A has a lesson on it and E a chapter. Chapter 4 finds out what Ledgerline costs and then nobody lowers it.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Use the platform's own evals: put the golden set into Phoenix, run v1 and v2 as experiments, compare them on its screen, label an answer there",
+   "why": "B, C and D all teach this, and it is how most teams work every day. Our learner builds each part by hand but would open Phoenix, LangSmith or Langfuse at a new job and find most of the menu unknown.",
+   "size": "a step"
+  },
+  {
+   "what": "One real dashboard: Prometheus reading the Collector's metrics, Grafana showing answer time, cost and pass rate",
+   "why": "The chapter is called dashboards and alerts, but the learner never sees one. No other lab of the platform has a task with Grafana either.",
+   "size": "a step"
+  },
+  {
+   "what": "Evals for a coding agent and for answers that come from an image or a long document",
+   "why": "E gives both a place, and learners meet both at work now. A short lesson on what changes (tests as graders, a sandbox, page references) would be enough.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "Statistics: Wilson and Beta intervals, clustered errors, paired comparison, McNemar's test and sample size, all written by the learner. None of the five syllabuses lists them at this depth.",
+  "A corrected pass rate with an interval, including the honest result that a weak judge cannot be corrected.",
+  "The same task run five times, with pass@k and pass^k worked out per task.",
+  "A real tracing pipeline: spans by hand, the Collector, masking of personal numbers before anything leaves, and metrics from traces.",
+  "A replayed corpus of real model answers, so almost every exercise runs offline, gives the same result each time and is checked automatically."
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/evals-and-observability/chapters/03-collector.md:143",
+   "text": "a dashboard queries `gen_ai.client.inference.input_tokens`",
+   "correct": "No metric has this name. The conventions 0.1.0 define gen_ai.client.inference.operation.input_tokens (a histogram, the replacement for gen_ai.client.token.usage) and gen_ai.client.inference.usage.input_tokens (a counter). A learner who copies the lesson's name gets an empty dashboard for a different reason than the one taught.",
+   "source": "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/main/CHANGELOG.md, section v0.1.0"
+  },
+  {
+   "where": "labs/evals-and-observability/chapters/22-dashboards.md:167",
+   "text": "the GenAI semantic conventions define `gen_ai.client.token.usage` and `gen_ai.client.operation.duration`",
+   "correct": "Not since 0.1.0 (21 November 2026): the first was replaced, and model calls are no longer reported on the second (now gen_ai.client.inference.duration). Chapter 3 of this same course says so, therefore the two chapters contradict each other. True only for what the older library in the lab still sends.",
+   "source": "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/main/CHANGELOG.md, section v0.1.0"
+  },
+  {
+   "where": "labs/evals-and-observability/chapters/02-spans-by-hand.md:27",
+   "text": "they moved into their own project in June 2026, and some names changed then",
+   "correct": "The move was in June (semantic-conventions 1.42.0, 12 June 2026); the names changed with the new project's first release, 0.1.0, on 21 November 2026. The same slip is in 03-collector.md:180, 'the pre-June names'.",
+   "source": "https://github.com/open-telemetry/semantic-conventions/releases and https://github.com/open-telemetry/semantic-conventions-genai/releases"
+  },
+  {
+   "where": "labs/evals-and-observability/chapters/24-injection-evals.md:21",
+   "text": "Simon Willison named the problem **prompt injection** a few days later",
+   "correct": "One day later at most. His post is dated 12 September 2022 and opens with 'Riley Goodside, yesterday'. The agent-security course gives the same date for both, so the two courses also disagree with each other. Small slip.",
+   "source": "https://simonwillison.net/2022/Sep/12/prompt-injection/"
+  },
+  {
+   "where": "labs/evals-and-observability/chapters/16-faithfulness.md:148",
+   "text": "chapter 8 called it ignored_handbook",
+   "correct": "Chapter 8 never uses that name. Its five modes are wrong_language, other_trader, wrong_fact, duplicate_action and unsafe_help. The name exists only in the hidden label file (warm/opt/labels/expert.json), so the reader looks for something that is not there.",
+   "source": "labs/evals-and-observability/chapters/08-axial-coding.md, the printed taxonomy"
+  }
+ ],
+ "verdict": "On measuring (labels, judges, error bars, repeated runs, gates) this lab is as complete as the best paid course and deeper in statistics than any of the five. What it lacks is the second half of the job: using the measurements to improve the assistant, change its model and lower its cost, and doing it inside the tools that teams really use."
+}

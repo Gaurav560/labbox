@@ -1,0 +1,557 @@
+{
+ "lab": "linux-on-call",
+ "image": "labbox/linux-on-call:v2",
+ "built": true,
+ "line_numbers": "Line numbers of chapters are those before the repairs, as in the learner report.",
+ "versions": [
+  {
+   "what": "base image (Ubuntu 24.04, Python 3.12)",
+   "from": "labbox/python:v1",
+   "to": "labbox/python:v2 (was already set)"
+  },
+  {
+   "what": "shellcheck",
+   "from": "not installed",
+   "to": "0.9.0 (Ubuntu 24.04)"
+  },
+  {
+   "what": "image size",
+   "from": "387 MB",
+   "to": "433 MB"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "chapters/15-capstone.md:56, tests/check.py (capstone_fix)",
+   "was": "On the likely path (first chmod 644 tonight.json, then Check) both capstone tasks showed 'The check could not finish: PermissionError ... ./start.sh'. It read as a broken platform.",
+   "now": "Check starts the app the way a learner does, never crashes, and says how far the app got: start.sh has no x, it writes to a folder that is not there, the server cannot read a file. So each repair changes the message. Tried by hand on a fresh machine and with 14 answers.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/15-capstone.md:121-122 and 141-162, starter/ and solution/15-capstone/watchdog.sh, tests/check.py (capstone_watch)",
+   "was": "The lesson promised that its watchdog also catches an app that runs but no longer answers. It did not: the frozen copy kept the port, the script logged 'restarted the app' and the app stayed dead. Check passed it, and also passed a watchdog without a time limit and one that writes its log with > instead of >>.",
+   "now": "The lesson freezes a small web server (STOP, curl exit 28, TERM is not enough, KILL is) and lists what a restart needs: clear away the old copy with KILL, start, ask /health again, only then write the line. Check tries a stopped, a frozen and a healthy app and one that cannot start, with a line already in the log, and names each fault: no time limit, >, a false 'restarted', a healthy app restarted, endless waiting. 22 answers tried, and the whole task by hand on a fresh machine.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/10-scripts.md:177 (task at 236-241), starter/ and solution/10-scripts/deploy.sh, tests/check.py (safe_deploy)",
+   "was": "The lesson said that set -u leaves 'no silent empty values', and the finished deploy.sh that Check approved still ran rm -rf /site when TARGET was set but empty.",
+   "now": "clear_dish.sh shows what -u catches and what it does not, clear_dish_guarded.sh shows the guard : \"${DISH:?message}\". The task asks for unset AND empty; Check tries both with a harmless rm that only writes down what it was asked to delete. An own test with [ -z ] is accepted too.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/10-scripts.md:59 and 183",
+   "was": "Both examples ran files in /tmp (args.sh, e.sh) that no learner has: 'No such file or directory', exit 127, in the only example of arguments and the only one of set -e.",
+   "now": "Both ship as starter files (10-scripts/args.sh, strict.sh), open in the editor, with a Run button and their real output.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/13-networking.md:217 (task health_check), tests/check.py",
+   "was": "With strict mode from chapter 10, curl's exit code 7 ended health.sh silently at the curl line. '|| true' appeared nowhere in the course, and Check said only 'health.sh gave something else'.",
+   "now": "The slip is explained in the task (code=$(curl ...) || true, the code is then 000), and Check says that the script printed nothing and ended with 7, and why.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/13-networking.md:212, tests/check.py (health_check)",
+   "was": "A script that printed DOWN and only lacked exit 1 was told to look at its (right) curl line.",
+   "now": "Text and exit code are compared separately and both are shown.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/10-scripts.md:95, tests/check.py (check_file)",
+   "was": "Check hid bash's own error. '[! -e' and 'file = ...' got only 'printed something else'.",
+   "now": "Check shows what was expected, what came, the first line bash wrote, and names the slip (space after [, spaces around =, quotes, exit missing, wrong stream, wrong exit code). The lesson shows the error '[-e: command not found' for real.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/01-why-linux.md:353",
+   "was": "'type cd ls' was shown as 'ls is /usr/bin/ls'. Every learner sees 'ls is aliased to ...'.",
+   "now": "'type cd ls whoami' with its real answer; builtin, alias, program and 'hashed' are each explained in a sentence.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/15-capstone.md:137, starter/15-capstone/watchdog.sh",
+   "was": "A crontab line was shown although no cron runs in this machine, and watchdog.sh came without the x that cron needs. Check never mentioned it.",
+   "now": "The lesson says that there is no cron here and lets the learner play cron: env -i with cron's small PATH, /bin/sh, another folder, three times. The task asks for the x and Check looks for it.",
+   "kind": "stuck"
+  },
+  {
+   "where": "lab.yaml:25 (workspace)",
+   "was": "The platform's new default PAGER=cat would have made man print hundreds of lines at once, in the course that teaches reading with less and man.",
+   "now": "workspace.env PAGER: less. LESS is left alone: F and X would make less leave by itself for short files, which spoils the step about less. The key q is named before the first pager opens (chapters 1 and 3). Tested in a real terminal of 12 rows.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01 to 09 (all example blocks)",
+   "was": "Transcripts with '$ command' and output in one block: no Run button, several commands on one line, and many outputs from an earlier version of the files.",
+   "now": "Every command is a run block of its own with its real output below, captured again in the lab's machine (245 lesson commands now). The first block of a chapter goes into its folder.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01 to 15 (tasks)",
+   "was": "Every task was followed by 'Your steps, in words', and from chapter 8 on these were the answer line by line, often with its code.",
+   "now": "Chapters 8 to 15 state the goal and how to see that it is done, after an example with another job. Chapters 2 to 5 point at the pieces instead of putting them in order. Five short lists in chapters 1, 4 and 7 stay: they print no code and help with the very first commands. The slips, each one tried against the check, stay and have grown; hints climb from 'what is wrong' to 'almost the answer'.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/01 to 15 (45 questions)",
+   "was": "The right answer was the longest in 35 of 45 and stood second in 36 of 45.",
+   "now": "All 45 rewritten with wrong answers a beginner could really believe. Longest right in 10 of 45, places 15/15/15. No explanation refers to an option by its place.",
+   "kind": "quiz"
+  },
+  {
+   "where": "chapters/01-why-linux.md:187",
+   "was": "Eleven commands on one line for someone typing the first commands ever.",
+   "now": "Short blocks, one step at a time, each with its answer.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-why-linux.md:209-227",
+   "was": "ls -l was shown with total 4 and folder sizes 100 and 60; the learner sees total 12 and 4096.",
+   "now": "Real listing; one sentence says that a folder's size is the size of its list of names.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-why-linux.md:276",
+   "was": "The example about capital letters failed for another reason (the folder tara is not there where the learner stands).",
+   "now": "The lesson first goes back to the right folder, so only the capital D is wrong.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-why-linux.md:361",
+   "was": "man ls opened a pager before the learner knew how to leave it.",
+   "now": "Says first how to leave it (q), then opens it.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-why-linux.md:306, tests/check.py (hidden_file, deep_file)",
+   "was": "'The Crab Nebula', \"pulsar\" in quotes and 'pulsar.' were refused with 'That is not the word'.",
+   "now": "The article is accepted. The right word in the wrong form gets 'Close', with what to take away.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "chapters/02-files.md:43",
+   "was": "mkdir scratch/a/b was shown without saying in which folder.",
+   "now": "The step starts with cd, and scratch is removed again at its end.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/02-files.md:135",
+   "was": "'*.jpg does not match .jpg-notes because a * never matches a leading dot': wrong reason, that name does not even end in .jpg.",
+   "now": "Asks about .old.jpg, where the rule about the dot really decides.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/02-files.md:164",
+   "was": "The cp -r surprise worked only on the first try: /tmp/t1 stayed behind.",
+   "now": "Removes /tmp/t1 at the end, so that it works every time.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/02-files.md:245-255",
+   "was": "rm -i and file used files that the task before had already deleted or moved; file on a text file proved nothing.",
+   "now": "rm -i on a scrap file made for it; file on a photo of the finished folder and on a compressed manual page.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/check.py (tidy_folder)",
+   "was": "Photos copied with cp and left behind in the old folder passed.",
+   "now": "The task says move; copies are refused and named.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/03-reading-files.md:53-55, 141-143",
+   "was": "less was opened first and its keys came after; tail -f was only described.",
+   "now": "The keys stand in a table before less opens. tail -f is an experiment with two terminals.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/check.py (last_lines, count_observations)",
+   "was": "'1,248' and an app.log emptied by a wrong > got misleading messages.",
+   "now": "Each gets its true message; an emptied source file is recognised, with the command that brings it back.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/04-pipes.md:12-14",
+   "was": "McIlroy's note was quoted inexactly, and pipes were dated 1973.",
+   "now": "Quoted as in the 1964 memo; added some eight years later (Ritchie, 'The Evolution of the Unix Time-sharing System': 1972).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/04-pipes.md:117 and 187",
+   "was": "Both examples read files of chapter 3's folder, which a learner may not have (chapter folders appear one at a time).",
+   "now": "04-pipes has its own app.log and observations.csv.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/check.py (target_list)",
+   "was": "Passed with an emptied targets.txt ('0 targets').",
+   "now": "Compares with the original list and says that the source file is empty.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/05-logs.md:188",
+   "was": "The sentence before the task gave the whole answer to top_ips.",
+   "now": "The task describes the wanted result; the pieces come from the step before.",
+   "kind": "task"
+  },
+  {
+   "where": "tests/check.py (count_5xx, slowest, top_ips)",
+   "was": "One message ('gave something else') for every fault.",
+   "now": "Says what is off: awk in double quotes, sort missing before uniq, right lines in another order, counts still in front, the file name fixed in the script.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/06-finding.md:76-83",
+   "was": "The sizes shown were not those of the learner's files.",
+   "now": "Captured again; find and grep are sorted where their order depends on the disk.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-finding.md:142 and 231",
+   "was": "xargs without its weakness; locate and rg named as if they were there.",
+   "now": "A name with a space shows how xargs breaks, with -print0 and -0 as the cure. Says that locate and rg are not on this machine.",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/check.py (find_secret)",
+   "was": "Accepted the whole line of grep, value included.",
+   "now": "Wants the path alone, as the task says, and tells when it got two files or the value.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/07-permissions.md:175",
+   "was": "Said that ls lists the names in a folder without x. Here ls shows the names only with an error for each (it asks for details to colour them).",
+   "now": "The real output, with the reason.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/07-permissions.md:233",
+   "was": "'New files get 644 and folders 755, because of the umask.' On an ordinary Ubuntu login the umask is 0002, so 664 and 775.",
+   "now": "umask is shown and tried; 0022 and 0002 are both explained (pam_umask, USERGROUPS_ENAB).",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/check.py (make_executable)",
+   "was": "744 and 711 passed although the others cannot run the script then, and 775 although the group can change it.",
+   "now": "Checks exactly what the task asks, in chapter 7's words, and really starts the script.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/08-processes.md:144-151",
+   "was": "The steps before the task were nearly the whole stop.sh.",
+   "now": "A worked example with another job, wait_for.sh (new starter file), teaches the loop with a limit; the task states goal and slips.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/08-processes.md:176-181",
+   "was": "Said that nohup survives a closed terminal. In this lab closing a tab stops everything started in it.",
+   "now": "Says both: here and on a real server. nohup is shown with a HUP sent by hand to two jobs.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/08-processes.md:250",
+   "was": "'The average number of processes running or waiting for the processor.' Linux also counts those that wait for the disk.",
+   "now": "Corrected with uptime(1): a high load with an idle processor points at the disk.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/08-processes.md (new warning), tests/check.py (run_background)",
+   "was": "pkill sleep switches this machine off (its own main process is a sleep). A job with only one stream redirected was told that it 'waited for the report to finish'.",
+   "now": "The warning stands where pkill is taught. Check says which stream still goes to the terminal, and sees whether HUP is ignored.",
+   "kind": "stuck"
+  },
+  {
+   "where": "setup/08.sh, setup/09.sh",
+   "was": "Running the setup again did not always bring back the starting point.",
+   "now": "Both rebuild their folder and processes completely; every message of Check that needs it names the command (bash /lab/setup/NN.sh).",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/09-disk-full.md:3-4",
+   "was": "'Tonight's Crab Nebula will not come back until next year.' It rises again the next night.",
+   "now": "Says what is really lost: nobody can record this night a second time.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/09-disk-full.md:83",
+   "was": "The central example was one unreadable line (exec 3>>, a subshell, kill %1).",
+   "now": "tiny_app.sh (new starter file): a small app that keeps its log open. rm, then lsof +L1, then the cure, one command at a time.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/09-disk-full.md:101",
+   "was": "'The program keeps writing into the same file, now from the start.' Only true when the file was opened for appending.",
+   "now": "Says that this holds for a program that opened its log for adding, and what happens with one that did not (tried: its next line lands at the old place, behind zero bytes, so the file looks as big as before).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/09-disk-full.md:205-218",
+   "was": "Both paragraphs gave the answer to fix_perms.",
+   "now": "Goal, how to see it, slips.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/09-disk-full.md:251 and 258",
+   "was": "Fixed inodes and the 5 percent for root were said of every disk.",
+   "now": "Both are said of ext4, with df -i and df read from the real output.",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/check.py (free_disk, fix_perms)",
+   "was": "chmod 777 on the scripts, 400 or 700 on the secrets, and a script that breaks on a folder with a space all passed; one sentence of the task could be read in two ways.",
+   "now": "Tried on a copy in a folder with a space; scripts 755 without write for others, secrets exactly 600; the sentence of the task is clear.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/10-scripts.md:10",
+   "was": "BUILD_FAILS=1 TARGET=live in front of a command, explained only in chapter 12.",
+   "now": "Explained in the sentence before it.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/10-scripts.md:143 and 176",
+   "was": "'Four words' (it is three); no warning that set -e at the prompt closes the terminal.",
+   "now": "Both corrected.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/10-scripts.md:161-163",
+   "was": "Presented set -u as the cure for the Steam accident. STEAMROOT was empty, not unset (tested).",
+   "now": "Says that -u would not have helped and that ${VAR:?} would.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/10-scripts.md:192",
+   "was": "bash -c with backslashes before quotes and dollar signs, unexplained, and an exit code (127) that scripts do not give.",
+   "now": "Single quotes, a script file, and the exit code 1 that the learner meets.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/10-scripts.md:213 and 244",
+   "was": "'Harmless because a normal user may not delete at the root.'",
+   "now": "Harmless because there is no /site here, and a normal user could not delete it anyway.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/10-scripts.md:290, Dockerfile",
+   "was": "shellcheck was recommended but not installed.",
+   "now": "shellcheck 0.9.0 is in the image and is run on sloppy.sh (new), with its real findings and what it does not find.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/10-scripts.md:275 (optional step)",
+   "was": "trap and [[ ]] were missing from the whole course.",
+   "now": "tidy.sh (new) removes its temporary file however it ends (tested with an error, Ctrl+C, TERM, HUP; KILL is the exception). [[ ]] is shown and compared with [ ].",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/11-loops.md:4-5",
+   "was": "'About a thousand photos, and next year's will make two thousand' after three years of one photo a night.",
+   "now": "About 1,100 photos, and 365 more every year.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/11-loops.md:75-116, 127-132, 199-204",
+   "was": "The examples used the task's own file names, so they were the answer.",
+   "now": "The examples rename star charts, for real, after a dry run. The task states the goal.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/11-loops.md:148",
+   "was": "Read a file in chapter 1's folder.",
+   "now": "plan.txt in the chapter's own folder; the for/while difference is shown with it.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/11-loops.md:243-255",
+   "was": "shopt -s nullglob stayed on in the learner's terminal; rename, mmv and four cores were taken for granted.",
+   "now": "Round brackets keep the option in a second shell, with the reason; says what is not here.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/12-environment.md:39-73",
+   "was": "printenv cut to six lines that are not the interesting ones; backslashes in double quotes.",
+   "now": "The full list with a word on each name; single quotes, with the reason.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/12-environment.md:172-176",
+   "was": "PATH=/nothing left the learner's terminal without commands.",
+   "now": "Runs in round brackets, so only a second shell loses its PATH.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/12-environment.md:126-127 and 206-211",
+   "was": "Gave both answers.",
+   "now": "Another example (LOG_LEVEL); the tasks state the goal.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/12-environment.md:244-248",
+   "was": "Pointed at a chapter of another course; environ 'holds the environment of a running process'.",
+   "now": "The reference is gone; environ is what the process was started with, tried on the own shell.",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/check.py (path_tool)",
+   "was": "Changed the text of env.sh before trying it, so a form with BASH_SOURCE was refused, and only asked whether ls still works, so a PATH typed by hand without half of the old list passed.",
+   "now": "Loads env.sh at its real place, in its real folder. The bin folder must stand in front and the whole old list behind it; $PWD and BASH_SOURCE forms are accepted.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "chapters/13-networking.md:43-58",
+   "was": "UNKNOWN, /28, ::1 and TCP stood unexplained in the first outputs.",
+   "now": "Half a sentence each at first sight.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/13-networking.md:150, tests/check.py (fetch_tonight)",
+   "was": "cp tonight.json tonight-fetched.json passed with 'Fetched over HTTP, byte for byte'.",
+   "now": "Compared with the exact body that the app sends; the copy is recognised and said.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/13-networking.md:231, 237, 285",
+   "was": "curl was quoted with 'Connection refused'. This curl (8.5.0) says 'Couldn't connect to server'.",
+   "now": "Quoted as it is; older versions and nc say 'Connection refused', and the lesson shows nc doing so.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/13-networking.md:256 and 267",
+   "was": "dig is not installed and getent prints nothing here; ports below 1024 'need root', which is not so in this machine.",
+   "now": "getent on localhost works and is shown; the lesson says why example.com stays silent; low ports are free in this container and the lesson says so.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/14-services.md:38-70",
+   "was": "The systemctl output was said to come from Ubuntu 24.04, but its Invocation line exists only since systemd 256.",
+   "now": "Captured again on Ubuntu 26.04 (systemd 259) and labelled so. That systemctl and crontab are not in this machine is said first.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/14-services.md:96 and 122",
+   "was": "'ExecStart always with full paths' as a rule of systemd. A bare program name is allowed (systemd.service(5)), a relative path is not.",
+   "now": "Full paths are taught as the safe habit, with the exact rule.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/14-services.md:134, 163-170",
+   "was": "The example and the quiz were the answers to the two cron jobs.",
+   "now": "Other times (06:15 every day, Sunday 07:30).",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/14-services.md:148 and 168",
+   "was": "'A job runs when all five match.' When both day fields are filled in, one match is enough (crontab(5)).",
+   "now": "Explained with an example, and Check uses cron's real rule.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/14-services.md:154-156 and 197",
+   "was": "'A short PATH.' No longer true on Ubuntu, whose cron passes on the system's PATH since 2021.",
+   "now": "Says what does differ: no ~/.bashrc, so no folder you added; /bin/sh instead of bash; the job starts in your home folder. The learner tries it with env -i and sees that a file beside the job is not found.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/14-services.md:241",
+   "was": "The backup example packed chapter 2's folder, which may not be there.",
+   "now": "Packs the chapter's own folder, and the restore is tried too: a backup that was never restored is only a hope.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/check.py (unit_file, cron_lines)",
+   "was": "A unit without the port 8080 and a cron job written twice passed. Two Environment lines, 'bash /srv/tara/backup.sh' and a PATH= line in the crontab, all allowed, were refused. A key in the wrong section was called missing.",
+   "now": "Reads both files the way systemd and cron do, and names a key's right section, a capital letter or the missing port.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "chapters/15-capstone.md:103 and 144, tests/check.py",
+   "was": "chmod -R 777 passed; with nothing fixed Check pointed at a log that did not exist yet.",
+   "now": "Files that everybody may write are refused with chapter 7's reason; a changed server.py is refused; the message says how far the start came.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "chapters/15-capstone.md:198",
+   "was": "'Most break-ins use holes that already had a fix': no source for 'most'.",
+   "now": "'Many'.",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/run_checks.sh",
+   "was": "In the check's container a learner's 'killall python3' or 'pkill python3' would have stopped the check itself, and ended programs stayed as zombies.",
+   "now": "The check runs under its own name, below bash as process 1, which clears them away.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "solution/ (one apply.sh for the whole lab)",
+   "was": "test-lab could not go chapter by chapter, so networking and the capstone could not be judged.",
+   "now": "One apply.sh in each of the 15 folders. All chapters are tested one by one.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/02, 05, 06, 10, 11, 12, 13 (alt texts of the notes pages)",
+   "was": "Written with other signs than the picture: '$quote' for \"$quote\", $(f#front) for ${f#front}. For someone with a screen reader that is wrong syntax.",
+   "now": "Same signs as in the picture.",
+   "kind": "untrue"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "frontend, LinuxCron diagram (chapter 14)",
+   "what": "Its label repeats the wrong rule about the five fields, and its example is the answer to the first cron job.",
+   "why": "Outside my folder; see outside. The lesson's own text below the diagram is right."
+  },
+  {
+   "where": "chapters 13 and 15 (the report's comparison lines)",
+   "what": "Networking has no ping, routes or firewall practice, the capstone no full disk, taken port or wrong PATH.",
+   "why": "That needs new tasks or a new chapter, which the brief leaves to the owner. (No internet, no root and no iptables in this machine.)"
+  }
+ ],
+ "report_was_wrong": [
+  {
+   "what": "15-capstone.md:56, 'the clue is not there in ls -l'",
+   "evidence": "It is: on a fresh machine ls -l app shows '---------- ... tonight.json' and start.sh without an x. The crash of Check on that path was real and is repaired. The lesson now says that two of the four lines should worry the learner."
+  }
+ ],
+ "outside": [
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (LinuxCron, about lines 1611 to 1626), both designs",
+   "change": "Label: 'a job runs when all five fields match the clock' is not true when both day fields are filled in (then one match is enough). Suggest: 'min, hour and month must match, and the day'. Example: 30 2 * * * is the answer to the chapter's first cron job; use 15 6 * * * as in the lesson."
+  },
+  {
+   "file": "frontend/src/lesson/Diagrams.tsx (LinuxPipe, LinuxForLoop, LinuxPorts), both designs",
+   "change": "LinuxPipe shows awk '{print $2}' ... head -3, nearly the answer to top_ips, right before that task in chapter 5: use field 4 and 'pages', as the lesson's own example does. LinuxForLoop says 'f is captures-2026-11-17.csv'; it is captures/captures-2026-11-17.csv, and the next step cuts exactly that folder off. LinuxPorts says 'Connection refused, exit code 7' for curl; this curl says 'Couldn't connect to server'."
+  },
+  {
+   "file": "the server the lab goes live on",
+   "change": "Build labbox/linux-on-call:v2 there before the release (new in it: shellcheck, /lab/files/09-disk-full; base labbox/python:v2)."
+  }
+ ],
+ "decisions": [
+  "PAGER: less only, no LESS variable.",
+  "'bash /lab/setup/NN.sh' in lessons and messages instead of 'Reset lab': it brings back one chapter and keeps the learner's other work.",
+  "make_executable, find_secret and tidy_folder are now as exact as their task texts; nothing was made looser than a task text.",
+  "The practice for closing a tab, cron and systemd says plainly what this machine cannot do, and shows the nearest thing that it can.",
+  "New starter files, all for examples: 04-pipes/{app.log,observations.csv}, 08-processes/wait_for.sh, 09-disk-full/tiny_app.sh, 10-scripts/{args,strict,clear_dish,clear_dish_guarded,sloppy,tidy}.sh, 11-loops/plan.txt. No id, folder or old starter file changed its name (compared with master by script)."
+ ],
+ "tests": {
+  "validate": "✓ linux-on-call / 1 of 1 labs valid",
+  "test_lab": "✓ linux-on-call: starter fails every task, solution passes every task (15 chapters, 31 tasks: starter 0 of 31, solution 31 of 31)",
+  "cmds": "linux-on-call: 260 commands; need the real model 0; to look at 7; lost folder 1; shown output lines matched 511/577 = 89% (before the repairs: 183 commands, 408/487 = 84%). Every Check at a chapter's end passes. The tool showed 62 of 260 commands and I read them all. The 7 'to look at' and the 'lost folder' are failures the lesson means to show: cd tara/Dishes, ./hello.sh without x, writing to /dev/full, [-e build.sh], tara-status, PATH=/nothing, curl to the stopped capstone app. The other differences come from the tool or the moment: dates, process numbers, bash's job lines and aliases (it does not run an interactive shell), 200 columns, PAGER=cat, and examples shown before a task but run after its solution. After this run only sentences changed, no command.",
+  "answers_tried_by_hand": "360 answers for all 31 tasks against the real check in the lab's image, all as expected on the final files: 119 right ones in different forms pass, 241 wrong or unfinished ones are refused with a message that names the reason. Networking and the capstone also by hand on fresh learner machines: networking PASS health_check, PASS fetch_tonight; capstone refused at the start and after the first repair with a kind message (this was the crash), then PASS capstone_fix; an own watchdog brought back a stopped and a frozen app, PASS capstone_watch. man and less tried in a real terminal of 12 rows: they open in less, q leaves.",
+  "app_tests": "Fast tests of the app that load this lab (test_lessons, test_labs, test_setup_scope, test_engagement; offline, SQLite, no Docker): 56 passed.",
+  "not_run": "Browser tests and a look at the pages in a browser. No browser test names this lab."
+ },
+ "quiz": {
+  "questions": 45,
+  "longest_right_before": 35,
+  "longest_right_after": 10,
+  "places_after": [
+   15,
+   15,
+   15
+  ]
+ },
+ "model_spend_note": "Not an AI lab; no model was called, nothing was spent."
+}

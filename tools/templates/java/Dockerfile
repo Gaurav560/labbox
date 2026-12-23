@@ -1,1 +1,1 @@
-FROM labbox/java:v1
+FROM labbox/java:v2

@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
-from app import ai_usage, custom_labs
+from app import ai_usage, checker, custom_labs
 from app.config import get_settings
 from app.db import engine
 from app.labs import load_lab
@@ -117,3 +117,32 @@ def test_a_javascript_lab_passes_its_own_test_lab(tmp_path):
     dest = tmp_path / "custom-u2-1"
     custom_labs.render(spec, "custom-u2-1", "javascript", 2, dest)
     assert custom_labs.test_lab(dest) == []
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("language", ["python", "javascript"])
+def test_a_right_answer_in_another_shape_is_accepted(tmp_path, language):
+    """Properties in another order and the last digit of a decimal number never make a right answer wrong; a wrong value does."""
+    js = language == "javascript"
+    ext, folder = (".js", "javascript") if js else (".py", "python")
+
+    def code(body: str) -> str:
+        return f"export function bill(a, b) {{\n  {body}\n}}\n" if js else f"def bill(a, b):\n    {body}\n"
+
+    right = "return { total: a + b, items: [a, b] };" if js else "return {'total': a + b, 'items': [a, b]}"
+    other = "return { items: [a, b], total: Math.fround(0) + b + a };" if js else "return {'items': [a, b], 'total': round(b + a, 12)}"
+    wrong = "return { total: a + b, items: [b, a] };" if js else "return {'total': a + b, 'items': [b, a]}"
+    spec = custom_labs.fake_spec("")
+    spec["chapters"] = spec["chapters"][:1]
+    want = "{total: 0.3, items: [0.1, 0.2]}" if js else "{'total': 0.3, 'items': [0.1, 0.2]}"
+    spec["chapters"][0]["tasks"] = [{**spec["chapters"][0]["tasks"][0], "id": "bill", "file": f"bill{ext}", "func": "bill", "starter": code("return 0;" if js else "return 0  # TODO (task bill)"),
+                                     "solution": code(right), "cases": [["0.1, 0.2", want], ["1, 2", want.replace("0.3", "3").replace("0.1", "1").replace("0.2", "2")],
+                                                                        ["2, 2", want.replace("0.3", "4").replace("0.1", "2").replace("0.2", "2")]]}]
+    dest = tmp_path / f"custom-u3-{len(folder)}"
+    custom_labs.render(spec, dest.name, language, 3, dest)
+    assert custom_labs.test_lab(dest) == []
+    lab = load_lab(dest)
+    answer = next((dest / "solution").rglob(f"bill{ext}"))
+    for body, ok in ((other, True), (wrong, False)):
+        answer.write_text(code(body))
+        assert checker.check_folder(lab, lab.chapters[0].id, dest / "solution", user_id=0).results[0].passed is ok, body

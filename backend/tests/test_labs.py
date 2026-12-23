@@ -1,3 +1,4 @@
+import re
 import shutil
 from pathlib import Path
 
@@ -13,7 +14,7 @@ def test_real_labs_load():
     labs = load_labs(LABS_DIR)
     assert {"python-basics", "java-basics"} <= set(labs)  # more labs are added all the time
     py = labs["python-basics"]
-    assert py.image == "labbox/python-basics:v1"
+    assert re.fullmatch(r"labbox/python-basics:v\d+", py.image)
     assert [t.id for t in py.chapters[0].tasks] == ["hello_pocket", "fix_first_errors"]
     assert [t.id for t in py.chapter("01-functions").tasks] == ["greet", "add", "is_even"]  # ids kept when chapters moved
     assert py.check.network == "none"

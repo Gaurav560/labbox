@@ -604,7 +604,7 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
                         print(f"    ✗ {r.task}: should {'PASS' if want else 'FAIL'} on {label}: {r.message}")
         return ok
     finally:
-        for c in containers.client().containers.list(all=True, filters={"name": ws.container_name}):
+        for c in containers.client().containers.list(ignore_removed=True, all=True, filters={"name": ws.container_name}):
             c.remove(force=True)
         services.remove_services(lab, ws, wipe_data=True)
         try:
@@ -667,6 +667,12 @@ def cmd_test_lab(args: argparse.Namespace) -> int:
         _print_report(rep)
         return 1
     lab = load_lab(folder)
+    if args.chapters:
+        wanted = args.chapters.split(",")
+        if unknown := set(wanted) - {c.id for c in lab.chapters}:
+            print(f"No such chapter in {lab.id}: {', '.join(sorted(unknown))}")
+            return 1
+        lab = lab.model_copy(update={"chapters": [c for c in lab.chapters if c.id in wanted]})
     if not args.no_build and not _build(lab):
         print("Image build failed")
         return 1
@@ -1003,6 +1009,46 @@ def cmd_db_copy(args: argparse.Namespace) -> int:
     return 0
 
 
+def starter_history(root: Path) -> dict[str, dict[str, list[str]]]:
+    """Per lab and starter file: Git's id of every version an earlier commit had, without today's. Files with a single
+    version are left out. The app uses it to tell an untouched old file from one the learner changed."""
+    from app.containers import file_id
+
+    raw = subprocess.run(["git", "-C", str(root), "-c", "core.quotePath=false", "log", "--format=", "--raw", "--no-abbrev",
+                          "--no-renames", "--", ":(glob)labs/*/starter/**"], capture_output=True, text=True, check=True).stdout
+    seen: dict[str, set[str]] = {}
+    for line in raw.splitlines():
+        if not line.startswith(":"):
+            continue
+        head, _, path = line.partition("\t")
+        new = head.split()[3]
+        if set(new) != {"0"}:  # zeros: the commit deleted the file
+            seen.setdefault(path, set()).add(new)
+    out: dict[str, dict[str, list[str]]] = {}
+    for path, ids in sorted(seen.items()):
+        f = root / path
+        if not f.is_file() or f.is_symlink():
+            continue
+        if earlier := ids - {file_id(f.read_bytes())}:
+            _, lab, _, rel = path.split("/", 3)
+            out.setdefault(lab, {})[rel] = sorted(earlier)
+    return out
+
+
+def cmd_starter_history(args: argparse.Namespace) -> int:
+    from app.containers import HISTORY_FILE
+
+    try:
+        found = starter_history(args.labs_dir.resolve().parent)
+    except (OSError, subprocess.CalledProcessError) as e:
+        print(f"Could not read the repository's history: {e}", file=sys.stderr)
+        return 1
+    (args.labs_dir / HISTORY_FILE).write_text(json.dumps(found, separators=(",", ":")), encoding="utf-8")
+    files = sum(len(v) for v in found.values())
+    print(f"{args.labs_dir / HISTORY_FILE}: {files} changed starter files in {len(found)} labs")
+    return 0
+
+
 def cmd_jobs(args: argparse.Namespace) -> int:
     """Background jobs (Phase H3): when each last ran, or run one now."""
     import logging
@@ -1325,7 +1371,7 @@ def cmd_test_accounts(args: argparse.Namespace) -> int:
     # Only this instance's (INSTANCE in .env): a dev cleanup never touches the live site's machines, and back.
     from app import containers as lab_containers
 
-    machines = [c for c in lab_containers.mine(client.containers.list(all=True, filters={"label": "labbox.user"}))
+    machines = [c for c in lab_containers.mine(client.containers.list(ignore_removed=True, all=True, filters={"label": "labbox.user"}))
                 if c.labels.get("labbox.user") in ids]
     networks = [n for n in lab_containers.mine(client.networks.list(filters={"label": "labbox.user"}))
                 if (n.attrs.get("Labels") or {}).get("labbox.user") in ids]
@@ -1430,8 +1476,11 @@ def main(argv: list[str] | None = None) -> int:
     ta.add_argument("--dry-run", action="store_true", help="count what would be removed, remove nothing")
     ta.set_defaults(fn=cmd_test_accounts)
 
-    j = sub.add_parser("jobs", help="background jobs: when each last ran, or --run images|networks|backup now")
-    j.add_argument("--run", choices=["images", "networks", "backup"])
+    sh = sub.add_parser("starter-history", help="write labs/.starter-history.json: which starter files changed since earlier releases")
+    sh.set_defaults(fn=cmd_starter_history)
+
+    j = sub.add_parser("jobs", help="background jobs: when each last ran, or --run images|networks|backup|old_data now")
+    j.add_argument("--run", choices=["images", "networks", "backup", "old_data"])
     j.set_defaults(fn=cmd_jobs)
 
     d = sub.add_parser("db-copy", help="copy the database to a new, empty one (SQLite to Postgres); the source is only read")
@@ -1448,6 +1497,7 @@ def main(argv: list[str] | None = None) -> int:
     t = sub.add_parser("test-lab", help="build the image; starter must fail every task, solution must pass")
     t.add_argument("lab_id")
     t.add_argument("--no-build", action="store_true", help="use the image that is already built")
+    t.add_argument("--chapters", help="test only these chapter ids, comma-separated (default: every chapter)")
     t.set_defaults(fn=cmd_test_lab)
 
     pv = sub.add_parser("preview", help="open a lab locally as a dev user")

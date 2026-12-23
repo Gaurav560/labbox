@@ -1,0 +1,353 @@
+{
+ "lab": "langgraph",
+ "chapters": [
+  {
+   "id": "why-graphs",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "LangChain Academy, Introduction to LangGraph, module 1 (Simple graph), and the LangGraph docs page on the Graph API",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "labs/langgraph/chapters/01-why-graphs.md:45",
+     "quote": "In 1736 Leonhard Euler solved a puzzle about a city's bridges by drawing each piece of land as a dot and each bridge as a line, and graph theory began.",
+     "what_happens": "A well known myth. Euler's paper contains no such drawing: he solved it by counting the bridges of each piece of land. The dot and line picture of Konigsberg first appeared in Rouse Ball's book of 1892 (Hopkins and Wilson, The Truth about Konigsberg). It is false, but a side fact: no task depends on it, so medium and not high.",
+     "fix": "Write: In 1736 Leonhard Euler solved a puzzle about a city's bridges by looking only at which pieces of land each bridge joins. Drawn as dots and lines, as people did later, that is a graph."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "labs/langgraph/chapters/01-why-graphs.md:133",
+     "quote": "each item is a dictionary with one key, the node's name: collect those names in order",
+     "what_happens": "return [\"classify\", \"write_reply\"], with no stream at all, passes Check for trace_steps.",
+     "fix": "Run steps() once against a graph with other node names and compare."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "labs/langgraph/chapters/01-why-graphs.md:36",
+     "quote": "return {\"kind\": kind_of(state[\"text\"])}",
+     "what_happens": "kind_of is in the first code the learner reads, but nothing says what it is or where it lives; rules.py is first named at line 178.",
+     "fix": "Add one sentence: kind_of, in rules.py, looks for words such as brown or burst and returns the kind."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "first_graph",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "trace_steps",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "first_graph",
+    "what": "StateGraph(Ticket).add_sequence([classify, write_reply]) with set_entry_point and set_finish_point, chained, compiled with a name; steps() as one comprehension",
+    "accepted": true,
+    "message": "Two nodes, three edges, one state: a complaint went in and came out classified with a reply."
+   },
+   "wrong_answer": {
+    "task": "first_graph",
+    "what": "the middle edge classify -> write_reply forgotten",
+    "refused": true,
+    "message": "Not yet: The graph should run classify, then write_reply: START -> classify -> write_reply -> END.",
+    "helps": true
+   }
+  },
+  {
+   "id": "agent-graph",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "DeepLearning.AI, AI Agents in LangGraph (building the agent by hand, then in LangGraph), and LangChain Academy module 1 (Agent)",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "labs/langgraph/chapters/13-agent-graph.md:96",
+     "quote": "Not yet: the check stopped with AttributeError: 'HumanMessage' object has no attribute 'tool_calls' (main.py, line 1110)",
+     "what_happens": "This is what Check says for the slip the lesson itself predicts (messages[0]), and for any typo in should_continue such as last.toolcalls. The learner's main.py has 16 lines and the mistake is in agent.py; line 1110 is in LangGraph's own pregel/main.py. The learner opens the wrong file and finds nothing. It can happen in every LangGraph chapter that has a main.py; the capstone shows (runs.py, line 878) in the same way.",
+     "fix": "Report the deepest frame whose full path is inside the learner's folder. Never match by file name alone."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "labs/langgraph/starter/13-agent-graph/agent.py:35",
+     "quote": "Here you build it yourself, as a graph of two nodes.",
+     "what_happens": "The graph is already wired in the starter, with the edge from tools back to agent. The learner adds .bind_tools(TOOLS), which the step above prints word for word, and writes a two line function. The one line this chapter is about, the edge back, is never typed.",
+     "fix": "Leave build_graph empty and make wiring the loop the second task. Check already runs the whole path with a fake model."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "labs/langgraph/chapters/13-agent-graph.md:10",
+     "quote": "In the LangChain course `create_agent` built that loop for you.",
+     "what_happens": "Chapter 10 of that course, which before_you_start asks for, had the learner write this loop by hand ('In this chapter you build the loop by hand, with no agent library'). Whoever did the prerequisite reads the promise twice.",
+     "fix": "Say: in the LangChain course you wrote this loop with while, then let create_agent do it. Here you build it as a graph, so that you can put your own nodes inside it."
+    }
+   ],
+   "commands": {
+    "ran": 0,
+    "worked": 0,
+    "needs_model": 1
+   },
+   "tasks": [
+    {
+     "id": "agent_node",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "tool_loop",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "tool_loop",
+    "what": "return tools_condition(state), the ready function the lesson names; in agent_node the tools in another order, a starred message list and a single message instead of a list",
+    "accepted": true,
+    "message": "Model, tools, model: the agent loop is two nodes and a conditional edge."
+   },
+   "wrong_answer": {
+    "task": "tool_loop",
+    "what": "state[\"messages\"][0] instead of [-1]",
+    "refused": true,
+    "message": "Not yet: the check stopped with AttributeError: 'HumanMessage' object has no attribute 'tool_calls' (main.py, line 1110)",
+    "helps": false
+   }
+  },
+  {
+   "id": "reflection",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 3,
+   "compared_with": "LangChain blog, Reflection Agents; Anthropic, Building effective agents (evaluator-optimizer); DeepLearning.AI, AI Agents in LangGraph (essay writer)",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "labs/langgraph/chapters/14-reflection.md:98",
+     "quote": "with no `problems`, return `Command(goto=END)`",
+     "what_happens": "Testing rounds > MAX_ROUNDS first, before no problems, passes Check. Run with a scripted model: two drafts wrong, the third right ('The crew comes on Wednesday.'), and the citizen still gets 'I have passed your question to a person at the desk'.",
+     "fix": "Add a case to Check: rounds 2 already in the state and a clean draft must go to END."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "labs/langgraph/chapters/14-reflection.md:99",
+     "quote": "if `rounds > MAX_ROUNDS`, return `Command(goto=\"hand_over\")`",
+     "what_happens": "rounds >= MAX_ROUNDS passes Check, and so does rounds > 1: one rewrite instead of the two the mission promises, so a right third draft is never written.",
+     "fix": "Add a case to Check: rounds 1 already in the state and a problem must go back to agent."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "labs/langgraph/starter/14-reflection/reflection.py:62",
+     "quote": "rounds = state.get(\"rounds\", 0) + 1",
+     "what_happens": "The counter lives in the thread's state and nothing ever sets it back, so it counts for the whole conversation. With a scripted model on one thread, questions 1 and 2 each needed one rewrite and were answered; from question 3 on, the first doubtful sentence went straight to a person, for good. main.py asks one question per process, so the lesson never shows it.",
+     "fix": "Return Command(goto=END, update={\"rounds\": 0}), the same at the hand-over, with one sentence on why (the table at line 82 says the update is nothing). Check already accepts this."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "labs/langgraph/chapters/14-reflection.md:100",
+     "quote": "Not yet: the check stopped with AttributeError: 'tuple' object has no attribute 'content'",
+     "what_happens": "update={\"messages\": [(\"user\", feedback)], \"rounds\": rounds} is right in LangGraph and is the form hand_over uses a few lines below in the same file, but Check crashes on it. The same for a {\"role\": \"user\", ...} dict in the list (AttributeError), a dict without a list (KeyError: 0) and one HumanMessage without a list (TypeError). None of these messages tells the learner what to change.",
+     "fix": "In Check, turn the update into messages first (add_messages or convert_to_messages), then read the text."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "labs/langgraph/chapters/14-reflection.md:84",
+     "quote": "| some | over `MAX_ROUNDS` | `hand_over` | a fixed message: a person will reply |",
+     "what_happens": "The column is called Rounds so far. At the hand-over two rounds are done, so the count is at MAX_ROUNDS, not over it, and the equal case is in no row. A learner who trusts the table writes >=, which is wrong, and Check accepts it.",
+     "fix": "Rows: some, 0 or 1 rounds done, agent; some, 2 rounds done (MAX_ROUNDS), hand_over. Or say that rounds counts this check too."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "labs/langgraph/chapters/14-reflection.md:67",
+     "quote": "Not yet: Send SystemMessage(CHECK) and one HumanMessage with the tool results and the answer.",
+     "what_happens": "I had sent exactly that, worded 'What the tools said: ... The draft to label: ...'. Check wants the words 'Tool results:' and 'Answer:' but does not say so. Other spacing is accepted.",
+     "fix": "Look for the tool results and the answer themselves, or name the missing words in the message."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/langgraph/chapters/14-reflection.md:44",
+     "quote": "These claims are not in the tool results: tomorrow; expect the lab results by 18:00; We're here to help, so please let us know if you need anything else!. ...",
+     "what_happens": "I read this block twice: three flagged claims run into each other with semicolons, and the point (two of the three are false alarms) only comes in the next paragraph.",
+     "fix": "Show the flagged claims as a short list, each marked right or wrong."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "labs/langgraph/chapters/14-reflection.md:118",
+     "quote": "a run can make a dozen model calls, and the gateway allows 20 a minute",
+     "what_happens": "This course never says what the gateway is; its only other gateway so far is an SMS gateway in chapter 9.",
+     "fix": "Write: LabBox's AI gateway, which passes your calls to the model, allows 20 a minute."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "labs/langgraph/chapters/14-reflection.md:151",
+     "quote": "One sentence for the writer instead: \"Write days exactly as the tool results give them, never today or tomorrow.\"",
+     "what_happens": "The best idea of the chapter, the fix that worked, is only reported. The learner never tries it.",
+     "fix": "A small last step: add the sentence to SYSTEM and run both questions again."
+    }
+   ],
+   "commands": {
+    "ran": 0,
+    "worked": 0,
+    "needs_model": 2
+   },
+   "tasks": [
+    {
+     "id": "check_claims",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "revise_or_finish",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "revise_or_finish",
+    "what": "the same three exits, with the feedback written as (\"user\", feedback), the form hand_over uses in the same file. (The same logic in another order with a HumanMessage in a list was accepted, and so was a version that sets rounds back to 0.)",
+    "accepted": false,
+    "message": "Not yet: the check stopped with AttributeError: 'tuple' object has no attribute 'content'"
+   },
+   "wrong_answer": {
+    "task": "revise_or_finish",
+    "what": "rounds > MAX_ROUNDS tested before no problems, so a right third draft is handed to a person",
+    "refused": false,
+    "message": "PASS: Send it, rewrite it, or hand it to a person: three exits, and no endless loop.",
+    "helps": false
+   }
+  },
+  {
+   "id": "capstone",
+   "clarity": 5,
+   "depth": 3,
+   "interest": 4,
+   "task": 2,
+   "compared_with": "LangChain Academy, Introduction to LangGraph, module 4 (research assistant), and its Ambient Agents course (email assistant with human approval)",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "labs/langgraph/chapters/24-capstone.md:80",
+     "quote": "The engineer's app needs only the thread id and her answer.",
+     "what_happens": "I ran the finished desk on the real server with a stand-in model. A burst main waits at repair; the citizen writes 'Any update please?' on the same thread; the pause is gone (next is empty). The engineer's approval then returns without an error, prints an old answer, and no crew is booked. A citizen with a flooded road will write again. The lesson does not warn, and says every graph in this course worked as written.",
+     "fix": "Give each repair its own thread, or look at threads.get_state(thread_id)[\"next\"] before sending new input and before resuming. At the least, warn, as chapter 21 does for double texting."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "labs/langgraph/chapters/24-capstone.md:196",
+     "quote": "Build the emergency branch next.",
+     "what_happens": "After 23 chapters the capstone asks for one four line function and one line that the text prints word for word. The real exercise, sending an emergency crew before asking for approval, is called 'the right graph' (line 131) and left without a task or a Check. Chapter 6 already pointed at the same gap.",
+     "fix": "Make the emergency branch in repair the main task: Check that a flooding main books a crew at once, and that the bill still goes to the engineer."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "labs/langgraph/chapters/24-capstone.md:90",
+     "quote": "{\"approve\": approve, \"note\": note}",
+     "what_happens": "command={\"resume\": {\"approve\": approve}}, without the note, passes Check. When the engineer refuses, the citizen then reads 'The engineer could not approve this repair yet ()'.",
+     "fix": "In Check, refuse one repair with a note and look for the note in the reply."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/langgraph/chapters/24-capstone.md:89",
+     "quote": "Not yet: the check stopped with AttributeError: 'NoneType' object has no attribute 'get'",
+     "what_happens": "The message for a decide() that calls client.runs.wait but forgets return. It names neither decide nor return.",
+     "fix": "When the result is None say: decide returned nothing, return the result of client.runs.wait(...)."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "labs/langgraph/chapters/24-capstone.md:36",
+     "quote": "- **Part 1** Thinking in graphs.",
+     "what_happens": "This history step has no history: it and its timeline repeat the course's table of contents. The one place where I skipped ahead.",
+     "fix": "Cut it, or tell something real, such as how control rooms or workflow engines handled approvals before."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "needs_model": 1
+   },
+   "tasks": [
+    {
+     "id": "route_intent",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "approve_over_api",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "approve_over_api",
+    "what": "keyword arguments in another order and the SDK's typed Command(resume=...); route_intent as a match statement, and again as a dict lookup",
+    "accepted": true,
+    "message": "The engineer's answer travelled over HTTP and resumed the right paused run."
+   },
+   "wrong_answer": {
+    "task": "approve_over_api",
+    "what": "the engineer's note left out of the resume value",
+    "refused": false,
+    "message": "PASS: The engineer's answer travelled over HTTP and resumed the right paused run.",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "Real runs, failures included. Chapter 14 shows a checker that rejects good answers, then three fixes tried one at a time, of which only the third works. Every claim I tested without the model (error texts, missing edges, tool errors, recursion limit, input instead of command) was true.",
+ "weakest_thing": "The practice. All eight tasks passed on my first try because the text prints nearly every line to type. The agent chapter wires the loop for you, and the capstone names its own best exercise, the emergency branch, and leaves it out.",
+ "world_class": "almost",
+ "why": "The explanations, the honest experiments and most Check messages stand next to the best LangGraph courses. The tasks do not: they are small and given away, and some checks accept logic that throws away a right answer, or point at a file the learner does not have. Bigger tasks, those checks and the two conversation bugs (the counter that never resets, the approval that gets lost) are what is missing."
+}

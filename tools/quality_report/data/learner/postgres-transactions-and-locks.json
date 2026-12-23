@@ -1,0 +1,433 @@
+{
+ "lab": "postgres-transactions-and-locks",
+ "chapters": [
+  {
+   "id": "on-call",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "the PostgreSQL manual's chapter on monitoring; Egor Rogov's PostgreSQL Internals; the incident style of SadServers",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/01-on-call.md:229",
+     "quote": "120 | statement-export | idle",
+     "what_happens": "Step 2 cancels pid 244 and step 3 shows the export with pid 120. The point of this task is that the session, and so its pid, stays the same: a new pid is the sign of the mistake the lesson warns about. sessions.sql also prints a running_for column that this listing leaves out, and on the idle session it keeps counting (I saw 00:00:50), so a learner may think the query still runs.",
+     "fix": "Capture before and after in one run. Say that running_for counts from the start of the last query when the state is idle, or print it only for active sessions."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/01-on-call.md:375",
+     "quote": "the usual source of\nalerts like tonight's",
+     "what_happens": "log_min_duration_statement writes a statement only after it has finished (the manual: 'the duration of each completed statement'). Tonight's query was still running after 41 minutes, so this setting would have been silent. Tested with a 1 second threshold and pg_sleep(8): nothing in the log after 4 seconds, one line once it ended.",
+     "fix": "'It finds slow queries after they finish. An alert about a query that is still running comes from a monitor that reads pg_stat_activity.'"
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-on-call.md:319",
+     "quote": "the root of the row versions you will meet in chapter 11",
+     "what_happens": "Row versions come in the very next chapter (ctid, xmin, xmax); chapter 11 is about snapshots.",
+     "fix": "Write chapter 2."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-on-call.md:310",
+     "quote": "`'6040 kB'` comes before `'18 MB'` because `6` comes after `1`.",
+     "what_happens": "Before and after in one sentence, with the descending order left unsaid. I read it three times.",
+     "fix": "'The order is descending and the text is compared letter by letter: 6 is higher than 1, so 6040 kB is listed above 18 MB.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-on-call.md:169",
+     "quote": "`wait_event` is `PgSleep`",
+     "what_happens": "sessions.sql does not select wait_event, so the learner cannot see it, although the table above calls it one of the columns that matter most.",
+     "fix": "Add wait_event to sessions.sql."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/01-on-call.md:258",
+     "quote": "`relnamespace = 'public'::regnamespace`",
+     "what_happens": "The :: cast and the regnamespace type are new to someone who comes from the SQL course; only the effect is explained.",
+     "fix": "Half a sentence: ::regnamespace turns the name public into the schema's id."
+    }
+   ],
+   "commands": {
+    "ran": 20,
+    "worked": 18,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "find_sessions",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "size_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "size_report",
+    "what": "table names from information_schema.tables turned into regclass, the byte counts in a CTE, ORDER BY the number (also tried: pg_stat_user_tables)",
+    "accepted": true,
+    "message": "A size report, biggest first, with the table, its indexes and the total."
+   },
+   "wrong_answer": {
+    "task": "find_sessions",
+    "what": "pg_terminate_backend on the export; it came back with a new pid, as the lesson says",
+    "refused": true,
+    "message": "Not yet: The export is running again from the start: its whole session was ended (pg_terminate_backend), and this job reconnects after a lost connection. Stop only its query, with pg_cancel_backend.",
+    "helps": true
+   }
+  },
+  {
+   "id": "isolation",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "the PostgreSQL manual's chapter 13 (Concurrency Control); the transactions chapter of Designing Data-Intensive Applications; PostgreSQL Internals",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/11-isolation.md:133",
+     "quote": "**SERIALIZABLE** watches what every transaction *read*",
+     "what_happens": "It watches only transactions that are SERIALIZABLE themselves. I set credit_desk to SERIALIZABLE as the task asks and let another session, at the default level, grant the second credit at the same moment: 3 times out of 3 the consumer had two open credits. The PostgreSQL wiki says that to enforce business rules this way 'all transactions should be run at the SERIALIZABLE transaction isolation level'. Line 163 repeats the claim ('SERIALIZABLE protects any code that reads and then decides'), and the task changes one role, so a learner leaves believing that one role is enough.",
+     "fix": "'The guarantee covers only transactions that all run SERIALIZABLE: everything that writes emergency_credits must use it.' Show the two credits as the usual slip."
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/11-isolation.md:108",
+     "quote": "press\n   Enter in one, then quickly in the other. The second one takes about twice as long",
+     "what_happens": "The race lasts 200 ms, and nobody changes tabs that fast. With 0.8 seconds between the two, the result is the same with and without the fix: both credits arrive, each in about 205 to 240 ms. So the test by hand passes on the broken function and shows no wait on the repaired one. psql prints no times unless \\timing is on, which is not mentioned. Nor is there a command that shows the lost update before the fix: every race in this chapter is printed text.",
+     "fix": "One line that starts both at once, to run before and after the fix: for i in 1 2; do psql -c '\\timing on' -c 'SELECT credit(4242, 50000)' & done; wait"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/11-isolation.md:111",
+     "quote": "adding it and forgetting to reload the function",
+     "what_happens": "With FOR UPDATE in credit.sql but the function not loaded again, Check says 'both read the same old balance. Lock the row when you read it (FOR UPDATE).' The learner sees it is already there: right code, refused, and the message points at the wrong thing. The lesson itself calls this the usual slip.",
+     "fix": "When credit.sql locks the row and the function in the database does not: 'Your file is right, but the database still has the old function. Run psql -f credit.sql.'"
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/11-isolation.md:205",
+     "quote": "Most drivers and\nframeworks have a retry helper for it.",
+     "what_happens": "Bytebase's reference page for this error says 'SQLAlchemy, Django, and most ORMs do NOT do this by default', and the PostgreSQL manual says applications must be prepared to retry themselves. A learner who trusts this sentence ships code that shows 40001 errors to users.",
+     "fix": "'Most drivers and frameworks leave this to you: write a small retry loop', and show one."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/11-isolation.md:142",
+     "quote": "We wrote the retry the way the credit desk's service does, and watched:",
+     "what_happens": "The mission promises 'and a retry', and the recap says the learner can retry on 40001. The retry code is never shown and never asked for; the task is one ALTER ROLE line, printed in the text.",
+     "fix": "Show the loop (about ten lines) with one gap for the learner to fill."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/11-isolation.md:25",
+     "quote": "What can still go wrong",
+     "what_happens": "Dirty read, nonrepeatable read and phantom read, the words of the manual's own table and a standard interview question, appear nowhere in this course nor in the SQL course it builds on, although the first capture (line 34) is a nonrepeatable read.",
+     "fix": "Name the four phenomena in this table and point at the capture."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/11-isolation.md:27",
+     "quote": "lost updates, write skew",
+     "what_happens": "Both terms stand in the table long before they are explained (lines 58 and 127), and SQLSTATE on line 141 is never explained.",
+     "fix": "'(both explained below)'; 'SQLSTATE, the five-character error code'."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/11-isolation.md:181",
+     "quote": "it is still the strongest guarantee you can ask a database for",
+     "what_happens": "Strict serializability, which also respects real time order, is stronger, and some databases offer it (see Jepsen's consistency models).",
+     "fix": "'the strongest level in the SQL standard'"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check, both tasks",
+     "quote": "the second waits for the first's lock, then adds to the new balance",
+     "what_happens": "LOCK TABLE wallets IN EXCLUSIVE MODE passes, though every recharge in the company then waits in one queue. ALTER DATABASE gridpay SET default_transaction_isolation = 'serializable' passes too, though the recharge API would then get 40001 errors that nobody retries.",
+     "fix": "Credit a second meter at the same moment and expect about 200 ms; check that recharge_api still runs at READ COMMITTED."
+    }
+   ],
+   "commands": {
+    "ran": 16,
+    "worked": 15,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "lost_update",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "serializable_retry",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "lost_update",
+    "what": "arithmetic in the UPDATE with RETURNING and no lock at the read (also tried and accepted: FOR NO KEY UPDATE, an early UPDATE ... RETURNING, an advisory lock)",
+    "accepted": true,
+    "message": "Two credits at the same moment both arrive: the second waits for the first's lock, then adds to the new balance."
+   },
+   "wrong_answer": {
+    "task": "serializable_retry",
+    "what": "REPEATABLE READ instead of SERIALIZABLE",
+    "refused": true,
+    "message": "Not yet: credit_desk's transactions still run at repeatable read. Make serializable that role's default.",
+    "helps": true
+   }
+  },
+  {
+   "id": "security",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "the PostgreSQL manual on row security policies, roles and client authentication; Supabase's row-level security guide",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/19-security.md:97",
+     "quote": "`CREATE ROLE auditor LOGIN PASSWORD 'labpass';`",
+     "what_happens": "The task puts a password in SQL text, which this chapter's own deep dive forbids (line 243: 'never put passwords or card numbers in SQL text'). In the lab it can be read afterwards: pg_stat_statements lists CREATE ROLE auditor LOGIN PASSWORD 'labpass' word for word. Nor does the lesson say why it must be labpass: with a password of my own Check passes, but the lesson's PGUSER=auditor psql fails, because PGPASSWORD is set to labpass.",
+     "fix": "Use psql's \\password auditor, which sends only the SCRAM verifier. Or keep labpass, say why, and let the learner find it in pg_stat_statements: a lesson nobody forgets."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/19-security.md:12",
+     "quote": "The database can enforce all of it, for every tool\nthat connects.",
+     "what_happens": "A view opens a hole that no chapter mentions. With the policy on, a plain view over consumers, granted to circle_staff, showed Satara all 50,000 names and phone numbers, because a view reads with its owner's rights. With security_invoker = true (since PostgreSQL 15) it showed 7,414. The deep dive recommends views (line 234) without this warning.",
+     "fix": "Add security_invoker next to security_barrier, with this proof."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/19-security.md:174",
+     "quote": "`CREATE POLICY api_all ON consumers TO recharge_api USING (true) WITH CHECK (true);`",
+     "what_happens": "Every statement of both tasks is printed in full in the task text, most of them for the second time in the chapter: copying them passes. Chapter 11 does the same with FOR UPDATE and the ALTER ROLE line. In a course marked advanced this is typing practice, and it leaves the three hints per task (which I did not open) little to give.",
+     "fix": "State the goal and the numbers to reach (7414, 7599, 50000, the auditor 50000), and move the statements to the hints. The capstone shows it works."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/19-security.md:161",
+     "quote": "the `BYPASSRLS` attribute, which only a superuser can give",
+     "what_happens": "The manual for 19: 'Only superuser roles or roles with BYPASSRLS can specify BYPASSRLS.'",
+     "fix": "'which only a superuser, or a role that has it, can give'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/19-security.md:232",
+     "quote": "hides the phone column entirely",
+     "what_happens": "SELECT * then fails with 'permission denied for table consumers'; it does not come back without the column.",
+     "fix": "Say that the helpdesk must name its columns."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/19-security.md:176",
+     "quote": "Run it, then `psql -f whoami.sql`. Its four answers",
+     "what_happens": "whoami.sql does not ask as the auditor. A learner who forgot that policy sees four good numbers and is then refused.",
+     "fix": "Add the auditor to whoami.sql."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/19-security.md:60",
+     "quote": "The last line is the one\n   chapter 17's setup added for replication.",
+     "what_happens": "The line is missing for a learner who opens this chapter without having opened chapter 17.",
+     "fix": "'(if you did chapter 17)'"
+    }
+   ],
+   "commands": {
+    "ran": 18,
+    "worked": 17,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "readonly_role",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "row_security",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "row_security",
+    "what": "EXISTS on staff_circles, other policy names, one shared policy for recharge_api and auditor, all in one transaction (also tried and accepted: BYPASSRLS for the auditor)",
+    "accepted": true,
+    "message": "Each circle office sees only its own consumers; the recharge API and the auditor still see them all."
+   },
+   "wrong_answer": {
+    "task": "readonly_role",
+    "what": "GRANT SELECT ON ALL TABLES alone",
+    "refused": true,
+    "message": "Not yet: auditor can read today's tables, not a table created tomorrow. Grant the predefined role pg_read_all_data (or add default privileges).",
+    "helps": true
+   }
+  },
+  {
+   "id": "capstone",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Google's Site Reliability Engineering book (on call, postmortems); SadServers incident scenarios",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/20-capstone.md:14",
+     "quote": "make the History tab fast without blocking writes",
+     "what_happens": "A plain CREATE INDEX passes with 'both causes found and fixed'. It blocks every recharge while it builds: an INSERT into recharges waited 336 ms, the whole build, against 88 ms at worst with CONCURRENTLY, and this table is small. An index on meter_id alone passes too, although question 2 asks for one that avoids the sort and the plan still has a Sort. So two of the three decisions this task asks for are never checked.",
+     "fix": "Refuse a History plan that contains a Sort, and look in pg_stat_statements for a CREATE INDEX on recharges without CONCURRENTLY."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/20-capstone.md:105",
+     "quote": "the database timeout for idle transactions (one minute)",
+     "what_happens": "Written without units, = 60 and = 3 mean 60 and 3 milliseconds. Check passes both with 'Timeouts guard the next night'. In production every transaction that pauses for 60 ms would be killed. (The SHOW commands of step 2 print 60ms and 3ms, so a careful learner can notice.)",
+     "fix": "Accept a sensible range, and otherwise say: '60 without a unit means 60 milliseconds: write '60s' or '1min'.'"
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "starter 20-capstone/prevent.sql:3",
+     "quote": "forgotten transactions on gridpay end by themselves within a minute",
+     "what_happens": "ALTER SYSTEM SET idle_in_transaction_session_timeout = '1min' and a reload do what this TODO asks (a new session on gridpay shows 1min), but Check says 'Forgotten transactions on gridpay can still last for ever', which is untrue. The lesson does say 'on the database'.",
+     "fix": "Read the value in a new session; or say: 'It works, but for the whole server. Set it on the database gridpay.'"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check, task capstone_prevent",
+     "quote": "the incident is written down for the team",
+     "what_happens": "A report with the same paragraph about pleasant weather in all four sections passes.",
+     "fix": "Ask for a clock time in the Timeline, and for the index and the open transaction in the Cause."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/20-capstone.md:6",
+     "quote": "History tab p95 latency above 2 s",
+     "what_happens": "The evidence is an average of 35 ms over 200 calls. Nothing explains how that becomes 2 seconds for one customer in twenty.",
+     "fix": "Make the alert fit the evidence, or say that the page runs the query many times."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/20-capstone.md:59",
+     "quote": "a manual fix begun at 01:40 and never committed",
+     "what_happens": "Neither 01:40 nor the change log with the 22:00 clean-up (line 62) can be found on the machine: the transaction starts when the chapter is opened, and there is no change log file. The report then asks for times.",
+     "fix": "Say, as chapter 1 does, that the lab's clock starts when the chapter opens, and put a small changes.md in the folder."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/20-capstone.md:122",
+     "quote": "were all added by people who had been woken up\nat 2 a.m. by exactly the incidents in this course",
+     "what_happens": "Told as history, without a source.",
+     "fix": "'solve exactly the problems that wake people up at 2 a.m.'"
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/20-capstone.md:161",
+     "quote": "an open transaction can now last one minute, not six hours",
+     "what_happens": "Tonight's transaction was open for about 25 minutes (01:40 to 02:04), and nothing in the chapter lasted six hours.",
+     "fix": "'not 25 minutes, or six hours'"
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 12,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "capstone_fix",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "capstone_prevent",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "capstone_fix",
+    "what": "found the root blocker in SQL with pg_blocking_pids, whoever it is; an ascending, covering index built CONCURRENTLY, without a name of my own",
+    "accepted": true,
+    "message": "Recharges flow again and the History tab is fast: both causes found and fixed, without a restart."
+   },
+   "wrong_answer": {
+    "task": "capstone_fix",
+    "what": "a plain CREATE INDEX, which blocks every recharge while it builds (cancelling the idle session instead of ending it, ending the wrong session, and a half-built INVALID index were all refused, with messages that help)",
+    "refused": false,
+    "message": "Recharges flow again and the History tab is fast: both causes found and fixed, without a restart.",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "The database is alive: the export that comes back when its session is ended, the lock chain, two requests really raced by Check. The messages name the exact mistake, down to a half-built index left by a cancelled CONCURRENTLY build.",
+ "weakest_thing": "Before the capstone the tasks print the statements to type, and chapter 11, the heart of the course, teaches SERIALIZABLE as if one role were enough and never lets the learner see a race happen.",
+ "world_class": "almost",
+ "why": "The incidents, the live database and most of Check are first class, and nearly every captured number matched my machine. The isolation chapter needs one correction, the standard terms and a race the learner can run. The tasks need to ask for decisions, as the capstone does, and the capstone's Check must verify them."
+}

@@ -1,0 +1,265 @@
+{
+ "lab": "mcp-servers",
+ "chapters": [
+  {
+   "id": "on-the-wire",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The official MCP tutorial Build a server (Java) and unit 1 of the Hugging Face MCP Course; this goes deeper on what travels over the wire",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/mcp-servers/chapters/01-on-the-wire.md:68",
+     "quote": "MCP has had three ways of travelling over HTTP.",
+     "what_happens": "Only two are named, so the reader looks for the third.",
+     "fix": "Name the third (the stateless form of chapter 12) or write two."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/mcp-servers/chapters/01-on-the-wire.md:184",
+     "quote": "curl -s -D - -o /dev/null localhost:8080/mcp",
+     "what_happens": "Five dense lines with a bash array, sed and jq come without explanation; wire.sh explains the idea two steps later.",
+     "fix": "One comment above each line."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "server_on",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "first_tool",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "first_tool",
+    "what": "A loop with String.format, other order and words, another method name and a described parameter",
+    "accepted": true,
+    "message": "search_incidents is on the wire: any MCP client can list it, read its description and call it. For checkout it found INC-2041 and INC-2043, worst first."
+   },
+   "wrong_answer": {
+    "task": "first_tool",
+    "what": "store.all() filtered by service, so resolved incidents are included",
+    "refused": true,
+    "message": "Not yet: notifications has only a resolved incident (INC-2030); an open-incident search should not show it.",
+    "helps": true
+   }
+  },
+  {
+   "id": "tool-errors",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Anthropic's article Writing effective tools for agents and the Hugging Face MCP Course, which hardly treats tool errors",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "labs/mcp-servers/chapters/03-tool-errors.md:105",
+     "quote": "Restart Opsdesk, then:",
+     "what_happens": "The chapter never prints the start command for its own folder. Ctrl+C, arrow up, Enter starts the Opsdesk of the previous chapter again, and the lesson's commands then print 'error -32602: Unknown tool: invalid_tool_name' three times although the code is right (tested). Same gap in 02-structured-results.md:143, 04-honest-writes.md:103, 05-prompts.md:134, 06-pagination.md:99, 07-elicitation.md:152, 08-deprecated.md:90, 12-stateless.md:70 and 13-lock-the-door.md:71 (read, not run).",
+     "fix": "Print cd /workspace/03-tool-errors && mvn -q -o spring-boot:run at the first task of every chapter, with that chapter's folder."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "labs/mcp-servers/lab.yaml:115",
+     "quote": "id: helpful_errors",
+     "what_happens": "Today's date in words (Thursday 24 December 2026) in the error text is refused. The message shows the wanted form, 'give today's date (2026-12-24)', so it is quickly fixed.",
+     "fix": "Accept it, or say in the task that the date must look like 2026-12-24."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "helpful_errors",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "close_matches",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "helpful_errors",
+    "what": "All problems collected in a list with Optional and a formatter, in other words",
+    "accepted": true,
+    "message": "Bad dates now come back once, as tool errors that say which argument, what was sent, the format and today's date. A model can read that and send 2026-12-03 on its next try."
+   },
+   "wrong_answer": {
+    "task": "helpful_errors",
+    "what": "The exception is caught, but its Java message is returned",
+    "refused": true,
+    "message": "Not yet: the error should name the argument (from), quote what was sent, show the format with an example, and give today's date (2026-12-24) so the model can work out \"yesterday\" itself.",
+    "helps": true
+   }
+  },
+  {
+   "id": "client",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 2,
+   "compared_with": "The official MCP tutorial Build a client and the page on the MCP client starter in the Spring AI reference",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "labs/mcp-servers/chapters/10-client.md:70",
+     "quote": "mvn -q -o package -DskipTests && cd .. && mvn -q -o spring-boot:run",
+     "what_happens": "After exactly this command Check grades nothing and answers 'Your workspace is larger than 20 MB, delete some files and try again'. The build leaves a jar of 137 MB in opsdesk/target, and Check copies the whole workspace and does not skip target (backend/app/checker.py:30 and 97, backend/app/workspace_files.py:18). The message does not say which file is too big, and the assistant needs that jar to run, so deleting it helps only until the next start. It begins in chapter 9, where 09-stdio.md:85 and 147 build the same jar: there my finished code passed both tasks, and the same code was refused after the lesson's own commands. While the jar exists, Check is refused in every chapter of the course (tested in 9, 10 and 14).",
+     "fix": "Add target to IGNORED_NAMES in backend/app/workspace_files.py: only the checker and the editor's file list read it, and in chapters 9 and 10 Check passed with target deleted, so it does not need the learner's jar. Also name the largest folder in the message. The same refusal comes in spring-boot-first-api once chapters 0 and 1 are built as their lessons say (tested); 29 of its chapters build such a jar."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "labs/mcp-servers/chapters/10-client.md:64",
+     "quote": "A tool with no annotations",
+     "what_happens": "The rule the chapter teaches (unknown means no) is not tested: a list of the two forbidden names passes, and so does a filter that does not handle missing annotations.",
+     "fix": "In the check, give the filter a tool without annotations and a new write tool."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "needs_model": 1
+   },
+   "tasks": [
+    {
+     "id": "client_filter",
+     "first_try": false,
+     "tries": 2,
+     "why_failed": "Check answered that the workspace is larger than 20 MB, because of the jar the lesson had me build; the code was right",
+     "fault": "check",
+     "used_hints": false
+    },
+    {
+     "id": "assistant_answer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "It passed only because I had deleted the jar; after starting the assistant again as the lesson says, the same code was refused with the 20 MB message",
+     "fault": "check",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "client_filter",
+    "what": "The filter as a component class of its own; the tools and the system prompt given on each call",
+    "accepted": true,
+    "message": "The assistant started Opsdesk over stdio and kept 10 read-only tools; rollback_deploy and acknowledge_incident never reach the model."
+   },
+   "wrong_answer": {
+    "task": "client_filter",
+    "what": "A list of the two forbidden tool names instead of the read-only annotation",
+    "refused": false,
+    "message": "The assistant started Opsdesk over stdio and kept 10 read-only tools; rollback_deploy and acknowledge_incident never reach the model.",
+    "helps": false
+   }
+  },
+  {
+   "id": "whole-team",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The closing project of the Hugging Face MCP Course and DeepLearning.AI's MCP course with Anthropic; neither records which tools an answer rests on",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "labs/mcp-servers/chapters/14-whole-team.md:165",
+     "quote": "Press **Check**",
+     "what_happens": "With the jar left over from chapter 9 or 10, Check refuses here too, and at line 241: 'Your workspace is larger than 20 MB, delete some files and try again' (tested with the jar of chapter 9). Same cause as in chapter 10.",
+     "fix": "See chapter 10: one fix for all chapters."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "labs/mcp-servers/chapters/14-whole-team.md:61",
+     "quote": "two engineers each run the chapter 10 assistant and acknowledge the same incident through it",
+     "what_happens": "They cannot: the filter of chapter 10 removed acknowledge_incident from that assistant. A careful learner answers that, and is told something else.",
+     "fix": "Let the Opsdesk of one engineer get a new incident that the other never sees."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/mcp-servers/lab.yaml:444",
+     "quote": "id: cite_sources",
+     "what_happens": "With the key written in the code, the first task fails with the right message, and this second one fails with '/ask should return the model's answer', which points the wrong way.",
+     "fix": "Skip the message of the second task when the first fails because of the key."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "needs_model": 1
+   },
+   "tasks": [
+    {
+     "id": "secure_client",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "cite_sources",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "cite_sources",
+    "what": "A wrapper class of my own, a synchronized list with distinct(), a loop and a text block",
+    "accepted": true,
+    "message": "Three tool calls gave \"Sources: search_incidents, get_incident\", and a question with no tool call gave \"Sources: none\"."
+   },
+   "wrong_answer": {
+    "task": "cite_sources",
+    "what": "One shared set as a field instead of a new one for each question",
+    "refused": true,
+    "message": "Not yet: when no tool ran, say so: the last line should be \"Sources: none\", so an engineer knows the answer rests on nothing from Opsdesk. (Each question starts with an empty set.)",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "Every output, status code and error text I ran again matched the lesson, and most Check messages say exactly what to fix.",
+ "weakest_thing": "From chapter 9 on, Check refuses everyone who follows the lesson: its own build leaves a jar of 137 MB, and Check stops at 20 MB.",
+ "world_class": "almost",
+ "why": "The content is deeper than any MCP course I know, and its facts held up. But a learner who runs the lesson's own commands is locked out of Check from chapter 9, and nine chapters never say how to start their own project. Both are quick to fix; then I would say yes."
+}

@@ -1,0 +1,337 @@
+{
+ "lab": "langchain4j",
+ "chapters": [
+  {
+   "id": "ai-basics",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Google's Machine Learning Crash Course and week 1 of Andrew Ng's Machine Learning Specialization. Clarity 5: as easy to follow as both, with no word used before it is explained. Interest 5: the learner watches 12 come out of the data instead of being told. Depth stays 4: one input and one threshold; the test set and overfitting come only in the last section.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/langchain4j/chapters/01-ai-basics.md:228",
+     "quote": "The usual slip: replacing the best on a tie (`<=` instead of `<` when comparing mistakes).",
+     "what_happens": "Check refuses this slip, but its message does not say what is wrong: \"Not yet: Learn.bestThreshold([0, 2, 5, 8, 12, 15, 18, 25, 30, 45], ...) is not the best threshold. Try each value of minutesLate as the threshold, count its mistakes with mistakes(...), keep the one with the fewest.\" The learner's 18 does have the fewest mistakes. The message names neither the tie nor the value that came back.",
+     "fix": "Say: \"you returned 18; 12 makes as few mistakes and is smaller, so keep 12\"."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "labs/langchain4j/chapters/01-ai-basics.md:226",
+     "quote": "if two tie, return the smaller one.",
+     "what_happens": "Code that uses only `<` and relies on a sorted list passes. In Check's unsorted list ([40, 3, 20, 7, 33, 1]) there is no tie, so the tie rule is never tested on unsorted data.",
+     "fix": "Add one unsorted example with a tie."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "labs/langchain4j/chapters/01-ai-basics.md:71",
+     "quote": "held thousands of hand-written \"if this, then that\" rules.",
+     "what_happens": "True for XCON (about 6,200 rules in 1987, over 10,000 in 1989), false for MYCIN, which had about 500 to 600 (Buchanan and Shortliffe, Rule-Based Expert Systems, 1984). The timeline on line 93 repeats it.",
+     "fix": "Write \"hundreds to thousands of hand-written rules\"."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "labs/langchain4j/chapters/01-ai-basics.md:100",
+     "quote": "Samuel's draughts program, written on an IBM 701, beat a strong human player in 1962.",
+     "what_happens": "The 1962 match was played on an IBM 7094. The opponent, Robert Nealey, called himself a master; the Chinook team's history says his results never supported that, and he won the rematch (one win, five draws). Sources: ibm.com/history/early-games and webdocs.cs.ualberta.ca/~chinook/project/legacy.html.",
+     "fix": "Write \"first written for an IBM 701, it won a game against Robert Nealey, a self-described master, in 1962; he won the rematch\"."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "labs/langchain4j/chapters/01-ai-basics.md:169",
+     "quote": "(we ran the solution again on 26 November: exactly this",
+     "what_happens": "Notes from the author's log stand in the learner's text. They say nothing to a learner and break the story. The same in 10-parameters.md:103, 13-ai-services.md:118 and 30-capstone.md:126, 166 and 199.",
+     "fix": "Delete these notes, or keep one plain sentence in chapter 1: all output in this course was captured in this lab."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "rule_reply",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "learn_threshold",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "learn_threshold",
+    "what": "A stream: the smallest element by comparingInt(t -> mistakes(t, minutesLate, complained)).thenComparing(naturalOrder()). In the same run rule_reply was a table of regular expressions with CASE_INSENSITIVE instead of toLowerCase and if; it passed too.",
+    "accepted": true,
+    "message": "You did not write the rule; the examples chose it. That is machine learning, at its smallest."
+   },
+   "wrong_answer": {
+    "task": "learn_threshold",
+    "what": "`<=` instead of `<`, so 18 wins the tie with 12 (the slip the lesson names). Forgetting toLowerCase and returning a fixed 12 were refused too, the first with a very good message.",
+    "refused": true,
+    "message": "Not yet: Learn.bestThreshold([0, 2, 5, 8, 12, 15, 18, 25, 30, 45], ...) is not the best threshold. Try each value of minutesLate as the threshold, count its mistakes with mistakes(...), keep the one with the fewest.",
+    "helps": false
+   }
+  },
+  {
+   "id": "parameters",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 3,
+   "task": 2,
+   "compared_with": "The LangChain4j documentation on chat request parameters and the LLM Settings page of the Prompt Engineering Guide.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "labs/langchain4j/chapters/10-parameters.md:46",
+     "quote": ".maxTokens(300)",
+     "what_happens": "The same limit has two names and the lesson never says so. The table (line 21) and the task (line 73) say maxOutputTokens, which exists on ChatRequest; on the OpenAiChatModel builder it is maxTokens or maxCompletionTokens, and stopSequences is stop (checked with javap on langchain4j-open-ai 1.24.0). A learner who copies .maxTokens(...) from the worked example into the ChatRequest gets only \"Not yet: the project does not compile: com/setu/Tuned.java:[26,113] cannot find symbol.\" Check drops javac's next line, the one that names the missing method.",
+     "fix": "Add a column \"on the OpenAiChatModel builder\" to the table (maxTokens, stop) and one sentence that the names differ. In Check, print javac's \"symbol:\" line for every lab."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "labs/langchain4j/chapters/10-parameters.md:155",
+     "quote": "Newer \"reasoning\" models think before answering and often ignore temperature;",
+     "what_happens": "They do not ignore it, they refuse the request. OpenAI's o-series and GPT-5 models answer HTTP 400, \"Unsupported parameter: 'temperature' is not supported with this model.\", GPT-5.1 and 5.2 take a temperature only with reasoning effort none (OpenAI's note, as quoted on its community forum), and reasoning models also refuse max_tokens (they want max_completion_tokens). A learner who changes the model name at work gets an error from this chapter's own code, and both tasks would break if the lab's ai-chat alias ever moved to such a model. Sources: OpenAI API reference (chat completions) and community.openai.com/t/temperature-in-gpt-5-models/1337133.",
+     "fix": "Write \"reasoning models refuse a temperature with an error, and need maxCompletionTokens instead of maxTokens\"."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "labs/langchain4j/chapters/10-parameters.md:75",
+     "quote": "1. `ChatRequest.builder().messages(SystemMessage.from(SYSTEM), UserMessage.from(question))`",
+     "what_happens": "The answers are printed in the task text: line 63 gives .temperature(0.0) and lines 75 to 77 give the whole second method. Nobody gets stuck, but the chapter's only practice is copying one line and then three.",
+     "fix": "Describe the goal and let the learner choose the call, for example: \"two teams share one model; the slogan team wants variety, the ticket office wants the same answer every time and at most N tokens\"."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "labs/langchain4j/chapters/10-parameters.md:73",
+     "quote": "`.maxOutputTokens(maxTokens)`, send it with `model.chat(request)`, and return the `ChatResponse`.",
+     "what_happens": "A fixed .maxOutputTokens(20) passes, because Check only ever asks for 20 tokens. A fixed 21 is refused with \"Use the maxTokens parameter, not a fixed number.\"",
+     "fix": "Call ask twice with two different limits."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/langchain4j/chapters/10-parameters.md:6",
+     "quote": "Both teams were seeing the same setting.",
+     "what_happens": "One complaint is about different wording (temperature), the other about an answer that rambled for a paragraph (length). They are two settings, as the chapter then shows, so I read the paragraph twice.",
+     "fix": "Write \"Both teams were seeing settings: one for randomness, one for length\"."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "labs/langchain4j/chapters/10-parameters.md:16",
+     "quote": "The knobs every chat model has",
+     "what_happens": "Not every API has all of these. Temperature ends at 1 in Anthropic's API, and frequency and presence penalties are missing there; topK, which LangChain4j's ChatRequest also has, is not in the table. (The provider part comes from comparison pages, not from each provider's own documentation.)",
+     "fix": "Call it \"The usual knobs\", add topK, and say that ranges and support differ by provider."
+    }
+   ],
+   "commands": {
+    "ran": 0,
+    "worked": 0,
+    "needs_model": 1
+   },
+   "tasks": [
+    {
+     "id": "steady_model",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "short_answer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "short_answer",
+    "what": "ChatRequestParameters.builder().maxOutputTokens(maxTokens).build() given to the request with .parameters(...); for steady_model the temperature through .defaultRequestParameters(...). maxCompletionTokens passed too.",
+    "accepted": true,
+    "message": "A limit for one request, without changing the model: ChatRequest overrides the model's defaults."
+   },
+   "wrong_answer": {
+    "task": "short_answer",
+    "what": ".maxTokens(maxTokens) on the ChatRequest, copied from the worked example.",
+    "refused": true,
+    "message": "Not yet: the project does not compile: com/setu/Tuned.java:[26,113] cannot find symbol.",
+    "helps": false
+   }
+  },
+  {
+   "id": "ai-services",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 2,
+   "compared_with": "LangChain4j's official AI Services tutorial. Clarity 5: the official page lists features; this chapter shows the one idea (a proxy), proves it with the printed class name, and warns about the two classes called SystemMessage before they bite.",
+   "problems": [
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "labs/langchain4j/chapters/13-ai-services.md:71",
+     "quote": "return `AiServices.create(Assistant.class, model)`.",
+     "what_happens": "The full answer is shown before the task (lines 20 to 28), in the task text and again in the starter's TODO; the second task (line 98) is the same. Nobody gets stuck, but both tasks are one-line pastes, so the learner never designs an AI Service.",
+     "fix": "Keep the first task as a warm-up. Make the second one a new interface to design, for example a complaint writer with its own prompt file and a rule it must follow, and check it with a fake model that records the messages."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "labs/langchain4j/chapters/13-ai-services.md:73",
+     "quote": "The usual slip: `new Assistant()`. An interface cannot be created with `new`; the whole point is that LangChain4j",
+     "what_happens": "A hand-written lambda, return question -> model.chat(question);, passes ai_service with \"LangChain4j made the implementation\", and system_annotation passes with it too, although Setu would then send no system message at all.",
+     "fix": "In ai_service, check that the object is a proxy; in system_annotation, call Desk.assistant(fakeModel).chat(...) and look at the messages that arrive."
+    }
+   ],
+   "commands": {
+    "ran": 0,
+    "worked": 0,
+    "needs_model": 1
+   },
+   "tasks": [
+    {
+     "id": "ai_service",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "system_annotation",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "ai_service",
+    "what": "AiServices.builder(Assistant.class).chatModel(model).build(), and fromResource = \"/setu-system.txt\" with a leading slash.",
+    "accepted": true,
+    "message": "An interface and one line: LangChain4j made the implementation, request, response and all."
+   },
+   "wrong_answer": {
+    "task": "system_annotation",
+    "what": "@SystemMessage(\"setu-system.txt\") without fromResource, so the file's name becomes the prompt. The wrong import, a misspelt file name and new Assistant() were refused with clear messages too.",
+    "refused": true,
+    "message": "Not yet: The system message should be the text of setu-system.txt: use fromResource = \"setu-system.txt\".",
+    "helps": true
+   }
+  },
+  {
+   "id": "capstone",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 3,
+   "compared_with": "The customer support example app of the LangChain4j project and the closing projects of DeepLearning.AI's short courses on retrieval. Interest 5: neither shows a working guardrail that breaks when retrieval is added, found with real output and explained.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "labs/langchain4j/chapters/30-capstone.md:83",
+     "quote": "The usual slip is chapter 23's: leaving out the splitter. Nothing fails, but each whole file becomes one piece, and",
+     "what_happens": "Check does not notice it either. Without the splitter the store holds 5 pieces instead of 12 (I counted), and Check says \"The rule book is indexed once, at start-up, and the bicycle question finds the luggage rules.\" The learner is told that the mistake the lesson warns about is right.",
+     "fix": "Fail when a stored piece is longer than 300 characters, or when there are only as many pieces as files, and say that the splitter is missing."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "labs/langchain4j/chapters/30-capstone.md:126",
+     "quote": "The usual slip: forgetting `.distinct()`.",
+     "what_happens": "Check passes without .distinct(). A learner who makes the named mistake ships [\"refunds.txt\",\"monsoon.txt\",\"refunds.txt\"].",
+     "fix": "Let the fake retrieval return two pieces of one file, and compare the source list exactly."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "labs/langchain4j/chapters/30-capstone.md:73",
+     "quote": "Your turn: index the rule book at start-up",
+     "what_happens": "The last chapter of a 30 chapter course asks for about twelve lines, and nearly all of them are printed just above (lines 76 to 81 and 106 to 112). Everything else is already wired. The best part, the guardrail that refused short questions, is only read.",
+     "fix": "Give the learner the old QuestionLimit with its bug, a failing question and the usage page, and let them find and fix it. Then ask for one more piece without code in the text, for example a second tool."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/langchain4j/chapters/30-capstone.md:132",
+     "quote": "cd /workspace/30-capstone && mvn -q spring-boot:run",
+     "what_happens": "The app calls the embeddings API while it starts, so when the gateway refuses (I saw it with an invalid key; a used-up daily budget should do the same) it does not start and prints a long stack trace. The lesson does not warn, and a learner will look for the bug in their own code.",
+     "fix": "Add one sentence: if the start fails with HttpException, read the last \"Caused by\" line; it is the gateway speaking, not your code."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/langchain4j/chapters/30-capstone.md:79",
+     "quote": "`.documentSplitter(DocumentSplitters.recursive(300, 30))`",
+     "what_happens": "Three of the 12 pieces are only headings (\"Luggage\", \"Monsoon travel\", \"Refunds and cancellations\"). They are indexed and can take one of the three result places. The lesson does not mention it.",
+     "fix": "One sentence, or drop pieces under about 30 characters: a good small extra task."
+    }
+   ],
+   "commands": {
+    "ran": 0,
+    "worked": 0,
+    "needs_model": 6
+   },
+   "tasks": [
+    {
+     "id": "rules_store",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "answer_with_sources",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "rules_store",
+    "what": "No ingestor: DocumentSplitters.recursive(300, 30).splitAll(docs), embeddingModel.embedAll(...) and store.addAll(...). For the endpoint, a LinkedHashSet filled in a loop and a ResponseEntity.",
+    "accepted": true,
+    "message": "The rule book is indexed once, at start-up, and the bicycle question finds the luggage rules."
+   },
+   "wrong_answer": {
+    "task": "rules_store",
+    "what": "The splitter left out, the slip the lesson itself names. Leaving out .distinct() in answer_with_sources is accepted too. A wrong metadata key is refused, with a good message.",
+    "refused": false,
+    "message": "The rule book is indexed once, at start-up, and the bicycle question finds the luggage rules.",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "The bug story in the capstone (30-capstone.md:144-177): the input guardrail reads the question plus the retrieved rules, so a 59 character question was \"too long\". It is found, measured and explained with real output, and it teaches the most useful rule of the course: test features together. Building each idea by hand in chapter 1, before any library, is a close second.",
+ "weakest_thing": "The tasks after the first part. In parameters, ai-services and the capstone the answer stands just above the task and again in the task text or the TODO, so the learner copies lines instead of deciding anything, and Check passes both mistakes the capstone warns about.",
+ "world_class": "almost",
+ "why": "The writing is clear and honest, every output I could reproduce was the same, and nobody gets stuck in these four chapters. What is missing is practice: the best courses make the learner build something alone by the end, and this one ends with about twelve lines that are nearly all printed in the lesson. Two or three real exercises and stricter checks would make it world class."
+}

@@ -17,10 +17,12 @@ from pathlib import Path
 
 import pytest
 
+from image_names import base
+
 pytestmark = pytest.mark.docker
 
 docker = pytest.importorskip("docker")
-IMAGES = ("labbox/ai-python:v1", "alpine/socat:1.8.0.3")
+IMAGES = (base("ai-python"), "alpine/socat:1.8.0.3")
 
 
 def _ready() -> bool:
@@ -50,13 +52,13 @@ TEST_PORT = 19000  # not 9000, so a running dev backend's gateway does not get i
 LAB_YAML = """\
 id: ai-test-lab
 title: AI test lab
-image: labbox/ai-python:v1
+image: AI_PYTHON
 resources: xs
 llm: {enabled: true}
 check: {command: ["true"]}
 chapters:
   - {id: 01-x, title: X, file: chapters/01-x.md, tasks: [{id: t, title: T}]}
-"""
+""".replace("AI_PYTHON", base("ai-python"))
 
 SDK_CALL = """
 from openai import OpenAI, RateLimitError

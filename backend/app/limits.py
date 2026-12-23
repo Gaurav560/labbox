@@ -100,7 +100,9 @@ def learner_files_mb(user_id: int, fresh: bool = False) -> float:
 
 
 def service_data_mb(ws: Workspace) -> float:
-    return folder_mb(Path(f"{ws.volume_path}.services"))
+    """The lab's databases as they are used now (files of an older version, set aside by a release, do not count)."""
+    folder = Path(f"{ws.volume_path}.services")
+    return folder_mb(folder) - sum(folder_mb(p) for p in services.old_data_folders(folder))
 
 
 def disk_message(used: float, quota: int, stopped: bool = False) -> str:
@@ -160,7 +162,7 @@ def check_server_memory() -> None:
 
 def _running_for(user_id: int) -> list:
     return containers.mine(containers.client().containers.list(
-        filters={"label": containers.label_filter("labbox.kind=workspace", f"labbox.user={user_id}"), "status": "running"}
+        ignore_removed=True, filters={"label": containers.label_filter("labbox.kind=workspace", f"labbox.user={user_id}"), "status": "running"}
     ))
 
 

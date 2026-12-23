@@ -59,7 +59,7 @@ and the docs section. Then wait for the owner's OK, unless the owner said to bui
 ```text
 labs/<lab>/
   lab.yaml              chapters, tasks, hints, examples, image, resources, previews, check settings
-  Dockerfile            the lab image, FROM a base image (labbox/python:v1, java, node, go)
+  Dockerfile            the lab image, FROM a base image (labbox/python:v2, java, node, go; tags in images/tags)
   warm/                 a project that pulls every dependency at build time (Java and Go)
   chapters/NN-id.md     one file per chapter
   starter/NN-name/      what the learner gets, one folder per chapter
@@ -80,6 +80,8 @@ labs/<lab>/
   `note`) drawn on the task card.
 - Chapter setups (`setup:`) run as root with every capability dropped; use `setup_user: learner` when the
   setup builds files in `/workspace` (a git repository, a log folder).
+- A setup runs once per learner. If it starts programs that must keep running, add `setup_every_start: true` (the machine
+  stops when the learner leaves) and make it safe to run twice. Try a break: stop the machine, start it, open the chapter.
 - Postgres services need the small memory tuning in `postgres-indexing-incident/lab.yaml`.
 
 ## 3. The chapter projects

@@ -1,0 +1,345 @@
+{
+ "lab": "agent-from-scratch",
+ "image": "labbox/agent-from-scratch:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "image",
+   "from": "labbox/agent-from-scratch:v1",
+   "to": "labbox/agent-from-scratch:v2 (on labbox/forward-deployed-engineer:v2)"
+  },
+  {
+   "what": "httpx",
+   "from": "0.28.1",
+   "to": "0.29.0"
+  },
+  {
+   "what": "openai (in the image, not used by this course)",
+   "from": "1.57.4",
+   "to": "3.76.1"
+  },
+  {
+   "what": "model behind ai-chat",
+   "from": "gpt-4o-mini",
+   "to": "gpt-6-luna"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "starter/08-gearlog/evaluate.py:46; tests/gearlog/test_ch08.py:88; chapters/08-gearlog.md:105",
+   "was": "The final grader looked for the text \"2\" anywhere in the answer, so \"No stretchers are free on 2026-12-05.\" and \"Done: 5 transceivers are booked for 2026-12-05.\" passed.",
+   "now": "A written helper words() takes dates and gear ids out and returns whole words; the lesson explains it (regular expression included) and shows a wrong answer that fails and one that no word test can catch. The check has 25 cases and says for each why it should pass or fail.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/gearlog/test_ch08.py:108",
+   "was": "A grader that counted every new reservation passed, whatever its kind, date or number of extra bookings.",
+   "now": "Cases with three stretchers, the right ropes on the wrong day, and an extra satellite phone must fail; the task text says that nothing else may have been booked.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "starter/03-the-loop/agent.py:10 (and once.py/agent.py of chapters 2 to 8, starter, solution and tests)",
+   "was": "The new model took the real date (24 December 2026), asked for a bulletin that does not exist and chapter 3's program stopped with a ValueError.",
+   "now": "Every system prompt that needs the day has the sentence \"For you, today is always Friday 4 December 2026; tomorrow is 2026-12-05. Ignore any other current date.\" 20 of 20 dates were right afterwards; chapter 2 explains the sentence. (Chapter 1 asks nothing about a day, so its prompt has none.)",
+   "kind": "stuck"
+  },
+  {
+   "where": "starter/03-the-loop/store.py:56 (all 14 copies)",
+   "was": "weather() raised an error for a day without a bulletin, which stops chapters 2 and 3 (errors become results only in chapter 4).",
+   "now": "A day without a bulletin is a normal answer: \"none for this date: bulletins cover ...\". Unknown areas and kinds still raise.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/08-gearlog.md:56; chapters/08-gearlog.md:137",
+   "was": "2>/dev/null hid every error (and the step lines): with a typo or a 429 the command printed nothing.",
+   "now": "Both commands show everything; the captured step lines are in the lesson.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/first-tool/test_ch02.py:84",
+   "was": "reply[\"tool_calls\"] passed and crashed with a KeyError on \"Hello\"; code that ran only the first of two calls passed too.",
+   "now": "The check also plays a plain answer and a reply with two calls; the messages name the KeyError and .get. The task text lists the three cases.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/one-call/test_ch01.py:38",
+   "was": "chat() without raise_for_status() passed.",
+   "now": "The pretend server answers 429 once: only an HTTP error (or an error of the learner's own) is accepted, not an accidental KeyError.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/many-tools/test_ch04.py:113; tests/many-tools/test_ch04.py:58",
+   "was": "except Exception passed, and so did a decorator without return fn.",
+   "now": "A tool with a bug must raise KeyError through run_tool, and tool(fn) must give the function back; both messages say why.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/context-and-memory/test_ch05.py:32",
+   "was": "trim() that walks message by message (and cuts a call from its result) or skips a unit that is too big passed. Not in the learner report; found by trying 119 answers.",
+   "now": "Budgets from 1200 down to 41 tokens are tried; each kind of mistake has its own sentence.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/asking-before-acting/test_ch06.py:47",
+   "was": "A gate that asked the person twice, or returned a dictionary instead of JSON text, passed.",
+   "now": "Both are refused with the reason.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/seeing-and-testing/test_ch07.py:67",
+   "was": "A ScriptedModel that kept the agent's own growing list passed.",
+   "now": "The list grows after the call in the check; a copy is needed, and the message says so.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/gearlog/test_ch08.py:50",
+   "was": "Milliseconds printed as seconds passed; so did a grader that does not lower-case the answer.",
+   "now": "The footer is compared with the trace of a run that is slow enough to tell; the answer \"Two.\" must pass.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/many-tools/test_ch04.py:80",
+   "was": "run_tool returning a dictionary got the untrue message \"raised TypeError. It must never raise\".",
+   "now": "\"gave back a dict. A tool message carries text, so return JSON text: json.dumps(...).\"",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/many-tools/test_ch04.py:17",
+   "was": "Every mistake in the generated schema got the same message, without saying which field is wrong.",
+   "now": "The first field that differs is named, with what was expected, what came and why.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/gearlog/test_ch08.py:23",
+   "was": "confirm=args.yes or agent.ask got \"run the agent and print its answer\", the TypeError was hidden.",
+   "now": "\"With --yes, python gearlog.py stopped with TypeError: 'bool' object is not callable (gearlog.py, line 24).\"",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/common/fake_openai.py:44",
+   "was": "data=body instead of json=body ended in \"Server disconnected without sending a response\".",
+   "now": "The pretend server answers 400 \"the body is not JSON. Give the dictionary to httpx with json=body ...\", and refuses broken tool conversations with the real API's words.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/common/r.py:43",
+   "was": "An exception in the learner's code came back without the place.",
+   "now": "Every check names the learner's own file and line, and explains a KeyError on tool_calls.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-one-call.md:77 and starter/01-one-call/models.py (new small file)",
+   "was": "response.json(), httpx, os.environ, raise_for_status() and environment variables were needed and never explained; SDK was never explained.",
+   "now": "SDK and environment variables are explained where they first appear, and a small finished program (a GET for the list of models) shows each call before the task. A new step shows how to see a full request and reply with lab requests --last.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/04-many-tools.md:58 and starter/04-many-tools/peek.py (new small file)",
+   "was": "The task is to write a decorator, and nothing said what one is; inspect.Parameter.empty was missing.",
+   "now": "A tiny decorator on another function, what the @ line means, why return fn is needed, and a table with getdoc, get_type_hints, signature and the marker for \"no default\".",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/02-first-tool.md:72; chapters/03-the-loop.md:49; chapters/05-context-and-memory.md:112; chapters/06-asking-before-acting.md:75; chapters/06-asking-before-acting.md:87; chapters/07-seeing-and-testing.md:123; chapters/07-seeing-and-testing.md:159; chapters/08-gearlog.md:38; chapters/08-gearlog.md:117",
+   "was": "json.loads/dumps and **, stderr, os.makedirs, a function handed over as confirm, lambda, or, __call__, copying a list, pytest fixtures, monkeypatch, tmp_path, nargs and regular expressions were used without a word.",
+   "now": "Each has one to three plain sentences, a table row or a small different example where it first appears.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-one-call.md:36",
+   "was": "\"Every SDK, every framework and every agent you will meet sends that request underneath.\"",
+   "now": "Many providers accept it; OpenAI's Responses API (March 2025) and Anthropic's Messages API use other names, the idea is the same.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-one-call.md:17; chapters/01-one-call.md:58",
+   "was": "\"a plain HTTPS request\" (mission, recap, comment in llm.py): in the lab it is http.",
+   "now": "HTTP, and two sentences on why the public API needs https.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-one-call.md:23",
+   "was": "Headers, POST and status codes were told as what Berners-Lee wrote in 1990.",
+   "now": "The first HTTP only had GET; the rest came with HTTP/1.0 in 1996 (W3C, RFC 1945).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-one-call.md:242",
+   "was": "\"the gateway allows 20 calls a minute\" (also in chapter 8, with PAUSE = 5 in evaluate.py).",
+   "now": "60 calls a minute and 50,000 tokens a day; PAUSE is gone, because one evaluation makes 10 calls.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/02-first-tool.md:40",
+   "was": "In June 2023 the model \"returns a structured tool_calls field\".",
+   "now": "function_call then, tool_calls since 6 November 2023.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/02-first-tool.md:109",
+   "was": "\"enum stops it inventing a kind\".",
+   "now": "It informs, it does not hold back: with this model 8 of 20 runs asked for a kayak although the enum lists five kinds.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/03-the-loop.md:21",
+   "was": "ReAct \"beat models that only reasoned or only acted\".",
+   "now": "The paper's numbers: 71% against 45% in ALFWorld; on one of two question sets reasoning alone was a little better; combining was best.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/06-asking-before-acting.md:40",
+   "was": "Model 299: \"both pilots died\", \"a short card for the pilots\".",
+   "now": "Five aboard, two died later of their injuries (Hill and Tower), four checklists for the crew; source: Air & Space Forces Magazine.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/07-seeing-and-testing.md:22",
+   "was": "Flight recorders \"became mandatory, first in Australia\".",
+   "now": "Data recorders were ordered in the United States from July 1958; Australia was first with cockpit voices, in the 1960s.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/04-many-tools.md:117",
+   "was": "The generated schema loses the enum that chapter 2 praised, and nothing said so.",
+   "now": "Said in the step, with the reason why the docstrings list the kinds.",
+   "kind": "untrue"
+  },
+  {
+   "where": "starter/01-one-call/llm.py:11 (16 copies); chapters/05-context-and-memory.md:19",
+   "was": "gpt-4o-mini, a window of 128,000 tokens, its prices and its answers.",
+   "now": "gpt-6-luna: 1,050,000 tokens, 0.10 and 0.50 dollars, \"reasoning_effort none\" for tools in Chat Completions. Every quoted answer, count and time was captured again in the lab's machine.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/02-first-tool.md:16",
+   "was": "\"it will answer something, confidently, from nothing\".",
+   "now": "Not true for this model (0 of 13 runs). The step now runs the unfinished program and shows what it says: it cannot look it up.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/06-asking-before-acting.md:15; chapters/06-asking-before-acting.md:135",
+   "was": "The chapter's lesson was a mistake of the old model (it asked again after a no); the new one never does (0 of 40).",
+   "now": "Measured instead: a rule that stands only in the prompt was broken in 9 of 10 runs, and with the error text \"failed\" 8 of 10 answers blamed the system, so nobody learns that a person said no.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/06-asking-before-acting.md:177",
+   "was": "\"Without the note the model says try again later.\"",
+   "now": "Honest: this model gets it right without the note too (10 of 10); why the note stays.",
+   "kind": "model"
+  },
+  {
+   "where": "chapters/08-gearlog.md:173",
+   "was": "The evaluation ended at 5 of 5.",
+   "now": "A real request the new model gets wrong in 10 of 10 runs (\"the next three days\" counts today), one sentence that repairs it (10 of 10), and why it belongs in the evaluation.",
+   "kind": "model"
+  },
+  {
+   "where": "starter/08-gearlog/evaluate.py:15; starter/02-first-tool/once.py:24",
+   "was": "\"Are two stretchers free tomorrow?\" contains its own answer.",
+   "now": "\"How many stretchers are free tomorrow?\"",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/01-one-call.md:106; chapters/01-one-call.md:177; chapters/02-first-tool.md:113; chapters/02-first-tool.md:175; chapters/03-the-loop.md:75; chapters/03-the-loop.md:121; chapters/04-many-tools.md:121; chapters/04-many-tools.md:199",
+   "was": "The steps printed the answer line by line (httpx.post(...), the whole loop as pseudo-code, the full schema of check_stock).",
+   "now": "Goal, names, cases that must work and what you will see. The technique is shown before on something else: a GET, the schema of road_status, a drive with a limit of stops, the decorator announce.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/05-context-and-memory.md:67; chapters/05-context-and-memory.md:119; chapters/06-asking-before-acting.md:96; chapters/06-asking-before-acting.md:154; chapters/07-seeing-and-testing.md:70; chapters/07-seeing-and-testing.md:168; chapters/08-gearlog.md:46; chapters/08-gearlog.md:125",
+   "was": "The same in chapters 5 to 8 (the dictionary of the dry run, the footer's f-string, list(messages), ...).",
+   "now": "Rewritten the same way; exact texts that the check needs stand in one table. All starter TODOs state the goal, not the code. What the tasks check did not change, apart from the cases above.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/03-the-loop.md:34; chapters/05-context-and-memory.md:45",
+   "was": "No picture of the two processes that are hard to follow.",
+   "now": "Two playing tables (the only two in the course): the growing list of messages, and trim() walking back with the real sizes.",
+   "kind": "other"
+  },
+  {
+   "where": "Dockerfile; lab.yaml:30",
+   "was": "labbox/agent-from-scratch:v1 on forward-deployed-engineer:v1",
+   "now": "v2 on v2 (raised and built by the coordinator; checked: httpx 0.29.0, openai 3.76.1, pytest 9.2.0)",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/*.md, 16 quick checks",
+   "was": "The right option was the longest in 16 of 16 and stood second in 15 of 16.",
+   "now": "Longest in 5, shortest in 4, in the middle in 7; places 5, 5, 6. Wrong options are plausible and of similar length.",
+   "kind": "quiz"
+  },
+  {
+   "where": "lab.yaml, hints, examples and minutes",
+   "was": "Hints for old starter code (\"a dry run is still written\"), old answers in the examples.",
+   "now": "Hints fit the starters and climb; examples are new captures; minutes 340 to 380, because the lessons explain more.",
+   "kind": "other"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "chapter 4, run_tool",
+   "what": "The type of an argument is not checked: count \"2\" gives the model Python's own TypeError text.",
+   "why": "A fifth rule would change what the task checks. The lesson says it honestly in Go deeper and offers it as an exercise."
+  },
+  {
+   "where": "chapter 4, @tool",
+   "what": "Generated schemas have no enum (no support for Literal).",
+   "why": "Same reason. The step now says what is lost, and the docstrings list the kinds."
+  },
+  {
+   "where": "chapter 3",
+   "what": "\"How many kayaks are free tomorrow?\" still stops the program in about 8 of 20 runs.",
+   "why": "On purpose: chapter 3 warns about it and chapter 4 starts from this crash and repairs it."
+  },
+  {
+   "where": "chapter 8, words()",
+   "what": "\"Not one of the 2 stretchers is free tomorrow.\" passes the finished grader.",
+   "why": "No word test can see that. The lesson shows it and says why the records are the better witness."
+  },
+  {
+   "where": "course",
+   "what": "No diagrams.",
+   "why": "The brief allows none; two trace tables were added."
+  }
+ ],
+ "report_was_wrong": [
+  {
+   "what": "Learner report, 02-first-tool.md:37, suggested text \"enum makes it very unlikely to invent a kind\".",
+   "evidence": "Measured with gpt-6-luna and chapter 3's code: in 8 of 20 runs it asked for kind \"kayak\" although the enum lists the five kinds. The problem was real, the suggested sentence would be untrue."
+  },
+  {
+   "what": "Old lesson, 02-first-tool.md:78, \"Keep only role, content and tool_calls: fields like annotations belong to replies, not requests\" (nobody reported it).",
+   "evidence": "Sending the reply back exactly as it came (refusal and annotations included) is accepted by the API; the check accepts it too."
+  }
+ ],
+ "outside": [
+  {
+   "file": "backend/app/containers.py (top_up), learners who already opened this course",
+   "change": "top_up never overwrites, so chapter folders opened before the release keep the old starter files: the old system prompt (the model then uses the real date, and chapters 2 and 3 can stop with a ValueError for a day without a bulletin), the old store.py, and an evaluate.py without words() (the check's message is worded for that case). models.py and peek.py do reach them. Worth a decision: replace starter files that the learner never changed (same bytes as the old starter), at least llm.py, store.py, once.py/agent.py and evaluate.py, or tell these learners. Chapters not opened yet come new."
+  },
+  {
+   "file": "the gateway's limits",
+   "change": "None needed. The lessons now rely on: 60 calls a minute, 50,000 tokens a day, reset at midnight UTC, reasoning_effort none added by the gateway, and the command lab requests --last."
+  }
+ ],
+ "tests": {
+  "validate": "✓ agent-from-scratch\n\n1 of 1 labs valid",
+  "test_lab": "starter 0/2 and solution 2/2 in each of the 8 chapters; \"✓ agent-from-scratch: starter fails every task, solution passes every task\" (whole lab, four times, the last time on the final files)",
+  "cmds": "whole lab twice: \"43 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 142/173 = 82%\" and \"... matched 141/173 = 82%\"; then chapters 6 and 8 once more: \"14 commands; ... matched 50/56 = 89%\". After that only words of lesson text, two hints and one check message changed, no command. Every line that differs is the model's wording, one step more or less, a time or an id. One command ends with an error on purpose (chapter 4, the kayak crash, exit 1, the same traceback as in the lesson). Check at the end of each of the 8 chapters: \"all 2 tasks pass\". Before the repair 10 of 15 commands printed something else than the lesson and chapter 3 stopped with a ValueError.",
+  "answers_tried_by_hand": "119 right and wrong answers with the lab's own checks (v1 43, v2 52, v3 24: all as wanted, after four checks were repaired because of them); 18 of them again with the platform's Check in learner machines (chapters 2, 4 and 8): all as wanted."
+ },
+ "quiz": {
+  "questions": 16,
+  "longest_right_before": 16,
+  "longest_right_after": 5,
+  "places_after": [
+   5,
+   5,
+   6
+  ]
+ },
+ "model_spend_note": "about 0.6 million tokens of gpt-6-luna in all (captures, measured rates, two and a half runs of all commands), about 8 cents; no other model, no images"
+}

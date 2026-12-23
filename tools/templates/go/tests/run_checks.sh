@@ -8,4 +8,4 @@ if ! go vet . > /tmp/vet.log 2>&1; then
   for t in double; do echo "@@RESULT {\"task\": \"$t\", \"passed\": false, \"message\": \"Your code does not compile. See Output.\"}"; done
   exit 0
 fi
-go test -count=1 -v -run 'LabboxCheck' . 2>&1 | grep -E '^@@RESULT|panic|FAIL' || true
+go test -count=1 -v -run 'LabboxCheck' . 2>&1 | grep -E '@@RESULT|panic|FAIL' || true

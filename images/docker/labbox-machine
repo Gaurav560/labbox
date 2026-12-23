@@ -32,11 +32,19 @@ case "${HTTPS_PROXY:-}" in
     ip="$(getent hosts "$host" | awk '{print $1; exit}')"
     if [ -n "$ip" ]; then proxy_config /home/learner learner:learner; proxy_config /root root:root; fi ;;
 esac
-dockerd >/var/log/dockerd.log 2>&1 &
+# When the machine stops (every break of the learner), Docker ends without tidying up, and /run survives. dockerd then
+# refuses to start if the number in its old pid file belongs to any process now, often to itself ("process with PID 99
+# is still running"): the learner came back to a machine without Docker. So the pid files go first. If dockerd ever
+# dies (out of memory), it is started again.
+( while :; do
+    rm -f /run/docker.pid /run/docker/containerd/containerd.pid
+    dockerd >>/var/log/dockerd.log 2>&1
+    echo "labbox-machine: Docker stopped (exit $?), starting it again" >>/var/log/dockerd.log; sleep 1
+  done ) &
 i=0
 until docker info >/dev/null 2>&1; do
   i=$((i + 1))
-  if [ "$i" -gt 60 ]; then echo "labbox-machine: Docker did not start, see /var/log/dockerd.log" >&2; tail -20 /var/log/dockerd.log >&2; break; fi
+  if [ "$i" -gt 120 ]; then echo "labbox-machine: Docker did not start, see /var/log/dockerd.log" >&2; tail -20 /var/log/dockerd.log >&2; break; fi
   sleep 0.5
 done
 if [ "${LABBOX_KUBE:-}" = 1 ]; then

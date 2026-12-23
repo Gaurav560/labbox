@@ -1,0 +1,523 @@
+{
+ "lab": "mcp-production",
+ "courses": [
+  {
+   "key": "A",
+   "name": "Model Context Protocol documentation and specification, revision 2026-07-28",
+   "by": "The Model Context Protocol project",
+   "platform": "modelcontextprotocol.io",
+   "url": "https://modelcontextprotocol.io/",
+   "size": "about 60 current pages read: guides, specification, extensions, registry",
+   "rating": "",
+   "learners": "",
+   "updated": "revision 2026-07-28 (current)",
+   "why_best": "The official source: it defines sign-in, tasks, change notifications and the registry, and is always current",
+   "syllabus_from": "The full page index at https://modelcontextprotocol.io/llms.txt , and the text of 63 pages",
+   "hands_on": "Follow-along code; no checking"
+  },
+  {
+   "key": "B",
+   "name": "MCP for Beginners",
+   "by": "Microsoft",
+   "platform": "GitHub",
+   "url": "https://github.com/microsoft/mcp-for-beginners",
+   "size": "13 modules, about 70 lessons",
+   "rating": "17.9k GitHub stars",
+   "learners": "",
+   "updated": "4 December 2026: lessons target revision 2026-07-28",
+   "why_best": "The largest free course; its later modules are about security, scaling, a database behind the server and running it on a cloud",
+   "syllabus_from": "The course README with the full table of lessons, and the text of about 20 of its security and operations lessons",
+   "hands_on": "Learners run and change the samples themselves; no automatic checking of their work seen"
+  },
+  {
+   "key": "C",
+   "name": "Model Context Protocol in Practice",
+   "by": "Kamran Ayub",
+   "platform": "Pluralsight",
+   "url": "https://www.pluralsight.com/courses/model-context-protocol-practice",
+   "size": "4 modules, 1 h 40 min",
+   "rating": "five stars shown, 36 ratings",
+   "learners": "",
+   "updated": "3 December 2025",
+   "why_best": "A paid course that goes on to hosting, deploying and protecting a server with OAuth, which most courses leave out",
+   "syllabus_from": "The course page: full table of contents",
+   "hands_on": "Video; no checking seen"
+  },
+  {
+   "key": "D",
+   "name": "Epic MCP: Go from Scratch to Production",
+   "by": "Kent C. Dodds",
+   "platform": "EpicAI.pro",
+   "url": "https://www.epicai.pro/",
+   "size": "142 videos, 47 exercises; 4 workshops",
+   "rating": "",
+   "learners": "",
+   "updated": "teaches revision 2025-06-18",
+   "why_best": "The best known paid course ($500), and the one with the most practice; one of its four workshops is about sign-in",
+   "syllabus_from": "The four public exercise repositories (github.com/epicweb-dev: mcp-fundamentals, advanced-mcp-features, mcp-auth, mcp-ui) and the introductions to their exercises; size and price from https://ai.engineer/orgs/epicai-pro",
+   "hands_on": "Problem and solution folders in TypeScript on the learner's own computer, tried with the MCP Inspector; automatic checking not seen"
+  },
+  {
+   "key": "E",
+   "name": "Advanced MCP: Enterprise-Grade AI Integration with Rust",
+   "by": "paiml",
+   "platform": "paiml.github.io",
+   "url": "https://paiml.github.io/rust-mcp-sdk/course/",
+   "size": "8 parts, about 30 chapters with exercises",
+   "rating": "52 GitHub stars",
+   "learners": "",
+   "updated": "",
+   "why_best": "Not well known, but the only course we found whose plan covers the whole production half: cloud deployment, testing, OAuth with real sign-in services, several tenants, metrics, alerts, load tests",
+   "syllabus_from": "The full table of contents, and the headings of 14 pages",
+   "hands_on": "Exercises in Rust on the learner's own computer; no checking of the learner's work seen"
+  }
+ ],
+ "topics": [
+  {
+   "topic": "State without sessions: random handles that expire, are checked, and belong to one caller",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "02-handles.md, 07-scopes-and-tenants.md",
+   "note": ""
+  },
+  {
+   "topic": "Asking the person without an open connection (multi round-trip requests)",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "03-round-trips.md",
+   "note": ""
+  },
+  {
+   "topic": "Several copies of the server: sealed state, one shared key, shared data",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-round-trips.md",
+   "note": "Two copies on one machine that share a folder; no load balancer and no database. Background jobs and the change stop work on one copy only, and the lesson says so (04:169-170, 05:134-136)"
+  },
+  {
+   "topic": "Telling clients that something changed",
+   "taught_by": [
+    "A",
+    "B",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "04-live-lists.md",
+   "note": ""
+  },
+  {
+   "topic": "Long jobs: start, ask how far, stop",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "05-long-jobs.md",
+   "note": ""
+  },
+  {
+   "topic": "The official Tasks extension on the wire",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "05-long-jobs.md:40-44, 05-long-jobs.md:139-142",
+   "note": "Explained in words. The lab builds the same shape from ordinary tools, for a good reason: Java SDK 2.2 and Spring AI 2.1 do not have the extension"
+  },
+  {
+   "topic": "The server as an OAuth resource server, and the document that tells clients where to sign in",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-oauth.md",
+   "note": "The link in the 401 leads to the wrong document, see factual_errors"
+  },
+  {
+   "topic": "A token made for this server only, never passed on to another one",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "06-oauth.md; agent-security: 16-mcp-authorization.md",
+   "note": ""
+  },
+  {
+   "topic": "A person signs in through the browser (authorization code with PKCE)",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "06-oauth.md:188-190",
+   "note": "Two sentences in Go deeper. The lab's sign-in service gives tokens to programs only"
+  },
+  {
+   "topic": "How a client that nobody knows registers itself",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "06-oauth.md:191-192",
+   "note": "Two sentences in Go deeper, never tried"
+  },
+  {
+   "topic": "Programs that sign in as themselves (client credentials)",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "06-oauth.md",
+   "note": ""
+  },
+  {
+   "topic": "A client of your own that signs in, and asks for more rights when it is refused",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "partly",
+   "where": "06-oauth.md:94-98, 07-scopes-and-tenants.md:48-50",
+   "note": "Two shell scripts (token.sh, modern.sh) play the client. The Java assistant of the first half knows only the API key, which chapter 6 removes, so it can no longer reach Opsdesk"
+  },
+  {
+   "topic": "Real sign-in services (Entra ID, Auth0, Cognito, Keycloak), and sign-in managed by the company",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: Entra, Auth0, Keycloak, Okta, Cognito, identity provider, enterprise-managed. Nothing found"
+  },
+  {
+   "topic": "A right (scope) per tool, and telling the client which one is missing",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-scopes-and-tenants.md",
+   "note": ""
+  },
+  {
+   "topic": "Who is calling, and each team's own data",
+   "taught_by": [
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "07-scopes-and-tenants.md",
+   "note": "Drafts and incidents only; background jobs stay open to every caller who has the id, see factual_errors"
+  },
+  {
+   "topic": "Outside text that gives the model orders (prompt injection through tool results)",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "09-untrusted-text.md; agent-security: 03-indirect-injection.md",
+   "note": ""
+  },
+  {
+   "topic": "Servers you do not trust: poisoned descriptions, tools changed after approval, addresses that point inside, sandboxes",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "elsewhere",
+   "where": "agent-security: 11-sandbox-and-secrets.md, 12-localhost.md, 15-mcp-tool-poisoning.md, 16-mcp-authorization.md",
+   "note": "Taught in the Agent security course"
+  },
+  {
+   "topic": "Limits per caller, and answering 'too many requests'",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "partly",
+   "where": "07-scopes-and-tenants.md:170-171; rate-limiter: 05-shared-limit.md, 08-quotas-and-headers.md",
+   "note": "Two sentences here, although chapter 5 promises it for chapter 7. The rate limiter course teaches the method, not for an MCP server. B only advises it"
+  },
+  {
+   "topic": "When a system behind the server is slow or down: timeouts, safe repeats, a circuit breaker",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: timeout, circuit, idempotent, fallback, retry. Only a setting for two model attempts (01:53-54). All of Opsdesk's data is in memory, so nothing behind it can fail"
+  },
+  {
+   "topic": "Does a real model pick the right tool? A fixed set of questions, scored",
+   "taught_by": [
+    "B"
+   ],
+   "ours": "covered",
+   "where": "08-tool-evals.md",
+   "note": "B only mentions it; none of the five makes it a lesson"
+  },
+  {
+   "topic": "Fewer and better tools: whole jobs, no overlap",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "08-tool-evals.md:185-186",
+   "note": "One point in Go deeper. Opsdesk grows to 17 tools and no two are ever merged"
+  },
+  {
+   "topic": "A trace per tool call, joined to the caller's trace",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "10-observability.md",
+   "note": ""
+  },
+  {
+   "topic": "Metrics, dashboards and alerts",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "10-observability.md:182-183; evals-and-observability: 22-dashboards.md",
+   "note": "One sentence here says these are 'the first dashboard an MCP server needs'; it is not built"
+  },
+  {
+   "topic": "A record of who did what (audit log)",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "partly",
+   "where": "07-scopes-and-tenants.md:172-173",
+   "note": "Two sentences, although chapter 6 opens with the question who rolled back checkout on Tuesday. None of the five gives it a lesson of its own; E shows a short example, A and B advise it"
+  },
+  {
+   "topic": "The server packed for others to start (container image or package)",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "11-ship-it.md:65-73",
+   "note": "The learner adds one label to a ready Dockerfile. No image is built or started. It holds the stdio version, not the protected HTTP service, and it would not start, see factual_errors"
+  },
+  {
+   "topic": "The server on a real platform: HTTPS, a public name, health checks, more copies under load",
+   "taught_by": [
+    "B",
+    "C",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "06-oauth.md:197-198, 11-ship-it.md:169-174; docker-start-to-ship: 22-prod-compose.md, 23-ship.md; kubernetes-from-zero: 09-probes.md, 13-autoscaling.md, 15-gateway.md",
+   "note": "Sentences only; nothing is deployed in this lab. The Docker and Kubernetes courses teach it for another application"
+  },
+  {
+   "topic": "Load tests",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "rate-limiter: 01-why-limits.md",
+   "note": "k6, for a plain web API. The MCP Inspector now has a load test of its own"
+  },
+  {
+   "topic": "The registry: server.json, and proving who owns the server",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "11-ship-it.md",
+   "note": ""
+  },
+  {
+   "topic": "Versions, and renaming a tool without breaking anyone",
+   "taught_by": [
+    "A",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "11-ship-it.md",
+   "note": ""
+  },
+  {
+   "topic": "Tests and publishing that run by themselves (CI)",
+   "taught_by": [
+    "A",
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "08-tool-evals.md:180-181, 11-ship-it.md:132-134, 11-ship-it.md:167-170; mcp-servers: 11-testing.md",
+   "note": "Tests are written in the first half; no pipeline is ever shown"
+  },
+  {
+   "topic": "A gateway in front of several servers: routing headers, rules",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "partly",
+   "where": "01-opsdesk-today.md:80-82, 07-scopes-and-tenants.md:42-46",
+   "note": "The header is used inside Opsdesk itself; no gateway appears"
+  },
+  {
+   "topic": "A real database behind the server, with only the rows a team may see",
+   "taught_by": [
+    "B",
+    "E"
+   ],
+   "ours": "partly",
+   "where": "02-handles.md:58-60, 03-round-trips.md:127-130",
+   "note": "Named in sentences; Java maps and a shared folder stand in for it"
+  },
+  {
+   "topic": "Caching hints that never hand one caller's data to another",
+   "taught_by": [
+    "A",
+    "B"
+   ],
+   "ours": "covered",
+   "where": "01-opsdesk-today.md; mcp-servers: 12-stateless.md",
+   "note": ""
+  },
+  {
+   "topic": "Transports, sampling, roots, progress, log messages, and moving from the old protocol",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "elsewhere",
+   "where": "mcp-servers: 01-on-the-wire.md, 07-elicitation.md, 08-deprecated.md, 09-stdio.md, 12-stateless.md",
+   "note": "The building half of the subject. Anthropic's 'Model Context Protocol: Advanced Topics' is wholly about these, so it is not among the five here"
+  },
+  {
+   "topic": "Interactive screens in the chat (MCP Apps), skills and events",
+   "taught_by": [
+    "A",
+    "B",
+    "D",
+    "E"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched: MCP Apps, ui://, user interface, skill. It belongs to the building half and is counted as a gap in that lab's file"
+  }
+ ],
+ "version": {
+  "ours": "Spring AI 2.1.0, Spring Boot 4.2.0 (Spring Security 7.2.0), MCP Java SDK 2.2.0, MCP revision 2026-07-28, model gpt-4o-mini",
+  "current": "Spring AI 2.1.1 (17 December 2026), Spring Boot 4.2.1 (18 December 2026), MCP Java SDK 2.2.1 (10 December 2026), MCP revision 2026-07-28",
+  "source": "https://github.com/spring-projects/spring-ai/releases , https://github.com/spring-projects/spring-boot/releases , https://github.com/modelcontextprotocol/java-sdk/releases , https://modelcontextprotocol.io/specification/versioning , https://developers.openai.com/api/docs/deprecations , https://github.com/spring-projects/spring-ai/issues/7490",
+  "problem": "URGENT: OpenAI shuts down gpt-4o-mini in its API on 14 January 2027 (replacement: gpt-6-luna). Chapters 8, 9 and 11 and lab.yaml:253 name it, and chapters 8 and 9 are built on measurements of that model: the golden set going from 66% to 100%, and the planted note followed 6 times of 6, then 0 of 6. Both must be measured again on the new model, and the planted note may not work on it, so chapter 9 may need a new one. SECOND: on Spring AI 2.1.0 a stdio server on the 2026-07-28 protocol ends right after it starts (issue 7490, repaired in 2.1.1), and chapter 11's image starts exactly that. WATCH: OpenTelemetry moved its MCP conventions to https://github.com/open-telemetry/semantic-conventions-genai . Release 0.1.0 (21 November 2026) still says tool_error, as the lab does; the unreleased main branch now says _OTHER."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "Really run what chapter 11 ships: build the image of the HTTP server, start it behind HTTPS under its public name, with health checks and two copies; and repair the stdio image",
+   "why": "The course is called MCP in production, and nothing is ever deployed: the lesson says the lab machine cannot build images (11:70), and the image it describes would not start. B, C and E all deploy a server. The machines of our Docker course can build and run images",
+   "size": "a chapter"
+  },
+  {
+   "what": "A client that signs in: follow the link from the 401, a person signs in through the browser (PKCE), an unknown client registers, and asks for one more right when it gets a 403",
+   "why": "The lab builds only the server's side. After chapter 6 nothing but a shell script gets in, not even the learner's own assistant from the first half, and the wrong link in the 401 went unnoticed because nobody follows it. A and B teach the whole path, and C goes through it on video",
+   "size": "a chapter"
+  },
+  {
+   "what": "When a system behind Opsdesk is slow or down: a time limit, a repeat that does not do the work twice, a circuit breaker, and what the model is told",
+   "why": "This is the most common trouble in production, and the lab has nothing on it. B has a whole lesson on safe repeats, E a chapter with a circuit breaker",
+   "size": "a chapter"
+  },
+  {
+   "what": "A shared store (Postgres or Redis) instead of Java maps and a folder, for drafts, jobs and the change stop, with each team seeing only its own rows",
+   "why": "The lab teaches that any copy can answer any request, then keeps jobs and the emergency stop in the memory of one copy, so with two copies the stop works on only one of them. B has 13 lessons on a database behind the server",
+   "size": "a chapter"
+  },
+  {
+   "what": "A limit per caller, an audit record of who did what, and jobs that belong to the engineer who started them",
+   "why": "Chapters 5 and 7 promise these for later chapters and they never come. They need only what chapter 7 already built (who is calling). E teaches limits per caller and per team and shows an audit line; the MCP specification asks every server to limit tool calls",
+   "size": "a step"
+  },
+  {
+   "what": "Metrics, a dashboard and one alert for tool calls: how many, how many fail, how slow",
+   "why": "Chapter 10 calls this the first dashboard an MCP server needs and leaves it there. B and E teach it",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "A golden set of questions run on a real model, with the score and the cost in tokens before and after better descriptions",
+  "Prompt injection measured on a real model before and after the defence, with the honest remark that the model still repeated the lie",
+  "The sealed request state is opened and its limits are tried: other arguments, a second use, another key",
+  "An emergency stop that takes the dangerous tools out of every connected client's list at once",
+  "A tool renamed with an old name that still works, one version kept equal in four places, and a release checklist with a proof for every line"
+ ],
+ "factual_errors": [
+  {
+   "where": "chapters/06-oauth.md:47",
+   "text": "`WWW-Authenticate: Bearer resource_metadata=\"http://localhost:8080/.well-known/oauth-protected-resource\"`. 2. It reads that document: the resource's identifier, its **authorization servers**, the scopes it knows.",
+   "correct": "The link leads to the wrong document (same link in 06:85 and in chapter 7's 403). The document at that address names the resource http://localhost:8080, while clients call http://localhost:8080/mcp. RFC 9728 says that a client which came through this link must then throw the document away. A less strict client would ask for a token for http://localhost:8080, which the lab's own sign-in service refuses. The document shown in 06:88-91 is at /.well-known/oauth-protected-resource/mcp, and the check reads that address itself, never the link. Repair: point the link there with BearerTokenAuthenticationEntryPoint.setResourceMetadataParameterResolver, or set .resource(\"http://localhost:8080/mcp\"). Read in the source code, not run",
+   "source": "https://www.rfc-editor.org/rfc/rfc9728 section 3.3; Spring Security 7.2.0 source, OAuth2ProtectedResourceMetadataFilter and BearerTokenAuthenticationEntryPoint, https://github.com/spring-projects/spring-security"
+  },
+  {
+   "where": "chapters/11-ship-it.md:71",
+   "text": "copies the jar, runs it as a non-root user, and starts Opsdesk's stdio profile (for hosts that start it themselves)",
+   "correct": "With the finished code this image would not start. (1) The stdio profile switches the web server off (application-stdio.properties:4), but SecurityConfig, added in chapter 6 without a condition, needs an HttpSecurity object that Spring Boot creates only in a web application. (2) On Spring AI 2.1.0 a stdio server with protocol=MODERN ends right after it starts. The check only reads files, so it cannot see this. Repair: @ConditionalOnWebApplication on SecurityConfig, Spring AI 2.1.1, and a check that starts the jar with the stdio profile. Read in the source code, not run",
+   "source": "Spring Boot 4.2.0 source, ServletWebSecurityAutoConfiguration, https://github.com/spring-projects/spring-boot ; https://github.com/spring-projects/spring-ai/issues/7490"
+  },
+  {
+   "where": "chapters/11-ship-it.md:146",
+   "text": "A new version (1.1.1, or 1.1.0-1 for a metadata-only change), because a published version cannot change",
+   "correct": "Only 1.1.1 works here. 1.1.0-1 sorts before 1.1.0, so when it is published after 1.1.0 the registry does not mark it as the latest, and clients keep the typo (also 11:149)",
+   "source": "https://modelcontextprotocol.io/registry/versioning (the warning under 'Use Prerelease Versions for Registry-only Updates')"
+  },
+  {
+   "where": "chapters/05-long-jobs.md:129",
+   "text": "refuse new jobs when the queue is long (chapter 7 adds limits per caller).",
+   "correct": "Three promises to the reader are not kept. Chapter 7 adds no limit; it names the idea in Go deeper (07:170-171). Jobs are not bound to the engineer who started them, which 05:137-138 gives to chapter 7: in the finished code any signed-in caller with the id can read a job, and any with the write scope can cancel it. And 07:172-173 says chapter 10 puts the caller on each trace, while chapter 10 only suggests it in Go deeper (10:180)",
+   "source": "own check: solution/11-ship-it/src/main/java/com/opsdesk/ExportJobs.java, JobStore.java and ToolTracing.java"
+  }
+ ],
+ "verdict": "The lab teaches, with a task for each, most of what the server's own code needs in production: state, sign-in on the server's side, rights, evaluation, traces and versions. But nothing is ever deployed, no real client can sign in, the image it ships would not start, and metrics, limits and failures behind the server get a sentence or nothing."
+}

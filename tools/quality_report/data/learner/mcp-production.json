@@ -1,0 +1,481 @@
+{
+ "lab": "mcp-production",
+ "chapters": [
+  {
+   "id": "opsdesk-today",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "The MCP specification's overview page for the protocol part, and Michael Feathers' Working Effectively with Legacy Code for taking over a codebase.",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/01-opsdesk-today.md:186",
+     "quote": "line=\"164-250\"",
+     "what_happens": "The lesson page selects these lines in the editor (read from frontend/src/pages/LabPage.tsx, not seen in a browser), which looks like \"delete this\". But lines 238 to 250 are withRunbookLink, which get_incident needs. With the selection deleted, both tasks fail with \"Not yet: the project does not compile: com/opsdesk/IncidentTools.java:[62,27] cannot find symbol.\", and nothing says that too much was deleted. The step before it (line 161) has the same range.",
+     "fix": "Use line=\"164-236\" in both steps."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/01-opsdesk-today.md:187",
+     "quote": "delete the TODO, the `rollback_deploy` method and its helper `askForApproval`",
+     "what_happens": "A learner who deletes the method, the helper, the import and the record but leaves the TODO comment is refused with a false message: \"Not yet: IncidentTools still has a method that takes McpSyncRequestContext (the old rollback_deploy).\" The word stands only in the comment.",
+     "fix": "Strip comments before searching, or say \"the TODO comment is still there; delete it too\"."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/mcp-production/chapters/01-opsdesk-today.md:188",
+     "quote": "down to the comment above `withRunbookLink`",
+     "what_happens": "Is that comment deleted or kept? The comment belongs to the next method and must stay.",
+     "fix": "Write \"lines 164 to 236; keep the comment above withRunbookLink\"."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/mcp-production/chapters/01-opsdesk-today.md:50",
+     "quote": "Now `application.properties`, top to bottom.",
+     "what_happens": "One paragraph explains the protocol, three headers, a second model, a \"small retry budget\" (not explained), caching hints, three refusal codes and the key. I read it twice.",
+     "fix": "Make it a table: lines, setting, what it does. Say what is retried and how often."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/mcp-production/chapters/01-opsdesk-today.md:136",
+     "quote": "then one row per service",
+     "what_happens": "Counting resolved incidents too, or writing \"-\" instead of none, gives \"Not yet: every service needs its row: name, open incidents, the worst one (or none).\" It does not say which row is wrong or what was expected.",
+     "fix": "Name the first wrong row: expected \"| checkout | 2 | SEV2 INC-2041 |\", got ..."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "desk_overview",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "clean_start",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "desk_overview",
+    "what": "Built with streams, CacheScope imported instead of written in full, other method and variable names, no line break after the last row.",
+    "accepted": true,
+    "message": "opsdesk://overview gives one row per service (5), with the right counts and worst incidents, public for a minute."
+   },
+   "wrong_answer": {
+    "task": "clean_start",
+    "what": "Everything deleted except the TODO comment. (Deleting the lines the page selects is refused too, with only \"cannot find symbol\".)",
+    "refused": true,
+    "message": "Not yet: IncidentTools still has a method that takes McpSyncRequestContext (the old rollback_deploy). A MODERN server skips it, so it is code nobody can call. Delete it, askForApproval, and the import.",
+    "helps": false
+   }
+  },
+  {
+   "id": "round-trips",
+   "clarity": 3,
+   "depth": 4,
+   "interest": 5,
+   "task": 2,
+   "compared_with": "The MCP specification 2026-07-28 page Multi Round-Trip Requests. Interest 5: the specification states the rules; this chapter opens the sealed state, changes it, puts another draft under it and moves it to a second copy, all with real output. Depth stays 4 because the finish step it teaches is unsafe.",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "labs/mcp-production/chapters/03-round-trips.md:147",
+     "quote": "cd /workspace/03-round-trips && mvn -q -o package -DskipTests && (java -jar target/opsdesk-1.0.0.jar",
+     "what_happens": "This command leaves a jar of 137,596,449 bytes in the workspace, and three lines later the lesson says \"Press Check\". Check then answers HTTP 413, \"Your workspace is larger than 20 MB, delete some files and try again\", and grades nothing, in this chapter and in every other chapter of the course, until the learner finds and deletes target/. My correct code was refused; without target/ it passed. The cause is backend/app/checker.py:97-121: copy_workspace copies the whole workspace, and backend/app/workspace_files.py:18 does not ignore target. Other courses break the same way, which I confirmed on two extra machines: mcp-servers 09-stdio.md:85 (a jar of 137,586,228 bytes, Check refused), and spring-boot-first-api, where one jar is 20,671,800 bytes, so chapter 0 still works, but after chapter 1's own command (01-how-the-web-works.md:211) Check refuses both chapters. 29 of its chapters run mvn package.",
+     "fix": "In copy_workspace skip target folders that stand next to a pom.xml (Check passed without them), and build and dist too. Let the message name the biggest folder. Add a test that runs a course's commands in one workspace, chapter after chapter, and presses Check."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "labs/mcp-production/chapters/03-round-trips.md:81",
+     "quote": "Check `problem(...)` again (it",
+     "what_happens": "The steps look at the change freeze only on the first call, and never compare the version on the form with the version that runs now. I followed them literally. Two drafts for checkout, one approval (CHG-5012), both forms say \"from v413 to v412\". Confirm the first: \"checkout rolled back from v413 to v412. Change approval: CHG-5012.\" Confirm the second: \"checkout rolled back from v413 to v411.\" That is a version nobody confirmed, during the freeze, without an approval. With two search drafts the second confirmation answers \"Index -1 out of bounds for length 0\" and search stays broken. Check passes this code, the course's own later code has the same gap (starter/11-ship-it, RollbackDrafts.java:145-175), and no chapter mentions it (I searched all eleven).",
+     "fix": "Teach it as the point of the retry: look at the world again. Refuse unless deploys.current(service) equals the draft's from(), and check the freeze and its approval again. My version answers \"This draft is out of date: checkout now runs v412, not v413. Make a new draft.\" and passes Check. The approvals must then be shared between copies too (see the problem at line 125). Add the two-draft case to Check."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/03-round-trips.md:84",
+     "quote": "then `drafts.use(handle)`",
+     "what_happens": "Without that call the task still passes, and Check even says that the code \"refused a confirmation for another draft and a replay\". By hand, the replay on checkout is carried out again: \"checkout rolled back from v413 to v411.\"",
+     "fix": "Replay on a service that still has older versions, and expect \"already carried out\"."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/03-round-trips.md:84",
+     "quote": "Roll back only on `accept` with `confirm` true;",
+     "what_happens": "Code that looks only at the action and ignores the box passes. By hand, a form sent back with \"confirm\": false gives \"search rolled back from v151 to v150.\"",
+     "fix": "Send accept with confirm false in Check, and expect that nothing changes."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/03-round-trips.md:125",
+     "quote": "Two things must be shared for a retry to finish anywhere:",
+     "what_happens": "For a frozen service there is a third: the approvals. ApprovalStore keeps them in memory in each copy. I approved CHG-5012 on the copy on 8080, asked there and confirmed on 8081: \"checkout rolled back from v413 to v412.\", with no approval named. CHG-5012 was still unused on 8080, so a new draft there was carried out with it as well: \"checkout rolled back from v413 to v412. Change approval: CHG-5012.\" One approval, two rollbacks.",
+     "fix": "Keep approvals in opsdesk.shared-dir like the drafts, add them to the table, and let Check use an approval across the two copies."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/03-round-trips.md:95",
+     "quote": "Then the retry with",
+     "what_happens": "There is no command for the two calls that the chapter is about. The learner must work out alone that inputResponses and requestState go inside params next to arguments, how to set MCP_CAPABILITIES, that the service is written SEARCH in capitals, and how to carry the state from one answer into the next call. Line 150 again shows only \"bash modern.sh ...\".",
+     "fix": "Give a small script, ask-and-retry.sh, with the two calls and jq for the state, and use it in both tasks."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/03-round-trips.md:72",
+     "quote": "Your turn: ask, then finish on retry",
+     "what_happens": "About ten new names at once (CallToolOutcome, InputRequiredResult, ElicitFormRequest, isRetry, requestState, inputResponse, ModernResults and more), two different classes called McpSchema, and no worked example (chapter 1 has one). approvals.request(service, change, sessionId) asks for a session id although the 2026 protocol has no sessions; I had to guess null.",
+     "fix": "Add a worked example of another tool with a form and a retry (for example closing an incident), name both McpSchema packages, and drop the sessionId parameter or say \"pass null\"."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "labs/mcp-production/chapters/03-round-trips.md:141",
+     "quote": "With no",
+     "what_happens": "The lesson says the key must have no default, so that a copy without it fails at once. ${OPSDESK_STATE_SECRET:some-default} passes. A key written straight into the file is refused with a good message.",
+     "fix": "Refuse a colon with a default inside the placeholder."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/mcp-production/chapters/03-round-trips.md:140",
+     "quote": "line=\"33-37\"",
+     "what_happens": "The page selects the API key and the draft lifetime. The TODO for this task is on lines 42 and 43. Line 107 has the same range.",
+     "fix": "Use line=\"42-43\"."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "labs/mcp-production/starter/03-round-trips/src/main/java/com/opsdesk/RollbackDrafts.java:20",
+     "quote": "Rollbacks in two steps: a draft first (this chapter), carried out later with its handle (chapter 3).",
+     "what_happens": "This is chapter 3's own starter file: the draft was the last chapter, and carrying it out is this one.",
+     "fix": "Write \"a draft first (chapter 2), carried out here\"."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "input_required",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "two_replicas",
+     "first_try": false,
+     "tries": 2,
+     "why_failed": "My code was right and passed before the lesson's last command. Then I ran that command, as the lesson says, and pressed Check: HTTP 413, \"Your workspace is larger than 20 MB\". It passed again after I deleted target/.",
+     "fault": "check",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "input_required",
+    "what": "A stricter retry that looks at the freeze and the running version again, with another structure and other wording.",
+    "accepted": true,
+    "message": "rollback_deploy asked first (input_required, with the handle as request state), refused a confirmation for another draft and a replay, kept storefront on decline, and rolled back on confirm."
+   },
+   "wrong_answer": {
+    "task": "input_required",
+    "what": "drafts.use(handle) forgotten and the confirm box not looked at; each mistake alone is accepted too. Never comparing the state with the argument is refused, with an excellent message.",
+    "refused": false,
+    "message": "rollback_deploy asked first (input_required, with the handle as request state), refused a confirmation for another draft and a replay, kept storefront on decline, and rolled back on confirm.",
+    "helps": false
+   }
+  },
+  {
+   "id": "scopes-and-tenants",
+   "clarity": 3,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "The MCP specification 2026-07-28 pages Authorization and Streamable HTTP, and the OAuth 2.0 Resource Server part of the Spring Security reference.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "labs/mcp-production/chapters/07-scopes-and-tenants.md:42",
+     "quote": "Where to check? On the 2026-07-28 protocol, every `tools/call` carries its tool's name in the `Mcp-Name` header, and Opsdesk already refuses a request whose header disagrees with its body (error -32020). So Spring Security can decide before MCP runs, with an ordinary request matcher:",
+     "what_happens": "The conclusion is false. The specification allows an encoded header value, =?base64?...?=, and MCP decodes it before it compares, but the lesson's matcher does not. A payments token with only incidents:read and the header Mcp-Name: =?base64?YWNrbm93bGVkZ2VfaW5jaWRlbnQ=?= got HTTP 200 and \"INC-2038 acknowledged by mallory.\", and it could draft a checkout rollback. The specification says that servers and intermediaries that inspect these values MUST decode them (Streamable HTTP, Value Encoding). Check passes this code, the quiz on lines 143 to 151 repeats the claim, and the course's own SecurityConfig in the starters of chapters 8 to 11 has the hole (tried on chapter 11's release code: \"INC-2038 acknowledged by payments-oncall.\"). A wrong, missing, doubled or differently cased header is refused correctly.",
+     "fix": "Decode before comparing: if (name.startsWith(\"=?base64?\") && name.endsWith(\"?=\")) name = new String(Base64.getDecoder().decode(name.substring(9, name.length() - 2)), UTF_8); with this line the same request gets 403. Teach it as part of the lesson, fix the later starters, and add an encoded header to Check."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/07-scopes-and-tenants.md:45",
+     "quote": "`requestMatchers(r -> WRITE_TOOLS.contains(r.getHeader(\"Mcp-Name\"))).hasAuthority(\"SCOPE_incidents:write\")`",
+     "what_happens": "Copied as it stands, with the natural Set.of(...), this line throws on every request without that header, tools/list included. My honest first try failed here. Check's message is excellent: \"check the header is there before looking it up (Set.of(...).contains(null) throws)\".",
+     "fix": "Show the null check in the lesson, in a small method isWriteTool(request) that also decodes the header."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/07-scopes-and-tenants.md:121",
+     "quote": "unless `caller.team()` equals `i.team()`",
+     "what_happens": "team() returns Optional<String>. Written literally, caller.team().equals(i.team()) compiles, is always false and refuses everybody. Check only says \"Not yet: a payments engineer may acknowledge INC-2041.\", which does not point to the cause. Line 123 has the same wording.",
+     "fix": "Say that team() is an Optional because a token may have no team, and show one comparison. In Check, add \"caller.team() is an Optional: compare its value\"."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/07-scopes-and-tenants.md:125",
+     "quote": "Use it in `draftStatus` and in `problem(...)` instead of `drafts.find`",
+     "what_happens": "If only draftStatus is changed, Check passes with \"another engineer's draft looks like no draft at all\". By hand, a payments engineer then carried out growth's draft: \"search rolled back from v151 to v150.\"",
+     "fix": "In Check, let another engineer call rollback_deploy with the handle and expect \"No draft\"."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/07-scopes-and-tenants.md:77",
+     "quote": "call a write tool with the assistant's read-only token.",
+     "what_happens": "The chapter has no command to run at all, and the captured 403 cannot be produced with the scripts in the folder: modern.sh prints only the JSON and hides the status line and the headers. I had to write my own curl.",
+     "fix": "Add the commands: start both programs, get the token, and a curl -i (or a modern.sh -i) that shows status and headers."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/07-scopes-and-tenants.md:72",
+     "quote": "3. An `accessDeniedHandler` on `oauth2ResourceServer`: status 403, and",
+     "what_happens": "The learner must write a Spring Security handler with no example: not its three parameters, not where it goes, not how to find the needed scope inside it. The Spring Boot course they are asked for (chapters 0 to 11) stops before security.",
+     "fix": "Add a worked example: a handler for another service that names one fixed scope."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "labs/mcp-production/chapters/07-scopes-and-tenants.md:2",
+     "quote": "Kaveri Cloud's read-only on-call assistant has a token;",
+     "what_happens": "The assistant is not read-only at the sign-in service: signin's application.properties, line 9, gives it incidents:read and incidents:write, and when I asked for both, the token held both. The table on line 39 gives incidents:write to on-call engineers only.",
+     "fix": "Register the assistant with incidents:read only. It then also shows a step-up that is refused."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "labs/mcp-production/chapters/07-scopes-and-tenants.md:69",
+     "quote": "1. A set `WRITE_TOOLS` with the four write tools.",
+     "what_happens": "Leaving cancel_job out of the set passes.",
+     "fix": "Try each of the four tools with a read token."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/mcp-production/chapters/07-scopes-and-tenants.md:45",
+     "quote": "Spring turns each scope in the token into an authority named `SCOPE_` plus the scope.",
+     "what_happens": "Forgetting the prefix gives \"Not yet: a token with incidents:read must be able to read.\" and, for the other task, a false \"a growth engineer acknowledged INC-2041\".",
+     "fix": "Let the message name the prefix, and let team_isolation stop early when every call is refused."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/mcp-production/chapters/07-scopes-and-tenants.md:178",
+     "quote": "MCP specification 2025-11-25, \"Authorization\" (scope challenge and step-up)",
+     "what_happens": "The course teaches the 2026-07-28 revision, and that revision's Authorization page has both sections. The reader is sent to the older one.",
+     "fix": "Name the 2026-07-28 page."
+    }
+   ],
+   "commands": {
+    "ran": 0,
+    "worked": 0,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "tool_scopes",
+     "first_try": false,
+     "tries": 2,
+     "why_failed": "The lesson's own matcher with Set.of(...) throws when a request has no Mcp-Name header, so tools/list failed. The message named the cause and the second try passed.",
+     "fault": "lesson",
+     "used_hints": false
+    },
+    {
+     "id": "team_isolation",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "tool_scopes",
+    "what": "One access(...) rule with a method scopeFor(request) that also decodes an encoded Mcp-Name, a shorter JSON body, and teams compared with caller.team().filter(i.team()::equals).isEmpty().",
+    "accepted": true,
+    "message": "Read tokens read; a write tool with a read token gets 403 naming incidents:write; the switch needs opsdesk:admin."
+   },
+   "wrong_answer": {
+    "task": "team_isolation",
+    "what": "The owner is checked in draft_status only; problem(...) still uses drafts.find, so another engineer can carry the draft out. \"This draft is not yours\" and a missing accessDeniedHandler are refused, with very good messages.",
+    "refused": false,
+    "message": "Each team acknowledges and drafts only its own; another engineer's draft looks like no draft at all.",
+    "helps": false
+   }
+  },
+  {
+   "id": "ship-it",
+   "clarity": 3,
+   "depth": 4,
+   "interest": 4,
+   "task": 2,
+   "compared_with": "The MCP Registry documentation (About, Package types, Versioning), which shows a complete server.json for every kind of package.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "high",
+     "where": "labs/mcp-production/chapters/11-ship-it.md:66",
+     "quote": "1. Complete `server.json` as in the table above.",
+     "what_happens": "The JSON names for a package are nowhere: not in the table (lines 40 to 46), not in the starter file (it has only name, description and version), not in the hints. My guess was refused: \"Not yet: describe the container image as a package: registryType oci, identifier registry/namespace/repository:tag, transport stdio.\" I wrote \"transport\": \"stdio\", as that sentence reads, and got the same sentence again. Only \"transport\": {\"type\": \"stdio\"} passes. What is left to the learner is the JSON schema behind the $schema address.",
+     "fix": "Add a worked example: a complete server.json of another server, with one package and one remote. And let Check say that transport must be an object."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/11-ship-it.md:8",
+     "quote": "`get_incident` is the only Opsdesk tool named verb first. Every other read tool is noun first",
+     "what_happens": "The starter's own tool list says otherwise. search_incidents, export_logs and summarise_incident are read tools named verb first, and so are acknowledge_incident, start_log_export, cancel_job, draft_rollback and rollback_deploy. The reason for the main task is visibly false, and the starter's TODO (IncidentTools.java:61) repeats it.",
+     "fix": "Give a true reason, for example: incident_timeline, incident_history and incident_notes sit together in a sorted list, and get_incident is lost among other tools."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/11-ship-it.md:146",
+     "quote": "A new version (1.1.1, or 1.1.0-1 for a metadata-only change), because a published version cannot change",
+     "what_happens": "In the question 1.1.0 is already published. By semantic versioning 1.1.0-1 sorts before 1.1.0, and the registry's Versioning page warns that such a version, published after the regular one, will not be marked as latest. Clients that take the latest version would keep seeing the typo.",
+     "fix": "Make 1.1.1 the answer, and explain when the suffix helps: only when it is planned before the regular version comes out."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/11-ship-it.md:126",
+     "quote": "a read token gets 403 naming the scope",
+     "what_happens": "Not on the course's own 1.1.0 code: with an encoded Mcp-Name header a read token got HTTP 200 and \"INC-2038 acknowledged by payments-oncall.\" (the hole from chapter 7).",
+     "fix": "Fix isWriteTool in the starters, and add the encoded header to this line's proof."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "labs/mcp-production/chapters/11-ship-it.md:43",
+     "quote": "reverse DNS of a domain you own, then the server: `cloud.kaveri/opsdesk` (Kaveri Cloud owns `kaveri.cloud`)",
+     "what_happens": "The likely mistake, kaveri.cloud/opsdesk in server.json and in the label, passes: \"kaveri.cloud/opsdesk 1.1.0: an OCI image with its ownership label and a remote URL, every version in agreement.\"",
+     "fix": "Compare the name with cloud.kaveri/opsdesk and say \"the domain is written backwards\"."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "labs/mcp-production/chapters/11-ship-it.md:92",
+     "quote": "why must the alias call the new method instead of keeping its own copy of the code?",
+     "what_happens": "An alias with its own shorter code, without the runbook link, passes, and Check says \"get_incident still answers the same\".",
+     "fix": "Compare the whole result of both tools, links included."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "labs/mcp-production/chapters/11-ship-it.md:67",
+     "quote": "add `LABEL io.modelcontextprotocol.server.name=\"cloud.kaveri/opsdesk\"`",
+     "what_happens": "Docker accepts the same label with a quoted key, with no quotes, two labels in one instruction, or in lower case. All four are refused. The message shows the one accepted line, so it costs little time.",
+     "fix": "Read LABEL instructions without regard to case, quotes and position."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "labs/mcp-production/chapters/11-ship-it.md:22",
+     "quote": "The **container** was standard: any port with the right crane could",
+     "what_happens": "Not in 1956. McLean's boxes were 35 feet long, a size of his own; the international standard (ISO 668, first published in 1968) chose other lengths, 20 and 40 feet, and his company had to convert ships.",
+     "fix": "Write \"Once containers were standardised in the 1960s, any port with the right crane could load them\"."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/mcp-production/chapters/11-ship-it.md:34",
+     "quote": "is the official catalogue of publicly available MCP servers.",
+     "what_happens": "The registry's own pages say that it is still in preview and that breaking changes or data resets may come. The lesson does not.",
+     "fix": "Add half a sentence: it is still in preview."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/mcp-production/chapters/11-ship-it.md:98",
+     "quote": "titled as the old name",
+     "what_happens": "The old tool's title is \"Incident details\". Should the alias keep it, or be called get_incident? I could not tell.",
+     "fix": "Write the title to use."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "labs/mcp-production/chapters/11-ship-it.md:102",
+     "quote": "Restart Opsdesk. Captured in this lab with the finished code, the two tools in `tools/list`, and what `server/discover`",
+     "what_happens": "No command is given for the captured output, here or anywhere in the chapter.",
+     "fix": "Add the two modern.sh lines with their jq filters."
+    }
+   ],
+   "commands": {
+    "ran": 0,
+    "worked": 0,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "server_json",
+     "first_try": false,
+     "tries": 3,
+     "why_failed": "First try: I guessed the package's field names, because the lesson does not show them. Second try: \"transport\": \"stdio\", as Check's message reads, and the same message came back. Third try: transport as an object.",
+     "fault": "lesson",
+     "used_hints": false
+    },
+    {
+     "id": "deprecated_alias",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "server_json",
+    "what": "The same label written another legal way (a quoted key). The alias in a class of its own with other wording was accepted for deprecated_alias.",
+    "accepted": false,
+    "message": "Not yet: the registry checks an image's owner by its label: LABEL io.modelcontextprotocol.server.name=\"cloud.kaveri/opsdesk\" in the Dockerfile."
+   },
+   "wrong_answer": {
+    "task": "server_json",
+    "what": "The domain not reversed: kaveri.cloud/opsdesk in server.json and in the Dockerfile. Removing the old name, forgetting the image tag and an alias without \"Deprecated\" were refused, with good messages.",
+    "refused": false,
+    "message": "kaveri.cloud/opsdesk 1.1.0: an OCI image with its ownership label and a remote URL, every version in agreement.",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "Real evidence. Every captured output I tried to reproduce came out the same (the 401, the 403, -32602, -32021, the opened request state, the release's tool list), and most Check messages name the true cause, for example that Set.of(...).contains(null) throws.",
+ "weakest_thing": "Following the text exactly fails where it matters most. The build command in chapter 3 makes Check refuse everything, the confirmation it teaches can roll checkout back to a version nobody confirmed during the freeze, chapter 7's scope rule is passed with an encoded header, and chapter 11 never shows what a server.json looks like. Check passes the unsafe version of both safety rules.",
+ "world_class": "no",
+ "why": "The ideas, the stories and the depth are those of a top course, on a subject that few others teach. But four chapters gave four high problems: one stops every learner who follows the text, two teach unsafe code in a course about production safety, and one leaves the learner guessing. With those fixed, and with checks that test the safety rules the chapters teach, it would be close to world class."
+}

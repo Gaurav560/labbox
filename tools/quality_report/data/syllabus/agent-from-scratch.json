@@ -1,0 +1,497 @@
+{
+ "lab": "agent-from-scratch",
+ "courses": [
+  {
+   "key": "A",
+   "name": "Build an AI Agent in Python",
+   "by": "Boot.dev Team (video version by Lane Wagner)",
+   "platform": "Boot.dev",
+   "url": "https://www.boot.dev/courses/build-ai-agent-python",
+   "size": "4 chapters, 20 lessons, about 12 h",
+   "rating": "4.4 (the page shows 2,179 beside it)",
+   "learners": "21,055",
+   "updated": "not shown on the page",
+   "why_best": "The most taken framework-free agent course found, in Python; a 2 hour video version is free on freeCodeCamp's YouTube channel (3 September 2025).",
+   "syllabus_from": "The course page: all 4 chapters with their descriptions and lesson counts. Lesson titles were visible only for chapter 1 (from the first lesson's public page). The tool list comes from a learner's public repository of the finished project.",
+   "hands_on": "Learners build a small coding agent in their own editor that must fix a real bug. The page does not say how the work is checked."
+  },
+  {
+   "key": "B",
+   "name": "AI Agents Fundamentals, v2 (create a CLI agent from scratch)",
+   "by": "Scott Moss",
+   "platform": "Master.dev (frontendmasters.com now redirects there)",
+   "url": "https://master.dev/courses/ai-agents-v2/",
+   "size": "37 lessons, 7 h 10 min",
+   "rating": "4.8",
+   "learners": "",
+   "updated": "published 20 January 2026",
+   "why_best": "The top-rated paid video course that builds an agent with no framework, rewritten in 2026 with evals, context management and approvals.",
+   "syllabus_from": "The course page: the full lesson list with times, plus the course's own notes site (publish.obsidian.md/agents-v2).",
+   "hands_on": "Code-along in TypeScript and Node.js, with a quiz mode. The page shows no automatic checking of code."
+  },
+  {
+   "key": "C",
+   "name": "Build an AI Agent (From Scratch)",
+   "by": "Jungjun Hur and Younghee Song",
+   "platform": "Manning (book and code)",
+   "url": "https://www.manning.com/books/build-an-ai-agent-from-scratch",
+   "size": "10 chapters, 336 pages",
+   "rating": "",
+   "learners": "",
+   "updated": "July 2026",
+   "why_best": "The standard book on the subject: one framework-free Python agent grown chapter by chapter and measured on the GAIA benchmark.",
+   "syllabus_from": "The publisher's online reader: the 'This chapter covers' list and the visible section headings of chapters 2 to 10 (later sections of some chapters were not visible), plus the README of the book's public repository (shangrilar/ai-agent-from-scratch).",
+   "hands_on": "Notebooks for chapters 2 to 10 and a Python package with tests that run without API keys. Nobody checks the reader's work."
+  },
+  {
+   "key": "D",
+   "name": "AI Agents and Agentic AI with Python & Generative AI",
+   "by": "Jules White, Vanderbilt University",
+   "platform": "Coursera",
+   "url": "https://www.coursera.org/learn/ai-agents-python",
+   "size": "5 modules, about 11 h",
+   "rating": "4.6 (510 reviews)",
+   "learners": "108,296 enrolled",
+   "updated": "not shown on the page",
+   "why_best": "The university course on this subject with by far the most learners; it writes its own small agent framework in Python.",
+   "syllabus_from": "The course page: the full list of modules, videos, readings and assignments.",
+   "hands_on": "Code to try out and extend, and quizzes. No graded coding lab is listed on the page."
+  },
+  {
+   "key": "E",
+   "name": "Tutorial: Build a tool-using agent, with the guide Building effective agents",
+   "by": "Anthropic",
+   "platform": "Official docs and engineering blog",
+   "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/build-a-tool-using-agent",
+   "size": "5 steps ('rings') and one long article",
+   "rating": "",
+   "learners": "",
+   "updated": "guide of 19 December 2024; the tutorial is a living page and uses a current model",
+   "why_best": "The model vendor's own path from one tool call to a hand-written loop; the guide is the one other courses quote.",
+   "syllabus_from": "Both pages read to the end.",
+   "hands_on": "Complete programs to run at each step. No exercises and no checking."
+  }
+ ],
+ "topics": [
+  {
+   "topic": "What an agent is, and how it differs from a chatbot",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-the-loop.md, 02-first-tool.md",
+   "note": ""
+  },
+  {
+   "topic": "When a fixed workflow is better than an agent",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "langgraph: 05-patterns.md (and the deep dive of 01-why-graphs.md)",
+   "note": "Nothing in this lab: searched workflow, pipeline, fixed steps, when not, simpler. The official guide starts with it."
+  },
+  {
+   "topic": "Calling a model through its API: request, reply, key",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-one-call.md",
+   "note": "Done with plain HTTPS, one level lower than the others, which start from an SDK."
+  },
+  {
+   "topic": "Message roles and the system prompt",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "covered",
+   "where": "01-one-call.md",
+   "note": ""
+  },
+  {
+   "topic": "Writing good instructions for an agent",
+   "taught_by": [
+    "B",
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "06-asking-before-acting.md, 08-gearlog.md",
+   "note": "The system prompt is given ready-made in every chapter. The lab teaches how to word tool results, but no step teaches how to write the agent's own instructions."
+  },
+  {
+   "topic": "The model is stateless: the conversation is a list you send again",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "01-one-call.md",
+   "note": ""
+  },
+  {
+   "topic": "Tokens, usage and what a run costs",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "01-one-call.md, 07-seeing-and-testing.md, 08-gearlog.md",
+   "note": "Tokens and seconds are shown; money is not."
+  },
+  {
+   "topic": "Describing a tool as a JSON schema",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-first-tool.md",
+   "note": ""
+  },
+  {
+   "topic": "Running a tool call and sending the result back with its id",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-first-tool.md",
+   "note": ""
+  },
+  {
+   "topic": "The agent loop: call, run tools, repeat until an answer",
+   "taught_by": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-the-loop.md",
+   "note": ""
+  },
+  {
+   "topic": "Stopping a loop that never ends",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-the-loop.md",
+   "note": ""
+  },
+  {
+   "topic": "Several tool calls in one reply",
+   "taught_by": [
+    "E"
+   ],
+   "ours": "covered",
+   "where": "03-the-loop.md",
+   "note": "All calls are answered, one after another. Running them at the same time is only a deep-dive note."
+  },
+  {
+   "topic": "Tool failures as results the model can read and fix",
+   "taught_by": [
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-many-tools.md",
+   "note": ""
+  },
+  {
+   "topic": "Building a tool's schema from a function",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "04-many-tools.md",
+   "note": ""
+  },
+  {
+   "topic": "Designing tools: names, descriptions, allowed values",
+   "taught_by": [
+    "C",
+    "D",
+    "E"
+   ],
+   "ours": "covered",
+   "where": "02-first-tool.md, 04-many-tools.md",
+   "note": ""
+  },
+  {
+   "topic": "File tools: list, read and write files inside one folder",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched read_file, write_file, list_files, file system, folder. Gearlog's tools work on the team's records only. Also a choice of domain, but three of the five courses build these tools."
+  },
+  {
+   "topic": "Running code or shell commands safely (a sandbox)",
+   "taught_by": [
+    "A",
+    "B",
+    "C"
+   ],
+   "ours": "elsewhere",
+   "where": "agent-security: 11-sandbox-and-secrets.md",
+   "note": ""
+  },
+  {
+   "topic": "A web search tool",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "missing",
+   "where": "",
+   "note": "Searched web search, search tool, tavily, browse. No other lab builds one either."
+  },
+  {
+   "topic": "Trimming the conversation to a token budget",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "05-context-and-memory.md",
+   "note": ""
+  },
+  {
+   "topic": "Compacting or summarising old turns",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "05-context-and-memory.md",
+   "note": "One deep-dive line and one quiz explanation. Taught with code in langgraph 08-long-chats.md and langchain 22-middleware.md."
+  },
+  {
+   "topic": "Memory that survives between sessions",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "covered",
+   "where": "05-context-and-memory.md",
+   "note": ""
+  },
+  {
+   "topic": "Saving a conversation and resuming it later",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "elsewhere",
+   "where": "langgraph: 07-threads.md, 09-durable.md; langchain: 15-memory.md",
+   "note": ""
+  },
+  {
+   "topic": "A person approves risky actions",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "06-asking-before-acting.md",
+   "note": ""
+  },
+  {
+   "topic": "Structured output",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "elsewhere",
+   "where": "langchain: 13-structured.md",
+   "note": ""
+  },
+  {
+   "topic": "Answering from documents (RAG)",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "elsewhere",
+   "where": "rag-vector-databases; langchain: 17 to 20",
+   "note": ""
+  },
+  {
+   "topic": "Planning and reflection",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "langgraph: 14-reflection.md, 22-deep-agents.md",
+   "note": ""
+  },
+  {
+   "topic": "Workflow patterns: chaining, routing, parallel work, orchestrator",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "langgraph: 05-patterns.md, 06-send-command.md",
+   "note": ""
+  },
+  {
+   "topic": "Several agents working together",
+   "taught_by": [
+    "C",
+    "E"
+   ],
+   "ours": "elsewhere",
+   "where": "langgraph: 17-multi-agent.md",
+   "note": ""
+  },
+  {
+   "topic": "MCP: tools from a standard server",
+   "taught_by": [
+    "C"
+   ],
+   "ours": "elsewhere",
+   "where": "mcp-servers; langchain: 21-mcp.md",
+   "note": "Named here twice (08-gearlog.md) as a next step."
+  },
+  {
+   "topic": "Tracing every step",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "07-seeing-and-testing.md",
+   "note": ""
+  },
+  {
+   "topic": "Evaluating real runs with a task set and a grader",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "covered",
+   "where": "08-gearlog.md",
+   "note": "Five requests, each run once. Course B spends 2 h 44 min on evals. Deeper work is in evals-and-observability."
+  },
+  {
+   "topic": "A model as judge, datasets, evals before a release",
+   "taught_by": [
+    "B",
+    "C"
+   ],
+   "ours": "elsewhere",
+   "where": "evals-and-observability: 11-writing-a-judge.md, 09-golden-set.md, 20-the-gate.md; langchain: 26-evals.md",
+   "note": ""
+  },
+  {
+   "topic": "Organising an agent into parts that can grow",
+   "taught_by": [
+    "C",
+    "D"
+   ],
+   "ours": "partly",
+   "where": "08-gearlog.md",
+   "note": "The files are split sensibly and a table maps each part to its name in frameworks. Courses C and D spend a chapter or module on designing the parts first."
+  },
+  {
+   "topic": "Changing the model or provider behind one function",
+   "taught_by": [
+    "A",
+    "C"
+   ],
+   "ours": "partly",
+   "where": "01-one-call.md",
+   "note": "One deep-dive line. Taught in langchain 07-first-app.md."
+  }
+ ],
+ "version": {
+  "ours": "Python 3.12, httpx 0.28.1, pytest 9.2.0; OpenAI's Chat Completions request; the lab's model ai-chat is gpt-4o-mini",
+  "current": "Python 3.15.3 (3.12 gets security fixes until October 2028), httpx 0.29.0, pytest 9.2.0; OpenAI recommends the Responses API for new projects and keeps supporting Chat Completions; gpt-4o-mini is deprecated and stops on 14 January 2027",
+  "source": "https://developers.openai.com/api/docs/deprecations ; https://developers.openai.com/api/docs/models/gpt-6-luna ; https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create ; https://developers.openai.com/api/docs/guides/latest-model/gpt-6-astra.md ; https://developers.openai.com/api/docs/guides/migrate-to-responses ; https://www.python.org/downloads/ ; https://pypi.org/project/httpx/",
+  "problem": "Urgent: OpenAI shuts down gpt-4o-mini on 14 January 2027 (notice of 14 October 2026) and names gpt-6-luna as the replacement. The learner's code calls the alias ai-chat, so it can stay the same only if the gateway is moved in time and sends reasoning_effort none: OpenAI says gpt-6-luna accepts tool calls in Chat Completions only with reasoning_effort none (its default is medium) and that temperature must be removed at any other effort, while this lab sends temperature 0 together with tools from chapter 2 on. The lab's text also names gpt-4o-mini, its 128,000 token window and captured token counts, which will then be out of date. The gateway also adds max_tokens to every request that has no limit. OpenAI now calls that parameter deprecated and says some reasoning models reject it (its pages do not say whether gpt-6-luna does), so max_completion_tokens is the safer name. Smaller point: the lab never mentions the Responses API."
+ },
+ "gaps_to_fix": [
+  {
+   "what": "File tools with limits: list, read and write files inside one folder, refusing paths outside it",
+   "why": "Three of the five benchmark courses build exactly this, and it is what most learners picture when they hear 'agent'. Today every Gearlog tool only reads or writes the team's JSON records.",
+   "size": "a chapter"
+  },
+  {
+   "what": "Summarise (compact) old turns in code, not only drop them",
+   "why": "Two courses teach it with code; here the learner writes only the version that forgets. The lab itself calls the summary 'a common next step'.",
+   "size": "a step"
+  },
+  {
+   "what": "When not to build an agent: a plain script or a fixed workflow instead",
+   "why": "The official guide opens with it and the book's first chapter covers it. This lab tells the learner what frameworks add, but never when an agent is the wrong tool.",
+   "size": "a step"
+  },
+  {
+   "what": "The same request in OpenAI's newer Responses API",
+   "why": "OpenAI recommends it for new projects, and some of its newest models accept tool calls only there. A learner who opens today's OpenAI docs after chapter 1 meets a different request shape with no warning.",
+   "size": "a step"
+  },
+  {
+   "what": "Run the evaluation several times and report how often each request passes",
+   "why": "The lab says one run is one sample, but its grader runs each request once. Course B spends over a third of its time on evals.",
+   "size": "a step"
+  },
+  {
+   "what": "How to write the agent's own instructions",
+   "why": "Three courses teach it; here every system prompt is supplied ready-made.",
+   "size": "a step"
+  }
+ ],
+ "ours_goes_further": [
+  "The first call is a plain HTTPS request that the learner builds by hand; the other courses start from an SDK.",
+  "The learner writes tests with a scripted model, and the tests must fail on two copies of the agent with planted bugs. None of the five lists this as a lesson.",
+  "A dry-run mode and a gate that refuses by default when nobody can confirm.",
+  "The final grade reads the records the agent changed, not only the words of its answer.",
+  "Real captured failures are shown and fixed, for example the model asking again after a person said no."
+ ],
+ "factual_errors": [
+  {
+   "where": "labs/agent-from-scratch/chapters/02-first-tool.md:18-19",
+   "text": "On 13 June 2023 OpenAI added **function calling** to its chat API: you pass tool descriptions as JSON schemas, and the model, trained for it, returns a structured `tool_calls` field instead of text.",
+   "correct": "In June 2023 the parameters were called functions and function_call. OpenAI replaced functions with tools, the form this lab uses, on 6 November 2023.",
+   "source": "https://openai.com/index/function-calling-and-other-api-updates/ ; https://developers.openai.com/api/docs/changelog (6 November 2023)"
+  },
+  {
+   "where": "labs/agent-from-scratch/chapters/03-the-loop.md:19",
+   "text": "It beat models that only reasoned or only acted on question-answering and decision-making benchmarks.",
+   "correct": "It beat acting alone, and beat reasoning alone on fact checking (FEVER, 60.9 against 56.3), but on the question-answering set HotpotQA reasoning alone did slightly better (29.4 against 27.4). The best results came from combining the two.",
+   "source": "https://arxiv.org/abs/2210.03629 (Table 1 and the paragraph 'ReAct vs. CoT')"
+  }
+ ],
+ "verdict": "For a short course it covers the heart of the subject as well as the best ones: raw call, tools, loop, errors, context, memory, approval, tracing, tests and a final grading, all with checked tasks. What is missing next to them is file tools, compaction in code and advice on when not to build an agent, and the model it runs on is switched off on 14 January 2027."
+}

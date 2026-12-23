@@ -1,0 +1,457 @@
+{
+ "lab": "java-basics",
+ "chapters": [
+  {
+   "id": "first-program",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "Head First Java (3rd edition), chapter 1, and MOOC.fi Java Programming I, part 1",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "chapters/01-first-program.md:202-209 and 142 (task hello_shelf)",
+     "quote": "Not yet: Hello.java does not compile yet. Run java Hello.java in the terminal: Java shows the line and a ^ under the problem.",
+     "what_happens": "The worked example right before the task is public class Sunny. A learner who pastes it into Hello.java and changes the two sentences (or who writes public class hello) runs java Hello.java and sees exactly the two right lines, because Java's single-file mode does not compare the class name with the file name. Check says the file does not compile and sends them back to a terminal that shows success. The check's output has no compile message either, and none of the three hints mentions the class name. The learner is stuck on the very first task.",
+     "fix": "When javac's only complaint is the class name, say so: 'your class is called Sunny; a public class in Hello.java must be called Hello'. Add a line to the usual slips: java Hello.java forgives a wrong class name, javac and Check do not. Also print javac's output in the Output tab, as the later chapters do."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/01-first-program.md:216-232 (tasks hello_shelf and fix_first_errors)",
+     "quote": "No result reported (did your code crash?)",
+     "what_happens": "class Hello without the word public is correct Java: java Hello.java and javac + java both print the two lines. Check crashes on it with java.lang.IllegalAccessException: class SelfCheckFirstProgram cannot access a member of class Hello, and both tasks turn red, even a finished FixMe. With class FixMe the second task turns red in the same way. Later chapters (05, 15, 18) accept classes without public.",
+     "fix": "Run the learner's program as its own process, or call setAccessible(true), and report each task separately so one cannot take the other down."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/01-first-program.md:79 and 380",
+     "quote": "still starts with four bytes that spell a joke in hexadecimal: CA FE BA BE",
+     "what_happens": "This is the hook of the whole chapter, but bytes and hexadecimal are never explained, and the joke is not told. Someone who has never programmed sees four pairs of letters and does not know what is funny or why a number has letters. The course promises to explain every term the first time it appears.",
+     "fix": "One sentence at line 79: 'Hexadecimal is a way of writing numbers with sixteen digits, 0 to 9 and then a to f, so some numbers look like words. Read these aloud: cafe babe.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/01-first-program.md:89",
+     "quote": "Look at the bottom of your screen. That dark box is the terminal",
+     "what_happens": "On a first visit a lab opens in Read mode (frontend/src/pages/LabPage.tsx:137), which has no terminal and no editor, so there is no dark box. Pressing Run on line 111's command does open it. Found in the app's code, not seen in a browser.",
+     "fix": "Begin with 'Press Run on the line below. The editor and a dark box, the terminal, open next to this lesson', then describe the box."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-first-program.md:78",
+     "quote": "Java, a name borrowed from the island of Java in Indonesia",
+     "what_happens": "People who were in the room link the name to the coffee they were drinking; none of them mentions the island (InfoWorld, 'So why did they decide to call it Java?').",
+     "fix": "Stop at 'the team picked a new one in a brainstorm: Java', or say what the name really came from."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-first-program.md:108",
+     "quote": "Every chapter of this course has its own folder in /workspace, numbered like the chapter.",
+     "what_happens": "True up to chapter 14. Chapter 15 is in 14b-sorted-maps, chapter 16 in 15-files-and-cli, and the capstone, chapter 19, in 18-capstone.",
+     "fix": "'...numbered almost like the chapter; each lesson tells you its folder.'"
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/01-first-program.md:356-361",
+     "quote": "Crash.java / First.class / First.java / FixMe.java / Hello.java, one per line",
+     "what_happens": "In the terminal ls prints the names side by side on one line.",
+     "fix": "Show it as the terminal does."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/01-first-program.md:372",
+     "quote": "od -A x -t x1 First.class | head -1",
+     "what_happens": "Nothing says what od, the options, | or head do. It reads as a magic spell in a chapter that explains everything else.",
+     "fix": "'od prints a file's raw bytes; head -1 keeps the first line.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-first-program.md:55-56",
+     "quote": "your lab runs Java 21 (released in 2023), one of those",
+     "what_happens": "Nothing says that a newer long-term release exists (Java 25, 2025) in which a first program may be just void main() { IO.println(\"Hello\"); } (JEP 512). A beginner who installs Java at home or opens a new tutorial meets a first program that looks like another language.",
+     "fix": "Two lines in Go deeper: the short form exists since Java 25; this course uses the full form because nearly all existing code does."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/01-first-program.md:190",
+     "quote": "change ... to System.out.println(20 * 3);, save, and run it again",
+     "what_happens": "How to save is never said. The app saves by itself after 0.8 s, so nothing breaks, but a first-timer looks for a button.",
+     "fix": "'The editor saves for you.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-first-program.md:232 (Check on hello_shelf)",
+     "quote": "The lines differ from what Shelf should say. Compare them letter by letter, including the full stops.",
+     "what_happens": "It does not show which line, nor what the program printed. The Go course's same task shows both texts side by side.",
+     "fix": "Show the first line that differs: got and expected."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "hello_shelf",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fix_first_errors",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "hello_shelf",
+    "what": "Three other ways: the app name in a variable joined with +; one println with \\n inside; System.out.print with \\n and String args[]. All accepted. A fourth right answer, class Hello without public, is refused (see problems).",
+    "accepted": true,
+    "message": "Shelf said its first words: a class, a main method and two println lines. Every Java program starts like this."
+   },
+   "wrong_answer": {
+    "task": "hello_shelf",
+    "what": "A typing slip: \"Hello, I am Shelf.\" with a comma instead of the !",
+    "refused": true,
+    "message": "Not yet: The lines differ from what Shelf should say. Compare them letter by letter, including the full stops.",
+    "helps": true
+   }
+  },
+  {
+   "id": "04-loops",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 3,
+   "task": 4,
+   "compared_with": "MOOC.fi Java Programming I, part 2 (Repeating functionality and More loops)",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/05-loops.md:226-232",
+     "quote": "Where should int total = 0; go in a running-total loop? ... Inside the loop it would reset to 0 on every lap.",
+     "what_happens": "A learner who puts int total = 0; inside the loop does not get a reset total. The program does not compile: error: cannot find symbol, symbol: variable total, at return total, because a variable made inside { } ends there. That rule (scope) is not taught in any chapter of the course, so they cannot explain the message. MOOC.fi says it in one sentence: 'If you wish to use a variable after a loop, it needs to be introduced before the loop.'",
+     "fix": "Add a short step before the running total, 'a variable lives inside its braces', with the real javac message, and make the quiz say both things: it would start again on every lap, and it would not exist after the loop."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/05-loops.md:252-253 (Check on both tasks)",
+     "quote": "No result reported (did your code crash?)",
+     "what_happens": "The classic mistake of this chapter, a loop that never ends (I forgot to change i in a while), makes Check wait about 30 seconds and then say this for both tasks. The Output tab is empty. The Go course says 'Timed out after 30 seconds (infinite loop?)' for the same mistake. The capstone's Check does the same as this one.",
+     "fix": "When the check's own time limit stops the code, report 'your loop never ended: does the counter change on every lap?' for the task that was running."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/05-loops.md:237 and 265",
+     "quote": "Loop over a string's characters with toCharArray(), and repeat with while.",
+     "what_happens": "while appears once in the whole course, here, in the optional Go deeper, with no practice, yet the recap says you can now use it. do...while is never mentioned, and a loop inside a loop never appears in any lesson or starter file of the 19 chapters. For someone who has never programmed these are core skills, and the page promises they need nothing else.",
+     "fix": "Move while into the lesson with a small task (how many months until the savings are enough), add one step on a loop inside a loop, and name do...while."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/05-loops.md:6",
+     "quote": "Today you meet Java's three loops",
+     "what_happens": "Java has four; do...while is missing. LabBox's own Go course says so (go-basics/chapters/05-loops.md:3: 'Java has four kinds').",
+     "fix": "'Java's three most used loops', and name the fourth in Go deeper."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-loops.md:112",
+     "quote": "for (int i = 0; i < returned.length; i++) visits positions 0, 1, 2 of a 3-item array",
+     "what_happens": "returned has five items in Week.java, so I read this twice. How to use the position, returned[i], is never shown, although the crash output below comes from exactly that code (Oops.java, which is not in the folder either).",
+     "fix": "Show the four lines of Oops.java, with a 3-item array and returned[i]."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/05-loops.md:73",
+     "quote": "weekTotal(new int[] {12, 9, 15})",
+     "what_happens": "The array was {12, 9, 15, 4, 20} in the first example; here new int[] appears without a word.",
+     "fix": "'new int[] {...} makes an array on the spot, without giving it a name.'"
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/05-loops.md:128-139",
+     "quote": "What does sumTo(5) need to add up?",
+     "what_happens": "The mission already said it (1 + 2 + ... + n). There is no code to predict.",
+     "fix": "Show a loop with < and ask what it prints."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/05-loops.md:57",
+     "quote": "Two lines of loop, five lines of output.",
+     "what_happens": "The loop is three lines with its closing brace.",
+     "fix": "'One println in the loop, five lines of output.'"
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "sum_to",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "count_vowels",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "sum_to",
+    "what": "The formula n * (n + 1) / 2 with an if; a while that counts down; recursion; IntStream.rangeClosed. For count_vowels also a switch in a private helper and a regular expression. All accepted, also with the class or methods not public.",
+    "accepted": true,
+    "message": "Correct, and a loop that never runs leaves 0, so negative n is handled for free."
+   },
+   "wrong_answer": {
+    "task": "sum_to",
+    "what": "i < n instead of i <= n",
+    "refused": true,
+    "message": "Not yet: sumTo(5) gave 10, but it should be 15.",
+    "helps": true
+   }
+  },
+  {
+   "id": "12-files-and-cli",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "MOOC.fi Java Programming I, part 4 (Files and reading data), which reads a CSV into objects but never covers broken rows, exit codes or System.err",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/15-files-and-cli.md:139",
+     "quote": "a map of each category to its total amount, rounded to two decimals",
+     "what_happens": "readTotals with no rounding at all passes.",
+     "fix": "Put amounts whose sum is not exact in the hidden file, such as 0.1 and 0.2 in one category."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/15-files-and-cli.md:201",
+     "quote": "print the categories with the biggest totals first",
+     "what_happens": "This needs the hardest line of the course, Map.Entry.<String, Double>comparingByValue().reversed(). It was taught one chapter earlier, but neither the task nor the lesson says where to look.",
+     "fix": "Add '(chapter 15's ranking)'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/15-files-and-cli.md:198-203",
+     "quote": "args[0] is the CSV file",
+     "what_happens": "With no file name the finished tool ends in ArrayIndexOutOfBoundsException: Index 0 out of bounds, just after the lesson explained that a stack trace frightens people and showed a Usage line with exit code 2 in Args.java.",
+     "fix": "Ask for the same usage line and exit code 2 when there are no words, or say it is left out on purpose."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/15-files-and-cli.md:63-66",
+     "quote": "at java.base/sun.nio.fs.UnixException.translateToIOException(UnixException.java:92)",
+     "what_happens": "The real trace is 13 lines and ends with the useful one, Members.main(Members.java:10). The lesson shows two lines without saying that it was cut.",
+     "fix": "Add '...' and the last line, and say that your own line is the one to look for."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "read_totals",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "summary_cli",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "read_totals",
+    "what": "BufferedReader with plain split and a length check, a TreeMap and a private helper; also Files.lines with groupingBy. For summary_cli: a sorted list of names with printf and Files.exists, and a Summary that does not use Expenses. All accepted.",
+    "accepted": true,
+    "message": "You read a messy real file without crashing, and a missing file comes back as a proper exception."
+   },
+   "wrong_answer": {
+    "task": "summary_cli",
+    "what": "The error is printed to System.err but System.exit(1) is forgotten",
+    "refused": true,
+    "message": "Not yet: for a missing file, System.err should say \"File not found: /tmp/labbox-missing.csv\" and the exit code be 1, with no stack trace; got \"File not found: /tmp/labbox-missing.csv\" and exit code 0.",
+    "helps": true
+   }
+  },
+  {
+   "id": "13-capstone",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "The many-step end projects of MOOC.fi Java Programming and the running BeatBox app of Head First Java",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/18-capstone.md:95-96 (task fix_book)",
+     "quote": "building the hash code from the title as well as the ISBN (two copies with slightly different titles would then be equal but land in different bays",
+     "what_happens": "The lesson warns about exactly this mistake, and Check accepts it: Objects.hash(isbn, title) gives 'Fixed one of Java's most famous bugs'. I showed it is still broken: two books with one ISBN and slightly different titles are equal, and the set does not find the second. The learner leaves with the bug and a green tick.",
+     "fix": "Add a hidden case: same ISBN, different title, must be found in the HashSet and the HashMap."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "medium",
+     "where": "chapters/18-capstone.md:67-68 and 57",
+     "quote": "if (!(o instanceof Card other)) return false;",
+     "what_happens": "instanceof appears nowhere else in the 19 chapters, and the idea of Object (every class inherits from it) is not taught before this page either. The numbered notes under the example skip these lines, so a beginner copies them without understanding.",
+     "fix": "Two notes: 'Object means any object at all. o instanceof Card other asks: is it a Card? If so, call it other.' And one line on Object in chapter 10."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/18-capstone.md:192 and 207-209 (Check on monthly_report)",
+     "quote": "with a blank line before a bad row, the report is MonthlyReport[... badLines=[3]]; line numbers must count the blank line too (it is line 3).",
+     "what_happens": "My wrong answer was [3], and the message says 'it is line 3', which sounds like I am right. The expected [4] is never named. A learner who reports blank lines as bad ([3, 4]) gets the same words, 'must count the blank line too', which is the opposite of what they must do: skip it.",
+     "fix": "As the Go capstone says it: 'BadLines is [3]; it should be [4]. Blank lines are skipped, not reported, but they still count as lines.'"
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/18-capstone.md:271-272",
+     "quote": "Shelf started as two lines of println; it ends as a tested Maven project that reads real data.",
+     "what_happens": "It does not. The capstone is three loose files built with javac -d out *.java: no Maven, no package, no test by the learner, and nothing from the earlier Shelf folders. The two chapters on Maven and JUnit come right before it and are not used.",
+     "fix": "Best: make the capstone a Maven project where the learner also writes one JUnit test for Report. Otherwise drop the sentence."
+    },
+    {
+     "kind": "dull",
+     "severity": "medium",
+     "where": "chapters/18-capstone.md:183-205",
+     "quote": "monthly(path) give back a MonthlyReport with: total, count, average, perCategory, badLines",
+     "what_happens": "This is chapter 16's readTotals again, on a byte-for-byte identical expenses.csv, plus a count, an average and line numbers. I could paste most of my chapter 16 answer. For 60 minutes at the end of a course it is small, and it does not bring Shelf's books, members, loans and fees together.",
+     "fix": "Use new data that belongs to Shelf (a month of loans and late fees), and let the learner design at least one class."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/18-capstone.md:188-191",
+     "quote": "total divided by count, rounded to 2 decimals",
+     "what_happens": "A report without any rounding passes, although the table asks for it in three of the five fields. On the real file the average is then 733.8048780487804, not the 733.8 in the lesson.",
+     "fix": "Use hidden rows whose average and sums need rounding."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/18-capstone.md:8 and 271",
+     "quote": "the seventeen chapters behind you ... all eighteen chapters",
+     "what_happens": "There are 19 chapters since Sorted maps was added, so 18 are behind you. The files' own comments say chapter 19.",
+     "fix": "'eighteen' and 'nineteen'."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/18-capstone.md:256 and 57",
+     "quote": "since Java was first released, in 1995",
+     "what_happens": "Chapter 1's timeline says announced in 1995, first official release in 1996. And on line 57 the inherited hash code is not always 'different for every object'; two may share one, as Quick check 3 of this chapter says.",
+     "fix": "'since Java was announced, in 1995', and 'usually different'."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/18-capstone.md:37",
+     "quote": "same ISBN",
+     "what_happens": "ISBN is not explained in this course.",
+     "fix": "'(the number printed on the back of every book)'."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/18-capstone.md:43",
+     "quote": "home to about 200,000 of its oldest books",
+     "what_happens": "Trinity has moved nearly all of these books into storage for a restoration project.",
+     "fix": "'which held about 200,000 of its oldest books until a restoration began'."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "needs_model": 0
+   },
+   "tasks": [
+    {
+     "id": "fix_book",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "monthly_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "monthly_report",
+    "what": "BufferedReader with an own line counter, BigDecimal sums, a TreeMap and List.copyOf for the bad lines; Objects.hash for the book. Accepted.",
+    "accepted": true,
+    "message": "A complete report from messy data, with the right line numbers. You have finished Java from zero: well done."
+   },
+   "wrong_answer": {
+    "task": "fix_book",
+    "what": "The slip the lesson names: hashCode built from ISBN and title, Objects.hash(isbn, title)",
+    "refused": false,
+    "message": "Fixed one of Java's most famous bugs: equal objects now have equal hash codes, so HashSet and HashMap work.",
+    "helps": false
+   }
+  }
+ ],
+ "best_thing": "The lessons show real messages. All 23 commands gave what the page shows, apart from the layout of one ls and one shortened stack trace, and most Check messages put your own value next to the right one ('sumTo(5) gave 10, but it should be 15'). The files chapter is the best of the four: a messy CSV, the split trap, System.err and exit codes, which the file chapter of MOOC.fi does not teach.",
+ "weakest_thing": "Not enough practice for someone who has never programmed: two small tasks a chapter, a loops chapter that leaves out scope and loops inside loops and hides while, and a capstone that repeats the CSV task of three chapters earlier instead of putting Shelf together.",
+ "world_class": "almost",
+ "why": "The explanations are at the level of the best books, and every one of my eight tasks passed on the first try. But the first task of the course can trap a learner with a false message, Check gives a green tick to a mistake the lesson warns about, and a complete beginner would leave without knowing where a variable lives or how to write a loop inside a loop. These are days of work to fix, not months."
+}
