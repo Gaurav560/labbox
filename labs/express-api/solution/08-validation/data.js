@@ -7,7 +7,7 @@ const apiaries = [
   { id: 3, name: "Tapola Lakeside", village: "Tapola" },
 ];
 
-const hives = [
+const hives = [ // frames: combs covered in bees; status: the keeper's own judgement at the last visit, not a sum
   { id: 1, apiaryId: 1, name: "MR-01", species: "Apis cerana", frames: 8, status: "strong" },
   { id: 2, apiaryId: 1, name: "MR-02", species: "Apis cerana", frames: 6, status: "strong" },
   { id: 3, apiaryId: 1, name: "MR-03", species: "Apis mellifera", frames: 9, status: "weak" },

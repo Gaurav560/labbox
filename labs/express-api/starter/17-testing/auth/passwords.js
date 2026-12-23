@@ -4,6 +4,10 @@ const { promisify } = require("node:util");
 
 const scrypt = promisify(crypto.scrypt);
 
+// The hash of a long random password that was thrown away: it belongs to nobody. Login compares with it when no
+// keeper has the email, so an unknown email costs the same slow work as a known one.
+const DUMMY_HASH = "scrypt$05710507ed5c72edbb1d46afa19d19a6$abbe036ed5111db706d66364eb2e816b4bb9a8457606db2f90c55265265c9087";
+
 // A new hash for a password, with a fresh random salt (used when a keeper sets a password).
 async function hashPassword(password) {
   const salt = crypto.randomBytes(16);
@@ -21,4 +25,4 @@ async function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(actual, expected);
 }
 
-module.exports = { hashPassword, verifyPassword };
+module.exports = { DUMMY_HASH, hashPassword, verifyPassword };

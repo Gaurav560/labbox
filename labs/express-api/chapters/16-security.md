@@ -1,11 +1,16 @@
-:::step{type=story title="Ten thousand guesses a minute"}
-Chapter 15 gave Hivelog passwords. A password is only as strong as the number of guesses an attacker gets. Right now a
-script can call `POST /login` as fast as the network allows, trying common passwords against `ravi@hivelog.example`
-until one works. Nothing slows it down.
+:::step{type=story title="Two thousand guesses a minute"}
+Chapter 15 gave Hivelog passwords. A password is only as strong as the number of guesses an attacker gets. We let a small
+program send wrong passwords for `ravi@hivelog.example` to this lab's Hivelog, as fast as it could: 357 guesses in ten
+seconds, about two thousand a minute, and each one got a polite 401. Nothing slowed the program down. On a bigger server
+it would have been faster still.
 
-And there are smaller holes. Every response announces `X-Powered-By: Express`, telling attackers what to look up. A
-browser on any website in the world can call Hivelog's API with a visitor's browser. None of these is a disaster on its
-own. Security is built in **layers**: each one stops some attacks, and an attacker must get through all of them.
+And there are smaller things. Every response announces `X-Powered-By: Express`, telling attackers what to look up. Any
+website may show Hivelog's pages inside a frame of its own. None of these is a disaster on its own. Security is built in
+**layers**: each one stops some attacks, and an attacker must get through all of them.
+
+One door, on the other hand, is shut too tightly. The cooperative's office has a website of its own,
+`https://office.hivelog.example`, that should show the hives. Browsers will not let its pages read Hivelog until Hivelog
+allows that site by name.
 
 The main gate of Shaniwar Wada, the Peshwas' palace in Pune, built in 1732, carries rows of iron spikes against
 war elephants, and a small door inside it, so that everyday visitors come in one at a time while the great gate stays
@@ -21,15 +26,31 @@ Add helmet's safety headers and a CORS rule for the office site only, then put a
 :::
 
 :::step{type=concept title="Safety headers with helmet"}
-Browsers obey a set of **security headers**: instructions from the server about what the page may do. Writing them by
-hand is easy to get wrong; the **helmet** package sets a sensible set at once. Before and after `app.use(helmet())`,
-for `GET /hives/3` (captured):
+Start this chapter's Hivelog in the first terminal (stop chapter 15's with **Ctrl + C** first):
+
+```bash run
+cd /workspace/16-security && npm run dev
+```
+
+In the second terminal, look at the headers of one answer:
+
+```bash run
+curl -i localhost:3000/hives/3
+```
 
 ```text
 HTTP/1.1 200 OK
 X-Powered-By: Express
 Content-Type: application/json; charset=utf-8
+...
 ```
+
+Browsers obey a set of **security headers**: instructions from the server about what the page may do. Writing them by
+hand is easy to get wrong; the **helmet** package sets a sensible set at once. (This chapter uses three new packages,
+`helmet`, `cors` and `express-rate-limit`. They are in this chapter's `package.json` and already installed in the lab.)
+Both `helmet` and `cors` export one function, so one line at the top of the file loads each of them, as with Express:
+`const helmet = require("helmet");`. Calling it, `helmet()`, makes a middleware, like `express.json()`, and it adds its
+headers to the answers of everything that comes **after** it in `app.js`. With it, the same request gets:
 
 ```text
 HTTP/1.1 200 OK
@@ -46,6 +67,7 @@ X-Frame-Options: SAMEORIGIN
 X-Permitted-Cross-Domain-Policies: none
 X-XSS-Protection: 0
 Content-Type: application/json; charset=utf-8
+...
 ```
 
 `X-Powered-By` is gone, and these are the ones that matter most:
@@ -58,9 +80,19 @@ Content-Type: application/json; charset=utf-8
 | `X-Frame-Options: SAMEORIGIN` | no other site may show these pages inside a frame (a trick for stealing clicks) |
 
 The **Content-Security-Policy** (CSP) is the strongest: if an attacker manages to put a `<script>` into one of
-Hivelog's pages, the browser refuses to run it. It also refuses **your** inline scripts, which is why the dashboard
-from chapter 14 breaks: its table stays on "Loading..." and the browser's console reports that it refused to execute
-an inline script. The fix is to put the code in its own file and load it with `<script src="dashboard.js">`.
+Hivelog's pages, the browser refuses to run it. It also refuses **your** inline scripts, the ones written inside the page,
+so the dashboard from chapter 14 breaks. We tried it: the table stays on "Loading...", and the browser's console says
+
+```text
+Executing inline script violates the following Content Security Policy directive 'script-src 'self''. ... The action has been blocked.
+```
+
+The way out is to keep a page and its code in two files. A page with a map, for example, holds only this line, and the
+code is in `map.js` next to it:
+
+```html
+<script src="map.js"></script>
+```
 :::
 
 :::step{type=concept title="CORS: which websites may call Hivelog"}
@@ -70,20 +102,22 @@ another website. An **origin** is the scheme, host and port: `https://office.hiv
 
 **CORS** (Cross-Origin Resource Sharing) is how a server **relaxes** that rule for chosen sites. The browser sends the
 page's origin in an `Origin` header, and the server answers with `Access-Control-Allow-Origin`. The browser compares
-them and, if they differ, hides the answer from the page. With `cors({ origin: "https://office.hivelog.example" })`
-(captured):
+them and, if they differ, hides the answer from the page. In Express, the `cors` package makes a middleware for it. A
+weather service that lets the pages of one farm read its answers would write:
 
-```text
-$ curl -si -H "Origin: https://office.hivelog.example" localhost:3000/hives/3 | grep -i access-control
-Access-Control-Allow-Origin: https://office.hivelog.example
+```js
+app.use(cors({ origin: "https://farm.example" }));
 ```
+
+Every answer then carries `Access-Control-Allow-Origin: https://farm.example`.
 
 Two things surprise everyone about CORS:
 
-1. **It is the browser that refuses, not the server.** For `Origin: https://evil.example`, Hivelog sent the same
-   header and the full answer:
-   `{"id":3,"apiaryId":1,"name":"MR-03",...}`. curl, scripts and other servers ignore CORS completely. CORS protects
-   **browser users** from other websites; it is not access control. That is chapter 15's job.
+1. **It is the browser that refuses, not the server.** When we asked the finished Hivelog with
+   `Origin: https://evil.example`, it sent the full answer, `{"id":3,"apiaryId":1,"name":"MR-03",...}`, together with the
+   header that names the office. A browser compares the two names and hides the answer from the page. curl, scripts and
+   other servers ignore CORS completely. CORS protects **browser users** from other websites; it is not access control.
+   That is chapter 15's job.
 2. **For changing requests, the browser asks first.** Before a POST with an `Authorization` header, it sends an
    `OPTIONS` request (a **preflight**: "may I?"), and the `cors` package answers it with `204` and the allowed methods
    and headers.
@@ -93,24 +127,39 @@ wrong for anything signed in.
 :::
 
 :::step{type=task task=helmet_cors title="Your turn: helmet, CORS and the dashboard" file="16-security/app.js" line="17-20"}
-Three changes:
+Give Hivelog its safety headers, open it for one website, and repair the dashboard.
 
-1. `helmet()` on every response.
-2. `cors()` for `https://office.hivelog.example` only.
-3. The dashboard's script moved out of `public/index.html` into `public/dashboard.js`, so the CSP lets it run.
+- **helmet's headers on every answer**, and that includes the files in `public/`. A Content-Security-Policy protects
+  pages, so the dashboard needs it most.
+- **CORS** for the pages of `https://office.hivelog.example`, and of no other site.
+- **The dashboard's code in a file of its own**, `public/dashboard.js`, which `public/index.html` loads. The new file holds
+  what stood between the two `<script>` tags, without the tags.
 
-Step by step:
+Save, and look at the front page (`-I` asks for the headers only):
 
-1. At the top of `app.js`: `const helmet = require("helmet");` and `const cors = require("cors");` (both are in the
-   lab's image).
-2. Replace the TODO with `app.use(helmet());` and `app.use(cors({ origin: "https://office.hivelog.example" }));`,
-   right after the logger, before everything else.
-3. Open `public/index.html`. Cut the code between `<script>` and `</script>` into a new file, `public/dashboard.js`,
-   and put `<script src="dashboard.js"></script>` where the script was.
-4. Open the Preview tab: the table fills again. Then compare the headers with `curl -sI localhost:3000/hives/3`.
+```bash run
+curl -I localhost:3000/
+```
+
+```text
+HTTP/1.1 200 OK
+Content-Security-Policy: default-src 'self';base-uri 'self';font-src 'self' https: data:;...
+...
+X-XSS-Protection: 0
+Access-Control-Allow-Origin: https://office.hivelog.example
+Vary: Origin
+...
+Content-Type: text/html; charset=utf-8
+...
+```
+
+`X-Powered-By` is gone, the policy is there, and one site is allowed. Then open the Preview tab: the table fills again,
+now from `dashboard.js`.
 
 The usual slips:
 
+- **`helmet()` below `express.static`.** The static files are sent before helmet gets its turn, so the page itself has no
+  policy.
 - **`cors()` with no options**: every website is allowed, and Check says `cors() with no options does that`.
 - **Leaving the inline script.** The headers are right and the dashboard is broken; Check finds the inline script.
 
@@ -120,24 +169,42 @@ Press **Check**.
 :::step{type=concept title="Rate limits"}
 A **rate limit** caps how many requests one client may make in a period: "5 login attempts per 15 minutes per address".
 Beyond it, the server answers **429 Too Many Requests** without doing the work. For logins this is decisive: a script
-that could try ten thousand passwords a minute now gets five every quarter of an hour, 480 a day.
+that could try two thousand passwords a minute now gets five every quarter of an hour, 480 a day.
 
-The `express-rate-limit` package counts requests per IP address in memory:
+The `express-rate-limit` package counts requests per IP address in memory. Here it is on another route, the CSV export of
+chapter 14, which reads the whole table every time. Ten a minute are enough for anybody:
 
 ```js
 const { rateLimit } = require("express-rate-limit");
 
-const loginLimit = rateLimit({
-  windowMs: 15 * 60 * 1000,          // the period: 15 minutes, in milliseconds
-  limit: 5,                          // requests allowed per address in that period
-  standardHeaders: "draft-8",        // send the standard RateLimit headers
-  legacyHeaders: false,              // and not the older X-RateLimit-* ones
-  message: { error: "too many login attempts, try again in 15 minutes" },
+const exportLimit = rateLimit({
+  windowMs: 60 * 1000,          // the period, in milliseconds: one minute
+  limit: 10,                    // requests allowed per address in that period
+  standardHeaders: "draft-8",   // send the standard RateLimit headers
+  legacyHeaders: false,         // and not the older X-RateLimit-* ones
+  message: { error: "too many downloads, try again in a minute" },
 });
-app.use("/login", loginLimit, loginRouter);
+app.use("/harvests/export.csv", exportLimit);
 ```
 
-`app.use(path, limiter, router)`: the limiter runs first, only for `/login`.
+We tried it. Ten downloads worked, and the eleventh got:
+
+```text
+HTTP/1.1 429 Too Many Requests
+...
+RateLimit: "10-in-1min"; r=0; t=60
+RateLimit-Policy: "10-in-1min"; q=10; w=60; pk=:YmIwY2Q1MTM2YWU1:
+Retry-After: 60
+...
+
+{"error":"too many downloads, try again in a minute"}
+```
+
+`q=10; w=60` is the rule: ten requests in a window of 60 seconds. `r=0` is how many are left, `t=60` the seconds until the
+window starts again, and `Retry-After` tells any client how long to wait.
+
+A limiter is a middleware like every other, so `app.use(path, limiter, router)` works too: Express goes from left to right,
+and the router only sees the requests that the limiter lets through.
 
 **Where does the address come from?** `req.ip`, the address of whoever connected. On a real server Hivelog sits behind a
 **proxy** (a load balancer, or nginx), so every request seems to come from the proxy, and all keepers would share one
@@ -152,44 +219,63 @@ a single 429. Hivelog in this lab leaves it off.
 With the limit in place, a keeper mistypes their password five times. On the sixth try they type it correctly. What do
 they get?
 :::
-- [ ] 200 and a token: the password is right
-- [x] 429: the limit counts attempts, not failures, and the sixth attempt is refused before the password is checked
-- [ ] 401
+- [ ] 200 and a token, because the password is right
+- [x] 429, because the limit counts attempts, right or wrong
+- [ ] 401, because a login after five failures is not believed
 :::explain
-We tried it: `401 401 401 401 401 429`, and the correct password also got 429 for the rest of the 15 minutes. Some
-services count only failed attempts (`skipSuccessfulRequests: true`); either way, the limiter runs before the route.
+We tried it: `401 401 401 401 401 429`, and the correct password also got 429 for the rest of the 15 minutes. The sixth
+attempt is refused before the password is checked. Some services count only failed attempts
+(`skipSuccessfulRequests: true`); either way, the limiter runs before the route.
 :::
 :::
 
 :::step{type=task task=rate_limit title="Your turn: limit the logins" file="16-security/app.js" line="32-35"}
-Put a rate limit in front of the login router: at most **5 attempts per 15 minutes** from one address, answering
-**429** with `{"error":"too many login attempts, try again in 15 minutes"}` and the standard `RateLimit` headers.
+Put a rate limit in front of the login router.
 
-Step by step:
+- From one address, at most **5 attempts in 15 minutes**. Write the 15 minutes as a small calculation that a reader can
+  check, as the example did with its one minute.
+- The sixth gets **429** and the body `{"error":"too many login attempts, try again in 15 minutes"}`, with the standard
+  `RateLimit` headers.
+- Only `/login` is limited. The other routes stay as they are.
 
-1. At the top: `const { rateLimit } = require("express-rate-limit");`.
-2. Replace the TODO with the `loginLimit` from the concept step, and mount it: `app.use("/login", loginLimit, loginRouter);`
-   (delete the old line that mounted the router alone).
-3. Restart, and try six wrong passwords, then the right one:
+Save, and try six wrong passwords. (`-o /dev/null -w "%{http_code} "` makes curl print only the status code.)
+
+```bash run
+for i in 1 2 3 4 5 6; do curl -s -o /dev/null -w "%{http_code} " -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"ravi@hivelog.example","password":"guess"}'; done
+```
 
 ```text
-$ for i in 1 2 3 4 5 6; do curl -s -o /dev/null -w "%{http_code} " -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"ravi@hivelog.example","password":"guess"}'; done
 401 401 401 401 401 429
-$ curl -i -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"ravi@hivelog.example","password":"waggle-dance-7"}'
+```
+
+Now the right one:
+
+```bash run
+curl -i -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"ravi@hivelog.example","password":"waggle-dance-7"}'
+```
+
+```text
 HTTP/1.1 429 Too Many Requests
+...
 RateLimit: "5-in-15min"; r=0; t=900
 RateLimit-Policy: "5-in-15min"; q=5; w=900; pk=:YmIwY2Q1MTM2YWU1:
 Retry-After: 900
 ...
+
 {"error":"too many login attempts, try again in 15 minutes"}
 ```
 
-`r=0` is the requests remaining, `t=900` the seconds until the window resets, and `Retry-After: 900` tells any client
-how long to wait. (`-o /dev/null -w "%{http_code} "` makes curl print only the status code.) Restarting Hivelog
-empties the limiter's memory, which is handy while you test it.
+You are locked out of your own Hivelog for a quarter of an hour. The limiter counts in memory, so a restart empties it:
+save any file of the chapter, or stop Hivelog with **Ctrl + C** and start it again.
 
-The usual slip: **`app.use(loginLimit)` with no path.** Every route is then limited to 5 requests per 15 minutes, and
-the dashboard stops working after five clicks. Check makes sure `GET /hives/3` still works.
+The usual slips:
+
+- **The old line `app.use("/login", loginRouter)` is still there, above the new one.** The router answers first, and
+  nobody is ever limited.
+- **A limiter with no path in front of it.** Every route is then limited to 5 requests in 15 minutes, and the dashboard
+  stops working after a few clicks. Check makes sure `GET /hives/3` still works.
+- **`15 * 60`.** That is 15 minutes in seconds, and `windowMs` counts milliseconds: the window would be over in less than
+  one second.
 
 Press **Check**.
 :::
@@ -198,12 +284,12 @@ Press **Check**.
 :::question
 Does CORS stop a script on a laptop from calling `GET /hives` with curl?
 :::
-- [ ] Yes, it gets an error
-- [x] No: CORS is enforced by browsers, for pages on other websites; other clients ignore it
-- [ ] Only for POST
+- [x] No, only browsers look at CORS
+- [ ] Yes, because curl sends no `Origin`, so Hivelog refuses it
+- [ ] Only for requests that change data, because those need a preflight
 :::explain
-CORS protects people browsing other sites. Who may read or change data is decided by authentication and roles, on the
-server.
+CORS protects people who browse other websites. curl does not read the header at all. Who may read or change data is
+decided by authentication and roles, on the server.
 :::
 :::
 
@@ -211,11 +297,13 @@ server.
 :::question
 Why must `trust proxy` stay off when nothing sits in front of Hivelog?
 :::
-- [ ] It slows requests down
-- [x] Then `X-Forwarded-For` comes straight from the client, who can write any address in it and look like a new visitor every time
-- [ ] HTTPS stops working
+- [ ] All keepers would share one limit, the limit of the proxy
+- [ ] Express would wait for an answer from a proxy that is not there
+- [x] A client could claim a new address with every request, and never meet the limit
 :::explain
-Trust headers only from machines you control. Behind one proxy, `trust proxy` set to 1 believes exactly one hop.
+`X-Forwarded-For` would then come straight from the client, who can write anything into it, and every request would look
+like a new visitor. Trust headers only from machines you control. Behind one proxy, `trust proxy` set to 1 believes
+exactly one hop.
 :::
 :::
 
@@ -227,9 +315,10 @@ package for `express-rate-limit`, or the system-design lab's rate limiter), so a
 **Limits everywhere, not only on login.** APIs usually have a generous general limit for every route (say 300 a
 minute) and strict ones for expensive or sensitive routes (login, password reset, exports).
 
-**The OWASP Top 10.** OWASP, a non-profit, publishes the ten most critical risks for web applications. This course
-has met several: injection (chapter 11), broken authentication (15), broken access control (15), security
-misconfiguration (this chapter). Reading the list once a year is a good habit.
+**The OWASP Top 10.** OWASP, a non-profit, publishes the ten most critical risks for web applications. This course has met
+several from the 2025 list: broken access control and authentication failures (chapter 15), injection (chapter 11),
+security misconfiguration (this chapter), and errors that are handled badly (chapter 9). Reading the list once a year is a
+good habit.
 
 **HTTPS.** `Strict-Transport-Security` only helps if the site is served over HTTPS. Usually the proxy in front holds
 the certificate (Let's Encrypt gives them free) and Hivelog speaks plain HTTP behind it.

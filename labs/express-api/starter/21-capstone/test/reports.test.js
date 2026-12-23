@@ -11,7 +11,5 @@ test("GET /reports/season refuses a year that is not a number", async () => {
   assert.equal(res.status, 400);
 });
 
-// TODO (task report_tests): two more tests.
-//   1. Without a token, GET /reports/season?year=2026 answers 401.
-//   2. As a keeper, ?year=2026 gives the whole report: compare res.body with assert.deepEqual, every apiary (Tapola
-//      Lakeside too, with 0) and every number. test/data.sql holds the harvests the numbers come from.
+// TODO (task report_tests): two more tests: one for a stranger without a token, and one that compares the whole report of
+//   2026, every apiary and every number, with what you worked out by hand.

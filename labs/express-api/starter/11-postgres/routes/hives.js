@@ -30,8 +30,8 @@ router.get("/", async (req, res) => {
     values.push(apiaryId);
     where.push(`apiary_id = $${values.length}`);
   }
-  // TODO (task no_injection): this line glues the name the client sent into the SQL text. Make it safe like the
-  //   three filters above: push the pattern (`${name}%`) into values, and use a placeholder in the WHERE clause.
+  // TODO (task no_injection): this filter glues the name the client sent into the SQL text. Make it safe, like the
+  //   three filters above it. ?name=mr must still find every hive whose name starts with MR.
   if (name) {
     where.push(`name ILIKE '${name}%'`);
   }
@@ -40,9 +40,9 @@ router.get("/", async (req, res) => {
   res.json(rows);
 });
 
-// TODO (task pool_query): GET /hives/:id reads one hive from Postgres: turn the parameter into an id with idFrom
-//   (404 when it gives null), run the HIVE query WHERE id = $1 with [id], and answer the first row, or 404 with
-//   {"error":"hive not found"} when there is none.
+// TODO (task pool_query): GET /hives/:id reads one hive from Postgres and sends it with the columns of HIVE (line 9).
+//   A hive that is not there, and an id that is not a number (idFrom in schemas.js can tell), get 404 with
+//   {"error":"hive not found"}.
 
 router.post("/", async (req, res) => {
   const parsed = HiveInput.safeParse(req.body);

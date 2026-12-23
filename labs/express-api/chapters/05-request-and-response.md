@@ -17,6 +17,21 @@ Filter `GET /hives` by status, species and apiary using the query string, and re
 :::
 
 :::step{type=concept title="Everything a request carries"}
+Start this chapter's Hivelog in the first terminal. If chapter 4's is still running there, stop it with **Ctrl + C**
+first:
+
+```bash run
+cd /workspace/05-request-and-response && npm run dev
+```
+
+In the second terminal, ask the senior keeper's question:
+
+```bash run
+curl "localhost:3000/hives?status=weak"
+```
+
+All seven hives come back. The question reached Hivelog, and the route never looked at it.
+
 A request reaches your route as `req`. You have used two of its properties already; here is the whole picture, for
 `curl "localhost:3000/hives?status=weak&apiaryId=1"`:
 
@@ -47,6 +62,10 @@ Two things to learn from that:
 2. **The same key twice becomes an array.** A route that expects one text must be ready for an array (or refuse it,
    chapter 8).
 
+When you print the query with `console.log(req.query)`, the terminal shows
+`[Object: null prototype] { status: 'weak', frames: '8' }`. The words in front say that this object holds only what the
+client sent, and none of the methods every other object has. You read it like any object.
+
 Spaces and other special characters in a URL are written with `%` and two hexadecimal digits: `%20` is a space, so
 `?species=Apis%20mellifera` arrives in `req.query.species` as `"Apis mellifera"`. Express decodes it for you.
 
@@ -66,6 +85,21 @@ Both carry information, so which goes where? The rule most APIs follow:
 A good test: without the part, does the address still mean something? `/hives` without `?status=weak` is still the
 list, just unfiltered, so status is a query. `/hives/3` without the `3` is a different thing, so the id belongs in the
 path.
+
+Here is a list route with one filter. Hivelog has no `/notes`; imagine each note belongs to a hive, by its number:
+
+```js
+app.get("/notes", (req, res) => {
+  const { hiveId } = req.query; // undefined when the client did not send it
+  let result = notes;
+  if (hiveId) result = result.filter((n) => n.hiveId === Number(hiveId));
+  res.json(result);
+});
+```
+
+The route starts from the whole list and narrows it only when the key was sent, so `GET /notes` still gives every note.
+We ran it with three notes: `/notes?hiveId=3` gave the two notes of hive 3, and `/notes?hiveId=2`, a hive nobody wrote
+about, gave `[]` with a **200**. An empty list is a good answer to a question about a list. It is not a 404.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -73,9 +107,9 @@ path.
 A route filters with `hives.filter((h) => h.apiaryId === req.query.apiaryId)`. What does `GET /hives?apiaryId=1`
 give?
 :::
-- [ ] The three hives of apiary 1
-- [x] An empty list: `"1" === 1` is false for every hive
-- [ ] An error
+- [ ] The three hives of apiary 1, because Express turns the `1` into a number
+- [ ] A 500, because JavaScript cannot compare a text with a number
+- [x] An empty list, because the text `"1"` is never `===` to the number 1
 :::explain
 The same trap as `req.params` in chapter 4: the query value is the text "1". `Number(req.query.apiaryId)` first.
 :::
@@ -88,25 +122,36 @@ Teach `GET /hives` three filters that combine:
 - `?species=Apis%20mellifera` keeps that species;
 - `?apiaryId=1` keeps the hives of apiary 1.
 
-With no query at all, every hive comes back, as before.
+**Combine** means that a client may send one of them, two, or all three, and gets only the hives that fit every one it
+sent. With no query at all, every hive comes back, as before.
 
-Step by step:
+Delete the three TODO lines and change the route below them. The `/notes` route in the step before the quiz narrows its
+list once; yours does it once for each key that was sent. Two of your comparisons are text with text. The third is not.
 
-1. Delete the TODO lines (20 to 22).
-2. In the route, take the three values out of the query: `const { status, species, apiaryId } = req.query;`
-   (each is `undefined` when that key was not sent).
-3. Start from the whole list, `let result = hives;`, and narrow it once per filter that was sent:
-   `if (status) result = result.filter((h) => h.status === status);`, the same for `species`, and for `apiaryId`
-   compare `h.apiaryId === Number(apiaryId)`.
-4. `res.json(result);`
-5. Try it (the quotes around the URL stop the shell from reading `&` as "run in the background"):
+Save, and try one filter, then two together (the quotes around the URL stop the shell from reading `&` as "run in the
+background"):
+
+```bash run
+curl "localhost:3000/hives?status=weak"
+```
 
 ```text
-$ curl "localhost:3000/hives?status=weak"
 [{"id":3,"apiaryId":1,"name":"MR-03","species":"Apis mellifera","frames":9,"status":"weak"},{"id":7,"apiaryId":3,"name":"TL-02","species":"Apis cerana","frames":5,"status":"weak"}]
-$ curl "localhost:3000/hives?species=Apis%20mellifera&apiaryId=1"
+```
+
+```bash run
+curl "localhost:3000/hives?species=Apis%20mellifera&apiaryId=1"
+```
+
+```text
 [{"id":3,"apiaryId":1,"name":"MR-03","species":"Apis mellifera","frames":9,"status":"weak"}]
-$ curl "localhost:3000/hives?apiaryId=3&status=strong"
+```
+
+```bash run
+curl "localhost:3000/hives?apiaryId=3&status=strong"
+```
+
+```text
 [{"id":6,"apiaryId":3,"name":"TL-01","species":"Apis cerana","frames":7,"status":"strong"}]
 ```
 
@@ -139,40 +184,68 @@ The response side has its own toolkit. Each method returns `res`, so they chain 
 
 **204 No Content** is the status for "it worked, and there is nothing to say": the usual answer to a DELETE. HTTP
 forbids a body on a 204, so the response must end without one: `res.status(204).end()`.
+
+The next task also takes one element out of an array. JavaScript has two methods for that, shown here on a plain list of
+villages:
+
+```js
+const villages = ["Manghar", "Bhilar", "Tapola"];
+
+villages.findIndex((v) => v === "Bhilar"); // 1: the position, counted from 0
+villages.findIndex((v) => v === "Wai");    // -1: no element fits
+
+villages.splice(1, 1);                     // from position 1, take out 1 element
+console.log(villages);                     // [ 'Manghar', 'Tapola' ]
+```
+
+`splice` changes the array itself, while `filter` leaves it alone and gives back a new one. That matters in Hivelog: the
+array comes from `data.js`, and every file that uses it must see the change.
 :::
 
 :::step{type=task task=set_status title="Your turn: DELETE /hives/:id" file="05-request-and-response/app.js" line="46-47"}
-Remove a hive from Hivelog: `DELETE /hives/:id` answers **204** with no body when the hive existed, and **404** with
-`{"error":"hive not found"}` when it did not.
+Remove a hive from Hivelog, with a route for `DELETE /hives/:id` in place of the two TODO lines:
 
-Step by step:
+- when the hive exists, take it out of the array and answer **204** with no body;
+- when it does not, answer **404** with `{"error":"hive not found"}`, and leave the array as it is.
 
-1. Delete the TODO lines (46 and 47) and start `app.delete("/hives/:id", (req, res) => {`.
-2. Find the hive's **position** in the array: `const index = hives.findIndex((h) => h.id === Number(req.params.id));`.
-   `findIndex` gives `-1` when no element matches.
-3. `if (index === -1) { return res.status(404).json({ error: "hive not found" }); }`
-4. `hives.splice(index, 1);` removes one element at that position, changing the array itself (unlike `filter`).
-5. `res.status(204).end();` and `});`.
-6. Try it twice: BO-02, the queenless hive, did not survive.
+The method has its own function on `app`, named like `app.get` and `app.post`. For the array, use the two methods from
+the step before. Mind what `findIndex` gives for a hive that is not there: `splice(-1, 1)` takes out the **last**
+element, so a request for hive 99 would remove TL-02.
+
+Try it twice. BO-02, the queenless hive, did not survive:
+
+```bash run
+curl -i -X DELETE localhost:3000/hives/5
+```
 
 ```text
-$ curl -i -X DELETE localhost:3000/hives/5
 HTTP/1.1 204 No Content
 X-Powered-By: Express
-Date: Sun, 29 Nov 2026 09:34:57 GMT
+Date: Wed, 23 Dec 2026 20:59:13 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
+```
 
-$ curl -i -X DELETE localhost:3000/hives/5
+```bash run
+curl -i -X DELETE localhost:3000/hives/5
+```
+
+```text
 HTTP/1.1 404 Not Found
 ...
 {"error":"hive not found"}
-$ curl localhost:3000/health
+```
+
+```bash run
+curl localhost:3000/health
+```
+
+```text
 {"status":"ok","hives":6}
 ```
 
 No `Content-Type`, no `Content-Length`, no body: the status line says it all. The second DELETE finds nothing, and
-`/health` now counts six.
+`/health` now counts six. Hive 5 comes back when Hivelog restarts, because `data.js` is read again.
 
 One surprise we tried: `res.status(204).json({ deleted: true })` also sends **no** body. Node drops any body on a 204,
 because HTTP forbids it, so the JSON is silently thrown away. Write `.end()`, which says what really happens.
@@ -188,9 +261,9 @@ Press **Check**.
 :::question
 The keeper's app sends `GET /hives?apiaryId=2&apiaryId=3`. What is `req.query.apiaryId`?
 :::
-- [ ] `"3"`, the last one
-- [x] `["2", "3"]`, an array of texts
-- [ ] `2`
+- [ ] `"3"`, because the last value replaces the first
+- [ ] `2`, because Express keeps the first and drops the rest
+- [x] `["2", "3"]`, an array of two texts
 :::explain
 Repeated keys become an array. `Number(["2","3"])` is `NaN`, so the filter would find nothing; chapter 8 shows how to
 check query values and refuse ones that do not fit.
@@ -201,12 +274,12 @@ check query values and refuse ones that do not fit.
 :::question
 Which answer fits `DELETE /hives/4` when hive 4 was removed?
 :::
-- [ ] `200` with the text "deleted"
 - [x] `204` with no body
-- [ ] `201` with a Location header
+- [ ] `404`, because hive 4 is not there any more
+- [ ] `201` with a `Location` header
 :::explain
-204 means "done, nothing to send back". 200 with a body is also allowed (some APIs return the deleted record), but
-never 201: nothing was created.
+204 means "done, nothing to send back". A 200 with a body is also allowed (some APIs return the deleted record). A 201 is
+wrong, because nothing was created, and a 404 is for the next DELETE, when hive 4 is already gone.
 :::
 :::
 

@@ -41,7 +41,7 @@ before_you_start:
     why: From chapter 11 Hivelog keeps its records in Postgres, and you write the queries.
     lab: sql-from-zero
     where: chapters 2, 5 and 10 (Asking for rows, Joins, Changing data)
-image: labbox/express-api:v2
+image: labbox/express-api:v3
 resources: s
 workspace:
   mount_path: /workspace
@@ -61,7 +61,7 @@ preview:
   - { name: "Hivelog API", port: 3000, path: "/" }
 check:
   mode: live
-  image: labbox/express-api:v2
+  image: labbox/express-api:v3
   mount_workspace: ro
   command: ["bash", "/check/tests/run_checks.sh"]
   timeout_seconds: 90
@@ -128,11 +128,11 @@ chapters:
       - id: npm_script
         title: "package.json: npm start and npm run dev"
         hints:
-          - "package.json has no scripts yet, so npm start answers Missing script."
+          - "package.json has no scripts yet, so npm run dev answers Missing script."
           - "scripts is an object in package.json: each key is a name, each value is the command it runs."
           - "Add two keys to scripts: start runs node server.js, dev runs node with --watch in front of server.js."
         examples:
-          - call: "npm start"
+          - call: "npm run dev"
             gives: "Hivelog listening on http://localhost:3000"
       - id: read_semver
         title: "install Express 5, and read its range"
@@ -459,7 +459,7 @@ chapters:
         title: "POST /login: a signed token"
         hints:
           - "The login router has no route yet, so POST /login is a 404."
-          - "Find the keeper by email with a parameter, then check the password with verifyPassword against password_hash."
+          - "Find the keeper by email with a parameter, then verify the password against password_hash, or against DUMMY_HASH when nobody has that email."
           - "Any failure gets one and the same 401; success answers res.json with a token from sign({ sub, role })."
         examples:
           - call: 'POST /login {"email":"ravi@hivelog.example","password":"waggle-dance-7"}'
@@ -469,7 +469,7 @@ chapters:
       - id: require_role
         title: "requireAuth (401) and requireRole (403)"
         hints:
-          - "Both middleware functions just call next(), so anyone can add and delete hives."
+          - "Both middleware functions just call next(), so anyone can add an apiary and delete a hive."
           - "Read the Authorization header, split it on the space, and verify the token when the first word is Bearer."
           - "No claims: 401 with WWW-Authenticate: Bearer. Otherwise set req.keeper and call next(); requireRole answers 403 when req.keeper.role differs."
         examples:
@@ -487,8 +487,8 @@ chapters:
       - id: helmet_cors
         title: "helmet, CORS for one site, a script file"
         hints:
-          - "Responses still carry X-Powered-By and no safety headers, and any website may call Hivelog."
-          - "helmet() and cors(...) are middleware: require them and add both right after the logger; cors takes an object naming the one origin."
+          - "Responses still carry X-Powered-By and no safety headers, and the pages of the office site may not read Hivelog yet."
+          - "helmet() and cors(...) are middleware: require them and add both right after the logger, above the static files; cors takes an object naming the one origin."
           - "helmet's Content-Security-Policy refuses scripts inside the page: move the dashboard's code to public/dashboard.js and load it with a script src."
         examples:
           - call: "curl -sI localhost:3000/hives/3"
@@ -514,7 +514,7 @@ chapters:
         hints:
           - "The file tests only /health, so a broken 404 or filter would pass unnoticed."
           - "Copy the shape of the health test: request(app).get(...), then assert.equal on the status and the fields."
-          - "For the list, compare res.body.map((h) => h.name) with deepEqual; for the 404, compare the whole body."
+          - "For the list, take the names with map and compare them with deepEqual, as the example with the apiaries does; for the 404, compare the status and the whole body."
         examples:
           - call: "npm test"
             gives: "every test passes"
@@ -564,23 +564,25 @@ chapters:
       - id: unblock_loop
         title: "unfreeze the event loop"
         hints:
-          - "verifyPassword computes its hash with scryptSync, which holds Node's only JavaScript thread for about 25 ms."
-          - "auth/passwords.js already has an asynchronous scrypt (made with promisify); hashPassword uses it."
-          - "Replace the scryptSync call with await scrypt(...), with the same three arguments."
+          - "While one password is being checked, Node's only JavaScript thread is taken, and everybody else waits."
+          - "The work happens in verifyPassword, in auth/passwords.js. Look for a function whose name ends in Sync, like gzipSync in ticks.js."
+          - "The version that gives back a promise is already in the file: hashPassword uses it, with an await in front. It takes the same three arguments."
         examples:
-          - call: "five logins and GET /health at once"
-            gives: "/health in about 25 ms, not 170"
+          - call: "node morning.js with 20 logins"
+            gives: "GET /health is answer number 1 of 21, not number 21"
       - id: etag
         title: "Cache-Control for the apiary list"
         hints:
-          - "GET /apiaries says nothing about caching, so clients ask again every time."
-          - "Set the header in that one route, before res.json; Express adds the ETag itself."
-          - "The header is Cache-Control with the value public, max-age=60."
+          - "GET /apiaries says nothing about keeping its answer, so clients ask again every time."
+          - "Work in the first route of routes/apiaries.js, after the query and before the answer. Express adds the ETag by itself."
+          - "res.set takes a name and a value, as in the villages example. The name is Cache-Control, the value is public, max-age=60."
         examples:
           - call: "GET /apiaries"
             gives: "Cache-Control: public, max-age=60"
           - call: "the same with If-None-Match"
             gives: "304"
+          - call: "GET /apiaries/1/hives"
+            gives: "no max-age: the status of a hive changes all day"
   - id: deploy
     title: Ready for production
     file: chapters/20-deploy.md
@@ -591,9 +593,9 @@ chapters:
       - id: health_check
         title: "/healthz and /readyz"
         hints:
-          - "The platform has nothing to ask: GET /healthz and GET /readyz are both 404."
-          - "/healthz answers at once without the database; /readyz runs a tiny query and needs a try and a catch around it."
-          - "In the catch, log a warning with req.log.warn and answer with status 503 and ready set to false."
+          - "The platform has nothing to ask: GET /healthz and GET /readyz both answer 404."
+          - "Work in app.js, below /health. /healthz answers at once, without the database. /readyz is built like the weather route of the lesson: try, await, catch."
+          - "In the try, await the query SELECT 1 and answer ready: true. In the catch, write the reason with req.log.warn and answer with the status 503 and ready: false."
         examples:
           - call: "GET /readyz"
             gives: "{\"ready\":true}"
@@ -602,12 +604,16 @@ chapters:
       - id: graceful_shutdown
         title: "stop gracefully on SIGTERM"
         hints:
-          - "Nothing handles SIGTERM, so the signal ends Node at once and the login in progress is cut."
-          - "Keep the server that app.listen returns; server.close stops new connections and calls its callback when the last one has finished."
-          - "Only inside close's callback: end the pool, log that it stopped cleanly and exit with 0; add an unref'd 10 second timer that exits with 1."
+          - "Nothing handles SIGTERM, so the signal ends Node at once, and the login in progress is cut."
+          - "Work in server.js and keep the server that app.listen gives back. You need one function for both signals, like stop in scales.js. server.close stands where clearInterval stands there, and its callback runs when the last request is done."
+          - "Inside the callback of server.close, and only there: await the end of the pool, log that it stopped cleanly, exit with 0. Next to server.close: a timer of 10 seconds, with unref, that logs an error and exits with 1."
         examples:
           - call: "SIGTERM during a login"
             gives: "the login gets 200, then exit code 0"
+          - call: "Ctrl + C with nothing in progress"
+            gives: "exit code 0"
+          - call: "SIGTERM, and a request that never ends"
+            gives: "exit code 1 after 10 seconds"
   - id: capstone
     title: "Capstone: the season report"
     file: chapters/21-capstone.md
@@ -619,8 +625,8 @@ chapters:
         title: "GET /reports/season"
         hints:
           - "routes/reports.js has no route yet, so GET /reports/season is 404."
-          - "requireAuth, then a zod schema with a coerced year, then one query: apiaries LEFT JOIN hives LEFT JOIN harvests, grouped by apiary."
-          - "The year range belongs in the harvests join's ON; count each hive with DISTINCT; cast the count and the sum so pg sends numbers."
+          - "Build it like GET /hives in routes/hives.js: check req.query with a schema, answer 400 with details when it fails, then send the query. requireAuth stands in front of the route's function, as in routes/apiaries.js."
+          - "The year arrives as text, so its schema coerces it. The SQL of the lesson goes into a constant, between backticks, and pool.query gets the year in a list. reduce adds up the kilograms of the rows; round the sum to two decimals."
         examples:
           - call: "GET /reports/season?year=2026 (as a keeper)"
             gives: "Bhilar Orchard 29.75, Manghar Ridge 23.75, Tapola Lakeside 0"
@@ -630,8 +636,8 @@ chapters:
         title: "tests that guard the report"
         hints:
           - "The example test passes even when the report needs no token at all."
-          - "One test without a token (401), and one as a keeper that compares the whole 2026 answer."
-          - "Use assert.deepEqual on res.body with all three apiaries, their villages, hives, harvests and kg, and totalKg 53.5."
+          - "You need two tests. One sends no Authorization header. The other sends the header of a keeper, as the example does, and compares the whole body for 2026."
+          - "assert.deepEqual compares res.body with one object: the year, a list called apiaries with three objects in the order of the report (apiary, village, hives, harvests, kg), and totalKg."
         examples:
-          - call: "npm test"
-            gives: "12 tests pass"
+          - call: "LOG_LEVEL=warn npm test"
+            gives: "13 tests pass"

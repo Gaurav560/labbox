@@ -42,6 +42,21 @@ router.get("/:id/inspections", async (req, res) => {
 });
 ```
 
+Be the keeper's app for a moment. Start this chapter's Hivelog in the first terminal (stop chapter 8's with **Ctrl + C**
+first):
+
+```bash run
+cd /workspace/09-errors && npm run dev
+```
+
+and ask for apiary 2's inspections in the second terminal:
+
+```bash run
+curl -i localhost:3000/apiaries/2/inspections
+```
+
+You get the status 500 and the HTML page of the story. Apiary 1 still works, if you ask for it.
+
 An `async` function that throws does not crash on the spot: it gives back a **rejected promise**. Express 5 watches
 the promise your route returns, and when it rejects, it passes the error down the chain, skipping every normal
 middleware and route, to the first **error-handling middleware**. If there is none, Express answers with its built-in
@@ -76,6 +91,23 @@ Not every error is the same. Sort them by **whose fault** it is, the 4 and the 5
 For a 500, the details are **for you**, not the client: they go to the log, where the team can read them. To the client
 they are useless (it cannot fix your disk) and dangerous (they reveal how the server is built).
 
+Here is a handler that speaks to both. Suppose each hive stood on a scale, and a route read it over the network:
+
+```js
+app.get("/scales/:hive", async (req, res) => {
+  throw new Error("scale 7 does not answer at 10.4.0.17");
+});
+
+app.use((err, req, res, next) => {
+  console.error(err); // for the team, in the server's log
+  res.status(503).json({ error: "the hive scales are offline" }); // for the client
+});
+```
+
+We ran it. The client got `503 Service Unavailable` with `{"error":"the hive scales are offline"}`. The server's terminal
+showed the real message, with the address of the broken scale, and the lines of code it came from. This handler treats
+every error alike. Hivelog's will look at the error first.
+
 Express's own errors help you sort. Errors made by `express.json()` carry an `err.status` (400 for broken JSON, 413
 for a body that is too large) and an `err.type` (`"entity.parse.failed"` for broken JSON). An error you throw yourself
 with `throw new Error(...)` has no status, so it is treated as a 500.
@@ -91,26 +123,24 @@ Safer, but still HTML, still not what a JSON client can read. You still want you
 :::
 
 :::step{type=task task=not_found title="Your turn: a JSON 404 for unknown paths" file="09-errors/app.js" line="27-28"}
-After the routers, add a middleware that answers every request no route answered: **404** with
-`{"error":"no route for GET /queens"}` (the request's own method and path).
+After the routers, in place of the two TODO lines, add a middleware that answers every request no route answered: **404**
+with `{"error":"no route for GET /queens"}`, where the message holds the request's own method and path (`req.path`, without
+the query).
 
-Step by step:
+It is an ordinary middleware, registered for every path. The only new thing is its place: Express reaches it only when
+nothing before it answered. It is the end of the road, so it has no use for `next`.
 
-1. Delete the TODO lines (27 and 28).
-2. `app.use((req, res) => { res.status(404).json({ error: `no route for ${req.method} ${req.path}` }); });`
-   It takes no `next`: it is the end of the road.
-3. Try it:
+```bash run
+curl -i localhost:3000/queens
+```
 
 ```text
-$ curl -i localhost:3000/queens
 HTTP/1.1 404 Not Found
-...
+X-Powered-By: Express
 Content-Type: application/json; charset=utf-8
 ...
 {"error":"no route for GET /queens"}
 ```
-
-Why it works only **after** the routers: Express reaches it only when nothing before it answered.
 
 The usual slip: **putting it above `app.use("/apiaries", ...)`.** It catches every request first, and even
 `GET /hives/3` gets 404. Check says `GET /hives/3 (the 404 handler must come after the routers) should answer 200`.
@@ -123,17 +153,19 @@ Press **Check**.
 You write the error handler as `app.use((err, req, res) => { ... })`, with three parameters. What happens when apiary
 2's read fails?
 :::
-- [ ] It works the same
-- [x] Express sees three parameters, treats it as normal middleware, and the error skips it: the client gets Express's HTML page again
-- [ ] Node refuses to start
+- [x] The error skips it, and the client gets Express's HTML page
+- [ ] It works as before, because its first parameter is called `err`
+- [ ] Node refuses to start, because an error handler needs `next`
 :::explain
-The fourth parameter, `next`, is how Express recognises an error handler, even if you never call it. We tried it: the
-500 came back as the old HTML page, and normal requests still worked, so the mistake hides until something fails.
+Express counts the parameters. With three, it is a normal middleware, and errors skip those. The fourth parameter, `next`,
+is how Express recognises an error handler, even if you never call it. We tried it: the 500 came back as the old HTML
+page, and normal requests still worked, so the mistake hides until something fails.
 :::
 :::
 
 :::step{type=task task=error_handler title="Your turn: one error handler for everything" file="09-errors/app.js" line="30-33"}
-Add the last middleware of the file, an error handler, with these rules:
+Add the last middleware of the file, an error handler, in place of the four TODO lines. It sorts the errors by these
+rules:
 
 - broken JSON (`err.type === "entity.parse.failed"`): **400** `{"error":"the body is not valid JSON"}`;
 - any other error with a 4xx `err.status`: that status and `{"error": err.message}` (a body over 100 KB arrives as a
@@ -141,33 +173,41 @@ Add the last middleware of the file, an error handler, with these rules:
 - anything else: log it with `console.error(err)`, and answer **500**
   `{"error":"something went wrong on our side"}`. Never the error's own message.
 
-Step by step:
+The three rules are three ways out of one function, and each sends exactly one answer. Check them in this order. An error
+without a status, like the one from the notebook, must end in the last rule, and so must an error that brings a 5xx of its
+own.
 
-1. Delete the TODO lines (30 to 33) and write `app.use((err, req, res, next) => {`, all four parameters.
-2. The broken-JSON case first, with `return`.
-3. `const status = err.status >= 400 && err.status < 500 ? err.status : 500;`
-4. `if (status === 500) { console.error(err); return res.status(500).json({ error: "something went wrong on our side" }); }`
-5. `res.status(status).json({ error: err.message });` and `});`.
-6. Try all three:
+Save, and try the failing read:
+
+```bash run
+curl -i localhost:3000/apiaries/2/inspections
+```
 
 ```text
-$ curl -i localhost:3000/apiaries/2/inspections
 HTTP/1.1 500 Internal Server Error
-...
+X-Powered-By: Express
 Content-Type: application/json; charset=utf-8
 ...
 {"error":"something went wrong on our side"}
-$ curl -X POST localhost:3000/hives -H "Content-Type: application/json" -d '{name:MR}'
-{"error":"the body is not valid JSON"}
 ```
 
-and in the server's terminal, the whole story, for you only:
+In the first terminal stands the whole story, for you only:
 
 ```text
 Error: the inspection notebook for apiary 2 could not be read
     at loadInspections (/workspace/09-errors/data.js:31:11)
     at async /workspace/09-errors/routes/apiaries.js:33:17
-GET /apiaries/2/inspections 500 11.1ms
+GET /apiaries/2/inspections 500 12.0ms
+```
+
+Then the broken JSON of chapter 4:
+
+```bash run
+curl -X POST localhost:3000/hives -H "Content-Type: application/json" -d '{name:MR}'
+```
+
+```text
+{"error":"the body is not valid JSON"}
 ```
 
 The stack's `at` lines say where the error started: line 31 of `data.js`, called from line 33 of
@@ -187,12 +227,12 @@ Press **Check**.
 :::question
 In Express 5, an `async` route awaits a function that throws. What reaches the error handler?
 :::
-- [x] The thrown error: Express catches the rejected promise and passes it on
-- [ ] Nothing: async errors must be caught with try/catch and `next(err)`
-- [ ] A timeout
+- [ ] Nothing, because only `next(err)` can send an error there
+- [x] The error that was thrown, because Express 5 watches the promise of the route
+- [ ] A timeout error, once the request has waited too long
 :::explain
-That is one of Express 5's main changes. In Express 4 you needed `try/catch` and `next(err)` in every async route, or a
-helper package to do it.
+Express 5 watches the promise of every route, and passes the error of a rejected one down the chain. In Express 4 you
+needed `try/catch` and `next(err)` in every async route, or a helper package to do it.
 :::
 :::
 
@@ -200,11 +240,12 @@ helper package to do it.
 :::question
 Why does the client get "something went wrong on our side" while the log gets the full stack?
 :::
-- [ ] The stack is too long for HTTP
-- [x] The client cannot fix a server failure and must not learn how the server is built; the team needs every detail to fix it
-- [ ] JSON cannot hold a stack
+- [ ] Because a stack trace is too long for an HTTP response
+- [x] Because the details help an attacker, and not the client
+- [ ] Because JSON has no way to hold a text with several lines
 :::explain
-Two audiences, two messages. Chapter 18 adds a request id to both, so a keeper can quote the id and the team can find
+Two audiences, two messages. The client cannot fix a server failure and must not learn how the server is built; the team
+needs every detail to repair it. Chapter 18 adds a request id to both, so a keeper can quote the id and the team can find
 the exact log line.
 :::
 :::
@@ -213,6 +254,10 @@ the exact log line.
 **Your own error class.** Routes often want to say "404, hive not found" from deep inside a helper. A tiny class makes
 that one line: `class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }`,
 then `throw new HttpError(404, "hive not found")` anywhere, and the handler's 4xx rule answers it.
+
+**An error after the answer has begun.** When a route fails halfway through a long response, the status line has left
+already, and a second answer is impossible. Careful handlers start with `if (res.headersSent) return next(err);`, and
+Express then closes the connection, so the client can tell that something is missing.
 
 **Errors outside any request.** A timer or an event listener that throws is not inside a request, so no error handler
 sees it, and Node stops the process. `process.on("uncaughtException", ...)` can log it, but the safe response is to log

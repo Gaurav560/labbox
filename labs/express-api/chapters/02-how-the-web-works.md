@@ -89,7 +89,8 @@ are the same in all of them. Everything you learn here holds for all three.
 :::
 
 :::step{type=try title="Watch the conversation with curl -v" file="02-how-the-web-works/raw-server.js" line="1-27"}
-Start the hand-written Hivelog:
+In the first terminal, stop the Hivelog of chapter 1 with **Ctrl + C** if it is still running, then start the
+hand-written one:
 
 ```bash run
 cd /workspace/02-how-the-web-works && node raw-server.js
@@ -99,12 +100,15 @@ cd /workspace/02-how-the-web-works && node raw-server.js
 Hand-written Hivelog on http://localhost:3000
 ```
 
-In a second terminal, ask for `/` with `-v` ("verbose"), which shows both sides of the conversation. Lines starting
-with `>` are what curl **sent**; lines starting with `<` are what the server **answered**; lines with `*` are curl
-talking to you:
+In the second terminal (the **+** button), ask for `/` with `-v` ("verbose"), which shows both sides of the
+conversation. Lines starting with `>` are what curl **sent**; lines starting with `<` are what the server **answered**;
+lines with `*` are curl talking to you:
+
+```bash run
+curl -v localhost:3000/
+```
 
 ```text
-$ curl -v localhost:3000/
 * Host localhost:3000 was resolved.
 * IPv6: ::1
 * IPv4: 127.0.0.1
@@ -117,18 +121,18 @@ $ curl -v localhost:3000/
 >
 < HTTP/1.1 200 OK
 < Content-Type: text/plain; charset=utf-8
-< Date: Sun, 29 Nov 2026 09:23:36 GMT
+< Date: Wed, 23 Dec 2026 20:38:13 GMT
 < Connection: keep-alive
 < Keep-Alive: timeout=5
 < Transfer-Encoding: chunked
 <
-{ [36 bytes data]
 * Connection #0 to host localhost left intact
 Hivelog, written by hand. Try /hives
 ```
 
 There is the request, exactly as the table described: `GET / HTTP/1.1`, three headers, an empty line (`>` alone),
-no body. Then the response: the status line, five headers, the empty line, and 36 bytes of body. `localhost` is the
+no body. Then the response: the status line, five headers, the empty line, and 36 bytes of body, which your terminal
+shows last. `localhost` is the
 name every machine uses for itself; `::1` and `127.0.0.1` are its two addresses (IPv6 and IPv4). `Host` tells the
 server which website you want, because one server can hold many. `Transfer-Encoding: chunked` means the body is sent
 in pieces with their sizes, because this server did not say the total length in advance.
@@ -146,7 +150,7 @@ Open `raw-server.js`. It is short, and every line is work Express usually does f
 - `require("node:http")` loads Node's own HTTP module. The `node:` prefix means "built into Node", nothing to
   install.
 - `function handler(req, res)` is called **once for every request**. `req.method` is the method (`"GET"`) and
-  `req.url` is the path (`"/"`, or `"/hives?status=weak"` with a query, chapter 4).
+  `req.url` is the path (`"/"`, or `"/hives?status=weak"` with a query, chapter 5).
 - `if (req.method === "GET" && req.url === "/")` is **routing by hand**: compare the method and the path yourself.
   This is what `app.get("/", ...)` does for you.
 - `res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" })` writes the **status line and the headers**.
@@ -161,26 +165,51 @@ Open `raw-server.js`. It is short, and every line is work Express usually does f
 
 Note what is missing: Node does not turn objects into JSON for you, and it does not answer 404 for unknown paths.
 If your code forgets to call `res.end`, the request simply waits.
+
+Here is JSON by hand, for a path that Hivelog does not have:
+
+```js
+if (req.method === "GET" && req.url === "/season") {
+  res.writeHead(200, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ season: 2026, keepers: 40 }));
+  return;
+}
+```
+
+`res.end` only sends text, so `JSON.stringify` turns the object into JSON text first. The answer, as curl showed it:
+
+```text
+HTTP/1.1 200 OK
+Content-Type: application/json
+...
+{"season":2026,"keepers":40}
+```
+
+The second argument of `res.writeHead` can hold several headers. A name with a dash needs quotes, a plain name does not:
+`res.writeHead(503, { "Retry-After": "120", Server: "hivelog" })`.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 The starter's `handler` has no code for `/hives`. What happens when curl asks for `GET /hives`?
 :::
-- [ ] Node answers 404 by itself, like Express does
-- [x] Nothing comes back: the handler never calls `res.end`, so curl waits until it gives up
-- [ ] The server crashes
+- [x] Nothing comes back: the handler never ends a response, so curl waits until it gives up
+- [ ] Node answers by itself with a short 404, the way Express does
+- [ ] The server stops with an error, because no code matches the path
 :::explain
-Plain Node does only what your handler does. No `res.end` means no response, ever. That is why every path through a
-handler must end the response.
+Plain Node does only what your handler does. For this path the handler never calls `res.end`, so there is no response,
+ever. That is why every path through a handler must end the response.
 :::
 :::
 
 :::step{type=try title="A request that never ends"}
-Try it, with `-m 5` (give up after 5 seconds) and `-sS` (quiet, but show errors):
+Try it in the second terminal, with `-m 5` (give up after 5 seconds) and `-sS` (quiet, but show errors):
+
+```bash run
+curl -sS -m 5 localhost:3000/hives
+```
 
 ```text
-$ curl -sS -m 5 localhost:3000/hives
 curl: (28) Operation timed out after 5001 milliseconds with 0 bytes received
 ```
 
@@ -191,17 +220,33 @@ matches), but inside your own routes the rule stays: **every path through a hand
 :::
 
 :::step{type=task task=raw_server title="Your turn: GET /hives, by hand" file="02-how-the-web-works/raw-server.js" line="14-15"}
-Answer `GET /hives` with status 200, the header `Content-Type: application/json`, and the hives array as JSON text.
+Make the request that waited for ever get its answer. `GET /hives` must send:
 
-Step by step:
+- the status 200;
+- the header `Content-Type: application/json`;
+- the seven hives as JSON text. The array is already there: line 3 loads `hives` from `data.js`.
 
-1. Delete the two TODO lines for this task (14 and 15).
-2. Write `if (req.method === "GET" && req.url === "/hives") {`.
-3. Inside: `res.writeHead(200, { "Content-Type": "application/json" });`, then
-   `res.end(JSON.stringify(hives));` (`JSON.stringify` turns the array into JSON text: `res.end` only sends text),
-   then `return;` and `}`.
-4. Restart with Ctrl + C and `node raw-server.js`, then `curl -i localhost:3000/hives`: `HTTP/1.1 200 OK`,
-   `Content-Type: application/json`, and the seven hives.
+The `/season` example in the step **A server by hand, line by line** has the same shape. Write yours in place of the two
+TODO lines for this task, and end the function after you have answered.
+
+Save, and start the server again in the first terminal (stop it with Ctrl + C first):
+
+```bash run
+cd /workspace/02-how-the-web-works && node raw-server.js
+```
+
+In the second terminal:
+
+```bash run
+curl -i localhost:3000/hives
+```
+
+```text
+HTTP/1.1 200 OK
+Content-Type: application/json
+...
+[{"id":1,"apiaryId":1,"name":"MR-01","species":"Apis cerana","frames":8,"status":"strong"},{"id":2,"apiaryId":1,"name":"MR-02","species":"Apis cerana","frames":6,"status":"strong"},{"id":3,"apiaryId":1,"name":"MR-03","species":"Apis mellifera","frames":9,"status":"weak"},{"id":4,"apiaryId":2,"name":"BO-01","species":"Apis mellifera","frames":10,"status":"strong"},{"id":5,"apiaryId":2,"name":"BO-02","species":"Apis cerana","frames":4,"status":"queenless"},{"id":6,"apiaryId":3,"name":"TL-01","species":"Apis cerana","frames":7,"status":"strong"},{"id":7,"apiaryId":3,"name":"TL-02","species":"Apis cerana","frames":5,"status":"weak"}]
+```
 
 The usual slips:
 
@@ -212,8 +257,9 @@ The usual slips:
 TypeError [ERR_INVALID_ARG_TYPE]: The "chunk" argument must be of type string or an instance of Buffer or Uint8Array. Received an instance of Array
 ```
 
-  and curl says `curl: (52) Empty reply from server`. `res.end` only sends text (or raw bytes). Stringify first,
-  and start the server again.
+and curl says `curl: (52) Empty reply from server`. `res.end` only sends text (or raw bytes). Stringify first,
+and start the server again.
+
 - **Forgetting the Content-Type.** The body is right, but the client is not told it is JSON, and Check says
   `GET /hives should answer with JSON`.
 
@@ -228,34 +274,44 @@ Now give every other request an honest answer:
   `{"error":"method not allowed"}`;
 - any other path: **404 Not Found**, with `{"error":"not found"}`. Both with `Content-Type: application/json`.
 
-Step by step:
+The order of the lines does half of the work for you:
 
-1. Delete the TODO lines (17 to 19).
-2. A second `if` for `req.url === "/hives"` (any method reaching it is not GET, because GET already returned):
-   `res.writeHead(405, { "Content-Type": "application/json", Allow: "GET" });`, then `res.end(JSON.stringify({ error: "method not allowed" }));` and `return;`.
-3. After all the `if`s, the last lines of the handler: `res.writeHead(404, ...)` and `res.end(...)` with the not-found
-   body. No `if` around them: whatever reaches the end of the handler is a path Hivelog does not have.
-4. Restart, then try:
+- When the code comes past your `if` for `GET /hives`, every GET for that path has already been answered. A request that
+  is still there with the path `/hives` can only be another method, so the 405 needs no list of methods.
+- The 404 goes last, with no `if` around it. Whatever reaches the end of the handler is a path Hivelog does not have.
+
+Restart the server in the first terminal (Ctrl + C, then the up arrow and Enter), and try both in the second. `-X POST`
+makes curl send a POST instead of a GET:
+
+```bash run
+curl -i -X POST localhost:3000/hives
+```
 
 ```text
-$ curl -i -X POST localhost:3000/hives
 HTTP/1.1 405 Method Not Allowed
 Content-Type: application/json
 Allow: GET
 ...
 {"error":"method not allowed"}
-$ curl -i localhost:3000/queens
+```
+
+```bash run
+curl -i localhost:3000/queens
+```
+
+```text
 HTTP/1.1 404 Not Found
 Content-Type: application/json
 ...
 {"error":"not found"}
 ```
 
-(Shortened with "...". `-X POST` makes curl send a POST instead of a GET.)
+The usual slips:
 
-The usual slip: **putting the 404 lines before the `/hives` checks.** Every request then gets 404, even the ones that
-had an answer, and Check says `POST /hives should answer 405, but it answered 404` (and the first task fails again
-too). Order matters: the most specific checks first, the catch-all last.
+- **Putting the 404 lines before the `/hives` checks.** Every request then gets 404, even the ones that had an answer,
+  and Check says `POST /hives should answer 405, but it answered 404` (and the first task fails again too). Order
+  matters: the most specific checks first, the catch-all last.
+- **A 405 for POST only.** `DELETE /hives` then falls through to your 404, which says there is no such path.
 
 Press **Check**.
 :::
@@ -264,11 +320,13 @@ Press **Check**.
 :::question
 A keeper's app sends `DELETE /hives`, which Hivelog does not support. Why is 405 better than 404 here?
 :::
-- [ ] They mean the same
-- [x] 404 says the path does not exist; 405 says the path exists but not with that method, and `Allow` says which ones work
-- [ ] 405 is a server error
+- [ ] A 405 makes the app try again by itself, with a method that works
+- [x] A 405 says that the path is right and only the method is wrong
+- [ ] A 404 is meant for web pages, and an API should not send it
 :::explain
-Precise codes save the client's developer from guessing. With `Allow: GET` they know at once what to change.
+A 404 says the path does not exist. A 405 says it does, but not with this method, and its `Allow` header lists the
+methods that work. Precise codes save the client's developer from guessing: with `Allow: GET` they know at once what to
+change.
 :::
 :::
 
@@ -276,11 +334,12 @@ Precise codes save the client's developer from guessing. With `Allow: GET` they 
 :::question
 What does `res.end(text)` do in Node's `http` module?
 :::
-- [ ] It closes the server
-- [x] It sends the last piece of the body and finishes this one response
-- [ ] It logs the text
+- [ ] It ends the handler function, so no later line in it can run
+- [ ] It stops the server after this response, until you start it again
+- [x] It sends the last piece of the body and finishes this response
 :::explain
-One `res.end` per request. The server keeps running and waits for the next request.
+One `res.end` per request. The server keeps running and waits for the next request. The function goes on too, to its
+next line: that is why the handler says `return` after `res.end`.
 :::
 :::
 
@@ -291,7 +350,7 @@ methods added: `res.json(value)` is, roughly, `res.setHeader("Content-Type", "ap
 `res.end(JSON.stringify(value))`, with a status of 200 unless you set another one.
 
 **Query strings by hand.** `req.url` holds the whole path with its query (`/hives?status=weak`). Plain Node makes
-you split it yourself (`new URL(req.url, "http://localhost")` helps); Express gives you `req.query` (chapter 4).
+you split it yourself (`new URL(req.url, "http://localhost")` helps); Express gives you `req.query` (chapter 5).
 
 **HTTPS.** On the internet, HTTP travels inside **TLS** (Transport Layer Security), which encrypts it: that is the
 "S" in HTTPS. The conversation inside is the same plain HTTP. Usually a proxy in front of the app (nginx, a cloud

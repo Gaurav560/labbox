@@ -32,10 +32,8 @@ app.get("/health", async (req, res) => {
   res.json({ status: "ok", hives: rows[0].hives });
 });
 
-// TODO (task health_check): two routes for the machines that run Hivelog.
-//   GET /healthz (liveness) answers {"status":"alive"} at once, without touching the database.
-//   GET /readyz (readiness) runs SELECT 1 and answers {"ready":true}, or 503 {"ready":false} when the query fails
-//   (try and catch).
+// TODO (task health_check): two routes for the machines that run Hivelog: GET /healthz ("are you alive?") and
+//   GET /readyz ("can you do real work right now?"). The table in the lesson says what each of them answers, and when.
 
 // At most 5 login attempts per 15 minutes from one address: guessing passwords becomes hopeless.
 const loginLimit = rateLimit({

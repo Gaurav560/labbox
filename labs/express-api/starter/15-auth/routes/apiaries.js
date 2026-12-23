@@ -2,6 +2,7 @@
 const express = require("express");
 const pool = require("../db");
 const { ApiaryInput, details, idFrom } = require("../schemas");
+const { requireAuth } = require("../auth/middleware");
 
 const router = express.Router();
 
@@ -10,7 +11,8 @@ router.get("/", async (req, res) => {
   res.json(rows);
 });
 
-router.post("/", async (req, res) => {
+// Reading is open to everyone; adding an apiary needs a signed-in keeper.
+router.post("/", requireAuth, async (req, res) => {
   const parsed = ApiaryInput.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: "invalid apiary", details: details(parsed.error) });

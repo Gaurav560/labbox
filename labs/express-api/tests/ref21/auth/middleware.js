@@ -5,7 +5,7 @@ const { verify } = require("./tokens");
 function requireAuth(req, res, next) {
   const header = req.get("authorization") || "";
   const [scheme, token] = header.split(" ");
-  const claims = scheme === "Bearer" && token ? verify(token) : null;
+  const claims = scheme.toLowerCase() === "bearer" && token ? verify(token) : null;
   if (!claims) {
     return res.status(401).set("WWW-Authenticate", "Bearer").json({ error: "sign in first" });
   }
@@ -17,7 +17,7 @@ function requireAuth(req, res, next) {
 function requireRole(role) {
   return (req, res, next) => {
     if (req.keeper?.role !== role) {
-      return res.status(403).json({ error: `only an ${role} may do this` });
+      return res.status(403).json({ error: `this needs the role ${role}` });
     }
     next();
   };

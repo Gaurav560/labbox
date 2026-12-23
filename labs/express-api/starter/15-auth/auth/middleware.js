@@ -1,16 +1,16 @@
 // Who is calling? requireAuth reads "Authorization: Bearer <token>"; requireRole checks what they may do.
 const { verify } = require("./tokens");
 
-// TODO (task require_role): requireAuth reads the Authorization header ("Bearer <token>"), checks the token with
-//   verify, and answers 401 {"error":"sign in first"} (with the header WWW-Authenticate: Bearer) when there is no
-//   token, or it is forged or expired. Otherwise it puts { id: claims.sub, role: claims.role } in req.keeper and
-//   calls next().
+// TODO (task require_role): requireAuth lets a request go on only when its Authorization header is the word Bearer and
+//   a token that verify accepts, and then the routes after it find the caller in req.keeper, an object with id and
+//   role. Anyone else gets 401 {"error":"sign in first"} with the header WWW-Authenticate: Bearer. (Now it lets
+//   everybody through.)
 function requireAuth(req, res, next) {
   next();
 }
 
-// TODO (task require_role): requireRole(role) gives back a middleware that answers 403 {"error":"only an <role> may
-//   do this"} when req.keeper.role is not that role, and calls next() when it is.
+// TODO (task require_role): requireRole(role) makes a middleware for after requireAuth. A caller with that role goes
+//   on; anyone else gets 403 {"error":"this needs the role <role>"}.
 function requireRole(role) {
   return (req, res, next) => next();
 }

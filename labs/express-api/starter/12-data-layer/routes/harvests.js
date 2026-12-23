@@ -20,9 +20,9 @@ router.post("/", async (req, res) => {
   }
   const { hiveId, date, kg } = parsed.data;
   // TODO (task harvest_tx): these two statements must succeed or fail together. Right now, when the INSERT fails
-  //   (try the date 2026-02-30), the UPDATE has already added the honey to the hive. Run both on one connection
-  //   (const client = await pool.connect()) inside BEGIN ... COMMIT, ROLLBACK when anything fails, and release the
-  //   connection in finally. An impossible date (error code 22008) answers 400 {"error":"invalid harvest", ...}.
+  //   (try the date 2026-02-30), the UPDATE has already added the honey to the hive. Make them one transaction, on one
+  //   connection that always goes back to the pool. An impossible date (error code 22008) answers 400
+  //   {"error":"invalid harvest","details":[...]}, and a hive that is not there still answers 404.
   const hive = await pool.query("UPDATE hives SET honey_kg = honey_kg + $1 WHERE id = $2", [kg, hiveId]);
   if (hive.rowCount === 0) {
     return res.status(404).json({ error: "hive not found" });

@@ -6,7 +6,7 @@ Next month someone will tidy `routes/hives.js` and, without noticing, turn a 404
 fixing something else. Trying sixteen chapters of curl commands after every change is impossible, so nobody will, and
 the bug will reach the keepers' phones.
 
-**Automated tests** are small programs that call Hivelog and check the answers, in a second, every time you type
+**Automated tests** are small programs that call Hivelog and check the answers, in about a second, every time you type
 `npm test`. They are how a team changes code without fear. Car makers do the same with crash tests: deliberately,
 repeatably, measuring the same things every time, long before a real driver ever sits in the car.
 
@@ -43,22 +43,49 @@ Piece by piece:
 | `test(name, fn)` | one test; it passes if `fn` finishes, fails if it throws (or its promise rejects) |
 | `assert.equal(a, b)` | throws unless `a === b` |
 | `assert.deepEqual(a, b)` | throws unless the two objects or arrays have the same contents |
-| `request(app).get("/health")` | supertest: sends a request to the app **without a port**, and gives back the response |
+| `request(app).get("/health")` | supertest: starts the app, sends it one request and gives back the response |
 
 `res.status`, `res.body` (parsed JSON) and `res.headers` are what you check. Supertest is why `app.js` and `server.js`
-were split in chapter 1: the tests use the app, nothing listens on a port, and Hivelog does not even need to be running.
+were split in chapter 1: a test can load the app without the server that holds port 3000. For each request supertest
+starts the app on any free port and stops it again, so Hivelog does not need to be running.
 
-`npm test` runs `node --test --test-concurrency=1`, which finds every `*.test.js` file and runs them one after another.
-The output, in a terminal:
+A test for a list looks the same. This one is about apiaries:
 
-```text
-✔ GET /health counts the hives (46.805492ms)
-ℹ tests 1
-ℹ pass 1
-ℹ fail 0
+```js
+test("GET /apiaries gives the apiaries in the order of their ids", async () => {
+  const res = await request(app).get("/apiaries");
+  assert.equal(res.status, 200);
+  assert.equal(res.body[0].village, "Manghar");
+  assert.deepEqual(res.body.map((a) => a.name), ["Manghar Ridge", "Bhilar Orchard", "Tapola Lakeside"]);
+});
 ```
 
-You will also see the logger's lines (`GET /health 200 ...`) between the results: the app is really answering.
+`map` takes one field of every item, so a single `deepEqual` checks all the names and their order.
+
+Run the tests that are there:
+
+```bash run
+cd /workspace/17-testing && npm test
+```
+
+```text
+POST /hives 401 6.5ms
+✔ POST /hives without a token is 401 (666.9753ms)
+POST /apiaries 401 1.1ms
+✔ POST /apiaries without a token is 401 (5.115311ms)
+✔ test/helpers.js (116.461495ms)
+GET /health 200 11.6ms
+✔ GET /health counts the hives (80.036122ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+...
+```
+
+`npm test` runs `node --test --test-concurrency=1`, and Node looks for the tests by itself: in a folder called `test` it
+runs every `.js` file, one after another. `helpers.js` is such a file too. It holds no test, so Node counts the file itself
+as one that passed. The lines in between (`GET /health 200 ...`) come from Hivelog's logger: the app is really answering.
 :::
 
 :::step{type=concept title="A database for the tests" file="17-testing/test/helpers.js" line="1-32"}
@@ -86,12 +113,12 @@ records, so MR-05 is gone when the next run starts.)
 Your only test of a single hive is "GET /hives/3 answers 200". Someone changes the 404 for a missing hive into a 200
 with `null`. Does your test fail?
 :::
-- [ ] Yes
-- [x] No: hive 3 exists, so that test never reaches the changed lines
-- [ ] It does not run
+- [ ] Yes, because the route now answers in another way
+- [ ] Yes, because `null` is not a hive
+- [x] No, because hive 3 exists and still gets its 200
 :::explain
-A test only guards what it exercises. Bugs hide in the less travelled paths (errors, edges, the cases nobody demos), so
-those need their own tests.
+The request for hive 3 never reaches the changed line. A test only guards what it exercises. Bugs hide in the less
+travelled paths (errors, edges, the cases nobody demos), so those need their own tests.
 :::
 :::
 
@@ -102,29 +129,37 @@ Add three tests to `test/hives.test.js`:
 - `GET /hives/99` answers 404 with `{"error":"hive not found"}`;
 - `GET /hives?status=weak` answers exactly `MR-03` and `TL-02`, in that order.
 
-Step by step:
+Give each test a name that says what should be true: you will read that name on the day the test fails. Then run them:
 
-1. Delete the TODO and copy the shape of the health test three times, with new names and requests.
-2. For the list: `assert.deepEqual(res.body.map((h) => h.name), ["MR-03", "TL-02"]);` checks the names and their
-   order in one line.
-3. Run `npm test`. All four should pass.
-4. Now prove your tests work: change the 404 in `routes/hives.js` into `return res.json(null);`, run `npm test`, and
-   read the failure, then put it back:
+```bash run
+cd /workspace/17-testing && npm test
+```
+
+Each of your tests should have its ✔, and near the end it should say `ℹ fail 0`.
+
+**Now prove that your tests work.** A test that cannot fail guards nothing, so break Hivelog on purpose. Open
+`routes/hives.js` and find the route for one hive, `GET /:id`. Change its line
+`return res.status(404).json({ error: "hive not found" });` into `return res.json(null);`, save, and run `npm test` again:
 
 ```text
-✖ GET /hives/:id answers 404 for a hive that does not exist (3.535596ms)
+...
+✖ failing tests:
+
+test at test/hives.test.js:21:1
+✖ GET /hives/:id answers 404 for a hive that does not exist (3.144538ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
 
   200 !== 404
 
       at TestContext.<anonymous> (/workspace/17-testing/test/hives.test.js:23:10)
+...
 ```
 
 The failure names the test, the two values (got 200, expected 404) and the line of the `assert`. That is what makes a
-red test quick to act on.
+red test quick to act on. Put the line back, and run the tests once more.
 
-Check runs your file against a correct Hivelog (it must pass) and against two copies with a bug planted: a missing hive
-answering 200, and the status filter ignored. Your tests must fail on both.
+Check runs your file against a correct Hivelog (it must pass) and against three copies with a bug planted: a missing hive
+answering 200, the status filter ignored, and hive 3 with a wrong status. Your tests must fail on each of them.
 
 The usual slip: **a test of the happy path only**, such as GET /hives/3 alone: Check says your tests still pass when a
 missing hive answers 200.
@@ -145,28 +180,37 @@ test runner, `node:test`, and in 2023 Node 20 made it stable, so a Node project 
 supertest.
 
 :::solved
-**Change without fear.** A suite of fast tests turns "I hope nothing broke" into "every test passes", in under a second,
+**Change without fear.** A suite of fast tests turns "I hope nothing broke" into "every test passes", in about a second,
 on every change. Build servers run them on every push (chapter 20), so a broken change is caught before it ships.
 :::
 :::
 
-:::step{type=task task=test_errors title="Your turn: tests for the rules" file="17-testing/test/auth.test.js" line="13-16"}
-Add three tests to `test/auth.test.js`, which already tests that a POST without a token is 401:
+:::step{type=task task=test_errors title="Your turn: tests for the rules" file="17-testing/test/auth.test.js" line="18-21"}
+A request that changes something needs two more pieces. `.set(...)` adds headers to a supertest request, and
+`.send(object)` sends the object as a JSON body with the right `Content-Type`. This is how Ravi would record a harvest in a
+test:
 
-- `POST /hives` as a keeper (`authAs("keeper")`) answers 201; name the hive `MR-05`;
+```js
+const res = await request(app).post("/harvests").set(authAs("keeper")).send({ hiveId: 4, date: "2026-11-28", kg: 6.5 });
+assert.equal(res.status, 201);
+```
+
+Add three tests to `test/auth.test.js`, which already tests that a stranger gets 401 for a new hive and for a new apiary:
+
+- `POST /hives` as a keeper answers 201; name the hive `MR-05`;
 - the same with `frames: 12` answers 400;
 - `DELETE /hives/1` as a keeper answers 403.
 
-Step by step:
+Run them:
 
-1. `.set(authAs("keeper"))` adds the header to a supertest request:
-   `await request(app).post("/hives").set(authAs("keeper")).send({ name: "MR-05", apiaryId: 1 })`.
-   `.send(object)` sends it as a JSON body with the right `Content-Type`.
-2. Write the three tests, each with its own clear name and `assert.equal(res.status, ...)`.
-3. `npm test`: every test in both files should pass.
+```bash run
+cd /workspace/17-testing && npm test
+```
 
-Check plants two bugs this time: `requireRole` letting everyone through (a keeper may delete), and the schema accepting
-more than 10 frames. Each must make at least one of your tests fail.
+Every test in both files should pass, with `ℹ fail 0` near the end.
+
+Check plants three bugs this time: a new hive answering 200 instead of 201, `requireRole` letting everyone through (a
+keeper may delete), and the schema accepting more than 10 frames. Each must make at least one of your tests fail.
 
 The usual slip: **forgetting `.set(authAs("keeper"))`** in the 201 test. The POST then gets 401 on a correct Hivelog,
 your test fails before any bug is planted, and Check says `Your tests in test/auth.test.js fail on a correct Hivelog`.
@@ -179,12 +223,12 @@ Press **Check**.
 :::question
 Why does Check plant bugs instead of just running your tests on the correct code?
 :::
-- [ ] To make the lab harder
-- [x] A test that passes on correct code proves little; a test that also fails on broken code proves it guards something
-- [ ] Because the correct code has bugs
+- [ ] The correct code may hold bugs that nobody has found yet
+- [x] Only a test that can fail guards anything
+- [ ] Two runs on the same code would give the same result twice
 :::explain
-This is called **mutation testing**: change the program a little and see whether the tests notice. An empty test file
-passes on any code.
+An empty test file passes on any code. A test that passes on correct code and fails on broken code has shown that it
+guards something. The method is called **mutation testing**: change the program a little and see whether the tests notice.
 :::
 :::
 
@@ -192,9 +236,9 @@ passes on any code.
 :::question
 Why do the tests use their own database, hivelog_test?
 :::
-- [x] So they never change your data, and always start from the same known records
-- [ ] Postgres requires it
-- [ ] It is faster
+- [x] They always start from the same records, and yours stay safe
+- [ ] Postgres lets only one program at a time work in a database
+- [ ] A database with few records answers faster, so the tests are quicker
 :::explain
 Repeatable tests need a known starting point. A test that depends on whatever is in your database passes today and
 fails tomorrow for no visible reason.
@@ -206,8 +250,9 @@ fails tomorrow for no visible reason.
 **integration tests** like this chapter's (the app with a real database), and a handful of **end-to-end tests** that
 drive a real browser (LabBox's own suite uses Playwright).
 
-**Coverage.** `node --test --experimental-test-coverage` reports which lines your tests ran. Low coverage shows untested
-code; high coverage does not prove the asserts are good, which is why mutation testing exists.
+**Coverage.** `node --test --experimental-test-coverage` reports which lines your tests ran (in Node 26 the option still has
+"experimental" in its name). Low coverage shows untested code; high coverage does not prove the asserts are good, which is
+why mutation testing exists.
 
 **Testing time and randomness.** Code that reads the clock or random numbers is hard to test; pass them in as
 parameters, or use `node:test`'s `mock.timers` to move time forward in a test (useful for token expiry).
@@ -218,7 +263,7 @@ parameters, or use `node:test`'s `mock.timers` to move time forward in a test (u
 :::step{type=recap}
 You can now:
 
-- write tests with `node:test` and `node:assert/strict`, and call the app with supertest, without a port;
+- write tests with `node:test` and `node:assert/strict`, and call the app with supertest, without starting the server;
 - give tests a database of their own, reset before each file, and run files one at a time;
 - test the paths that matter: errors, edges and rules, not only the happy path;
 - read a failing test, and judge tests by whether they catch a planted bug.

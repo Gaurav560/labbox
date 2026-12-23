@@ -19,9 +19,14 @@
     fetch("hives")
       .then((res) => res.json())
       .then((hives) => {
-        document.getElementById("hives").innerHTML = hives
-          .map((h) => `<tr><td>${h.name}</td><td>${h.species}</td><td>${h.frames}</td><td class="${h.status}">${h.status}</td></tr>`)
-          .join("");
+        const table = document.getElementById("hives");
+        table.replaceChildren(); // take "Loading..." away
+        for (const h of hives) {
+          const row = table.insertRow();
+          // People typed these values, so they go in as text (textContent), never as HTML (innerHTML).
+          for (const value of [h.name, h.species, h.frames, h.status]) row.insertCell().textContent = value;
+          row.lastChild.className = h.status; // style.css colours weak and queenless
+        }
       });
   </script>
 </body>

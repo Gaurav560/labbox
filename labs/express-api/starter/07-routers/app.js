@@ -21,8 +21,8 @@ app.get("/health", (req, res) => {
 
 app.use("/apiaries", apiariesRouter);
 
-// TODO (task mount_router): once routes/hives.js has the hive routes, delete them from this file, require the router
-//   (const hivesRouter = require("./routes/hives")) and mount it here with app.use("/hives", hivesRouter).
+// TODO (task mount_router): mount the router of routes/hives.js here, at /hives, as the line above does for the apiaries.
+//   The four hive routes below move into that router (task hives_router): none of them stays in this file.
 app.get("/hives", (req, res) => {
   const { status, species, apiaryId } = req.query;
   let result = hives;

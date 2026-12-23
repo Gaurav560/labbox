@@ -36,7 +36,7 @@ router.post("/", async (req, res) => {
     res.status(201).json(rows[0]);
   } catch (err) {
     await client.query("ROLLBACK");
-    if (err.code === "22008" || err.code === "22007") {
+    if (err.code === "22008") {
       return res.status(400).json({ error: "invalid harvest", details: [{ path: "date", message: `${date} is not a real date` }] });
     }
     throw err;
@@ -45,9 +45,9 @@ router.post("/", async (req, res) => {
   }
 });
 
-// TODO (task csv_export): GET /harvests/export.csv sends every harvest as a CSV file that spreadsheets open:
-//   the header line id,hive,apiary,date,kg, then one line per harvest, oldest first (join harvests to hives and
-//   apiaries for the names). Quote a value that holds a comma or a quote (and double its quotes). Answer with
-//   res.type("text/csv") and res.attachment("harvests.csv"), lines joined with \r\n.
+// TODO (task csv_export): GET /harvests/export.csv sends every harvest as a CSV file for a spreadsheet: the line
+//   id,hive,apiary,date,kg, then one line per harvest, the oldest first, with the names of the hive and its apiary.
+//   A value with a comma, a double quote or a line break in it is quoted by the rules of RFC 4180. The browser saves
+//   the answer as harvests.csv.
 
 module.exports = router;

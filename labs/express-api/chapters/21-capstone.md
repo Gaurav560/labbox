@@ -8,7 +8,7 @@ Asha also wants it in the app, not in a spreadsheet: `GET /reports/season?year=2
 that next year's report is one request away.
 
 This is the last chapter, and the feature uses almost everything the course built: a URL design, validation, a router,
-SQL with joins and totals, numbers that stay numbers, authentication, logs, and tests that would catch a mistake.
+SQL, numbers that stay numbers, authentication, logs, and tests that would catch a mistake.
 
 :::mission
 Build `GET /reports/season?year=...`: every apiary with its hives, harvests and kilograms for that year, the best
@@ -26,13 +26,12 @@ Before any code, decide each part of the feature, and notice that every decision
 | Where the code lives | a new router, `routes/reports.js`, mounted at `/reports` (already done in `app.js`) | 7 (routers) |
 | Who may see it | signed-in keepers: `requireAuth`, 401 without a token | 15 (auth) |
 | The numbers | one SQL query with joins and totals, values sent as parameters | 11 and 12 (Postgres) |
-| Numbers as numbers | cast in SQL, because pg sends `numeric` and `bigint` as text | 12 (pg types) |
+| Numbers as numbers | cast in SQL, because pg sends `numeric` and `bigint` as text | 11 (Postgres) |
 | Proving it works | supertest tests on a database of their own | 17 (testing) |
 
-The answer, for 2026, will look like this (captured from the finished version):
+For 2026, a signed-in keeper will get this answer (captured from the finished version):
 
 ```text
-$ curl -s -H "Authorization: Bearer $TOKEN" "localhost:3000/reports/season?year=2026"
 {"year":2026,"apiaries":[{"apiary":"Bhilar Orchard","village":"Bhilar","hives":2,"harvests":3,"kg":29.75},{"apiary":"Manghar Ridge","village":"Manghar","hives":3,"harvests":4,"kg":23.75},{"apiary":"Tapola Lakeside","village":"Tapola","hives":2,"harvests":0,"kg":0}],"totalKg":53.5}
 ```
 
@@ -68,9 +67,11 @@ Ten rows. Look at two things before writing any SQL:
    and fills the missing columns with NULL. A plain `JOIN` (an inner join) would drop them, and Tapola with them.
 2. **MR-01 appears three times**, once per harvest. Counting rows per apiary would count MR-01 three times.
 
-The SQL that turns these ten rows into three lines:
+Here is the SQL that turns these ten rows into three lines. Try it before you write any JavaScript. The last line is for
+`psql`: `\bind 2026` gives `$1` its value, and `\g` sends the query:
 
-```sql
+```bash run
+psql <<'SQL'
 SELECT a.name AS apiary, a.village,
        count(DISTINCT h.id)::int        AS hives,
        count(hv.id)::int                AS harvests,
@@ -82,11 +83,25 @@ LEFT JOIN harvests hv ON hv.hive_id = h.id
                      AND hv.harvested_on <  make_date($1 + 1, 1, 1)
 GROUP BY a.id
 ORDER BY kg DESC, a.name
+\bind 2026 \g
+SQL
+```
+
+```text
+     apiary      | village | hives | harvests |  kg   
+-----------------+---------+-------+----------+-------
+ Bhilar Orchard  | Bhilar  |     2 |        3 | 29.75
+ Manghar Ridge   | Manghar |     3 |        4 | 23.75
+ Tapola Lakeside | Tapola  |     2 |        0 |     0
+(3 rows)
 ```
 
 Line by line, every new word:
 
-- **`GROUP BY a.id`** puts the joined rows into one group per apiary; each group becomes one line of the answer.
+- **`GROUP BY a.id`** puts the joined rows into one group per apiary; each group becomes one line of the answer. The name and
+  the village may stand in the SELECT too, although they are not grouped, because `a.id` is the primary key: one id has
+  only one name and one village. (Grouped by the village instead, Postgres refuses: `column "a.name" must appear in the
+  GROUP BY clause or be used in an aggregate function`.)
 - **Aggregate functions** turn a group into one value. `count(hv.id)` counts the rows where `hv.id` is not NULL, so the
   empty rows count 0. **`count(DISTINCT h.id)`** counts each different hive once: MR-01, MR-02, MR-03 give 3, not 5.
   `sum(hv.kg)` adds the kilograms.
@@ -95,13 +110,8 @@ Line by line, every new word:
 - **`make_date($1, 1, 1)`** builds the date 1 January of the given year. The range "from 1 January, up to but not
   including 1 January of the next year" holds every day of the year, 31 December included, with no time-of-day trap.
 - **`::int` and `::float8`** cast the results. `count` gives a `bigint` and `sum` of a `numeric` gives a `numeric`; pg
-  sends both as text (chapter 12). We checked:
-
-```text
-> pool.query("SELECT coalesce(sum(kg), 0) AS kg, count(*) AS n FROM harvests")
-[ { kg: '99.00', n: '13' } ]
-```
-
+  sends both as text (chapter 11). Without the casts, `SELECT coalesce(sum(kg), 0) AS kg, count(*) AS n FROM harvests`
+  gives `{ kg: '99.00', n: '13' }`: two texts.
 - **`ORDER BY kg DESC, a.name`**: the most honey first; the name settles ties.
 :::
 
@@ -110,18 +120,18 @@ Line by line, every new word:
 Someone moves the year condition out of the `ON` and into a `WHERE hv.harvested_on >= ... AND hv.harvested_on < ...`.
 What happens to the 2026 report?
 :::
-- [ ] Nothing: ON and WHERE filter the same way
-- [x] Tapola Lakeside disappears, and Manghar Ridge shows 2 hives instead of 3
-- [ ] Postgres refuses the query
+- [ ] Nothing changes: `ON` and `WHERE` both keep only the rows of that year
+- [x] Tapola disappears and Manghar shows 2 hives, not 3: a hive without a harvest is dropped
+- [ ] Postgres refuses the query, because a `LEFT JOIN` allows no `WHERE`
 :::explain
 `ON` decides which harvests join; rows without one stay, with NULLs. `WHERE` runs after the join and removes every row
 whose date is NULL, because NULL compared with anything is not true. We ran it:
 
 ```text
-     apiary     | hives | harvests |  kg
-----------------+-------+----------+-------
- Bhilar Orchard |     2 |        3 | 29.75
- Manghar Ridge  |     2 |        4 | 23.75
+     apiary     | village | hives | harvests |  kg   
+----------------+---------+-------+----------+-------
+ Bhilar Orchard | Bhilar  |     2 |        3 | 29.75
+ Manghar Ridge  | Manghar |     2 |        4 | 23.75
 (2 rows)
 ```
 
@@ -133,56 +143,91 @@ MR-03's empty row went, and with it a hive; Tapola's two empty rows went, and wi
 Replace `count(DISTINCT h.id)` with `count(h.id)` and the query still runs, with numbers that look believable:
 
 ```text
-     apiary      | hives | harvests |  kg
------------------+-------+----------+-------
- Bhilar Orchard  |     3 |        3 | 29.75
- Manghar Ridge   |     5 |        4 | 23.75
- Tapola Lakeside |     2 |        0 |     0
+     apiary      | village | hives | harvests |  kg   
+-----------------+---------+-------+----------+-------
+ Bhilar Orchard  | Bhilar  |     3 |        3 | 29.75
+ Manghar Ridge   | Manghar |     5 |        4 | 23.75
+ Tapola Lakeside | Tapola  |     2 |        0 |     0
 (3 rows)
 ```
 
 Manghar Ridge has 3 hives, not 5: the join repeated MR-01 for each of its three harvests. Tapola looks right only
 because it had no harvests to repeat anything. Wrong numbers that look plausible are the most dangerous kind of bug,
 and the reason the second task of this chapter is tests.
-:::
 
-:::step{type=task task=season_report title="Your turn: the season report" file="21-capstone/routes/reports.js" line="10-16"}
-Write `GET /season` in `routes/reports.js`.
+Two small tools are left before you write the route. Here they are on something else, the scales under a hive:
 
-Step by step:
+```js
+const Weights = z.object({
+  days: z.coerce.number({ error: "a number of days, such as 7" }).int().min(1).max(365),
+});
 
-1. Delete the TODO. Make the schema:
-   `const SeasonQuery = z.object({ year: z.coerce.number({ error: "a year such as 2026" }).int().min(2000).max(2100) });`
-   (the `error` option gives one friendly message for every problem with `year`).
-2. Put the SQL from the step before into a constant named `SEASON`, as a template string (between backticks), so it
-   can span several lines.
-3. The route: `router.get("/season", requireAuth, async (req, res) => { ... })`, and inside it:
-   - `const parsed = SeasonQuery.safeParse(req.query);` and, when it fails,
-     `return res.status(400).json({ error: "invalid query", details: details(parsed.error) });`
-   - `const { year } = parsed.data;` and `const { rows } = await pool.query(SEASON, [year]);`
-   - the total: `const totalKg = Math.round(rows.reduce((sum, r) => sum + r.kg, 0) * 100) / 100;` (rounded to two
-     decimals, because adding decimal numbers in JavaScript can leave tiny remainders such as `0.30000000000000004`)
-   - `res.json({ year, apiaries: rows, totalKg });`
-4. Restart, sign in as Ravi (chapter 15) and ask for both seasons and a wrong year:
+const readings = [{ kg: 0.1 }, { kg: 0.2 }];
+const sum = readings.reduce((total, reading) => total + reading.kg, 0);
+const rounded = Math.round(sum * 100) / 100;
+```
+
+- **`{ error: "..." }`** gives every problem with `days` the same friendly message, whether the text is no number, a number
+  that is too large, or missing.
+- **`reduce`** walks through a list and carries a running total along. It starts with the `0` at the end, and for each
+  reading the function gives back the new total.
+- **`Math.round(... * 100) / 100`** rounds to two decimals. It is needed, because a computer adds decimal numbers in binary,
+  and tiny remainders are left:
+
+```bash run
+node -e 'const readings = [{ kg: 0.1 }, { kg: 0.2 }]; const sum = readings.reduce((total, reading) => total + reading.kg, 0); console.log(sum, Math.round(sum * 100) / 100)'
+```
 
 ```text
-$ curl -si "localhost:3000/reports/season?year=2026" | sed -n '1p;$p'
-HTTP/1.1 401 Unauthorized
+0.30000000000000004 0.3
+```
+:::
+
+:::step{type=task task=season_report title="Your turn: the season report" file="21-capstone/routes/reports.js" line="10-11"}
+Write the report in `routes/reports.js`. `app.js` mounts this router at `/reports`, so in this file its path is `/season`.
+
+- **Who may ask:** signed-in keepers. A stranger gets 401, before anything else happens.
+- **What they ask:** `year` is a whole number from 2000 to 2100. When it is anything else, or missing, the answer is 400:
+  `{"error":"invalid query","details":[{"path":"year","message":"a year such as 2026"}]}`. (`details` from `schemas.js`
+  makes that list, as in chapter 8.)
+- **The query:** the SQL that you tried with `psql`, with the year as its parameter. Between backticks it can span several lines.
+- **The answer:** `{"year":2026,"apiaries":[...],"totalKg":53.5}`. `apiaries` are the rows as they come from Postgres, and
+  `totalKg` is the sum of their kilograms, rounded to two decimals. Every number is a number, never text.
+
+Start this chapter's Hivelog in the first terminal (stop chapter 20's with **Ctrl + C** first):
+
+```bash run
+cd /workspace/21-capstone && npm run dev
+```
+
+and ask in the second, first as a stranger and then as Ravi, for two seasons and for a year that is no number:
+
+```bash run
+curl -s "localhost:3000/reports/season?year=2026"; echo
+TOKEN=$(curl -s -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"ravi@hivelog.example","password":"waggle-dance-7"}' | cut -d'"' -f4)
+for year in 2026 2025 abc; do
+  curl -s -H "Authorization: Bearer $TOKEN" "localhost:3000/reports/season?year=$year"; echo
+done
+```
+
+```text
 {"error":"sign in first"}
-$ curl -s -H "Authorization: Bearer $TOKEN" "localhost:3000/reports/season?year=2025"
+{"year":2026,"apiaries":[{"apiary":"Bhilar Orchard","village":"Bhilar","hives":2,"harvests":3,"kg":29.75},{"apiary":"Manghar Ridge","village":"Manghar","hives":3,"harvests":4,"kg":23.75},{"apiary":"Tapola Lakeside","village":"Tapola","hives":2,"harvests":0,"kg":0}],"totalKg":53.5}
 {"year":2025,"apiaries":[{"apiary":"Manghar Ridge","village":"Manghar","hives":3,"harvests":3,"kg":18.5},{"apiary":"Tapola Lakeside","village":"Tapola","hives":2,"harvests":2,"kg":17},{"apiary":"Bhilar Orchard","village":"Bhilar","hives":2,"harvests":1,"kg":10}],"totalKg":45.5}
-$ curl -s -H "Authorization: Bearer $TOKEN" "localhost:3000/reports/season?year=abc"
 {"error":"invalid query","details":[{"path":"year","message":"a year such as 2026"}]}
 ```
 
 In 2025, Tapola was second, and Manghar's three harvests include MR-02's 2 kg from 31 December: the range kept the last
-day of the year. A year with no harvests at all, such as 2030, still lists all three apiaries with 0.
+day of the year. A year with no harvests at all, such as 2030, still lists all three apiaries, each with 0.
 
-The usual slips, each with its own message from Check: the year filter in a `WHERE` (an apiary or a hive goes missing),
-`count(h.id)` without `DISTINCT` (too many hives), no casts (`"29.75"` as text), and `z.number()` instead of
-`z.coerce.number()` (every year refused: everything in `req.query` is text).
+The usual slips, each with its own message from Check:
 
-Press **Check**. It asks for 2026, 2025 and 2030, three wrong years, and once without a token.
+- **The year in a `WHERE`**: an apiary or a hive goes missing.
+- **`count(h.id)` without `DISTINCT`**: too many hives.
+- **No casts**: `"29.75"` arrives as text.
+- **`z.number()` instead of `z.coerce.number()`**: every year is refused, because everything in `req.query` is text.
+
+Press **Check**. It asks for 2026, 2025 and 2030, for wrong years, and once without a token.
 :::
 
 :::step{type=concept title="Tests that guard the report"}
@@ -191,22 +236,21 @@ rule applies: a test that never fails catches nothing. So Check runs your tests 
 
 1. on a correct Hivelog, where they must all **pass**;
 2. on four copies of Hivelog, each with one planted bug, where they must **fail**:
-   - the report is open to anyone (no `requireAuth`);
-   - the year filter moved into a `WHERE`, so Tapola vanishes;
+   - the report is open to anyone, without a token;
+   - the year moved into a `WHERE`, so Tapola vanishes;
    - `count(h.id)` without `DISTINCT`, so Manghar shows 5 hives;
    - no cast, so `kg` is the text `"29.75"`.
 
-One test with `assert.deepEqual` on the whole 2026 answer catches the last three at once, because it compares every
-apiary and every number, types included: `29.75` and `"29.75"` are not equal. Here is that test failing on the
-counting bug, with `LOG_LEVEL=warn` to keep the request lines out of the way:
+One test that compares the whole answer catches the last three at once. `assert.deepEqual` looks at every apiary and every
+number, types included: `29.75` and `"29.75"` are not equal. The first test in `hives.test.js` does this with a small
+answer, `{ status: "ok", hives: 7 }`; here the answer is a bigger object with a list inside. When it is not equal, the
+message shows both. This is the report's test on the counting bug (shortened):
 
 ```text
-✔ GET /reports/season refuses a year that is not a number
-✔ GET /reports/season needs a signed-in keeper
-✖ GET /reports/season gives every apiary of 2026, the best first
+✖ GET /reports/season gives every apiary of 2026, the best first (19.404348ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
   + actual - expected
-
+  
     {
       apiaries: [
         {
@@ -223,40 +267,50 @@ counting bug, with `LOG_LEVEL=warn` to keep the request lines out of the way:
 `+` is what the app gave, `-` what the test expected: the failure points straight at the wrong number.
 :::
 
-:::step{type=task task=report_tests title="Your turn: test the report" file="21-capstone/test/reports.test.js" line="15-17"}
-Add two tests to `test/reports.test.js`, after the example one.
+:::step{type=task task=report_tests title="Your turn: test the report" file="21-capstone/test/reports.test.js" line="14-15"}
+Add two tests to `test/reports.test.js`, below the one that is there:
 
-Step by step:
+1. **A stranger gets nothing.** Without a token, the report of 2026 answers 401.
+2. **The whole report is right.** For a keeper, the report of 2026 answers 200, and its body is exactly what it should be: the
+   year, the three apiaries in the right order, each with its village, hives, harvests and kilograms, and the total.
+   Compare it in one go.
 
-1. Delete the TODO.
-2. A test that `GET /reports/season?year=2026` without a token answers 401: `request(app).get(...)` with no `.set(...)`,
-   then `assert.equal(res.status, 401);`.
-3. A test that, as a keeper (`.set(authAs("keeper"))`), the 2026 report is exactly right:
-   `assert.equal(res.status, 200);` and then `assert.deepEqual(res.body, { year: 2026, apiaries: [...], totalKg: 53.5 });`
-   with the three apiaries written out in full: their names, villages, hives, harvests and kg, in the order of the
-   report. Work the numbers out from the data table two steps back, not from your app's answer: a test copied from
-   the code's output would also copy its bugs.
-4. Run them: `LOG_LEVEL=warn npm test`. All twelve tests of Hivelog pass:
+Work the numbers out from the table in "The data: two seasons of harvests", not from what your app prints. A test copied
+from the code's output copies its bugs too.
 
-```text
-✔ POST /hives without a token is 401
-✔ POST /hives as a keeper is 201
-✔ POST /hives with 12 frames is 400
-✔ DELETE /hives/:id as a keeper is 403
-✔ test/helpers.js
-✔ GET /health counts the hives
-✔ GET /hives/:id gives one hive
-✔ GET /hives/:id answers 404 for a hive that does not exist
-✔ GET /hives?status=weak keeps only the weak hives
-✔ GET /reports/season refuses a year that is not a number
-✔ GET /reports/season needs a signed-in keeper
-✔ GET /reports/season gives every apiary of 2026, the best first
-ℹ tests 12
-ℹ pass 12
-ℹ fail 0
+The three test files run together, and Hivelog does not have to be running. `LOG_LEVEL=warn` keeps its request lines out
+of the way:
+
+```bash run
+cd /workspace/21-capstone && LOG_LEVEL=warn npm test
 ```
 
-(`test/helpers.js` is listed too because `node --test` runs every file in `test/`; it holds no tests, so it passes.)
+```text
+...
+✔ POST /hives without a token is 401 (758.275935ms)
+✔ POST /apiaries without a token is 401 (3.783078ms)
+✔ POST /hives as a keeper is 201 (47.949449ms)
+✔ POST /hives with 12 frames is 400 (5.480831ms)
+✔ DELETE /hives/:id as a keeper is 403 (4.450702ms)
+✔ test/helpers.js (287.667006ms)
+✔ GET /health counts the hives (161.354127ms)
+✔ GET /hives/:id gives one hive (5.661959ms)
+✔ GET /hives/:id answers 404 for a hive that does not exist (4.049091ms)
+✔ GET /hives?status=weak keeps only the weak hives (4.046278ms)
+✔ GET /reports/season refuses a year that is not a number (103.350525ms)
+✔ GET /reports/season needs a signed-in keeper (4.997064ms)
+✔ GET /reports/season gives every apiary of 2026, the best first (15.877482ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+...
+```
+
+(`test/helpers.js` is in the list too, because `node --test` runs every file in `test/`. It holds no tests, so it passes.)
+
+Then see your test at work: take the word `DISTINCT` out of your SQL, save, and run the tests again. The test must turn red.
+Put `DISTINCT` back.
 
 The usual slip: **testing only the status and the length**, such as `assert.equal(res.body.apiaries.length, 3)`. Three
 lines come back even when Manghar has 5 hives and every kg is text; only the full comparison catches those.
@@ -270,7 +324,7 @@ real service:
 
 | Part | What Hivelog does now |
 |---|---|
-| Foundations (1 to 5) | an Express 5 app on Node 22, packages from npm, routes, status codes and JSON |
+| Foundations (1 to 5) | an Express 5 app on Node 26, packages from npm, routes, status codes and JSON |
 | A REST API (6 to 10) | middleware in a deliberate order, a router per resource, zod checks on every input, one error handler, pages, 404 and 409 |
 | Data (11 to 14) | Postgres 19 through a pool, parameters against injection, a data layer, transactions, migrations, static files and a CSV export |
 | Production (15 to 21) | scrypt passwords and signed tokens, roles, helmet, CORS, a login rate limit, tests with planted bugs, checked settings, JSON logs with request ids, a free event loop, caching, health checks, a graceful shutdown, and a report built and guarded end to end |
@@ -283,9 +337,9 @@ the database is slow or down, how do we know it still works) come back in every 
 :::question
 Why does the report's test compare the whole answer with `assert.deepEqual` instead of checking a few fields?
 :::
-- [ ] deepEqual is faster
-- [x] It fails on any wrong value or type anywhere in the answer, including a hive count of 5 or a kg of "29.75"
-- [ ] node:test requires it
+- [ ] One comparison is faster than ten, and Hivelog has many tests
+- [ ] `node:test` allows a single assertion in each test, so it must cover all
+- [x] It fails when any value or type in the answer is wrong, also one that nobody thought of
 :::explain
 Field-by-field checks catch only what the author thought of. A full comparison against numbers worked out by hand
 catches everything that differs, including mistakes nobody predicted.
@@ -296,9 +350,9 @@ catches everything that differs, including mistakes nobody predicted.
 :::question
 Which query keeps an apiary with no harvests that year in the report?
 :::
-- [ ] `apiaries JOIN hives JOIN harvests ... WHERE` the date is in the year
-- [x] `apiaries LEFT JOIN hives LEFT JOIN harvests ON ... AND` the date is in the year
-- [ ] `apiaries LEFT JOIN hives LEFT JOIN harvests ... WHERE` the date is in the year
+- [ ] `apiaries JOIN hives JOIN harvests ON ... AND` the date is in that year
+- [x] `apiaries LEFT JOIN hives LEFT JOIN harvests ON ... AND` the date is in that year
+- [ ] `apiaries LEFT JOIN hives LEFT JOIN harvests ON ... WHERE` the date is in that year
 :::explain
 Only a LEFT JOIN keeps rows without a match, and only a condition in its ON keeps them after the join: a WHERE on the
 right-hand table's columns turns the LEFT JOIN back into an inner join.

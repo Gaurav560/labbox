@@ -75,8 +75,8 @@ Ryan Dahl at YUIConf, 2010.
 
 Node alone can answer requests (you will do it by hand in chapter 2), but every program had to read paths, choose
 code for each address and set headers itself. **TJ Holowaychuk**, a developer in Canada, wrote **Express** to do
-that part: a small framework, inspired by Ruby's Sinatra, where one line connects a path to a function. Express 1.0
-was published on npm on 29 December 2010.
+that part: a small framework, inspired by Ruby's Sinatra, where one line connects a path to a function. Its own
+changelog dates **Express 1.0.0** to 16 November 2010.
 
 :::solved
 **One line per route.** `app.get("/apiaries", ...)` replaced pages of request handling, and Express became the
@@ -90,7 +90,7 @@ Express 4 (April 2014) then stayed the current version for ten years, until **Ex
 
 :::timeline
 - **2009** Ryan Dahl presents Node.js at JSConf EU in Berlin.
-- **2010** Express 1.0 on npm (29 December), by TJ Holowaychuk.
+- **2010** Express 1.0.0 (16 November), by TJ Holowaychuk.
 - **2014** Express 4.0 (April); StrongLoop takes over Express.
 - **2016** Express joins the Node.js Foundation (today the OpenJS Foundation).
 - **2024** Express 5.0.0 (10 September), after ten years of Express 4.
@@ -112,7 +112,8 @@ shows how much of the web runs on it.
 :::
 
 :::step{type=try title="Start Hivelog" file="01-welcome/server.js" line="1-9"}
-Open `01-welcome/server.js`, then start Hivelog in the terminal:
+Open `01-welcome/server.js`, then start Hivelog. The button **▶ Run in terminal** types the command into the terminal
+for you, and you press **Enter**:
 
 ```bash run
 cd /workspace/01-welcome && node server.js
@@ -122,7 +123,8 @@ cd /workspace/01-welcome && node server.js
 Hivelog listening on http://localhost:3000
 ```
 
-The terminal now stays busy: the server is waiting for requests, and it keeps waiting until you stop it with
+`cd` goes to this chapter's folder (every chapter has its own), and `&&` runs the second command when the first one
+worked. The terminal now stays busy: the server is waiting for requests, and it keeps waiting until you stop it with
 **Ctrl + C**. Open the **Preview** tab, next to the terminal. It sends `GET /` to Hivelog and shows the answer:
 
 ```text
@@ -141,7 +143,7 @@ Now read `server.js` line by line:
   exit. (You will see the error in a moment.)
 
 Why two files? `app.js` builds the app; `server.js` starts it. Keeping them apart means the checks, and your own
-tests in chapter 17, can use the app without opening a port.
+tests in chapter 17, can load the app without starting the server on port 3000.
 :::
 
 :::step{type=concept title="A route is a method, a path and a function" file="01-welcome/app.js" line="1-16"}
@@ -174,7 +176,20 @@ Line by line:
 6. `module.exports = app;` lets `server.js` (and the checks) use this app.
 
 For JSON, use `res.json(value)`: it turns any object or array into JSON text and sets the response's
-**Content-Type** header to `application/json`, so the client knows how to read it.
+**Content-Type** header to `application/json`, so the client knows how to read it. Here is a route that Hivelog does not
+have, as an example. It says who Hivelog works for:
+
+```js
+app.get("/about", (req, res) => {
+  res.json({ name: "Hivelog", keepers: 40 });
+});
+```
+
+We added it for a moment and asked for `/about`. The object arrived as text, with its keys in double quotes:
+
+```text
+{"name":"Hivelog","keepers":40}
+```
 
 Here is the bee behind most of Hivelog's records: *Apis cerana*, the Indian hive bee, the species kept in most of the
 cooperative's boxes (the others hold *Apis mellifera*, the European honey bee, brought to India in the 1960s).
@@ -185,16 +200,17 @@ An Indian honey bee (*Apis cerana indica*) in Kerala.
 
 Open `data.js` to see the records: three **apiaries** (places where a keeper keeps several hives: Manghar Ridge,
 Bhilar Orchard and Tapola Lakeside) and seven **hives**, each with an `id`, the `apiaryId` of the apiary it stands
-in, a `name` painted on the box, its `species`, how many `frames` of comb are covered in bees, and a `status`.
+in, a `name` painted on the box, its `species`, how many `frames` of comb are covered in bees, and a `status`. The status
+is the keeper's own judgement at the last visit, not a sum: MR-03 has nine frames of bees and is still `weak`.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 Hivelog has no route for `/health` yet. What does `GET /health` answer?
 :::
-- [ ] Nothing: the request waits for ever
+- [ ] Nothing at all: no function answers, so the client waits until it gives up
+- [ ] Status 500 with a short HTML page saying that the server has crashed
 - [x] Status 404 with a short HTML page saying `Cannot GET /health`
-- [ ] Status 500: the server crashes
 :::explain
 When no route matches, Express answers by itself with **404 Not Found** and a small HTML page. The server keeps
 running. The next step shows the real answer.
@@ -202,19 +218,22 @@ running. The next step shows the real answer.
 :::
 
 :::step{type=try title="Look at a whole response with curl"}
-The Preview tab shows only the body of a response. To see everything, use **curl**, a command-line client. Open a
-second terminal (the **+** button), leave Hivelog running in the first, and ask for the missing route. `-i` means
-"include the status line and the headers":
+The Preview tab shows only the body of a response. To see everything, use **curl**, a command-line client. Leave Hivelog
+running in the first terminal, open a **second terminal** (the **+** button next to the terminal's tab), and ask for the
+missing route there. `-i` means "include the status line and the headers":
+
+```bash run
+curl -i localhost:3000/health
+```
 
 ```text
-$ curl -i localhost:3000/health
 HTTP/1.1 404 Not Found
 X-Powered-By: Express
 Content-Security-Policy: default-src 'none'
 X-Content-Type-Options: nosniff
 Content-Type: text/html; charset=utf-8
 Content-Length: 145
-Date: Sun, 29 Nov 2026 09:20:47 GMT
+Date: Wed, 23 Dec 2026 20:33:17 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
 
@@ -240,6 +259,9 @@ Read it top to bottom:
 3. **An empty line**, then **the body**: the HTML page with `Cannot GET /health`.
 
 The date line will show your own time. Everything else will match.
+
+This is how you work through the whole course: Hivelog runs in the first terminal, and your questions to it go in the
+second.
 :::
 
 :::step{type=task task=first_run title="Your turn: GET /health" file="01-welcome/app.js" line="11-12"}
@@ -250,35 +272,51 @@ a route for `GET /health` that responds with JSON.
 {"status":"ok","hives":7}
 ```
 
-`status` is always the text `ok`; `hives` is how many hives Hivelog knows, counted from the `hives` array.
+What the answer must hold:
 
-Step by step:
+- `status` is always the text `ok`;
+- `hives` is how many hives Hivelog knows. Count the `hives` array with its `length` instead of typing 7: the number has
+  to stay right on the day a hive is added.
 
-1. In `app.js`, below the `/` route, delete the two TODO lines for this task.
-2. Write `app.get("/health", (req, res) => {` and, on the next lines, `res.json({ status: "ok", hives: hives.length });`
-   and `});`. `hives.length` counts the array, so the number stays right when hives are added.
-3. Node does not notice changed files by itself: stop Hivelog with **Ctrl + C** and start it again with
-   `node server.js`.
-4. In the second terminal: `curl -i localhost:3000/health`. You should see `HTTP/1.1 200 OK`,
-   `Content-Type: application/json; charset=utf-8` and `{"status":"ok","hives":7}`.
+Write the route in `app.js`, below the `/` route, in place of the two TODO lines. It has the same shape as the `/about`
+example in the step **A route is a method, a path and a function**.
+
+Node does not notice changed files by itself. When you have saved the file, go to the first terminal, stop Hivelog with
+**Ctrl + C** and start it again:
+
+```bash run
+cd /workspace/01-welcome && node server.js
+```
+
+Then ask, in the second terminal:
+
+```bash run
+curl -i localhost:3000/health
+```
+
+```text
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Content-Type: application/json; charset=utf-8
+Content-Length: 25
+...
+{"status":"ok","hives":7}
+```
 
 The usual slips:
 
 - **Forgetting to restart.** The old program is still running, so you still get 404. Restart after every change (the
   deep dive below shows how to make Node restart by itself).
 - **`hives: hives`** sends the whole array instead of a count, and Check says `hives should be the number of hives`.
-- **Starting a second Hivelog** while the first is still running, in another terminal. The port is taken, and the
+- **Starting a second Hivelog** in another terminal while the first is still running. The port is taken, and the
   second one stops with the error your `if (error) throw error;` line reports:
 
 ```text
 Error: listen EADDRINUSE: address already in use :::3000
 ```
 
-  `EADDRINUSE` means "address in use". Stop the other one with Ctrl + C in its terminal.
-
-```bash run
-curl -i localhost:3000/health
-```
+`EADDRINUSE` means "address in use". The odd `:::3000` is the address and the port together: `::` is the short way to
+write "every address of this machine", and `:3000` is the port. Stop the other Hivelog with Ctrl + C in its terminal.
 
 Press **Check**.
 :::
@@ -287,8 +325,14 @@ Press **Check**.
 The keepers' phone app needs the list of apiaries to show on its first screen. Add a route for `GET /apiaries` that
 responds with the whole `apiaries` array, as JSON.
 
-Step by step: delete the TODO line, write a `GET` route for `/apiaries` whose handler calls `res.json(apiaries)`,
-restart Hivelog, and run `curl localhost:3000/apiaries`:
+It is one more `GET` route like the two you have, in place of the TODO line. This time you do not build an object:
+`apiaries` is already loaded at the top of `app.js`, and `res.json` takes an array as it is.
+
+Restart Hivelog in the first terminal (Ctrl + C, then the up arrow brings the start command back), and ask in the second:
+
+```bash run
+curl localhost:3000/apiaries
+```
 
 ```text
 [{"id":1,"name":"Manghar Ridge","village":"Manghar"},{"id":2,"name":"Bhilar Orchard","village":"Bhilar"},{"id":3,"name":"Tapola Lakeside","village":"Tapola"}]
@@ -298,12 +342,10 @@ That is one line of JSON text: an array of three objects. The Preview tab shows 
 its address. `res.json` turned the JavaScript array into that text for you (with `JSON.stringify`, which you met in
 JavaScript from zero).
 
-The usual slip: **a different path**, such as `/apiary` or `/Apiaries`. Paths must match exactly, and Check says
-`GET /apiaries should answer 200, but it answered 404`.
-
-```bash run
-curl localhost:3000/apiaries
-```
+The usual slip: **a different path**, such as `/apiary`. The path in the route is the address clients must ask for, and
+Check says `GET /apiaries should answer 200, but it answered 404`. Two differences do not matter: Express ignores capital
+letters and one slash at the end, so `/Apiaries` and `/apiaries/` reach the same route. (An app can ask for exact
+matches with the settings `case sensitive routing` and `strict routing`.)
 
 Press **Check**.
 :::
@@ -312,12 +354,12 @@ Press **Check**.
 :::question
 What is the difference between `res.send("hello")` and `res.json({ greeting: "hello" })`?
 :::
-- [ ] There is none
-- [x] `res.json` turns the value into JSON text and sets `Content-Type: application/json`; `res.send` with text sends it as HTML text
-- [ ] `res.send` only works for errors
+- [x] `res.json` sends JSON text marked `application/json`; `res.send` sends this text marked as HTML
+- [ ] `res.json` sends the object itself, not text; `res.send` turns every value into text before it sends it
+- [ ] `res.send` finishes the response; after `res.json` you still have to call `res.end()` yourself
 :::explain
-The Content-Type header tells the client how to read the body. A phone app expects `application/json` from an API,
-so APIs answer with `res.json`.
+Both send text, and both finish the response. The difference is the Content-Type header, which tells the client how to
+read the body. A phone app expects `application/json` from an API, so APIs answer with `res.json`.
 :::
 :::
 
@@ -325,19 +367,20 @@ so APIs answer with `res.json`.
 :::question
 Why does Hivelog have both `app.js` and `server.js`?
 :::
-- [ ] Express needs two files
-- [x] `app.js` builds the app; `server.js` starts it on a port, so tests can use the app without starting a server
-- [ ] `server.js` is for production only
+- [ ] Express looks for the routes in a file named `app.js` and for the port in `server.js`
+- [x] Tests can load the app from `app.js` without starting the server on port 3000
+- [ ] `app.js` is for your own machine, and `server.js` is what runs in production
 :::explain
-Building and starting are separate jobs. The checks in this lab load `app.js` directly and send requests to it
-in memory, without any port.
+Building the app and starting it are separate jobs, and the file names are only a habit: Express asks for neither. The
+checks of this chapter load `app.js` directly and send requests to it, and never run `server.js`.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: restarting by itself, and what a framework adds"}
 **Restart on save.** `node --watch server.js` (stable since Node 22) restarts Hivelog every time you save
-a file. It prints `Completed running 'server.js'. Waiting for file changes before restarting...` when the program
-stops, for example after a startup error, and waits for your fix.
+a file it uses. When a typing mistake stops the program, it prints the error, then `Failed running 'server.js'. Waiting
+for file changes before restarting...`, and tries again as soon as you save your fix. (After a program that ends without
+an error, the line begins with `Completed running`.) From chapter 3 on you use it all the time.
 
 **What Express adds to Node.** Node's own `node:http` module (chapter 2) hands you every request and leaves the rest
 to you: reading the path, choosing the code, setting headers, turning objects into JSON. Express adds routing

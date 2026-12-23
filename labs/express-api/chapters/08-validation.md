@@ -1,7 +1,7 @@
 :::step{type=story title="A hive with 12 frames"}
-Last week someone's phone app created a hive called `" M "` with 12 frames, in apiary `"1"`. Hivelog accepted all of
-it. A box has at most ten frames; a name of one letter and two spaces is a typing accident; and `"1"` with quotes is
-text, not the number the rest of Hivelog expects, so this hive will never show up in any apiary's list. Nobody
+Last week someone's phone app created a hive called `" M "` with 12 frames, of the species `"Apis cerna"`. Hivelog
+accepted all of it. A box has at most ten frames; a name of one letter and two spaces is a typing accident; and
+`"Apis cerna"` is a spelling mistake, so this hive never shows up when somebody asks for the *Apis cerana* hives. Nobody
 noticed for days, and by then a report counted frames that cannot exist.
 
 Chapter 4's `POST /hives` only checked that a name was present and the apiary was real. Everything else went
@@ -16,22 +16,43 @@ request does not fit.
 :::
 
 :::step{type=concept title="Validation: checking the shape of data"}
+Send that hive yourself. Start this chapter's Hivelog in the first terminal (stop chapter 7's with **Ctrl + C** first):
+
+```bash run
+cd /workspace/08-validation && npm run dev
+```
+
+and in the second terminal:
+
+```bash run
+curl -X POST localhost:3000/hives -H "Content-Type: application/json" -d '{"name":" M ","apiaryId":1,"species":"Apis cerna","frames":12}'
+```
+
+```text
+{"id":8,"apiaryId":1,"name":" M ","species":"Apis cerna","frames":12,"status":"new"}
+```
+
+Stored, as if nothing were wrong.
+
 **Validation** means checking that data has the shape you expect before you use it: the right fields, of the right
 types, within the right limits. Writing these checks by hand for every field (`typeof frames === "number" &&
 Number.isInteger(frames) && frames >= 0 && frames <= 10 ...`) is long, easy to get wrong, and the error messages end up
 different everywhere.
 
-A **schema** describes the shape once, and a library checks any value against it. The most used one in JavaScript is
-**zod**. A hive, as a zod schema:
+A **schema** describes the shape once, and a library checks any value against it. A widely used one for JavaScript is
+**zod**. It is a package like Express, and it is already installed in this lab. In a project of your own you would run
+`npm install zod`, which adds the line you find in this chapter's `package.json`.
+
+Imagine that keepers could write notes about their hives. A note, as a zod schema:
 
 ```js
 const { z } = require("zod");
 
-const HiveInput = z.object({
-  name: z.string().trim().min(2).max(20),
-  apiaryId: z.number().int().positive(),
-  species: z.enum(["Apis cerana", "Apis mellifera"]).default("Apis cerana"),
-  frames: z.number().int().min(0).max(10).default(0),
+const NoteInput = z.object({
+  text: z.string().trim().min(3).max(200),
+  hiveId: z.number().int().positive(),
+  kind: z.enum(["inspection", "feeding", "repair"]).default("inspection"),
+  minutes: z.number().int().min(0).max(240).default(10),
 });
 ```
 
@@ -39,10 +60,10 @@ Read it like a sentence, left to right:
 
 | Field | Reads as |
 |---|---|
-| `name` | a string; remove spaces at both ends; then at least 2 and at most 20 characters |
-| `apiaryId` | a number; a whole one (`int`); above 0 |
-| `species` | one of these two texts; `"Apis cerana"` when it is missing |
-| `frames` | a whole number from 0 to 10; 0 when it is missing |
+| `text` | a string; remove spaces at both ends; then at least 3 and at most 200 characters |
+| `hiveId` | a number; a whole one (`int`); above 0 |
+| `kind` | one of these three texts; `"inspection"` when it is missing |
+| `minutes` | a whole number from 0 to 240; 10 when it is missing |
 
 `schema.safeParse(value)` checks a value and never throws. It gives back an object with `success`:
 
@@ -57,61 +78,97 @@ by an act of 1937, certifies that farm produce, honey among it, meets the grade 
 The AGMARK quality mark for Indian produce, as printed in 1941.
 :::
 
-**Check yourself:** a client sends `{"name":"MR-04","apiaryId":1,"queen":"yes"}`. What does `safeParse` give back as
-`data`? (`{ name: "MR-04", apiaryId: 1, species: "Apis cerana", frames: 0 }`: defaults added, the unknown `queen`
+**Check yourself:** a client sends `{"text":"Queen seen","hiveId":3,"colour":"red"}`. What does `safeParse` give back as
+`data`? (`{ text: "Queen seen", hiveId: 3, kind: "inspection", minutes: 10 }`: defaults added, the unknown `colour`
 dropped.)
 :::
 
-:::step{type=try title="What zod says, field by field"}
-Here is the schema above checking five bodies, printed with each problem's path and message (we ran it in the lab's
-Node):
+:::step{type=try title="What zod says, field by field" file="08-validation/try-zod.js" line="4-16"}
+The file `try-zod.js` is for practice, and not a part of Hivelog. It checks four notes with the schema above and prints
+what zod says. Run it in the second terminal:
+
+```bash run
+cd /workspace/08-validation && node try-zod.js
+```
 
 ```text
-{"name":"MR-04","apiaryId":1}
-  => {"name":"MR-04","apiaryId":1,"species":"Apis cerana","frames":0}
-{"name":" M ","apiaryId":"1","frames":12}
-  => name: Too small: expected string to have >=2 characters
-     apiaryId: Invalid input: expected number, received string
-     frames: Too big: expected number to be <=10
+{"text":"  Queen seen  ","hiveId":3,"colour":"red"}
+  data: {"text":"Queen seen","hiveId":3,"kind":"inspection","minutes":10}
+{"text":" ok ","hiveId":"3","minutes":300}
+  text: Too small: expected string to have >=3 characters
+  hiveId: Invalid input: expected number, received string
+  minutes: Too big: expected number to be <=240
 {}
-  => name: Invalid input: expected string, received undefined
-     apiaryId: Invalid input: expected number, received undefined
-{"name":"MR-04","apiaryId":1.5,"species":"Apis dorsata"}
-  => apiaryId: Invalid input: expected int, received number
-     species: Invalid option: expected one of "Apis cerana"|"Apis mellifera"
+  text: Invalid input: expected string, received undefined
+  hiveId: Invalid input: expected number, received undefined
+{"text":"New lid","hiveId":1.5,"kind":"painting"}
+  hiveId: Invalid input: expected int, received number
+  kind: Invalid option: expected one of "inspection"|"feeding"|"repair"
 ```
 
 Three things to notice:
 
 1. **Every problem at once.** The second body has three mistakes, and zod reports all three. A client fixes them in
    one go instead of one request per mistake.
-2. **Trimming happens before the length check**: `" M "` becomes `"M"`, one character, too short.
-3. **`"1"` is not `1`.** In a JSON body, a number written with quotes is text, and zod refuses it. (Query strings are
-   different: they are always text, so the next schema converts them on purpose.)
+2. **Trimming happens before the length check**: `" ok "` becomes `"ok"`, two characters, too short.
+3. **`"3"` is not `3`.** In a JSON body, a number written with quotes is text, and zod refuses it. (Query strings are
+   different: they are always text, so a query schema converts them on purpose, later in this chapter.)
 
-*Apis dorsata*, the giant rock bee, is a real Indian honey bee, but it builds single huge combs on cliffs and branches
-and cannot be kept in a box, so Hivelog refuses it.
+Change a body in the file and run it again, until you can guess the answer before you see it.
+
+In a route, the check comes first, and everything after it uses the checked value:
+
+```js
+router.post("/", (req, res) => {
+  const parsed = NoteInput.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "invalid note", details: details(parsed.error) });
+  }
+  const { text, hiveId, kind, minutes } = parsed.data; // clean: trimmed, defaults filled in, nothing unknown
+  // ... store the note, answer 201
+});
+```
+
+`details` is a small helper that Hivelog's `schemas.js` already has (lines 17 to 19). It turns zod's error into the short
+list a client can read: `[{ path: "minutes", message: "Too big: ..." }]`.
 :::
 
 :::step{type=task task=validate_hive title="Your turn: a schema for a new hive" file="08-validation/schemas.js" line="6-9"}
-Write the `HiveInput` schema in `schemas.js`, and use it in `POST /hives` (in `routes/hives.js`).
+Write the `HiveInput` schema in `schemas.js`, and use it in `POST /hives` (in `routes/hives.js`). These are the
+cooperative's rules for a new hive:
 
-Step by step:
+| Field | Rule |
+|---|---|
+| `name` | text, without spaces at the ends, 2 to 20 characters |
+| `apiaryId` | a whole number above 0 |
+| `species` | `"Apis cerana"` or `"Apis mellifera"`; `"Apis cerana"` when it is missing |
+| `frames` | a whole number from 0 to 10; 0 when it is missing |
 
-1. In `schemas.js`, delete the TODO (lines 7 and 8) and fill `z.object({ ... })` with the four fields from the table:
-   `name`, `apiaryId`, `species` and `frames`.
-2. In `routes/hives.js`, at the start of `router.post("/", ...)` (after its TODO, which you delete), write
-   `const parsed = HiveInput.safeParse(req.body);`
-3. `if (!parsed.success) { return res.status(400).json({ error: "invalid hive", details: details(parsed.error) }); }`.
-   `details` (already in `schemas.js`) turns zod's issues into a short list: `[{ path: "frames", message: "..." }]`.
-4. Replace the old line that took the fields from `req.body` with `const { name, apiaryId, species, frames } = parsed.data;`
-   and keep the apiary check: answer 400 when no apiary has that id.
-5. Try the bad body from the story:
+*Apis dorsata*, the giant rock bee, is a real Indian honey bee too, but it builds single huge combs on cliffs and branches
+and cannot be kept in a box. That is why the list has two names.
+
+Then change the route (the TODO is above it):
+
+- a body that breaks a rule gets **400** with `{"error":"invalid hive","details":[...]}`;
+- the new hive is built from the **checked** value only. The old line with the defaults has no work left;
+- an apiary that does not exist still gets a 400. The schema cannot know which apiaries there are, so that check stays in
+  the route.
+
+Try a body with three mistakes, then a good one with extra spaces and an unknown field:
+
+```bash run
+curl -X POST localhost:3000/hives -H "Content-Type: application/json" -d '{"name":" M ","apiaryId":"1","frames":12}'
+```
 
 ```text
-$ curl -X POST localhost:3000/hives -H "Content-Type: application/json" -d '{"name":" M ","apiaryId":"1","frames":12}'
 {"error":"invalid hive","details":[{"path":"name","message":"Too small: expected string to have >=2 characters"},{"path":"apiaryId","message":"Invalid input: expected number, received string"},{"path":"frames","message":"Too big: expected number to be <=10"}]}
-$ curl -X POST localhost:3000/hives -H "Content-Type: application/json" -d '{"name":"  MR-04  ","apiaryId":1,"queen":"yes"}'
+```
+
+```bash run
+curl -X POST localhost:3000/hives -H "Content-Type: application/json" -d '{"name":"  MR-04  ","apiaryId":1,"queen":"yes"}'
+```
+
+```text
 {"id":8,"apiaryId":1,"name":"MR-04","species":"Apis cerana","frames":0,"status":"new"}
 ```
 
@@ -125,63 +182,79 @@ Press **Check**.
 :::
 
 :::step{type=concept title="Checking a query string"}
+A query deserves the same care. Since chapter 5, `?status=Weak` gives an empty list, silently, and the keeper thinks there
+are no weak hives. A 400 that says which values are allowed is far more helpful.
+
 Query values are always text (chapter 5), so a query schema must **convert** them. `z.coerce.number()` first applies
-`Number(...)` to the value, then checks the result:
+`Number(...)` to the value, then checks the result. For the notes, the query of a list could be:
 
 ```js
-const HiveQuery = z.object({
-  status: z.enum(["strong", "weak", "queenless", "new"]).optional(),
-  species: z.enum(["Apis cerana", "Apis mellifera"]).optional(),
-  apiaryId: z.coerce.number().int().positive().optional(),
+const NoteQuery = z.object({
+  kind: z.enum(["inspection", "feeding", "repair"]).optional(),
+  hiveId: z.coerce.number().int().positive().optional(),
 });
 ```
 
-`.optional()` lets the field be missing: a plain `GET /hives` is still fine. We tried four queries:
+`.optional()` lets the field be missing: asking for the whole list is still fine. We tried five queries:
 
 ```text
-{"status":"weak","apiaryId":"1"} => {"status":"weak","apiaryId":1}
-{"status":"Weak"}                => status: Invalid option: expected one of "strong"|"weak"|"queenless"|"new"
-{"apiaryId":"abc"}               => apiaryId: Invalid input: expected number, received NaN
-{"apiaryId":["2","3"]}           => apiaryId: Invalid input: expected number, received NaN
+{} => {}
+{"kind":"repair","hiveId":"3"} => {"kind":"repair","hiveId":3}
+{"kind":"Repair"} => kind: Invalid option: expected one of "inspection"|"feeding"|"repair"
+{"hiveId":"abc"} => hiveId: Invalid input: expected number, received NaN
+{"hiveId":["2","3"]} => hiveId: Invalid input: expected number, received NaN
 ```
 
-Compare with chapter 5: `?status=Weak` used to give an empty list, silently, and the keeper would think there were no
-weak hives. Now it is a 400 that says which values are allowed. And the repeated `apiaryId` from chapter 5's quick
-check, which became an array, is refused instead of matching nothing.
+In the second line the text `"3"` came out as the number 3. And the last one is the repeated key of chapter 5's quick
+check: it became an array, and now it is refused instead of matching nothing.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 `GET /hives?colour=red` reaches the query schema, which has no `colour` field. What happens?
 :::
-- [ ] 400: unknown field
-- [x] 200 with every hive: `z.object` drops fields it does not know, so the query is as good as empty
-- [ ] 500
+- [ ] A 400, because the schema does not know the field
+- [ ] A 500, because the route finds no `colour` in the data
+- [x] A 200 with every hive, because zod drops a key that it does not know
 :::explain
-By default zod removes unknown keys rather than refusing them. We tried it: all seven hives came back. When you want
-unknown keys refused, `z.strictObject({...})` (or `.strict()`) does that.
+By default zod removes keys it does not know rather than refusing them, so the query is as good as empty. We tried it: all
+seven hives came back. When you want unknown keys refused, `z.strictObject({...})` does that.
 :::
 :::
 
 :::step{type=task task=validate_query title="Your turn: a schema for the hive list" file="08-validation/routes/hives.js" line="8-12"}
-Write `HiveQuery` in `schemas.js` (lines 12 to 14) and use it in `GET /hives`.
+Write `HiveQuery` in `schemas.js` (lines 11 to 14) and use it in `GET /hives` (the TODO is above the route).
 
-Step by step:
+The rules: `status` is one of `STATUSES`, the list at the top of `schemas.js`; `species` is one of the two species; and
+`apiaryId` is a whole number above 0, converted from text. All three may be missing.
 
-1. In `schemas.js`, delete the TODO and fill the object with `status`, `species` and `apiaryId` as above. `STATUSES`
-   is already defined at the top of the file.
-2. In `routes/hives.js`, delete the TODO (lines 8 and 9) and start the route with
-   `const parsed = HiveQuery.safeParse(req.query);` and a 400 `{"error":"invalid query", details: ...}` when it fails.
-3. Take the filters from `parsed.data` instead of `req.query`. `apiaryId` is a real number now, so compare
-   `h.apiaryId === apiaryId` without `Number(...)`.
-4. Try them:
+- A query that breaks a rule gets **400** with `{"error":"invalid query","details":[...]}`.
+- Otherwise the route filters as before, with the checked values. One comparison gets simpler on the way, because
+  `apiaryId` is a real number now.
+
+Try two wrong queries and a good one:
+
+```bash run
+curl "localhost:3000/hives?status=Weak"
+```
 
 ```text
-$ curl "localhost:3000/hives?status=Weak"
 {"error":"invalid query","details":[{"path":"status","message":"Invalid option: expected one of \"strong\"|\"weak\"|\"queenless\"|\"new\""}]}
-$ curl "localhost:3000/hives?apiaryId=abc"
+```
+
+```bash run
+curl "localhost:3000/hives?apiaryId=abc"
+```
+
+```text
 {"error":"invalid query","details":[{"path":"apiaryId","message":"Invalid input: expected number, received NaN"}]}
-$ curl "localhost:3000/hives?apiaryId=3&status=strong"
+```
+
+```bash run
+curl "localhost:3000/hives?apiaryId=3&status=strong"
+```
+
+```text
 [{"id":6,"apiaryId":3,"name":"TL-01","species":"Apis cerana","frames":7,"status":"strong"}]
 ```
 
@@ -222,12 +295,13 @@ Express itself.
 :::question
 Why should a create route use `parsed.data` rather than `req.body` after a successful `safeParse`?
 :::
-- [ ] `req.body` is deleted by zod
-- [x] `parsed.data` is the cleaned value: trimmed, with defaults, and without unknown fields; `req.body` is still the raw input
-- [ ] They are always identical
+- [ ] Because zod empties `req.body` once it has checked it
+- [ ] Because reading `req.body` a second time slows the route down
+- [x] Because only `parsed.data` is trimmed and has the defaults
 :::explain
-Validation is only half the job; the other half is using what was validated. Otherwise an unknown `isAdmin: true`
-field, say, could slip into your records.
+`req.body` is still what the client sent, with its spaces, its gaps and its unknown fields. Validation is only half the
+job; the other half is using what was validated. Otherwise an unknown `isAdmin: true` field, say, could slip into your
+records.
 :::
 :::
 
@@ -235,18 +309,18 @@ field, say, could slip into your records.
 :::question
 Which status fits a body that is well-formed JSON but breaks the rules (12 frames)?
 :::
-- [x] 400 Bad Request (some APIs use 422 Unprocessable Content), with details
+- [x] 400 Bad Request
 - [ ] 500 Internal Server Error
 - [ ] 404 Not Found
 :::explain
-The client sent something wrong, so it is a 4xx. 400 is the common choice; 422 is the more precise "I understood it,
-but it is not acceptable", which chapter 10 uses for rules that involve other records.
+The client sent something wrong, so it is a 4xx, and the details say what. 400 is the common choice. Some APIs answer 422
+Unprocessable Content here, the more precise "I understood it, but it is not acceptable".
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: validation middleware, and where else to check"}
-**A validation middleware.** The two routes repeat the same three lines. A small function can make middleware from a
-schema:
+**A validation middleware.** Every route that takes a body repeats the same lines. A small function can make middleware
+from a schema:
 
 ```js
 const validateBody = (schema) => (req, res, next) => {
@@ -257,6 +331,9 @@ const validateBody = (schema) => (req, res, next) => {
 };
 router.post("/", validateBody(HiveInput), createHive);
 ```
+
+(For a query this needs another home, such as `res.locals.query = parsed.data`: Express 5 does not let you replace
+`req.query`.)
 
 **Validate at every edge.** Anything coming from outside your code is input: request bodies, queries, headers, route
 parameters, environment variables (chapter 18), and answers from other services. Inside, trust the cleaned values.

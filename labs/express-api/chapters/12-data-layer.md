@@ -10,10 +10,12 @@ with the right date. Here is what the database said afterwards about hive BO-01:
  id | name  | honey_kg
 ----+-------+----------
   4 | BO-01 |    13.00
+(1 row)
 
  id | hive_id | harvested_on |  kg
 ----+---------+--------------+------
   1 |       4 | 2026-11-28   | 6.50
+(1 row)
 ```
 
 Thirteen kilograms in the total, six and a half in the harvests. The failed request had already added the honey to
@@ -29,6 +31,43 @@ together or not at all.
 :::
 
 :::step{type=concept title="A data layer: SQL in one place" file="12-data-layer/repos/hives.js" line="1-19"}
+First see Friday's accident with your own eyes. Start this chapter's Hivelog in the first terminal (stop chapter 11's with
+**Ctrl + C** first):
+
+```bash run
+cd /workspace/12-data-layer && npm run dev
+```
+
+In the second terminal, send the harvest with the mistyped date:
+
+```bash run
+curl -X POST localhost:3000/harvests -H "Content-Type: application/json" -d '{"hiveId":4,"date":"2026-02-30","kg":6.5}'
+```
+
+```text
+{"error":"something went wrong on our side"}
+```
+
+and look at the hive:
+
+```bash run
+psql -c "SELECT id, name, honey_kg FROM hives WHERE id = 4"
+```
+
+```text
+ id | name  | honey_kg
+----+-------+----------
+  4 | BO-01 |     6.50
+(1 row)
+```
+
+The harvest failed, and the hive has its honey all the same. The second half of this chapter repairs that; the first half
+tidies the code. Put the records back before you go on:
+
+```bash run
+bash /lab/setup/hivelog.sh
+```
+
 After chapter 11, `routes/hives.js` does two jobs: it speaks HTTP (checking input, choosing status codes) and it
 speaks SQL (building queries, renaming columns). Mixing them makes each harder to read, and the same SQL gets copied
 when another route needs a hive.
@@ -73,26 +112,78 @@ Move the rest of the hive SQL into `repos/hives.js` as three more functions, and
 | Function | Gives back |
 |---|---|
 | `list({ status, species, apiaryId, name })` | the hives matching the filters (each optional), ordered by id |
-| `create({ apiaryId, name, species, frames })` | the new hive, from `RETURNING ${COLUMNS}` |
-| `remove(id)` | `true` when a hive was deleted, `false` when there was none (`rowCount`) |
+| `create({ apiaryId, name, species, frames })` | the new hive, with the columns of `COLUMNS` |
+| `remove(id)` | `true` when a hive was deleted, `false` when there was none |
 
-Step by step:
+**In `repos/hives.js`:**
 
-1. Cut the WHERE-building code of `GET /hives` from `routes/hives.js` into `async function list({ status, species, apiaryId, name } = {}) { ... }`.
-   The `= {}` lets `list()` be called with no filters at all. Return `rows` instead of answering.
-2. Cut the INSERT into `create`, and the DELETE into `remove` (`return result.rowCount > 0;`).
-3. Export all four: `module.exports = { list, findById, create, remove };`.
-4. In `routes/hives.js`, `const hives = require("../repos/hives");` and replace each `pool.query` with a call:
-   `res.json(await hives.list(parsed.data));`, `const hive = await hives.create(parsed.data);`, and so on. Keep the
-   `try/catch` for the error codes 23503 and 23505 in the route: choosing a status code is HTTP's job.
-5. Remove `const pool = require("../db");` from the route file, which no longer needs it. Everything should answer
-   exactly as before.
+- Move the SQL, do not invent it again. The code that builds the `WHERE` belongs in `list`, the INSERT in `create`, the
+  DELETE in `remove`. A function **returns** its result; it never sends an answer.
+- `list()` without any argument must work too, and give every hive. JavaScript lets a parameter have a default, also one
+  that is taken apart: `function label({ name, village } = {})` can be called as `label()`, and both names are
+  `undefined` then.
+- `pool.query` says in `rowCount` how many rows a statement changed. That tells `remove` which of the two to return.
+- Export all four functions.
 
-Check calls your four functions directly, on its own database, and then makes sure `routes/hives.js` has no
-`pool.query` left.
+**In `routes/hives.js`:**
 
-The usual slip: **forgetting to export** a function. The route then calls `undefined`, and Node stops the request with
-`TypeError: hives.list is not a function` (a 500 through chapter 9's handler). Check lists what your module exports.
+- Require the module as `hives`, as in the route above, and let every route call it. All four functions are `async`, so
+  every call needs an `await`.
+- Keep the `try/catch` with the error codes 23503 and 23505 here: choosing a status code is HTTP's job.
+- In the end the file needs neither `HIVE` nor the pool.
+
+Every route should answer as before, with one field more: `honeyKg`, which the column list in `repos/hives.js` already
+has. Ask each of the four functions something. `findById` answers for one hive:
+
+```bash run
+curl localhost:3000/hives/3
+```
+
+```text
+{"id":3,"apiaryId":1,"name":"MR-03","species":"Apis mellifera","frames":9,"status":"weak","honeyKg":0}
+```
+
+`list` answers with a filter,
+
+```bash run
+curl "localhost:3000/hives?status=weak"
+```
+
+```text
+[{"id":3,"apiaryId":1,"name":"MR-03","species":"Apis mellifera","frames":9,"status":"weak","honeyKg":0},{"id":7,"apiaryId":3,"name":"TL-02","species":"Apis cerana","frames":5,"status":"weak","honeyKg":0}]
+```
+
+`create` makes a hive,
+
+```bash run
+curl -X POST localhost:3000/hives -H "Content-Type: application/json" -d '{"name":"BO-03","apiaryId":2}'
+```
+
+```text
+{"id":8,"apiaryId":2,"name":"BO-03","species":"Apis cerana","frames":0,"status":"new","honeyKg":0}
+```
+
+and `remove` takes it away again (when your new hive has another id, use that one). A second time it gives `false`, and
+the route turns that into a 404:
+
+```bash run
+curl -i -X DELETE localhost:3000/hives/8
+```
+
+```text
+HTTP/1.1 204 No Content
+...
+```
+
+Check calls your four functions directly, on its own database, then asks the routes, and makes sure `routes/hives.js` has
+no `pool.query` left.
+
+The usual slips:
+
+- **Forgetting to export** a function. The route then calls `undefined`, and Node stops the request with
+  `TypeError: hives.list is not a function` (a 500 through chapter 9's handler). Check lists what your module exports.
+- **Forgetting an `await`.** `hives.remove(99)` without it is a promise, and a promise counts as true, so deleting a hive
+  that does not exist answers 204.
 
 Press **Check**.
 :::
@@ -139,13 +230,14 @@ failed harvest would keep one of the pool's five connections for ever, and the s
 Someone writes the harvest with `pool.query("BEGIN")`, `pool.query("UPDATE ...")`, `pool.query("INSERT ...")` and
 `pool.query("COMMIT")`. With one keeper sending one harvest at a time, does the transaction work?
 :::
-- [ ] Never
-- [x] Usually, by luck: with nothing else running, the pool happens to hand out the same idle connection each time; when several requests arrive together, the statements land on different connections and the totals drift
-- [ ] Always: the pool tracks transactions
+- [ ] Never, because `pool.query` cannot send a `BEGIN`
+- [x] Usually, because an idle pool lends the same connection again
+- [ ] Always, because the pool keeps the statements of one request together
 :::explain
-We tried it. One request at a time, it passed. Six harvests sent at the same moment (three with the 30 February date)
-left hive 6 with 3 kg in its total and 2 kg in its harvests. Bugs that need a crowd to appear are the hardest to find,
-which is why Check sends requests in parallel.
+It works by luck. We tried it: one request at a time, total and harvests agreed. Then we sent six harvests at the same
+moment, three of them with the 30 February date. The statements landed on different connections. In four such rounds the
+total of hive 6 said 4, 5, 3 and 3 kg, and its harvests 3, 2, 2 and 2 kg. Bugs that need a crowd to appear are the
+hardest to find, which is why Check sends requests in parallel.
 :::
 :::
 
@@ -155,37 +247,53 @@ transaction.
 
 - Both statements on **one** connection from `pool.connect()`, between `BEGIN` and `COMMIT`.
 - Anything fails: `ROLLBACK`. An impossible date (Postgres error code `22008`, "date/time field value out of range")
-  answers **400** `{"error":"invalid harvest", ...}`; other errors go on to chapter 9's handler with `throw err`.
-- No such hive (the UPDATE changed no rows): `ROLLBACK` and **404**.
-- `client.release()` in `finally`.
+  answers **400** with `{"error":"invalid harvest","details":[...]}`, where the detail names the path `date`. Every other
+  error goes on to chapter 9's handler.
+- No such hive (the UPDATE changed no rows): `ROLLBACK` and **404** `{"error":"hive not found"}`.
+- The connection goes back to the pool in every case.
 
-Step by step:
+The two statements themselves are right and stay as they are. What changes is who sends them, and what stands around them:
+the pattern in the step before the quiz. Watch the early way out for a missing hive. It leaves the `try` with a `return`,
+so nobody but you sends its `ROLLBACK`.
 
-1. Delete the TODO lines and wrap the two statements: `const client = await pool.connect();`, then
-   `try { await client.query("BEGIN"); ... await client.query("COMMIT"); res.status(201).json(rows[0]); }`.
-2. Change both `pool.query` to `client.query`.
-3. For the missing hive: `await client.query("ROLLBACK");` before the `return res.status(404)...`.
-4. `catch (err) { await client.query("ROLLBACK"); if (err.code === "22008" || err.code === "22007") { return res.status(400).json(...); } throw err; }`
-   (`22007` is the code for a date written in a wrong format).
-5. `finally { client.release(); }`.
-6. Try the story's two requests again (Reset lab first, to put BO-01 back to 0 kg):
+Save, then send Friday's two requests again, the good one first:
+
+```bash run
+curl -X POST localhost:3000/harvests -H "Content-Type: application/json" -d '{"hiveId":4,"date":"2026-11-28","kg":6.5}'
+```
 
 ```text
-$ curl -X POST localhost:3000/harvests -H "Content-Type: application/json" -d '{"hiveId":4,"date":"2026-11-28","kg":6.5}'
 {"id":1,"hiveId":4,"date":"2026-11-28","kg":6.5}
-$ curl -X POST localhost:3000/harvests -H "Content-Type: application/json" -d '{"hiveId":4,"date":"2026-02-30","kg":6.5}'
+```
+
+```bash run
+curl -X POST localhost:3000/harvests -H "Content-Type: application/json" -d '{"hiveId":4,"date":"2026-02-30","kg":6.5}'
+```
+
+```text
 {"error":"invalid harvest","details":[{"path":"date","message":"2026-02-30 is not a real date"}]}
-$ curl localhost:3000/hives/4
+```
+
+```bash run
+curl localhost:3000/hives/4
+```
+
+```text
 {"id":4,"apiaryId":2,"name":"BO-01","species":"Apis mellifera","frames":10,"status":"strong","honeyKg":6.5}
 ```
 
-Six and a half, and one harvest. Why did zod let 30 February through? Its pattern only checks the **shape**
-(four digits, a dash, two, a dash, two); Postgres checks that the day exists. Two layers, two different checks.
+Six and a half, and one harvest. (If you tried it before the repair was complete, your total is higher. Put the records
+back with `bash /lab/setup/hivelog.sh`, and send both again.)
+
+Why did zod let 30 February through? Its pattern only checks the **shape** (four digits, a dash, two, a dash, two);
+Postgres checks that the day exists. Two layers, two different checks.
 
 The usual slips:
 
 - **`BEGIN` through `pool.query`**, as in the guess above: Check sends six harvests at once and finds the total and
   the harvests disagreeing.
+- **No `ROLLBACK` before the 404**: the connection goes back to the pool with its transaction still open, and the next
+  request that borrows it starts in the middle of it.
 - **No `release()`**: after a few failed harvests the pool is empty and Hivelog stops answering. Check says
   `the pool ran out of connections`.
 
@@ -197,11 +305,12 @@ Press **Check**.
 In `try { ... return res.status(404)... } finally { client.release(); }`, does `release()` run when the route returns
 early?
 :::
-- [x] Yes: `finally` runs however the `try` block ends, by finishing, returning or throwing
-- [ ] No: `return` skips it
-- [ ] Only when there was an error
+- [x] Yes, because `finally` runs however the `try` block ends
+- [ ] No, because `return` leaves the whole function at once
+- [ ] Only when the `try` block ended with an error
 :::explain
-That is exactly why `release()` goes in `finally`: one place, every path.
+`finally` runs however the `try` block ends: by finishing, returning or throwing. That is exactly why `release()` goes
+there: one place, every path.
 :::
 :::
 
@@ -209,9 +318,9 @@ That is exactly why `release()` goes in `finally`: one place, every path.
 :::question
 Why does the data layer not choose status codes?
 :::
-- [ ] It cannot import Express
-- [x] Status codes are HTTP's business; a data function is also used by tests, scripts and other routes that have no HTTP at all
-- [ ] Status codes slow queries down
+- [ ] Because a file outside the folder `routes/` is not able to use Express
+- [ ] Because choosing a status code would slow every query down
+- [x] Because scripts and tests call it too, and they know no HTTP
 :::explain
 Each layer has one job: routes speak HTTP, the data layer speaks SQL, the database keeps the rules. Changing one
 rarely means touching the others.

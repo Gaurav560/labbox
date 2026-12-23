@@ -1,9 +1,9 @@
 // All of Hivelog's settings, read from environment variables once.
-// TODO (task config_env): check the settings with a zod schema of process.env, and stop with a clear error when one is
-//   wrong: NODE_ENV one of development, production, test (default development); PORT a whole number from 1 to 65535
-//   (coerced, default 3000); LOG_LEVEL one of debug, info, warn, error (default info); HIVELOG_SECRET at least 32
-//   characters, optional, but required when NODE_ENV is production (.refine). On failure:
-//   throw new Error(`Hivelog's settings are wrong: ...`) listing each problem as "PATH: message".
+// TODO (task config_env): check the settings with a zod schema of process.env when this file is loaded. NODE_ENV:
+//   development, production or test (default development). PORT: a whole number from 1 to 65535 (default 3000).
+//   LOG_LEVEL: debug, info, warn or error (default info). HIVELOG_SECRET: at least 32 characters; it may be missing, but
+//   not when NODE_ENV is production. A wrong setting stops Hivelog with an error that begins with
+//   "Hivelog's settings are wrong:" and lists every problem as "NAME: what is wrong".
 module.exports = {
   env: process.env.NODE_ENV || "development",
   port: process.env.PORT || 3000,

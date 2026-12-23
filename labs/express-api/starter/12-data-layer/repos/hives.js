@@ -12,8 +12,8 @@ async function findById(id) {
 
 // TODO (task repository): move the rest of the hive SQL here from routes/hives.js, as three more functions:
 //   list(filters) gives the hives that match { status, species, apiaryId, name } (each optional), ordered by id;
-//   create({ apiaryId, name, species, frames }) inserts a hive and gives back the new one (RETURNING ${COLUMNS});
+//   create({ apiaryId, name, species, frames }) inserts a hive and gives back the new one, with the same columns;
 //   remove(id) deletes one and gives back true, or false when there was no such hive.
-//   Then make routes/hives.js call them (const hives = require("../repos/hives")), so it has no pool.query left.
+//   Then routes/hives.js calls these functions, and has no SQL of its own left.
 
 module.exports = { findById };

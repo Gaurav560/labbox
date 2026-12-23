@@ -5,8 +5,8 @@ const { HiveInput, HiveQuery, details } = require("../schemas");
 
 const router = express.Router();
 
-// TODO (task validate_query): check req.query with HiveQuery.safeParse first; when it fails, answer 400 with
-//   {"error":"invalid query","details": details(parsed.error)}. Then filter with parsed.data instead of req.query.
+// TODO (task validate_query): a query that breaks a rule of HiveQuery (schemas.js) gets 400 with
+//   {"error":"invalid query","details":[...]}. Every other query filters as before, with the checked values.
 router.get("/", (req, res) => {
   const { status, species, apiaryId } = req.query;
   let result = hives;
@@ -24,9 +24,9 @@ router.get("/:id", (req, res) => {
   res.json(hive);
 });
 
-// TODO (task validate_hive): check req.body with HiveInput.safeParse; when it fails, answer 400 with
-//   {"error":"invalid hive","details": details(parsed.error)}. Then use parsed.data (it has the defaults filled in),
-//   and keep the check that the apiary exists.
+// TODO (task validate_hive): a body that breaks a rule of HiveInput (schemas.js) gets 400 with
+//   {"error":"invalid hive","details":[...]}. The new hive is built from the checked value only, and an apiary that
+//   does not exist still gets a 400.
 router.post("/", (req, res) => {
   const { name, apiaryId, species = "Apis cerana", frames = 0 } = req.body ?? {};
   if (!name || !apiaries.some((a) => a.id === apiaryId)) {

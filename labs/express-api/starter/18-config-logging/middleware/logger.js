@@ -1,10 +1,10 @@
 // Logs one JSON line when the response is sent.
 const log = require("../log");
 
-// TODO (task request_id): give every request an id. Keep the X-Request-Id header the caller sent when it is 8 to 64
-//   letters, digits and dashes; otherwise make one with crypto.randomUUID() (require("node:crypto")). Put it in
-//   req.id, send it back in the X-Request-Id response header, and set req.log = log.child({ reqId: req.id }) so every
-//   line about this request carries it. Then, in app.js's error handler, add requestId: req.id to the 500 body.
+// TODO (task request_id): every request gets an id. A sane one that the caller sent in X-Request-Id (8 to 64 letters,
+//   digits and dashes, nothing else) is kept; otherwise a new random one is made. The id is in req.id for the rest of
+//   the code, in the X-Request-Id header of the answer, and in every log line about the request, as reqId. The 500 body
+//   at the end of app.js names it too, as requestId.
 function logger(req, res, next) {
   const start = performance.now();
   req.log = log;

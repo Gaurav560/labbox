@@ -4,13 +4,13 @@ const { apiaries, hives } = require("./data");
 
 const app = express();
 
-// TODO (task log_middleware): a middleware that logs one line per request, once its response has been sent:
-//   "GET /hives 200 1.3ms" (the method, req.originalUrl, the status code, and the milliseconds it took, one decimal).
-//   Note the time first (performance.now()), listen for res.on("finish", ...), log there, and call next().
+// TODO (task log_middleware): a middleware that logs one line for every request, once its answer has been sent:
+//   "GET /hives 200 1.3ms" (the method, the path with its query, the status code, and the milliseconds it took,
+//   with one decimal). Every request must still reach its route.
 
-// TODO (task middleware_order): a middleware requireJson. A POST, PUT or PATCH whose body is not JSON
-//   (req.is("application/json") is false) gets 415 with {"error": "..."} and goes no further; everything else
-//   continues with next(). Register it with app.use, in the right place in this file.
+// TODO (task middleware_order): a middleware called requireJson. A POST, PUT or PATCH whose body is not JSON gets
+//   415 with {"error": "..."} and goes no further. Everything else goes on to its route. Its place in this file
+//   decides whether it works.
 
 app.use(express.json()); // reads JSON request bodies into req.body
 

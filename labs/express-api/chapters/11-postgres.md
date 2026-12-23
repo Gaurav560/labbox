@@ -20,12 +20,14 @@ Read one hive from Postgres through a connection pool, and close a SQL injection
 :::
 
 :::step{type=try title="Hivelog's database"}
-Opening this chapter made a database called `hivelog`, with four tables and the same records as before (the setup
-script is `/lab/setup/hivelog.sh`; **Reset lab** runs it again). Look at it with `psql`, which already knows where to
-connect:
+Opening this chapter made a database called `hivelog`, with five tables and the same records as before. Look at it with
+`psql`, which already knows where to connect:
+
+```bash run
+psql -c '\dt'
+```
 
 ```text
-$ psql -c '\dt'
              List of tables
  Schema |    Name     | Type  |  Owner
 --------+-------------+-------+----------
@@ -33,9 +35,15 @@ $ psql -c '\dt'
  public | harvests    | table | postgres
  public | hives       | table | postgres
  public | inspections | table | postgres
-(4 rows)
+ public | keepers     | table | postgres
+(5 rows)
+```
 
-$ psql -c 'SELECT * FROM hives LIMIT 2'
+```bash run
+psql -c 'SELECT * FROM hives LIMIT 2'
+```
+
+```text
  id | apiary_id | name  |   species   | frames | status | honey_kg
 ----+-----------+-------+-------------+--------+--------+----------
   1 |         1 | MR-01 | Apis cerana |      8 | strong |     0.00
@@ -45,16 +53,44 @@ $ psql -c 'SELECT * FROM hives LIMIT 2'
 
 The tables keep chapter 8's rules as **constraints**, so even a program that skips Hivelog cannot break them: `frames`
 has `CHECK (frames BETWEEN 0 AND 10)`, `species` and `status` a `CHECK` with the allowed values, `apiary_id` a foreign
-key to `apiaries`, and `name` is `UNIQUE`. (`\d hives` shows them all.) Two columns are new: `honey_kg`, the honey a hive
-has given this season (chapter 12), and the `harvests` table.
+key to `apiaries`, and `name` is `UNIQUE`. (`psql -c '\d hives'` shows them all.) Three things are new and still wait
+for their chapter: the column `honey_kg`, the honey a hive has given this season, and the table `harvests` (both chapter
+12), and the table `keepers`, the people who may sign in (chapter 15).
+
+The records now stay, whatever you do to them. When you want the starting ones back, run the script that made them. Your
+code stays as it is:
+
+```bash run
+bash /lab/setup/hivelog.sh
+```
+
+It prints nothing when all went well. (The **Reset lab** button does the same and also puts the chapter's code files back
+to their start, so use it only when you want both.)
 
 Database names use **snake_case** (`apiary_id`), the SQL habit; Hivelog's JSON uses **camelCase** (`apiaryId`), the
 JavaScript habit. The SQL renames them on the way out: `apiary_id AS "apiaryId"` (the double quotes keep the capital I).
 :::
 
 :::step{type=concept title="pg, and a pool of connections" file="11-postgres/db.js" line="1-8"}
+Start this chapter's Hivelog in the first terminal (stop chapter 10's with **Ctrl + C** first):
+
+```bash run
+cd /workspace/11-postgres && npm run dev
+```
+
+and ask for the apiaries in the second terminal. This answer comes from Postgres:
+
+```bash run
+curl localhost:3000/apiaries
+```
+
+```text
+[{"id":1,"name":"Manghar Ridge","village":"Manghar"},{"id":2,"name":"Bhilar Orchard","village":"Bhilar"},{"id":3,"name":"Tapola Lakeside","village":"Tapola"}]
+```
+
 Node talks to Postgres through a package called **pg** (node-postgres), written by Brian Carlson and first published
-in December 2010; last week it was downloaded 97,221,776 times. Open `db.js`:
+in December 2010. In the week of 22 to 28 November 2026 it was downloaded 97,221,776 times from npm. It is installed in
+this lab, and `package.json` lists it. Open `db.js`:
 
 ```js
 const { Pool } = require("pg");
@@ -99,8 +135,10 @@ A query almost always needs values from the request: an id, a name. Never glue t
 **placeholder** for each one, `$1`, `$2`, and so on, and pass the values in an array:
 
 ```js
-await pool.query(`${HIVE} WHERE id = $1`, [id]);
+await pool.query("SELECT id, name FROM apiaries WHERE village = $1 AND id > $2", [village, 1]);
 ```
+
+`$1` stands for the first value in the array, `$2` for the second.
 
 pg sends the SQL text to Postgres first, and the values **separately**. Postgres works out what the query means
 before it has seen any value, so a value can only ever be a value: it cannot end a quote, add a condition or start a
@@ -116,9 +154,10 @@ With `name` set to `' OR 1=1 --`, the text becomes `WHERE name ILIKE '' OR 1=1 -
 `OR 1=1` is true for every row, and `--` turns the rest into a comment. This is **SQL injection**, one of the most
 common and damaging security holes in the world, and the cure is always the same: parameters.
 
-`routes/hives.js` shows the safe way to build a query with optional filters (lines 19 to 32): for each filter that was
-sent, push its value into `values` and add a condition that uses the placeholder for that position,
-`` `status = $${values.length}` `` (the first `$` is a character, `${...}` is the template's slot).
+`routes/hives.js` shows the safe way to build a query with optional filters (lines 19 to 32). For each filter that was
+sent, it pushes the value into `values` and adds a condition that uses the placeholder for that position,
+`` `status = $${values.length}` `` (the first `$` is a character, `${...}` is the template's slot). With
+`?status=weak&apiaryId=1`, `values` becomes `["weak", 1]` and the conditions `status = $1` and `apiary_id = $2`.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -126,35 +165,63 @@ sent, push its value into `values` and add a condition that uses the placeholder
 The starter's search glues the name into the SQL. What does `GET /hives?name=O'Brien` (an Irish name with an apostrophe)
 answer?
 :::
-- [ ] An empty list: no hive is called that
-- [x] 500: the apostrophe ends the SQL text early, and Postgres reports a syntax error
-- [ ] Every hive
+- [ ] An empty list, because no hive has such a name
+- [ ] Every hive, because the apostrophe switches the filter off
+- [x] A 500, because the apostrophe ends the text early and breaks the SQL
 :::explain
-We tried it: `{"error":"something went wrong on our side"}`, and the server's log said
-`error: syntax error at or near "Brien"`. The same hole that breaks on an honest name lets an attacker rewrite the query.
+The apostrophe ends the SQL text early, and Postgres cannot read the rest. We tried it:
+`{"error":"something went wrong on our side"}`, and the server's log said `error: syntax error at or near "Brien"`. The
+same hole that breaks on an honest name lets an attacker rewrite the query.
 :::
 :::
 
 :::step{type=task task=pool_query title="Your turn: GET /hives/:id from Postgres" file="11-postgres/routes/hives.js" line="43-45"}
-Write `GET /hives/:id` on Postgres: one hive as JSON, or **404** `{"error":"hive not found"}`.
+Write `GET /hives/:id` on Postgres, in place of the three TODO lines: one hive as JSON, or **404**
+`{"error":"hive not found"}`, also for an id that is not a number.
 
-Step by step:
+- Line 9 has the start of the query ready, in the constant `HIVE`: the columns a client may see, already renamed to
+  camelCase. Add the part that picks one hive.
+- The id comes from the client, so it travels as a parameter.
+- `idFrom(text)`, in `schemas.js`, turns the text of the path into a whole number above 0, or into `null` when it is
+  something else. There is no hive with the id `null`.
+- `routes/apiaries.js` has the same kind of route for one apiary. Read it, then write yours.
 
-1. Delete the TODO (lines 43 to 45) and start `router.get("/:id", async (req, res) => {`. `async`, because it waits for
-   the database.
-2. `const id = idFrom(req.params.id);` (`idFrom`, in `schemas.js`, gives a whole number above 0, or `null`), and
-   `if (!id) { return res.status(404).json({ error: "hive not found" }); }`.
-3. `const { rows } = await pool.query(`${HIVE} WHERE id = $1`, [id]);` (`HIVE`, line 9, is the column list with the
-   camelCase names).
-4. `if (rows.length === 0)`, the same 404; otherwise `res.json(rows[0]);`.
-5. Start Hivelog (`npm run dev` in `11-postgres`) and try it. Add a hive, restart, and ask again: this time it is still
-   there.
+Save, and try it:
+
+```bash run
+curl localhost:3000/hives/3
+```
 
 ```text
-$ curl localhost:3000/hives/3
 {"id":3,"apiaryId":1,"name":"MR-03","species":"Apis mellifera","frames":9,"status":"weak"}
-$ curl localhost:3000/hives/abc
+```
+
+```bash run
+curl localhost:3000/hives/abc
+```
+
+```text
 {"error":"hive not found"}
+```
+
+Now the test that Tuesday failed. Add a hive:
+
+```bash run
+curl -X POST localhost:3000/hives -H "Content-Type: application/json" -d '{"name":"MR-04","apiaryId":1,"frames":3}'
+```
+
+```text
+{"id":8,"apiaryId":1,"name":"MR-04","species":"Apis cerana","frames":3,"status":"new"}
+```
+
+Stop Hivelog with **Ctrl + C**, start it again with `npm run dev`, and ask for hive 8. It is still there:
+
+```bash run
+curl localhost:3000/hives/8
+```
+
+```text
+{"id":8,"apiaryId":1,"name":"MR-04","species":"Apis cerana","frames":3,"status":"new"}
 ```
 
 The usual slip: **`Number(req.params.id)` straight into the query.** For `/hives/abc` it is `NaN`, which pg sends as
@@ -176,35 +243,49 @@ numeric, a date and a count:
 |---|---|---|
 | `numeric` (`honey_kg`) | the text `'0.00'` | exact decimals can be longer than a JavaScript number can hold exactly |
 | `bigint` (a `count(*)`) | the text `'1'` | a bigint can exceed JavaScript's largest exact whole number |
-| `date` | a JavaScript `Date` at midnight **UTC** | JavaScript has no date-only type; in another time zone the day can shift |
+| `date` | a JavaScript `Date` at midnight, **in the server's own time zone** | JavaScript has no date-only type |
 
-Hivelog avoids them in the SQL itself: `count(*)::int` for counts, `inspected_on::text AS date` for dates (it gives
+The last one is a trap. JSON always writes the time in UTC, so the day can move. This lab's machine runs on UTC, and the
+date above is right. With the clock of India (`TZ=Asia/Kolkata`), the same query gave the client
+`"2026-11-01T18:30:00.000Z"`: the inspection of 2 November had become one of 1 November.
+
+Hivelog avoids all three in the SQL itself: `count(*)::int` for counts, `inspected_on::text AS date` for dates (it gives
 `"2026-11-02"`, exactly as stored), and chapter 12 sends kilograms with `::float`. `::` is Postgres's cast, from SQL
 from zero chapter 4.
 :::
 
 :::step{type=task task=no_injection title="Your turn: close the injection hole" file="11-postgres/routes/hives.js" line="33-37"}
-`GET /hives?name=MR` finds hives whose name starts with the text. Right now it glues `name` into the SQL. Make it a
-parameter, like the three filters above it.
+`GET /hives?name=MR` finds hives whose name starts with the text. Right now it glues `name` into the SQL. First see the
+hole. This request sends `' OR 1=1 --` as the name, written for a URL:
 
-Step by step:
+```bash run
+curl "localhost:3000/hives?name=%27%20OR%201%3D1%20--"
+```
 
-1. Delete the TODO lines.
-2. Inside `if (name) {`: `values.push(`${name}%`);` (the `%` is SQL's "anything after", from `LIKE`), then
-   `where.push(`name ILIKE $${values.length}`);`. `ILIKE` ignores capital letters, so `?name=mr` works too.
-3. Try the honest names and the attack:
+You get every hive in the table, for a name that no hive has. (While the task is open, that is. Once your repair is in
+place, the same request gives `[]`.)
+
+Make the name a parameter, like the three filters above it. The search itself must not change: `?name=MR` still finds
+the hives whose name **starts** with MR, in capital or small letters. In SQL that is the job of the `%` behind the name
+("and then anything", from `LIKE`) and of `ILIKE`, which ignores capitals. The `%` belongs to the pattern, so it travels
+together with the name, inside the value. The SQL text keeps nothing but the placeholder.
+
+Save, and try an honest name, a name with an apostrophe, and then the attack above once more:
+
+```bash run
+curl "localhost:3000/hives?name=MR"
+```
+
+```bash run
+curl "localhost:3000/hives?name=O'Brien"
+```
 
 ```text
-$ curl "localhost:3000/hives?name=MR"
-[{"id":1,...,"name":"MR-01",...},{"id":2,...,"name":"MR-02",...},{"id":3,...,"name":"MR-03",...}]
-$ curl "localhost:3000/hives?name=O'Brien"
-[]
-$ curl "localhost:3000/hives?name=%27%20OR%201%3D1%20--"
 []
 ```
 
-(`%27%20OR%201%3D1%20--` is `' OR 1=1 --` written for a URL.) Before your change, that last request returned all seven
-hives. Now it is just a strange name that matches nothing.
+The first gives the hives of Manghar Ridge, MR-01 to MR-04. The other two give `[]`: `' OR 1=1 --` is just a strange name
+now, and it matches nothing.
 
 The validation from chapter 8 helped a little here by accident: `name` may be at most 20 characters, so a longer
 attack, such as one ending in `DELETE FROM inspections`, was refused with a 400 before it reached the SQL. But a length
@@ -217,12 +298,12 @@ Press **Check**.
 :::question
 Why does Hivelog keep five connections in a pool instead of opening one for each request?
 :::
-- [ ] Postgres allows only five
-- [x] Opening a connection is slow; reusing open ones makes each query faster, and the limit protects the database from too many at once
-- [ ] Pools make queries safe from injection
+- [x] Because opening one is slow, and too many of them harm the database
+- [ ] Because Postgres accepts at most five connections from one program
+- [ ] Because a query that goes through a pool is safe from SQL injection
 :::explain
-A pool is about speed and protection. Safety from injection comes from parameters. The Postgres on call course
-measures what a connection costs.
+A pool is about speed and protection: open connections are used again, and the limit keeps one program from taking them
+all. Safety from injection comes from parameters. The Postgres on call course measures what a connection costs.
 :::
 :::
 
@@ -231,9 +312,9 @@ measures what a connection costs.
 A POST tries to insert a hive whose name already exists. Which Postgres error code does pg report, and which HTTP
 status does Hivelog send?
 :::
-- [x] `23505` (unique violation), answered with 409 Conflict
-- [ ] `23503` (foreign key violation), answered with 404
-- [ ] Nothing: Postgres allows duplicates
+- [ ] `23503`, a foreign key violation, answered with 404
+- [x] `23505`, a unique violation, answered with 409
+- [ ] `22P02`, an invalid text for a type, answered with 400
 :::explain
 `routes/hives.js` catches `err.code === "23505"` and answers 409, and `23503` (a missing apiary) with 400. Let the
 database's own rules catch clashes: they hold even when two requests arrive at the same moment.

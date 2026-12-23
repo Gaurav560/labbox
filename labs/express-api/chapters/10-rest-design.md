@@ -71,6 +71,20 @@ And the status codes a client most needs to tell apart:
 :::
 
 :::step{type=concept title="Pagination: a list in pages"}
+Start this chapter's Hivelog in the first terminal (stop chapter 9's with **Ctrl + C** first):
+
+```bash run
+cd /workspace/10-rest-design && npm run dev
+```
+
+and ask for the inspections in the second terminal:
+
+```bash run
+curl localhost:3000/inspections
+```
+
+All 24 come at once, in one long line, the oldest first. That is what the phone app has to download every time.
+
 **Pagination** means answering a long list one page at a time. The client says which page and how big; the server
 sends that slice and enough numbers to draw the page buttons:
 
@@ -96,44 +110,75 @@ Two more rules make pages trustworthy:
   same about `LIMIT`). Inspections go newest first, by date, and by id when two share a date.
 - **Limits on the size.** A client must not ask for a million items in one page: `perPage` is at most 50, checked by a
   zod schema like chapter 8's.
+
+Sorting in JavaScript needs a small function that compares two elements. Take three honey harvests:
+
+```js
+const harvests = [
+  { id: 1, day: "2026-10-02", kg: 8 },
+  { id: 2, day: "2026-10-09", kg: 5 },
+  { id: 3, day: "2026-10-09", kg: 11 },
+];
+
+const heaviest = [...harvests].sort((a, b) => b.kg - a.kg); // ids 3, 1, 2
+const latest = [...harvests].sort((a, b) => b.day.localeCompare(a.day) || b.kg - a.kg); // ids 3, 2, 1
+```
+
+- The function gives a number: below 0 when `a` comes first, above 0 when `b` does, 0 when they are equal. For numbers a
+  subtraction does it. `b` minus `a` puts the largest first; `a` minus `b` would put the smallest first.
+- Texts cannot be subtracted, so `localeCompare` compares them. Dates written as `2026-10-09` sort correctly as text,
+  because the year comes first, then the month, then the day.
+- When two days are equal, `localeCompare` gives 0, and `||` moves on to the second rule, here the weight.
+- `sort` changes the array it is called on. `[...harvests]` makes a copy first, so the stored list keeps its order.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 A route computes the start of page `p` as `p * perPage`. With 5 a page, what does `?page=2` show?
 :::
-- [ ] The right page
-- [x] Items 10 to 14: page 3's items, because pages count from 1 but positions count from 0
-- [ ] An error
+- [ ] The items of page 2, because `slice` counts from 1, as pages do
+- [x] The items of page 3, because positions count from 0
+- [ ] An empty list, because page 2 now starts behind the last item
 :::explain
-Off by one page. We tried it: `?page=2` gave inspections 14, 13, 12, 11 and 10 instead of 19 to 15. And page 1 would
+It shows positions 10 to 14, one page too far. We tried it: `?page=2` gave inspections 14, 13, 12, 11 and 10 instead of 19 to 15. And page 1 would
 skip the five newest inspections entirely.
 :::
 :::
 
 :::step{type=task task=paginate title="Your turn: one page of inspections" file="10-rest-design/routes/inspections.js" line="9-14"}
-`routes/inspections.js` is new (mounted at `/inspections` in `app.js`), and it sends all 24 inspections at once.
-Make `GET /inspections` answer one page, newest first.
+`routes/inspections.js` is new (mounted at `/inspections` in `app.js`). Make its `GET /inspections` answer one page, newest
+first.
 
-Step by step:
+- **The query.** `page` is a whole number from 1, and 1 when it is missing. `perPage` is a whole number from 1 to 50, and
+  10 when it is missing. Write a zod schema for the two above the route. A query that breaks a rule gets 400 with
+  `{"error":"invalid query","details":[...]}`, as in chapter 8; `z` and `details` are already there.
+- **The order.** By date, the newest first; when two share a date, the higher id first. Leave the stored list as it is.
+- **The answer.** An object with five fields: `items` (the inspections of this page), `page`, `perPage`, `total` (how many
+  there are in all) and `pages` (how many pages that makes). The table above has the arithmetic.
 
-1. Delete the TODO lines and, above the route, write a schema:
-   `const Page = z.object({ page: z.coerce.number().int().min(1).default(1), perPage: z.coerce.number().int().min(1).max(50).default(10) });`
-2. In the route, `safeParse(req.query)` and answer 400 with `details(...)` when it fails, as in chapter 8.
-3. Sort a **copy**, newest first: `const newestFirst = [...inspections].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);`.
-   `localeCompare` orders the texts; ISO dates like `2026-11-26` sort correctly as text. When two dates are equal it
-   gives 0, and `||` falls through to the ids. `[...inspections]` makes a copy, because `sort` changes the array it is
-   called on.
-4. `const start = (page - 1) * perPage;` and answer
-   `{ items: newestFirst.slice(start, start + perPage), page, perPage, total: inspections.length, pages: Math.ceil(inspections.length / perPage) }`.
-5. Try it:
+Try the second page, a page behind the last one, and a page that is too big:
+
+```bash run
+curl "localhost:3000/inspections?page=2&perPage=5"
+```
 
 ```text
-$ curl "localhost:3000/inspections?page=2&perPage=5"
 {"items":[{"id":19,"hiveId":3,"date":"2026-11-23","broodFrames":1,"queenSeen":true},{"id":18,"hiveId":6,"date":"2026-11-19","broodFrames":6,"queenSeen":true},{"id":17,"hiveId":5,"date":"2026-11-19","broodFrames":4,"queenSeen":true},{"id":16,"hiveId":1,"date":"2026-11-19","broodFrames":2,"queenSeen":true},{"id":15,"hiveId":7,"date":"2026-11-16","broodFrames":1,"queenSeen":true}],"page":2,"perPage":5,"total":24,"pages":5}
-$ curl "localhost:3000/inspections?page=9&perPage=5"
+```
+
+```bash run
+curl "localhost:3000/inspections?page=9&perPage=5"
+```
+
+```text
 {"items":[],"page":9,"perPage":5,"total":24,"pages":5}
-$ curl "localhost:3000/inspections?perPage=500"
+```
+
+```bash run
+curl "localhost:3000/inspections?perPage=500"
+```
+
+```text
 {"error":"invalid query","details":[{"path":"perPage","message":"Too big: expected number to be <=50"}]}
 ```
 
@@ -156,36 +201,44 @@ there. That is not a malformed request (400) and not a server failure (500). HTT
 
 The client can act on it: show "that name is taken, choose another", instead of "something is wrong with your request".
 
-Compare names in a way that ignores capital letters, so "Wai Riverbank" and "wai riverbank" clash:
-`a.name.toLowerCase() === name.toLowerCase()`. (Chapter 12 lets the database enforce this with a unique index, which
-also holds when two requests arrive at the same moment.)
+Names should be compared in a way that ignores capital letters, so that "Wai Riverbank" and "wai riverbank" clash. The
+usual way is to turn both sides into small letters first: `"TAPOLA".toLowerCase() === "Tapola".toLowerCase()` is `true`.
+
+(Two requests that arrive at the same moment could both pass such a check. In chapter 11 the database takes over this work
+for the names of hives, with a `UNIQUE` rule that no request can slip past.)
 :::
 
 :::step{type=task task=conflict_409 title="Your turn: POST /apiaries, with a 409" file="10-rest-design/routes/apiaries.js" line="19-21"}
-Add `POST /apiaries` to the apiaries router. `ApiaryInput` is already written at the top of the file (name 3 to 40
-characters, village 2 to 40, both trimmed).
+Add `POST /apiaries` to the apiaries router, in place of the three TODO lines. `ApiaryInput` is already written at the top
+of the file (name 3 to 40 characters, village 2 to 40, both trimmed).
 
-- A body that does not fit: **400** with `details`.
+- A body that does not fit: **400** with `{"error":"invalid apiary","details":[...]}`.
 - A name that already exists, in any mix of capital letters: **409** with
   `{"error":"an apiary called <name> already exists"}`.
 - Otherwise: **201**, `Location: /apiaries/<id>`, and the new apiary (the id is one more than the highest).
 
-Step by step:
+You have written a create route twice already, in chapter 4 and with a schema in chapter 8. The new part is the question
+in the middle: is there **any** apiary with this name, capital letters aside?
 
-1. Delete the TODO lines (19 to 21) and start `router.post("/", (req, res) => {`.
-2. `safeParse(req.body)` with `ApiaryInput`, and the 400.
-3. `if (apiaries.some((a) => a.name.toLowerCase() === name.toLowerCase())) { return res.status(409).json(...); }`
-4. Build `{ id, name, village }`, push it, and answer `res.status(201).location(...).json(apiary)`.
-5. Try a new one, then a clash:
+Try a new one, then a clash:
+
+```bash run
+curl -i -X POST localhost:3000/apiaries -H "Content-Type: application/json" -d '{"name":"Wai Riverbank","village":"Wai"}'
+```
 
 ```text
-$ curl -i -X POST localhost:3000/apiaries -H "Content-Type: application/json" -d '{"name":"Wai Riverbank","village":"Wai"}'
 HTTP/1.1 201 Created
-...
+X-Powered-By: Express
 Location: /apiaries/4
 ...
 {"id":4,"name":"Wai Riverbank","village":"Wai"}
-$ curl -i -X POST localhost:3000/apiaries -H "Content-Type: application/json" -d '{"name":"manghar ridge","village":"Manghar"}'
+```
+
+```bash run
+curl -i -X POST localhost:3000/apiaries -H "Content-Type: application/json" -d '{"name":"manghar ridge","village":"Manghar"}'
+```
+
+```text
 HTTP/1.1 409 Conflict
 ...
 {"error":"an apiary called manghar ridge already exists"}
@@ -201,9 +254,9 @@ Press **Check**.
 :::question
 A page answer includes `total` and `pages`. Why not send just the items?
 :::
-- [ ] JSON needs them
-- [x] The client needs them to show "page 2 of 5" and to know when to stop asking for more
-- [ ] For speed
+- [x] So that the client can show "page 2 of 5" and knows when to stop
+- [ ] Because the answer to a GET may not be a plain array of items
+- [ ] Because the client has to send both numbers back to get the next page
 :::explain
 Without the counts, a client must keep asking until a page comes back empty. With them, it can draw the buttons at
 once.
@@ -214,12 +267,12 @@ once.
 :::question
 Which status fits "you tried to create a hive in apiary 9, which does not exist"?
 :::
-- [x] 400 (or 422): the request refers to something that is not there, so it cannot be processed
-- [ ] 404: the path `/hives` was not found
-- [ ] 409: a clash with an existing hive
+- [ ] 404, because apiary 9 cannot be found
+- [ ] 409, because the hive clashes with the list of apiaries
+- [x] 400, because the body names an apiary that is not there
 :::explain
-`/hives` exists, so 404 would mislead (a 404 is about the URL). Hivelog uses 400 with details for it, from chapter 8.
-409 is for clashes with something that does exist, like a duplicate name.
+`/hives` exists, so 404 would mislead (a 404 is about the URL). Hivelog uses 400 with details for it, from chapter 8; some
+APIs choose 422. 409 is for clashes with something that does exist, like a duplicate name.
 :::
 :::
 

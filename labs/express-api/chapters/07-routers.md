@@ -1,6 +1,6 @@
 :::step{type=story title="One file is getting crowded"}
-Open `app.js` from chapter 6 and scroll. Two middleware functions, the home page, the health check, two apiary
-routes, four hive routes, all in one file of 77 lines. Hivelog will soon add inspections, harvests, keepers and
+Open `app.js` from chapter 6 and scroll. Two middleware functions, the home page, the health check, the apiary route,
+four hive routes, all in one file of about 77 lines. Hivelog will soon add inspections, harvests, keepers and
 reports. At this rate `app.js` reaches a thousand lines, and every change means scrolling past everything else, and
 two keepers' features edited by two people collide in the same file.
 
@@ -39,10 +39,26 @@ Line by line:
 3. The paths have **no `/apiaries` in front**: `"/"` and `"/:id"`. The router does not know where it will live.
 4. `module.exports = router;` hands it to whoever requires the file.
 
-In `app.js` (line 22 of the starter) one line mounts it:
+In `app.js` (line 22) one line mounts it:
 
 ```js
 app.use("/apiaries", apiariesRouter);
+```
+
+See it work. Start this chapter's Hivelog in the first terminal (stop chapter 6's with **Ctrl + C** first):
+
+```bash run
+cd /workspace/07-routers && npm run dev
+```
+
+and ask for apiary 2 in the second terminal:
+
+```bash run
+curl localhost:3000/apiaries/2
+```
+
+```text
+{"id":2,"name":"Bhilar Orchard","village":"Bhilar"}
 ```
 
 `app.use` with a path sends every request whose path **starts with** `/apiaries` into the router, with that prefix
@@ -51,7 +67,7 @@ taken off. `GET /apiaries/2` reaches the router as `GET /2` and matches `router.
 is why the logger's lines did not change:
 
 ```text
-GET /apiaries/2 200 4.3ms
+GET /apiaries/2 200 4.9ms
 ```
 
 The two middleware functions moved too, into `middleware/logger.js` and `middleware/requireJson.js`, each exporting
@@ -74,32 +90,50 @@ inside the router to answer `DELETE /hives/3`? (`router.delete("/:id", ...)`.)
 Inside the hives router you write `router.get("/hives/:id", ...)`, and the router is mounted at `/hives`. Which URL
 does that route answer?
 :::
-- [ ] `/hives/3`
-- [x] `/hives/hives/3`: the mount path and the route path add up
-- [ ] Both
+- [ ] `/hives/3`, because Express drops the repeated part
+- [x] `/hives/hives/3`
+- [ ] Both, because a router tries its paths with and without the mount path
 :::explain
-The router sees paths with `/hives` already removed, so its own `/hives/:id` needs a second `/hives`. We tried it:
+The mount path and the route path add up. The router sees paths with `/hives` already removed, so its own `/hives/:id`
+needs a second `/hives`. We tried it:
 `GET /hives/3` got Express's `Cannot GET /hives/3` page, and `GET /hives/hives/3` found hive 3.
 :::
 :::
 
 :::step{type=task task=hives_router title="Your turn: routes/hives.js" file="07-routers/routes/hives.js" line="7-9"}
-Move the four hive routes out of `app.js` into `routes/hives.js`, as routes of the router.
+Move the four hive routes out of `app.js` (lines 26 to 61) into `routes/hives.js`, in place of its three TODO lines, as
+routes of the router. **Cut** them, do not copy them: `app.js` keeps none.
 
-Step by step:
+What is inside the functions stays exactly as it is. Two things change in every route on the way: whose route it is, and
+its path. Look at `routes/apiaries.js` for how both look in a router. The file already requires `apiaries` and `hives`
+from `../data` at the top, which the routes need.
 
-1. In `app.js`, select the four hive routes (from `app.get("/hives", ...)` on line 26 to the end of
-   `app.delete("/hives/:id", ...)`) and **cut** them.
-2. In `routes/hives.js`, delete the TODO lines (7 to 9) and paste them there.
-3. Change `app.` to `router.` in all four.
-4. Remove `/hives` from their paths: `"/hives"` becomes `"/"`, and `"/hives/:id"` becomes `"/:id"`.
-5. The file already requires `apiaries` and `hives` from `../data` at the top, which the routes need.
+When you save, Hivelog has **no** hive routes for a while: `curl localhost:3000/hives` gets Express's own
+`Cannot GET /hives` page. That is right at this point. The routes live in a router now, and nobody has mounted it; the
+next task does.
 
-Check this task on its own: Check mounts your router at a different path in a test app and calls it there, so it
-proves the router works wherever it is mounted.
+You can see your router work all the same. The practice file `try-router.js` mounts it at `/somewhere`, in a small app of
+its own, and asks it five questions. Run it in the second terminal:
 
-The usual slip: **keeping `/hives` in the paths.** Check mounts the router at `/somewhere` and says
-`Inside a router, write the paths without /hives`.
+```bash run
+cd /workspace/07-routers && node try-router.js
+```
+
+```text
+GET /somewhere 200 [{"id":1,"apiaryId":1,"name":"MR-01","species":"Apis cerana","frames":
+GET /somewhere/3 200 {"id":3,"apiaryId":1,"name":"MR-03","species":"Apis mellifera","frames
+POST /somewhere 201 {"id":8,"apiaryId":1,"name":"MR-04","species":"Apis cerana","frames":0
+DELETE /somewhere/8 204
+GET /somewhere/8 404 {"error":"hive not found"}
+```
+
+Each line is a method, a path, the status and the start of the answer. Before your change all five said
+`404 <!DOCTYPE html>`, the first line of Express's own page. A router does not ask where it stands: the same routes that
+answer at `/somewhere` here will answer at `/hives` after the next task. You can check this task on its own, and Check does
+the same as the practice file, with a test app of its own.
+
+The usual slip: **keeping `/hives` in the paths.** The route then answers at `/somewhere/hives`, all five lines still say
+404, and Check says `Inside a router, write the paths without /hives`.
 
 Press **Check**.
 :::
@@ -118,47 +152,65 @@ different from "apiary 9 has no hives").
 It is not the same as `GET /hives?apiaryId=1` from chapter 5: that one is the list of all hives, filtered, and gives
 `[]` for an apiary that does not exist. Many APIs offer both: the nested path for "this apiary's page", the filter for
 searches across all hives.
+
+In a router, the parameter then stands in the middle of the path. If keepers' notes belonged to hives, the notes of one
+hive would be a route of the **hives** router, `router.get("/:id/notes", ...)`, for the address `/hives/3/notes`. Such a
+route answers two questions, in this order:
+
+1. Does the parent exist? If not, 404, and stop.
+2. Which children belong to it? There may be none, and then the answer is `[]` with a 200.
 :::
 
 :::step{type=task task=mount_router title="Your turn: mount the router, and nest a route" file="07-routers/app.js" line="22-25"}
 Two changes:
 
-1. In `app.js`, mount the hives router at `/hives`, so Hivelog answers every hive route as before. `app.js` must keep
-   no hive routes of its own.
-2. In `routes/apiaries.js`, add `GET /apiaries/:id/hives`: the hives of that apiary, or **404** with
-   `{"error":"apiary not found"}`.
+1. In `app.js`, mount the router of `routes/hives.js` at `/hives`, so Hivelog answers every hive route as before. It
+   takes two lines, one at the top of the file and one in place of the TODO (lines 24 and 25), and the apiaries router
+   shows you both.
+2. In `routes/apiaries.js`, in place of the TODO (lines 20 and 21), add `GET /apiaries/:id/hives`: the hives of that
+   apiary, or **404** with `{"error":"apiary not found"}` when there is no such apiary. Everything it needs is in the file
+   already, and `some` and `filter` are old friends from chapters 4 and 5.
 
-Step by step:
+Save both files, and try:
 
-1. In `app.js`, below the `apiariesRouter` line at the top, add `const hivesRouter = require("./routes/hives");`.
-2. Replace the TODO lines (24 and 25) with `app.use("/hives", hivesRouter);`.
-3. In `routes/apiaries.js`, replace the TODO (lines 20 and 21) with `router.get("/:id/hives", (req, res) => { ... });`:
-   turn `req.params.id` into a number, answer 404 when `apiaries.some(...)` finds no apiary with it, and otherwise
-   `res.json(hives.filter((h) => h.apiaryId === id));`.
-4. Restart (or let `npm run dev` restart) and try:
+```bash run
+curl localhost:3000/apiaries/1/hives
+```
 
 ```text
-$ curl localhost:3000/apiaries/1/hives
-[{"id":1,"apiaryId":1,"name":"MR-01",...},{"id":2,"apiaryId":1,"name":"MR-02",...},{"id":3,"apiaryId":1,"name":"MR-03",...}]
-$ curl localhost:3000/apiaries/9/hives
+[{"id":1,"apiaryId":1,"name":"MR-01","species":"Apis cerana","frames":8,"status":"strong"},{"id":2,"apiaryId":1,"name":"MR-02","species":"Apis cerana","frames":6,"status":"strong"},{"id":3,"apiaryId":1,"name":"MR-03","species":"Apis mellifera","frames":9,"status":"weak"}]
+```
+
+```bash run
+curl localhost:3000/apiaries/9/hives
+```
+
+```text
 {"error":"apiary not found"}
-$ curl localhost:3000/hives/3
+```
+
+```bash run
+curl localhost:3000/hives/3
+```
+
+```text
 {"id":3,"apiaryId":1,"name":"MR-03","species":"Apis mellifera","frames":9,"status":"weak"}
 ```
 
-(Shortened with "...".) The log shows the full paths:
+The log in the first terminal shows the full paths:
 
 ```text
-GET /apiaries/1/hives 200 1.1ms
-GET /apiaries/9/hives 404 0.9ms
-GET /hives/3 200 0.6ms
+GET /apiaries/1/hives 200 8.3ms
+GET /apiaries/9/hives 404 4.0ms
+GET /hives/3 200 2.6ms
 ```
 
 The usual slips:
 
 - **Leaving the old routes in `app.js`** as well. Hivelog still works (the first matching route wins), but there are
   now two copies to keep in step, and Check says `app.js still has its own /hives routes`.
-- **Forgetting the `require` line**: Node stops at start-up with `ReferenceError: hivesRouter is not defined`.
+- **Forgetting the `require` line**: Node stops at start-up with `ReferenceError: hivesRouter is not defined`, and curl
+  says `Failed to connect`. The first terminal shows the error and waits for you to save a repaired file.
 
 Press **Check**.
 :::
@@ -167,11 +219,12 @@ Press **Check**.
 :::question
 Why does the router file write its paths without `/hives`?
 :::
-- [ ] Routers cannot handle long paths
-- [x] The mount path is added in `app.js`, so the router can be mounted anywhere (`/hives`, `/v2/hives`) without changes
-- [ ] To save typing
+- [ ] Because a route in a router may have only one segment
+- [ ] Because the data file already says which records it holds
+- [x] Because `app.js` decides where the router is mounted
 :::explain
-A router does not know or care where it lives. Moving the whole API to `/v2` later is one change in `app.js`.
+A router does not know or care where it lives. The same file works at `/hives` and at `/v2/hives`, and moving the whole API
+to `/v2` later is one change in `app.js`.
 :::
 :::
 
@@ -179,9 +232,9 @@ A router does not know or care where it lives. Moving the whole API to `/v2` lat
 :::question
 `app.use("/apiaries", apiariesRouter)` and a request `GET /apiaries/2/hives`. What does the router see as the path?
 :::
-- [ ] `/apiaries/2/hives`
 - [x] `/2/hives`, with `req.baseUrl` set to `/apiaries`
-- [ ] `/hives`
+- [ ] `/apiaries/2/hives`, the whole path as the client sent it
+- [ ] `/hives`, because the 2 has already moved to `req.params`
 :::explain
 The mount path is taken off on the way in and kept in `req.baseUrl`. `req.originalUrl` keeps the whole path for
 logging.
@@ -189,8 +242,9 @@ logging.
 :::
 
 :::step{type=deep-dive title="Go deeper: router middleware, parameters across routers, and ES modules"}
-**Middleware for one router.** `router.use(fn)` runs `fn` only for that router's routes. Chapter 15 protects the
-changing routes of a router with a sign-in check this way, while the reading routes stay open.
+**Middleware for one router.** `router.use(fn)` runs `fn` for all routes of that router, and for no other. Chapter 15
+needs something finer, a sign-in check only on the routes that change data. There the check stands on each of those
+routes, `router.post("/", requireAuth, ...)`, while the reading routes stay open.
 
 **Parameters from the mount path.** If the hives router were mounted at `/apiaries/:apiaryId/hives`, its routes would
 not see `:apiaryId` by default. `express.Router({ mergeParams: true })` passes the parent's parameters down.

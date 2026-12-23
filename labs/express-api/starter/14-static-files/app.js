@@ -19,9 +19,9 @@ app.get("/", (req, res) => {
   res.send("Hivelog is running. Try /health, /apiaries and /hives");
 });
 
-// TODO (task serve_static): serve the files in public/ with express.static, so GET / gives public/index.html (the
-//   dashboard) and GET /style.css gives the style sheet. Use an absolute folder, path.join(__dirname, "public"), put
-//   it right after app.use(logger), and remove the GET / route above: index.html takes its place.
+// TODO (task serve_static): send the files in public/ as they are, so that GET / gives the dashboard (index.html) and
+//   GET /style.css its style sheet, whatever folder node was started in. The logger should still see every request, and
+//   the page takes the place of the GET / route above.
 
 app.get("/health", async (req, res) => {
   const { rows } = await pool.query("SELECT count(*)::int AS hives FROM hives");

@@ -2,18 +2,19 @@
 const express = require("express");
 const pool = require("../db");
 const { ApiaryInput, details, idFrom } = require("../schemas");
+const { requireAuth } = require("../auth/middleware");
 
 const router = express.Router();
 
-// TODO (task etag): apiaries change a few times a year. Let clients keep this answer for 60 seconds with the header
-//   Cache-Control: public, max-age=60 (res.set before res.json). Express already adds an ETag, so a client that
-//   asks again with If-None-Match gets a short 304 Not Modified.
+// TODO (task etag): apiaries change a few times a year, and clients ask for this list all day long. Tell them that
+//   they may keep a good answer for 60 seconds.
 router.get("/", async (req, res) => {
   const { rows } = await pool.query("SELECT id, name, village FROM apiaries ORDER BY id");
   res.json(rows);
 });
 
-router.post("/", async (req, res) => {
+// Reading is open to everyone; adding an apiary needs a signed-in keeper.
+router.post("/", requireAuth, async (req, res) => {
   const parsed = ApiaryInput.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: "invalid apiary", details: details(parsed.error) });

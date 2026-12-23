@@ -7,12 +7,11 @@ const pool = require("./db");
 const DIR = path.join(__dirname, "migrations");
 
 // TODO (task first_migration): write the runner.
-//   1. CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())
-//   2. Read the names already applied (SELECT name FROM schema_migrations) into a Set.
-//   3. List the .sql files in DIR, sorted by name (fs.readdirSync(DIR)).
-//   4. For each file not in the Set: on one connection, BEGIN, run the file's SQL, INSERT its name into
-//      schema_migrations, COMMIT; ROLLBACK and throw if it fails; release in finally.
-//   5. Give back the names applied this time, as an array.
+//   - It keeps a record in the table schema_migrations (name, applied_at), and makes that table when it is missing.
+//   - It applies every .sql file in DIR that is not in the record yet, in the order of the names.
+//   - Each file and the record of its name go into one transaction: both or neither.
+//   - A file that fails is undone, and stops the runner with an error that starts with the file's name.
+//   - It gives back the names it applied this time, as an array.
 async function migrate() {
   return [];
 }

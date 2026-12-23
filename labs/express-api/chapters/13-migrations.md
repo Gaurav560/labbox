@@ -17,13 +17,23 @@ Write the migration runner, `migrate.js`, then add Hivelog's second migration: a
 :::
 
 :::step{type=concept title="Migrations: the schema as numbered files" file="13-migrations/migrations/001_create_tables.sql" line="1-12"}
-Opening this chapter emptied the `hivelog` database: no tables at all (`psql -c '\dt'` says
-`Did not find any tables.`). Everything will be rebuilt by migrations. Look at the folder:
+Opening this chapter emptied the `hivelog` database:
+
+```bash run
+psql -c '\dt'
+```
+
+```text
+Did not find any tables.
+```
+
+Everything will be rebuilt by migrations. (If Hivelog from chapter 12 still runs in the first terminal, stop it with
+**Ctrl + C**: its tables are gone.) Look at the folder:
 
 ```text
 13-migrations/
   migrations/
-    001_create_tables.sql     the four tables, exactly as chapter 11 had them
+    001_create_tables.sql     apiaries, hives, inspections and harvests, as you know them
   migrate.js                  the runner (your task)
   seed.sql                    the starting records (npm run seed)
 ```
@@ -40,6 +50,34 @@ A **migration** is one SQL file that changes the schema from one version to the 
 `package.json` has two new scripts: `npm run migrate` runs `node migrate.js`, and `npm run seed` loads the starting
 records with psql (`-o /dev/null` hides psql's own output).
 
+A runner has to look into a folder and read files. Node's `fs` module does both. Here is a small program that reports the
+size of every route file it has not seen before:
+
+```js
+const fs = require("node:fs");
+const path = require("node:path");
+
+const names = fs.readdirSync("routes").filter((n) => n.endsWith(".js")).sort();
+const known = new Set(["apiaries.js", "hives.js"]);
+
+for (const name of names) {
+  if (known.has(name)) continue; // skip the ones we have seen
+  const text = fs.readFileSync(path.join("routes", name), "utf8");
+  console.log(name, text.length, "characters");
+}
+```
+
+- `readdirSync` gives the names in a folder, as an array. `sort()` puts them in the order of their names.
+- A `Set` is a collection without doubles, and `has` answers "is it in there?" at once.
+- `path.join` builds the path of a file, and `readFileSync(..., "utf8")` gives its whole text.
+
+Run in `13-migrations`, it printed:
+
+```text
+harvests.js 1815 characters
+inspections.js 1004 characters
+```
+
 **Check yourself:** a teammate's database has applied 001 and 002; yours only 001. What does the runner do on yours?
 (It applies 002 and nothing else.)
 :::
@@ -49,101 +87,158 @@ records with psql (`-o /dev/null` hides psql's own output).
 The runner has applied 001. You then add a new column inside `001_create_tables.sql` and run `npm run migrate` again.
 What happens?
 :::
-- [ ] The column is added
-- [x] Nothing: 001 is already recorded in schema_migrations, so the runner skips it, and your change is never applied
-- [ ] An error: the file changed
+- [ ] The column is added, because the file has changed
+- [ ] An error, because the file no longer fits its record
+- [x] Nothing, because the name of 001 already stands in `schema_migrations`
 :::explain
-The runner decides by name, not by content. Your database stays without the column while a fresh database would get
-it: two databases with different shapes from the same code. That is why a migration is never edited after it runs.
+The runner decides by name, not by content, so it skips 001. Your database stays without the column while a fresh
+database would get it: two databases with different shapes from the same code. That is why a migration is never edited
+after it runs.
 :::
 :::
 
-:::step{type=task task=first_migration title="Your turn: the migration runner" file="13-migrations/migrate.js" line="9-18"}
-Write `migrate()` in `migrate.js`. It gives back the names of the files it applied this time.
+:::step{type=task task=first_migration title="Your turn: the migration runner" file="13-migrations/migrate.js" line="9-17"}
+Write `migrate()` in `migrate.js`. It applies the files this database has not seen yet, and gives back their names as an
+array, which is empty when there was nothing to do.
 
-Step by step:
+- **The record.** A table `schema_migrations` with two columns: `name` (text, the primary key) and `applied_at` (a
+  `timestamptz` that is never empty and fills itself with `now()`). The runner makes it when it is not there yet;
+  `CREATE TABLE IF NOT EXISTS` does nothing when it is.
+- **What is pending.** Every file in `DIR` that ends with `.sql` and whose name is not in that table, in the order of the
+  names.
+- **One transaction per file.** The file's SQL and the INSERT of its name into `schema_migrations` happen together or not
+  at all. That is chapter 12's pattern, once for each file: one connection, `BEGIN`, both statements, `COMMIT`.
+  (`client.query` can run the whole text of a file, also when it holds several statements.)
+- **A failure stops the runner.** Undo the file, give the connection back, and throw an error whose message starts with the
+  name of the file and says what Postgres said: `<file> failed: <message>`.
 
-1. `await pool.query(...)` to create the record table if it is not there yet:
-   `CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`.
-2. The names already applied: `const { rows } = await pool.query("SELECT name FROM schema_migrations");` and
-   `const done = new Set(rows.map((r) => r.name));` (a `Set` answers "is it in there?" at once).
-3. The files: `fs.readdirSync(DIR).filter((f) => f.endsWith(".sql")).sort()`. `readdirSync` lists a folder;
-   `sort()` puts `001_` before `002_`.
-4. For each file not in `done`: borrow a connection (`pool.connect()`), and inside `try`: `BEGIN`, run the file's text
-   (`fs.readFileSync(path.join(DIR, file), "utf8")`), `INSERT INTO schema_migrations (name) VALUES ($1)` with the name,
-   `COMMIT`, and push the name into an `applied` array. In `catch`: `ROLLBACK` and
-   `throw new Error(`${file} failed: ${err.message}`)`. In `finally`: `release()`. Chapter 12's pattern, once per file.
-5. `return applied;`
-6. Run it twice, then load the records and start Hivelog:
+Save, and run it:
+
+```bash run
+cd /workspace/13-migrations && npm run migrate
+```
 
 ```text
-$ npm run migrate
 > hivelog@1.0.0 migrate
 > node migrate.js
 
 applied: 001_create_tables.sql
-$ npm run migrate
-...
+```
+
+The two lines that start with `>` come from npm, as in chapter 3: the name of the script and its command. The outputs
+below leave them out.
+
+Run it a second time:
+
+```bash run
+npm run migrate
+```
+
+```text
 nothing to apply
-$ npm run seed
-$ psql -c 'SELECT * FROM schema_migrations'
+```
+
+Now load the records, look into the runner's own table, and start Hivelog in the first terminal:
+
+```bash run
+npm run seed
+psql -c 'SELECT * FROM schema_migrations'
+```
+
+```text
          name          |          applied_at
 -----------------------+-------------------------------
- 001_create_tables.sql | 2026-11-29 10:59:03.190286+00
+ 001_create_tables.sql | 2026-12-23 21:20:39.930452+00
 (1 row)
 ```
+
+```bash run
+cd /workspace/13-migrations && npm run dev
+```
+
+```bash run
+curl localhost:3000/hives/3
+```
+
+Hivelog answers with hive 3, from tables your own program has made.
 
 The bottom of `migrate.js` (already written) runs `migrate()` when you start the file directly, prints the result,
 and calls `pool.end()`, which closes the pool's connections. Without it, the open connections would keep the program
 running after its work is done.
 
-The usual slip: **forgetting the `INSERT INTO schema_migrations`.** The first run works, but the second tries 001
+The usual slip: **forgetting to record the name.** The first run works, but the second tries 001
 again and stops: `001_create_tables.sql failed: relation "apiaries" already exists`. Check runs `migrate()` twice and
-expects the second run to apply nothing.
+expects the second run to apply nothing. (To start over with an empty database, run `bash /lab/setup/migrations.sh`.)
 
-Press **Check**. It runs your `migrate()` on an empty database of its own.
+Press **Check**. It runs your `migrate()` on an empty database of its own, once more with a broken file added.
 :::
 
 :::step{type=try title="A migration that fails"}
-Migrations fail too: a typo, a column that already exists. Here is a 002 with `boolen` instead of `boolean`, run on a
-database that had applied 001:
+Migrations fail too: a typo, a column that already exists. Make one that fails on purpose. This command writes a new file
+with `textt` instead of `text`, and runs the runner (in the second terminal):
+
+```bash run
+cd /workspace/13-migrations && echo 'ALTER TABLE hives ADD COLUMN paint_colour textt;' > migrations/900_paint_colour.sql && npm run migrate
+```
 
 ```text
-$ npm run migrate
-002_add_queen_marked.sql failed: type "boolen" does not exist
-$ psql -tAc 'SELECT name FROM schema_migrations'
+900_paint_colour.sql failed: type "textt" does not exist
+```
+
+Which migrations does the database know now?
+
+```bash run
+psql -tAc 'SELECT name FROM schema_migrations'
+```
+
+```text
 001_create_tables.sql
 ```
 
 Because each file runs inside its own transaction, the failed one left nothing behind: not half a change, and no
-record in `schema_migrations`. Fix the file and run again:
+record in `schema_migrations`. You could correct the file and run again. Editing a migration is fine **until it has been
+applied somewhere**, and this one never was. For the same reason you may simply delete it. Do that now, or it will stop
+every later run:
 
-```text
-applied: 002_add_queen_marked.sql
+```bash run
+rm /workspace/13-migrations/migrations/900_paint_colour.sql
 ```
-
-Editing a migration is fine **until it has been applied somewhere**. This one never was.
 :::
 
 :::step{type=task task=add_column title="Your turn: migration 002" file="13-migrations/migrations/001_create_tables.sql" line="1-12"}
 Add Hivelog's second migration: a column `queen_marked` in `hives`, a `boolean` that is never empty and starts as
 `false` for every hive.
 
-Step by step:
+Create a new file in `migrations/`, named `002_add_queen_marked.sql` (any name that starts with `002_` and ends with
+`.sql` works). It holds one statement. The broken file of the step before has the right shape for adding a column, and yours
+needs two more parts after the type: a rule against empty values, and a default.
 
-1. Create a new file in `migrations/`, named `002_add_queen_marked.sql` (any name that starts with `002_` and ends
-   with `.sql` works).
-2. Write one statement: `ALTER TABLE hives ADD COLUMN queen_marked boolean NOT NULL DEFAULT false;`. `DEFAULT false`
-   matters: the table already has hives, and `NOT NULL` needs a value for each of them. With the default, Postgres
-   fills `false` into every existing row.
-3. `npm run migrate`: `applied: 002_add_queen_marked.sql`. Then `psql -c '\d hives'` lists it:
+The default matters. The table already has hives, and "never empty" needs a value for each of them. With a default,
+Postgres fills it into every row that is there. Without one it refuses:
+`column "queen_marked" of relation "hives" contains null values`.
 
-```text
- queen_marked | boolean      |           | not null | false
+Apply it, in the second terminal:
+
+```bash run
+cd /workspace/13-migrations && npm run migrate
 ```
 
-4. Run it once more: `nothing to apply`. Every other database will get exactly this change the next time its owner
-   runs `npm run migrate`.
+```text
+applied: 002_add_queen_marked.sql
+```
+
+```bash run
+psql -c '\d hives'
+```
+
+```text
+...
+ queen_marked | boolean      |           | not null | false
+...
+```
+
+Run `npm run migrate` once more, and it says `nothing to apply`. Every other database will get exactly this change the next
+time its owner runs the same command.
 
 The usual slip: **adding the column to 001 instead.** It looks simpler, but your database, which already applied 001,
 never gets the column (the guess above). Check compares your 001 with the original and asks for a new file.
@@ -155,9 +250,9 @@ Press **Check**.
 :::question
 Why does each migration run in its own transaction?
 :::
-- [ ] Postgres requires it
-- [x] So a migration that fails half way leaves nothing behind, and is not recorded as applied
-- [ ] To make it faster
+- [x] So that a failed one leaves nothing behind, neither a table nor its own record
+- [ ] So that two migrations can run at the same time
+- [ ] Because Postgres allows a `CREATE TABLE` only inside a transaction
 :::explain
 A half-applied migration is the worst state: neither the old shape nor the new one. Postgres can roll back almost
 every schema change, which many other databases cannot.
@@ -168,12 +263,12 @@ every schema change, which many other databases cannot.
 :::question
 You need to rename a column that the running code still reads. What is the safe way?
 :::
-- [ ] One migration that renames it, deployed whenever
-- [x] Add the new column, make the code use it (and fill it), and remove the old one in a later migration
-- [ ] Edit migration 001
+- [ ] Rename it in one migration, and run that when few people use the app
+- [x] Add the new column, move the code over, drop the old one later
+- [ ] Change the name in migration 001, so that it is right from the start
 :::explain
-While a new version of the code rolls out, old and new copies run side by side. Changes that both can live with,
-done in steps, avoid errors in between.
+The old column goes in a later migration, when no running code reads it any more. While a new version of the code rolls
+out, old and new copies run side by side. Changes that both can live with, done in steps, avoid errors in between.
 :::
 :::
 

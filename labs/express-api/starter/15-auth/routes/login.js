@@ -2,7 +2,7 @@
 const express = require("express");
 const { z } = require("zod");
 const pool = require("../db");
-const { verifyPassword } = require("../auth/passwords");
+const { DUMMY_HASH, verifyPassword } = require("../auth/passwords");
 const { sign } = require("../auth/tokens");
 
 const router = express.Router();
@@ -12,9 +12,9 @@ const LoginInput = z.object({
   password: z.string().max(200),
 });
 
-// TODO (task login_token): POST /login checks the body with LoginInput (400 when it does not fit), finds the keeper
-//   by email (SELECT id, role, password_hash FROM keepers WHERE email = $1), and checks the password with
-//   verifyPassword. Wrong email or wrong password: the same 401 {"error":"wrong email or password"}. Right: 200
-//   {"token": sign({ sub: keeper.id, role: keeper.role })}.
+// TODO (task login_token): POST /login. A body that does not fit LoginInput gets 400. An email that no keeper has and a
+//   wrong password get the same answer, 401 {"error":"wrong email or password"}, after the same work: the password is
+//   verified in both cases, with DUMMY_HASH when there is no keeper. The right password gets 200 and {"token":"..."}, a
+//   signed token with the keeper's id as sub, and the role.
 
 module.exports = router;

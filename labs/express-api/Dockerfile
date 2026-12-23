@@ -1,5 +1,5 @@
-# labbox/express-api:v2 for "Express, a real API" (Hivelog). Node 22 from labbox/node:v1.
-FROM labbox/node:v1
+# labbox/express-api:v3 for "Express, a real API" (Hivelog). Node 26 from labbox/node:v2.
+FROM labbox/node:v2
 USER root
 # Every package the course uses lives in the image, so the lab and its checks work offline.
 # /opt/labdeps/node_modules is found by require() through NODE_PATH, and by import through /node_modules.
@@ -11,8 +11,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && apt-get update && apt-get install -y --no-install-recommends postgresql-client-19 && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /opt/labdeps /opt/npm-cache && cd /opt/labdeps && npm init -y >/dev/null \
     && npm install --cache /opt/npm-cache --omit=dev \
-       express@5.3.0 pg@8.23.1 zod@4.6.7 helmet@8.3.0 pino@10.4.0 supertest@7.3.2 \
-       express-rate-limit@8.7.5 cors@2.8.6 compression@1.8.2 autocannon@9.0.0 \
+       express@5.3.0 pg@8.23.1 zod@4.6.7 helmet@9.0.0 pino@10.4.0 supertest@7.3.2 \
+       express-rate-limit@8.7.6 cors@2.8.6 compression@1.8.2 autocannon@9.0.0 \
     && ln -s /opt/labdeps/node_modules /node_modules \
     && ln -s /opt/labdeps/node_modules/.bin/autocannon /usr/local/bin/autocannon \
     && chown -R 1000:1000 /opt/npm-cache

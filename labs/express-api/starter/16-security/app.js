@@ -14,10 +14,10 @@ const loginRouter = require("./routes/login");
 const app = express();
 
 app.use(logger);
-// TODO (task helmet_cors): add helmet() for the safety headers (it also removes X-Powered-By), and cors() so that
-//   browsers may call Hivelog from https://office.hivelog.example and from no other site. helmet's
-//   Content-Security-Policy refuses scripts written inside a page: move the <script> of public/index.html into its
-//   own file, public/dashboard.js, and load it with <script src="dashboard.js"></script>.
+// TODO (task helmet_cors): every answer, the files of public/ too, carries helmet's safety headers. Pages of
+//   https://office.hivelog.example may read Hivelog in a browser, and pages of no other site. helmet's policy refuses
+//   code written inside a page, so the dashboard's code moves out of public/index.html into a file of its own,
+//   public/dashboard.js.
 // Files in public/ are sent as they are: GET / gives public/index.html, GET /style.css gives public/style.css.
 app.use(express.static(path.join(__dirname, "public")));
 app.use(requireJson);
@@ -29,9 +29,9 @@ app.get("/health", async (req, res) => {
   res.json({ status: "ok", hives: rows[0].hives });
 });
 
-// TODO (task rate_limit): put a rate limit in front of the login router: at most 5 attempts per 15 minutes from one
-//   address (express-rate-limit: windowMs, limit, standardHeaders: "draft-8", legacyHeaders: false), answering
-//   429 with {"error":"too many login attempts, try again in 15 minutes"}.
+// TODO (task rate_limit): at most 5 login attempts in 15 minutes from one address. The sixth gets 429, the standard
+//   RateLimit headers and {"error":"too many login attempts, try again in 15 minutes"}. The other routes stay without
+//   a limit.
 app.use("/login", loginRouter);
 app.use("/apiaries", apiariesRouter);
 app.use("/hives", hivesRouter);

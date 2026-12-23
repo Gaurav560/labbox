@@ -37,7 +37,7 @@ router.post("/", requireAuth, async (req, res) => {
     res.status(201).json(rows[0]);
   } catch (err) {
     await client.query("ROLLBACK");
-    if (err.code === "22008" || err.code === "22007") {
+    if (err.code === "22008") {
       return res.status(400).json({ error: "invalid harvest", details: [{ path: "date", message: `${date} is not a real date` }] });
     }
     throw err;

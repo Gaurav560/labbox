@@ -10,7 +10,7 @@ const Config = z
     HIVELOG_SECRET: z.string().min(32).optional(),
   })
   .refine((c) => c.NODE_ENV !== "production" || c.HIVELOG_SECRET, {
-    message: "HIVELOG_SECRET is required in production (at least 32 characters)",
+    message: "required in production (at least 32 characters)",
     path: ["HIVELOG_SECRET"],
   });
 

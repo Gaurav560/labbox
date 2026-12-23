@@ -1,8 +1,10 @@
 :::step{type=story title="A deploy that dropped Ravi's login"}
-The cooperative now runs Hivelog on a real server, inside a container, and a platform (Docker, then Kubernetes) starts
-it, watches it and replaces it with each new version. On Tuesday the team shipped a small fix at 08:01, right in the
-middle of the morning sign-ins. For a few seconds, keepers saw "connection reset" on their phones. Ravi had to sign in
-twice. Nothing was wrong with the fix: the old copy of Hivelog was simply switched off with requests still inside it.
+The cooperative now runs Hivelog on a real server, inside a **container** (the program packed together with everything it
+needs to run). A platform, first Docker and later Kubernetes, starts it, watches it, and replaces it with each new
+version. Putting a new version on the server is called a **deploy**. On Tuesday the team deployed a small fix at 08:01,
+right in the middle of the morning sign-ins. For a few seconds, keepers saw "connection reset" on their phones. Ravi had
+to sign in twice. Nothing was wrong with the fix: the old copy of Hivelog was simply switched off with requests still
+inside it.
 
 The same week, the database was restarted for maintenance. The platform kept sending keepers to Hivelog, which
 answered every request with a 500 for two minutes, because nothing told the platform "I am running, but I cannot do
@@ -32,8 +34,8 @@ A **signal** is a short message the operating system delivers to a process. Thre
 - **SIGTERM** ("terminate"): the polite "please stop". A program may catch it, tidy up, and exit.
 - **SIGKILL**: cannot be caught. The process is removed at once, mid-sentence.
 
-A Node program that does not catch SIGTERM is ended by it immediately, exactly like SIGKILL as far as its open requests
-are concerned. That was Tuesday.
+A Node program that does not catch SIGTERM is ended by it immediately. For its open requests that is just as bad as
+SIGKILL. That was Tuesday.
 
 During a **rolling deploy**, the platform starts the new copy, waits until it is ready, sends new requests to it, and
 only then sends SIGTERM to the old copy. Two questions decide whether keepers notice anything: "is the new copy ready?"
@@ -58,9 +60,9 @@ while the database is away, and step back in by themselves.
 `SELECT 1` asks Postgres to compute the number 1. It reads no table, so it costs almost nothing, yet it proves a
 connection can be made and a query answered.
 
-The `z` at the end of `/healthz` and `/readyz` is a naming habit from inside Google, carried into Kubernetes: no real
-route of an application ends that way, so the check can never clash with one. Hivelog keeps its older `/health`
-(chapter 11, which counts the hives) for people; the two new routes are for machines.
+The `z` at the end of `/healthz` and `/readyz` is a naming habit from inside Google, carried into Kubernetes. Hardly any
+real route of an application ends that way, so the two do not get in its way. Hivelog keeps `/health`, which has counted
+the hives since chapter 1, for people; the two new routes are for machines.
 
 A railway station shows the same split. The station is open (alive) whatever happens, but the signal arm tells each
 train whether the line ahead is clear (ready).
@@ -68,137 +70,259 @@ train whether the line ahead is clear (ready).
 :::photo{src="/lesson-images/express/semaphore-signal.webp" alt="A red and white semaphore signal arm on a tall post beside the tracks at a small railway station, with the station building behind it" credit="David Brossard" license="CC BY-SA 2.0" source="https://commons.wikimedia.org/wiki/File%3ASemaphore_Signal_in_the_Mettupalayam_Railway_Station_%2815382871336%29.jpg"}
 A semaphore signal at Mettupalayam railway station, Tamil Nadu, where the Nilgiri Mountain Railway begins.
 :::
+
+How does a route say "not now"? Here is one that depends on something else, a weather service:
+
+```js
+app.get("/weather", async (req, res) => {
+  try {
+    const answer = await fetch("http://weather.example/mahabaleshwar");
+    res.json(await answer.json());
+  } catch (err) {
+    req.log.warn({ err: err.message }, "no weather");
+    res.status(503).json({ error: "the weather service does not answer" });
+  }
+});
+```
+
+When the service cannot be reached, the promise of `fetch` is rejected, and `await` turns that into an error that `catch`
+gets. The client is told the truth, 503, and the reason goes into our own log, at the level `warn`: this is no bug in our
+code, but somebody should know. Without the `try`, the error handler at the end of `app.js` would answer 500, "something
+went wrong on our side".
+
+One more thing is needed before Hivelog can stay up while the database is away. Between two queries the pool keeps its
+connections open (chapter 11). When Postgres restarts, it cuts them, and the pool reports each one with an event called
+`error`. Node is strict about that name: an `error` event that nobody listens to ends the program. So from this chapter on
+`db.js` listens. (If yours does not have this line yet, add it, and `const log = require("./log");` above it.)
+
+```js
+pool.on("error", (err) => log.warn({ err: err.message }, "lost an idle connection to Postgres"));
+```
+
+We tried it without the line: we cut the idle connection, and Hivelog was gone, with `Unhandled 'error' event`. With the
+line, there is one warning in the log, and the pool opens a new connection for the next query.
+
+Now start this chapter's Hivelog in the first terminal (stop chapter 19's with **Ctrl + C** first):
+
+```bash run
+cd /workspace/20-deploy && npm run dev
+```
+
+and ask it, in the second terminal, the question a platform would ask:
+
+```bash run
+curl -s localhost:3000/healthz
+```
+
+```text
+{"error":"no route for GET /healthz"}
+```
+
+Nobody can find out how Hivelog is. That is your first task.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 The database goes down. Which answers should Hivelog give?
 :::
-- [ ] `/healthz` 503 and `/readyz` 503: everything is broken
-- [x] `/healthz` 200 and `/readyz` 503: the process is fine, it just cannot serve keepers until Postgres is back
-- [ ] `/healthz` 200 and `/readyz` 200: the database is not Hivelog's problem
+- [ ] `/healthz` 503 and `/readyz` 503: without its database, Hivelog is broken
+- [ ] `/healthz` 200 and `/readyz` 200: the database is a program of its own
+- [x] `/healthz` 200 and `/readyz` 503: Hivelog runs, and cannot do its work without the records
 :::explain
-Liveness failing means "restart me", and restarting cannot bring the database back. Readiness failing means "send me
-nothing for now", which is exactly right.
+A failing liveness check means "restart me", and a restart of Hivelog cannot bring the database back. A failing readiness
+check means "send me nothing for now", which is exactly right.
 :::
 :::
 
-:::step{type=task task=health_check title="Your turn: /healthz and /readyz" file="20-deploy/app.js" line="35-38"}
-Add the two routes to `app.js`, after `/health`.
+:::step{type=task task=health_check title="Your turn: /healthz and /readyz" file="20-deploy/app.js" line="35-36"}
+Add the two routes to `app.js`, below `/health`:
 
-Step by step:
+| Route | When all is well | When the database cannot be reached |
+|---|---|---|
+| `GET /healthz` | 200, `{"status":"alive"}` | the same |
+| `GET /readyz` | 200, `{"ready":true}` | 503, `{"ready":false}` |
 
-1. Delete the TODO.
-2. `app.get("/healthz", ...)` answers `res.json({ status: "alive" })`. No database, no `await`: it must answer even when
-   everything else is broken.
-3. `app.get("/readyz", async (req, res) => { ... })` with a `try` and a `catch`:
-   - in `try`: `await pool.query("SELECT 1");` then `res.json({ ready: true });`
-   - in `catch (err)`: write a warning, `req.log.warn({ err: err.message }, "not ready");`, then
-     `res.status(503).json({ ready: false });`
-4. Try both, then start a second Hivelog pointed at a database that does not exist:
+- **`/healthz` asks nobody.** It has to answer even when everything around Hivelog is broken.
+- **`/readyz` finds out**, each time it is asked, by sending `SELECT 1` through the pool. When the query fails, the reason
+  goes into the log at the level `warn`.
+
+Save, and ask both:
+
+```bash run
+curl -s localhost:3000/healthz; echo
+curl -s localhost:3000/readyz; echo
+```
 
 ```text
-$ curl -s localhost:3000/healthz
 {"status":"alive"}
-$ curl -s localhost:3000/readyz
 {"ready":true}
-$ PORT=3001 PGDATABASE=no_such_database npm start
-$ curl -si localhost:3001/readyz | sed -n '1p;$p'
-HTTP/1.1 503 Service Unavailable
-{"ready":false}
-$ curl -s localhost:3001/healthz
-{"status":"alive"}
 ```
 
-and in the second server's log, the reason, with the request id from chapter 18:
+Now play the maintenance. These commands close the database for new connections, cut the open ones, ask Hivelog three
+questions, and open the database again (`-w ' %{http_code}\n'` prints the status behind the body):
+
+```bash run
+psql -d postgres -qc "ALTER DATABASE hivelog ALLOW_CONNECTIONS false"
+psql -d postgres -qAtc "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'hivelog'" > /dev/null
+curl -s -w ' %{http_code}\n' localhost:3000/healthz
+curl -s -w ' %{http_code}\n' localhost:3000/readyz
+curl -s -w ' %{http_code}\n' localhost:3000/hives/3
+psql -d postgres -qc "ALTER DATABASE hivelog ALLOW_CONNECTIONS true"
+curl -s -w ' %{http_code}\n' localhost:3000/readyz
+```
 
 ```text
-{"level":40,...,"reqId":"1b7e655f-ee4e-43af-9a00-9038a1cd215a","err":"database \"no_such_database\" does not exist","msg":"not ready"}
-{"level":30,...,"reqId":"1b7e655f-ee4e-43af-9a00-9038a1cd215a","method":"GET","url":"/readyz","status":503,"ms":14.9,"msg":"request"}
+{"status":"alive"} 200
+{"ready":false} 503
+{"error":"something went wrong on our side","requestId":"6a146801-2488-45bc-97cd-f1c40f7309bc"} 500
+{"ready":true} 200
 ```
 
-The usual slip: **no `try` and `catch`.** Then the failed query goes to the error handler, which answers 500 "something
-went wrong on our side". A platform sees a 500 as "broken", the same as a 503, but the log fills with stack traces for
-something that is not a bug, and the answer says nothing about readiness. Check points a copy of your app at a missing
-database and expects a 503 with `{"ready":false}`, and a 200 from `/healthz`.
+(If you stop these commands halfway with **Ctrl + C**, the database may stay closed, and every program says
+`database "hivelog" is not currently accepting connections`. The sixth line opens it again.)
 
-Press **Check**.
+While the database is closed, Hivelog is alive and not ready, and a keeper who asks for a hive gets the 500 of the story.
+A platform that reads `/readyz` would have sent that keeper to another copy. And the last line: the database is back, and
+nobody had to restart Hivelog. The first terminal has the reason, with the request id from chapter 18:
+
+```text
+{"level":40,...,"err":"terminating connection due to administrator command","msg":"lost an idle connection to Postgres"}
+{"level":40,...,"reqId":"2fce8dab-c8ae-4294-89a8-4d1a263a5b87","err":"database \"hivelog\" is not currently accepting connections","msg":"not ready"}
+```
+
+The usual slips:
+
+- **No `await` in front of the query.** Then `/readyz` answers 200 before the query has failed, and says "ready" for ever.
+- **No `catch`.** The failed query ends in the error handler, which answers 500 and writes a whole stack trace, for
+  something that is not a bug.
+- **The query in `/healthz` too.** During the maintenance, the platform would restart every copy, again and again.
+
+Press **Check**. It asks your app, and then a copy of it whose database does not exist.
 :::
 
-:::step{type=concept title="A graceful shutdown, step by step" file="20-deploy/server.js" line="7-14"}
-`app.listen(...)` gives back the **server** object: Node's HTTP server, which owns every open connection. Until now
-Hivelog ignored it. To stop politely it needs it, because `server.close(callback)` does two things:
+:::step{type=concept title="A graceful shutdown, step by step" file="20-deploy/server.js" line="7-12"}
+Now Tuesday. `tuesday.js` plays it again: it starts this folder's `server.js` on a port of its own, sends the first half of
+Ravi's login, then SIGTERM, as a platform does, and then the second half. Run it in the second terminal:
 
-1. it stops accepting **new** connections at once;
-2. it calls `callback` once every **existing** connection has finished its work and closed.
+```bash run
+cd /workspace/20-deploy && node tuesday.js
+```
 
-The order of a graceful shutdown is then:
+```text
+  Hivelog: Hivelog listening
+Ravi sends the first half of his login
+The platform sends SIGTERM
+Ravi gets: nothing, the connection was cut
+Hivelog was ended by SIGTERM
+```
+
+`Hivelog was ended by SIGTERM`: it did not stop, it was stopped, in the middle of Ravi's login.
+
+A program can do better when it **listens** for the signal: `process.on("SIGTERM", stop)` calls your function `stop` instead
+of ending the program, and gives it the name of the signal. From then on, ending is your job. Here is a small program that
+does it, `scales.js`. It weighs the hives every 2 seconds, and one reading takes a second:
+
+```js
+const timer = setInterval(() => { reading = weigh(); }, 2000);
+
+let stopping = false;
+function stop(signal) {
+  if (stopping) return; // a second signal changes nothing
+  stopping = true;
+  console.log(`${signal}: no new readings`);
+  clearInterval(timer);
+  reading.then(() => process.exit(0)); // the reading in progress is finished first, then the program ends: all went well
+  setTimeout(() => process.exit(1), 5000).unref(); // scales that never answer must not hold us up
+}
+
+process.on("SIGTERM", stop);
+```
+
+The command `timeout 2.5` sends SIGTERM after two and a half seconds, in the middle of a reading, and `$?` is the exit code
+of the program:
+
+```bash run
+cd /workspace/20-deploy && timeout --preserve-status 2.5 node scales.js; echo "exit code $?"
+```
+
+```text
+weighing the hives ...
+SIGTERM: no new readings
+the weights are saved
+exit code 0
+```
+
+Put `//` in front of its last line, `process.on(...)`, and run it again. Now the weights of this reading are lost, and the
+exit code is 143. That is 128 + 15: ended by signal number 15, SIGTERM.
+
+Every polite ending has these four parts: **no new work**, **finish the work in progress**, **exit**, and **a limit**, in case
+the work in progress never ends. For a web server they look like this:
+
+- **No new work.** `app.listen(...)` gives back the **server**, the object that owns every open connection. Until now
+  Hivelog ignored it. `server.close(callback)` stops accepting new connections at once.
+- **Finish the work in progress.** The connections that are open stay open until their requests are answered. Then, when the
+  last one is closed, `server.close` calls its `callback`.
+- **Exit.** `await pool.end()` closes the pool's connections to Postgres properly, each with a goodbye message, and then
+  `process.exit(0)` ends the program. **Exit code** 0 means "all went well"; any other number is counted as a failure.
+- **A limit.** A request that never ends (a stuck query, a client that stopped sending) would keep Hivelog half alive until
+  the platform loses patience and sends SIGKILL. So Hivelog sets a limit of its own, 10 seconds, and exits with 1 when it is
+  reached. `.unref()` tells Node "do not stay alive only for this timer".
 
 :::diagram{name="ex-shutdown"}
 SIGTERM arrives; server.close stops new connections; the login in progress finishes with 200; close's callback ends the pool and exits with 0; a 10 second timer exits with 1 if a request never ends.
 :::
-
-- `process.on("SIGTERM", shutdown)` catches the signal instead of dying from it (and the same for SIGINT, so Ctrl + C
-  behaves the same way).
-- `pool.end()` closes Hivelog's connections to Postgres properly, each with a goodbye message Postgres understands,
-  instead of leaving them to be cut when the process ends.
-- `process.exit(0)`: exit code 0 means "all went well". Platforms read it; a non-zero code is counted as a failure.
-- The **safety timer**: a request that never ends (a stuck query, a client that stopped reading) would keep Hivelog
-  half alive until the platform loses patience and sends SIGKILL. So Hivelog sets its own limit, 10 seconds, shorter
-  than Docker's and Kubernetes' patience, and exits with 1 if it is reached. `.unref()` tells Node "do not stay alive
-  just for this timer": on a clean exit it never fires.
-- A `stopping` flag ignores a second signal while the first shutdown is running (an impatient Ctrl + C, pressed twice).
-
-We tested both versions the same way: start Hivelog, begin a login, send SIGTERM half way through it, then finish
-sending the login. First the starter, with no handler:
-
-```text
-reply: (nothing, the connection was cut)
-exit code null, signal SIGTERM
-```
-
-`exit code null, signal SIGTERM`: Node did not exit at all; the signal ended it. Ravi gets nothing. Then the finished
-version:
-
-```text
-reply: HTTP/1.1 200 OK
-exit code 0, signal null
-Hivelog listening
-shutting down: finishing the requests in progress SIGTERM
-request
-stopped cleanly
-```
-
-Ravi's login got its 200 (the `request` line is its log line), and only then did Hivelog stop.
 :::
 
-:::step{type=task task=graceful_shutdown title="Your turn: stop gracefully" file="20-deploy/server.js" line="7-14"}
-Make `server.js` shut down gracefully on SIGTERM and SIGINT.
+:::step{type=task task=graceful_shutdown title="Your turn: stop gracefully" file="20-deploy/server.js" line="7-12"}
+Let `server.js` stop politely, when a platform sends SIGTERM and when you press Ctrl + C (SIGINT):
 
-Step by step:
+- **No new work.** From that moment, Hivelog accepts no new connections, and it writes
+  `shutting down: finishing the requests in progress` into the log, with the name of the signal.
+- **The requests in progress get their answers.**
+- **Then it ends:** the pool is closed, the log says `stopped cleanly`, and the process exits with code 0.
+- **A limit.** If a request has still not ended after 10 seconds, Hivelog says so in the log, at the level `error`, and exits
+  with code 1.
+- **A second signal** during all this changes nothing.
 
-1. Delete the TODO, and keep what `app.listen` gives back: `const server = app.listen(config.port, (error) => { ... });`
-   (the callback stays as it is).
-2. Below it: `let stopping = false;` and a function `shutdown(signal)` that
-   - returns at once if `stopping` is already true, and otherwise sets it to true;
-   - logs `log.info({ signal }, "shutting down: finishing the requests in progress");`
-   - calls `server.close(async () => { ... })`, and inside that callback: `await pool.end();`,
-     `log.info("stopped cleanly");`, `process.exit(0);`
-   - starts the safety timer: `setTimeout(() => { log.error("requests still running after 10 s: stopping anyway"); process.exit(1); }, 10_000).unref();`
-3. At the end: `process.on("SIGTERM", shutdown);` and `process.on("SIGINT", shutdown);`
-4. Try it: start Hivelog with `npm start` and press Ctrl + C. Two new lines, then your prompt:
+The four parts are the same as in `scales.js`; only the work is different. Save, and play Tuesday again:
+
+```bash run
+cd /workspace/20-deploy && node tuesday.js
+```
+
+```text
+  Hivelog: Hivelog listening
+Ravi sends the first half of his login
+The platform sends SIGTERM
+  Hivelog: shutting down: finishing the requests in progress
+Ravi sends the second half
+  Hivelog: request
+Ravi gets: HTTP/1.1 200 OK
+  Hivelog: stopped cleanly
+Hivelog ended by itself, exit code 0
+```
+
+Ravi gets his 200, and only then does Hivelog stop. (Two programs write here at the same moment, so `Hivelog: request` and
+`Ravi gets` may change places on your screen.) Now press **Ctrl + C** in the first terminal. Two new lines, and then your
+prompt:
 
 ```text
 {"level":30,...,"signal":"SIGINT","msg":"shutting down: finishing the requests in progress"}
 {"level":30,...,"msg":"stopped cleanly"}
 ```
 
-The usual slip: **calling `process.exit(0)` straight away**, next to `server.close()` instead of inside its callback.
-`server.close()` only starts the closing; `process.exit` ends everything at once, the request in progress included. We
-tried it: the check's login gets no answer at all, exactly like having no handler.
+(When you save a file while `npm run dev` is running, the same two lines appear: `node --watch` sends SIGTERM too, and then
+starts the new version. Every save is a little deploy.)
 
-Press **Check**. It starts your `server.js`, begins a login, sends SIGTERM in the middle of it, and expects the login's
-200 and an exit code of 0.
+The usual slips:
+
+- **`process.exit(0)` next to `server.close()`**, not inside its callback. `server.close()` only starts the closing, and
+  `process.exit` ends everything at once, the request in progress included. We tried it: Ravi gets nothing, just as
+  without any handler.
+- **Only SIGTERM.** Ctrl + C sends SIGINT, and that one needs the same function.
+
+Press **Check**. It starts your `server.js` three times: SIGTERM in the middle of a login, Ctrl + C with nothing to do, and
+SIGTERM with a login whose second half never comes.
 :::
 
 :::step{type=concept title="NODE_ENV=production, and what it changes"}
@@ -215,11 +339,15 @@ the platform's checks call `/healthz` and `/readyz`.
 :::
 
 :::step{type=history title="Where signals and health checks come from"}
-Signals are as old as Unix. The `kill` command, despite its name, sends SIGTERM (number 15) unless told otherwise:
-"please stop" was the default from the start, and SIGKILL (number 9) is the last resort.
+You send a signal by hand with the command `kill` and the number of a process: `kill 4711`. Today that is a polite "please
+stop", SIGTERM, number 15. It was not always so. In the first years of Unix the command did what its name says: it sent
+number 9, which no program can catch. The polite signal became the default in 1979. Number 9, `kill -9`, is still
+there as the last resort.
 
 :::timeline
-- **1970s** Early Unix has signals; `kill` sends SIGTERM by default.
+- **1973** The manual of Unix's Fourth Edition describes `signal`, "catch or ignore signals". Number 9, kill, "cannot be caught or ignored".
+- **1975** In the Sixth Edition the command `kill` still sends number 9, unless told otherwise.
+- **1979** The Seventh Edition: `kill` now sends number 15, "terminate". Its manual adds that `kill -9` "is a sure kill".
 - **2010** systemd is first released, and becomes the service manager of most Linux systems.
 - **2013** Docker is released: `docker stop` sends SIGTERM, waits 10 seconds, then sends SIGKILL.
 - **2015** Kubernetes 1.0, from Google: liveness and readiness probes become a standard part of running a service.
@@ -234,12 +362,12 @@ lesson as this chapter, learned at scale.
 Kubernetes sends SIGTERM and waits 30 seconds. Hivelog has a request that is stuck for ever. What happens with this
 chapter's `server.js`?
 :::
-- [ ] Hivelog waits for ever and the deploy never ends
-- [x] After 10 seconds the safety timer logs an error and exits with 1, before Kubernetes has to send SIGKILL
-- [ ] Kubernetes sends SIGKILL after 10 seconds
+- [ ] Hivelog waits for the request for ever, and the deploy never ends
+- [x] After 10 seconds Hivelog logs an error and exits with 1
+- [ ] After 30 seconds Kubernetes sends SIGKILL, and Hivelog is cut off
 :::explain
-The timer keeps the shutdown in Hivelog's hands: it says, in its own log, why it stopped, and exits with a code that
-marks the shutdown as unclean.
+The timer keeps the shutdown in Hivelog's hands, long before Kubernetes loses patience. Hivelog says in its own log why it
+stopped, and exits with a code that marks the shutdown as unclean.
 :::
 :::
 
@@ -247,26 +375,27 @@ marks the shutdown as unclean.
 :::question
 Why does `/healthz` not touch the database?
 :::
-- [ ] Database queries are slow
-- [x] Liveness failing means "restart me", and restarting Hivelog cannot fix a database that is down
-- [ ] Postgres forbids frequent queries
+- [x] A restart of Hivelog cannot bring the database back
+- [ ] A query every few seconds would be too much work for Postgres
+- [ ] The platform has no password for the database, so it could not ask
 :::explain
-A liveness check should fail only for problems a restart can cure: a stuck event loop, a process in a bad state.
-Dependencies belong to readiness.
+A failing liveness check means "restart me", so it should fail only for problems that a restart can cure: a stuck event
+loop, a process in a bad state. Everything Hivelog depends on belongs to readiness.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: containers, PID 1, keep-alive and CI"}
-**Node as PID 1.** Inside a container, the first process gets process id 1, and Linux treats it specially: signals with
-no handler are ignored instead of ending it. A Node server without a SIGTERM handler in a container therefore ignores
-`docker stop` and is killed 10 seconds later, every time. Run `node server.js` directly (not through `npm start`, which
-adds a process in between), handle SIGTERM as you just did, or start the container with `--init`, which puts a tiny
-init process at PID 1 that passes signals on.
+**Node as PID 1.** Inside a container, the first process gets process id 1, and Linux treats it specially: a signal
+without a handler is ignored instead of ending it. So a Node program without a SIGTERM handler does not react to
+`docker stop`, and is killed 10 seconds later, every time. We measured it: 10.4 seconds without a handler, half a second
+with one. Start the program with `node server.js`, not with `npm start`: then npm is process 1 and gets the signal, and in
+our test the program's own handler never ran. (`docker run --init` puts a tiny process at number 1 that passes signals on.)
 
-**A container image for Hivelog.** A sketch of the usual recipe (not run in this lab):
+**A container image for Hivelog.** The usual recipe, a file called `Dockerfile`. This lab has no Docker inside, so we built
+it on another machine: `docker stop` took half a second, and the log ended with `stopped cleanly`.
 
 ```dockerfile
-FROM node:22-slim
+FROM node:26-slim
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
@@ -276,12 +405,13 @@ USER node
 CMD ["node", "server.js"]
 ```
 
-`USER node` runs Hivelog without root rights; copying `package*.json` first lets Docker reuse the installed packages
-when only the code changes.
+`npm ci` needs the lock file of chapter 3 next to `package.json`; `npm install --package-lock-only` writes one. Copying
+these two first lets Docker reuse the installed packages when only the code changes. `USER node` runs Hivelog without root
+rights.
 
-**Keep-alive connections.** A browser keeps its connection open between requests. `server.close()` waits for those too,
-but Node 19 and newer also close idle keep-alive connections when the server closes, so they do not hold up the
-shutdown. `server.closeIdleConnections()` and `server.closeAllConnections()` exist for finer control.
+**Keep-alive connections.** A browser keeps its connection open between requests. Since Node 19, `server.close()` closes
+the idle ones by itself, so they do not hold up the shutdown. `server.closeIdleConnections()` and
+`server.closeAllConnections()` exist for finer control.
 
 **Readiness during shutdown.** Some teams make `/readyz` answer 503 as soon as SIGTERM arrives, so that load balancers
 which have not yet heard about the deploy stop sending traffic a little earlier.
@@ -297,8 +427,8 @@ You can now:
 - explain how process managers (systemd, Docker, Kubernetes) start and stop a service, and what SIGINT, SIGTERM and
   SIGKILL mean;
 - tell liveness (`/healthz`, "restart me if this fails") from readiness (`/readyz`, "send me no traffic"), and keep
-  dependencies out of liveness;
-- answer 503 when a dependency is down, with the reason in the log;
+  everything that Hivelog depends on out of liveness;
+- answer 503 when the database is away, with the reason in the log, and stay up until it is back;
 - shut down gracefully: catch the signal, `server.close`, finish the requests in progress, `pool.end`, exit 0, with a
   safety timer;
 - say what `NODE_ENV=production` changes, and how a container image and CI fit around Hivelog.

@@ -27,9 +27,9 @@ app.use("/hives", hivesRouter);
 // TODO (task not_found): after the routers, a middleware that answers every request no route answered:
 //   404 with {"error":"no route for <METHOD> <path>"}, for example {"error":"no route for GET /queens"}.
 
-// TODO (task error_handler): the last middleware, an error handler (four arguments: err, req, res, next).
-//   Bad JSON (err.type === "entity.parse.failed") gets 400 {"error":"the body is not valid JSON"}. An error with a
-//   4xx err.status gets that status and {"error": err.message}. Anything else: log it with console.error(err) and
-//   answer 500 {"error":"something went wrong on our side"}, never the error's own message.
+// TODO (task error_handler): the last middleware, an error handler with three rules. Broken JSON (its err.type is
+//   "entity.parse.failed") gets 400 {"error":"the body is not valid JSON"}. Another error with a 4xx status of its own
+//   keeps that status and its message. Anything else is logged with console.error and gets
+//   500 {"error":"something went wrong on our side"}, never the error's own message.
 
 module.exports = app;

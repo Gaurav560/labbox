@@ -94,10 +94,35 @@ Open `03-npm-and-packages/package.json`. It is a JSON file with four fields so f
 
 Two more fields come in this chapter:
 
-- **`scripts`**: named commands. `"start": "node server.js"` means `npm start` runs `node server.js`. Every project
-  then starts the same way, whatever its files are called, and the commands are written down instead of remembered.
+- **`scripts`**: named commands. Every project can then be started the same way, whatever its files are called, and the
+  commands are written down instead of remembered.
 - **`dependencies`**: the packages it needs, each with a **version range**: `"express": "^5.3.0"`. npm adds this
   line for you when you install.
+
+Here is the first one in a small project that has nothing to do with Hivelog. Each key in `scripts` is a name, each value
+is the command it stands for:
+
+```json
+{
+  "name": "notebook",
+  "version": "1.0.0",
+  "scripts": {
+    "today": "date +%A",
+    "count": "ls | wc -l"
+  }
+}
+```
+
+`npm run today` first shows the command it is about to run, then runs it:
+
+```text
+> notebook@1.0.0 today
+> date +%A
+
+Wednesday
+```
+
+JSON is strict: keys and texts in double quotes, commas **between** items and never after the last one.
 
 `npm init -y` writes a starting `package.json` for a new project with default answers (`-y` means "yes to
 everything"). In an empty folder it wrote this, which you can compare with Hivelog's:
@@ -115,11 +140,13 @@ Wrote to /tmp/e/package.json:
   },
   "keywords": [],
   "author": "",
-  "license": "ISC"
+  "license": "ISC",
+  "type": "commonjs"
 }
 ```
 
-The name is taken from the folder (`e`), and the placeholder `test` script only prints an error.
+The name is taken from the folder (`e`), the placeholder `test` script only prints an error, and `"type": "commonjs"`
+says that the files use `require` (the deep dive below names the other way).
 :::
 
 :::step{type=task task=npm_script title="Your turn: npm start and npm run dev" file="03-npm-and-packages/package.json" line="1-6"}
@@ -128,22 +155,42 @@ Give Hivelog two scripts in `package.json`:
 - `start`, which runs `node server.js`;
 - `dev`, which runs `node --watch server.js` (it restarts Hivelog every time you save a file).
 
-Step by step:
+They go in a new field, `scripts`, after `description`. The notebook project in the step before shows the shape.
 
-1. After the `description` line, add a comma, then a new field: `"scripts": { "start": "node server.js", "dev": "node --watch server.js" }`.
-   JSON is strict: keys and texts in double quotes, commas **between** items and never after the last one.
-2. `cd /workspace/03-npm-and-packages`, then `npm run` lists your scripts:
+When you have saved the file, let npm list what it found (in the second terminal, or in the first after a Ctrl + C):
+
+```bash run
+cd /workspace/03-npm-and-packages && npm run
+```
 
 ```text
 Lifecycle scripts included in hivelog@1.0.0:
   start
     node server.js
-available via `npm run-script`:
+available via `npm run`:
   dev
     node --watch server.js
 ```
 
-   `start` is one of npm's special names, so it runs as plain `npm start`; any other script runs as `npm run NAME`.
+`start` is one of npm's special names, so it runs as plain `npm start`; any other script runs as `npm run NAME`. (npm even
+has a default for it: a project without a `start` script, but with a file `server.js`, runs `node server.js`. So
+`npm start` worked before you wrote anything. Written down, nobody has to know that.)
+
+Now start Hivelog with your own script. In the first terminal, stop the server of chapter 2 with **Ctrl + C**, then:
+
+```bash run
+cd /workspace/03-npm-and-packages && npm run dev
+```
+
+```text
+> hivelog@1.0.0 dev
+> node --watch server.js
+
+Hivelog listening on http://localhost:3000
+```
+
+Leave it running, change the welcome text in `app.js`, and save: Hivelog starts again by itself. **From here on this is
+how you start Hivelog in every chapter**, and you no longer have to restart it after a change.
 
 The usual slips:
 
@@ -175,6 +222,16 @@ A **range** in `package.json` says which versions your project accepts:
 
 The range is a promise about **which** versions are fine. The lockfile records which one was **actually** installed,
 so a fresh install months later gets the same 5.3.0 you tested, until you choose to update.
+
+You ask for a package with `npm install NAME@VERSION`, and one number is enough for the version: `cors@2` means "the newest
+one whose major is 2". We tried it in an empty project. npm answered `added 3 packages in 709ms` and wrote the range into
+`package.json` for us:
+
+```json
+"dependencies": {
+  "cors": "^2.8.6"
+}
+```
 :::
 
 :::step{type=predict title="Guess first"}
@@ -182,39 +239,62 @@ so a fresh install months later gets the same 5.3.0 you tested, until you choose
 `package.json` says `"express": "^5.3.0"`. Express 6.0.0 comes out next year. You run `npm install` on a fresh copy
 of the project. Which version do you get?
 :::
-- [ ] 6.0.0, the newest
-- [x] 5.3.0 from the lockfile; and even without a lockfile, never 6.x, because `^` stops below the next major
-- [ ] Whatever the server has
+- [ ] 6.0.0, because npm always takes the newest version there is
+- [ ] The newest 5.x of that day, because the range allows it
+- [x] 5.3.0, because the lockfile names that exact version
 :::explain
-`^` allows minor and patch updates only. A major version may break your code, so you move to it on purpose, after
-reading its migration guide (Express publishes one for 4 to 5).
+A fresh copy of the project brings `package-lock.json` along, and npm installs exactly what it says. Without a lockfile you
+would get the newest 5.x, and still never 6.0.0: `^` allows minor and patch updates only. A major version may break your
+code, so you move to it on purpose, after reading its migration guide (Express publishes one for 4 to 5).
 :::
 :::
 
 :::step{type=task task=read_semver title="Your turn: install Express 5 yourself" file="03-npm-and-packages/package.json" line="1-6"}
-This chapter's Hivelog has no Express of its own yet. Install it into the project, asking for the newest 5.x.
+This chapter's Hivelog has no Express of its own yet. (It runs all the same, because this lab keeps a shared copy where
+Node finds it. On your own machine it would not.) Install `express` into this project, asking for the newest version whose
+major is 5. The `cors` example in the step **Version numbers and ranges** shows the form.
 
-Step by step:
+npm installs into the project of the folder you are in, so go there first, in the second terminal:
 
-1. Make sure you are in the chapter's folder: `cd /workspace/03-npm-and-packages`.
-2. `npm install express@5` (`@5` means "the newest version whose major is 5"):
-
-```text
-added 65 packages in 369ms
+```bash run
+cd /workspace/03-npm-and-packages
 ```
 
-3. Look at what npm changed. `package.json` gained `"dependencies": { "express": "^5.3.0" }`, and two new things
-   appeared: `node_modules/` (65 folders, 3.8 MB) and `package-lock.json`.
-4. `npm ls` shows the top of the tree:
+Then type the install command yourself. npm answers with one line:
+
+```text
+added 65 packages in 712ms
+```
+
+**What npm changed.** `package.json` gained a `dependencies` field with the range for Express, `^5.3.0`, and two new
+things appeared: `package-lock.json` and the folder `node_modules/` (65 folders, about 4 MB). You can always get that
+folder back. Throw it away, and let npm rebuild it from the lockfile:
+
+```bash run
+cd /workspace/03-npm-and-packages && rm -rf node_modules && npm install
+```
+
+```text
+added 65 packages in 518ms
+```
+
+`npm ls` shows the top of the tree, and `npm ls --all` everything Express brought with it:
+
+```bash run
+npm ls
+```
 
 ```text
 hivelog@1.0.0 /workspace/03-npm-and-packages
 └── express@5.3.0
 ```
 
-   and `npm ls --all` shows everything Express brought with it, starting with `accepts@2.0.0` and `body-parser@2.4.0`.
-5. Open `package-lock.json` and find Express's entry: the exact version, the address it came from, and an
-   `integrity` fingerprint that npm checks, so a changed download is refused.
+And here is Express's entry in the lockfile: the exact version, the address it came from, and an `integrity` fingerprint
+that npm checks, so a changed download is refused.
+
+```bash run
+grep -A 3 '"node_modules/express"' package-lock.json
+```
 
 ```text
     "node_modules/express": {
@@ -222,8 +302,6 @@ hivelog@1.0.0 /workspace/03-npm-and-packages
       "resolved": "https://registry.npmjs.org/express/-/express-5.3.0.tgz",
       "integrity": "sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==",
 ```
-
-6. Now `npm start` works, and so does `curl localhost:3000/health` in another terminal.
 
 **This lab has no internet.** It keeps a local copy of the npm files for every package this course uses, and npm is
 set to use only that copy. On your own machine, the same command downloads from the registry. Ask for something the
@@ -236,9 +314,10 @@ npm error request to https://registry.npmjs.org/array-flatten failed: cache mode
 
 (`array-flatten` is one of Express 4's helpers.) Your `package.json` stays as it was.
 
-The usual slip: **running npm install in the wrong folder**, such as `/workspace`. npm then makes a new `package.json`
-and `node_modules` there, and Check says `express is not in dependencies yet`. Delete the stray folder's files if you
-like, `cd` into the chapter's folder and install again.
+The usual slip: **running npm install in the wrong folder**, such as `/workspace`. There is no `package.json` there, so npm
+looks in the folders above it, finds this lab's shared packages at the top of the disk, may not touch them, and stops with
+`npm error code EACCES` ("permission denied"). On your own machine it would quietly start a new project in the wrong
+folder. Either way Check says `express is not in dependencies yet`: go into the chapter's folder and install again.
 
 Press **Check**.
 :::
@@ -247,12 +326,12 @@ Press **Check**.
 :::question
 Why do teams commit `package-lock.json` to Git, but not `node_modules/`?
 :::
-- [ ] Git cannot store `node_modules`
-- [x] The lockfile is small and lets anyone reinstall the exact same set; `node_modules` is large and can always be rebuilt from it
-- [ ] `node_modules` is secret
+- [x] npm can rebuild the whole folder from the small lockfile
+- [ ] Git refuses folders that hold more than a few thousand files
+- [ ] The packages in it belong to other people, who do not allow copies
 :::explain
-`node_modules/` goes in `.gitignore` (Git without fear, chapter 13). After a clone, `npm install` rebuilds it exactly
-from the lockfile: here, `added 65 packages in 300ms`.
+You just saw it: the folder was gone, and `npm install` put the same 65 packages back. So `node_modules/` goes in
+`.gitignore` (Git without fear, chapter 13), and everyone who clones the project runs `npm install` once.
 :::
 :::
 
@@ -260,8 +339,8 @@ from the lockfile: here, `added 65 packages in 300ms`.
 :::question
 Which range accepts Express 5.4.0 but not 6.0.0?
 :::
-- [x] `^5.3.0`
 - [ ] `~5.3.0`
+- [x] `^5.3.0`
 - [ ] `5.3.0`
 :::explain
 `^` allows any newer minor and patch within major 5. `~` only allows 5.3.x, and a plain number allows one version.
@@ -284,9 +363,9 @@ list short, prefer well-maintained packages, check `npm audit` for known securit
 nothing changes without a commit. left-pad was about availability; later incidents involved packages taken over by
 attackers, which is why the lockfile's integrity fingerprints matter.
 
-**ES modules.** Adding `"type": "module"` to `package.json` makes `.js` files use `import` and `export` instead of
-`require` (JavaScript from zero, chapter 12). Express works either way; this course uses `require`, as Express's own
-guide does.
+**ES modules.** Writing `"type": "module"` in `package.json` makes `.js` files use `import` and `export` instead of
+`require` (JavaScript from zero, chapter 13). Express works either way, and its own guide shows both; this course uses
+`require`, the guide's first form.
 :::
 
 :::step{type=recap}
