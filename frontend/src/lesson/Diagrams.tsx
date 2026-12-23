@@ -5061,7 +5061,7 @@ function FdeCachedCall() {
       steps={[
         { label: "Key", says: "Hash the prompt version and the email text: one fixed key." },
         { label: "Cache", says: "Is the key in cache.json? Then return the fields: no call, no cost." },
-        { label: "Pace", says: "If not, wait until 3.16 seconds have passed since the last call." },
+        { label: "Pace", says: "If not, wait until 2.14 seconds have passed since the last call: 28 calls a minute." },
         { label: "Call", says: "Call the model, with a 60-second timeout." },
         { label: "Store", says: "Success: store the fields under the key. A failure is returned, never stored." },
         { label: "Fallback", says: "Still failing? Triage refers the claim to a person. Nothing is lost." },
