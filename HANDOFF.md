@@ -750,7 +750,7 @@ A folder per chapter (`NN-id/`, Maven), checks are JUnit with a fake model serve
 | Python from zero | `tests/checks.py` (rewritten chapters) and `tests/check.py` (older ones) | a folder per chapter |
 | Java from zero | `tests/run_checks.sh` table, a check class per chapter in `tests/pkg/` | `Self...` classes compile the learner's files; chapters 16 and 17 are Maven projects (offline `/opt/m2`, `warm/`) |
 | JavaScript from zero | `tests/check.js` | chapter 17's planted bugs in `tests/testing/` |
-| Go from zero | `tests/run_checks.sh`, `tests/gorun/`, `tests/gotest/` | demos carry `//go:build ignore`; planted bugs in `tests/gotest/fines/` |
+| Go from zero | `tests/run_checks.sh`; `tests/driver/` runs one task at a time, `tests/chapters/` has the cases, `tests/kit/` the messages | demos carry `//go:build ignore`; chapter 17's planted bugs in `tests/eta/` |
 | Spring Boot | JUnit (MockMvc) per chapter folder in `tests/` | chapters 17 and 18 run the learner's tests on a planted bug (`own.env`) |
 | Spring AI | JUnit per chapter with a fake OpenAI server (`tests/common/FakeOpenAi.java`) | the `CHAPTERS` table in `tests/run_checks.sh` |
 | Redis in practice | live: `tests/check.py` reads Redis and calls the learner's app | `solution/apply.sh` serves every chapter's solution |
