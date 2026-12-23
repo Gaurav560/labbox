@@ -4675,7 +4675,7 @@ function RagIvf() {
       <text className="dg-note" x={0} y={262}>+ a centroid; each cell holds the vectors nearest to it.</text>
       <text className="dg-note" x={0} y={280}>nprobe 1: search only the question's cell (yellow).</text>
       <text className="dg-note" x={0} y={306}>Real recall at nprobe 1, 4, 16, 64 (100,000 synthetic vectors):</text>
-      <Box x={0} y={314} w={104} h={34} label="nprobe 1: 52%" code />
+      <Box x={0} y={314} w={104} h={34} label="1: 52%" code />
       <Box x={112} y={314} w={104} h={34} label="4: 74%" code />
       <Box x={224} y={314} w={104} h={34} label="16: 92%" tone="highlight" code />
       <Box x={336} y={314} w={104} h={34} label="64: 99.6%" code />
