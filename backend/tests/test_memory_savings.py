@@ -7,6 +7,8 @@ from collections.abc import Iterator
 
 import pytest
 
+from image_names import of_lab
+
 from app import containers
 from app.config import Settings, get_settings
 from app.labs import LabConfig, load_lab
@@ -48,7 +50,7 @@ def _ready() -> bool:
         import docker
 
         c = docker.from_env()
-        c.images.get("labbox/express-api:v2")
+        c.images.get(of_lab("express-api"))
         c.images.get("postgres:19")
         return True
     except Exception:

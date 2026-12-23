@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from image_names import of_lab
+
 pytestmark = pytest.mark.docker
 
 docker = pytest.importorskip("docker")
@@ -23,9 +25,9 @@ IDE_DIR = Path("/srv/labbox/openvscode")
 def _ready() -> bool:
     try:
         c = docker.from_env()
-        c.images.get("labbox/python-basics:v1")
-        c.images.get("labbox/fastapi-first-api:v2")
-        c.images.get("labbox/linux-on-call:v1")
+        c.images.get(of_lab("python-basics"))
+        c.images.get(of_lab("fastapi-first-api"))
+        c.images.get(of_lab("linux-on-call"))
         return (IDE_DIR / "current" / "bin" / "openvscode-server").exists()
     except Exception:
         return False

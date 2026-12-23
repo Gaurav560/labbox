@@ -7,6 +7,8 @@ from collections.abc import Iterator
 
 import pytest
 
+from image_names import base, of_lab
+
 pytestmark = pytest.mark.docker
 docker = pytest.importorskip("docker")
 
@@ -15,7 +17,7 @@ def _ready() -> bool:
     try:
         c = docker.from_env()
         c.ping()
-        for image in ("labbox/python-basics:v1", "labbox/sql-from-zero:v1", "labbox/agent-from-scratch:v1", "labbox/egress:v1"):
+        for image in (of_lab("python-basics"), of_lab("sql-from-zero"), of_lab("agent-from-scratch"), base("egress")):
             c.images.get(image)
         return True
     except Exception:

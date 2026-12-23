@@ -6,6 +6,7 @@ import subprocess
 from collections.abc import Iterator
 
 import pytest
+from image_names import base
 from sqlmodel import Session
 
 from app import containers, services
@@ -32,7 +33,7 @@ def get_lab(lab_id: str):
 def sysbox_lab(packages: list[str] | None = None, root=None):
     lab = get_lab(LAB)
     ws = lab.workspace.model_copy(update={"network": "lab", "packages": packages or []})
-    update = {"runtime": "sysbox", "image": "labbox/docker:v1", "workspace": ws, "ide": False}
+    update = {"runtime": "sysbox", "image": base("docker"), "workspace": ws, "ide": False}
     if root is not None:  # a machine-mode lab whose tests are in `root`/tests
         update |= {"root": root, "check": lab.check.model_copy(update={"mode": "machine", "command": ["sh", "/check/tests/run.sh"],
                                                                          "timeout_seconds": 60})}
@@ -56,8 +57,8 @@ def _sysbox_ready() -> bool:
         import docker
 
         c = docker.from_env()
-        return "sysbox-runc" in c.info().get("Runtimes", {}) and bool(c.images.get("labbox/docker:v1")) \
-            and bool(c.images.get("labbox/egress:v1"))
+        return "sysbox-runc" in c.info().get("Runtimes", {}) and bool(c.images.get(base("docker"))) \
+            and bool(c.images.get(base("egress")))
     except Exception:
         return False
 
@@ -149,7 +150,7 @@ def _kube_ready() -> bool:
     try:
         import docker
 
-        return _sysbox_ready() and bool(docker.from_env().images.get("labbox/kube:v1"))
+        return _sysbox_ready() and bool(docker.from_env().images.get(base("kube")))
     except Exception:
         return False
 
@@ -159,7 +160,7 @@ def kube_machine() -> Iterator[str]:
     init_db()
     uid = random.randint(10_000_000, 99_000_000)
     lab = sysbox_lab(["docker"])
-    lab = lab.model_copy(update={"image": "labbox/kube:v1",
+    lab = lab.model_copy(update={"image": base("kube"),
                                  "resources": lab.resources.model_copy(update={"memory": "2g", "pids_limit": 2048})})
     with Session(engine) as s:
         user = User(id=uid, username=f"kube{random.randint(0, 10**9)}", password_hash="x")

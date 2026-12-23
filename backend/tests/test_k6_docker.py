@@ -5,6 +5,8 @@ import subprocess
 
 import pytest
 
+from image_names import base
+
 pytestmark = pytest.mark.docker
 
 SCRIPT = r"""
@@ -26,12 +28,12 @@ print(json.dumps(m))
 
 def test_k6_helper_in_the_checker_image():
     try:
-        p = subprocess.run(["docker", "run", "--rm", "--user", "1000:1000", "--cap-drop", "ALL", "labbox/checker:v1", "python", "-c", SCRIPT],
+        p = subprocess.run(["docker", "run", "--rm", "--user", "1000:1000", "--cap-drop", "ALL", base("checker"), "python", "-c", SCRIPT],
                            capture_output=True, text=True, timeout=120)
     except FileNotFoundError:
         pytest.skip("Docker is not available")
     if "Unable to find image" in p.stderr:
-        pytest.skip("labbox/checker:v1 is not built")
+        pytest.skip(f"{base('checker')} is not built")
     lines = p.stdout.strip().splitlines()
     assert lines[0].startswith("@@METRIC ") and json.loads(lines[0][9:])["target"] == 500, p.stdout + p.stderr
     m = json.loads(lines[-1])

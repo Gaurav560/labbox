@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from image_names import base, of_lab, service
+
 pytestmark = pytest.mark.docker
 
 docker = pytest.importorskip("docker")
@@ -24,7 +26,7 @@ API_LAB = "fastapi-first-api"
 def _ready() -> bool:
     try:
         c = docker.from_env()
-        for image in ("labbox/postgres-indexing-incident:v1", "labbox/fastapi-first-api:v2", "labbox/checker:v1", "postgres:16"):
+        for image in (of_lab("postgres-indexing-incident"), of_lab("fastapi-first-api"), base("checker"), service("postgres-indexing-incident", "db")):
             c.images.get(image)
         return True
     except Exception:
