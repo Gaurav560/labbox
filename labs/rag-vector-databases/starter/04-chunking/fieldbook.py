@@ -15,12 +15,12 @@ should so that the their them then there they this to was we what when where whi
 
 def load_sections(path="data/manual.md"):
     """The manual's sections: [{"id": "FM-4.2", "title": "Meeting a tiger", "text": "..."}, ...].
-    (You will write this yourself in chapter 4, as section_chunks.)"""
-    sections = []
-    for block in Path(path).read_text().split("\n## ")[1:]:
-        heading, _, body = block.partition("\n")
-        number, _, title = heading.partition(" ")
-        sections.append({"id": number, "title": title, "text": " ".join(body.split())})
+    The cutting itself is the work of section_chunks, further down in this file."""
+    # Until chapter 3 this function cut the manual by itself. From chapter 4 on it uses your own
+    # section_chunks. Now only one place in the program knows where a section starts and ends,
+    # and when the layout of the manual changes, only that place has to change.
+    text = Path(path).read_text()
+    sections = section_chunks(text)
     return sections
 
 
@@ -111,17 +111,17 @@ def fake_embeddings(n, dim=384, seed=0):
 
 def word_chunks(text, size=120, overlap=20):
     """The text cut into pieces of `size` words; each piece repeats the last `overlap` words of the one before."""
-    # TODO (task word_chunks): split the text into words. Take windows of `size` words that start every
-    #   size - overlap words, join each window with spaces, and stop after the window that reaches the last word.
+    # TODO (task word_chunks): return the windows as a list of texts. A new window starts size - overlap words
+    #   after the last one, and the window that reaches the last word of the text is the last window.
     raise NotImplementedError("task word_chunks")
 
 
 def section_chunks(markdown):
     """One chunk per "## " section of a Markdown text: {"id": "FM-4.2", "title": "Meeting a tiger", "text": "..."}."""
-    # TODO (task section_chunks): split the text at every line that starts with "## " (the first piece, before
-    #   any section, is the document's title: skip it). In each piece the first line is the heading, like
-    #   "FM-4.2 Meeting a tiger": its first word is the id, the rest the title. The other lines are the text,
-    #   with runs of spaces and line breaks turned into single spaces.
+    # TODO (task section_chunks): return one dict per section, in the order of the document. A section starts at a
+    #   line like "## FM-4.2 Meeting a tiger": the first word is its id, the rest its title. The lines below, up
+    #   to the next section, are its text, on one line with single spaces. What stands before the first section
+    #   (the document's title and introduction) is not a section.
     raise NotImplementedError("task section_chunks")
 
 

@@ -3,7 +3,7 @@ The range officer asks Fieldbook: *"Leopards near people: what happened in the b
 nearest chunk by meaning is FM-4.3, the manual's section on leopards near villages. Useful, but it is not what she asked.
 She wants **patrol reports**, and only those from the **buffer zone**, the belt of villages around the protected core.
 
-Your NumPy matrix knows nothing about kinds of documents or zones; it only holds numbers. Real searches nearly always come
+Your NumPy matrix knows nothing about kinds of documents or zones; it only holds numbers. Real searches often come
 with conditions like these: this customer's documents only, this year only, only what this user may see. A system that
 keeps vectors **together with their data** and searches with conditions is a **vector database**.
 
@@ -38,18 +38,25 @@ Qdrant uses four words, and each maps to something you already have:
 Fieldbook's 55 chunks are 31 manual sections (`kind` "manual", `zone` "all") and 24 patrol reports (`kind` "report";
 15 from the core zone, 6 from the buffer zone, 3 from the tourism zone).
 
-Creating a collection and adding points:
+Here is a small collection of four animals. Their vectors have only two numbers, made up by hand: how much the animal lives
+on land, and how much in water. Real vectors come from the model, and everything else is the same:
 
 ```python
-client = QdrantClient(":memory:")                     # local mode: inside this program, in memory
-client.create_collection(
-    "fieldbook",
-    vectors_config=models.VectorParams(size=384, distance=models.Distance.COSINE),
-)
-client.upsert("fieldbook", points=[
-    models.PointStruct(id=0, vector=[...384 numbers...], payload={"id": "FM-1.1", "kind": "manual", ...}),
-    ...
-])
+>>> from qdrant_client import QdrantClient, models
+>>> client = QdrantClient(":memory:")
+>>> client.create_collection("animals", vectors_config=models.VectorParams(size=2, distance=models.Distance.COSINE))
+True
+>>> client.upsert("animals", points=[
+...     models.PointStruct(id=0, vector=[0.9, 0.3], payload={"name": "tiger", "eats": "meat"}),
+...     models.PointStruct(id=1, vector=[1.0, 0.1], payload={"name": "gaur", "eats": "plants"}),
+...     models.PointStruct(id=2, vector=[0.3, 0.9], payload={"name": "otter", "eats": "fish"}),
+...     models.PointStruct(id=3, vector=[0.4, 0.8], payload={"name": "crocodile", "eats": "meat"}),
+... ])
+UpdateResult(operation_id=0, status=<UpdateStatus.COMPLETED: 'completed'>)
+>>> client.count("animals").count
+4
+>>> client.retrieve("animals", ids=[2])[0].payload
+{'name': 'otter', 'eats': 'fish'}
 ```
 
 Line by line:
@@ -58,48 +65,98 @@ Line by line:
 - `create_collection` names the collection and fixes two things for every vector in it: its size and its **distance**,
   the way two vectors are compared. Cosine is what chapters 2 and 3 used.
 - `upsert` stores points. **Upsert** means insert, or update if the id already exists: run it twice and you still have
-  55 points.
-- `v.tolist()` turns a NumPy row into a plain Python list. This version of the client (1.20) also accepts a NumPy
-  array, but a plain list works with every version and with a remote server.
+  4 points.
+- `count` and `retrieve` look at what is stored: how many points there are, and the points with these ids.
 
-Because the payload is the chunk, a search result already carries the text to show the model: no second lookup.
+Your vectors are rows of a NumPy matrix. `row.tolist()` turns such a row into a plain Python list. This version of the client
+(1.21) accepts a NumPy array as well, but a plain list works with every version.
+
+Every point needs a number, too. `enumerate` counts along while a loop goes through a list, and it starts at 0:
+
+```python
+>>> for place, name in enumerate(["wild boar", "peacock"]):
+...     print(place, name)
+...
+0 wild boar
+1 peacock
+```
+
+In Fieldbook the payload is the whole chunk, so a search result already carries the text to show the model: no second lookup.
 :::
 
 :::step{type=task task=make_store title="Your turn: a collection of points" file="08-qdrant/fieldbook.py" line="263-269"}
-Write `make_store(chunks, vectors)`:
+**The goal:** `make_store(chunks, vectors)` puts every chunk into a new Qdrant collection in memory and returns the client.
+`vectors` is a matrix, and its row number `i` belongs to `chunks[i]`.
 
-1. `client = QdrantClient(":memory:")`.
-2. Create the collection `COLLECTION` with `models.VectorParams(size=vectors.shape[1], distance=models.Distance.COSINE)`.
-   (`vectors.shape[1]` is the number of numbers per vector, 384 here; reading it from the data means the code still
-   works with another model.)
-3. Upsert one `models.PointStruct(id=i, vector=v.tolist(), payload=c)` for every chunk `c` and its vector `v`. A list
-   comprehension over `enumerate(zip(chunks, vectors))` gives you `i`, `c` and `v` together.
-4. Return the client.
+What must hold:
 
-The usual slips:
+| What | How |
+|---|---|
+| name of the collection | `COLLECTION`, the constant right above your function |
+| size of the vectors | as many numbers as a row of `vectors` has. Read it from the matrix, do not type 384: Check sends vectors of 16 numbers, as another model might |
+| distance | cosine |
+| points | one for every chunk, so 55 for Fieldbook |
+| id of a point | the chunk's position in the list: 0, 1, 2 and so on |
+| payload | the chunk itself, with all its keys |
 
-- Writing `size=384` by hand: it works here, but breaks the day you switch models.
-- Using the chunk's text id (`"FM-1.1"`) as the point id: Qdrant accepts only whole numbers or UUIDs. Keep the text id
-  in the payload.
+- `vectors.shape` is the pair `(rows, numbers in a row)`.
+- The chunk's own id, `"FM-1.1"`, cannot be the id of the point. Qdrant accepts only whole numbers and UUIDs, and stops with
+  `Point id FM-1.1 is not a valid UUID`. Nothing is lost: the text id is in the payload.
 
-Press **Check**.
+Write it in `08-qdrant/fieldbook.py`, and look at what it stored:
+
+```bash run
+cd /workspace/08-qdrant
+python - <<'EOF'
+from fieldbook import COLLECTION, chunk_text, embed, load_corpus, make_store, normalize
+chunks = load_corpus()
+client = make_store(chunks, normalize(embed([chunk_text(c) for c in chunks])))
+print(client.count(COLLECTION).count, "points")
+point = client.retrieve(COLLECTION, ids=[7])[0]
+print("point", point.id, "is", point.payload["id"], point.payload["title"])
+EOF
+```
+
+It should print this:
+
+```text
+55 points
+point 7 is FM-3.2 Batteries and memory cards
+```
+
+Then press **Check**.
 :::
 
 :::step{type=concept title="Search with conditions" file="08-qdrant/fieldbook.py" line="272-279"}
 A Qdrant query takes the question's vector, how many results you want, and optionally a **filter**: conditions on the
-payload that a point must meet.
+payload that a point must meet. In the collection of four animals, the question is a vector that means "in the water":
 
 ```python
-models.Filter(must=[
-    models.FieldCondition(key="kind", match=models.MatchValue(value="report")),
-    models.FieldCondition(key="zone", match=models.MatchValue(value="buffer")),
-])
+>>> water = [0.1, 1.0]
+>>> answer = client.query_points("animals", query=water, limit=2)
+>>> for hit in answer.points:
+...     print(round(hit.score, 3), hit.payload)
+...
+0.975 {'name': 'otter', 'eats': 'fish'}
+0.934 {'name': 'crocodile', 'eats': 'meat'}
+>>> meat = models.Filter(must=[models.FieldCondition(key="eats", match=models.MatchValue(value="meat"))])
+>>> for hit in client.query_points("animals", query=water, limit=2, query_filter=meat).points:
+...     print(round(hit.score, 3), hit.payload)
+...
+0.934 {'name': 'crocodile', 'eats': 'meat'}
+0.409 {'name': 'tiger', 'eats': 'meat'}
 ```
 
+- `query_points` returns one answer object. The results are inside it, in `.points`, best first. Each has a `.payload`, a
+  `.score` (the cosine similarity) and an `.id`.
 - A `FieldCondition` names a payload key and the value it must have.
-- `must` means every condition in the list has to hold (AND). Qdrant also has `should` (at least one must hold, OR) and
+- `must` takes a list, and every condition in it has to hold (AND). Qdrant also has `should` (at least one must hold, OR) and
   `must_not` (none may hold, NOT), and conditions for ranges (dates, numbers), lists of allowed values, words in a text
   and geographic areas.
+- Without a filter, `query_filter` is `None`.
+
+With the filter, the otter is gone and the tiger comes second, although a tiger is not close to "in the water" at all. It is
+simply the nearest one left that eats meat.
 
 **The filter is applied during the search, not afterwards.** That difference matters. If you took the 3 nearest chunks
 first and then threw away the ones that do not match, you might be left with fewer than 3, or none, even when matching
@@ -112,32 +169,39 @@ The real question from this chapter. Filtering after a top-3 search keeps only R
 returns three buffer-zone reports, the third one weaker.
 :::
 
-```python
-hits = client.query_points("fieldbook", query=query_vector.tolist(), limit=3, query_filter=the_filter).points
-```
+One last tool. `dict` can copy a dict and add a key in the same step, and the original stays as it is:
 
-Each hit has `.payload` (the chunk), `.score` (the cosine similarity) and `.id`.
+```python
+>>> dict({"name": "otter", "eats": "fish"}, seen=3)
+{'name': 'otter', 'eats': 'fish', 'seen': 3}
+```
 :::
 
 :::step{type=task task=filtered_search title="Your turn: search with payload filters" file="08-qdrant/fieldbook.py" line="272-279"}
-Write `filtered_search(client, query_vector, k=5, kind=None, zone=None)`:
+**The goal:** `filtered_search(client, query_vector, k=5, kind=None, zone=None)` returns the `k` nearest chunks among those that
+match, best first. `None` means that the caller does not care.
 
-1. Build a list of conditions: a `FieldCondition` for `kind` if it is not `None`, and one for `zone` if it is not `None`.
-2. Call `client.query_points(COLLECTION, query=query_vector.tolist(), limit=k, query_filter=...)`, passing
-   `models.Filter(must=conditions)` when the list has conditions and `None` when it is empty.
-3. Return `[dict(hit.payload, score=hit.score) for hit in ...points]`: each chunk with its score added.
+| Call | Which chunks may come back |
+|---|---|
+| `filtered_search(client, q)` | all |
+| `filtered_search(client, q, kind="report")` | only reports |
+| `filtered_search(client, q, zone="buffer")` | only chunks from the buffer zone |
+| `filtered_search(client, q, kind="report", zone="core")` | only reports from the core zone: both must hold |
 
-The usual slips:
+- Every result is a **dict**: the chunk from the payload, with its score added under the key `"score"`.
+- The filter belongs **inside** the query. If you ask for `k` chunks first and throw some away afterwards, too few are left.
+- Make a condition only for a value that was given. `MatchValue(value=None)` stops with a `ValidationError`.
+- `query_vector` is a NumPy array.
 
-- Forgetting `.points` at the end of `query_points(...)`: the call returns a response object, and the hits are inside.
-- Adding a condition for every argument, even when it is `None`: the client refuses `MatchValue(value=None)` with a
-  `ValidationError`. Skip the arguments that are `None`.
+Write it in `08-qdrant/fieldbook.py`. Then ask the range officer's question, once without a filter and twice with one:
 
 ```bash run
 cd /workspace/08-qdrant && python store.py
 ```
 
-Press **Check**.
+Each of the three lists has three results. The second holds only reports (their ids start with `R-`), and the third only
+reports from the beats B-09, B-10 and B-11, which are the buffer zone. If it is so for you too, press **Check**. The next step
+goes through the whole output.
 :::
 
 :::step{type=history title="The vector database"}
@@ -177,8 +241,9 @@ asks questions.
 :::
 
 :::step{type=try title="Leopards near people, three ways"}
+This is what `store.py` prints:
+
 ```text
-$ python store.py
 55 points in the collection 'fieldbook'
 
 'a leopard near people', no filter:
@@ -221,9 +286,9 @@ A gaur in the Anaimalai hills.
 :::question
 You search for 5 results with zone="tourism" and kind="report". Fieldbook has exactly three reports from the tourism zone. How many results come back?
 :::
-- [ ] 5: Qdrant fills up with other zones
-- [x] 3: only points that match the filter can be returned
-- [ ] 0: the filter needs at least k matches
+- [x] 3, because only points that match the filter can come back
+- [ ] 5, because Qdrant fills the list up with the nearest reports of other zones
+- [ ] 0, because a filter needs at least as many matches as the limit
 :::explain
 The filter is a hard condition. `limit` is the most you get, not a promise.
 :::
@@ -233,11 +298,12 @@ The filter is a hard condition. `limit` is the most you get, not a promise.
 :::question
 Why filter inside the search rather than take the top 3 and then drop the wrong zones?
 :::
-- [x] Dropping afterwards can leave fewer than 3 results, or none, even when matching chunks exist further down
-- [ ] Filtering afterwards is impossible in Python
-- [ ] Filtering inside changes the scores
+- [ ] A filter inside the search also raises the scores of the matching chunks
+- [ ] After the search, the payloads are gone and there is nothing left to compare
+- [x] Dropping afterwards can leave too few results, or none at all
 :::explain
-Dropping afterwards is called post-filtering. In this chapter it would leave one result (R-0410) where three exist.
+Dropping afterwards is called post-filtering. In this chapter it would leave one result (R-0410) where three exist, because
+the other two stand further down the list. The scores are the same either way, and so are the payloads.
 Vector databases work hard to check filters during the search itself, even inside an HNSW graph.
 :::
 :::
@@ -246,9 +312,9 @@ Vector databases work hard to check filters during the search itself, even insid
 :::question
 What does `upsert` do when you load the same 55 chunks a second time?
 :::
-- [ ] Adds them again: 110 points
-- [x] Replaces the points with the same ids: still 55
-- [ ] Raises an error for duplicate ids
+- [ ] It adds them again, so the collection holds 110 points
+- [x] It replaces the points with the same ids, so there are still 55
+- [ ] It stops with an error, because every one of the ids is already in use
 :::explain
 Stable ids make re-loading safe. Use ids that belong to the document (or a UUID made from it), not random ones.
 :::

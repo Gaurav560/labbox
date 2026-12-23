@@ -9,10 +9,10 @@ right section, only a little above "Finding a dead animal" (0.595 against 0.565)
 was read alone.
 
 There is a slower, more careful way: give a model the question **and** a chunk **together**, let it read both, and ask
-for one number: how well does this chunk answer this question? Doing that for every chunk would be slow. Here it would
-take about 4 seconds for Fieldbook's 55 chunks, and it is impossible for millions. But for the 20 candidates that hybrid
-search already found, it is affordable. This two-step pattern, a fast wide search followed by a slow careful judge, is
-called **reranking**.
+for one number: how well does this chunk answer this question? Doing that for every chunk is slow. Fieldbook has only 55
+chunks, and reading them all with one question takes about a second here. A million chunks would take hours, for every single
+question. But for the 20 candidates that hybrid search already found, it is affordable. This two-step pattern, a fast wide
+search followed by a slow careful judge, is called **reranking**.
 
 :::mission
 Rerank hybrid search's candidates with a cross-encoder, then build the two-stage pipeline Fieldbook will use from now on,
@@ -28,7 +28,7 @@ Two kinds of model, two ways to compare a question with a text:
 | reads | the question alone, the chunk alone | the question and the chunk **together** |
 | outputs | one vector for each | one relevance score for the pair |
 | work on the chunks | done once, ahead of time | done again for every question |
-| time to compare | about a microsecond, once the vectors exist | about 70 ms per pair, measured on this lab's 2 CPUs |
+| time to compare | about a microsecond, once the vectors exist | about 25 ms per pair, measured on this lab's 2 CPUs |
 | quality | good | usually better: it sees which words of the chunk answer which words of the question |
 
 "Bi" means two: the two texts are encoded separately. "Cross" means the two texts are read across each other, in one
@@ -49,25 +49,67 @@ Fieldbook's 26 test questions we measured: right chunks scored about 4 in the mi
 about -11 (9 in 10 below -7). But a score is most useful **compared with the other candidates for the same question**:
 in the jeep question below, the right chunk scores only -6.6, and it is still the best of the 20.
 
-`reranker().rerank(question, texts)` returns one score per text, in the same order as the texts. `reranker()` loads the
-model once and keeps it (`@lru_cache`); loading takes about 0.8 seconds.
+`reranker().rerank(question, texts)` gives one score per text, in the same order as the texts. It hands them out one by one,
+like the generator in chapter 2, and `list(...)` collects them. `reranker()` loads the model once and keeps it
+(`@lru_cache`). Loading takes a fraction of a second, or a few seconds when the file has to come from the disk for the first
+time.
+
+**From scores to an order.** Here are four camera photos, each with a number that says how sharp it is, and the two sharpest
+are wanted:
+
+```python
+>>> scores = [2.5, -1.0, 7.5, 0.5]                      # one score for each of four camera photos
+>>> order = np.argsort(scores)[::-1]                    # argsort gives the lowest first, [::-1] turns it around
+>>> order
+array([2, 0, 3, 1])
+>>> order[:2]                                           # the two best
+array([2, 0])
+>>> photo = {"file": "IMG_2", "camera": "CT-104"}
+>>> dict(photo, sharp=7.5)                              # a new dict with one key more
+{'file': 'IMG_2', 'camera': 'CT-104', 'sharp': 7.5}
+>>> photo                                               # the old one is as it was
+{'file': 'IMG_2', 'camera': 'CT-104'}
+```
 :::
 
 :::step{type=task task=rerank title="Your turn: score question and chunk together" file="10-rerank/fieldbook.py" line="345-350"}
-Write `rerank(question, chunks, top_n=5)`:
+**The goal:** `rerank(question, chunks, top_n=5)` lets the cross-encoder read the question with every chunk, and returns the
+chunks it likes best.
 
-1. `scores = list(reranker().rerank(question, [chunk_text(c) for c in chunks]))`: one score per chunk.
-2. Order the positions by score, highest first: `np.argsort(scores)[::-1]` (`argsort` sorts lowest first, and `[::-1]`
-   reverses it). Keep the first `top_n`.
-3. Return a **copy** of each of those chunks with its score added: `dict(chunks[i], rerank=float(scores[i]))`.
+What must hold:
 
-The usual slips:
+| What | How |
+|---|---|
+| order | the highest score first |
+| how many | `top_n`, or all of them if there are fewer |
+| what each result is | the chunk with one key more: `"rerank"`, its score as an ordinary `float` |
+| what the model reads | `chunk_text(c)` of each chunk: its title and its text, the same words that were embedded |
+| the chunks you were given | unchanged |
 
-- Writing the score into the chunk itself (`chunks[i]["rerank"] = ...`). The index keeps its chunks for the next question,
-  so they would carry this question's scores. `dict(...)` makes a copy.
-- Forgetting `[::-1]`: you then keep the five **worst** chunks.
+The last line matters more than it looks. The index keeps its chunks for the next question. If you write the score into the
+chunk itself, the chunks in the index carry this question's scores from then on. So return copies.
 
-Press **Check**.
+Look at your best results before you trust them. With the order the wrong way round you would keep the five **worst** chunks,
+and nothing would stop with an error.
+
+Write it in `10-rerank/fieldbook.py`. Then let the model read all 55 chunks with one question, and print the best three:
+
+```bash run
+cd /workspace/10-rerank
+python - <<'EOF'
+from fieldbook import load_corpus, rerank
+for chunk in rerank("Who is allowed into the core zone?", load_corpus(), top_n=3):
+    print(round(chunk["rerank"], 1), chunk["id"], chunk["title"])
+EOF
+```
+
+```text
+7.0 FM-6.4 Research permits
+4.0 FM-1.1 The three zones
+-1.2 FM-9.2 Radios and phones
+```
+
+Two chunks about entering the core zone, well ahead of the rest. When yours are the same, press **Check**.
 :::
 
 :::step{type=history title="Reading the question and the passage together"}
@@ -120,44 +162,49 @@ cross-encoder reads all 20 with the question and puts FM-6.2 first.
 Stage 1 only has to get the right chunk **into** the 20 (its hit rate at 20); stage 2 has to put it **first**. Each stage
 does what it is good at.
 
-`first` and `final` are the two dials. More candidates catch more, and cost more reranking time: about 70 ms each here.
+`first` and `final` are the two dials. More candidates catch more, and cost more reranking time: about 25 ms each here.
 One limit of this lab's `hybrid()`: it fuses dense search's top 20 with BM25's top 20, so it can never return more than
 40 candidates (for the 26 test questions, at most 35).
 :::
 
 :::step{type=task task=two_stage title="Your turn: wide, then careful" file="10-rerank/fieldbook.py" line="353-357"}
-Write `two_stage(question, index, first=20, final=5)`:
+**The goal:** `two_stage(question, index, first=20, final=5)` is the search that Fieldbook uses from now on. Hybrid search picks
+`first` candidates, the cross-encoder reads them, and the best `final` come back, each with its `"rerank"` score.
 
-1. Get the candidates: `index.hybrid(question, k=first)`.
-2. Return `rerank(question, candidates, top_n=final)`.
+- `index` is an `Index` from chapter 9. Its `hybrid` method does stage 1, and it takes the number of chunks you want as `k`.
+- Stage 2 is the function you have just written.
+- Do not mix up the two numbers. With `first` and `final` the wrong way round, only 5 candidates are ever read, and a right
+  chunk in 8th place is lost.
 
-It fits in one line. The usual slip: passing `final` to `hybrid` and `first` to `rerank`, the wrong way round, so only
-5 candidates are ever read.
+This one is short. Write it in `10-rerank/fieldbook.py`. Then ask three questions, each first with hybrid search alone and then
+with your `two_stage`:
 
 ```bash run
 cd /workspace/10-rerank && python rerank_demo.py
 ```
 
-Press **Check**.
+Look at the last question, the one about the jeep. Hybrid search alone does not have FM-6.2 in its top 5. Your `two_stage` must
+put it first, with a score of -6.6. If it does, press **Check**. The next step goes through the whole output.
 :::
 
 :::step{type=try title="The careful reader at work"}
+This is what `rerank_demo.py` prints:
+
 ```text
-$ python rerank_demo.py
 A night patrol cannot reach base on the radio. What happens?
-  hybrid top 5:   ['FM-9.2', 'R-0403', 'FM-2.2', 'FM-1.3', 'R-0408']
-  reranked top 5: ['FM-2.2 (3.7)', 'R-0403 (3.1)', 'FM-9.2 (2.1)', 'FM-1.3 (-0.9)', 'FM-3.3 (-3.5)']
-  reranking 20 candidates took 2490 ms
+  hybrid top 5:    ['FM-9.2', 'R-0403', 'FM-2.2', 'FM-1.3', 'R-0408']
+  two_stage top 5: ['FM-2.2 (3.7)', 'R-0403 (3.1)', 'FM-9.2 (2.1)', 'FM-1.3 (-0.9)', 'FM-3.3 (-3.5)']
+  hybrid search took 8 ms, both stages together 429 ms
 
 Who is allowed into the core zone?
-  hybrid top 5:   ['FM-1.1', 'FM-6.4', 'FM-2.1', 'FM-6.2', 'FM-9.2']
-  reranked top 5: ['FM-6.4 (7.0)', 'FM-1.1 (4.0)', 'FM-9.2 (-1.2)', 'FM-2.1 (-2.2)', 'FM-6.2 (-8.9)']
-  reranking 20 candidates took 1694 ms
+  hybrid top 5:    ['FM-1.1', 'FM-6.4', 'FM-2.1', 'FM-6.2', 'FM-9.2']
+  two_stage top 5: ['FM-6.4 (7.0)', 'FM-1.1 (4.0)', 'FM-9.2 (-1.2)', 'FM-2.1 (-2.2)', 'FM-6.2 (-8.9)']
+  hybrid search took 6 ms, both stages together 462 ms
 
 Can tourists get out of the jeep to take photos?
-  hybrid top 5:   ['FM-1.2', 'R-0305', 'FM-2.2', 'FM-3.3', 'FM-6.4']
-  reranked top 5: ['FM-6.2 (-6.6)', 'R-0305 (-6.8)', 'FM-6.3 (-10.5)', 'R-0310 (-10.6)', 'FM-6.5 (-10.6)']
-  reranking 20 candidates took 1798 ms
+  hybrid top 5:    ['FM-1.2', 'R-0305', 'FM-2.2', 'FM-3.3', 'FM-6.4']
+  two_stage top 5: ['FM-6.2 (-6.6)', 'R-0305 (-6.8)', 'FM-6.3 (-10.5)', 'R-0310 (-10.6)', 'FM-6.5 (-10.6)']
+  hybrid search took 6 ms, both stages together 564 ms
 ```
 
 The ids and scores will be the same on your machine; the times will differ a little.
@@ -172,23 +219,24 @@ The ids and scores will be the same on your machine; the times will differ a lit
    and the reranker puts it back on top. Its score is low (-6.6): the question and the section share almost no words, and
    this small model leans on shared words. But -6.6 is the highest of the 20, and ranking only needs the order.
 
-**The price.** Reranking 20 chunks took 1.7 to 2.5 seconds a question in this run, on the lab machine's 2 CPUs. The
-first question also paid about 0.8 seconds to load the model; once loaded, we measured about 1.4 seconds, roughly 70 ms a
-chunk. Hybrid search took under 0.1 seconds. For a ranger asking a question on a phone, 1.5 seconds is acceptable; for
-a search box that updates as you type, it is not. Chapter 12 measures the gain on all 26 questions, so you can decide
-whether it is worth it.
+**The price.** The last line of each block has the two times. Hybrid search alone took 6 to 8 ms. Both stages together took about
+half a second, and nearly all of that is the cross-encoder reading 20 chunks: roughly 25 ms a chunk on the lab machine's 2 CPUs.
+So the careful reading costs far more than everything else in the search. For a ranger asking a question on a phone, half a
+second is fine; for a search box that updates with every letter you type, it is too slow. Chapter 12 measures the gain on all 26
+questions, so you can decide whether it is worth it.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 You raise `first` from 20 to 30. What happens?
 :::
-- [x] Reranking takes about 1.5 times as long, and can catch a right chunk that the fused list ranked 21st to 30th
-- [ ] Nothing changes, because the reranker only returns the top 5
-- [ ] It gets faster, because fewer chunks are left for stage 2
+- [ ] Nothing changes, because the reranker returns only the best 5 anyway
+- [ ] It gets faster, because fewer chunks are left for the second stage
+- [x] Reranking takes about 1.5 times as long, and may find more
 :::explain
-Reranking time grows with the number of candidates: 30 instead of 20 is about 1.5 times the work. Raising `first` much
-further does nothing in this lab: `hybrid()` never returns more than 40 candidates (dense top 20 plus BM25 top 20).
+Reranking time grows with the number of candidates: 30 instead of 20 is about 1.5 times the work. In return, a right chunk
+that the fused list ranked 21st to 30th is now read too. Raising `first` much further does nothing in this lab: `hybrid()`
+never returns more than 40 candidates (dense top 20 plus BM25 top 20).
 :::
 :::
 
@@ -196,11 +244,12 @@ further does nothing in this lab: `hybrid()` never returns more than 40 candidat
 :::question
 Why can the chunks' vectors be computed ahead of time, but not the cross-encoder's scores?
 :::
-- [ ] The cross-encoder is too large to store
-- [x] A cross-encoder score depends on the question and the chunk together, and the question is only known when it is asked
-- [ ] Scores change every day
+- [ ] Because its scores would take up far more memory than the vectors
+- [x] Because every score depends on the question, and that is not known yet
+- [ ] Because the model gives slightly different scores each time it is loaded
 :::explain
-That is the whole trade: computed ahead means fast, reading both together means more accurate.
+That is the whole trade: computed ahead means fast, reading both together means more accurate. (The same question and the same
+chunk get the same score every time, as you saw above.)
 :::
 :::
 
@@ -208,9 +257,9 @@ That is the whole trade: computed ahead means fast, reading both together means 
 :::question
 In a two-stage search, what must stage 1 be good at?
 :::
-- [ ] Putting the right chunk first
 - [x] Getting the right chunk anywhere into its candidates
-- [ ] Being exact
+- [ ] Putting the right chunk in first place, so that stage 2 only confirms it
+- [ ] Giving scores that can be compared with the scores of stage 2
 :::explain
 Stage 1 is judged by its hit rate at `first`, stage 2 by what comes first. Chapter 12 measures both.
 :::
@@ -220,6 +269,11 @@ Stage 1 is judged by its hit rate at `first`, stage 2 by what comes first. Chapt
 **Hardware.** A GPU (graphics processor) runs these models much faster. The model's documentation (from the
 sentence-transformers project) lists about 1,800 passages a second for this model on one data-centre GPU, an Nvidia
 V100. On CPUs, keep `first` small (10 to 30) or use a smaller model.
+
+**The software counts too.** This lab first used version 0.9 of fastembed, the library that runs the model. With it, reranking
+20 chunks took 1.4 seconds at best on the same 2 CPUs, about three times as long as now, and more when the computer was busy.
+Version 0.10 (December 2026) starts only as many threads as the machine may use, and puts texts of similar length together. The
+model and its scores did not change. So when a model is slow, look at how it is run before you buy hardware.
 
 **Bigger rerankers.** BAAI's bge-reranker models and hosted reranking APIs are slower and often better, and some handle
 many languages. Language models themselves can rerank ("which of these passages answers the question?"), at a much
@@ -239,11 +293,11 @@ You can now:
 - explain the difference between a bi-encoder and a cross-encoder;
 - rerank candidates by scoring the question and each chunk together;
 - build a two-stage retriever: hybrid search for candidates, reranking for the order;
-- weigh reranking's gain in quality against its cost in time (about 70 ms a candidate on this lab's 2 CPUs).
+- weigh reranking's gain in quality against its cost in time (about 25 ms a candidate on this lab's 2 CPUs).
 
 Next, chapter 11: turning the best chunks into an answer that cites its sources, or honestly says it found nothing.
 
 :::photo{src="/lesson-images/rag/rag-10-notes.webp" alt="Handwritten notes about reranking: A bi-encoder turns each text into its own vector. A cross-encoder reads the question and a chunk together. Stage one is fast and wide; stage two is slow and careful. Stage one only has to get the answer into the candidates. Compare rerank scores within one question, not across. Here, each candidate cost about 70 ms on two CPUs." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. (Its 70 ms a candidate were measured with the older library. Now it is about 25 ms.)
 :::
 :::

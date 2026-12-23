@@ -17,12 +17,12 @@ should so that the their them then there they this to was we what when where whi
 
 def load_sections(path="data/manual.md"):
     """The manual's sections: [{"id": "FM-4.2", "title": "Meeting a tiger", "text": "..."}, ...].
-    (You will write this yourself in chapter 4, as section_chunks.)"""
-    sections = []
-    for block in Path(path).read_text().split("\n## ")[1:]:
-        heading, _, body = block.partition("\n")
-        number, _, title = heading.partition(" ")
-        sections.append({"id": number, "title": title, "text": " ".join(body.split())})
+    The cutting itself is the work of section_chunks, further down in this file."""
+    # Until chapter 3 this function cut the manual by itself. From chapter 4 on it uses your own
+    # section_chunks. Now only one place in the program knows where a section starts and ends,
+    # and when the layout of the manual changes, only that place has to change.
+    text = Path(path).read_text()
+    sections = section_chunks(text)
     return sections
 
 
@@ -262,9 +262,9 @@ COLLECTION = "fieldbook"
 
 def make_store(chunks, vectors):
     """A Qdrant collection holding every chunk: its vector, and the chunk itself as the payload."""
-    # TODO (task make_store): open QdrantClient(":memory:") (the same API as a Qdrant server, inside this process).
-    #   Create the collection COLLECTION for vectors of vectors.shape[1] numbers compared by cosine distance. Then
-    #   upsert one point per chunk: id = its position, vector = its row as a list, payload = the chunk dict.
+    # TODO (task make_store): open Qdrant's local mode, in memory (the same calls work with a Qdrant server). Create the
+    #   collection COLLECTION for vectors as long as these ones, compared by cosine. Store one point per chunk: its
+    #   position in the list as the id, its row of the matrix as the vector, the chunk itself as the payload.
     #   Return the client.
     raise NotImplementedError("task make_store")
 
@@ -272,8 +272,8 @@ def make_store(chunks, vectors):
 def filtered_search(client, query_vector, k=5, kind=None, zone=None):
     """The k nearest chunks, keeping only those whose payload matches kind and zone when they are given.
     Each result is the chunk's payload with its "score" added."""
-    # TODO (task filtered_search): build one condition for each of kind and zone that is not None (a
-    #   models.FieldCondition matching the payload key to the value), and pass them to client.query_points as a
-    #   filter whose conditions must all hold (no filter when there are none). Return each hit's payload as a
-    #   dict with "score" added.
+    # TODO (task filtered_search): ask the collection for the k points nearest to query_vector. If kind or zone is
+    #   given, only points whose payload has that value may come back, and with both given, both must hold. The
+    #   filter is part of the query, not something you do to its results. Return dicts: the payload plus its
+    #   "score".
     raise NotImplementedError("task filtered_search")

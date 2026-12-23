@@ -17,12 +17,12 @@ should so that the their them then there they this to was we what when where whi
 
 def load_sections(path="data/manual.md"):
     """The manual's sections: [{"id": "FM-4.2", "title": "Meeting a tiger", "text": "..."}, ...].
-    (You will write this yourself in chapter 4, as section_chunks.)"""
-    sections = []
-    for block in Path(path).read_text().split("\n## ")[1:]:
-        heading, _, body = block.partition("\n")
-        number, _, title = heading.partition(" ")
-        sections.append({"id": number, "title": title, "text": " ".join(body.split())})
+    The cutting itself is the work of section_chunks, further down in this file."""
+    # Until chapter 3 this function cut the manual by itself. From chapter 4 on it uses your own
+    # section_chunks. Now only one place in the program knows where a section starts and ends,
+    # and when the layout of the manual changes, only that place has to change.
+    text = Path(path).read_text()
+    sections = section_chunks(text)
     return sections
 
 

@@ -15,12 +15,12 @@ should so that the their them then there they this to was we what when where whi
 
 def load_sections(path="data/manual.md"):
     """The manual's sections: [{"id": "FM-4.2", "title": "Meeting a tiger", "text": "..."}, ...].
-    (You will write this yourself in chapter 4, as section_chunks.)"""
-    sections = []
-    for block in Path(path).read_text().split("\n## ")[1:]:
-        heading, _, body = block.partition("\n")
-        number, _, title = heading.partition(" ")
-        sections.append({"id": number, "title": title, "text": " ".join(body.split())})
+    The cutting itself is the work of section_chunks, further down in this file."""
+    # Until chapter 3 this function cut the manual by itself. From chapter 4 on it uses your own
+    # section_chunks. Now only one place in the program knows where a section starts and ends,
+    # and when the layout of the manual changes, only that place has to change.
+    text = Path(path).read_text()
+    sections = section_chunks(text)
     return sections
 
 
@@ -170,15 +170,15 @@ def train_centroids(vectors, n_lists, iterations=8, seed=0):
 
 def build_lists(vectors, centroids):
     """The inverted lists: for each centroid, the rows of `vectors` whose nearest centroid it is."""
-    # TODO (task build_lists): find each vector's nearest centroid (the highest dot product, all at once with
-    #   vectors @ centroids.T and np.argmax along each row). Return one array per centroid, in centroid order,
-    #   holding the row numbers of its vectors (np.flatnonzero helps).
+    # TODO (task build_lists): file every vector under the centroid it has the highest dot product with. Return a
+    #   list with one array of row numbers per centroid, in the order of the centroids; a centroid without
+    #   vectors gets an empty array.
     raise NotImplementedError("task build_lists")
 
 
 def ivf_search(query, vectors, centroids, lists, k=10, nprobe=4):
     """Search only the nprobe lists whose centroids are closest to the query. [(row, score), ...], best first."""
-    # TODO (task ivf_search): pick the nprobe centroids with the highest dot product with the query. Gather the
-    #   rows of their lists into one array of candidates, score only those rows against the query, and return
-    #   the k best as (row, score) pairs, best first. An empty candidate list gives [].
+    # TODO (task ivf_search): open only the lists of the nprobe centroids closest to the query, score only the
+    #   vectors in them, and return the k best as (row, score) pairs, best first. A row is a row of `vectors`.
+    #   No candidates give [].
     raise NotImplementedError("task ivf_search")

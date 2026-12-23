@@ -1,7 +1,7 @@
 # labbox/rag-vector-databases: Python 3.12 with fastembed (local embedding and reranking models), FAISS, the Qdrant
 # client and FastAPI, installed at build time so chapters and checks work offline. requirements.txt pins every
 # package (see warm/requirements.in); the two models are downloaded into /opt/fastembed while building.
-FROM labbox/ai-python:v1
+FROM labbox/ai-python:v2
 USER root
 COPY warm/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir --break-system-packages --ignore-installed -r /tmp/requirements.txt && rm /tmp/requirements.txt

@@ -18,12 +18,12 @@ should so that the their them then there they this to was we what when where whi
 
 def load_sections(path="data/manual.md"):
     """The manual's sections: [{"id": "FM-4.2", "title": "Meeting a tiger", "text": "..."}, ...].
-    (You will write this yourself in chapter 4, as section_chunks.)"""
-    sections = []
-    for block in Path(path).read_text().split("\n## ")[1:]:
-        heading, _, body = block.partition("\n")
-        number, _, title = heading.partition(" ")
-        sections.append({"id": number, "title": title, "text": " ".join(body.split())})
+    The cutting itself is the work of section_chunks, further down in this file."""
+    # Until chapter 3 this function cut the manual by itself. From chapter 4 on it uses your own
+    # section_chunks. Now only one place in the program knows where a section starts and ends,
+    # and when the layout of the manual changes, only that place has to change.
+    text = Path(path).read_text()
+    sections = section_chunks(text)
     return sections
 
 
@@ -364,16 +364,16 @@ MIN_RERANK = -9.0   # below this, the best chunk is not about the question at al
 
 def grounded_messages(question, sources):
     """The system message GROUNDED, then the sources numbered from 1 and the question."""
-    # TODO (task grounded_prompt): return the system message GROUNDED and one user message: "Sources:", then each
-    #   source as "[1] FM-4.2: Meeting a tiger" on one line and its text on the next (numbered from 1, separated
-    #   by blank lines), then "Question: " and the question.
+    # TODO (task grounded_prompt): return two messages, the system message with the rules and one user message with
+    #   the numbered sources and the question. The lesson shows the exact form of the user message: the numbers
+    #   start at 1, and there is an empty line between the parts.
     raise NotImplementedError("task grounded_prompt")
 
 
 def answer(question, sources, client):
     """{"answer": text, "sources": [ids]}. When the best source scores below MIN_RERANK, the model is not called."""
-    # TODO (task refuse_unsure): when there are no sources, or the first (best) has a "rerank" score below
-    #   MIN_RERANK, return NOT_FOUND with no sources, without calling the model. Otherwise ask the model
-    #   (client.chat.completions.create, model "lab-chat", temperature 0, the grounded messages) and return its
-    #   text with the ids of the sources.
+    # TODO (task refuse_unsure): when there is nothing to answer from (no sources, or a best source that scores below
+    #   MIN_RERANK), say NOT_FOUND with no sources, and do not call the model. In every other case ask the model
+    #   once, at temperature 0, and return its text together with the ids of all the sources. The next chapters use
+    #   this function as it is.
     raise NotImplementedError("task refuse_unsure")

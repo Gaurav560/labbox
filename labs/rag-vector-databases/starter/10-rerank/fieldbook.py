@@ -18,12 +18,12 @@ should so that the their them then there they this to was we what when where whi
 
 def load_sections(path="data/manual.md"):
     """The manual's sections: [{"id": "FM-4.2", "title": "Meeting a tiger", "text": "..."}, ...].
-    (You will write this yourself in chapter 4, as section_chunks.)"""
-    sections = []
-    for block in Path(path).read_text().split("\n## ")[1:]:
-        heading, _, body = block.partition("\n")
-        number, _, title = heading.partition(" ")
-        sections.append({"id": number, "title": title, "text": " ".join(body.split())})
+    The cutting itself is the work of section_chunks, further down in this file."""
+    # Until chapter 3 this function cut the manual by itself. From chapter 4 on it uses your own
+    # section_chunks. Now only one place in the program knows where a section starts and ends,
+    # and when the layout of the manual changes, only that place has to change.
+    text = Path(path).read_text()
+    sections = section_chunks(text)
     return sections
 
 
@@ -344,14 +344,14 @@ def reranker():
 
 def rerank(question, chunks, top_n=5):
     """The chunks sorted by the cross-encoder's score, best first, at most top_n, each with "rerank" added."""
-    # TODO (task rerank): reranker().rerank(question, texts) gives one score per text (use chunk_text for each
-    #   chunk). Return copies of the top_n chunks with the highest scores, best first, each with its score added
-    #   under "rerank" as a float.
+    # TODO (task rerank): let the cross-encoder score every chunk's title and text together with the question. Return
+    #   the top_n chunks with the highest scores, best first: copies, each with its score as a float under
+    #   "rerank". The chunks you were given stay as they are.
     raise NotImplementedError("task rerank")
 
 
 def two_stage(question, index, first=20, final=5):
     """Fast and wide, then slow and careful: hybrid search for `first` candidates, reranked down to `final`."""
-    # TODO (task two_stage): take the `first` best chunks from index.hybrid(question, k=...), rerank them, and
-    #   return the best `final`.
+    # TODO (task two_stage): stage 1 finds `first` candidates with the index's hybrid search, stage 2 lets the
+    #   cross-encoder read them. Return the best `final`.
     raise NotImplementedError("task two_stage")

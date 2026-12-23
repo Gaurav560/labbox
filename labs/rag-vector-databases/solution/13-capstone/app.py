@@ -1,19 +1,19 @@
-"""Chapter 13: Fieldbook as a web service. Run with  uvicorn app:app --port 8000  and, in a second terminal,
-curl "localhost:8000/search?q=leopard+in+a+village&kind=report"   or   curl -X POST localhost:8000/ask -d ..."""
+"""Chapter 13: Fieldbook as a web service. Run with  uvicorn app:app --host 0.0.0.0 --port 8000  and,
+in a second terminal,  curl "localhost:8000/search?q=leopard+in+a+village&kind=report"   or   curl -X POST localhost:8000/ask -d ..."""
 from functools import lru_cache
 
 from fastapi import FastAPI
 from openai import OpenAI
 from pydantic import BaseModel
 
-from fieldbook import Index, answer, load_corpus, rerank
+from fieldbook import Index, answer, load_corpus, rerank, rrf
 
 app = FastAPI(title="Fieldbook")
 
 
 @lru_cache(maxsize=1)
 def index():
-    """Built once, on the first request: every chunk embedded and tokenized (a few seconds)."""
+    """Built once, on the first request: every chunk embedded and tokenized (one or two seconds)."""
     return Index(load_corpus())
 
 
@@ -23,10 +23,14 @@ def client():
 
 
 def find(q, kind=None, zone=None, k=5):
-    """Two-stage search over the chunks that match the filters: hybrid for 20 candidates, then reranked to k."""
+    """Two-stage search among the chunks that match the filters. Both rankings are filtered first and cut to 20
+    afterwards: the other way round, chunks that nobody asked for push out the ones that match."""
     full = index()
-    allowed = {c["id"] for c in full.chunks if (kind is None or c["kind"] == kind) and (zone is None or c["zone"] == zone)}
-    candidates = [c for c in full.hybrid(q, k=len(full.chunks)) if c["id"] in allowed][:20]
+    matching = {c["id"]: c for c in full.chunks if kind in (None, c["kind"]) and zone in (None, c["zone"])}
+    everything = len(full.chunks)
+    by_meaning = [i for i in full.dense(q, k=everything) if i in matching][:20]
+    by_words = [i for i in full.keyword(q, k=everything) if i in matching][:20]
+    candidates = [matching[i] for i in rrf([by_meaning, by_words])[:20]]
     return rerank(q, candidates, top_n=k) if candidates else []
 
 

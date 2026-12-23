@@ -3,7 +3,7 @@ import time
 
 import faiss
 
-from fieldbook import exact_neighbours, fake_embeddings, hnsw_index, recall_at_k
+from fieldbook import exact_neighbours, fake_embeddings, hnsw_index, recall_at_k, smallest_ef
 
 faiss.omp_set_num_threads(1)          # one CPU thread, so the timings compare like for like
 vectors = fake_embeddings(100_000)
@@ -24,3 +24,7 @@ for ef in (16, 32, 64, 128, 256):
     _, found = index.search(queries, 10)
     ms = (time.perf_counter() - start) / len(queries) * 1000
     print(f"efSearch {ef:>3}: recall {recall_at_k(found, truth):6.1%}, {ms:.3f} ms a query")
+
+print()
+for target in (0.95, 0.99):
+    print(f"smallest efSearch for a recall of {target:.0%}: {smallest_ef(index, queries, truth, target=target)}")

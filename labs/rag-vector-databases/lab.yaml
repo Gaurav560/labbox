@@ -6,10 +6,10 @@ version: 2
 title: "RAG and vector databases"
 subtitle: Build Fieldbook, the rangers' assistant of a wildlife sanctuary, from keyword search to a vector database and answers with sources.
 description: "Learn retrieval-augmented generation from the inside, in Python: why a model needs your documents, embeddings on
-  your own CPU, nearest-neighbour search by brute force, chunking, the indexes inside every vector database (IVF, HNSW),
+  your own CPU, nearest-neighbour search by brute force, chunking, two indexes used inside vector databases (IVF, HNSW),
   quantization, Qdrant with payload filters, BM25 and hybrid search, reranking with a cross-encoder, answers that cite
   their sources, evaluation with hit rate and MRR, and a FastAPI service, by building Fieldbook, the assistant of the
-  rangers of the Vanrai Hills Wildlife Sanctuary. Every claim is measured."
+  rangers of the Vanrai Hills Wildlife Sanctuary. Speed and quality are measured, not assumed."
 language: python
 track: ai
 tags: [python, ai, rag, vector-databases]
@@ -33,7 +33,7 @@ before_you_start:
     why: Chapter 1 explains the idea; the LangChain course goes deeper.
     lab: langchain
     where: chapters 1 to 7
-image: labbox/rag-vector-databases:v1
+image: labbox/rag-vector-databases:v2
 resources: m
 workspace:
   mount_path: /workspace
@@ -57,9 +57,9 @@ chapters:
     title: find sections by their words
     xp: 15
     hints:
-    - keyword_search still raises NotImplementedError.
-    - words() gives the meaningful words of any text; a set intersection counts the shared ones.
-    - Score each section by its shared words, drop the zeros, sort by score (ties keep the manual order) and keep k.
+    - keyword_search still raises NotImplementedError. For every section it has to count how many words the section shares with the question.
+    - words(...) gives the set of words of any text. Take it once for the question, and for each section once for its title and text together. With two sets, & gives the words that are in both.
+    - Keep a pair (count, section) for every section with a count above 0. Sort the pairs by the count alone, largest first, with a key; Python's sort leaves equal ones in their old order. Then take the sections of the first k pairs.
     examples:
     - call: keyword_search("How often do we change camera trap batteries?", sections)
       gives: FM-3.2 first
@@ -69,9 +69,9 @@ chapters:
     title: put the sections in the prompt
     xp: 15
     hints:
-    - build_prompt still raises NotImplementedError.
-    - Two messages, a system one and a user one; the user one carries the sections and then the question.
-    - Write each section as its id in square brackets and its title, then its text, separated by blank lines.
+    - build_prompt still raises NotImplementedError. It returns a list of two dicts, and each has the keys role and content.
+    - The first dict is the system message with SYSTEM. The second is the user message. Its content is one single text, made of pieces with an empty line between them.
+    - Make one piece for every section, an f-string with the id in square brackets, the title, a line break and the text. Put 'Manual sections:' before these pieces and the question after them, and join everything with two line breaks.
     examples:
     - call: build_prompt(question, [tiger section])
       gives: system SYSTEM, then "Manual sections:" ... "[FM-4.2] Meeting a tiger" ... "Question:" ...
@@ -85,9 +85,9 @@ chapters:
     title: 384 numbers for every text
     xp: 15
     hints:
-    - embed still raises NotImplementedError.
-    - The model gives its vectors one by one; collect them all before making a matrix.
-    - Turn the list of vectors into a NumPy array with dtype float32, one row per text.
+    - embed still raises NotImplementedError. The loaded model comes from model(), and its embed method turns texts into vectors.
+    - The model hands out its vectors one at a time (a generator). Collect them all in a list before you make a matrix.
+    - Give that list to np.array, together with dtype=np.float32. One row for each text comes out by itself.
     examples:
     - call: embed(["A tiger crossed the path.", "Change the batteries."])
       gives: a 2 x 384 float32 matrix
@@ -95,9 +95,9 @@ chapters:
     title: how alike two vectors are
     xp: 15
     hints:
-    - cosine still raises NotImplementedError.
-    - Cosine similarity is the dot product divided by both lengths.
-    - np.dot for the top, np.linalg.norm for each length, and float() around the result.
+    - cosine still raises NotImplementedError. The formula has three parts, one dot product and two lengths.
+    - np.dot gives the dot product, and np.linalg.norm gives the length of one vector. Both take plain lists too.
+    - Divide the dot product by the product of the two lengths (mind the brackets), and put float() around the result.
     examples:
     - call: cosine([1, 0], [1, 0])
       gives: '1.0'
@@ -113,9 +113,9 @@ chapters:
     title: vectors of length one
     xp: 15
     hints:
-    - normalize still raises NotImplementedError.
-    - A vector divided by its own length has length 1; keepdims makes the division work row by row.
-    - Divide by np.linalg.norm along the last axis, keeping dimensions, as float32.
+    - normalize still raises NotImplementedError. Every vector has to be divided by its own length.
+    - np.linalg.norm with axis=-1 gives one length for every row, and for a single vector its one length. For a matrix these lengths need the shape (rows, 1) before you can divide row by row; keepdims=True gives them that shape.
+    - Turn m into a float32 array first. Then divide it by its norms, taken along the last axis with the dimensions kept.
     examples:
     - call: normalize([3, 4])
       gives: '[0.6, 0.8]'
@@ -123,12 +123,14 @@ chapters:
     title: the k closest rows
     xp: 20
     hints:
-    - top_k still raises NotImplementedError.
-    - One matrix product scores every row; argpartition finds the best k without a full sort.
-    - Partition the negative scores, sort just those k by score, and return (row, score) pairs as int and float.
+    - top_k still raises NotImplementedError. One matrix product of the matrix and the query scores every row.
+    - np.argpartition puts the smallest values first, so give it the negative scores. What it returns is not in order yet, and it stops with an error when k is larger than the number of rows.
+    - Make k no larger than the number of rows. Take the first k row numbers of the partition, sort them by their scores with the highest first, and build the pairs with int() for the row and float() for the score.
     examples:
-    - call: top_k(normalize(embed(["a big cat on the trail"])[0]), sections_matrix, k=3)
-      gives: FM-4.2 first
+    - call: top_k(np.array([1, 0]), np.array([[0, 1], [1, 0], [0.6, 0.8]]), k=2)
+      gives: '[(1, 1.0), (2, 0.6)]'
+    - call: 'python search.py (the question about the big cat)'
+      gives: FM-4.2 first, with a score of 0.595
 - id: chunking
   title: Cutting documents into chunks
   file: chapters/04-chunking.md
@@ -139,9 +141,9 @@ chapters:
     title: windows of words
     xp: 15
     hints:
-    - word_chunks still raises NotImplementedError.
-    - Windows start every size minus overlap words, so neighbours share the overlap.
-    - Join each window's words with spaces, and stop once a window reaches the last word.
+    - word_chunks still raises NotImplementedError. Split the text into words first; everything after that counts words.
+    - A window repeats the last overlap words of the one before. So the next window starts size minus overlap words further on.
+    - Go through the starts with range and that step, and join each window's words with spaces. After you have added a window, stop if its end (start plus size) has reached the number of words.
     examples:
     - call: word_chunks("a b c d e f g", size=3, overlap=1)
       gives: '["a b c", "c d e", "e f g"]'
@@ -149,9 +151,9 @@ chapters:
     title: one chunk per section
     xp: 20
     hints:
-    - section_chunks still raises NotImplementedError.
-    - Every section starts on a line beginning with "## "; whatever comes before the first one is the title.
-    - Split on that marker, take the heading line apart into id and title, and squeeze the text's whitespace.
+    - section_chunks still raises NotImplementedError. Every section begins with a line that starts with two hash signs and a space.
+    - Split the whole text at a line break that is followed by two hash signs and a space. The first piece is the document's title and introduction, so leave it out.
+    - In every other piece the first line is the heading. Its first word is the id, the rest of it is the title. The lines below are the text; split() and a join with one space put them on one line.
     examples:
     - call: section_chunks(manual)[10]
       gives: '{"id": "FM-4.2", "title": "Meeting a tiger", "text": "If you meet a tiger, ..."}'
@@ -166,9 +168,9 @@ chapters:
     title: the inverted lists
     xp: 20
     hints:
-    - build_lists still raises NotImplementedError.
-    - Every vector belongs to the centroid it has the highest dot product with.
-    - One matrix product against all centroids, argmax per row, then the row numbers for each centroid in order.
+    - build_lists still raises NotImplementedError. First find the nearest centroid of every vector, then collect the row numbers for each centroid.
+    - The product of the vectors with centroids.T has one row for every vector and one column for every centroid. The nearest centroid is the column with the highest value, so np.argmax needs axis=1.
+    - Go through the numbers of the centroids, and take for each one the rows whose nearest centroid it is. np.flatnonzero gives the row numbers where a condition is true, and an empty array if there are none.
     examples:
     - call: build_lists(vectors, centroids) for 100,000 vectors and 316 centroids
       gives: 316 arrays of row numbers, 100,000 rows in all
@@ -176,12 +178,12 @@ chapters:
     title: search only the nearest lists
     xp: 20
     hints:
-    - ivf_search still raises NotImplementedError.
-    - Rank the centroids against the query, take nprobe of them, and gather their lists.
-    - Score only the gathered rows exactly, then keep the k best as (row, score) pairs.
+    - ivf_search still raises NotImplementedError. It works in two steps, choosing the lists and then scoring the rows in them.
+    - Score the centroids with the query, and take the numbers of the nprobe highest. np.concatenate joins the lists with these numbers into one array of candidate rows.
+    - Without candidates, return an empty list. Otherwise score vectors[candidates] with the query and find the k best places. A place is not a row yet; candidates[place] is the row.
     examples:
     - call: ivf_search(q, vectors, centroids, lists, k=10, nprobe=16)
-      gives: 92% of the true neighbours, about five times faster
+      gives: 92% of the true neighbours, about four times faster than brute force
 - id: hnsw
   title: Graphs, the HNSW index
   file: chapters/06-hnsw.md
@@ -192,9 +194,9 @@ chapters:
     title: measure recall
     xp: 15
     hints:
-    - recall_at_k still raises NotImplementedError.
-    - For one query, recall is the true neighbours found divided by k.
-    - Compare sets row by row (found cut to k), then average over the queries as a float.
+    - recall_at_k still raises NotImplementedError. For one question, recall is the number of its true ids that were found, divided by k.
+    - k is the length of a row of truth. A row of found can be longer, so cut it to k before you compare. With two sets, & gives the ids that are in both.
+    - Do this for every pair of rows (zip gives you the pairs), and return the average of all questions as a float.
     examples:
     - call: recall_at_k([[1, 2, 3]], [[1, 2, 4]])
       gives: '0.667'
@@ -202,9 +204,9 @@ chapters:
     title: the smallest efSearch that is good enough
     xp: 20
     hints:
-    - smallest_ef still raises NotImplementedError.
-    - efSearch is a setting on index.hnsw; a larger value searches more of the graph.
-    - Try each choice in order, search, measure recall against truth, and return the first that reaches the target.
+    - smallest_ef still raises NotImplementedError. It has to try the values of choices one after the other, starting with the smallest.
+    - Set the value on index.hnsw.efSearch, then search. index.search(queries, k) gives two arrays, the scores and the ids. Recall needs the ids.
+    - Inside the loop, measure the recall of these ids against truth, and leave the function with the value as soon as the recall is at least target. The None for "no value is good enough" comes after the loop, not inside it.
     examples:
     - call: smallest_ef(index, queries, truth, k=10, target=0.95)
       gives: '64'
@@ -218,9 +220,9 @@ chapters:
     title: 8 bits instead of 32
     xp: 20
     hints:
-    - quantize_int8 still raises NotImplementedError.
-    - Each column gets a scale so that its largest absolute value becomes 127.
-    - Divide by the scales, round, store as int8, and guard against a column of zeros.
+    - quantize_int8 still raises NotImplementedError. The first thing it needs is one scale for every column.
+    - A column's scale is its largest absolute value divided by 127. np.abs and then max with axis=0 give the largest values. A column of zeros would get the scale 0, and dividing by it gives NaN, so turn such a scale into 1.
+    - Divide the matrix by the scales, round with np.round, and only then change the type to np.int8. Give back the codes and the scales (as np.float32) as a pair.
     examples:
     - call: quantize_int8(vectors) for 100,000 vectors
       gives: 38.4 MB of codes instead of 153.6 MB, recall 99.2% (100,000 synthetic vectors)
@@ -228,9 +230,9 @@ chapters:
     title: bits for the shortlist, floats for the answer
     xp: 20
     hints:
-    - binary_search still raises NotImplementedError.
-    - The Hamming distance counts differing bits; the smallest distances make the shortlist.
-    - Partition the distances to keep `candidates` rows, score them exactly with the float vectors, and keep k.
+    - binary_search still raises NotImplementedError. It works in two steps, a shortlist by bits and then exact scores for the shortlist.
+    - binary_codes returns a matrix, so take its row 0 for the question. hamming counts the differing bits for every row, and np.argpartition finds the rows with the smallest counts. The shortlist cannot be longer than the collection.
+    - Score vectors[shortlist] with the query and find the k best places, the highest score first. A place is not a row yet; shortlist[place] is the row.
     examples:
     - call: binary_search(q, bits, vectors, k=10, candidates=200)
       gives: recall 99.8% from 4.8 MB of bits (100,000 synthetic vectors)
@@ -244,9 +246,9 @@ chapters:
     title: a collection of points
     xp: 20
     hints:
-    - make_store still raises NotImplementedError.
-    - A collection needs the vector size and the distance; each point has an id, a vector and a payload.
-    - Create the collection for cosine distance, then upsert one PointStruct per chunk with the chunk as its payload.
+    - make_store still raises NotImplementedError. It needs a client, then a collection, then the points.
+    - The four animals in the step before are stored with the same three calls. Here the name is COLLECTION, and the size of a vector is the second number of vectors.shape.
+    - Make one PointStruct for every chunk, with enumerate and zip. Its id is the position, its vector the row as a plain list, its payload the chunk. Give the list of all points to upsert, and return the client.
     examples:
     - call: make_store(chunks, vectors)
       gives: a client whose collection "fieldbook" holds 55 points
@@ -254,9 +256,9 @@ chapters:
     title: search with payload filters
     xp: 20
     hints:
-    - filtered_search still raises NotImplementedError.
-    - A filter is a list of conditions; a FieldCondition matches one payload key to one value.
-    - Add a condition for kind and one for zone only when given, put them under must, and add each hit's score.
+    - filtered_search still raises NotImplementedError. Begin with the conditions, a list that holds none, one or two of them.
+    - Add a FieldCondition for kind only if a kind was given, and do the same for zone. The list goes into models.Filter under must. With an empty list, use None in place of a filter.
+    - Call query_points with the collection, the vector as a plain list, limit=k and the filter as query_filter. The hits are in its .points. Make a new dict from each hit's payload and add the hit's score to it.
     examples:
     - call: filtered_search(client, query, k=3, kind="report", zone="buffer")
       gives: R-0410, R-0302, R-0307
@@ -271,9 +273,9 @@ chapters:
     title: BM25 by hand
     xp: 20
     hints:
-    - bm25_scores still raises NotImplementedError.
-    - Rare words count more (idf); repeats help less and less; long documents are held back (b).
-    - Loop over the distinct query terms, compute df and idf, and add each document's share to a NumPy array.
+    - bm25_scores still raises NotImplementedError. Begin with an array of zeros, one for every chunk, and the average length of the chunks.
+    - Go through the different words of the question; set(query) drops the repeated ones. Count in how many chunks the word occurs (df), and compute its idf from that. Skip a word that no chunk has.
+    - Then go through the chunks. Count the word in this chunk (tf), put tf, the idf, the length of this chunk and the average length into the formula, and add the result to this chunk's place in the array.
     examples:
     - call: index.keyword("CT-112")
       gives: '["R-0301"]'
@@ -281,9 +283,9 @@ chapters:
     title: reciprocal rank fusion
     xp: 15
     hints:
-    - rrf still raises NotImplementedError.
-    - Each ranking gives an id 1 / (k + rank), rank counting from 1.
-    - Add up the shares per id in a dict and sort the ids by their totals, highest first.
+    - rrf still raises NotImplementedError. Every id collects points, so start with an empty dict from id to points.
+    - From every ranking that contains it, an id gets 1 / (k + rank). enumerate counts from 0 unless you tell it start=1.
+    - Add each share to what the id has so far; a dict's get(id, 0) gives 0 the first time. At the end, sort the ids by their points, highest first, and return only the ids.
     examples:
     - call: rrf([["a", "b"], ["b", "c"]])
       gives: '["b", "a", "c"]'
@@ -297,9 +299,9 @@ chapters:
     title: score question and chunk together
     xp: 20
     hints:
-    - rerank still raises NotImplementedError.
-    - The reranker gives one score per text, in the same order as the chunks.
-    - Order the chunks by score, highest first, keep top_n, and copy each with its score under "rerank".
+    - rerank still raises NotImplementedError. The loaded cross-encoder comes from reranker(), and its rerank method wants the question and a list of texts.
+    - The texts are chunk_text(c) for every chunk. The scores come back in the order of the texts, so the first score belongs to the first chunk. Collect them in a list.
+    - Find the positions of the top_n highest scores (np.argsort sorts from small to large, so turn its result round). For each position, make a new dict from the chunk and put the score into it as a float, under "rerank".
     examples:
     - call: rerank("Who is allowed into the core zone?", candidates)
       gives: FM-6.4 (7.0), then FM-1.1 (4.0)
@@ -307,9 +309,9 @@ chapters:
     title: wide, then careful
     xp: 15
     hints:
-    - two_stage still raises NotImplementedError.
-    - The first stage is the hybrid search of chapter 9, asked for `first` chunks.
-    - Rerank those candidates and keep the best `final`.
+    - two_stage still raises NotImplementedError. It only has to connect two functions that you already have.
+    - Stage 1 is the hybrid method of index. It takes the question and, as k, the number of candidates you want.
+    - Give those candidates to your rerank, after the question. Its parameter top_n says how many come back, and here that number is final.
     examples:
     - call: two_stage(question, index, first=20, final=5)
       gives: five chunks, each with a "rerank" score
@@ -323,9 +325,9 @@ chapters:
     title: numbered sources
     xp: 20
     hints:
-    - grounded_messages still raises NotImplementedError.
-    - The model cites by number, so every source needs one, starting from 1.
-    - The system message is GROUNDED; the user message lists each numbered source with its id and title, then its text, then the question.
+    - grounded_messages still raises NotImplementedError. It returns two messages, first the rules, then the sources with the question.
+    - The system message is GROUNDED, just as it is. For the user message, number the sources with enumerate and start=1, and make one piece of two lines for each.
+    - A piece is an f-string with the number in square brackets, the id, a colon, the title, a line break and the text. Join 'Sources:', all the pieces and the question with two line breaks, so that one empty line stands between them.
     examples:
     - call: grounded_messages(question, [FM-5.3 chunk])
       gives: '"[1] FM-5.3: Fighting a ground fire" in the user message'
@@ -333,9 +335,9 @@ chapters:
     title: no answer without a source
     xp: 25
     hints:
-    - answer still raises NotImplementedError.
-    - A weak best source means the documents do not cover the question; then the model must not be asked.
-    - Check for no sources or a best rerank below MIN_RERANK first; otherwise call lab-chat at temperature 0 with the grounded messages.
+    - answer still raises NotImplementedError. Decide first whether the model may be asked at all.
+    - Two cases end at once with NOT_FOUND and an empty list, no sources at all, or a first source that scores below MIN_RERANK. Ask whether the list is empty before you look at its first element; Python's or stops as soon as the left side is true.
+    - Otherwise call client.chat.completions.create with the model lab-chat, your grounded_messages and temperature=0. The text is in choices[0].message.content of the reply. Return it together with the ids of all the sources.
     examples:
     - call: answer("What is the entry fee for a foreign tourist?", sources, client)
       gives: '{"answer": "I could not find this in the Fieldbook.", "sources": []} with no model call'
@@ -349,9 +351,9 @@ chapters:
     title: hit rate at k
     xp: 15
     hints:
-    - hit_rate still raises NotImplementedError.
-    - A question is a hit when any of its first k results is one of its right ids.
-    - Count the hits with sets and divide by the number of questions.
+    - hit_rate still raises NotImplementedError. Look at one question at a time; it is a hit or it is not.
+    - The first k results are got[:k]. The question is a hit if at least one of them is also among its right ids. With two sets, & gives the ids that are in both.
+    - Count the hits over all pairs of results and right ids (zip gives you the pairs), and divide the count by the number of questions.
     examples:
     - call: hit_rate([["a", "b"], ["c"]], [["b"], ["d"]], k=2)
       gives: '0.5'
@@ -359,9 +361,9 @@ chapters:
     title: mean reciprocal rank
     xp: 20
     hints:
-    - mrr still raises NotImplementedError.
-    - Only the first right result counts, and it counts 1 divided by its position.
-    - Walk each result list from position 1, add 1 / position at the first right id and stop; average at the end.
+    - mrr still raises NotImplementedError. For every question, look for the position of the first right id in its results.
+    - Count the positions from 1, with enumerate and start=1. A right id in position 2 gives 1/2. Later right ids do not count, so stop looking after the first one.
+    - Add 1 divided by the position to a total, and leave the inner loop with break. At the end, divide the total by the number of all questions, also those that found nothing.
     examples:
     - call: mrr([["a", "b"], ["c", "d"]], [["b"], ["x"]])
       gives: '0.25'
@@ -375,19 +377,19 @@ chapters:
     title: GET /search with filters
     xp: 25
     hints:
-    - search still raises NotImplementedError.
-    - find() already does the two-stage search with the filters; the endpoint shapes its answer.
-    - Return the query and, for each chunk, its id, title and rerank score rounded to 2 places.
+    - search still raises NotImplementedError. It only has to call find() and give its chunks another form.
+    - find() wants all four inputs of the request, q, kind, zone and k. The answer is a dict with the question under "query" and a list under "results".
+    - For every chunk that find() returns, make a dict with three keys. id and title come from the chunk as they are, and score is the chunk's "rerank" value after round(..., 2).
     examples:
     - call: GET /search?q=leopard+in+a+village&kind=report
-      gives: '{"query": "...", "results": [{"id": "R-0410", ...}, ...]}'
+      gives: '{"query": "...", "results": [{"id": "R-0302", "title": "...", "score": 5.03}, ...]}'
   - id: ask_endpoint
     title: POST /ask with sources
     xp: 25
     hints:
-    - ask still raises NotImplementedError.
-    - Chapter 11's answer() already gates, prompts and cites; it needs the sources and a client.
-    - Find the best chunks for the question with no filters, and return answer() for them with client().
+    - ask still raises NotImplementedError. The text of the question is body.question; body itself is the whole request.
+    - find() gets that text and no filters. Its chunks are the sources for chapter 11's answer(), which already returns the dict that the phone needs.
+    - Return what answer() gives you for three things, in this order, the text of the question, the chunks from find(), and client() with its brackets.
     examples:
     - call: 'POST /ask {"question": "Which animal injures the most people?"}'
       gives: '{"answer": "... sloth bear ... [1]", "sources": ["FM-4.5", ...]}'

@@ -18,12 +18,12 @@ should so that the their them then there they this to was we what when where whi
 
 def load_sections(path="data/manual.md"):
     """The manual's sections: [{"id": "FM-4.2", "title": "Meeting a tiger", "text": "..."}, ...].
-    (You will write this yourself in chapter 4, as section_chunks.)"""
-    sections = []
-    for block in Path(path).read_text().split("\n## ")[1:]:
-        heading, _, body = block.partition("\n")
-        number, _, title = heading.partition(" ")
-        sections.append({"id": number, "title": title, "text": " ".join(body.split())})
+    The cutting itself is the work of section_chunks, further down in this file."""
+    # Until chapter 3 this function cut the manual by itself. From chapter 4 on it uses your own
+    # section_chunks. Now only one place in the program knows where a section starts and ends,
+    # and when the layout of the manual changes, only that place has to change.
+    text = Path(path).read_text()
+    sections = section_chunks(text)
     return sections
 
 
@@ -289,16 +289,16 @@ def tokens(text):
 
 def bm25_scores(query, docs, k1=1.5, b=0.75):
     """BM25: one score per document (docs is a list of token lists) for the query's tokens."""
-    # TODO (task bm25_scores): for each distinct query term, count the documents that contain it (df) and work
-    #   out its rarity, idf = log((n - df + 0.5) / (df + 0.5) + 1). Each document containing the term tf times
-    #   gains idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * len(doc) / average_length)). Return a NumPy array.
+    # TODO (task bm25_scores): give every document the sum of its gains from the query's terms. The lesson has the two
+    #   formulas, for a term's idf and for the gain. A term that the query repeats counts once, and a term that is in
+    #   no document changes nothing. Return a NumPy array with one score per document.
     raise NotImplementedError("task bm25_scores")
 
 
 def rrf(rankings, k=60):
     """Reciprocal rank fusion: ids from several rankings (each best first), merged by the sum of 1 / (k + rank)."""
-    # TODO (task rrf_fuse): give every id 1 / (k + rank) from each ranking it appears in (rank 1 is the first
-    #   place), add them up, and return the ids sorted by that total, highest first.
+    # TODO (task rrf_fuse): add up what every id gets from each ranking it appears in (the first place has rank 1),
+    #   and return the ids alone, the highest total first.
     raise NotImplementedError("task rrf_fuse")
 
 

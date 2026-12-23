@@ -18,8 +18,7 @@ can find:
 - **Too big**, and its vector becomes a blurry average of several topics, and the model has to read pages to find one
   sentence.
 
-This chapter writes the two most common cutters and then does what most tutorials skip: it **measures** six ways of
-cutting the manual on real questions.
+This chapter writes two common cutters, and then it **measures** six ways of cutting the manual with 22 test questions.
 
 :::mission
 Write a word-window chunker with overlap and a section chunker that follows the document's headings, then compare six
@@ -36,7 +35,8 @@ in two chunks and makes full sense in neither.
 
 The usual fix is **overlap**: each window starts a little **before** the previous one ended, so the last few words of
 one chunk are repeated at the start of the next. A sentence that crosses a border then appears whole in at least one of
-the two chunks. The cost is a few extra chunks and some repeated words.
+the two chunks, as long as the sentence is no longer than the overlap. The cost is a few extra chunks and some repeated
+words.
 
 Here is the rule with small numbers, so you can follow every step. Ten words, windows of 4 words (`size=4`), each
 repeating 2 words of the one before (`overlap=2`). Each new window starts `size - overlap = 2` words after the last one:
@@ -52,20 +52,69 @@ repeating 2 words of the one before (`overlap=2`). Each new window starts `size 
 
 The stopping rule matters. Without it, the loop would go on to make a window starting at word 8, "9 10", which only
 repeats the end of window 4 and adds nothing.
+
+In Python you can walk through a list in steps. Here is a week, cut into groups of three days:
+
+```python
+>>> days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+>>> for first in range(0, len(days), 3):
+...     print(first, days[first:first + 3])
+...
+0 ['Mon', 'Tue', 'Wed']
+3 ['Thu', 'Fri', 'Sat']
+6 ['Sun']
+```
+
+`range(0, len(days), 3)` gives the numbers 0, 3 and 6: the third number is the step. `days[first:first + 3]` takes three
+items from there on, or fewer when the list ends before. To cut a text into words, `text.split()` gives you the list, and
+`" ".join(some_words)` turns a list of words back into a text.
+
+A loop does not have to go on to the end. `break` leaves it at once:
+
+```python
+>>> for day in days:
+...     print(day)
+...     if day == "Tue":
+...         break
+...
+Mon
+Tue
+```
 :::
 
 :::step{type=task task=word_chunks title="Your turn: windows of words" file="04-chunking/fieldbook.py" line="112-116"}
-Write `word_chunks(text, size=120, overlap=20)` in `04-chunking/fieldbook.py`:
+**The goal:** `word_chunks(text, size=120, overlap=20)` cuts a text into windows and returns them as a list of texts. Each
+window has `size` words (the last one may be shorter) and repeats the last `overlap` words of the window before. The
+window that reaches the last word is the last window.
 
-1. Split the text into words with `text.split()`.
-2. Start a window every `size - overlap` words: `range(0, len(words), size - overlap)`.
-3. For each start, join that window's words, `words[start:start + size]`, with single spaces, and add it to the list.
-4. Stop right after the window that reaches the last word: when `start + size >= len(words)`, `break`.
+| Call | Gives |
+|---|---|
+| `word_chunks("a b c d e f g", size=3, overlap=1)` | `["a b c", "c d e", "e f g"]` |
+| `word_chunks("1 2 3 4 5 6 7 8 9 10", size=4, overlap=2)` | the four windows of the trace, and no fifth one |
+| `word_chunks("1 2 3 4 5 6 7 8 9 10", size=4, overlap=0)` | `["1 2 3 4", "5 6 7 8", "9 10"]` |
+| `word_chunks("a b c d", size=10, overlap=2)` | `["a b c d"]`: a short text is one window |
 
-The usual slip is the stopping rule: without the `break`, you get extra windows that only repeat the end. The check
-uses short texts where an extra window is easy to spot.
+Think about two things before you write: how many words after a window does the next one start, and how do you know that a
+window has reached the end? The end is easy to get wrong. A loop that goes on too long returns one window too many, and that
+window only repeats words you already have.
 
-Press **Check**.
+Write it in `04-chunking/fieldbook.py`. Then try the first two rows of the table:
+
+```bash run
+cd /workspace/04-chunking
+python - <<'EOF'
+from fieldbook import word_chunks
+print(word_chunks("a b c d e f g", size=3, overlap=1))
+print(word_chunks("1 2 3 4 5 6 7 8 9 10", size=4, overlap=2))
+EOF
+```
+
+```text
+['a b c', 'c d e', 'e f g']
+['1 2 3 4', '3 4 5 6', '5 6 7 8', '7 8 9 10']
+```
+
+When both lines are right, press **Check**. It tries the last two rows, too.
 :::
 
 :::step{type=concept title="Cutting along the document's own lines" file="04-chunking/fieldbook.py" line="119-125"}
@@ -81,40 +130,77 @@ If you meet a tiger, stand still, keep facing it       <- the section's text, ov
 and do not run: running can trigger a chase. ...
 ```
 
-Three string methods do all the work:
+Two string methods do most of the work. Let us use them on another text with the same kind of structure, a radio log in
+which every entry starts with `== `:
 
-1. `markdown.split("\n## ")` cuts the whole file at every heading (a line break followed by `## `). The first piece is
-   everything before the first section (the document's title and introduction), so you skip it with `[1:]`.
-2. In each piece, `piece.partition("\n")` splits at the **first** line break only. It gives three parts: the heading
-   line, the line break itself, and the body. So `heading, _, body = piece.partition("\n")`.
-3. `heading.partition(" ")` splits the heading at its first space: `"FM-4.2"` (the id) and `"Meeting a tiger"` (the
-   title).
+```python
+>>> log = "Radio log, night shift\n\n== 22:10 River Gate\nTwo   trucks\nwaiting.\n\n== 23:40 Kolhi Gate\nAll quiet."
+>>> pieces = log.split("\n== ")
+>>> pieces
+['Radio log, night shift\n', '22:10 River Gate\nTwo   trucks\nwaiting.\n', '23:40 Kolhi Gate\nAll quiet.']
+>>> pieces[1].partition("\n")
+('22:10 River Gate', '\n', 'Two   trucks\nwaiting.\n')
+>>> "22:10 River Gate".partition(" ")
+('22:10', ' ', 'River Gate')
+>>> " ".join("Two   trucks\nwaiting.\n".split())
+'Two trucks waiting.'
+```
 
-Finally, `" ".join(body.split())` cleans the body: `split()` with no argument splits on any run of spaces and line
-breaks, and joining with single spaces puts it back together on one line.
+- `split("\n== ")` cuts at every line that starts with `== `, and takes the marks themselves away. The first piece is what
+  stands before the first entry: here the title of the log.
+- `partition` splits at the **first** place it finds and gives three parts: what comes before, the separator itself, and
+  what comes after. So one `partition` takes the first line from the rest, and another one takes the first word of that
+  line from its other words. When you do not need the separator, call it `_`: `first, _, rest = ...`.
+- `split()` without an argument splits at any run of spaces and line breaks. Joining the words with single spaces puts the
+  text back together on one line.
 
-Most real chunkers combine both ideas: follow headings and paragraphs first, and fall back to word windows only when a
+Many real chunkers combine both ideas: follow headings and paragraphs first, and fall back to word windows only when a
 part is too long.
 :::
 
 :::step{type=task task=section_chunks title="Your turn: one chunk per section" file="04-chunking/fieldbook.py" line="119-125"}
-Write `section_chunks(markdown)` in `04-chunking/fieldbook.py`. For every piece of `markdown.split("\n## ")[1:]`:
+**The goal:** `section_chunks(markdown)` gets the whole text of a document like the manual and returns one dict per
+section, in the document's order:
 
-1. split the heading line from the body with `partition("\n")`;
-2. split the heading into the id and the title with `partition(" ")`;
-3. clean the body with `" ".join(body.split())`;
-4. add `{"id": ..., "title": ..., "text": ...}` to the list.
+```python
+{"id": "FM-4.2", "title": "Meeting a tiger", "text": "If you meet a tiger, stand still, keep facing it ..."}
+```
 
-Return the list. With the manual, you get 31 chunks, the first with id `FM-1.1`. A usual slip: forgetting `[1:]`, which
-adds the document's introduction as a fake first section.
+- The id is the first word of the heading line, the title is the rest of it.
+- The text is everything below the heading, on one line: no line breaks, no double spaces.
+- What stands before the first section is the document's title and introduction. It is not a section, so it is not in the
+  list.
 
-Then compare six ways of cutting:
+For the manual that makes 31 chunks. The first is FM-1.1, and `section_chunks(manual)[10]` is FM-4.2.
+
+This function also runs `load_sections`, further up in the same file: from now on there is one place that knows how the
+manual is cut.
+
+Write it in `04-chunking/fieldbook.py`. Then cut the real manual and look at one chunk:
+
+```bash run
+cd /workspace/04-chunking
+python - <<'EOF'
+from pathlib import Path
+from fieldbook import section_chunks
+chunks = section_chunks(Path("data/manual.md").read_text())
+print(len(chunks), "chunks")
+print(chunks[10]["id"], "|", chunks[10]["title"])
+print(chunks[10]["text"])
+EOF
+```
+
+```text
+31 chunks
+FM-4.2 | Meeting a tiger
+If you meet a tiger, stand still, keep facing it and do not run: running can trigger a chase. Do not crouch or turn your back. Back away slowly while the tiger watches you, and leave it a clear path to move away. Tigers in Vanrai are shy and usually leave within a minute. Report the sighting to Vanrai Base with the beat and grid reference.
+```
+
+When yours is the same, press **Check**. Then compare six ways of cutting:
 
 ```bash run
 cd /workspace/04-chunking && python compare_chunks.py
 ```
-
-Press **Check**.
 :::
 
 :::step{type=history title="Chunks, from memory research to RAG"}
@@ -142,7 +228,7 @@ the model just what it needs to read.
 :::
 :::
 
-:::step{type=try title="Six ways to cut the manual, measured" file="04-chunking/compare_chunks.py" line="11-45"}
+:::step{type=try title="Six ways to cut the manual, measured" file="04-chunking/compare_chunks.py" line="13-51"}
 `compare_chunks.py` tests six ways of cutting the manual. It uses the 22 test questions in `data/questions.json` whose
 answers are in the manual; each question lists the section that answers it. For each way of cutting, the script embeds
 the chunks, runs every question through `top_k`, and counts three things:
@@ -157,13 +243,12 @@ A word window can cross a section border, so a window gets credit for **every** 
 the big windows: they are not punished just for crossing borders.
 
 ```text
-$ python compare_chunks.py
 22 questions, 31 sections, 2008 words
 
  hit@1  hit@3 words read  chunks  way of cutting
    73%    91%         45     134  windows of 15 words
-   77%   100%        180      41  windows of 60 words, 10 overlapping
-   77%    95%        864       9  windows of 300 words, 50 overlapping
+   77%   100%        180      40  windows of 60 words, 10 overlapping
+   77%    95%        877       8  windows of 300 words, 50 overlapping
    91%   100%        112      68  windows of 40 words inside each section
    86%   100%        194      31  one chunk per section
    91%   100%        204      31  one chunk per section, title first
@@ -177,35 +262,58 @@ The same three sections cut four ways (the window rules applied to these three, 
 keeps every chunk about one thing.
 :::
 
-What the numbers say, for this manual and these 22 questions:
+Before you read a winner out of this table, look at how small the numbers behind it are. 73% is 16 questions of 22, and
+91% is 20 of 22. The worst row and the best row are **four questions** apart, and one question more or less moves a row by
+4.5 points. Now try more windows over the whole manual. The script takes pairs of size and overlap:
 
-1. **Tiny windows (15 words)** are cheap to read (45 words per question) but lose context: only 73% are right at the
-   first try. A 15-word piece often does not say what it is about.
-2. **Huge windows (300 words)** each cover several sections, so you might expect them to contain every answer. Yet hit@1
-   is only 77%, and the model would read **864 words** per question, 19 times more than with tiny windows. Their vectors
-   are averages of several topics, so they match many questions a little and none of them well.
-3. **Following the sections wins.** Small windows that stay inside one section, and whole sections with their title,
-   both reach **91%** at the first try. Adding the title to a whole section raised it from 86% to 91%: a title like
-   "Meeting a tiger" uses exactly the kind of words a question uses.
+```bash run
+cd /workspace/04-chunking && python compare_chunks.py 40 10 90 15 120 20 150 25 200 35
+```
 
-With only 22 questions, one question is about 4.5 percentage points, so treat small differences (86% against 91%) as a
-hint, not a proof. The big ones (tiny and huge windows against sections) are clear.
+```text
+...
+   86%   100%        120      67  windows of 40 words, 10 overlapping
+   86%   100%        267      27  windows of 90 words, 15 overlapping
+   77%   100%        357      20  windows of 120 words, 20 overlapping
+   77%   100%        445      16  windows of 150 words, 25 overlapping
+   91%   100%        598      12  windows of 200 words, 35 overlapping
+```
+
+(Shortened with "...": the first six rows are the same.) 86, 86, 77, 77, 91: the hit rate goes down and up again as the
+windows grow. There is no pattern in it. Which question fails depends on where a border happens to fall. **22 questions
+cannot tell you which size is best.**
+
+So what do the numbers say?
+
+1. **The cost is certain.** The words read are not a matter of luck. With windows of 300 words the model reads 877 words
+   per question, 19 times as many as with windows of 15 words and 4 times as many as with whole sections. You pay for
+   every one of them, on every question.
+2. **Very small pieces are a risk.** 15 words often do not say what they are about ("Change them every 21 days": change
+   what?). In this table only they and the 300 word windows miss a right section even among the best three.
+3. **Following the sections costs nothing here.** Whole sections with their title found as much as any other way, with
+   short texts to read. And they bring something no window has: every chunk is about one thing and has a number that an
+   answer can name.
 
 From now on, Fieldbook uses one chunk per section with its title first (the `chunk_text` function in `fieldbook.py`),
-plus one chunk per patrol report. For long documents without sections, windows of 40 to 60 words with some overlap are
-a sound place to start, and measuring on your own questions, as you just did, is how you decide.
+plus one chunk per patrol report.
+
+And for long documents without sections? There is no size that is right for everybody. A study from 2025 compared chunk
+sizes on several collections of questions: small chunks of 64 to 128 tokens were best where the answers were short facts,
+and chunks of 512 to 1,024 tokens where an answer needed more of the surrounding text. Start with one size, collect
+questions of your own, more than 22 of them, and measure.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 A 300-word window contains the answer to a question. Why might search still not rank it first?
 :::
-- [x] Its vector averages several topics, so it is only partly similar to any one question
-- [ ] Long chunks are cut off before embedding
-- [ ] Search always prefers short chunks
+- [x] Its one vector stands for several topics
+- [ ] Its text is longer than the model's limit, so the end was cut off
+- [ ] A search puts short chunks before long ones when both contain the answer
 :::explain
 One vector per chunk means one summary of the chunk's meaning. A chunk about one thing has a sharp vector; a chunk about
-five things has a blurry one. (300 words also stay under bge-small's limit of 512 tokens, so nothing was cut off.)
+four sections has a blurry one, a little like many questions and very like none. (Nothing was cut off here: the 300-word
+windows are at most 380 tokens long, and bge-small reads 512.)
 :::
 :::
 
@@ -213,11 +321,12 @@ five things has a blurry one. (300 words also stay under bge-small's limit of 51
 :::question
 What is overlap for?
 :::
-- [ ] Making more chunks so search is slower
-- [x] Keeping a sentence that crosses a window border whole in at least one chunk
-- [ ] Removing duplicate words
+- [ ] It makes all chunks equally long, because the embedding model needs texts of one length
+- [x] It keeps a sentence that crosses a border whole in one of the two chunks
+- [ ] It gives the words at a border more weight in the search
 :::explain
-Overlap costs a few extra chunks and repeated words, and saves the sentences that would otherwise be cut in half.
+Overlap costs a few extra chunks and repeated words, and saves sentences that would otherwise be cut in half. It works for
+sentences up to the length of the overlap.
 :::
 :::
 
@@ -225,12 +334,13 @@ Overlap costs a few extra chunks and repeated words, and saves the sentences tha
 :::question
 Why does every chunk keep its section id (FM-4.2)?
 :::
-- [ ] The embedding model needs it
-- [x] So that the answer can cite its source, and so a search result can be traced back to the document
-- [ ] To make the chunk longer
+- [ ] The embedding model needs an id to tell two chunks apart
+- [ ] The id makes the vector of the chunk more exact
+- [x] An answer can then name its source
 :::explain
-Information stored with a chunk, like its id and title, is called **metadata**. Later chapters add more: the zone, the
-date and the kind of document (chapter 8 filters searches on them).
+Information stored with a chunk, like its id and title, is called **metadata**. It lets an answer name its source, and a
+person open the document and check. Later chapters add more: the zone, the date and the kind of document (chapter 8 filters
+searches on them).
 :::
 :::
 
@@ -256,7 +366,8 @@ You can now:
 - cut text into windows of words with overlap, and stop at the right place;
 - cut a document along its own headings, keeping an id and a title with every chunk;
 - measure a way of cutting by how often search finds the right section and how much the model must read;
-- explain why chunks about one thing beat both tiny and huge ones.
+- explain what a chunk loses when it is too small or too big;
+- say how much a table of 22 questions can prove, and what it cannot.
 
 That ends Part 1. Next, chapter 5: IVF, the first of the two kinds of index this course builds (the other, HNSW, is chapter 6).
 

@@ -66,13 +66,13 @@ def model():
 
 def embed(texts):
     """One row of 384 numbers for each text, as a float32 matrix (len(texts) rows, 384 columns)."""
-    # TODO (task embed_texts): model().embed(...) takes a list of texts and gives one vector per text, lazily (a
-    #   generator). Turn them into a NumPy matrix of float32, one row per text, and return it.
+    # TODO (task embed_texts): give every text its vector from model(), and return them as one NumPy matrix of
+    #   float32: row 0 is the first text, row 1 the second. The model hands out its vectors one at a time.
     raise NotImplementedError("task embed_texts")
 
 
 def cosine(a, b):
     """How alike two vectors point: 1.0 the same direction, 0.0 unrelated, -1.0 opposite."""
-    # TODO (task cosine): the dot product of a and b, divided by the product of their lengths (np.linalg.norm).
-    #   Return it as a plain Python float.
+    # TODO (task cosine): the cosine of the angle between a and b, whatever their lengths, as an ordinary Python
+    #   float. The formula is in the lesson.
     raise NotImplementedError("task cosine")

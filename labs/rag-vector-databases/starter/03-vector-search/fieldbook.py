@@ -78,16 +78,16 @@ def cosine(a, b):
 
 def normalize(m):
     """Every row (or a single vector) scaled to length 1, so that a dot product is the cosine."""
-    # TODO (task normalize): divide every row of m by its own length. np.linalg.norm(m, axis=-1, keepdims=True)
-    #   gives the lengths in a shape that divides row by row, and works for a single vector too. Return float32.
+    # TODO (task normalize): scale m to length 1: a single vector by its length, every row of a matrix by its own
+    #   length. Return a float32 array of the same shape.
     raise NotImplementedError("task normalize")
 
 
 def top_k(query, matrix, k=3):
     """The k rows of a normalized matrix closest to a normalized query, as [(row, score), ...], best first."""
-    # TODO (task top_k): score every row at once with one matrix product (matrix @ query). Find the k best rows
-    #   without sorting them all (np.argpartition), then sort only those k, best first. Return (row, score) pairs
-    #   as plain ints and floats.
+    # TODO (task top_k): score every row against the query at once, find the k best rows without sorting all the
+    #   others, and put those k in order. Return (row, score) pairs as plain ints and floats; all rows when the
+    #   matrix has fewer than k.
     raise NotImplementedError("task top_k")
 
 

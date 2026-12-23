@@ -16,12 +16,12 @@ should so that the their them then there they this to was we what when where whi
 
 def load_sections(path="data/manual.md"):
     """The manual's sections: [{"id": "FM-4.2", "title": "Meeting a tiger", "text": "..."}, ...].
-    (You will write this yourself in chapter 4, as section_chunks.)"""
-    sections = []
-    for block in Path(path).read_text().split("\n## ")[1:]:
-        heading, _, body = block.partition("\n")
-        number, _, title = heading.partition(" ")
-        sections.append({"id": number, "title": title, "text": " ".join(body.split())})
+    The cutting itself is the work of section_chunks, further down in this file."""
+    # Until chapter 3 this function cut the manual by itself. From chapter 4 on it uses your own
+    # section_chunks. Now only one place in the program knows where a section starts and ends,
+    # and when the layout of the manual changes, only that place has to change.
+    text = Path(path).read_text()
+    sections = section_chunks(text)
     return sections
 
 
@@ -205,15 +205,15 @@ def hnsw_index(vectors, m=32, ef_construction=64):
 
 def recall_at_k(found, truth):
     """For each query, the share of its true neighbours that were found; averaged over all queries."""
-    # TODO (task recall_at_k): found and truth have one row per query; truth's rows hold the true k neighbours.
-    #   For each query, count how many of its first k found ids are in its truth row, divide by k, and return the
-    #   average over all queries as a float.
+    # TODO (task recall_at_k): found and truth have one row of ids per query, and a truth row holds the true k
+    #   neighbours. Return the average share of true ids among the first k found ones, between 0 and 1. The
+    #   order of the ids does not matter; ids found after place k do not count.
     raise NotImplementedError("task recall_at_k")
 
 
 def smallest_ef(index, queries, truth, k=10, target=0.95, choices=(16, 32, 64, 128, 256, 512)):
     """The smallest efSearch in `choices` whose recall reaches the target, or None if none does."""
-    # TODO (task tune_ef): try each value in choices, smallest first: set index.hnsw.efSearch to it, search the
-    #   queries (index.search(queries, k) gives scores and ids; you need the ids), and measure recall_at_k against
-    #   truth. Return the first value that reaches the target, or None.
+    # TODO (task tune_ef): find the smallest value in choices (they are sorted) that gives a recall of at least
+    #   target on these queries, measured against truth with your recall_at_k. The effort of a search is set in
+    #   index.hnsw.efSearch. Return None when no value is good enough.
     raise NotImplementedError("task tune_ef")

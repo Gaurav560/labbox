@@ -39,13 +39,19 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   mkdir -p "$work/_checks"
   cp "$T/common"/*.py "$T/$chapter"/*.py "$work/_checks/"
   log=/tmp/check/$chapter.log
-  (cd "$work" && timeout 200 python3 -m pytest -q -s -p no:cacheprovider --rootdir="$work/_checks" "$work/_checks" > "$log" 2>&1)
-  results=$(grep -o '@@RESULT .*' "$log")
+  (cd "$work" && timeout 200 python3 -m pytest -q -s -p no:cacheprovider --rootdir="$work/_checks" "$work/_checks" > "$log" 2>&1 < /dev/null)
+  code=$?
+  tr -d '\000' < "$log" > "$log.clean" && mv "$log.clean" "$log"   # with a zero byte in it, grep would call the log a binary file
+  results=$(grep -ao '@@RESULT {.*' "$log")
   printf '%s\n' "$results" | grep -v '^$'
   missing=""
   for t in $tasks; do printf '%s' "$results" | grep -q "\"task\": \"$t\"" || missing="$missing $t"; done
   if [ -n "$missing" ]; then
-    if grep -q "SyntaxError\|IndentationError" "$log"; then
+    if [ "$code" = 124 ]; then
+      fail_all "$missing" "the check was stopped after 200 seconds. Is there a loop in your code that never ends?"
+    elif [ "$code" = 137 ]; then
+      fail_all "$missing" "the check was stopped from outside, most likely because your code needed more memory than the machine has. Does it build a very large array?"
+    elif grep -q "SyntaxError\|IndentationError" "$log"; then
       fail_all "$missing" "fieldbook.py (or another file) has a syntax error: $(grep -m1 -B2 'Error' "$log" | tr -s ' ' | head -c 300)"
     elif grep -q "ModuleNotFoundError\|ImportError" "$log"; then
       fail_all "$missing" "an import failed: $(grep -m1 'Error:' "$log" | head -c 300)"

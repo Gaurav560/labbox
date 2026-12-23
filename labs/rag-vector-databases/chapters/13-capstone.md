@@ -15,8 +15,7 @@ Fieldbook gets two endpoints:
 | `POST /ask` with a question | the phones: "just tell me" | an answer with its sources, or an honest "not found" |
 
 You will build it with **FastAPI**, the Python web framework that turns type hints into an API, and then use it the way
-its users will: with HTTP requests.
-
+its users will: with HTTP requests. At the end you measure the finished service with chapter 12's numbers.
 
 The kind of forest Fieldbook serves: evergreen forest in the Western Ghats.
 
@@ -24,109 +23,227 @@ The kind of forest Fieldbook serves: evergreen forest in the Western Ghats.
 Evergreen forest in the Makutta Range, Western Ghats, Karnataka.
 :::
 :::mission
-Write the two endpoints on top of the pipeline you built, run Fieldbook as a service, and ask it questions over HTTP.
+Write the two endpoints on top of the pipeline you built, run Fieldbook as a service, ask it questions over HTTP, and check with
+the 26 test questions that nothing got lost on the way.
 :::
 :::
 
-:::step{type=concept title="The service around the pipeline" file="13-capstone/app.py" line="11-34"}
+:::step{type=concept title="The service around the pipeline" file="13-capstone/app.py" line="11-38"}
 `app.py` has everything except the two endpoints:
 
 | Piece | Does |
 |---|---|
 | `app = FastAPI(title="Fieldbook")` | the web application |
-| `index()` | builds the `Index` once, on the first request (`@lru_cache`): all 55 chunks embedded and tokenized, a few seconds |
+| `index()` | builds the `Index` once, on the first request (`@lru_cache`): all 55 chunks embedded and tokenized |
 | `client()` | one OpenAI client for the model, reused |
-| `find(q, kind, zone, k)` | the two-stage search from chapter 10, keeping only chunks that match the filters |
+| `find(q, kind, zone, k)` | the two-stage search from chapter 10, among the chunks that match the filters |
 | `Question` | the shape of a POST body: `{"question": "..."}`; FastAPI checks it and answers with the error code 422 ("Unprocessable Entity") if it is wrong |
 
-Building the index once matters: embedding every chunk on every request would add seconds to each one. A real service
-pays that cost at start-up (or loads saved vectors from a vector database, chapter 8) and then answers from memory.
+Building the index once matters: embedding every chunk on every request would add more than a second to each one. A real
+service pays that cost at start-up (or loads saved vectors from a vector database, chapter 8) and then answers from memory.
 
-One limit of `find`, worth knowing: it filters the candidates of the hybrid search, which holds at most 40 chunks (dense
-top 20 plus BM25 top 20, chapter 10). A chunk that matches the filters but is in neither list is never seen. With 55
-chunks that is harmless; the deep dive shows the fix for large collections.
+**Look closely at `find`: it filters first and cuts afterwards.** It ranks all the chunks by meaning and by words, keeps only the
+ones that match the filters, and only then takes the first 20 of each ranking. It would be shorter to call chapter 9's
+`hybrid()` and drop the chunks that do not match. But `hybrid()` starts from the 20 best by meaning and the 20 best by words
+**of all chunks**. We tried both ways with the same questions:
+
+| Question and filters | Drop afterwards | Filter first, as `find` does |
+|---|---|---|
+| "signs of poaching", reports, core zone | R-0401, R-0311, R-0409, R-0306, R-0303 | R-0401, R-0311, **R-0304**, R-0409, R-0306 |
+| "fire", reports, tourism zone | nothing at all | R-0407, R-0305, R-0310, all with scores below -10 |
+
+R-0304 is the report about two wire snares on a deer path: just what this question is about. It shares no word with the
+question, and by meaning it is only 31st of the 55 chunks. So `hybrid()` never had it, and no filter can bring back what is not
+there. This is what chapter 8 warned about. The second row shows the other danger, an empty list, although three reports match
+the filters. (None of the three is about fire, and their low scores say so.)
+
+Without filters, both ways give the same results: we compared them on all 26 test questions.
 
 :::diagram{name="rag-service"}
-One request through the service, with the times we measured on the lab machine's 2 CPUs.
+One request through the service. `find` filters before it cuts to 20, the first request takes about 2 seconds, and reranking
+20 chunks takes about half a second.
 :::
 :::
 
-:::step{type=concept title="Endpoints from functions" file="13-capstone/app.py" line="37-46"}
-In FastAPI an endpoint is a function with a decorator. The function's parameters become the request's inputs:
+:::step{type=concept title="Endpoints from functions" file="13-capstone/app.py" line="41-51"}
+In FastAPI an endpoint is a function with a decorator. The function's parameters become the request's inputs. Here is a complete
+little service about the sanctuary's gates:
 
 ```python
-@app.get("/search")
-def search(q: str, kind: str | None = None, zone: str | None = None, k: int = 5):
-    ...
+from fastapi import FastAPI
+
+app = FastAPI()
+GATES = [{"name": "Ghatmatha Gate", "km": 11.68, "open": True, "staff": 6},
+         {"name": "River Gate", "km": 4.24, "open": True, "staff": 2},
+         {"name": "Kolhi Gate", "km": 7.05, "open": False, "staff": 3}]
+
+
+@app.get("/gates")
+def gates(near: str, open_only: bool = False, k: int = 5):
+    usable = [g for g in GATES if g["open"] or not open_only]
+    return {"near": near, "gates": [{"name": g["name"], "km": round(g["km"], 1)} for g in usable[:k]]}
 ```
 
-Everything after `?` in an address is the **query string**: `name=value` pairs joined by `&`.
-`GET /search?q=leopard&kind=report&k=3` calls `search(q="leopard", kind="report", zone=None, k=3)`. FastAPI converts
-`k` from the text "3" to the integer 3 and answers 422 if `q` is missing. Whatever the function returns (a dict, a list)
-is sent back as JSON, the text format for keys and values you met in chapter 8.
-
-The search endpoint's answer should be useful to a dashboard and small: for each chunk its id, its title and its score,
-rounded, not the whole text.
-:::
-
-:::step{type=task task=search_endpoint title="Your turn: GET /search with filters" file="13-capstone/app.py" line="42-46"}
-Write `search(...)`: call `find(q, kind, zone, k)` and return
+Everything after `?` in an address is the **query string**: `name=value` pairs joined by `&`, with `+` for a space. So
+`GET /gates?near=Vanrai+Base&open_only=true&k=2` calls `gates(near="Vanrai Base", open_only=True, k=2)`, and the answer is:
 
 ```text
-{"query": q, "results": [{"id": ..., "title": ..., "score": ...}, ...]}
+{"near":"Vanrai Base","gates":[{"name":"Ghatmatha Gate","km":11.7},{"name":"River Gate","km":4.2}]}
 ```
 
-with one result per chunk, the score being the chunk's `"rerank"` value rounded to 2 places.
-
-1. `chunks = find(q, kind, zone, k)`.
-2. Build the list: `[{"id": c["id"], "title": c["title"], "score": round(c["rerank"], 2)} for c in chunks]`.
-3. Return the dict with `"query"` and `"results"`.
-
-The usual slip: returning the chunks themselves. The dashboard then receives every chunk's full text, which it does not
-show.
-
-Press **Check**.
+- FastAPI reads the types in the first line of the function. It turns the text "2" into the number 2, and answers with an error
+  of its own (422) if `k` is not a number or if `near` is missing.
+- An input with a default value, like `k`, may be left out.
+- Whatever the function returns (a dict, a list) is sent back as JSON, the text format for keys and values you met in chapter 8.
+- The answer holds what the caller needs and no more. The number of staff stays inside, and the distance is rounded.
 :::
 
-:::step{type=task task=ask_endpoint title="Your turn: POST /ask with sources" file="13-capstone/app.py" line="49-53"}
-Write `ask(body: Question)`: find the best chunks for `body.question` with no filters, and return
-`answer(body.question, chunks, client())`, chapter 11's function, which gates, prompts, and returns the answer with its
-sources. It is one line: `return answer(body.question, find(body.question), client())`.
+:::step{type=task task=search_endpoint title="Your turn: GET /search with filters" file="13-capstone/app.py" line="46-51"}
+**The goal:** `GET /search` gives the dashboard its list of documents. For every chunk it shows the id, the title and the score,
+so that is all the answer holds.
 
-The usual slip: passing `body` instead of `body.question`. `body` is the whole request object, not the text.
+For `GET /search?q=leopard+in+a+village&kind=report&k=2`, the answer must be:
 
-Press **Check**, then start the service:
+```json
+{"query": "leopard in a village",
+ "results": [{"id": "R-0302", "title": "Patrol report R-0302, 2026-03-05, beat B-11", "score": 5.03},
+             {"id": "R-0410", "title": "Patrol report R-0410, 2026-04-28, beat B-10", "score": 4.04}]}
+```
+
+- `find` does the searching. It needs all four inputs: the filters and `k` count too.
+- The score is what the reranker gave the chunk, its `"rerank"` value, rounded to 2 places.
+- The chunks themselves do not go out. They carry their full text, and the dashboard does not show it.
+- Leave the first line of the function as it is: FastAPI reads the inputs from it.
+
+Write it in `13-capstone/app.py`. An endpoint is still an ordinary Python function, so you can call it yourself before there is any
+service:
+
+```bash run
+cd /workspace/13-capstone
+python - <<'EOF'
+from app import search
+answer = search("leopard in a village", kind="report", k=2)
+print(answer["query"])
+for result in answer["results"]:
+    print(result)
+EOF
+```
+
+```text
+leopard in a village
+{'id': 'R-0302', 'title': 'Patrol report R-0302, 2026-03-05, beat B-11', 'score': 5.03}
+{'id': 'R-0410', 'title': 'Patrol report R-0410, 2026-04-28, beat B-10', 'score': 4.04}
+```
+
+When the two results are the same as in the example, press **Check**.
+:::
+
+:::step{type=task task=ask_endpoint title="Your turn: POST /ask with sources" file="13-capstone/app.py" line="54-58"}
+**The goal:** `POST /ask` answers one question. A phone sends `{"question": "..."}` and gets back what chapter 11's `answer`
+returns: `{"answer": "...", "sources": [...]}`.
+
+You have both parts already. `find` gets the best chunks, this time without filters. `answer` turns them into a text with its
+sources, or says that there is nothing to find. Look at the first line of `answer` in `fieldbook.py`: it wants three things, and
+`client()` gives you the third.
+
+| The phone asks | It gets |
+|---|---|
+| something the documents cover | the model's text with its [n], and the ids of the sources |
+| something unrelated, like the entry fee | "I could not find this in the Fieldbook." and no sources, without a call to the model |
+
+What to watch: `body` is the whole request, an object of the class `Question`. The text inside it is `body.question`, and both
+functions want the **text**. If `find` gets `body` instead, the service starts as if all was well, and then answers every single
+question with `500 Internal Server Error`.
+
+Write it in `13-capstone/app.py`. Then call this one yourself, too. `Question(question=...)` is what FastAPI makes of the JSON that a
+phone sends:
+
+```bash run
+cd /workspace/13-capstone
+python - <<'EOF'
+from app import Question, ask
+print(ask(Question(question="Which animal injures the most people?")))
+print(ask(Question(question="What is the entry fee for a foreign tourist?")))
+EOF
+```
+
+```text
+{'answer': 'The sloth bear injures more people in India than any other wild animal. [1]', 'sources': ['FM-4.5', 'FM-4.1', 'FM-4.6', 'FM-8.1', 'FM-7.3']}
+{'answer': 'I could not find this in the Fieldbook.', 'sources': []}
+```
+
+The first answer comes from the model, so its words may differ a little. The second must be exactly this one. If it is, press
+**Check**.
+:::
+
+:::step{type=try title="Start the service"}
+Both endpoints are written. Now they need a program that listens on the network:
 
 ```bash run
 cd /workspace/13-capstone && uvicorn app:app --host 0.0.0.0 --port 8000
 ```
 
-And in a second terminal:
+| Part | Means |
+|---|---|
+| `uvicorn` | the program that waits for requests and hands each one to your code. FastAPI describes the endpoints; it does not listen by itself |
+| `app:app` | "in the file `app.py`, the object called `app`" |
+| `--host 0.0.0.0` | accept requests from other machines too, like the rangers' phones. Without it, only this machine can ask |
+| `--port 8000` | a machine can run many services, and each one has its own number, its **port** |
 
-```bash run
-curl -s "localhost:8000/search?q=leopard+in+a+village&kind=report&k=3"
-```
-:::
-
-:::step{type=try title="Fieldbook over HTTP"}
-The service's terminal, after the first request:
+The terminal shows this. The number in the first line is different every time:
 
 ```text
-INFO:     Started server process [117]
+INFO:     Started server process [541]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
-INFO:     127.0.0.1:41334 - "GET /health HTTP/1.1" 200 OK
 ```
 
-The dashboard's search, reports only, then reports from the buffer zone only:
+The prompt does not come back, and that is right: the service is waiting. **Leave it running** and open a second terminal for
+everything that follows, with the **+** next to the Terminal tab.
+
+- **To stop it**, go to its terminal and press Ctrl+C.
+- **After a change in `app.py`**, stop it and start it again. uvicorn reads your file once, when it starts.
+- **If it says `address already in use`**, the service is still running in another terminal.
+:::
+
+:::step{type=try title="Fieldbook over HTTP"}
+In the **second** terminal, send requests with **curl**, a program that sends one HTTP request and prints the answer:
+
+| Part | Means |
+|---|---|
+| `curl "address"` | send a GET request to this address. The quotes are needed because of the `&` |
+| `-s` | silent: do not show a progress display |
+| `-X POST` | use the method POST |
+| `-H "content-type: application/json"` | a header, extra information about the request: the body is JSON |
+| `-d '...'` | the body to send |
+| `-i` | also print the first line and the headers of the answer |
+| `; echo` | not part of curl: it starts a new line after the answer |
+
+**The dashboard's search**, reports only. `time` in front measures how long it takes:
+
+```bash run
+time curl -s "localhost:8000/search?q=leopard+in+a+village&kind=report&k=3"; echo
+```
 
 ```text
-$ time curl -s "localhost:8000/search?q=leopard+in+a+village&kind=report&k=3"; echo
 {"query":"leopard in a village","results":[{"id":"R-0302","title":"Patrol report R-0302, 2026-03-05, beat B-11","score":5.03},{"id":"R-0410","title":"Patrol report R-0410, 2026-04-28, beat B-10","score":4.04},{"id":"R-0407","title":"Patrol report R-0407, 2026-04-19, beat B-12","score":-6.28}]}
-real	0m6.218s
-...
-$ curl -s "localhost:8000/search?q=leopard+in+a+village&kind=report&zone=buffer&k=3"; echo
+real	0m2.137s
+user	0m0.002s
+sys	0m0.003s
+```
+
+`real` is the time you waited: about 2 seconds. This first request built the index and loaded both models. (On a machine that
+has just started it can take a few seconds more.) Now press Run on the same block again. In our run the second one took
+0.355 seconds, almost all of it reranking. The scores do not change.
+
+**The same search in the buffer zone only:**
+
+```bash run
+curl -s "localhost:8000/search?q=leopard+in+a+village&kind=report&zone=buffer&k=3"; echo
+```
+
+```text
 {"query":"leopard in a village","results":[{"id":"R-0302","title":"Patrol report R-0302, 2026-03-05, beat B-11","score":5.03},{"id":"R-0410","title":"Patrol report R-0410, 2026-04-28, beat B-10","score":4.04},{"id":"R-0309","title":"Patrol report R-0309, 2026-03-24, beat B-10","score":-8.54}]}
 ```
 
@@ -135,34 +252,100 @@ cases (-6.28 for the leopard on the safari viewpoint; -8.54 for the snakebite ne
 tourism zone): as chapter 8 showed, a filter makes the pool smaller and the last places go to whatever is left. The
 scores let the dashboard grey out such results.
 
-The first request took **6.2 seconds** in this run (8.5 seconds in a later one): building the index (embedding all 55
-chunks) and loading the reranker happened then. The same request again:
+**The snares**, the report that a filter after the search would have lost. It comes third:
 
-```text
-$ time curl -s "localhost:8000/search?q=leopard+in+a+village&kind=report&k=3" > /dev/null
-
-real	0m0.612s
+```bash run
+curl -s "localhost:8000/search?q=signs+of+poaching&kind=report&zone=core&k=3"; echo
 ```
 
-0.6 seconds (0.5 to 0.9 seconds in our runs), almost all of it reranking. The phones' question, then one the documents
-cannot answer, then a mistake in the request. The first answer comes from the language model, so its wording may differ
-a little in your run (a re-run on 25 November gave the same words):
+```text
+{"query":"signs of poaching","results":[{"id":"R-0401","title":"Patrol report R-0401, 2026-04-02, beat B-04","score":-6.41},{"id":"R-0311","title":"Patrol report R-0311, 2026-03-30, beat B-06","score":-10.98},{"id":"R-0304","title":"Patrol report R-0304, 2026-03-09, beat B-07","score":-11.18}]}
+```
+
+**A phone asks.** The answer comes from the language model, so your words may differ a little:
+
+```bash run
+curl -s -X POST localhost:8000/ask -H "content-type: application/json" -d '{"question": "Which animal injures the most people?"}'; echo
+```
 
 ```text
-$ curl -s -X POST localhost:8000/ask -H "content-type: application/json" -d "{\"question\": \"Which animal injures the most people?\"}"; echo
-{"answer":"The sloth bear injures more people in India than any other wild animal, primarily because it attacks when surprised at close range [1].","sources":["FM-4.5","FM-4.1","FM-4.6","FM-8.1","FM-7.3"]}
-$ curl -s -X POST localhost:8000/ask -H "content-type: application/json" -d "{\"question\": \"What is the entry fee for a foreign tourist?\"}"; echo
+{"answer":"The sloth bear injures more people in India than any other wild animal. [1]","sources":["FM-4.5","FM-4.1","FM-4.6","FM-8.1","FM-7.3"]}
+```
+
+**A question the documents do not cover:**
+
+```bash run
+curl -s -X POST localhost:8000/ask -H "content-type: application/json" -d '{"question": "What is the entry fee for a foreign tourist?"}'; echo
+```
+
+```text
 {"answer":"I could not find this in the Fieldbook.","sources":[]}
-$ curl -s -i -X POST localhost:8000/ask -H "content-type: application/json" -d "{\"q\": \"Which gate sells safari permits?\"}"; echo
+```
+
+This honest "not found" never reached the model. We checked it: with the way to the model cut off, the same answer still came
+back.
+
+**A mistake in the request.** The body says `q`, but `/ask` wants `question`:
+
+```bash run
+curl -s -i -X POST localhost:8000/ask -H "content-type: application/json" -d '{"q": "Which gate sells safari permits?"}'; echo
+```
+
+```text
 HTTP/1.1 422 Unprocessable Entity
-...
+date: Wed, 23 Dec 2026 21:30:51 GMT
+server: uvicorn
+content-length: 129
+content-type: application/json
+
 {"detail":[{"type":"missing","loc":["body","question"],"msg":"Field required","input":{"q":"Which gate sells safari permits?"}}]}
 ```
 
-(Shortened with "...".) An answer with its citation and sources; an honest "not found" that never reached the model
-(we checked by running the service with the model gateway unreachable: this answer still came back);
-and a request with `q` instead of `question`, refused by FastAPI before your code ran, with an error that names the
-missing field. Fieldbook is a service.
+FastAPI refused it before your code ran, and the error names the missing field.
+
+Now look at the service's own terminal. It has written one line for each request:
+
+```text
+INFO:     127.0.0.1:42184 - "GET /search?q=leopard+in+a+village&kind=report&k=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42186 - "POST /ask HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42206 - "POST /ask HTTP/1.1" 422 Unprocessable Entity
+```
+
+200 means that all went well. When your own code stops with an error, the line says 500, and the reason stands below it. Fieldbook
+is a service.
+:::
+
+:::step{type=try title="As good as the pipeline you measured?" file="13-capstone/measure.py" line="15-27"}
+In chapter 12 you measured the pipeline from inside Python. The phones do not use Python. They use the service, and a service can
+spoil good results in small ways: a `k` that is not passed on, a filter that is always on, an old file that is still running. So
+measure what the users really get.
+
+`measure.py` sends the 26 test questions to `/search`, one by one, and gives the ids that come back to your `hit_rate` and `mrr`.
+It uses **httpx**, a Python library that sends HTTP requests, as curl does in the terminal. Run it in the second terminal, while the
+service runs in the first:
+
+```bash run
+cd /workspace/13-capstone && python measure.py
+```
+
+```text
+26 questions, asked over HTTP
+hit@1 88%   hit@5 100%   MRR 0.94   518 ms a question
+```
+
+These are the same three numbers as in chapter 12's last line, hybrid + rerank. Nothing got lost between the pipeline and the
+network.
+
+**And the time?** Here it is higher than in chapter 12's table, and the network is not the reason. We timed the same questions in
+turns, in Python and over HTTP, and could not tell the two apart: the request itself takes about one millisecond, and nearly all the
+rest is reranking. The computer was simply busier during this run. So compare two times only when you have measured them one right
+after the other.
+
+Look at the line with `httpx.Client` in `measure.py`, too. It makes one client for all 26 questions. Our first version made a new one
+for every question. That alone took about 20 ms each time, so the script measured itself together with the service.
+
+Keep this habit. When you change a setting, a model or a line of `find`, restart the service and run this again before you tell
+anyone that it got better.
 :::
 
 :::step{type=history title="From scripts to services"}
@@ -174,8 +357,8 @@ Tim Berners-Lee's **HTTP** (**1991**) let any program ask another for a document
 the style of **REST** in **2000**: resources at paths, read with GET, changed with POST and PUT. **JSON**, popularised by
 Douglas Crockford in the early **2000s**, became the common language of these services. In Python, Flask (**2010**) made
 small web services easy, and Sebastián Ramírez's **FastAPI** (**2018**) used type hints to check requests and write
-interactive documentation automatically. Today a RAG system is almost always a service like this one: an index in memory,
-a model behind it, and two or three endpoints in front.
+interactive documentation automatically. A RAG system that many people use is often a service like this one: an index in
+memory, a model behind it, and a few endpoints in front.
 
 :::solved
 **One Fieldbook for every client.** Phones, dashboards and other services ask the same endpoint and get the same,
@@ -198,13 +381,14 @@ Tim Berners-Lee at SXSW London, 2026.
 
 :::step{type=predict title="Guess first"}
 :::question
-The service has just started. The first request took about 6 to 9 seconds, the same request again under a second. Why?
+The service has just started. The first search took about 2 seconds, the same search again about a third of a second. Why?
 :::
-- [ ] The model is slow to wake up
-- [x] index() builds the index on the first request (embedding every chunk) and the reranker loads; later requests reuse both
-- [ ] FastAPI compiles the endpoint
+- [ ] The language model has to wake up for the first request, and stays awake afterwards
+- [ ] The service remembers the answer to each search and sends it again without searching
+- [x] The first request builds the index and loads the models; later ones reuse them
 :::explain
-`@lru_cache` keeps the built index. A real service builds or loads it at start-up so that no user waits.
+`@lru_cache` keeps the built index and the loaded reranker. The search itself runs again every time, and `/search` never calls the
+language model. A real service builds or loads its index at start-up, so that no user waits.
 :::
 :::
 
@@ -212,9 +396,9 @@ The service has just started. The first request took about 6 to 9 seconds, the s
 :::question
 A client sends `POST /ask` with `{"q": "Which gate sells safari permits?"}`. What happens?
 :::
-- [ ] Fieldbook answers the question
-- [x] FastAPI answers 422: the body does not match Question, which needs a "question" field
-- [ ] The service crashes
+- [x] FastAPI answers 422 and names the field that is missing
+- [ ] Fieldbook answers the question, because there is only one text in the body
+- [ ] Your function runs and stops with an error, so the client gets a 500
 :::explain
 The request is checked against the model class before your function runs, and the error names the missing field.
 :::
@@ -224,11 +408,12 @@ The request is checked against the model class before your function runs, and th
 :::question
 Why does /search return only ids, titles and scores, not the chunks' text?
 :::
-- [x] The dashboard lists results; smaller responses are faster, and the full text can be fetched for the one the user opens
-- [ ] JSON cannot hold long text
-- [ ] The text is secret
+- [ ] JSON cannot hold texts with line breaks and quotation marks in them
+- [x] The dashboard shows a list, and it needs no more than that
+- [ ] The texts are secret, and only the language model may read them
 :::explain
-Design an endpoint's response for what its client shows, not for everything you have.
+Design an endpoint's response for what its client shows, not for everything you have. Smaller answers are faster, and the full
+text can be fetched for the one document that somebody opens.
 :::
 :::
 
@@ -239,9 +424,14 @@ pgvector, embed only new or changed documents, and record which embedding model 
 **New documents.** Patrol reports arrive daily. Add an endpoint or a job that chunks, embeds and upserts new reports; with
 stable ids, re-sending one replaces it.
 
-**Filters in the database.** `find` filters the at most 40 candidates of the hybrid search, which works for 55 chunks.
-At scale, push the filters into the vector database's query (chapter 8) so they apply during the search and no
-matching chunk is skipped.
+**Filters in the database.** `find` ranks every chunk for every question and then filters. With 55 chunks that takes no time.
+With a million it would, so let the vector database do it: give it the filters inside the query (chapter 8). Then it looks only
+among the chunks that match, and none of them is skipped.
+
+**When the model does not answer.** We cut the way to the model and asked again. The entry fee still got its "not found". The
+question about the most dangerous animal got `500 Internal Server Error`, because nothing in the service catches a failed call.
+Catch it in `/ask`, and send the phone a sentence that a person can use, such as "I cannot reach the model now. Try again in a
+minute." `/search` does not need the model at all, so it goes on working.
 
 **Cost and safety.** Log every question, the sources found and the answer (for chapter 12's golden set and for audits),
 rate-limit the endpoint, and cache answers to repeated questions. Only `/ask` costs money (one model call), and only
@@ -249,13 +439,13 @@ when the gate lets it through.
 :::
 
 :::step{type=deep-dive title="You built Fieldbook from nothing"}
-Thirteen chapters ago, a model answered a ranger's question with a confident guess. Since then you have built every part
-of a RAG system yourself:
+Thirteen chapters ago, a model answered a ranger's question with general advice, because it had never seen the sanctuary's own
+manual. Since then you have built every part of a RAG system yourself:
 
 | Part | You built | And measured |
 |---|---|---|
 | Retrieval from scratch | keyword search, embeddings, brute-force search, chunking | "big cat" found by meaning; 91% first-time hits by chunking along sections (22 questions) |
-| Inside a vector database | IVF, HNSW, int8 and binary quantization, Qdrant with filters | on 100,000 synthetic vectors: HNSW 35 times faster than brute force at 98.9% recall; bits 32 times smaller, 99.8% recall after rescoring 200 |
+| Inside a vector database | IVF, HNSW, int8 and binary quantization, Qdrant with filters | on 100,000 synthetic vectors: HNSW about 38 times faster than brute force at 98.9% recall; bits 32 times smaller, 99.8% recall after rescoring 200 |
 | RAG that works | BM25, rank fusion, reranking, grounded answers, evaluation, a service | where hybrid helps and hurts; 88% right first time with reranking (26 questions) |
 
 Where to go next: read the documentation of the vector database you will use in production (Qdrant, pgvector, Weaviate
@@ -269,7 +459,8 @@ You can now:
 
 - wrap a retrieval pipeline in a FastAPI service with filtered search and cited answers;
 - design endpoint responses for their clients;
-- explain what changes for production: a persistent index, updates, filters in the database, logging and caching;
+- measure a running service with the same test questions as the pipeline inside it;
+- explain what changes for production: a persistent index, updates, filters in the database, failed calls, logging and caching;
 - build, measure and explain a RAG system from the first embedding to the last citation.
 
 That is the end of the course. Fieldbook is on the sanctuary's network, and every answer can say where it came from.

@@ -9,6 +9,9 @@ def test_embed_texts():
         got = fb.embed(texts)
         if not isinstance(got, np.ndarray):
             return r.failed("embed_texts", "Return a NumPy array (np.array(...)), not a list or a generator.", "numpy.ndarray", type(got).__name__)
+        if got.dtype == object:
+            return r.failed("embed_texts", "np.array received the generator itself, not the vectors, so the array holds one object "
+                            "and its shape is (). Collect the vectors in a list first.", (2, 384), got.shape)
         if got.shape != (2, 384):
             return r.failed("embed_texts", "One row of 384 numbers per text.", (2, 384), got.shape)
         if got.dtype != np.float32:
@@ -26,14 +29,15 @@ def test_cosine():
     def check():
         import fieldbook as fb
         cases = [(([1, 0], [1, 0]), 1.0), (([1, 0], [0, 1]), 0.0), (([1, 0], [-1, 0]), -1.0), (([1, 1], [2, 2]), 1.0),
-                 (([3, 4], [4, 3]), 0.96)]
+                 (([3, 4], [4, 3]), 0.96), (([1, 2, 2], [2, 0, 1]), 4 / (3 * 5 ** 0.5))]
         for (a, b), want in cases:
             got = fb.cosine(a, b)
-            if not isinstance(got, float):
-                return r.failed("cosine", "Return a plain Python float (float(...)).", "float", type(got).__name__)
+            if type(got) is not float:
+                return r.failed("cosine", "Return an ordinary Python float. NumPy answers with its own kind of number, and float(...) "
+                                "turns it into a Python one.", "float", type(got).__name__)
             if not r.close(got, want):
                 hint = ("Divide by both lengths: [1, 1] and [2, 2] point the same way, so their cosine is 1.0 whatever their size."
                         if (a, b) == ([1, 1], [2, 2]) else "Dot product divided by the product of the two lengths.")
                 return r.failed("cosine", hint + f" cosine({a}, {b})", want, round(got, 4))
-        r.passed("cosine", "Cosine similarity: how alike two directions are, whatever the lengths. Every vector search ranks by it, or by something equivalent.")
+        r.passed("cosine", "Cosine similarity: how alike two directions are, whatever the lengths. Every search by meaning in this course ranks by it.")
     r.task("cosine", check)

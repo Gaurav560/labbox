@@ -18,12 +18,12 @@ should so that the their them then there they this to was we what when where whi
 
 def load_sections(path="data/manual.md"):
     """The manual's sections: [{"id": "FM-4.2", "title": "Meeting a tiger", "text": "..."}, ...].
-    (You will write this yourself in chapter 4, as section_chunks.)"""
-    sections = []
-    for block in Path(path).read_text().split("\n## ")[1:]:
-        heading, _, body = block.partition("\n")
-        number, _, title = heading.partition(" ")
-        sections.append({"id": number, "title": title, "text": " ".join(body.split())})
+    The cutting itself is the work of section_chunks, further down in this file."""
+    # Until chapter 3 this function cut the manual by itself. From chapter 4 on it uses your own
+    # section_chunks. Now only one place in the program knows where a section starts and ends,
+    # and when the layout of the manual changes, only that place has to change.
+    text = Path(path).read_text()
+    sections = section_chunks(text)
     return sections
 
 
@@ -384,13 +384,13 @@ def answer(question, sources, client):
 def hit_rate(results, expected, k=5):
     """The share of questions with at least one right id among their first k results."""
     # TODO (task hit_rate): results holds one list of ids per question (best first), expected one list of right
-    #   ids per question. Count the questions where any of the first k results is right, divided by the number
-    #   of questions.
+    #   ids per question. A question is a hit when at least one right id is among its first k results. Return the
+    #   share of the questions that are a hit.
     raise NotImplementedError("task hit_rate")
 
 
 def mrr(results, expected):
     """Mean reciprocal rank: 1 / the position of the first right id (0 when none), averaged over questions."""
-    # TODO (task mrr): for each question, find the position (from 1) of the first right id in its results and
-    #   add 1 / position (nothing when no result is right). Return the average over all questions.
+    # TODO (task mrr): a question scores 1 / the position of its first right id, counted from 1, or 0 when no result
+    #   is right. Return the average over all questions.
     raise NotImplementedError("task mrr")

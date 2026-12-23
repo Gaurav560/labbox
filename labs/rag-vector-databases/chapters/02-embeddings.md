@@ -2,10 +2,10 @@
 Chapter 1 ended with a failure, and it is worth sitting with it for a moment, because this whole chapter exists to fix
 it.
 
-A ranger typed a perfectly sensible question into Fieldbook: *"Where was the big cat seen last week?"* The sanctuary
-manual has the answer. It just never uses the words *big cat*. It says *tiger*. Keyword search compares letters, and
-the letters of "big cat" and "tiger" have nothing in common, so Fieldbook came back empty-handed, while the answer sat
-right there in the manual.
+A ranger typed a perfectly sensible question into Fieldbook: *"A big cat is watching me. What now?"* The sanctuary
+manual has the answer, in FM-4.2. It just never uses the words *big cat*. It says *tiger*. Keyword search compares
+words, letter by letter, and "big cat" and "tiger" have nothing in common, so Fieldbook came back empty-handed, while the
+answer sat right there in the manual.
 
 Now think about how *you* read that question. You did not compare letters. You knew at once that a tiger is a big cat,
 that a trail is a kind of path, and that a ranger asking "do the trail cameras need new cells?" is asking about the
@@ -17,8 +17,8 @@ of numbers, chosen so that texts with **similar meanings** end up with **similar
 mean the same thing?" becomes "are these two lists of numbers close?", and that is a question a computer can answer
 quickly and exactly.
 
-That list of numbers has a name, the **embedding** of the text. Every vector database you will ever use, and every
-search engine that understands meaning, is built on embeddings. By the end of this chapter you will have made your own.
+That list of numbers has a name, the **embedding** of the text. Vector databases are built on embeddings, and
+so is search by meaning. By the end of this chapter you will have made your own.
 
 You will make them on your own machine's processor, with a small model that is already installed in your lab: no
 internet, no account, no API key, no cost, and the same numbers every time you run it.
@@ -34,8 +34,8 @@ An **embedding model** is a program that reads a piece of text and gives back a 
 is called a **vector**, and the vector of a text is its **embedding**.
 
 The model in your lab always gives back **384 numbers**, whatever the length of the text: one word, one sentence or a
-whole paragraph. The picture below shows it with three real sentences from the sanctuary manual. Each sentence goes into
-the model, and a row of 384 numbers comes out (only the first 4 are shown).
+whole paragraph. The picture below shows it with three short sentences about the sanctuary. Each sentence goes into the
+model, and a row of 384 numbers comes out (only the first 4 are shown).
 
 :::diagram{name="rag-embed"}
 The bge-small model: text in, 384 numbers out. The numbers are its real output, and so are the two scores at the bottom.
@@ -111,9 +111,10 @@ def model():
   files are already inside your lab machine.
 - `fastembed` is the library that runs it. It is built to run models fast on an ordinary processor, without a graphics
   card.
-- Loading the model takes almost a second. You do not want to pay that every time you embed a sentence. That is what
-  `@lru_cache(maxsize=1)` is for: it is a Python decorator that **remembers** the function's answer. The first call to
-  `model()` loads the model and keeps it; every later call gets the same loaded model back instantly.
+- Loading the model takes about half a second. You do not want to pay that every time you embed a sentence. That is what
+  `@lru_cache(maxsize=1)` is for. It is a **decorator**: a line with `@` that adds something to the function below it. This
+  one **remembers** the function's answer. The first call to `model()` loads the model and keeps it; every later call gets
+  the same loaded model back at once.
 
 Now the function you will write:
 
@@ -129,13 +130,31 @@ expects it: row 0 is the vector of the first text, row 1 of the second, and so o
 Two small details will matter when you write it:
 
 1. **The model hands you vectors one at a time.** `model().embed(texts)` does not return a finished list. It returns a
-   **generator**: something that produces the vectors only when you ask for them, one by one. Wrapping it in
-   `list(...)` asks for all of them and collects them into a list.
-2. **The numbers should be `float32`.** That is the standard size for embedding numbers: 4 bytes each, so one text costs
-   384 times 4 = 1,536 bytes. NumPy's `np.array(..., dtype=np.float32)` turns the list of vectors into exactly the
-   matrix we want, with that number type.
+   **generator**: something that makes the next value only when somebody asks for it. `list(...)` asks for all of them and
+   collects them. Here is a small generator of our own, with the lengths of three names:
 
-Here is what one row looks like (only its first 8 numbers):
+   ```python
+   >>> lengths = (len(name) for name in ["gaur", "tiger", "sloth bear"])
+   >>> lengths
+   <generator object <genexpr> at 0x75f745e36c20>
+   >>> list(lengths)
+   [4, 5, 10]
+   ```
+
+2. **The numbers should be `float32`.** That is the standard size for embedding numbers: 4 bytes each, so one text costs
+   384 times 4 = 1,536 bytes. NumPy's `np.array` makes a matrix from a list of rows, `dtype=` says which kind of number it
+   holds, and `shape` tells you how many rows and columns came out:
+
+   ```python
+   >>> counts = np.array([[3, 1], [0, 2], [5, 4]], dtype=np.float32)
+   >>> counts.shape, counts.dtype
+   ((3, 2), dtype('float32'))
+   ```
+
+   `np.array` wants the finished list. Give it a generator, and it does not complain: it packs the generator itself into an
+   array, whose shape is then the empty `()`.
+
+Here is what one row of `embed` looks like (only its first 8 numbers):
 
 ```python
 >>> embed(["A tiger crossed the path."])[0][:8]
@@ -153,16 +172,26 @@ embedding.
 :::
 
 :::step{type=task task=embed_texts title="Your turn: 384 numbers for every text" file="02-embeddings/fieldbook.py" line="67-71"}
-Write `embed(texts)` in `02-embeddings/fieldbook.py`. In words, it does three things:
+**The goal:** `embed(texts)` turns a list of texts into one NumPy matrix of `float32` numbers. Row 0 is the vector of the
+first text, row 1 of the second, and so on. The vectors come from the loaded model, `model()`; the step before shows how
+to collect them and how to make a matrix.
 
-1. call `model().embed(...)` with the texts (pass them as `list(texts)`, so any sequence of strings works);
-2. wrap the result in `list(...)` so you collect every vector;
-3. turn that list into a NumPy matrix with `np.array(..., dtype=np.float32)` and return it.
+What must work:
 
-It fits on one line. When it works, a list of two texts gives a matrix of shape `(2, 384)`: 2 rows, 384 columns.
+| Call | Gives |
+|---|---|
+| `embed(["A tiger crossed the path.", "Change the batteries."]).shape` | `(2, 384)`: two rows, 384 columns |
+| `embed(["only one"]).shape` | `(1, 384)`: still a matrix, with one row |
+| `embed(["only one"]).dtype` | `float32` |
 
-Press **Check**. If the check says the shape is wrong, look at what you returned: a plain list instead of an array, or a
-matrix with the rows and columns swapped, are the usual slips.
+Write it in place of the TODO and the `raise` line in `02-embeddings/fieldbook.py`. Then look at your matrix:
+
+```bash run
+cd /workspace/02-embeddings && python -c "from fieldbook import embed; print(embed(['A tiger crossed the path.', 'Change the batteries.']).shape)"
+```
+
+It should print `(2, 384)`. If it prints `()`, `np.array` got the generator instead of a list. Press **Check** when the
+shape is right.
 :::
 
 :::step{type=history title="Before embeddings: synonyms written by hand"}
@@ -203,15 +232,14 @@ many documents, then squeeze those counts into a few hundred numbers per word. F
 vector that no person had written by hand.
 
 In **2013** a team at Google led by **Tomas Mikolov** released **word2vec**. It learned a vector for every word from
-billions of words of ordinary text, and it was fast enough for anyone to run. It also produced the most famous result in
-the field: take the vector for *king*, subtract *man*, add *woman*, and the nearest word is *queen*. The vectors had learned
-that the step from *man* to *woman* is the same step as from *king* to *queen*, with no one ever telling it. That result
-convinced a generation of engineers that meaning could be computed.
+billions of words of ordinary text, and it was fast enough for anyone to run. It also produced a result that became
+famous: take the vector for *king*, subtract *man*, add *woman*, and the nearest other word is *queen*. The vectors had learned
+that the step from *man* to *woman* is nearly the same step as from *king* to *queen*, with no one ever telling it.
 
 Word vectors still had a gap: they gave one vector per **word**, and a question is a whole sentence. **Sentence-BERT**
 (**2019**) closed it by training a model to give one vector per **sentence**, placing sentences with the same meaning
 close together. A stream of small, strong, free models followed, and the one in your lab, BGE (**2023**), is one of
-them. Every vector you made in the last task is a direct descendant of word2vec.
+them.
 
 :::solved
 **Meaning you can compute with.** Similar texts get similar vectors, so "find texts that mean something like this"
@@ -227,9 +255,8 @@ becomes "find the nearest points", with no hand-written synonym list anywhere.
 - **2023** BGE and other small open embedding models.
 :::
 
-This is the man behind word2vec, the 2013 tool that made word vectors fast and free for everyone, and the reason
-embeddings went from a research idea to something in every search engine. The model you just used descends from his
-work.
+This is the man behind word2vec, the 2013 tool that made word vectors fast to train and free for everyone. The model
+you just used continues this line of work.
 
 :::photo{src="/lesson-images/rag/mikolov.webp" alt="Tomas Mikolov, a young man with long hair tied back, smiling slightly, in front of a building" credit="Jindřich Nosek (NoJin)" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File%3ATom%C3%A1%C5%A1_Mikolov_%282020%29.jpg"}
 Tomas Mikolov in 2020. His team at Google released word2vec in 2013.
@@ -277,38 +304,56 @@ want, because the direction carries the meaning.
 In code, NumPy does each part in one call, and it works the same for 2 numbers or 384:
 
 ```python
-np.dot(a, b)          # the dot product
-np.linalg.norm(a)     # the length of a
+>>> np.dot([2, 1], [1, 3])          # the dot product: 2*1 + 1*3
+np.int64(5)
+>>> np.linalg.norm([3, 4])          # the length of [3, 4]
+np.float64(5.0)
+>>> float(np.linalg.norm([3, 4]))   # the same number, as an ordinary Python float
+5.0
 ```
+
+NumPy answers with its own kinds of number, `np.int64` or `np.float64`. `float(...)` turns one into an ordinary Python
+number, which prints cleanly and can be sent as JSON later.
 
 Check yourself before the task: what cosine do `[1, 0]` and `[0, 1]` get? (The dot product is 0, so the cosine is 0:
 unrelated.)
 :::
 
 :::step{type=task task=cosine title="Your turn: how alike two vectors are" file="02-embeddings/fieldbook.py" line="74-78"}
-Write `cosine(a, b)` in `02-embeddings/fieldbook.py`:
+**The goal:** `cosine(a, b)` says how alike two vectors point, as one ordinary Python float. It is the formula of the step
+before, for vectors of any length: two numbers or 384.
 
-1. compute the dot product of `a` and `b` with `np.dot`;
-2. divide it by the length of `a` times the length of `b` (`np.linalg.norm` for each);
-3. return the result as a plain Python number with `float(...)`.
+| Call | Gives | Why |
+|---|---|---|
+| `cosine([3, 4], [4, 3])` | 0.96 | the one we did by hand |
+| `cosine([1, 1], [2, 2])` | 1.0 | the same direction; the lengths do not count |
+| `cosine([1, 0], [0, 1])` | 0.0 | at right angles |
+| `cosine([1, 0], [-1, 0])` | -1.0 | opposite directions |
 
-The last step matters: NumPy gives back its own number type, and wrapping it in `float()` makes it an ordinary Python
-float that prints and compares cleanly.
+Write it in `02-embeddings/fieldbook.py`. Then try three rows of the table:
 
-Then run the comparison script and read the scores the model gives:
+```bash run
+cd /workspace/02-embeddings && python -c "from fieldbook import cosine; print([cosine([3, 4], [4, 3]), cosine([1, 0], [0, 1]), cosine([1, 0], [-1, 0])])"
+```
+
+```text
+[0.96, 0.0, -1.0]
+```
+
+If you see `np.float64(0.96)` in place of `0.96`, your function still returns NumPy's kind of number. When all three are
+right, press **Check**. Then run the comparison script, which gives your function real sentences, and read the scores:
 
 ```bash run
 cd /workspace/02-embeddings && python similar.py
 ```
-
-Press **Check**.
 :::
 
 :::step{type=try title="What the model thinks is alike"}
+This is what `similar.py` prints. The scores are the same on every run; the two times are not.
+
 ```text
-$ python similar.py
-model loaded in 0.87 s
-12 sentences -> 384 numbers each, in 100 ms
+model loaded in 0.36 s
+12 sentences -> 384 numbers each, in 36 ms
 
 0.690  'A tiger crossed the path.' / 'A big cat walked across the trail.'
 0.802  'A tiger crossed the path.' / 'A leopard crossed the road.'
@@ -322,13 +367,14 @@ The first 8 numbers of the first sentence: [-0.019, -0.013, 0.011, 0.056, -0.038
 
 Read it line by line, because each line teaches something:
 
-1. **Tiger and big cat: 0.690.** Not one word in common (apart from "the"), and still clearly related. This is exactly
+1. **Tiger and big cat: 0.690.** Not one word in common (apart from "a" and "the"), and still clearly related. This is exactly
    what keyword search could not do in chapter 1.
 2. **Tiger and leopard: 0.802**, even higher. Both sentences describe the same kind of event, an animal crossing a path,
    so the model places them very close. It sees the shape of the whole sentence, not only the animal.
-3. **Tiger and batteries: 0.420.** Unrelated, and yet the score is not 0. With this model, unrelated texts usually
-   score somewhere around 0.3 to 0.5. So a score means something only **compared with other scores** for the same
-   question: 0.69 is good next to 0.42, not because 0.69 is a big number.
+3. **Tiger and batteries: 0.420.** Unrelated, and yet the score is not 0. That is normal for this model. We measured ten
+   sentences that have nothing to do with each other: most pairs scored between 0.4 and 0.5. A question and a wrong
+   section of the manual mostly score between 0.4 and 0.6. So a score means something only **compared with other scores**
+   for the same question: 0.69 is good next to 0.42, not because 0.69 is a big number.
 4. **Batteries and "trail cameras need new cells": 0.728.** Different words, the same question. This is the pair that
    will make Fieldbook genuinely useful to rangers.
 5. **The trap: "closed" against "open": 0.834.** This is higher than the true paraphrase on the line above it (0.796),
@@ -336,33 +382,36 @@ Read it line by line, because each line teaches something:
    one small word flips the meaning, and the vectors barely notice. Embeddings capture what a text is **about**, not
    whether it says yes or no. Remember this the day a search returns a passage that says the opposite of what was asked.
 
-And the cost: 12 sentences in 100 milliseconds on two processor cores, after under a second to load the model. The whole
-manual (31 sections) takes about three seconds, and you only do it once.
+And the cost: 12 sentences in 36 milliseconds on two processor cores, after less than half a second to load the model. (On
+a busy machine it can take a few times as long.) The whole manual, 31 sections, takes about a second, and you only do it
+once.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 "The road is safe after dark." and "The road is not safe after dark." What cosine will they get?
 :::
-- [ ] About 0.0: they mean opposite things
-- [ ] About -1.0: opposite meanings point opposite ways
-- [x] High, above 0.9: they are about the same thing, and "not" changes few numbers
+- [ ] About 0.0, because the two sentences do not mean the same thing
+- [ ] About -1.0, because opposite meanings point in opposite directions
+- [x] Above 0.9, because both are about the same road after dark
 :::explain
-A cosine of -1.0 almost never happens for real texts. Negation is a known blind spot of embeddings; chapter 10's
-reranker, which reads both texts together, handles it better.
+They score 0.941. A cosine near -1.0 almost never happens for real texts, and "not" changes few of the numbers. Later
+stages do not repair this: for the question "Is the road safe after dark?" chapter 10's reranker gives the two sentences
+10.36 and 10.34. Both really are about the question. Which one is true is for the reader to see, you or the model.
 :::
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Why divide by the lengths in the cosine formula?
+Why does the cosine formula divide by the lengths?
 :::
-- [x] So that only the direction counts: a longer vector is not "more similar" just for being longer
-- [ ] To make the result an integer
-- [ ] Because NumPy needs it
+- [x] So that only the direction counts
+- [ ] To turn the score into a percentage from 0 to 100
+- [ ] Because `np.dot` works only with vectors of length 1
 :::explain
-Without the division you get the plain dot product, which grows with the lengths of the vectors: `[3, 4]` and `[6, 8]`
-would look less alike than they are.
+Without the division you get the plain dot product, which grows with the lengths. `[3, 4]` would score 25 with itself and
+50 with `[6, 8]`, so the longer arrow would look more alike, although both point the same way. Divided by the lengths,
+both score 1.0.
 :::
 :::
 
@@ -370,22 +419,21 @@ would look less alike than they are.
 :::question
 Two different embedding models give vectors for the same text. Can you compare a vector from one with a vector from the other?
 :::
-- [ ] Yes, if both have 384 numbers
-- [x] No: each model places texts in its own space; numbers from different models mean nothing to each other
-- [ ] Only with cosine
+- [ ] Yes, as long as both models give 384 numbers for every text
+- [x] No, each model places texts in a space of its own
+- [ ] Yes, after you have divided both vectors by their lengths
 :::explain
-Each model learns its own way of placing texts. A vector from one model means nothing to another, even if both use
-384 numbers. That is
-why changing the embedding model means embedding every document again, and why the model's name belongs next to the
-vectors.
+Each model learns its own way of placing texts, so the numbers of one mean nothing to the other, even when both use 384 of
+them. That is why changing the embedding model means embedding every document again, and why the model's name belongs next
+to the stored vectors.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: choosing an embedding model"}
 **Local or API.** bge-small runs on a laptop processor and costs nothing per text. Hosted models (OpenAI's
-text-embedding-3 family, Cohere, Voyage, Google) are larger and usually somewhat better, cost a small amount per million
-tokens, and send your text to another company. For a sanctuary's internal manual, local is the natural choice; many
-companies decide the same for privacy alone.
+text-embedding-3 family, Cohere, Voyage, Google) usually return longer vectors and read longer texts. They cost a small
+amount per million tokens, and your text goes to another company. For a sanctuary's internal manual, local is the natural
+choice; many companies decide the same for privacy alone.
 
 **How to compare models.** The MTEB leaderboard (Massive Text Embedding Benchmark, on Hugging Face) scores models on
 dozens of retrieval and similarity tasks. Use it to shortlist, then measure on **your own** questions, as chapter 12
@@ -395,9 +443,9 @@ does: a model that wins on web search may not win on a field manual.
 counts the cost). Some newer models let you keep only the first part of the vector ("Matryoshka" embeddings) to save
 space.
 
-**The model in your lab** is an optimized ONNX file of 64 MB, run by ONNX Runtime without PyTorch, which is why it loads
-in under a second and fits in a small machine. (Measured with the two sentences above: "The road is safe after dark."
-and "The road is not safe after dark." score 0.941.)
+**The model in your lab** is one file of 66 MB in the ONNX format, a common way to store trained models. ONNX Runtime, a
+small and fast program, runs it without the much bigger PyTorch library that such models are trained with. That is why it
+loads in under a second and fits in a small machine.
 :::
 
 :::step{type=recap}

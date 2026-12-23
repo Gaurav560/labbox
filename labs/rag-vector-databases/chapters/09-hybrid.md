@@ -9,8 +9,8 @@ camera traps, so it finds camera trap reports, but it cannot tell 112 from 117.
 
 The old keyword search from chapter 1 would have found it at once: the report contains exactly that string.
 
-Codes, names, part numbers, form numbers and error codes are everywhere in real questions, and meaning-based search
-handles exact strings badly. The usual fix in modern search systems is **hybrid search**: run a word search and a meaning
+Codes, names, part numbers, form numbers and error codes are common in real questions, and meaning-based search
+handles exact strings badly. A common fix is **hybrid search**: run a word search and a meaning
 search, and merge the two rankings. This chapter builds it, and then measures where it helps and where it hurts.
 
 A real camera trap at night: the animal walks past the sensor, the camera takes the picture, and the trap's number goes
@@ -20,8 +20,8 @@ into the record, just like CT-112 in the report.
 A male leopard photographed by a camera trap in Sanjay Gandhi National Park, Mumbai.
 :::
 :::mission
-Write BM25, the ranking formula behind most search engines, then merge its ranking with dense search using reciprocal
-rank fusion, and see where hybrid search helps, and where it hurts.
+Write BM25, the ranking formula that Lucene and Elasticsearch use by default, then merge its ranking with dense search using
+reciprocal rank fusion, and see where hybrid search helps, and where it hurts.
 :::
 :::
 
@@ -40,7 +40,10 @@ Some words first:
 - A **term** is one word of the question. **df** (document frequency) is how many chunks contain it. **tf** is how many
   times it appears in one chunk.
 - `tokens(text)`, written for you, splits a text into lower-case words and keeps codes like `ct-112` whole. Unlike
-  chapter 1's `words`, it keeps every word, even "the".
+  chapter 1's `words`, it keeps every word, even "the". Like `words`, it knows nothing about word forms: "trap" (in 9 of the
+  55 chunks) and "traps" (in 2) are two different words.
+- **log** is the natural logarithm, `math.log` in Python. It grows slowly: a word that is ten times rarer does not count ten
+  times as much.
 
 **idf**, how rare a term is, with `n` the number of chunks (55):
 
@@ -74,25 +77,85 @@ This lab uses `k1` = 1.5 and `b` = 0.75. Lucene, the search library inside Elast
 and the same `b`. Fieldbook's chunks are 53 tokens long on average.
 
 Add the gains over the question's terms, and you have the chunk's BM25 score.
+
+**One word, worked by hand.** Three tiny chunks, and the question is the single word "camera". Two of the three contain it,
+so idf = log((3 - 2 + 0.5) / (2 + 0.5) + 1) = log(1.6) = 0.47. The average length is (4 + 4 + 2) / 3 = 3.33 words.
+
+| Chunk | tf | tf + k1 * (1 - b + b * length / average) | Gain |
+|---|---|---|---|
+| A: camera trap ct-117 missing | 1 | 1 + 1.5 * (0.25 + 0.75 * 4 / 3.33) = 2.725 | 0.47 * 1 * 2.5 / 2.725 = 0.431 |
+| B: camera trap batteries camera | 2 | 2 + 1.725 = 3.725 | 0.47 * 2 * 2.5 / 3.725 = 0.631 |
+| C: tiger seen | 0 | not needed | 0 |
+
+B holds the word twice, and its gain is about one and a half times A's, not double: the second "camera" adds less than the
+first.
+
+**Counting words in Python.** The pieces of the formula are all counts over lists of words. Here they are on three short
+notes about something else:
+
+```python
+>>> notes = [["tiger", "deer", "deer"], ["deer"], ["boar", "tiger"]]
+>>> [note.count("deer") for note in notes]              # how often in each note
+[2, 1, 0]
+>>> sum(1 for note in notes if "deer" in note)          # in how many notes
+2
+>>> sum(len(note) for note in notes) / len(notes)       # the average length of a note
+2.0
+>>> sorted(set(["deer", "tiger", "deer"]))              # every word once
+['deer', 'tiger']
+```
+
+And a NumPy array can hold one running total per note. `np.zeros(3)` makes an array of three zeros, and `+=` adds to one of its
+places:
+
+```python
+>>> totals = np.zeros(3)
+>>> totals[1] += 2
+>>> totals[1] += 0.5
+>>> totals
+array([0. , 2.5, 0. ])
+```
 :::
 
 :::step{type=task task=bm25_scores title="Your turn: BM25 by hand" file="09-hybrid/fieldbook.py" line="290-295"}
-Write `bm25_scores(query, docs, k1=1.5, b=0.75)`. `query` is a list of tokens, and `docs` is a list of token lists (one
-per chunk).
+**The goal:** `bm25_scores(query, docs, k1=1.5, b=0.75)` returns one score per chunk, as a NumPy array. `query` is a list of
+tokens. `docs` is a list with one token list per chunk. A chunk's score is the sum of the gains it gets from the question's
+words; a chunk that has none of them scores 0.
 
-1. `n = len(docs)`, `average = sum(len(d) for d in docs) / n`, and `scores = np.zeros(n)`.
-2. For each **distinct** term in the query (`for term in set(query)`): count `df`, the number of docs that contain the
-   term. Skip the term if `df` is 0. Otherwise compute `idf` with `math.log`.
-3. For each document `i`, `tf = d.count(term)`; if it is above 0, add the gain from the formula above to `scores[i]`.
-4. Return `scores`.
+With the three chunks A, B and C from the step before as `docs`:
 
-The usual slips:
+| Call | Scores of A, B, C | Why |
+|---|---|---|
+| `bm25_scores(["camera"], docs)` | 0.431, 0.631, 0 | the table worked by hand |
+| `bm25_scores(["ct-117", "camera"], docs)` | 1.331, 0.631, 0 | A gains 0.900 for the rare code as well |
+| `bm25_scores(["camera", "camera"], docs)` | 0.431, 0.631, 0 | a word typed twice counts once |
+| `bm25_scores(["elephant"], docs)` | 0, 0, 0 | no chunk has it, so nobody gains anything |
 
-- Looping over `query` instead of `set(query)`: a word typed twice is then counted twice.
-- Using `len(docs)` where the chunk's own length `len(d)` belongs.
-- Forgetting the `+ 1` inside the `log`: very common words then get a negative idf.
+You need the idf of a word before you can hand out its gains, so work word by word, and for each word chunk by chunk. Keep the
+two lengths apart: the formula wants the length of **this** chunk and the **average** length of all chunks.
 
-Press **Check**.
+Write it in `09-hybrid/fieldbook.py` and compare with the table:
+
+```bash run
+cd /workspace/09-hybrid
+python - <<'EOF'
+from fieldbook import bm25_scores
+docs = [["camera", "trap", "ct-117", "missing"], ["camera", "trap", "batteries", "camera"], ["tiger", "seen"]]
+for query in (["camera"], ["ct-117", "camera"], ["camera", "camera"], ["elephant"]):
+    print(query, bm25_scores(query, docs).round(3))
+EOF
+```
+
+It should print this:
+
+```text
+['camera'] [0.431 0.631 0.   ]
+['ct-117', 'camera'] [1.331 0.631 0.   ]
+['camera', 'camera'] [0.431 0.631 0.   ]
+['elephant'] [0. 0. 0.]
+```
+
+Then press **Check**. It uses other chunks and all 55 real ones.
 :::
 
 :::step{type=history title="Okapi BM25 and rank fusion"}
@@ -104,8 +167,8 @@ common words won.
 Karen Spärck Jones introduced **inverse document frequency** in **1972**: weight a word by how rare it is. With Stephen
 Robertson she worked out a probabilistic theory of relevance (**1976**), and Robertson's team at City University London
 tested formula after formula in their **Okapi** search system. Formula number 25 of their "best match" series, **BM25**,
-was introduced at the TREC-3 evaluation in **1994**, where it was among the best, and it has been the standard ranking
-formula ever since. In **2016** it became the default in Lucene (version 6) and so in Elasticsearch (version 5).
+was introduced at the TREC-3 evaluation in **1994**, where it was among the best. In **2016** it became the
+default in Lucene (version 6) and so in Elasticsearch (version 5).
 
 For merging rankings, Gordon Cormack, Charles Clarke and Stefan Büttcher showed in **2009** that a very simple rule,
 **reciprocal rank fusion**, beat more complicated methods in their tests.
@@ -139,7 +202,7 @@ a chunk's fused score = the sum over the rankings it appears in
 - A chunk ranked first in both lists gets 1/61 + 1/61 = 0.0328.
 - A chunk ranked first in one list and missing from the other gets only 1/61 = 0.0164.
 - The constant 60 makes the drop from one place to the next small, so no single list's first place can dominate. The
-  original paper picked 60 by experiment, and most systems keep it.
+  original paper picked 60 by experiment, and many systems keep it.
 
 :::diagram{name="rag-rrf"}
 The real CT-112 rankings. Dense search puts R-0301 11th; BM25 finds only R-0301. Its fused score adds both lists, so it
@@ -148,31 +211,76 @@ beats R-0503, which is first in one list only.
 
 `Index` (written for you) puts it together: `dense()` gives the 20 best chunk ids by meaning, `keyword()` up to 20 by
 BM25 (only chunks with a score above 0), and `hybrid()` fuses the two lists with your `rrf` and returns the top chunks.
+
+**Adding up totals in Python.** When several lists add something to the same name, a dict keeps the running total. Here two
+weeks of patrols add kilometres to each beat:
+
+```python
+>>> km = {}
+>>> for week in [{"B-01": 12, "B-07": 9}, {"B-10": 15, "B-01": 7}]:
+...     for beat, walked in week.items():
+...         km[beat] = km.get(beat, 0) + walked
+...
+>>> km
+{'B-01': 19, 'B-07': 9, 'B-10': 15}
+>>> sorted(km, key=lambda beat: -km[beat])
+['B-01', 'B-10', 'B-07']
+>>> for place, beat in enumerate(["B-01", "B-10", "B-07"], start=1):
+...     print(place, beat)
+...
+1 B-01
+2 B-10
+3 B-07
+```
+
+- `km.get(beat, 0)` is the total so far, or 0 for a beat that is not in the dict yet.
+- `sorted` over a dict gives its keys. The `key` function says by what to sort them, and the minus sign puts the largest
+  total first.
+- `enumerate` counts along with a list, as in chapter 8. With `start=1` it begins at 1 and not at 0.
 :::
 
 :::step{type=task task=rrf_fuse title="Your turn: reciprocal rank fusion" file="09-hybrid/fieldbook.py" line="298-302"}
-Write `rrf(rankings, k=60)`. `rankings` is a list of lists of ids, each best first.
+**The goal:** `rrf(rankings, k=60)` merges several rankings into one. `rankings` is a list of rankings, and each ranking is a
+list of ids, best first. You return a list of ids, the one with the highest fused score first. Every id appears once.
 
-1. Start an empty dict for the totals.
-2. For every ranking, and for every id with its rank (`for rank, item in enumerate(ranking, start=1)`), add
-   `1 / (k + rank)` to that id's total (`fused.get(item, 0.0) + ...`).
-3. Return the ids sorted by their totals, highest first: `sorted(fused, key=lambda item: -fused[item])`.
+| Call | Gives | Why |
+|---|---|---|
+| `rrf([["a", "b"], ["b", "c"]])` | `["b", "a", "c"]` | only b is in both lists |
+| `rrf([["a", "b", "c"], ["c", "d", "b"]], k=1)` | `["c", "b", "a", "d"]` | b has 1/3 + 1/4, more than a's 1/2 |
+| `rrf([["a", "b", "c"], ["c", "d", "b"]], k=0)` | `["c", "a", "b", "d"]` | with k = 0 a first place is worth more: a has 1/1, b only 1/2 + 1/3 |
 
-The usual slips:
+Two things to watch: the first place has rank **1**, and the caller wants the ids alone, without their scores.
+If two ids have the same total, either of them may come first.
 
-- `enumerate(ranking)` without `start=1`: the first place then counts as rank 0.
-- Returning the totals or `(id, total)` pairs instead of the ids alone.
+Write it in `09-hybrid/fieldbook.py`. Then try the three rows of the table:
+
+```bash run
+cd /workspace/09-hybrid
+python - <<'EOF'
+from fieldbook import rrf
+print(rrf([["a", "b"], ["b", "c"]]))
+print(rrf([["a", "b", "c"], ["c", "d", "b"]], k=1))
+print(rrf([["a", "b", "c"], ["c", "d", "b"]], k=0))
+EOF
+```
+
+```text
+['b', 'a', 'c']
+['c', 'b', 'a', 'd']
+['c', 'a', 'b', 'd']
+```
+
+When all three are right, press **Check**. Then ask the three questions of this chapter:
 
 ```bash run
 cd /workspace/09-hybrid && python hybrid_demo.py
 ```
-
-Press **Check**.
 :::
 
 :::step{type=try title="Where hybrid helps, and where it hurts"}
+This is what `hybrid_demo.py` prints:
+
 ```text
-$ python hybrid_demo.py
 CT-112
   dense (meaning): ['R-0503', 'R-0402', 'R-0304', 'R-0303', 'R-0405']
   BM25 (words):    ['R-0301']
@@ -193,7 +301,8 @@ Can tourists get out of the jeep to take photos?
 fusion puts it first (the picture above).
 
 **The snakebite: both agree.** The fused list keeps FM-4.6 (snakebite first aid) and R-0309 (the villager bitten near
-Rajur) at the top.
+Rajur) at the top. Each is first in one list and second in the other, so both have exactly the same total, 1/61 + 1/62.
+Which of them comes first depends on how your function is written. If yours shows R-0309 first, that is right, too.
 
 **The jeep: hybrid loses the answer.** Dense search had it right: FM-6.2 Visitor rules. But FM-6.2 says *visitors* and
 *vehicle*, and the question says *tourists*, *jeep* and *photos*. The only words they share are "the" and "to", so BM25
@@ -237,12 +346,13 @@ that repairs both cases.
 :::question
 The question is "Form P-7". Which search do you expect to rank FM-6.3 (drones and photography permits) first?
 :::
-- [ ] Only dense: it understands forms
-- [x] Both: "p-7" is a rare token (only FM-6.3 and one report contain it), and dense search also ranks FM-6.3 first
-- [ ] Neither
+- [ ] Only dense search, because only an embedding knows what a form is
+- [x] Both, because the code is rare and the topic is clear
+- [ ] Only BM25, because dense search never finds a code
 :::explain
-We ran it: dense, BM25 and hybrid all put FM-6.3 first and R-0310 (the drone flown without a P-7 permit) second. When the
-code is rare and the topic is clear, both searches agree, and fusion keeps them agreeing.
+We ran it: dense, BM25 and hybrid all put FM-6.3 first and R-0310 (the drone flown without a P-7 permit) second. "p-7" is a
+rare token, only these two chunks contain it, and the word "form" gives dense search a clear topic. So both searches agree,
+and fusion keeps them agreeing.
 :::
 :::
 
@@ -250,11 +360,12 @@ code is rare and the topic is clear, both searches agree, and fusion keeps them 
 :::question
 Why does RRF use ranks instead of adding the dense and BM25 scores?
 :::
-- [x] The scores are on different scales (best cosines here 0.63 to 0.86, best BM25 scores 3.9 to 14.9), so adding them lets BM25 dominate
-- [ ] Ranks are faster to compute
-- [ ] Scores are not available
+- [ ] Because ranks are whole numbers, and adding those is much faster
+- [ ] Because the two searches return only the order of the chunks, never a score
+- [x] Because the scores are on different scales, and BM25 would dominate
 :::explain
-You could rescale the scores first, but the right way to rescale depends on the data; positions need no tuning.
+The best cosines here were 0.63 to 0.86, the best BM25 scores 3.9 to 14.9. You could rescale the scores first, but the right
+way to rescale depends on the data; positions need no tuning.
 :::
 :::
 
@@ -262,9 +373,9 @@ You could rescale the scores first, but the right way to rescale depends on the 
 :::question
 In BM25, why does "the" add almost nothing to a score?
 :::
-- [ ] It is removed as a stopword
-- [x] It appears in almost every chunk, so its idf is close to zero
-- [ ] BM25 ignores words shorter than four letters
+- [x] Because it is in almost every chunk, so its idf is close to zero
+- [ ] Because `tokens` removes such words before the scores are computed
+- [ ] Because BM25 gives a short word less weight than a long one
 :::explain
 "the" is in 50 of the 55 chunks: idf 0.10, against 3.62 for "ct-112". No stopword list is needed: rarity does the work.
 (Chapter 1's keyword search used a stopword list instead.)

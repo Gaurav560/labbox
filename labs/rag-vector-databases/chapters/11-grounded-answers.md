@@ -44,31 +44,71 @@ message after it holds the sources and the question. Fieldbook's system message,
 | if the sources do not contain the answer, reply exactly "I could not find this in the Fieldbook." | one exact sentence that a program can recognise (it is stored as `NOT_FOUND`) |
 | at most four sentences | a ranger on a radio needs the instruction, not an essay |
 
-The answer also returns the sources' ids, so the app can show "from FM-5.3 and R-0409" with links.
+The answer also carries the ids of **all** the sources that the model was given, best first. The app needs them to know that
+[1] means FM-5.3. It should show only the ones that the answer cites: for this question the model gets five sources, and three
+of them score -8.5 or lower, so they are about something else.
+
+**Numbering a list in Python.** Two notices for the gates, numbered from 1, with an empty line between them:
+
+```python
+>>> notices = [{"gate": "Gate 2", "text": "Closed for repairs."}, {"gate": "Gate 5", "text": "Open until 17:30."}]
+>>> print("\n\n".join(f"{n}. {notice['gate']}\n{notice['text']}" for n, notice in enumerate(notices, start=1)))
+1. Gate 2
+Closed for repairs.
+
+2. Gate 5
+Open until 17:30.
+```
 :::
 
 :::step{type=task task=grounded_prompt title="Your turn: numbered sources" file="11-grounded-answers/fieldbook.py" line="365-370"}
-Write `grounded_messages(question, sources)`. It returns a list of two messages:
+**The goal:** `grounded_messages(question, sources)` builds the two messages for the model: the rules first, then the sources
+and the question. `sources` is a list of chunks, best first.
 
-1. `{"role": "system", "content": GROUNDED}`.
-2. `{"role": "user", "content": ...}`, where the content is, in order:
-   - `"Sources:"`, then a blank line;
-   - every source as two lines: `[1] FM-5.3: Fighting a ground fire` and then its text. Number them from 1 with
-     `enumerate(sources, start=1)`, and put a blank line between sources (`"\n\n".join(...)`);
-   - a blank line, then `"Question: "` followed by the question.
+- The first message has the role `"system"`, and its content is `GROUNDED`, exactly as it stands in the file.
+- The second has the role `"user"`, and its content looks like this:
 
-The usual slips:
+```text
+Sources:
 
-- Numbering from 0: the model then cites [0], and [1] points at the second source.
-- Using `s["text"]` without the id and title line: the app can no longer show which section a number means.
+[1] FM-5.3: Fighting a ground fire
+Never fight a crown fire.
 
-Press **Check**.
+[2] FM-5.1: The fire season
+15 February to 31 May.
+
+Question: What should the crew do when the treetops are burning?
+```
+
+What to watch:
+
+- The numbers start at 1. If they start at 0, the model cites [0] for the first source, and people look at the wrong one.
+- Each source has two lines: number, id and title on the first, its text on the second. Without the id, nobody can tell which
+  section a number means.
+- There is one empty line after `Sources:`, between two sources, and before `Question:`.
+
+Write it in `11-grounded-answers/fieldbook.py`. Then print your own text for these two sources:
+
+```bash run
+cd /workspace/11-grounded-answers
+python - <<'EOF'
+from fieldbook import grounded_messages
+sources = [{"id": "FM-5.3", "title": "Fighting a ground fire", "text": "Never fight a crown fire."},
+           {"id": "FM-5.1", "title": "The fire season", "text": "15 February to 31 May."}]
+system, user = grounded_messages("What should the crew do when the treetops are burning?", sources)
+print(user["content"])
+EOF
+```
+
+It must be the same as the text above, line for line. If it is, press **Check**.
 :::
 
 :::step{type=concept title="Do not ask when there is nothing to find" file="11-grounded-answers/fieldbook.py" line="362-379"}
 Some questions are simply not covered: the entry fee for foreign tourists, the capital of France. Retrieval still returns
 five chunks (it always returns the nearest ones; chapter 8 showed that), but they are about something else. You could
-send them to the model and trust it to say "not found". It usually does, but you pay for every call.
+send them to the model and trust it to say "not found". The lab's model, gpt-6-luna, does that well: we asked it the eight
+questions in the second table below, three times each, and it replied with exactly that sentence all 24 times. But every one of
+these calls read about 600 tokens and took about a second, for a question that has nothing to do with the sanctuary.
 
 The reranker's score gives a cheaper first line of defence. We ran the real two-stage search on all 26 test questions
 and on eight questions the documents do not answer, and noted the best reranker score of each:
@@ -107,49 +147,81 @@ model, whose instructions handle the rest. This -9.0 belongs to this reranker an
 other data, measure again.
 
 That is a general pattern: a cheap rule for the obvious cases, the expensive model for the subtle ones.
+
+**Asking the model from Python.** You have run programs that ask the model since chapter 1. Now you write such a call yourself.
+It takes the name of the model and the list of messages, and the text is inside the reply:
+
+```python
+>>> from openai import OpenAI
+>>> client = OpenAI()
+>>> reply = client.chat.completions.create(model="lab-chat", temperature=0, messages=[{"role": "user", "content": "Name one Indian animal that climbs trees. One word."}])
+>>> reply.choices[0].message.content
+'Monkey'
+```
+
+- `lab-chat` is the name that the lab's model gateway gives its chat model. `OpenAI()` already points at this gateway.
+- **temperature** controls how freely the model chooses its words. At 0 it takes its most likely word each time, so the same
+  question gives the same answer, or very nearly.
+- A model can give several replies at once, so `choices` is a list. We asked for one: `choices[0]`.
+
+**Two questions in one `if`.** `or` looks at its right side only when its left side is not true. So the first question can
+protect the second one:
+
+```python
+>>> photos = []
+>>> photos[0] == "blurred"
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+IndexError: list index out of range
+>>> not photos or photos[0] == "blurred"
+True
+```
+
+`not photos` is true for an empty list, so Python never gets to `photos[0]`. The other way round, it would stop with the same
+error as before.
 :::
 
 :::step{type=task task=refuse_unsure title="Your turn: no answer without a source" file="11-grounded-answers/fieldbook.py" line="373-379"}
-Write `answer(question, sources, client)`. `sources` are the reranked chunks from `two_stage`, best first, each with its
-`"rerank"` score. `client` is an OpenAI client; in the lab it is already pointed at the lab's model gateway, which gives
-its chat model the name `lab-chat`.
+**The goal:** `answer(question, sources, client)` answers the question from the sources, or says at once that there is nothing to
+find. `sources` are the reranked chunks from `two_stage`, best first, each with its `"rerank"` score.
 
-1. If there are no sources, or `sources[0]["rerank"] < MIN_RERANK`, return `{"answer": NOT_FOUND, "sources": []}`
-   **without** calling the model.
-2. Otherwise call `client.chat.completions.create(model="lab-chat", messages=grounded_messages(question, sources),
-   temperature=0)`.
-3. Return `{"answer": reply.choices[0].message.content, "sources": [s["id"] for s in sources]}`.
+| Situation | What it returns | Calls to the model |
+|---|---|---|
+| there are no sources at all | `{"answer": NOT_FOUND, "sources": []}` | none |
+| the best source scores below `MIN_RERANK` | `{"answer": NOT_FOUND, "sources": []}` | none |
+| every other case | `{"answer": the model's text, "sources": the ids of all the sources, in order}` | one |
 
-**temperature** controls how freely the model chooses its words. At 0 it takes its most likely word each time, so the same
-question gives the same answer, or very nearly.
+- Only the **best** source decides, and it is the first in the list. A best score of -7.6 is above -9.0, so that question goes to
+  the model, even if the other four score far worse.
+- An empty list has no first source. `sources[0]` stops with an `IndexError` there, so think about the order of your two
+  questions.
+- The call uses the model `lab-chat`, temperature 0, and the messages from your `grounded_messages`.
+- `client` is given to you, ready to use. Do not make another one.
 
-The usual slips:
-
-- Checking `sources[0]["rerank"]` before checking that `sources` is not empty: an empty list then raises an IndexError.
-- Returning the chunks themselves under `"sources"` instead of their ids.
+Write it in `11-grounded-answers/fieldbook.py`. Then ask four questions:
 
 ```bash run
 cd /workspace/11-grounded-answers && python ask.py
 ```
 
-Press **Check**.
+The first two get an answer with a number like `[1]`. The last one, about the entry fee, gets `I could not find this in the
+Fieldbook.` and an empty list of sources, because your gate stopped it before the model was asked. If it is so for you too,
+press **Check**. The next step goes through all four.
 :::
 
 :::step{type=try title="Four questions, four behaviours"}
-The best sources and their scores below are what the search returns every time. The answers come from the language model,
-so your wording may differ a little. This is a real run; we ran it again on 25 November, in a lab machine through the
-lab's model gateway, and got the same answers word for word.
+This is what `ask.py` prints. The best sources and their scores are the same every time. The answers come from the language
+model, so your words may differ a little.
 
 ```text
-$ python ask.py
 What should the crew do when the treetops are burning?
   best source: FM-5.3 (4.0)
-  When the treetops are burning, the crew should never fight a crown fire. Instead, they should move everyone to a fire line or a burnt area and wait for the fire to reach it [1].
+  Do not fight the fire. Move everyone to a fire line or burnt area and wait for the fire to reach it. [1]
   sources: ['FM-5.3', 'R-0409', 'FM-3.3', 'R-0306', 'FM-5.1']
 
 Which animal injures the most people?
   best source: FM-4.5 (6.8)
-  The sloth bear injures more people in India than any other wild animal, primarily because it attacks when surprised at close range [1].
+  The sloth bear injures more people in India than any other wild animal. [1]
   sources: ['FM-4.5', 'FM-4.1', 'FM-4.6', 'FM-8.1', 'FM-7.3']
 
 How many tigers live in Vanrai?
@@ -166,7 +238,8 @@ What is the entry fee for a foreign tourist?
 Four questions, four different paths through `answer`:
 
 1. **The treetops.** Best source FM-5.3 (4.0): the gate opens, and the model answers from it and cites **[1]**. The
-   answer repeats the manual's rule (never fight a crown fire, move to a fire line) instead of generic fire advice.
+   answer repeats the manual's rule: do not fight this fire, move to a fire line. We also asked the model the same question
+   without any sources. It gave five points of sensible general advice, and a fire line was not among them.
 2. **The most injuries.** FM-4.5 scores 6.8. The answer names the sloth bear, as FM-4.5 does ("The sloth bear injures
    more people in India than any other wild animal"), and cites [1]. You can open FM-4.5 and check every word.
 3. **How many tigers.** The best source, FM-4.3 about leopards near villages, scores 0.6: above the gate, so the model is
@@ -175,19 +248,6 @@ Four questions, four different paths through `answer`:
    the deep dive comes back to this.)
 4. **The entry fee.** Best source -9.6, below `MIN_RERANK`: Fieldbook answers at once, **without calling the model**, and
    lists no sources. That question cost nothing.
-
-One more, the question from the "Guess first" step below:
-
-```text
-$ python ask.py "Who is the Range Forest Officer?"
-Who is the Range Forest Officer?
-  best source: FM-8.2 (3.3)
-  I could not find this in the Fieldbook.
-  sources: ['FM-8.2', 'FM-7.3', 'FM-1.3', 'FM-4.7', 'FM-8.1']
-```
-
-FM-8.2 says that "the Range Forest Officer decides" the compensation, so the reranker scores it well, but it never gives
-a name. A model without the "only from the sources" rule might well have invented one.
 
 The answer to the second question: a sloth bear, here carrying her cubs on her back.
 
@@ -206,8 +266,8 @@ Scholars have cited their sources for centuries. Printed footnotes appeared in t
 scholarly books by the **1700s**, so that readers could check claims for themselves. Wikipedia made "citation needed"
 famous in the **2000s**. For language models, the RAG paper (**2020**) grounded answers in retrieved passages, and in
 **2021** OpenAI's WebGPT trained a model to search the web and collect references for its answers. Since **2023**,
-assistants that cite their sources have become the expected form for answering from documents, and "answer only from the
-sources, and say when they are silent" is a first rule of most RAG prompts.
+assistants that cite their sources have become common, and "answer only from the sources, and say when they are silent"
+is a rule in many RAG prompts.
 
 :::solved
 **Answers that can be checked, and silence when there is nothing to say.** Trust comes from being able to verify, not
@@ -229,23 +289,47 @@ from sounding sure.
 "Who is the Range Forest Officer?" passes the gate (its best chunk scores 3.3). The sources mention the officer's role
 but never a name. What should a good answer be?
 :::
-- [ ] The most likely name for an Indian forest officer
-- [x] "I could not find this in the Fieldbook.", because the sources do not contain a name
-- [ ] A description of the officer's duties, presented as the answer
+- [x] "I could not find this in the Fieldbook."
+- [ ] The most likely name, from what the model has learned about forest officers in India
+- [ ] A description of the officer's duties, as the closest thing to an answer
 :::explain
-The gate lets it through; the instructions must catch it. Try it with `python ask.py "Who is the Range Forest Officer?"`.
+The sources do not contain a name, and the rule says what to reply then. The gate lets the question through, so the
+instructions have to catch it. The next step asks it for real.
 :::
+:::
+
+:::step{type=try title="The officer without a name"}
+```bash run
+cd /workspace/11-grounded-answers && python ask.py "Who is the Range Forest Officer?"
+```
+
+```text
+Who is the Range Forest Officer?
+  best source: FM-8.2 (3.3)
+  I could not find this in the Fieldbook.
+  sources: ['FM-8.2', 'FM-7.3', 'FM-1.3', 'FM-4.7', 'FM-8.1']
+```
+
+FM-8.2 says that "the Range Forest Officer decides" the compensation, so the reranker scores it well, but it never gives
+a name.
+
+What does the rule add? We sent the same sources again, without "answer only from the numbered sources" and without the fixed
+sentence. This model still did not invent a name. It wrote: *"The sources don't name the Range Forest Officer. They say the
+officer works through the Range Forest Office in Vanrai village."* That is honest, but every such answer has other words, and no
+program can recognise them all. With the rule, "not found" is always the same sentence. And do not count on every model to stay
+this careful: when you change the model, ask your unanswerable questions again.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why number the sources [1], [2] instead of only using their ids?
 :::
-- [x] Short numbers are easy for the model to cite and for a program to map back to the chunks
-- [ ] Ids cannot be put in a prompt
-- [ ] The model reads numbers faster
+- [ ] Because a model cannot repeat an id like FM-5.3 without making mistakes
+- [x] Because short numbers are easy to cite and easy to map back
+- [ ] Because numbers cost no tokens in a prompt, and ids do
 :::explain
-Either works; numbers keep citations short and uniform. The app maps [2] back to R-0409 using the sources list.
+Either works: in chapter 1 the model cited ids. Numbers keep the citations short and all of the same form. The app maps [2] back
+to R-0409 using the sources list.
 :::
 :::
 
@@ -253,12 +337,13 @@ Either works; numbers keep citations short and uniform. The app maps [2] back to
 :::question
 Why not set MIN_RERANK higher, say 0, to block more unanswerable questions?
 :::
-- [ ] It would make answers slower
-- [x] It would also block real questions in everyday words (three scored between -8.0 and -6.6), and refusing a real question is a failure too
-- [ ] The reranker cannot score above 0
+- [ ] Because more questions would then go to the model, and that costs more
+- [ ] Because the reranker never gives a score above 0, so nothing would pass
+- [x] Because it would refuse some of the real questions as well
 :::explain
 A threshold trades one error for another. At 0 it would block 6 of the 8 unanswerable questions, but also 3 of the 26
-real ones. Measure both kinds before choosing, as the tables above do.
+real ones: those in everyday words, which scored between -8.0 and -6.6. Refusing a real question is a failure too. Measure both
+kinds before choosing, as the tables above do.
 :::
 :::
 

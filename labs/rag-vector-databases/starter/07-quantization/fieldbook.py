@@ -16,12 +16,12 @@ should so that the their them then there they this to was we what when where whi
 
 def load_sections(path="data/manual.md"):
     """The manual's sections: [{"id": "FM-4.2", "title": "Meeting a tiger", "text": "..."}, ...].
-    (You will write this yourself in chapter 4, as section_chunks.)"""
-    sections = []
-    for block in Path(path).read_text().split("\n## ")[1:]:
-        heading, _, body = block.partition("\n")
-        number, _, title = heading.partition(" ")
-        sections.append({"id": number, "title": title, "text": " ".join(body.split())})
+    The cutting itself is the work of section_chunks, further down in this file."""
+    # Until chapter 3 this function cut the manual by itself. From chapter 4 on it uses your own
+    # section_chunks. Now only one place in the program knows where a section starts and ends,
+    # and when the layout of the manual changes, only that place has to change.
+    text = Path(path).read_text()
+    sections = section_chunks(text)
     return sections
 
 
@@ -224,9 +224,9 @@ def smallest_ef(index, queries, truth, k=10, target=0.95, choices=(16, 32, 64, 1
 def quantize_int8(m):
     """Every column squeezed into whole numbers from -127 to 127. Returns (codes as int8, one float32 scale per
     column); codes * scales is close to m, in a quarter of the memory."""
-    # TODO (task quantize_int8): for each column, find its largest absolute value and divide by 127: that is the
-    #   column's scale (use 1 where a column is all zeros). Divide m by the scales, round, and store as np.int8.
-    #   Return (codes, scales as float32).
+    # TODO (task quantize_int8): give every column its own scale, so that its largest number, whatever its sign, becomes
+    #   127 or -127. A column of zeros gets the scale 1. Return the pair (codes, scales): the rounded whole numbers as
+    #   np.int8, and one np.float32 per column.
     raise NotImplementedError("task quantize_int8")
 
 
@@ -247,7 +247,7 @@ def hamming(query_bits, codes):
 
 def binary_search(query, codes, vectors, k=10, candidates=100):
     """Shortlist by Hamming distance on the bits, then rescore the shortlist with the full vectors."""
-    # TODO (task binary_rescore): measure the Hamming distance from the query's bits (binary_codes(query)[0]) to
-    #   every row of codes. Keep the `candidates` rows with the smallest distances (np.argpartition), score just
-    #   those rows exactly with the float vectors, and return the k best as (row, score) pairs, best first.
+    # TODO (task binary_rescore): let the bits choose the `candidates` rows that differ least from the query, or all
+    #   rows if there are fewer. Score only these with their full vectors, and return the k best as (row, score)
+    #   pairs, best first. A row is a row of the whole collection.
     raise NotImplementedError("task binary_rescore")

@@ -6,17 +6,24 @@ def test_normalize():
         import numpy as np
         import fieldbook as fb
         one = fb.normalize([3, 4])
+        if one is None:
+            return r.failed("normalize", "normalize returned None. End the function with a return of the scaled array.")
         if not np.allclose(one, [0.6, 0.8]):
             return r.failed("normalize", "A single vector [3, 4] has length 5, so it becomes [0.6, 0.8].", [0.6, 0.8], np.round(one, 3).tolist())
         m = np.array([[3, 4], [1, 0], [0, 2]], dtype=np.float32)
-        got = fb.normalize(m)
+        try:
+            got = fb.normalize(m)
+        except ValueError as e:
+            return r.failed("normalize", f"With a matrix of 3 rows NumPy stopped: {str(e).strip()}. The lengths must stand in a column next to "
+                            "the rows: keepdims=True keeps them there.")
         if np.allclose(got, m / np.linalg.norm(m)):
             return r.failed("normalize", "Every row needs its own length: pass axis=-1 and keepdims=True to np.linalg.norm, "
                             "or the whole matrix is divided by one number.", [[0.6, 0.8], [1, 0], [0, 1]], np.round(got, 3).tolist())
         if not np.allclose(got, [[0.6, 0.8], [1, 0], [0, 1]], atol=1e-5):
             return r.failed("normalize", "Each row divided by its own length.", [[0.6, 0.8], [1, 0], [0, 1]], np.round(got, 3).tolist())
-        if got.dtype != np.float32:
-            return r.failed("normalize", "Return float32.", "float32", got.dtype)
+        if got.dtype != np.float32 or getattr(one, "dtype", None) != np.float32:
+            return r.failed("normalize", "Return float32 numbers, for a list as well as for a matrix: np.asarray(m, dtype=np.float32) "
+                            "turns both into such an array.", "float32", got.dtype if got.dtype != np.float32 else getattr(one, "dtype", type(one).__name__))
         r.passed("normalize", "Length-1 vectors: now a dot product is the cosine, and a whole matrix can be scored in one product.")
     r.task("normalize", check)
 
@@ -45,9 +52,20 @@ def test_top_k():
             return r.failed("top_k", "Score every row with matrix @ query and take the highest.", want, rows)
         if not all(isinstance(row, int) and isinstance(s, float) for row, s in got):
             return r.failed("top_k", "Return plain Python ints and floats (int(i), float(score)), not NumPy numbers.")
-        if not r.close(got[0][1], scores[want[0]]):
-            return r.failed("top_k", "Each pair is (row, that row's score).", round(float(scores[want[0]]), 4), round(got[0][1], 4))
-        if len(fb.top_k(q, m[:3], k=10)) != 3:
-            return r.failed("top_k", "When k is larger than the number of rows, return every row (k = min(k, rows)).", 3, len(fb.top_k(q, m[:3], k=10)))
+        if not all(r.close(s, scores[row]) for row, s in got):
+            return r.failed("top_k", "Each pair is (row, that row's score).", [round(float(scores[row]), 4) for row in want], [round(s, 4) for _, s in got])
+        many = [row for row, _ in fb.top_k(q, m, k=300)]          # argpartition often returns a few rows in order by luck, never 300
+        if many != [int(i) for i in np.argsort(-scores)[:300]]:
+            return r.failed("top_k", "With k=300 the pairs are not in order, best first. argpartition only gathers the k best; sort those k by "
+                            "their scores afterwards. (With a small k they often come out in order by luck.)" if sorted(many) == sorted(int(i) for i in np.argsort(-scores)[:300])
+                            else "With k=300 those are not the 300 rows with the highest scores.",
+                            [int(i) for i in np.argsort(-scores)[:5]], many[:5])
+        try:
+            few = fb.top_k(q, m[:3], k=10)
+        except ValueError as e:
+            return r.failed("top_k", f"A matrix with 3 rows and k=10 stopped with: {e}. When k is larger than the number of rows, return every row: "
+                            "make k no larger than the number of scores first.")
+        if len(few) != 3:
+            return r.failed("top_k", "When k is larger than the number of rows, return every row.", 3, len(few))
         r.passed("top_k", "Exact nearest neighbours: one matrix product and a partial sort. Every vector database is measured against this answer.")
     r.task("top_k", check)
