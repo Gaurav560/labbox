@@ -328,7 +328,7 @@ was missed. Rivals are fixed per week. The dashboard's ticker names only learner
 | `MAX_FILE_BYTES` | Max file size for the editor API. |
 | `CORS_ORIGINS` | Comma-separated origins. |
 | `ALLOW_SIGNUP` | `true` or `false`. |
-| `LLM_MODELS` | Model aliases for the LLM gateway: `alias=provider/model,...` (default: OpenAI gpt-4o-mini and text-embedding-3-small, `OPENAI_API_KEY` from `.env`). |
+| `LLM_MODELS` | Model aliases for the LLM gateway: `alias=provider/model,...` (default: OpenAI gpt-6-luna and text-embedding-3-small, `OPENAI_API_KEY` from `.env`). |
 | `OLLAMA_URL` | Where Ollama answers (default `http://127.0.0.1:11434`, started by `scripts/ollama.sh`). |
 | `LLM_DAILY_TOKENS` / `LLM_RPM` / `LLM_MAX_TOKENS` | Per-user AI budget: tokens a day, requests a minute, reply cap. |
 | `LLM_GATEWAY_PORT` / `LLM_GATEWAY_HOST` | Gateway port (9000); host defaults to the Docker bridge address. |
@@ -613,7 +613,7 @@ chapter (`solution/<folder>/apply.sh`), and `test_test_lab` skips them where Sys
 ### AI labs and the LLM gateway (Phase E)
 
 The backend also serves the LLM gateway on port 9000, bound to the Docker bridge address.
-By default every alias goes to OpenAI (`lab-chat`, `lab-chat-smart` and `ai-chat` = gpt-4o-mini, `lab-embed`
+By default every alias goes to OpenAI (`lab-chat`, `lab-chat-smart` and `ai-chat` = gpt-6-luna, `lab-embed`
 and `ai-embed` = text-embedding-3-small, using `OPENAI_API_KEY` from `.env`), within the daily budgets. For free
 local models instead, run `scripts/ollama.sh` (Ollama in Docker, localhost only) and map the aliases to
 `ollama/...` in `LLM_MODELS`, for example `lab-chat=ollama/qwen2.5:0.5b,lab-code=ollama/qwen2.5-coder:1.5b`.
