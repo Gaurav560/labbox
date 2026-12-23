@@ -845,7 +845,7 @@ function TryExceptFlow() {
   );
 }
 
-/** Python from zero, chapter 15: what happens in pen = Item("pen", 15), played step by step. */
+/** Python from zero, chapter 16: what happens in pen = Item("pen", 15), played step by step. */
 function ObjectCreation() {
   return (
     <SketchSteps
@@ -1011,7 +1011,7 @@ function JsStackTrace() {
   );
 }
 
-/** JavaScript from zero, chapter 15: the event loop, played step by step on the four-line puzzle. */
+/** JavaScript from zero, chapter 16: the event loop, played step by step on the four-line puzzle. */
 function JsEventLoop() {
   return (
     <SketchSteps
@@ -1095,7 +1095,7 @@ function LatencyLadder() {
       intro="Press Play to climb down the ladder. Each rung is a place data can live, and each is far slower than the one above."
       label="the CPU cache answers in half a nanosecond; main memory in about 100 nanoseconds; an SSD read in about 150 microseconds; a round trip inside a data centre in about half a millisecond; a hard disk seek in about 10 milliseconds; a packet across the world in about 150 milliseconds"
       steps={[
-        { label: "CPU cache: 0.5 ns", says: "Data the processor just used. If memory took one second, this would take a blink." },
+        { label: "CPU cache: 0.5 ns", says: "Data the processor just used, 200 times faster than RAM. If memory took one second, this would take 5 thousandths of a second." },
         { label: "RAM: 100 ns", says: "Main memory, where Redis keeps everything. Our one-second yardstick." },
         { label: "SSD read: 150 µs", says: "About 1,500 times slower than RAM. On our scale: 25 minutes." },
         { label: "Data centre round trip: 0.5 ms", says: "Asking another server in the same building. On our scale: 1 hour 23 minutes." },
