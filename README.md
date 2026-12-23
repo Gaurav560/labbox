@@ -73,6 +73,7 @@ cd backend
 
 cd frontend
 npm run test:e2e                   # browser flow in your installed Chrome; needs the backend, Vite and Docker running
+npm run test:labs                  # every chapter of every lab in the browser, done as a learner (LABBOX_LABS=<lab> for one lab)
 ```
 
 The browser tests sign up fresh users. One walks a lab with the keyboard, answers a predict, reveals a

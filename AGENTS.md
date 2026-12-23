@@ -55,6 +55,10 @@ Backend venv: `backend/.venv`. Frontend: `frontend/`. Playwright uses the system
   quick-start mode); run it only when a change touches the database, migrations or the no-Redis fallbacks;
   `.venv/bin/pytest -m "not docker"` for the fast set; `cd frontend && npm run test:e2e` (29 tests,
   needs backend, Vite and Docker running); `scripts/labbox validate --strict` (all labs must pass).
+  `npm run test:labs` (24 December) opens every chapter of every lab in a real browser, saves the solution and presses
+  Check (`LABBOX_LABS=<lab>`, `LABBOX_LABS_WORKERS=4`): run it for a lab you changed, and for all of them before a release.
+  Use `127.0.0.1`, not `localhost`, in `LABBOX_URL` when the pages are served by `vite preview`: every request Playwright
+  itself sends to `localhost` waited ten seconds there.
 - Last known state: green (10 December, after listing the Kubernetes course: lab valid strict, test-lab green for all 25 chapters in about 20 minutes, 45 lab and content tests; 10 December, early morning, after listing the Docker course: 31 labs valid strict, see CHANGELOG for the test run; 9 December, night, before the Docker course: 618 backend tests on Postgres and Redis with Docker in 49 minutes (one sign-up-limit failure from parallel runs, green rerun), then 529 fast and 9 Sysbox tests after check.mode machine; 7 December, after leaderboard release 3, quiz battles and challenges: 563 backend tests on
   Postgres and Redis with Docker in 48 minutes (test-lab for every course and the challenges lab; three failures fixed or
   rerun: the challenges lab's .dockerignore and its 6-step chapters, a Docker hiccup in mcp-production's test-lab),
