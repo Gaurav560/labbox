@@ -4540,8 +4540,7 @@ function RagFlow() {
       <text className="dg-note" x={42} y={327}>4. generate: the model reads the prompt</text>
       <g className="dg-box dg-highlight">
         <rect x={0} y={342} width={440} height={56} rx={8} />
-        <text x={220} y={365} textAnchor="middle" style={t}>You should change the batteries of every camera</text>
-        <text x={220} y={385} textAnchor="middle" style={t}>trap every 21 days. [FM-3.2]</text>
+        <text x={220} y={375} textAnchor="middle" style={t}>Change the batteries every 21 days. [FM-3.2]</text>
       </g>
       <text className="dg-note" x={0} y={420}>The answer names its section, so anyone can open FM-3.2</text>
       <text className="dg-note" x={0} y={438}>and check it.</text>
@@ -4714,7 +4713,7 @@ function RagHnsw() {
       <text className="dg-note" x={334} y={284} textAnchor="middle">question</text>
       <text className="dg-note" x={0} y={312}>Each hop moves to the linked node closest to the question.</text>
       <text className="dg-note" x={0} y={332}>Real result, 100,000 synthetic vectors, efSearch 64:</text>
-      <Box x={0} y={340} w={440} h={30} label="recall 98.9%, 0.19 ms a question (brute force: 6.57 ms)" tone="highlight" />
+      <Box x={0} y={340} w={440} h={30} label="recall 98.9%, 0.18 ms a question (brute force: 6.76 ms)" tone="highlight" />
     </Svg>
   );
 }
@@ -4835,10 +4834,10 @@ function RagTwoStage() {
     <Svg viewBox="0 0 440 432" label="Hybrid search ranks FM-6.2 eighth of 20 candidates for the jeep question; the cross-encoder reads all 20 with the question and puts FM-6.2 first">
       <text className="dg-note" x={0} y={16}>Can tourists get out of the jeep to take photos?</text>
       <text className="dg-label" x={0} y={54}>Stage 1: hybrid search</text>
-      <text className="dg-note" x={0} y={74}>55 chunks to 20, under 0.1 s</text>
+      <text className="dg-note" x={0} y={74}>55 chunks to 20, about 6 ms</text>
       <text className="dg-note" x={0} y={92}>fused order, first 8:</text>
       <text className="dg-label" x={rx} y={54}>Stage 2: cross-encoder</text>
-      <text className="dg-note" x={rx} y={74}>reads all 20, about 1.4 s</text>
+      <text className="dg-note" x={rx} y={74}>reads all 20, about 0.5 s</text>
       <text className="dg-note" x={rx} y={92}>best 5 (score):</text>
       <line className="dg-arrow" x1={w} y1={y(7) + h / 2} x2={rx} y2={y(0) + h / 2} style={{ markerEnd: "none", opacity: 0.6 }} />
       <g className="dg-cells-small">
@@ -4890,10 +4889,10 @@ function RagGate() {
 function RagEval() {
   // Real output of evaluate.py on the 26 test questions.
   const rows: [string, number, number, string][] = [
-    ["keywords (chapter 1)", 50, 77, "4 ms"],
-    ["dense (chapter 3)", 77, 92, "20 ms"],
-    ["hybrid (chapter 9)", 58, 92, "23 ms"],
-    ["hybrid + rerank (chapter 10)", 88, 100, "1,696 ms"],
+    ["keywords (chapter 1)", 50, 77, "1 ms"],
+    ["dense (chapter 3)", 77, 92, "5 ms"],
+    ["hybrid (chapter 9)", 58, 92, "6 ms"],
+    ["hybrid + rerank (chapter 10)", 88, 100, "385 ms"],
   ];
   const W = 340;
   return (
@@ -4924,9 +4923,9 @@ function RagService() {
   // One POST /ask through app.py; times measured on the lab machine's 2 CPUs.
   const steps: [string, string, BoxTone][] = [
     ["POST /ask  {\"question\": ...}", "422 if the body is wrong", "plain"],
-    ["index(): built once", "first request only: 6 to 9 s", "plain"],
-    ["find(): hybrid search", "at most 40, then filters", "plain"],
-    ["rerank the first 20", "70 ms each, about 1.4 s", "accent"],
+    ["index(): built once", "first request only: about 2 s", "plain"],
+    ["find(): hybrid search", "filters first, then the best 20", "plain"],
+    ["rerank the first 20", "25 ms each, about 0.5 s", "accent"],
     ["gate: best score below -9.0?", "yes: NOT_FOUND, no model call", "highlight"],
     ["model: lab-chat", "answer with [n] citations", "plain"],
     ["JSON  {answer, sources}", "back to the phone", "copy"],

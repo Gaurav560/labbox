@@ -27,3 +27,6 @@ frontend/playwright-report/
 
 # Cover photo candidates (labbox cover)
 tools/.covers/
+
+# Which starter files earlier releases had (scripts/labbox starter-history, made by every release)
+labs/.starter-history.json

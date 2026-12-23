@@ -796,6 +796,8 @@ function LabWorkspace() {
     setDrawerOpen(true);
     try {
       await saveAll();
+      // VS Code saves half a second after the last key (files.autoSave, backend/app/ide.py): a quick click on Check waits for it.
+      if (useIde) await new Promise((r) => window.setTimeout(r, 700));
       const res = await api.check(labId, chapterId);
       setResult(res);
       window.dispatchEvent(new CustomEvent("labbox:check-done")); // Jarvis looks again: stuck on this task? (step 2)
