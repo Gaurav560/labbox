@@ -162,7 +162,7 @@ def check_server_memory() -> None:
 
 def _running_for(user_id: int) -> list:
     return containers.mine(containers.client().containers.list(
-        filters={"label": containers.label_filter("labbox.kind=workspace", f"labbox.user={user_id}"), "status": "running"}
+        ignore_removed=True, filters={"label": containers.label_filter("labbox.kind=workspace", f"labbox.user={user_id}"), "status": "running"}
     ))
 
 

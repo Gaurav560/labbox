@@ -147,7 +147,7 @@ def networks_job(min_age: float = NETWORK_MIN_AGE_SECONDS) -> tuple[bool, str]:
         machine = containers.container_name(int(user), lab)
         # The same lock as starting the machine, so a learner arriving right now is never cut off.
         with shared.lock(machine, wait=30):
-            group = containers.mine(client.containers.list(all=True, filters={"label": [f"labbox.user={user}", f"labbox.lab={lab}"]}))
+            group = containers.mine(client.containers.list(ignore_removed=True, all=True, filters={"label": [f"labbox.user={user}", f"labbox.lab={lab}"]}))
             if group:
                 continue
             try:

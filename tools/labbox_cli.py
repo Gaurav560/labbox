@@ -604,7 +604,7 @@ def _test_live(lab: LabConfig, folder: Path) -> bool:
                         print(f"    ✗ {r.task}: should {'PASS' if want else 'FAIL'} on {label}: {r.message}")
         return ok
     finally:
-        for c in containers.client().containers.list(all=True, filters={"name": ws.container_name}):
+        for c in containers.client().containers.list(ignore_removed=True, all=True, filters={"name": ws.container_name}):
             c.remove(force=True)
         services.remove_services(lab, ws, wipe_data=True)
         try:
@@ -1371,7 +1371,7 @@ def cmd_test_accounts(args: argparse.Namespace) -> int:
     # Only this instance's (INSTANCE in .env): a dev cleanup never touches the live site's machines, and back.
     from app import containers as lab_containers
 
-    machines = [c for c in lab_containers.mine(client.containers.list(all=True, filters={"label": "labbox.user"}))
+    machines = [c for c in lab_containers.mine(client.containers.list(ignore_removed=True, all=True, filters={"label": "labbox.user"}))
                 if c.labels.get("labbox.user") in ids]
     networks = [n for n in lab_containers.mine(client.networks.list(filters={"label": "labbox.user"}))
                 if (n.attrs.get("Labels") or {}).get("labbox.user") in ids]

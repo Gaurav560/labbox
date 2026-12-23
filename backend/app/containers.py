@@ -707,7 +707,7 @@ def reset_workspace(session: Session, user: User, lab: LabConfig) -> Workspace:
 
 
 def running_workspace_containers() -> dict[str, Container]:
-    found = mine(client().containers.list(filters={"label": label_filter("labbox.kind=workspace")}))
+    found = mine(client().containers.list(ignore_removed=True, filters={"label": label_filter("labbox.kind=workspace")}))
     return {c.name: c for c in found}
 
 
@@ -740,7 +740,7 @@ def stop_idle(session: Session, older_than: datetime) -> list[str]:
 
 def remove_old_check_containers(max_age_seconds: float) -> list[str]:
     removed = []
-    for c in mine(client().containers.list(all=True, filters={"label": label_filter("labbox.kind=check")})):
+    for c in mine(client().containers.list(ignore_removed=True, all=True, filters={"label": label_filter("labbox.kind=check")})):
         created = datetime.fromisoformat(c.attrs["Created"].split(".")[0].rstrip("Z"))
         if (utcnow() - created).total_seconds() > max_age_seconds:
             c.remove(force=True)
