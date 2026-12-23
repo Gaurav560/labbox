@@ -34,7 +34,7 @@ def field_match(field, got, truth):
 
 def eval_report(golden, run):
     """{field: percent right, 1 decimal} for each of FIELDS, plus "all_fields": the percent of emails with every field
-    right. An email the run could not read (None) is wrong on every field."""
+    right. An email the run could not read (None), or does not contain, is wrong on every field."""
     right = {f: 0 for f in FIELDS}
     whole = 0
     for case in golden:

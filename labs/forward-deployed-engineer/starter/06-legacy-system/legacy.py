@@ -12,8 +12,8 @@ TAGS = {"number": "policy_no", "start": "start_date", "end": "end_date"}  # the 
 
 def parse_policy(xml_text):
     """The <policy> XML as a dict with our names (TAGS), sum_insured and deductible as ints, the rest as strings."""
-    # TODO (task fetch_policy): ET.fromstring(xml_text) gives the <policy> element. For each child, the key is
-    # TAGS.get(child.tag, child.tag) and the value child.text; the tags in NUMBERS become int.
+    # TODO (task fetch_policy): one entry for every child of <policy>, under OUR name for it (TAGS has the ones that
+    # change). The keys in NUMBERS hold whole numbers, all the others text.
     return {}
 
 
@@ -29,8 +29,8 @@ def fetch_policy(number, client=httpx):
 def fetch_with_retry(number, attempts=3, wait=0.2, client=httpx):
     """fetch_policy, tried again when the system answers 503 (busy): at most `attempts` tries, waiting `wait` seconds
     before the second try and twice as long before each later one. Any other error, or 503 on the last try, is raised."""
-    # TODO (task retry_busy): loop over the tries. Catch httpx.HTTPStatusError; if its response.status_code is 503 and
-    # this is not the last try, time.sleep(wait * 2 ** try_number) and go round again; otherwise raise it.
+    # TODO (task retry_busy): try again only when the system was busy, after a wait that doubles each time. Every other
+    # error, and a busy answer on the last try, goes straight to the caller.
     return fetch_policy(number, client)
 
 

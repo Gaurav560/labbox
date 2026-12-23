@@ -28,7 +28,7 @@
   "fields": {
    "policy_no": "DS-POL-40148",
    "vehicle_reg": "MH12EF5678",
-   "incident_date": "2023-10-06",
+   "incident_date": "2026-10-06",
    "incident_type": "flood",
    "amount_rs": null,
    "photos_attached": true
@@ -50,9 +50,9 @@
  {
   "email_id": "E-05",
   "fields": {
-   "policy_no": "null",
+   "policy_no": null,
    "vehicle_reg": "MH12JK3456",
-   "incident_date": "2023-10-07",
+   "incident_date": "2026-10-07",
    "incident_type": "accident",
    "amount_rs": 18000,
    "photos_attached": true
@@ -89,7 +89,7 @@
    "policy_no": "DS-POL-40296",
    "vehicle_reg": "MH12KL4455",
    "incident_date": "2026-10-09",
-   "incident_type": "other",
+   "incident_type": "accident",
    "amount_rs": 32000,
    "photos_attached": true
   },
@@ -124,7 +124,7 @@
   "fields": {
    "policy_no": "DS-POL-40407",
    "vehicle_reg": "MH12RS1010",
-   "incident_date": "2023-10-12",
+   "incident_date": "2026-10-12",
    "incident_type": "accident",
    "amount_rs": 3800,
    "photos_attached": true
@@ -196,7 +196,7 @@
   "fields": {
    "policy_no": "DS-POL-40629",
    "vehicle_reg": "MH12CC7070",
-   "incident_date": "2023-10-17",
+   "incident_date": "2026-10-17",
    "incident_type": "theft",
    "amount_rs": null,
    "photos_attached": false
@@ -280,7 +280,7 @@
   "fields": {
    "policy_no": "DS-POL-40370",
    "vehicle_reg": "MH14HJ5656",
-   "incident_date": "2026-10-24",
+   "incident_date": null,
    "incident_type": "other",
    "amount_rs": 61000,
    "photos_attached": false
@@ -295,7 +295,7 @@
    "incident_date": "2026-10-25",
    "incident_type": "theft",
    "amount_rs": 38000,
-   "photos_attached": true
+   "photos_attached": false
   },
   "problem": null
  },
@@ -326,7 +326,7 @@
  {
   "email_id": "E-28",
   "fields": {
-   "policy_no": "DS-POL-40999",
+   "policy_no": null,
    "vehicle_reg": "MH12NN8989",
    "incident_date": "2026-10-28",
    "incident_type": "accident",

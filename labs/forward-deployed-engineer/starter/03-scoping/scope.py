@@ -20,15 +20,15 @@ PARTS = ["metric", "baseline", "target", "unit", "by"]
 
 def pilot_slice(claims):
     """The claims the pilot handles: two-wheelers, sent by email, for Rs 50,000 or less."""
-    # TODO (task pilot_slice): keep a claim only if all three hold: vehicle is "two-wheeler", channel is "email",
-    # and int(amount_rs) is 50000 or less. Return the list, in the same order.
+    # TODO (task pilot_slice): keep only the claims that the docstring describes, in the order they came. (Every value
+    # from a CSV file is text, also the amount.)
     return []
 
 
 def missing_parts(goal):
     """The parts a measurable goal still lacks, in the order of PARTS."""
-    # TODO (task measurable_goal): a part is missing when its key is absent, or empty. "baseline" and "target" must
-    # also be numbers (int or float), or they count as missing. Return the missing names, in PARTS order.
+    # TODO (task measurable_goal): which of PARTS does this goal not have, or leave empty? A baseline or a target that
+    # is not a number counts as missing too; a baseline of 0 is a number.
     return []
 
 

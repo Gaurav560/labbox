@@ -61,14 +61,18 @@ def failure_table(golden, run):
 
 if __name__ == "__main__":
     golden = load_golden()
-    for name in ("v1", "v2"):
+    for name in ("v1", "v2", "nov"):
         table, examples = failure_table(golden, load_run(f"data/run_{name}.json"))
         print(f"run {name}: {sum(table.values())} wrong fields")
         for (field, kind), n in table.most_common():
             print(f"   {n} x {field:<15} {kind:<9} e.g. {examples[(field, kind)]}")
-    run = load_run("data/run_v1.json")
-    fixed = {k: (fix_fields(v) if v else v) for k, v in run.items()}
-    before, after = eval_report(golden, run), eval_report(golden, fixed)
-    print("v1 before and after the code fixes:")
+    reports = []
+    for name in ("v1", "nov"):
+        run = load_run(f"data/run_{name}.json")
+        fixed = {k: (fix_fields(v) if v else v) for k, v in run.items()}
+        reports += [eval_report(golden, run), eval_report(golden, fixed)]
+    print("percent right, before and after the code fixes:")
+    print(f"   {'field':<16}{'v1':>7}{'fixed':>7}{'nov':>9}{'fixed':>7}")
     for field in FIELDS + ["all_fields"]:
-        print(f"   {field:<16}{before[field]:>7}{after[field]:>7}")
+        a, b, c, d = (rep[field] for rep in reports)
+        print(f"   {field:<16}{a:>7}{b:>7}{c:>9}{d:>7}")

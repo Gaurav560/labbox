@@ -1,13 +1,12 @@
-"""Structured extraction: a claim email in, the fields an adjuster needs out, checked by pydantic.
-Run it with: python extract.py"""
-import json
+"""Structured extraction: a claim email in, the fields an adjuster needs out, checked by pydantic
+(chapter 9). app.py uses it."""
 import os
 from typing import Literal
 
 from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-MODEL = "ai-chat"  # the gateway's name for the model (gpt-4o-mini here); the gateway holds the real key
+MODEL = "ai-chat"  # the gateway's name for the model (gpt-6-luna here); the gateway holds the real key
 SYSTEM = (
     "You read motor insurance claim emails for Deccan Shield Insurance and fill in the claim fields. Use only what the "
     "email says. If a field is not in the email, use null. Write registrations without spaces or dashes, in capitals. "
@@ -38,11 +37,6 @@ def client():
     return OpenAI(base_url=os.environ["OPENAI_BASE_URL"], api_key=os.environ["OPENAI_API_KEY"], timeout=60, max_retries=2)
 
 
-def load_emails(path="data/claim_emails.json"):
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
-
-
 def extract_claim(email_text, openai=None):
     """The fields of one claim email, as a ClaimFields object."""
     openai = openai or client()
@@ -63,10 +57,3 @@ def safe_extract(email_text, openai=None):
         return None, "the answer did not match the claim fields"
     except Exception as e:  # noqa: BLE001 - one bad email must not stop the batch
         return None, f"the model call failed: {type(e).__name__}"
-
-
-if __name__ == "__main__":
-    openai = client()
-    for email in load_emails()[:5]:
-        fields, problem = safe_extract(email["text"], openai)
-        print(email["email_id"], fields.model_dump() if fields else f"NOT READ: {problem}")

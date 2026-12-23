@@ -14,7 +14,7 @@ def shadow_report(rows):
     """{"cases": n, "agree": how many have the same draft and decision, "agreement": agree / n * 100 rounded to 1 place,
     "unsafe": ids where Claimdesk drafted pay but the adjuster referred, "extra_work": ids where Claimdesk drafted refer
     but the adjuster paid}. Ids in the order of the rows."""
-    # TODO (task shadow_report): go through the rows once, sorting each into agree, unsafe or extra_work.
+    # TODO (task shadow_report): this sees nothing. Compare the two decisions of each row, and fill the five values.
     return {"cases": len(rows), "agree": 0, "agreement": 0.0, "unsafe": [], "extra_work": []}
 
 
@@ -22,7 +22,7 @@ def go_live_check(report, min_agreement=90.0, min_cases=30):
     """(ok, reasons). Reasons, in this order, each only when it applies:
     "only N cases, need M"; "unsafe drafts: E-02, E-25" (the ids, joined by ", "); "agreement A% is below M%".
     ok is True when there are no reasons."""
-    # TODO (task go_live_check): build the reasons list from the three rules, in order.
+    # TODO (task go_live_check): this always says yes. Collect a reason for every rule that the report breaks.
     return True, []
 
 

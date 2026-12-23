@@ -34,8 +34,9 @@ def from_konkan(row):
 def rules(fields, policy, config):
     """The reasons to refer, for any customer. In order: "no policy number", or "policy number not in the expected
     format" (re.fullmatch with config["policy_pattern"]), or "unknown policy" (policy is None); then, with a policy,
-    "registration does not match the policy" and "incident outside the policy period"; then "no amount" or "above the
-    pilot limit" (config["pilot_limit_rs"]); then f"{kind}: always referred" when the kind is in config["always_refer"]."""
+    "registration does not match the policy" and "incident outside the policy period" (a registration or a date that is
+    None is not compared); then "no amount" or "above the pilot limit" (config["pilot_limit_rs"]); then
+    f"{kind}: always referred" when the kind is in config["always_refer"]."""
     reasons = []
     if not fields["policy_no"]:
         reasons.append("no policy number")
@@ -66,7 +67,7 @@ if __name__ == "__main__":
         policies = json.load(f)
     with open("data/konkan_claims.csv", newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
-    print(f"{KONKAN['name']}: {len(rows)} claims from last night's export")
+    print(f"{KONKAN['name']}: {len(rows)} claims from the November export")
     for row in rows:
         fields = from_konkan(row)
         reasons = rules(fields, policies.get(fields["policy_no"]), KONKAN)

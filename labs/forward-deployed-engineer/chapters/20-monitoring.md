@@ -13,9 +13,10 @@ and the first person to notice is an adjuster, two weeks later, who has stopped 
 Every request Claimdesk handles writes one line to its log (chapter 17's rules: no personal data). This chapter turns
 that log into daily numbers, and the numbers into alerts.
 
-The log for these two weeks is in `data/requests.jsonl`. It is a **simulation** built from real measurements: each line's
-latency and token counts are those of one of the 109 real calls this course made through the gateway, picked at
-random. Two things were added on purpose, so you can see what an alert looks like. You will find them.
+The log for these two weeks is in `data/requests.jsonl`. It is a **simulation** built from real measurements. In December 2026
+we made 120 real calls with gpt-6-luna and version 3 of the prompt, and noted the time and the tokens of each. Every answered
+request in the log has the numbers of one of these calls, picked at random. The days, the drafts and the errors are invented,
+and we added two events on purpose, so you can see what an alert looks like. You will find them.
 
 :::mission
 Turn a request log into daily numbers that matter (speed, errors, refers, cost), and raise alerts when they drift from
@@ -24,13 +25,18 @@ normal.
 :::
 
 :::step{type=concept title="Which numbers to watch"}
-One line of the log:
+One line of the log is one request:
 
 ```json
-{"day": "2026-12-07", "ms": 1311, "in": 343, "out": 48, "error": null, "draft": "refer", "amount_found": false}
+{"day": "2026-12-07", "ms": 1386, "in": 419, "out": 55, "error": null, "draft": "refer", "amount_found": false}
 ```
 
-From lines like this, five daily numbers answer the questions people will actually ask:
+- `ms` is the time until the answer came, in milliseconds (1000 ms are one second). This is also called the **latency**.
+- `in` and `out` are the tokens that went to the model and came back.
+- `error` is `null` when all went well, otherwise the name of the error.
+- `draft` is Claimdesk's draft, `pay` or `refer`. `amount_found` says whether the email held an amount.
+
+From lines like this we count five things every day. They answer the questions that people will really ask:
 
 | Number | The question it answers | Who asks |
 |---|---|---|
@@ -44,63 +50,124 @@ Three of these are about the system. Two (`refer_pct`, `no_amount_pct`) are abou
 they are the ones that catch quiet problems. A system can be fast, error-free and cheap while being useless.
 :::
 
+:::step{type=try title="Look at the log, and at an empty table"}
+The first part of this command counts the lines of the log and shows two of them. The second part runs your program:
+
+```bash run
+cd /workspace/20-monitoring && wc -l data/requests.jsonl && head -2 data/requests.jsonl && python monitor.py
+```
+
+```text
+546 data/requests.jsonl
+{"day": "2026-12-07", "ms": 1386, "in": 419, "out": 55, "error": null, "draft": "refer", "amount_found": false}
+{"day": "2026-12-07", "ms": 1313, "in": 416, "out": 55, "error": null, "draft": "pay", "amount_found": true}
+day           n  p50 ms  p95 ms  err %  refer %  no amt %  cost Rs
+alerts:
+```
+
+546 lines, and nobody will ever read them. The table that should sum them up has only a heading, and there are no alerts. An
+empty list of alerts looks like good news. Here it only means that nothing is being watched.
+
+(Do your two lines show other times? Then your folder holds the log of November 2026, made with the older model. The times and
+the costs differ a little from the ones below. Everything else is the same.)
+:::
+
 :::step{type=concept title="Percentiles, not averages" file="20-monitoring/monitor.py" line="18-21"}
 Why "p95" instead of the average time?
 
-Imagine 20 requests: 19 take 1.3 seconds and one takes 30 seconds (it timed out). The average is about 2.7 seconds,
-which describes nobody's experience. The median (p50) is 1.3 seconds, the typical request. The p95 is the time that 95%
-of requests beat: here, the slow one. **p95 tells you about the unlucky users**, and an adjuster who waits 30 seconds
-for a draft remembers it.
+Imagine 20 requests: 18 take 1.3 seconds, and two take 30 seconds because no answer came.
 
-`percentile` (already written) uses the **nearest-rank** method: sort the values; the p-th percentile is the value at
-position ceil(p / 100 * n), counting from 1.
+| | Value | What it tells you |
+|---|---|---|
+| average | about 4.2 seconds | very little: not one request took 4.2 seconds |
+| p50, also called the **median** | 1.3 seconds | how long the typical request takes |
+| p95 | 30 seconds | what happens to the unlucky users |
+
+**The p95 is the time in which 95% of the requests are finished.** An adjuster who waits 30 seconds for a draft remembers it.
+
+`percentile` (already written) uses the **nearest-rank** method. It sorts the values and takes the one at position
+`p / 100 * n`, rounded up to a whole number and counted from 1:
 
 ```text
-values sorted: 900 1000 1200 1300 1500 1800 2000 2100 2600 9000      (n = 10)
-p50: ceil(0.50 * 10) = 5th -> 1500
-p95: ceil(0.95 * 10) = 10th -> 9000
+n = 20   p50: 0.50 * 20 = 10     the 10th value, 1.3 seconds
+         p95: 0.95 * 20 = 19     the 19th value, 30 seconds
+n = 38   p95: 0.95 * 38 = 36.1   the 37th value
 ```
 
-Percentages of errors, refers and missing amounts are counted over **all** of a day's requests, rounded to one place.
-Cost is the tokens priced exactly as in chapter 8 (input $0.15 and output $0.60 per million tokens, Rs 88 to the
-dollar), rounded to paise.
+So one slow request among 20 does not move the p95: it would be the 20th value, and the p95 is the 19th. Two slow requests do
+move it. That is what we want, because one slow request can happen on any day.
+
+The percentages of errors, refers and missing amounts are counted over **all** requests of a day, rounded to one decimal place.
+The cost is worked out as in chapter 8. Lines 6 to 8 of `monitor.py` hold the prices ($0.10 for a million input tokens, $0.50
+for a million output tokens) and the rate of Rs 88 to the dollar. Round only once, at the end.
 :::
 
-:::step{type=example title="Worked example: a day's numbers for a canteen till"}
-This is only to read; it is not in your project. A till logs each sale; the manager wants a daily summary:
+:::step{type=example title="Worked example: hot days, city by city"}
+This is only to read; it is not in your project. A list of temperatures, and we want some numbers for each city:
 
 ```python
 from collections import defaultdict
 
-def daily(sales):
-    by_day = defaultdict(list)
-    for s in sales:
-        by_day[s["day"]].append(s)
-    out = []
-    for day in sorted(by_day):
-        rows = by_day[day]
-        n = len(rows)
-        out.append({
-            "day": day,
-            "n": n,
-            "p95_wait": percentile([r["wait_s"] for r in rows], 95),
-            "card_pct": round(sum(1 for r in rows if r["card"]) / n * 100, 1),
-        })
-    return out
+readings = [("Pune", 31), ("Nashik", 29), ("Pune", 35), ("Nashik", 33), ("Pune", 30)]
+
+by_city = defaultdict(list)
+for city, degrees in readings:
+    by_city[city].append(degrees)
+print(dict(by_city))             # {'Pune': [31, 35, 30], 'Nashik': [29, 33]}
+
+for city in sorted(by_city):
+    values = by_city[city]
+    print(city, len(values), max(values))      # Nashik 2 33, then Pune 3 35
+
+pune = by_city["Pune"]
+hot = sum(1 for degrees in pune if degrees > 30)
+print(round(hot / len(pune) * 100, 1))         # 66.7
 ```
 
-- `defaultdict(list)` creates an empty list the first time a day appears, so `append` always works.
-- `sorted(by_day)` gives the days in order; ISO dates (`2026-11-02`) sort correctly as text.
-- `sum(1 for r in rows if ...)` counts the rows that match.
+- `defaultdict(list)` makes an empty list the first time a city appears, so `append` always works.
+- `sorted(by_city)` gives the names in order. Dates written like `2026-12-07` sort correctly in the same way, as plain text.
+- `sum(1 for ... if ...)` counts the values that pass the test. Divide by the number of **all** values for the percentage.
 :::
 
 :::step{type=task task=daily_metrics title="Your turn: daily numbers"}
-In `daily_metrics` in `monitor.py`:
+Write `daily_metrics(rows)` in `monitor.py`. `rows` is the list of requests from the log, one dict each. Return a list with one
+dict for every day, in date order (the rows may come in any order). Each dict has eight values:
 
-1. Group the rows by `day`.
-2. For each day, in date order, build `{"day", "n", "p50_ms", "p95_ms", "error_pct", "refer_pct", "no_amount_pct",
-   "cost_rs"}`: percentiles of `ms`; the percent of rows with an `error`, with `draft == "refer"`, and without
-   `amount_found`; and the cost of the day's tokens in rupees, rounded to 2 places.
+| Key | Value |
+|---|---|
+| `"day"` | the date, as in the log |
+| `"n"` | the number of requests on that day |
+| `"p50_ms"`, `"p95_ms"` | the two percentiles of `ms` |
+| `"error_pct"` | percentage of requests with an error (`error` is not `None`) |
+| `"refer_pct"` | percentage of requests with the draft `"refer"` |
+| `"no_amount_pct"` | percentage of requests where no amount was found |
+| `"cost_rs"` | the price of the day's tokens in rupees, rounded to 2 decimal places |
+
+The three percentages are of all requests of that day, rounded to 1 decimal place. An example with four requests on one day:
+
+```text
+ms            1000      3000              2000      1500
+in, out       400, 50   0, 0              400, 50   400, 50
+error         None      APITimeoutError   None      None
+draft         pay       refer             refer     pay
+amount_found  True      False             True      True
+
+{"day": "2026-11-02", "n": 4, "p50_ms": 1500, "p95_ms": 3000, "error_pct": 25.0,
+ "refer_pct": 50.0, "no_amount_pct": 25.0, "cost_rs": 0.02}
+```
+
+Then run it on the real log. `| head -4` keeps the first four lines of the table:
+
+```bash run
+cd /workspace/20-monitoring && python monitor.py | head -4
+```
+
+```text
+day           n  p50 ms  p95 ms  err %  refer %  no amt %  cost Rs
+2026-12-07   35    1483    1797    0.0     34.3      22.9     0.21
+2026-12-08   39    1483    1969    5.1     30.8      20.5     0.23
+2026-12-09   36    1517    1752    0.0     19.4      11.1     0.22
+```
 
 Press **Check**.
 :::
@@ -111,9 +178,9 @@ only when something is unusual.
 
 "Unusual" needs a definition. Ours, deliberately simple:
 
-- **Baseline**: for each watched number, its average over the first 7 days (the first live week, which the adjusters
-  were happy with).
-- **Alert**: any later day where the number is more than **1.5 times** its baseline.
+- **Baseline**: what is usual. For each watched number, its average over the first 7 days (the first week in all the offices,
+  with which the adjusters were happy).
+- **Alert**: any later day on which the number is more than **1.5 times** its baseline.
 
 ```text
 refer_pct baseline 32.3    -> alert above 48.45
@@ -121,67 +188,115 @@ a day at 47.5               -> no alert
 a day at 62.2               -> alert: ("2026-12-16", "refer_pct", 32.3, 62.2)
 ```
 
-The factor is a trade-off. Too low (1.1), and normal day-to-day wobble raises alerts until people ignore them. Too high
-(3), and real problems hide for days. Start somewhere sensible, look at what fires, and adjust, writing down why.
+The factor is a trade-off. Too low (1.1), and the normal ups and downs of every day raise alerts until people ignore them. Too
+high (3), and real problems hide for days. Start with a sensible value, look at the alerts you get, change it when needed, and
+write down why.
 
 :::diagram{name="fde-alert"}
 16 December, the first day after the emails changed, with the numbers from monitor.py.
 :::
 :::
 
+:::step{type=example title="Worked example: a house's electricity"}
+This is only to read; it is not in your project. A family writes down the electricity it uses each day. The first four days
+were normal; which of the later days are unusual?
+
+```python
+used = [6, 7, 5, 6, 14, 6, 9]          # units, day 1 to day 7
+
+usual = round(sum(used[:4]) / 4, 1)
+print(usual)                           # 6.0
+
+for day, units in enumerate(used[4:], start=5):
+    if units > 1.5 * usual:
+        print("day", day, "used", units, "- usual is", usual)      # only day 5
+```
+
+- `used[:4]` is the first four values, and `used[4:]` is everything after them. The days that make the baseline are not checked
+  against it.
+- Day 7 used 9 units, which is exactly 1.5 times 6.0. The rule says **more than**, so there is no alert.
+- The message names the usual value too. A number alone ("14") tells nobody whether it is bad.
+:::
+
 :::step{type=task task=drift_alerts title="Your turn: drift alerts"}
-In `drift_alerts`:
+Write `drift_alerts(days, baseline_days=7, factor=1.5)`. `days` is the list that `daily_metrics` returns. Return a list with one
+tuple `(day, metric, baseline, value)` for every alert:
 
-1. For each metric in `WATCH`, the baseline is the mean over `days[:baseline_days]`, rounded to 1 place.
-2. For each day in `days[baseline_days:]`, and each metric in `WATCH` order, add `(day, metric, baseline, value)` when
-   `value > factor * baseline`.
+- Only the four numbers named in `WATCH` are watched. `metric` is the name, such as `"refer_pct"`.
+- The baseline of a number is its average over the first `baseline_days` days, rounded to 1 decimal place.
+- Every day after those is checked. A value of **more than** `factor` times the baseline is an alert.
+- The alerts are in date order. Several alerts of one day are in the order of `WATCH`.
 
-Press **Check**.
+An example: in the first seven days `refer_pct` is 30.0 on average.
+
+| A later day has `refer_pct` | Alert |
+|---|---|
+| 44.0 | none |
+| 45.0 | none: exactly 1.5 times |
+| 46.0 | `("2026-12-16", "refer_pct", 30.0, 46.0)` |
+
+Try it with ten made-up days, 7 to 16 December. All are the same, except that the ninth gets 45.0 and the tenth 46.0:
+
+```bash run
+cd /workspace/20-monitoring && python -c "from monitor import drift_alerts; usual = dict(p95_ms=1000, error_pct=2.0, refer_pct=30.0, no_amount_pct=20.0); days = [dict(usual, day=f'2026-12-{n:02}') for n in range(7, 17)]; days[8]['refer_pct'] = 45.0; days[9]['refer_pct'] = 46.0; print(drift_alerts(days))"
+```
+
+```text
+[('2026-12-16', 'refer_pct', 30.0, 46.0)]
+```
+
+One alert, and it names the usual value. Press **Check**.
 :::
 
 :::step{type=try title="Two weeks of Claimdesk"}
+```bash run
+cd /workspace/20-monitoring && python monitor.py
+```
+
 ```text
-$ python monitor.py
 day           n  p50 ms  p95 ms  err %  refer %  no amt %  cost Rs
-2026-12-07   35    1311    1759    0.0     34.3      22.9     0.26
-2026-12-08   39    1361    1910    5.1     30.8      20.5     0.28
-2026-12-09   36    1400    1959    0.0     19.4      11.1     0.27
-2026-12-10   42    1312    1612    2.4     19.0       9.5      0.3
-2026-12-11   34    1301    1752    5.9     41.2      17.6     0.23
-2026-12-12   34    1382    1700    5.9     38.2      29.4     0.23
-2026-12-13   42    1298    1700    2.4     42.9      21.4      0.3
-2026-12-14   39    1312    1759    2.6     38.5      17.9     0.29
-2026-12-15   38    1519   10000    5.3     34.2      10.5     0.26
-2026-12-16   45    1381    1759    0.0     62.2      51.1     0.33
-2026-12-17   46    1304    1602    0.0     58.7      47.8     0.33
-2026-12-18   46    1301    1759    0.0     65.2      56.5     0.34
-2026-12-19   35    1304    1910    0.0     57.1      45.7     0.25
-2026-12-20   35    1345    1729    0.0     68.6      54.3     0.26
+2026-12-07   35    1483    1797    0.0     34.3      22.9     0.21
+2026-12-08   39    1483    1969    5.1     30.8      20.5     0.23
+2026-12-09   36    1517    1752    0.0     19.4      11.1     0.22
+2026-12-10   42    1506    1969    2.4     19.0       9.5     0.25
+2026-12-11   34    1459    1631    5.9     41.2      17.6     0.19
+2026-12-12   34    1469    1979    5.9     38.2      29.4     0.19
+2026-12-13   42    1492    1969    2.4     42.9      21.4     0.25
+2026-12-14   39    1480    1979    2.6     38.5      17.9     0.23
+2026-12-15   38    1572   10000    5.3     34.2      10.5     0.22
+2026-12-16   45    1504    2037    0.0     62.2      51.1     0.27
+2026-12-17   46    1450    1766    0.0     58.7      47.8     0.28
+2026-12-18   46    1484    1969    0.0     65.2      56.5     0.28
+2026-12-19   35    1495    2308    0.0     57.1      45.7     0.21
+2026-12-20   35    1538    1999    0.0     68.6      54.3     0.21
 alerts:
-   2026-12-15 p95_ms: 10000 (usual 1770.3)
+   2026-12-15 p95_ms: 10000 (usual 1866.6)
    2026-12-15 error_pct: 5.3 (usual 3.1)
    2026-12-16 refer_pct: 62.2 (usual 32.3)
    2026-12-16 no_amount_pct: 51.1 (usual 18.9)
-   ...
+...
 ```
 
 Two different stories.
 
-**15 December: the provider was slow.** The median barely moved (1,519 ms), but p95 hit **10,000 ms**, the timeout:
-some calls never answered. The average would have hidden it; p95 did not. Those emails were referred to adjusters by
-chapter 13's fallback, so nothing was lost, and the next day was normal. Action: note it, check the provider's status
-page, and see whether it repeats.
+**15 December: the provider was slow.** (The provider is the company that runs the model.) In this log Claimdesk waits at most
+10 seconds for an answer. Two calls got none, and eleven more took 4 to 8 seconds. The median hardly moved (1,572 ms), but the
+p95 went up to **10,000 ms**. The average of that day is 3,247 ms, and it describes nobody: most requests took about 1.5
+seconds, and the slow ones took far longer. Nothing was lost, because chapter 13's fallback gave the two unread emails to
+adjusters, and the next day was normal. What to do: note it, look at the provider's status page, and see whether it happens
+again.
 
-**From 16 December: the emails changed.** Every day since, about half the emails have **no amount** (from 18.9% to
-around 50%), and refers doubled. Speed and errors are perfectly normal; the system is "healthy". Reading a sample of the
-emails shows why: one large garage network now sends its estimates as **PDF attachments**, and the emails just say
-"estimate attached". Claimdesk reads email text, so it finds no amount, and correctly refers.
+**From 16 December: the emails changed.** On every day since, about half of the emails have **no amount** (it was 18.9%), and
+almost twice as many claims are referred. Speed and errors are perfectly normal; the system is "healthy". Reading a few of the
+emails shows why. One large garage network now sends its estimates as **PDF attachments**, and the emails only say "estimate
+attached". Claimdesk reads the text of an email, so it finds no amount and correctly refers.
 
-That second alert is the important one. No error, no crash, and the pilot's whole benefit was quietly halving. The fix is
-not in your code: it is a conversation with Meera. Ask the garage network for the amount in the text? Or read PDF
-attachments, which is a new feature with its own golden set and its own evals?
+The second alert is the important one. There was no error and no crash. But in the first week Claimdesk drafted a payment for
+68 of 100 claims, and now it does so for 38. The pilot's benefit was quietly halving. The fix is not in your code: it is a
+conversation with Meera. Ask the garage network to write the amount into the email? Or read PDF attachments, which is a new
+feature with its own golden set and its own evals?
 
-And cost: about **Rs 0.30 a day** for around 40 claims, roughly Rs 9 a month. Finance can stop worrying.
+And the cost: about **Rs 0.23 a day** for around 40 claims, so about Rs 7 a month. Finance can stop worrying.
 :::
 
 :::step{type=history title="Telling a signal from noise"}
@@ -227,25 +342,25 @@ Shewhart and called him the master.
 :::question
 On 15 December the median latency barely moved but p95 jumped to 10,000 ms. What does that tell you?
 :::
-- [ ] Every request became slow
-- [x] Most requests were normal, but a share of them were very slow or timed out
-- [ ] The log is wrong
+- [ ] Every request became a little slower
+- [ ] One single request was very slow
+- [x] Most requests were normal, and several were very slow
 :::explain
-The median describes the typical request; p95 describes the slow tail. A problem that hits some requests shows up in
-the tail first.
+The median describes the typical request; the p95 describes the slowest ones. One slow request among 38 cannot move it,
+because the p95 is the 37th value in the sorted list. A problem that hits only some requests shows in the p95 first.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-From 16 December, no errors, normal speed, and the refer rate doubled. Is Claimdesk broken?
+From 16 December there are no errors and the speed is normal, but almost twice as many claims are referred. What happened?
 :::
-- [ ] Yes, the model got worse
-- [x] No: the inputs changed (amounts moved into PDF attachments); Claimdesk correctly refers, and the business value drops
-- [ ] Yes, the alert is wrong
+- [ ] The model became worse, and so did its drafts
+- [x] The emails changed, and Claimdesk is right to refer them
+- [ ] The alert limit is too low, so it reports an ordinary difference between two weeks
 :::explain
-Watch business numbers, not just system numbers. The most important problems are often in the data, and the fix is a
-conversation with the customer.
+The amounts moved into PDF attachments, which Claimdesk does not read. Watch business numbers, not only system numbers. The
+most important problems are often in the data, and the fix is a conversation with the customer.
 :::
 :::
 
@@ -257,11 +372,12 @@ days in a row, before waking anyone.
 **Watch quality, not just health.** Sample a few live emails each week, have an adjuster write the truth, and add them
 to the golden set. Run the evals (chapter 15) on them: if accuracy on new emails falls, the world has moved.
 
-**Watch the model too.** Providers update models behind the same name. Pin a dated model version where you can, and
-rerun the evals when it changes.
+**Watch the model too.** The model behind a name can change. It happened to this lab: `ai-chat` first meant gpt-4o-mini and now
+means gpt-6-luna (chapter 8), and no program here had changed. Write the model's name into the log, use a dated model version
+where your provider offers one, and run the evals again when the model changes.
 
-**Tools.** Teams send these numbers to Prometheus and Grafana, Datadog, or a model-specific tool. LabBox itself exposes
-its numbers at `/metrics` in the format Prometheus reads. The tool matters less than choosing the right numbers.
+**Tools.** Teams send these numbers to a monitoring tool, which draws the charts and sends the alerts. Well-known ones are
+Prometheus with Grafana, and Datadog. The tool matters less than choosing the right numbers.
 
 **Who gets the alert?** An alert nobody owns is noise. Decide, with the customer, who receives each one and what they
 do. That list goes in the handover (chapter 21).

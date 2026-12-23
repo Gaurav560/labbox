@@ -124,29 +124,31 @@ Strict does not mean unfair. Later (chapter 16) you will **fix** formats in code
 What the rule refuses is pretending.
 :::
 
-:::step{type=example title="Worked example: a strict match for a library"}
-This is only to read; it is not in your project. A library checks a scanner's readings against what is on the shelf:
+:::step{type=example title="Worked example: what kind of value is it?"}
+This is only to read; it is not in your project. The rule needs to know whether a value is empty, a yes/no, a number or a
+text. Here is how Python tells them apart:
 
 ```python
-def reading_matches(got, truth):
-    if truth is None:
-        return got is None          # nothing on the shelf: the scanner must say nothing
-    if got is None:
-        return False                # a book is there, the scanner missed it
-    if isinstance(truth, bool):
-        return got is truth         # on_loan: True or False, nothing else
-    if isinstance(truth, str):
-        return isinstance(got, str) and got.strip() == truth
-    return isinstance(got, int) and not isinstance(got, bool) and got == truth
+def kind_of(value):
+    if value is None:
+        return "nothing"
+    if isinstance(value, bool):
+        return "a yes or no"
+    if isinstance(value, int):
+        return "a number"
+    return "a text"
 
-print(reading_matches("BK-0042 ", "BK-0042"))   # True
-print(reading_matches("bk-0042", "BK-0042"))    # False
-print(reading_matches(1, True))                 # False
+print(kind_of(None), "|", kind_of(True), "|", kind_of(12), "|", kind_of("12"))
+# nothing | a yes or no | a number | a text
+
+on_loan = 1
+print(on_loan == True, on_loan is True)   # True False
 ```
 
-- The order matters: the `None` cases first, so later lines can assume both values exist.
-- `isinstance(truth, bool)` comes **before** the number case, because a bool is also an `int`.
-- `isinstance(got, int) and not isinstance(got, bool)` accepts `12500` and refuses `True`.
+- `None` comes first, so the later lines can assume that there is a value.
+- `isinstance(value, bool)` comes **before** the number case, because in Python a bool is also an `int`:
+  `isinstance(True, int)` is `True`.
+- `==` asks "are these equal?", and `1` equals `True`. `is` asks "is this the very same thing?", and `1` is not `True`.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -154,9 +156,9 @@ print(reading_matches(1, True))                 # False
 The starter's `field_match` is just `return got == truth`. What does it say for
 `field_match("photos_attached", 1, True)`?
 :::
-- [x] True, because in Python 1 == True
-- [ ] False, because 1 is not a bool
-- [ ] It raises an error
+- [x] True, because in Python `1 == True`
+- [ ] False, because 1 is a number and not a yes or a no
+- [ ] It stops with a TypeError, because the two values have different types
 :::explain
 `True == 1` is true in Python. The starter would count a number as a yes/no answer. That is the kind of quiet looseness
 that makes a report look better than reality.
@@ -164,8 +166,11 @@ that makes a report look better than reality.
 :::
 
 :::step{type=try title="The loose version"}
+```bash run
+cd /workspace/14-golden-set && python golden.py
+```
+
 ```text
-$ python golden.py
 30 cases: {'accident': 13, 'theft': 4, 'flood': 3, 'glass': 4, 'fire': 2, 'other': 4}
 fields the adjusters left empty (the email did not say): 6
 two of each kind: ['E-01', 'E-02']
@@ -176,26 +181,39 @@ two of each kind: ['E-01', 'E-02']
   field_match('amount_rs', 12500, 12500) = True
 ```
 
-Two things to notice. `1` counts as `True`. And "two of each kind" gave two accidents and nothing else: the first two
-emails, not a sample.
+Two things to notice. `1` counts as `True`. And "two of each kind" gave just the first two emails, an accident and a theft: no
+flood, no fire, no glass. That is not a sample.
 :::
 
 :::step{type=task task=field_match title="Your turn: when a field is right"}
-In `field_match` in `golden.py`, in this order:
+Write `field_match(field, got, truth)` in `golden.py`. It returns `True` when Claimdesk's value `got` counts as right, and
+`False` when it does not. This is the rule of the table two steps back, in words:
 
-1. If `truth is None`: right only when `got is None`.
-2. If `got is None`: wrong.
-3. If `truth` is a bool: `got is truth`.
-4. If `truth` is a str: `got` is a str and `got.strip() == truth`.
-5. Otherwise (numbers): `got` is an `int`, not a `bool`, and equal to `truth`.
+- When the truth is empty, only an empty value is right. When the truth has a value, an empty one is wrong.
+- A yes/no is right when it is the same real bool.
+- A text is right when it is the same text. Only spaces at its two ends do not count.
+- A number is right when it is the same whole number. A text is not a number here, and neither is a bool.
 
-Press **Check**.
+Try three cases that a plain `==` gets wrong: a number for a yes/no, a yes for the amount 1, and a policy number with spaces
+around it:
+
+```bash run
+cd /workspace/14-golden-set && python -c "from golden import field_match; print(field_match('photos_attached', 1, True)); print(field_match('amount_rs', True, 1)); print(field_match('policy_no', ' DS-POL-40000 ', 'DS-POL-40000'))"
+```
+
+```text
+False
+False
+True
+```
+
+Press **Check**. It tries the rows of the table, and a few more.
 :::
 
 :::step{type=concept title="A small sample that keeps every kind" file="14-golden-set/golden.py" line="29-33"}
-Running all 30 emails through the model is cheap but not instant: with the gateway's limit of 20 requests a minute
-(chapter 9), a paced run takes about two minutes. While you are changing a prompt and trying ideas, you want something
-quicker, then the full set before anything ships.
+Running all 30 emails through the model is cheap but not instant. The gateway allows 60 calls a minute (chapter 9), so a run
+takes about half a minute. When the set has grown to 300 emails, it is more than five minutes, for every idea that you try.
+While you are changing a prompt, you want something quicker, and then the full set before anything ships.
 
 The obvious quick sample, "the first 12", is a bad one. Our set has 13 accidents and only 2 fires. The first emails are
 mostly accidents, so a quick run could miss fires entirely, and a prompt change that breaks fires would pass.
@@ -209,20 +227,51 @@ kinds:   accident 13   theft 4   flood 3   glass 4   fire 2   other 4
 
 The kind comes from the **truth**, not from Claimdesk's answer: you are choosing what to test, before knowing what
 Claimdesk will say. Keep the set's order, so the same call always gives the same sample.
+
+To take "at most two of each", you must know how many you already have. A dict can count that. Here it counts the books that
+two readers bring to the desk (only to read):
+
+```python
+count = {}
+for reader, book in [("R-1", "BK-07"), ("R-2", "BK-31"), ("R-1", "BK-12")]:
+    count[reader] = count.get(reader, 0) + 1
+    print(reader, book, count)
+# R-1 BK-07 {'R-1': 1}
+# R-2 BK-31 {'R-1': 1, 'R-2': 1}
+# R-1 BK-12 {'R-1': 2, 'R-2': 1}
+```
+
+`count.get(reader, 0)` is the count so far, or 0 for a reader who is not in the dict yet.
 :::
 
 :::step{type=task task=stratified title="Your turn: two of each kind"}
-In `stratified`:
+Write `stratified(golden, per_kind)`. It returns a list of cases: at most `per_kind` of each `incident_type`, in the order of
+the golden set. The kind is the one in the case's `truth`. When a kind has fewer cases than `per_kind`, take them all.
 
-1. Keep a list of cases and a dict that counts how many of each `incident_type` you have kept.
-2. Go through `golden` in order. Keep a case while its kind's count is below `per_kind`, and add one to the count.
+| Call | Result |
+|---|---|
+| `stratified(golden, 2)` | 12 cases: E-01, E-02, E-03, E-04, E-05, E-06, E-08, E-10, E-12, E-13, E-14, E-21 |
+| `stratified(golden, 1)` | 6 cases, one of each kind |
 
-Press **Check**.
+See which six your function takes:
+
+```bash run
+cd /workspace/14-golden-set && python -c "from golden import *; print([(c['email_id'], c['truth']['incident_type']) for c in stratified(load_golden(), 1)])"
+```
+
+```text
+[('E-01', 'accident'), ('E-02', 'theft'), ('E-03', 'flood'), ('E-04', 'glass'), ('E-06', 'fire'), ('E-08', 'other')]
+```
+
+Six different kinds, in the order of the set. Press **Check**.
 :::
 
 :::step{type=try title="The golden set, ready to measure with"}
+```bash run
+cd /workspace/14-golden-set && python golden.py
+```
+
 ```text
-$ python golden.py
 30 cases: {'accident': 13, 'theft': 4, 'flood': 3, 'glass': 4, 'fire': 2, 'other': 4}
 fields the adjusters left empty (the email did not say): 6
 two of each kind: ['E-01', 'E-02', 'E-03', 'E-04', 'E-05', 'E-06', 'E-08', 'E-10', 'E-12', 'E-13', 'E-14', 'E-21']
@@ -241,11 +290,12 @@ in. And the rule now refuses `1` as a yes/no. In the next chapter this rule scor
 :::question
 Why must the truth in a golden set be written by the adjusters, not taken from the model's best answers?
 :::
-- [ ] The model's answers are too long
-- [x] Measuring the model against its own answers would always say it is right
-- [ ] Adjusters type faster
+- [ ] The adjusters' answers are shorter
+- [ ] The gateway does not allow a model's answers to be saved in a file
+- [x] Otherwise the model is measured against itself
 :::explain
-A golden set is only useful if it can disagree with the model. Experts who do the job write it.
+Measured against its own answers, the model would always look right. A golden set is only useful if it can disagree with the
+model, so the people who do the job write it.
 :::
 :::
 
@@ -253,9 +303,9 @@ A golden set is only useful if it can disagree with the model. Experts who do th
 :::question
 Claimdesk returns `"DS POL 40999"` and the truth is `"DS-POL-40999"`. Is it right?
 :::
-- [ ] Yes, the digits are the same
-- [x] No: the exact lookup would not find it, so for the business it is wrong
-- [ ] Only on weekdays
+- [ ] Yes: the digits are the same
+- [x] No: the lookup would not find this policy
+- [ ] Yes, if it always writes them this way
 :::explain
 The rule is as strict as the next step. Chapter 16 fixes formats in code, and then the fixed value counts.
 :::

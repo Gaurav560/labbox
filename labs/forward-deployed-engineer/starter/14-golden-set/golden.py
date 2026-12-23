@@ -20,16 +20,16 @@ def field_match(field, got, truth):
     """True when Claimdesk's value counts as right. Strict, because everything after it is exact: the policy lookup is
     SQL, the date check is a comparison. None matches only None; text must be the same text (outer spaces ignored);
     a yes/no must be a real bool; numbers must be equal ints."""
-    # TODO (task field_match): truth None -> right only if got is None. got None (truth known) -> wrong. A bool truth ->
-    # got is truth (1 is not True here). A str truth -> got is a str and got.strip() == truth. Otherwise (ints) -> got is
-    # an int, not a bool, and equal.
+    # TODO (task field_match): == is too friendly: it says that 1 is the same as True. Write the rule of the docstring.
+    # Think about the order of your questions: is there a truth at all, is there a value, and which kind is the truth (a
+    # yes/no, a text, a number)?
     return got == truth
 
 
 def stratified(golden, per_kind):
     """Up to per_kind cases of each incident_type (from the truth), keeping the golden set's order."""
-    # TODO (task stratified): count how many of each kind you have kept so far (a dict); keep a case while its kind's
-    # count is below per_kind.
+    # TODO (task stratified): this takes the first cases, whatever their kind. Take at most per_kind of each kind, and
+    # keep the order of the set.
     return golden[:per_kind]
 
 

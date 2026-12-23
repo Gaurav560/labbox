@@ -18,7 +18,7 @@ month.
 :::
 
 :::step{type=concept title="A gateway between your code and the model" file="08-first-call/gateway.py" line="13-15"}
-A **language model** here is a service you send text to over HTTP and get text back from. **gpt-4o-mini**, the model
+A **language model** here is a service you send text to over HTTP and get text back from. **gpt-6-luna**, the model
 this lab uses, belongs to OpenAI.
 
 Your code never talks to OpenAI directly. It talks to the **LabBox gateway**, which talks to OpenAI:
@@ -38,6 +38,10 @@ Shield, pointed at their gateway.
 
 `MODEL = "ai-chat"` (line 6) is a name the gateway maps to the real model. If Deccan Shield later chooses another
 model, the gateway changes the mapping and your code does not change.
+
+That happened to this very lab. In November 2026 `ai-chat` meant gpt-4o-mini. OpenAI announced that it will switch that
+model off on 14 January 2027, so in December the gateway's name was pointed at gpt-6-luna. Not one call in these programs
+had to change. The **answers** did change, and in Part 4 of this course you will see what that means for a customer.
 
 Why does a customer insist on this? Three reasons an FDE hears in every enterprise:
 
@@ -72,10 +76,12 @@ print(completion.choices[0].message.content)
 print(completion.usage.prompt_tokens, completion.usage.completion_tokens)
 ```
 
+- `openai` is a client, like the one that `client()` returns. `chat.completions.create` sends one request and waits for the
+  answer.
 - The **system** message sets the rules for the whole conversation: who the model is, how long to answer, what not to do.
 - The **user** message is the question.
-- `temperature=0` makes the model pick its most likely words, so the same question gives (almost always) the same
-  answer. While building and testing, you want that.
+- `temperature=0` makes the model pick its most likely words, so the same question gives nearly the same answer each
+  time. While building and testing, you want that. It is not a promise: now and then a few words differ.
 - The answer is in `choices[0].message.content` (there can be several choices; we ask for one).
 - `usage` counts **tokens**, the pieces of text the model reads and writes: a token is roughly three quarters of an
   English word. `prompt_tokens` went in, `completion_tokens` came out. You pay for both.
@@ -85,17 +91,21 @@ print(completion.usage.prompt_tokens, completion.usage.completion_tokens)
 :::question
 The starter's `ask()` returns `("", None)`. What happens when you run `python gateway.py`?
 :::
-- [ ] It prints an empty answer and zero tokens
-- [x] It crashes when it reads the token counts from None
-- [ ] It calls the model anyway
+- [ ] It prints an empty answer and "tokens: 0 in, 0 out"
+- [x] It crashes when it reads the token counts
+- [ ] The gateway refuses the call, because the question is empty
 :::explain
-`usage` is `None`, and `None` has no `prompt_tokens`. The next step shows the real error.
+`ask()` calls nobody yet, so the gateway never hears of it. `usage` is `None`, and `None` has no `prompt_tokens`. The next
+step shows the real error.
 :::
 :::
 
 :::step{type=try title="No call yet"}
+```bash run
+cd /workspace/08-first-call && python gateway.py
+```
+
 ```text
-$ python gateway.py
 
 Traceback (most recent call last):
   File "/workspace/08-first-call/gateway.py", line 42, in <module>
@@ -108,50 +118,81 @@ The empty line is the empty answer; then the program fails reading the token cou
 :::
 
 :::step{type=task task=ask_model title="Your turn: the first call through the gateway"}
-In `ask` in `gateway.py`:
+Write `ask(question, openai=None)` in `gateway.py`. It asks the model one question and returns two things: the text of the
+answer, and the `usage` object with the token counts.
 
-1. `openai = openai or client()` (the check passes its own client; normally you get the gateway's).
-2. Call `openai.chat.completions.create(model=MODEL, temperature=0, messages=[...])` with two messages:
-   `{"role": "system", "content": SYSTEM}` and `{"role": "user", "content": question}`.
-3. Return `completion.choices[0].message.content` and `completion.usage`.
+- `openai` is the client to call. The check passes its own; when nobody passes one, use the gateway's, from `client()`.
+- Ask for the model `MODEL`, with `temperature=0`.
+- Send two messages, in this order: the rules in `SYSTEM` as the system message, then the question as the user message.
 
-Press **Check**.
+The worked example shows a call with the same parts, for a librarian.
+
+Ask the real model something with your own function:
+
+```bash run
+cd /workspace/08-first-call && python -c "from gateway import ask; answer, usage = ask('What does a surveyor do after an accident?'); print(answer); print(usage.prompt_tokens, usage.completion_tokens)"
+```
+
+This was its answer in eight of our twelve runs. In the other four it said nearly the same in other words, and that is fine:
+
+```text
+A surveyor inspects the damaged vehicle, documents the damage, and estimates repair costs. They submit a report to the insurer to help assess the claim.
+42 34
+```
+
+Press **Check**. The check uses a pretend model, so it costs nothing.
 :::
 
 :::step{type=try title="A real answer, and its record"}
-We ran it in the lab, through the gateway, on 27 November:
+Now ask the real model:
 
-```text
-$ python gateway.py
-A deductible is the amount you must pay out of pocket before your insurance coverage kicks in for a claim. It helps lower the premium costs by sharing some of the financial risk with the policyholder.
-tokens: 41 in, 39 out
-...
+```bash run
+cd /workspace/08-first-call && python gateway.py
 ```
 
-(Your answer may differ by a word or two; the token counts will be close. The cost lines below it are the next task.)
-
-Now look at what the gateway recorded. `lab requests --last` shows the last request exactly as it went out, and the
-answer exactly as it came back:
+This is what it printed for us:
 
 ```text
-$ lab requests --last
-2026-11-27 00:06:27 UTC  ai-chat -> openai/gpt-4o-mini  41 in, 39 out
+A deductible is the amount you pay toward a covered repair before your motor insurer pays the rest. For example, with a ₹5,000 deductible on a ₹20,000 covered claim, you pay ₹5,000 and the insurer pays ₹15,000, subject to policy terms.
+tokens: 40 in, 61 out
+```
+
+The two cost lines below it still say 0: they are the next task. Your answer may use other words, although the temperature is
+0. We ran it twelve times. Eleven answers had an example like this one (56 or 61 tokens out), and one had no example at all
+(31 tokens).
+
+Now look at what the gateway recorded. `lab requests --last` is a small program in your lab machine. It shows the last
+request as the gateway took it in, and the answer as it came back:
+
+```bash run
+lab requests --last
+```
+
+```text
+2026-12-23 21:01:16 UTC  ai-chat -> openai/gpt-6-luna  40 in, 61 out
 
 --- request ---
-{"messages": [{"role": "system", "content": "You help motor insurance adjusters at Deccan Shield Insurance in Pune. Answer in at most two short sentences."}, {"role": "user", "content": "What is a deductible in motor insurance?"}], "model": "ai-chat", "temperature": 0, "max_tokens": 1024}
+{"model": "ai-chat", "messages": [{"role": "system", "content": "You help motor insurance adjusters at Deccan Shield Insurance in Pune. Answer in at most two short sentences."}, {"role": "user", "content": "What is a deductible in motor insurance?"}], "temperature": 0, "max_tokens": 1024}
 
 --- response ---
-{"id": "chatcmpl-...", "object": "chat.completion", "model": "gpt-4o-mini-2024-07-18", ... "usage": {"prompt_tokens": 41, "completion_tokens": 39, "total_tokens": 80, ...}}
+{"id": "chatcmpl-...", "object": "chat.completion", "created": 1798059675, "model": "gpt-6-luna", "choices": [...], "usage": {"prompt_tokens": 40, "completion_tokens": 61, "total_tokens": 101, ...}}
 ```
+
+(We shortened the response: yours also shows the whole answer.)
 
 Three things to notice:
 
-- `ai-chat -> openai/gpt-4o-mini`: the gateway mapped the name, and the response says which exact model version answered
-  (`gpt-4o-mini-2024-07-18`, released in July 2024).
+- `ai-chat -> openai/gpt-6-luna`: the gateway mapped the name, and the response says which model answered.
 - `"max_tokens": 1024`: the gateway added a cap on the answer's length, which you did not send. Gateways enforce policy.
-- 41 tokens in for two short sentences: the system message counts too, on **every** call.
+- 40 tokens in for a question of seven words: the system message counts too, on **every** call.
 
 When an adjuster asks "why did Claimdesk say that?", this record is your answer.
+
+:::tip
+If a call stops with `RateLimitError`, read the end of the message. Either there were more than 60 calls in one minute (wait
+a minute, then run it again), or your tokens for today are used up (they come back at midnight UTC). Every real call in this
+course together needs only a part of one day's tokens.
+:::
 :::
 
 :::step{type=history title="From research demo to rupees per call"}
@@ -160,9 +201,10 @@ Until 2020, a large language model was something a research lab trained and wrot
 researchers and buying computers to run it.
 :::
 
-In June 2020 OpenAI opened an API for GPT-3: any program could send text and get text back, paying per token. On
-30 November 2022 ChatGPT made the same models famous with the public. In July 2024 OpenAI released **gpt-4o-mini**, a
-small, cheap model that is good enough for many business tasks, and the one this lab uses.
+In June 2020 OpenAI opened an API for GPT-3, at first only for people who asked for access: a program could send text and
+get text back, and pay per token. On 30 November 2022 ChatGPT made this kind of model famous with the public. Since then
+small, cheap models have become good enough for many business tasks. OpenAI's **gpt-4o-mini** (July 2024) was one of them;
+**gpt-6-luna** (September 2026) replaces it, for less money. It is the one this lab uses.
 
 Paying per token changed how software is built and sold. A feature now has a **running cost** per use, like electricity,
 and an FDE is often the first person asked to estimate it.
@@ -174,73 +216,93 @@ Rent a model per token through an API, instead of building one.
 :::timeline
 - **June 2020** The OpenAI API opens with GPT-3.
 - **30 November 2022** ChatGPT launches.
-- **18 July 2024** gpt-4o-mini is released.
-- **2025 to 2026** Enterprises route model calls through gateways for keys, budgets and audit logs.
+- **18 July 2024** gpt-4o-mini is released: $0.15 per million tokens in, $0.60 out.
+- **22 September 2026** gpt-6-luna is released: $0.10 in, $0.50 out.
+- **14 January 2027** OpenAI switches gpt-4o-mini off.
 :::
 
 :::funfact
-"Token" prices are quoted per million tokens because single calls are so cheap: one call in this chapter costs a
-quarter of a paisa.
+"Token" prices are quoted per million tokens because single calls are so cheap: one call in this chapter costs about a
+third of a paisa.
 :::
 :::
 
 :::step{type=concept title="Tokens into rupees" file="08-first-call/gateway.py" line="26-36"}
-The gateway's price list for gpt-4o-mini (lines 7 and 8):
+OpenAI's price list for gpt-6-luna, December 2026 (lines 7 and 8):
 
-- **$0.15 per million input tokens** (`prompt_tokens`);
-- **$0.60 per million output tokens** (`completion_tokens`): writing costs four times as much as reading.
+- **$0.10 per million input tokens** (`prompt_tokens`);
+- **$0.50 per million output tokens** (`completion_tokens`): writing costs five times as much as reading.
+
+If your file still says 0.15 and 0.60, you started this chapter when the lab used the older model. Change the two numbers
+now.
 
 Deccan Shield thinks in rupees, so line 9 holds the rate from their finance sheet, `RS_PER_USD = 88.0` (an assumption:
 write down where it came from, and update it).
 
-For one call:
+Here is our call from the last step, worked out by hand:
 
-```text
-dollars = (prompt_tokens x 0.15 + completion_tokens x 0.60) / 1,000,000
-rupees  = dollars x 88
-```
-
-For our call, 41 tokens in and 39 out: (41 x 0.15 + 39 x 0.60) / 1,000,000 = $0.00002955, which is about Rs 0.0026.
+| | Tokens | Price of a million | Cost |
+|---|---|---|---|
+| in | 40 | $0.10 | $0.0000040 |
+| out | 61 | $0.50 | $0.0000305 |
+| together | | | $0.0000345 |
+| in rupees, at 88 | | | about Rs 0.0030 |
 
 One call is nothing. The question finance asks is **per month**, and for the size Claimdesk might grow to, not just the
 pilot. The Pune pilot is about 57 claims a quarter. If it works, Deccan Shield will want it in all its claims offices:
 about 40 claims a day, each needing a couple of model calls. So size it at 80 calls a day: `monthly_rs(usage, 80)`
-multiplies the cost of one call by 80 calls a day and 30 days.
+is the price of 80 such calls a day, for 30 days.
 
-Do not round inside `cost_rs`: rounding Rs 0.0026 to two places gives Rs 0.00, and multiplying zero by 2,400 calls still
+Do not round inside `cost_rs`: rounding Rs 0.0030 to two places gives Rs 0.00, and multiplying zero by 2,400 calls still
 gives zero. Round once, at the end, in `monthly_rs`.
 :::
 
 :::step{type=task task=call_cost title="Your turn: what each call costs"}
-1. In `cost_rs`, compute the dollars from `usage.prompt_tokens` and `usage.completion_tokens` with the two prices, divide by
-   1,000,000, multiply by `RS_PER_USD`, and return it unrounded.
-2. In `monthly_rs`, return `cost_rs(usage) * calls_per_day * days`, rounded to 2 places.
+Write the two functions that finance asked for:
+
+- `cost_rs(usage)`: what one call cost, in rupees, not rounded. The table in the last step is the calculation.
+- `monthly_rs(usage, calls_per_day, days=30)`: what that many calls a day cost over all the days, rounded to 2 places.
+
+For a call with 1,000 tokens in and 500 out, `cost_rs` gives 0.0308, and 80 such calls a day for 30 days give 73.92. Try
+exactly that, without calling the model. `SimpleNamespace` makes a small object with the fields you name, so it can stand in
+for the model's `usage`:
+
+```bash run
+cd /workspace/08-first-call && python -c "from types import SimpleNamespace; from gateway import *; usage = SimpleNamespace(prompt_tokens=1000, completion_tokens=500); print(cost_rs(usage), monthly_rs(usage, 80))"
+```
+
+```text
+0.0308 73.92
+```
 
 Press **Check**.
 :::
 
 :::step{type=try title="The first cost estimate"}
-```text
-$ python gateway.py
-...
-tokens: 41 in, 39 out
-this call: Rs 0.0026
-80 such calls a day for 30 days: Rs 6.24
+```bash run
+cd /workspace/08-first-call && python gateway.py
 ```
 
-**Rs 6.24 a month** for 80 short questions a day. Real Claimdesk calls will be bigger (a whole claim email and policy
-clauses go in, a structured answer comes out), so you will measure again in chapter 9 and in Part 5. But the shape of
-the answer is already clear, and worth saying to Meera early: the model costs rupees a month; the adjusters' 10.8 hours a
-week cost far more.
+```text
+...
+tokens: 40 in, 61 out
+this call: Rs 0.0030
+80 such calls a day for 30 days: Rs 7.29
+```
+
+**Rs 7.29 a month** for 80 short questions a day. Your number may lie anywhere between about Rs 4 and Rs 8, because a shorter
+answer costs less. Real Claimdesk calls will be bigger: a whole claim email and policy clauses go in, and a structured answer
+comes out. So you will measure again in Part 5, on two weeks of traffic. But the shape of the answer is already clear, and
+worth saying to Meera early: the model costs a few rupees a month; the adjusters' 10.8 hours a week cost far more.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why does Deccan Shield want every model call to go through a gateway?
 :::
-- [ ] Gateways make the model smarter
-- [x] One place holds the real key, enforces budgets and records every request and answer
-- [ ] The OpenAI library only works with gateways
+- [ ] The model answers more carefully behind a gateway
+- [ ] The `openai` library does not work in a company's network
+- [x] One place holds the real key, limits the spend and records every call
 :::explain
 The gateway is about control: secrets, spend and audit. The model and your code are the same with or without it.
 :::
@@ -250,12 +312,13 @@ The gateway is about control: secrets, spend and audit. The model and your code 
 :::question
 A call has 2,000 tokens in and 100 out. Which part costs more?
 :::
-- [x] The input: 2,000 x $0.15 is $0.0003, more than 100 x $0.60 which is $0.00006
-- [ ] The output, because output tokens cost four times as much
-- [ ] They cost the same
+- [x] The input: $0.0002 against $0.00005
+- [ ] The output, because an output token costs five times as much
+- [ ] Both parts cost the same
 :::explain
-Output is dearer per token, but long inputs (emails, clauses, history) usually dominate the bill. That is why chapter 10
-sends only three clauses, not the whole policy.
+2,000 tokens at $0.10 per million are $0.0002, and 100 tokens at $0.50 per million are $0.00005. Output is dearer per token,
+but long inputs (emails, clauses, history) are often most of the bill. That is why chapter 10 sends only three clauses, not
+the whole policy.
 :::
 :::
 
@@ -269,8 +332,10 @@ are kept and who can read them; chapter 17 removes personal data before it is lo
 **Measure, do not estimate.** Use the real token counts from a day of traffic, per step, for the monthly figure. Estimates
 from one test call are usually low.
 
-**Caching.** Repeated identical prompts (the same system message on every call) can be cheaper with provider prompt
-caching; chapter 18 caches whole answers where that is safe.
+**Caching.** OpenAI remembers the beginning of a prompt by itself when at least 1,024 tokens at the start are exactly the
+same as before. For gpt-6-luna such remembered tokens cost a tenth of the normal price. Our prompts are shorter than that,
+so it saves nothing here; with a long rule book in the system message it would. Chapter 18 stores whole answers, where that
+is safe.
 :::
 
 :::step{type=recap}
@@ -285,6 +350,7 @@ Next, chapter 9: from questions to work. Read a claim email and get the six fiel
 check.
 
 :::photo{src="/lesson-images/forward-deployed-engineer/fde-08-notes.webp" alt="Handwritten notes about the first model call and its cost: Every model call goes through the gateway. The gateway keeps the key, the budget and a log. Your code gets a lab token, never the real key. Output tokens cost four times input tokens. Round only the final monthly total. 80 calls a day cost about Rs 6 a month." ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter, drawn in November 2026 with the prices of that month's model: output four times the input,
+about Rs 6 a month. With gpt-6-luna it is five times, and about Rs 7.
 :::
 :::

@@ -27,7 +27,7 @@ Look at how the work is divided inside `/triage`:
 | Read the six fields from the email | the model (`safe_extract`) | free text is what models are good at |
 | Find the policy | code (`get_policy`, SQL) | exact lookup |
 | Does the registration match? | code | exact comparison |
-| Is the incident inside the policy period? | code | chapter 11 showed a model getting this wrong |
+| Is the incident inside the policy period? | code | exact comparison; one model got it wrong in chapter 11 |
 | Is there an amount, and is it within the pilot limit? | code | a rule agreed in writing (chapter 3) |
 | Pay or refer | code, from the reasons | the same claim always gets the same draft |
 
@@ -38,15 +38,15 @@ an auditor, and change when the rules change.
 E-24 from the golden set, step by step: one model call, then only code.
 :::
 
-The **reasons** list is the heart of it. Each check that fails adds a sentence an adjuster understands:
+The **reasons** list is the heart of it. Each check that fails adds a sentence that an adjuster understands, such as
+`registration does not match the policy` or `above the pilot limit`.
 
-- `"no policy number"` or `"unknown policy"`;
-- `"registration does not match the policy"`;
-- `"incident outside the policy period"`;
-- `"no amount"` or `"above the pilot limit"`.
+No reasons: draft `pay`. Any reason: draft `refer`, with **every** reason listed, not just the first. And if the email cannot
+be read at all, that is the one reason.
 
-No reasons: draft `pay`. Any reason: draft `refer`, with every reason listed, not just the first. And if the email cannot
-be read at all, `refer` with `"could not read the email: ..."`.
+The draft also carries the six fields. So the adjuster sees at once what Claimdesk understood, and what the email left out:
+an empty date, or `photos_attached: false`. Missing photos are not a reason to refer, because the rules for photos are not
+written yet (chapter 3). But the adjuster can now ask for them on the first day.
 :::
 
 :::step{type=example title="Worked example: rules that collect reasons"}
@@ -78,9 +78,9 @@ print(check_loan({"fines_rs": 250}, {"on_loan": True}))
 E-24's email asks about policy DS-POL-40370 for car MH14HJ5656, with a new estimate of Rs 61,000. In the database,
 DS-POL-40370 belongs to MH14PQ8899. Which reasons should the draft give?
 :::
-- [ ] None, the policy exists
-- [x] "registration does not match the policy" and "above the pilot limit"
-- [ ] Only "above the pilot limit"
+- [ ] None: the policy exists and is in force
+- [x] Two: another registration, and an amount above the limit
+- [ ] One: the amount is above the limit
 :::explain
 Two independent problems, so two reasons. The registration mismatch may be a typing mistake or something worse; either
 way a person must look.
@@ -88,23 +88,38 @@ way a person must look.
 :::
 
 :::step{type=try title="A demo that always says refer"}
-Start the service in one terminal:
+Start the service. It keeps running, so it needs a terminal of its own:
 
-```text
-$ uvicorn app:app --port 8000
+```bash run
+cd /workspace/13-day-five-demo && uvicorn app:app --port 8000
 ```
 
-and in another, send the sample claim (E-01, a clean one):
+It is ready when you see this line:
 
 ```text
-$ curl -s localhost:8000/triage -H 'content-type: application/json' -d @data/sample.json
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+```
+
+Leave it running, and open a **second terminal** (the **+** next to the Terminal tab). Send the sample claim, E-01, a clean
+one:
+
+```bash run
+cd /workspace/13-day-five-demo && curl -s -w '\n' localhost:8000/triage -H 'content-type: application/json' -d @data/sample.json
+```
+
+```text
 {"draft":"refer","reasons":["not written yet"]}
 ```
 
-Now send a one-word "email":
+`-d @data/sample.json` sends the content of that file as the request's body, and `-w '\n'` ends the output with a new line.
+Now send a one-word "email". The file `data/short.json` holds just `{"email": "help"}`, and this time `-w` also prints the
+status code:
+
+```bash run
+cd /workspace/13-day-five-demo && curl -s -w ' (HTTP %{http_code})\n' localhost:8000/triage -H 'content-type: application/json' -d @data/short.json
+```
 
 ```text
-$ curl -s -w ' (HTTP %{http_code})' localhost:8000/triage -H 'content-type: application/json' -d '{"email": "help"}'
 {"draft":"refer","reasons":["not written yet"]} (HTTP 200)
 ```
 
@@ -113,41 +128,84 @@ for nothing.
 :::
 
 :::step{type=task task=triage_endpoint title="Your turn: the triage endpoint"}
-In `triage` in `app.py`, following the TODO:
+Write `triage(body)` in `app.py`. It reads the email with `safe_extract`, finds the policy with `get_policy` (line 14),
+collects the reasons, and returns the draft. These are the reasons, in this order:
 
-1. `fields, problem = safe_extract(body.email)`. If `problem` is not `None`, return
-   `{"draft": "refer", "reasons": ["could not read the email: " + problem]}`.
-2. Build `reasons` in this order: no policy number, or an unknown policy; then (when there is a policy) a registration
-   that differs, and an incident date outside `start_date`..`end_date`; then no amount, or an amount above `PILOT_LIMIT_RS`.
-3. Return `{"draft": "pay" if not reasons else "refer", "reasons": reasons, "fields": fields.model_dump()}`.
+| Reason | When |
+|---|---|
+| `no policy number` | the email gives none |
+| `unknown policy` | the database has no such policy |
+| `registration does not match the policy` | the email names another vehicle |
+| `incident outside the policy period` | the date is before the policy's first day or after its last day |
+| `no amount` | the email gives none |
+| `above the pilot limit` | more than `PILOT_LIMIT_RS`; exactly Rs 50,000 is still in the pilot |
 
-The check runs a clean claim, E-24's two problems, a claim after its policy ended, a claim with no policy and no amount,
-an unknown policy, and an unreadable answer. Press **Check**.
+- The result is a dict with `draft` (`"pay"` without reasons, otherwise `"refer"`), `reasons`, and `fields`, the six fields
+  as a dict (pydantic's `fields.model_dump()` gives it).
+- When the email could not be read, there are no fields. Then the draft is `"refer"` with one reason, which begins with
+  `could not read the email: ` and ends with the problem that `safe_extract` reported.
+- An email may leave out the registration or the date. Then there is nothing to compare: skip that check, and the adjuster
+  sees the empty field.
+
+Your running service still has the old code. While you write, call your function directly, without the service. This command
+gives it E-24's email (it is one call to the real model):
+
+```bash run
+cd /workspace/13-day-five-demo && python -c "import json; from app import *; print(triage(TriageIn(**json.load(open('data/e24.json')))))"
+```
+
+```text
+{'draft': 'refer', 'reasons': ['registration does not match the policy', 'above the pilot limit'], 'fields': {'policy_no': 'DS-POL-40370', 'vehicle_reg': 'MH14HJ5656', 'incident_date': None, 'incident_type': 'other', 'amount_rs': 61000, 'photos_attached': False}}
+```
+
+Put `data/sample.json` in its place, and E-01 must come out as `pay`.
+
+Press **Check**. It sends a clean claim, E-24's two problems, claims just inside and just outside the limits, claims with
+fields missing, an unknown policy, and an answer that cannot be read.
 :::
 
 :::step{type=concept title="Guard the door before the model" file="13-day-five-demo/app.py" line="27-30"}
 Every request that reaches `safe_extract` costs a model call. A request with an empty email, a single word, or someone
 pasting a 50-page PDF as text should never get that far.
 
-FastAPI checks request bodies with the pydantic model you declare, before your function runs. Give the field limits:
+FastAPI checks request bodies with the pydantic model you declare, before your function runs. So limits belong there. The
+library does it for the notes that readers write about a book (only to read):
 
 ```python
-class TriageIn(BaseModel):
-    email: str = Field(min_length=20, max_length=8000)
+class NoteIn(BaseModel):
+    text: str = Field(min_length=3, max_length=200)
 ```
 
-- Shorter than 20 characters: not a claim email (even "Scooter stolen DS-POL-40000" is longer).
-- Longer than 8,000 characters (about 2,000 tokens): far beyond any real claim email; probably a paste, or an attack.
+For a claim email, the team picked these limits:
 
-When the body breaks the limits, FastAPI answers **422 Unprocessable Content** with the reason, and `triage` never runs.
-This is the cheapest guard you will ever write: it costs nothing and stops waste and abuse before the first token.
+- At least 20 characters. Even "Scooter stolen DS-POL-40000" is longer.
+- At most 8,000 characters (about 2,000 tokens). That is far beyond any real claim email. A longer one is probably a paste,
+  or an attack.
+
+When the body breaks the limits, FastAPI answers **422 Unprocessable Content** with the reason, and `triage` never runs. It
+is the cheapest guard you will ever write: it stops waste and abuse before the first token.
 :::
 
 :::step{type=task task=input_guard title="Your turn: guard the door"}
-In `class TriageIn`, give `email` the limits: `Field(min_length=20, max_length=8000)`.
+Give the `email` of `TriageIn` the team's two limits: at least 20 characters, at most 8,000. Then try the one-word email.
+`2>&1 | tail -4` keeps the last four lines of the error:
 
-The check sends an empty email, "help", and 8,001 characters (all must be refused with 422, and none may reach the
-model), and exactly 8,000 characters (allowed). Press **Check**.
+```bash run
+cd /workspace/13-day-five-demo && python -c "from app import TriageIn; TriageIn(email='help')" 2>&1 | tail -4
+```
+
+```text
+pydantic_core._pydantic_core.ValidationError: 1 validation error for TriageIn
+email
+  String should have at least 20 characters [type=string_too_short, input_value='help', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/string_too_short
+```
+
+This error is what you want. Inside the service, FastAPI turns it into the answer 422. If the command prints nothing, "help"
+was accepted.
+
+Press **Check**. It sends an empty email, "help", and 8,001 characters (all must be refused with 422, and none may reach the
+model), and exactly 20 and exactly 8,000 characters (both allowed).
 :::
 
 :::step{type=history title="Demo or die"}
@@ -189,40 +247,76 @@ day is the real test. That is what the rest of this course is about.
 :::
 
 :::step{type=try title="The demo, for real"}
-Through the gateway, with the real model, the claims from the meeting:
+The running service still has the old code. Go to its terminal, stop it with **Ctrl + C**, and start it again:
+
+```bash run
+cd /workspace/13-day-five-demo && uvicorn app:app --port 8000
+```
+
+Now, in the second terminal, the claims from the meeting. Each one is a call to the real model. First **E-01**, a scooter hit
+near Swargate:
+
+```bash run
+cd /workspace/13-day-five-demo && curl -s -w '\n' localhost:8000/triage -H 'content-type: application/json' -d @data/sample.json
+```
 
 ```text
-$ curl -s localhost:8000/health
-{"ok":true}
-$ curl -s localhost:8000/triage -H 'content-type: application/json' -d @data/sample.json
 {"draft":"pay","reasons":[],"fields":{"policy_no":"DS-POL-40000","vehicle_reg":"MH12AB1234","incident_date":"2026-10-03","incident_type":"accident","amount_rs":12500,"photos_attached":true}}
-$ curl -s localhost:8000/triage -H 'content-type: application/json' -d @data/e24.json
+```
+
+`pay`, no reasons, every field correct. The adjuster checks it in seconds. Next **E-24**, the claim with the new estimate:
+
+```bash run
+cd /workspace/13-day-five-demo && curl -s -w '\n' localhost:8000/triage -H 'content-type: application/json' -d @data/e24.json
+```
+
+```text
 {"draft":"refer","reasons":["registration does not match the policy","above the pilot limit"],"fields":{"policy_no":"DS-POL-40370","vehicle_reg":"MH14HJ5656","incident_date":null,"incident_type":"other","amount_rs":61000,"photos_attached":false}}
-$ curl -s localhost:8000/triage -H 'content-type: application/json' -d @data/e26.json
+```
+
+`refer`, with both problems named. Sunil nods: the registration is exactly what he would have caught. The date is `null`,
+because the email gives none. Then **E-26**, an accident on 26 October:
+
+```bash run
+cd /workspace/13-day-five-demo && curl -s -w '\n' localhost:8000/triage -H 'content-type: application/json' -d @data/e26.json
+```
+
+```text
 {"draft":"refer","reasons":["incident outside the policy period"],"fields":{"policy_no":"DS-POL-40925","vehicle_reg":"MH12LL6767","incident_date":"2026-10-26","incident_type":"accident","amount_rs":6800,"photos_attached":false}}
-$ curl -s -w ' (HTTP %{http_code})' localhost:8000/triage -H 'content-type: application/json' -d @data/short.json
+```
+
+The policy ended on 20 October, six days earlier. And last, the one-word email:
+
+```bash run
+cd /workspace/13-day-five-demo && curl -s -w ' (HTTP %{http_code})\n' localhost:8000/triage -H 'content-type: application/json' -d @data/short.json
+```
+
+```text
 {"detail":[{"type":"string_too_short","loc":["body","email"],"msg":"String should have at least 20 characters","input":"help","ctx":{"min_length":20}}]} (HTTP 422)
 ```
 
-This is what the room sees:
+Refused at the door, without a model call.
 
-- **E-01**, a scooter hit near Swargate: `pay`, no reasons, every field correct. The adjuster checks it in seconds.
-- **E-24**: `refer`, with both problems named. Sunil nods: the registration mismatch is exactly what he would have caught.
-- **E-26**: the accident was on 26 October, the policy ended on 20 October. `refer`, "incident outside the policy period".
-- **"help"**: refused at the door, 422, no model call.
+:::tip
+We sent the three claims three times each, and the answers were the same every time. If you see another answer, compare the
+`fields` with the email: the model reads, so only the reading can change. If `curl` prints nothing, the service is not
+running.
+:::
 
 Then the questions start, and they are the right ones. Finance: "How often is it right?" Priya: "What happens when the
 model is down?" Meera: "Can we trust it on the claims you did not show?". Those are the next two parts of this course:
 proving it works (Part 4), and running it safely every day (Part 5).
+
+You can stop the service now, with **Ctrl + C** in its terminal.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why does `/triage` collect every reason instead of returning at the first problem?
 :::
-- [x] The adjuster sees all the problems at once and can resolve the claim in one pass
-- [ ] Python requires it
-- [ ] The model needs the list
+- [ ] The model writes a better draft when it gets a longer list of reasons
+- [ ] A claim needs at least two reasons before the pilot refers it
+- [x] The adjuster sees every problem at once and settles the claim in one go
 :::explain
 One reason at a time means the claim bounces back and forth. All reasons at once respects the adjuster's time.
 :::
@@ -232,9 +326,9 @@ One reason at a time means the claim bounces back and forth. All reasons at once
 :::question
 Where is the cheapest place to stop a junk request (an empty email or a 50-page paste)?
 :::
-- [ ] In the prompt: tell the model to ignore it
-- [x] In the request model, before any code or model call runs
-- [ ] After extraction, by checking the fields
+- [x] In the request model, before our own code runs
+- [ ] In the prompt, with one more sentence
+- [ ] After the extraction, when all the fields come back empty
 :::explain
 A field limit costs nothing and runs before everything else. Anything later has already spent time or tokens.
 :::

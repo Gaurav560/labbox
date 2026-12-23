@@ -24,17 +24,17 @@ def parse_date(text):
 
 def parse_amount(text):
     """Whole rupees as an int from "Rs 21,500", "₹ 3,37,500", "34500.00" or "36500"; None when blank or unreadable."""
-    # TODO (task parse_amount): take away "Rs", "₹" and every comma, then strip spaces. Nothing left: None. Otherwise
-    # read the rest as a float (so "34500.00" works) and return it as an int; text that is not a number gives None.
+    # TODO (task parse_amount): find the number in the text, however the branch wrote it. No number: None, and no crash.
+    # The task's table has every way of writing that must work.
     return None
 
 
 def clean_export(rows):
     """(clean, rejected). clean: one dict per claim, the first copy only, with claim_id, received (a date), amount_rs
     (an int), vehicle and channel. rejected: (claim_id, reason) pairs, reason "duplicate", "bad date" or "no amount"."""
-    # TODO (task clean_export): go through the rows in order. A claim_id seen before is rejected as "duplicate".
-    # Otherwise remember the id, then parse the date and the amount: None means rejected, as "bad date" or "no amount"
-    # (check the date first). Everything else becomes a clean dict.
+    # TODO (task clean_export): sort every row into one of the two lists. A claim counts once, so a second copy is a
+    # "duplicate". A row with two problems gets only the first reason, the date before the amount. A clean row has real
+    # values: a date and an int, not texts.
     return [], []
 
 

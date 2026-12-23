@@ -49,7 +49,7 @@ def log_record(email_id, text, fields, problem):
     return {
         "email_id": email_id,
         "chars": len(text),
-        "excerpt": redact(text[:160]),
+        "excerpt": redact(text)[:160],  # redact first: cutting first could leave half a phone number
         "fields_read": sorted(k for k, v in (fields or {}).items() if v is not None),
         "problem": problem,
         "flags": instruction_flags(text),

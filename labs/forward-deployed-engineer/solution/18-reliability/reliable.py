@@ -5,7 +5,7 @@ import time
 
 from extract import client, load_emails, safe_extract
 
-PROMPT_VERSION = "v1"  # change it whenever SYSTEM, the schema or the model changes: old answers then stop counting
+PROMPT_VERSION = "v3"  # change it whenever SYSTEM, the schema or the model changes: old answers then stop counting
 
 
 def cache_key(text, version=PROMPT_VERSION):
@@ -67,6 +67,8 @@ def run_batch(emails, cache, pacer, openai):
     for email in emails:
         _, problem, called = cached_extract(email["text"], cache, paced)
         calls += called
+        if called:
+            print("x" if problem else ".", end="", flush=True)  # one sign for each call, so that you see it working
         if problem:
             failed.append((email["email_id"], problem))
     return calls, failed
@@ -77,6 +79,7 @@ if __name__ == "__main__":
     openai = client()
     for label in ("first run", "second run"):
         start = time.monotonic()
-        calls, failed = run_batch(load_emails(), cache, Pacer(19), openai)
+        print(label, end=": ", flush=True)
+        calls, failed = run_batch(load_emails(), cache, Pacer(28), openai)
         save_cache(cache)
-        print(f"{label}: {calls} model calls, {len(failed)} failed, {time.monotonic() - start:.0f} s {failed}")
+        print(f" {calls} model calls, {len(failed)} failed, {time.monotonic() - start:.0f} s {failed}")

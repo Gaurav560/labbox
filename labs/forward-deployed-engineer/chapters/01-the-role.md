@@ -35,8 +35,20 @@ engineer builds many capabilities for one customer.
 The word **deployed** is meant literally. The OpenAI job posting for an FDE in New York says the engineer will "own
 discovery, technical scoping, system design, build, and production rollout" with strategic customers, and that
 "travel up to 50% is required". Anthropic's postings describe FDEs who "embed directly" with customers to build
-production applications with Claude, and who deliver things like MCP servers, sub-agents and agent skills (you will
-build an MCP server in chapter 12).
+production applications with Claude, and who deliver things like MCP servers, sub-agents and agent skills. (An **MCP
+server** gives an AI assistant a company's own tools to use; you build one in chapter 12. A **sub-agent** is a second AI
+helper that gets one part of a job. An **agent skill** is a folder of instructions that an AI agent opens when it needs
+them.)
+
+Other jobs look similar from the outside. The usual differences (every company draws the lines a little differently):
+
+| Job | Who pays for the time | Writes production code? | Stays until |
+|---|---|---|---|
+| Product engineer | their own company | yes, the same code for every customer | the feature is released |
+| Solutions engineer | their own company, to help a sale | demos and examples | the contract is signed |
+| Consultant | the customer, by the day or by the project | sometimes; often the result is a plan or a report | the project ends |
+| Support engineer | the support contract | small fixes | the ticket is closed |
+| **Forward deployed engineer** | the product's company, the customer, or both | yes, inside this customer's systems | it runs in daily use there |
 
 So the job has two halves, and you need both:
 
@@ -90,8 +102,8 @@ same person who can change the code, so a fix takes days, not a quarter.
 :::timeline
 - **2000s** Palantir puts engineers at customer sites and makes the title "forward deployed engineer" well known.
 - **4 June 2025** Joe Schmidt of the venture firm a16z publishes "Trading Margin for Moat: Why the Forward Deployed Engineer Is the Hottest Job in Startups".
-- **13 October 2025** The Wall Street Journal: "AI Startups Have a New (Old) Secret Weapon: Forward Deployed Engineers".
-- **2026** OpenAI, Anthropic, AWS, Microsoft and Google Cloud announce teams built around forward deployed engineering.
+- **Autumn 2025** The Wall Street Journal: "AI Startups Have a New (Old) Secret Weapon: Forward Deployed Engineers".
+- **2026** AWS, Microsoft and Google Cloud announce large teams built around forward deployed engineering, beside those of OpenAI and Anthropic.
 :::
 
 :::usedby{title="Who hires FDEs"}
@@ -119,7 +131,7 @@ parts, at Deccan Shield:
 | 3. Building with models | Can a model do the work, on their data? | extraction, cited answers, tools, an MCP server, a demo |
 | 4. Proving it works | Is it right often enough to trust? | a golden set, evals, a failure analysis |
 | 5. Ready for real claims | Can it run every day, safely? | privacy, fallbacks, shadow mode, monitoring |
-| 6. Leaving well | Can they run it without you? | a handover with a CI gate, and the next customer |
+| 6. Leaving well | Can they run it without you? | a handover with a CI gate (tests that run by themselves before every change goes in), and the next customer |
 
 :::diagram{name="fde-engagement"}
 The same shape, step by step, with Claimdesk's real numbers. Each step is a part of this course.
@@ -209,14 +221,25 @@ The gap is 1 day and 23 hours. `.days` keeps only the whole days, so it gives 1,
 :::
 
 :::step{type=try title="Run the baseline before writing it"}
-Open a terminal and run the report as it is now:
+Run the report as it is now. Press **Run in terminal** on the box below: it types the command into the terminal for you.
+Then press **Enter** in the terminal.
+
+```bash run
+cd /workspace/01-the-role && python baseline.py
+```
+
+It prints:
 
 ```text
-$ python baseline.py
 claims in the export: 240
 average days to decide: 0.0
 adjuster hours a week: 0.0
 ```
+
+The command has two halves. `cd /workspace/01-the-role` goes into this chapter's folder, and `python baseline.py` runs the
+program there. `&&` means "and then, if that worked". Every chapter has its own folder, and a new terminal always opens in
+`/workspace`, one level above them. So the commands in this course always begin with the folder, and they work in any
+terminal, also when you come back tomorrow.
 
 240 claims, and an average of 0.0 days. That is the starter's placeholder: `baseline_days` returns 0.0 until you write
 it. If you showed Meera this number, you would promise her a miracle that already happened. Wrong numbers are worse
@@ -224,15 +247,48 @@ than no numbers.
 :::
 
 :::step{type=task task=baseline_days title="Your turn: how long a claim takes today"}
-In `baseline.py`:
+In `baseline.py`, two functions work together. You write both:
 
-1. In `days_to_decide`, return `None` when `claim["decided_at"]` is empty.
-2. Otherwise parse `received_at` and `decided_at` with `datetime.strptime(..., FMT)` and return the difference in
-   days, with the fraction: `total_seconds() / 86400`.
-3. In `baseline_days`, call `days_to_decide` for every claim, keep the values that are not `None`, and return their
-   average rounded to 1 decimal place.
+- `days_to_decide(claim)` takes one row and gives the days from `received_at` to `decided_at`, with the fraction. While a
+  claim is still open, it gives `None`.
+- `baseline_days(claims)` gives the average over the claims that have a decision, rounded to 1 decimal place.
 
-The check tries an open claim, a two-day claim and a half-day claim before your real data. Press **Check**.
+These cases must work:
+
+| `received_at` | `decided_at` | `days_to_decide` gives |
+|---|---|---|
+| `2026-08-03 10:00` | `2026-08-05 10:00` | `2.0` |
+| `2026-08-03 10:00` | `2026-08-03 22:00` | `0.5` |
+| `2026-08-03 10:00` | (empty) | `None` |
+
+For these three together, `baseline_days` gives `1.2`: the open claim is left out, and (2.0 + 0.5) / 2 is 1.25, which Python
+rounds to 1.2. `FMT`, the shape of the times in the file, is already at the top of `baseline.py`.
+
+Try one row of the table with your own code. `python -c` runs the small program between the quotes; this one takes your
+function out of `baseline.py`, calls it, and prints what it gives back:
+
+```bash run
+cd /workspace/01-the-role && python -c "from baseline import days_to_decide; print(days_to_decide({'received_at': '2026-08-03 10:00', 'decided_at': '2026-08-03 22:00'}))"
+```
+
+```text
+0.5
+```
+
+Change the times in the command and try the other rows too. Then run the whole report. On Deccan Shield's own export you
+should get **12.5** days:
+
+```bash run
+cd /workspace/01-the-role && python baseline.py
+```
+
+```text
+claims in the export: 240
+average days to decide: 12.5
+...
+```
+
+The third line still says 0.0. That is the next task. Press **Check**.
 :::
 
 :::step{type=concept title="What the slowness costs" file="01-the-role/baseline.py" line="28-32"}
@@ -248,35 +304,59 @@ it is easy to change when you learn better:
 def adjuster_hours(claims, minutes_per_claim=35, weeks=13):
 ```
 
-The export covers 13 weeks (1 July to 29 September). The arithmetic:
+The export covers 13 weeks (1 July to 29 September).
 
-- claims per week = all claims / 13;
-- minutes per week = claims per week x 35;
-- hours per week = minutes / 60.
+**An example with other numbers.** A garage repaired 60 cars in 4 weeks, and each car took 90 minutes. How many hours of work
+is that a week? 60 cars in 4 weeks is 15 cars a week. 15 times 90 minutes is 1,350 minutes. 1,350 minutes is **22.5 hours**
+a week. Your function does the same for claims.
 
-Why turn time into hours of work? Because that is how a business decides. "Claims take 12.5 days" is a complaint.
-"Claims cost 10.8 adjuster hours every week, and a quarter of them could be halved" is a budget line. An FDE speaks
-both languages: days for the customer's customers, hours (and later, rupees) for the customer.
+The most common slip is to forget the weeks and report the hours of the whole quarter. Always say the unit: hours **a
+week**.
 
-Careful: the most common slip is forgetting the weeks and reporting the hours for the whole quarter. Always say the
-unit: hours **a week**.
+**Why turn time into hours of work?** Because a business plans with people's hours, and later with money. "Claims take 12.5
+days" is a complaint. "Claims take 12.5 days, and 10.8 adjuster hours every week" is a problem with a size, in both
+languages: days for the customer's customers, hours for the customer.
+
+Be honest about the second number, though. 10.8 hours is only about a quarter of one person's week. Even if you saved half
+of it, those hours alone would not pay for eight weeks of an engineer. The waiting is what hurts Deccan Shield: a person
+who waits 12.5 days for repair money calls, complains, and may insure somewhere else next year. An FDE reports both numbers
+and says which one carries the case. Here it is the days.
 :::
 
 :::step{type=task task=adjuster_hours title="Your turn: what the problem costs each week"}
-In `adjuster_hours`:
+Write `adjuster_hours(claims, minutes_per_claim, weeks)`. It answers one question: how many hours of adjuster work do these
+claims cost **each week**? Round to 1 decimal place.
 
-1. Work out claims per week: `len(claims) / weeks`.
-2. Multiply by `minutes_per_claim`, divide by 60, and round to 1 decimal place.
-3. Use the arguments, not the numbers 35 and 13: the check calls it with other values too.
+| Claims | Weeks | Minutes per claim | Hours a week |
+|---|---|---|---|
+| the 240 in the export | 13 | 35 | `10.8` |
+| 26 | 2 | 60 | `13.0` |
 
-Then run `python baseline.py` again and read both lines aloud as a sentence you could say to Meera. Press **Check**.
+The second row is why the function has arguments: when you learn that a claim takes 50 minutes and not 35, you change one
+number in the call, not the code. The check calls it with other values too.
+
+Try both rows. (`[{}] * 26` is a list of 26 empty claims. That is enough here, because this function only counts them.)
+
+```bash run
+cd /workspace/01-the-role && python -c "from baseline import *; print(adjuster_hours(load_claims())); print(adjuster_hours([{}] * 26, 60, 2))"
+```
+
+```text
+10.8
+13.0
+```
+
+Press **Check**.
 :::
 
 :::step{type=try title="The baseline, finished"}
-With both tasks done:
+With both tasks done, run the report once more, and read its last two lines aloud as a sentence you could say to Meera:
+
+```bash run
+cd /workspace/01-the-role && python baseline.py
+```
 
 ```text
-$ python baseline.py
 claims in the export: 240
 average days to decide: 12.5
 adjuster hours a week: 10.8
@@ -287,20 +367,20 @@ yardstick for everything in this course.
 
 We looked a little further into the same data. 11 claims are still open. Of the 229 decided ones, the fastest took
 4.0 days and the slowest 24.0; the middle claim (the **median**) took 11.8 days; 89 claims took more than two weeks.
-The average hides a long tail: for 89 families, "too slow" meant more than 14 days. That is worth a line in your
-first report too.
+The average hides a long tail: 89 customers waited more than 14 days for a decision. That is worth a line in your first
+report too.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why does the baseline leave out the 11 open claims instead of counting them as 0 days?
 :::
-- [ ] Open claims are not important
-- [x] An open claim has no decision time yet; counting it as 0 would make the insurer look faster than it is
-- [ ] Python cannot subtract an empty string
+- [ ] Open claims are mostly small and hardly change the average
+- [ ] Python cannot subtract an empty string, so the program would stop with an error
+- [x] They have no length yet, and zeros would make the insurer look faster
 :::explain
-A baseline must be honest. Zeros would pull the average down and flatter the current process. (Later, open claims get
-a measure of their own: how long they have been waiting so far.)
+A baseline must be honest. An open claim has no decision time yet, and eleven zeros would pull the average down and flatter
+the current process. (Open claims deserve a measure of their own: how long they have been waiting so far.)
 :::
 :::
 
@@ -308,9 +388,9 @@ a measure of their own: how long they have been waiting so far.)
 :::question
 Meera says, "Make claims faster." What is the first thing a forward deployed engineer does?
 :::
-- [ ] Build a chatbot demo on the model
 - [x] Measure how long claims take today, in Deccan Shield's own data
-- [ ] Ask the product team what most insurers want
+- [ ] Build a small demo, so that Meera sees what is possible
+- [ ] Ask the product team which feature most insurers want
 :::explain
 A baseline in the customer's own numbers turns a wish into a problem with a size. Every decision that follows (what to
 build, what to leave out, whether it worked) is measured against it.
@@ -327,10 +407,12 @@ an FDE reports all of them.
 in chapter 20.
 
 **Assumptions are part of the deliverable.** "35 minutes per claim" came from a conversation. Write such numbers down,
-with who said them and when, and replace them with measurements when you can (Part 5 logs real handling times).
+with who said them and when, and replace them with measurements when you can. The shadow week in chapter 19 is a good
+moment for that: adjusters decide claims beside Claimdesk, and can note the minutes.
 
 **Money.** Hours become rupees with a cost per hour. FDEs are often asked for the return on investment of the whole
-engagement; chapter 22 writes that report.
+engagement. Chapter 22 measures the live weeks with this chapter's own rule, so the "after" number can be compared with
+the "before".
 :::
 
 :::step{type=recap}

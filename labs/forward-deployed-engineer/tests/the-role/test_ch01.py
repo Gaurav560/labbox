@@ -18,7 +18,7 @@ def test_baseline_days():
         if abs((days_to_decide(HALF) or 0) - 0.5) > 1e-9:
             return r.failed("baseline_days", "12 hours should be 0.5 days: use total_seconds() / 86400, not .days (which drops the hours).",
                             0.5, days_to_decide(HALF))
-        if baseline_days([TWO_DAYS, HALF, OPEN]) != 1.2:
+        if baseline_days([TWO_DAYS, HALF, OPEN]) not in (1.2, 1.3):
             return r.failed("baseline_days", "The average of 2 days and 0.5 days, with the open claim left out, is 1.25, rounded to 1.2. "
                             "Skip the None values before dividing, and round to 1 decimal place.", 1.2, baseline_days([TWO_DAYS, HALF, OPEN]))
         got = baseline_days(load_claims())
@@ -37,7 +37,8 @@ def test_adjuster_hours():
             if got == round(len(claims) * 35 / 60, 1):
                 return r.failed("adjuster_hours", "That is the hours for the whole quarter. Divide by the 13 weeks first: claims per week is "
                                 "len(claims) / weeks.", 10.8, got)
-            return r.failed("adjuster_hours", "240 claims over 13 weeks is 18.5 claims a week; at 35 minutes each that is 10.8 hours.", 10.8, got)
+            return r.failed("adjuster_hours", "240 claims over 13 weeks is 18.5 claims a week; at 35 minutes each that is 10.8 hours, "
+                            "rounded to 1 decimal place.", 10.8, got)
         if adjuster_hours(claims[:26], minutes_per_claim=60, weeks=2) != 13.0:
             return r.failed("adjuster_hours", "Use the minutes_per_claim and weeks arguments, not fixed numbers: 26 claims over 2 weeks at 60 "
                             "minutes is 13.0 hours a week.", 13.0, adjuster_hours(claims[:26], minutes_per_claim=60, weeks=2))

@@ -5,7 +5,7 @@ import re
 
 from openai import OpenAI
 
-MODEL = "ai-chat"  # the gateway's name for the model (gpt-4o-mini here); the gateway holds the real key
+MODEL = "ai-chat"  # the gateway's name for the model (gpt-6-luna here); the gateway holds the real key
 STOP = {"the", "and", "for", "are", "was", "with", "that", "this", "from", "have", "what", "when", "does", "will", "your",
         "about", "into", "only", "than", "then", "they", "were", "which", "after", "under", "there", "their", "would"}
 SYSTEM = (
@@ -37,8 +37,8 @@ def words(text):
 def find_clauses(question, clauses, k=3):
     """The ids of the k clauses sharing the most meaningful words with the question (title and text), best first;
     ties keep the clause order (C1 before C2). Clauses sharing no word are left out."""
-    # TODO (task find_clauses): score each clause by len(words(question) & words(title + " " + text)). Keep the ones
-    # with a score above 0, sort by score, highest first (sorted is stable, so ties keep their order), return k ids.
+    # TODO (task find_clauses): give every clause a score, the number of meaningful words it shares with the question.
+    # words() above gives you the meaningful words of a text. Then keep, order and cut as the docstring says.
     return []
 
 
@@ -46,10 +46,10 @@ def cited_answer(question, clauses, openai=None):
     """{"answer": text, "cited": ids the answer cites, "ok": True only if it cites at least one clause and only
     clauses it was given}."""
     ids = find_clauses(question, clauses)
-    # TODO (task cited_answer): the user message is the question, then one line per found clause:
-    # "[C4] Glass: Breakage of windscreen ...". Ask the model (MODEL, temperature 0, SYSTEM as the system message).
-    # cited = the ids in the answer, from re.findall(r"\[(C\d+)\]", answer), in order, without repeats.
-    # ok = cited is not empty and every cited id is in ids.
+    # TODO (task cited_answer): send the question and the found clauses to the model, one clause per line, like
+    # "[C4] Glass: Breakage of windscreen ...". Then check its answer before you return it: which clauses does it cite
+    # (in order, no repeats), and was every one of them among those that you sent? An answer without any citation is
+    # not ok.
     return {"answer": "", "cited": [], "ok": False}
 
 

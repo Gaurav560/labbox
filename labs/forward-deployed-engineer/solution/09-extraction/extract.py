@@ -7,7 +7,7 @@ from typing import Literal
 from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-MODEL = "ai-chat"  # the gateway's name for the model (gpt-4o-mini here); the gateway holds the real key
+MODEL = "ai-chat"  # the gateway's name for the model (gpt-6-luna here); the gateway holds the real key
 SYSTEM = (
     "You read motor insurance claim emails for Deccan Shield Insurance and fill in the claim fields. Use only what the "
     "email says. If a field is not in the email, use null. Write registrations without spaces or dashes, in capitals. "

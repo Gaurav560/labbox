@@ -66,8 +66,8 @@ in all of them. Weighting words this way, later called **inverse document freque
 engine. Our `STOP` set is the crude version of her idea: words in nearly every sentence say nothing.
 
 This is Karen Spärck Jones, photographed in 2002 outside the University of Cambridge Computer Laboratory, where she
-worked for most of her career. Every time a search engine ranks a page because it shares your rare words, it is using
-her idea, and so does `find_clauses` in this chapter.
+worked for most of her career. Every time a search engine ranks a page because it shares your **rare** words, it is using
+her idea. `find_clauses` in this chapter is simpler: every shared word counts one point, rare or not.
 
 :::photo{src="/lesson-images/forward-deployed-engineer/fde-sparck-jones.webp" alt="A woman with short white hair and glasses, in a red jacket, smiling, outdoors." credit="Markus Kuhn" license="CC BY 2.5" source="https://commons.wikimedia.org/wiki/File:Karen_Sp%C3%A4rck.jpg"}
 Karen Spärck Jones (1935 to 2007), in summer 2002.
@@ -122,9 +122,9 @@ print([nid for _, nid in ranked[:2]])  # ['N2']
 :::question
 The question "Do we pay for a puncture?" shares no meaningful word with any clause. What should `find_clauses` return?
 :::
-- [ ] The three clauses with the most words in general
 - [x] An empty list
-- [ ] Every clause
+- [ ] The first three clauses, so that the model always has something to read
+- [ ] All fourteen clauses, so that the model can look for itself
 :::explain
 Returning unrelated clauses invites the model to stretch them into an answer. An empty list lets Claimdesk say plainly that
 nothing was found. (Clause C12 is actually about tyres; the next try step shows why keywords missed it.)
@@ -132,8 +132,11 @@ nothing was found. (Clause C12 is actually about tyres; the next try step shows 
 :::
 
 :::step{type=try title="Nothing found yet"}
+```bash run
+cd /workspace/10-policy-lookup && python lookup.py
+```
+
 ```text
-$ python lookup.py
 Q: Is a cracked windscreen paid without the deductible?
    clauses: []
    answer: 
@@ -146,13 +149,32 @@ No clauses, no answer. Write the search first.
 :::
 
 :::step{type=task task=find_clauses title="Your turn: find the clauses a question is about"}
-In `find_clauses` in `lookup.py`:
+Write `find_clauses(question, clauses, k=3)` in `lookup.py`. It returns the ids of the clauses that share the most meaningful
+words with the question.
 
-1. For each clause, score = `len(words(question) & words(title + " " + text))`.
-2. Keep the clauses with a score above 0.
-3. Sort by score, highest first (ties keep the wording's order), and return at most `k` ids.
+- `clauses` maps each id to a pair, the title and the text: `clauses["C4"]` is `("Glass", "Breakage of windscreen ...")`. A
+  shared word may stand in either of them.
+- The best clause comes first. Clauses with the same score keep the order of the wording.
+- A clause that shares no word is left out, and at most `k` ids come back.
 
-The check uses the trace above, the stolen scooter, the puncture, and `k=1`. Press **Check**.
+| Question | Result |
+|---|---|
+| Is a cracked windscreen paid without the deductible? | `['C4', 'C3', 'C9']` |
+| My scooter was stolen. What must I send? | `['C2', 'C5']` |
+| Do we pay for a puncture? | `[]` |
+
+The helper `words()` (line 32) is already written. No model is needed yet, so you can try your search as often as you like:
+
+```bash run
+cd /workspace/10-policy-lookup && python -c "from lookup import *; clauses = load_clauses(); print(find_clauses('Is a cracked windscreen paid without the deductible?', clauses)); print(find_clauses('Do we pay for a puncture?', clauses))"
+```
+
+```text
+['C4', 'C3', 'C9']
+[]
+```
+
+Press **Check**.
 :::
 
 :::step{type=concept title="Answers you can check" file="10-policy-lookup/lookup.py" line="45-53"}
@@ -170,50 +192,78 @@ Clauses:
 [C9] Valid licence: We do not pay for loss or damage while the vehicle was driven by a person without a valid driving licence.
 ```
 
-Then **Claimdesk checks the model**, instead of trusting it:
+Then **Claimdesk checks the model**, instead of trusting it. It finds every clause that the answer cites, and compares them
+with the clauses that were sent.
+
+A pattern finds the citations. Here is the library's assistant, which cites shelves as `[S7]` (only to read):
 
 ```python
-cited = []
-for cid in re.findall(r"\[(C\d+)\]", answer):
-    if cid not in cited:
-        cited.append(cid)
-ok = bool(cited) and all(c in ids for c in cited)
+answer = "Both are on the first floor [S7], the atlas too [S2] [S7]."
+found = re.findall(r"\[(S\d+)\]", answer)
+print(found)                            # ['S7', 'S2', 'S7']
+
+shown = ["S2", "S7", "S9"]              # the shelves that the assistant was given
+print(all(s in shown for s in found))   # True
+print(all(s in shown for s in []))      # True, although nothing was cited
 ```
 
-- `re.findall(r"\[(C\d+)\]", answer)` finds every `[C` + digits + `]` in the answer and returns what is inside the
-  brackets. (In the pattern, `\[` means a real bracket, `\d+` one or more digits.)
-- Repeats are dropped, keeping the order.
-- `ok` is true only when the answer cites **something**, and every citation is a clause it was **given**. An answer
-  citing `[C12]` when C12 was not sent cannot be checked: the model made the citation up, or remembered it from elsewhere.
+- In the pattern, `\[` means a real bracket and `\d+` means one or more digits. `findall` returns what is inside the round
+  brackets, for every match, repeats included.
+- The last line is a trap: `all` of an empty list is `True`. "Nothing was wrong" is not the same as "something was right".
+
+So `ok` needs two things: the answer cites **something**, and every citation is a clause it was **given**. An answer that
+cites `[C12]` when C12 was not sent cannot be checked: the model made the citation up, or remembered it from elsewhere.
 
 `ok` is what the screen will use: a green "checked against the wording" mark, or "verify this answer".
 :::
 
 :::step{type=task task=cited_answer title="Your turn: an answer that cites its clauses"}
-In `cited_answer`:
+Write the rest of `cited_answer(question, clauses, openai=None)`. The found ids are already in `ids`.
 
-1. Build the context: one line per found clause, `f"[{cid}] {title}: {text}"`, joined with newlines.
-2. Ask the model (`MODEL`, `temperature=0`, `SYSTEM` as the system message) with the question and the clauses as the user
-   message.
-3. Find the cited ids with `re.findall`, without repeats, in order.
-4. Return `{"answer": ..., "cited": ..., "ok": ...}` as described.
+1. Ask the model (`MODEL`, `temperature=0`, `SYSTEM` as the system message). The user message has the question and then the
+   found clauses, one per line, as shown above: `[C4] Glass: Breakage of windscreen ...`. The client works as in chapter 8.
+2. Return a dict with three keys: `"answer"`, the model's text; `"cited"`, the clause ids in the answer, in order and
+   without repeats; and `"ok"`.
 
-Press **Check**.
+For the windscreen question, C4, C3 and C9 are sent. Then:
+
+| The model answers | `cited` | `ok` |
+|---|---|---|
+| Glass-only claims are paid without the deductible [C4], unlike others [C3] [C4]. | `['C4', 'C3']` | `True` |
+| Yes, glass is always covered [C12]. | `['C12']` | `False` |
+| Glass is paid without the deductible [C4], and tyres are not covered [C12]. | `['C4', 'C12']` | `False` |
+| Yes, it is covered. | `[]` | `False` |
+
+Ask the real model with your function:
+
+```bash run
+cd /workspace/10-policy-lookup && python -c "from lookup import *; print(cited_answer('My windscreen is cracked. Is there a deductible?', load_clauses()))"
+```
+
+```text
+{'answer': 'No. A glass-only windscreen claim is paid without the deductible. [C4]', 'cited': ['C4'], 'ok': True}
+```
+
+(The same answer in three of our three runs; yours may use other words.) The real model behaves well here, so you will hardly
+see `False`. The check uses a pretend model that does not, with the four answers above. Press **Check**.
 :::
 
 :::step{type=try title="Four questions, four honest results"}
-Through the gateway, with the real model:
+Now with the real model:
+
+```bash run
+cd /workspace/10-policy-lookup && python lookup.py
+```
 
 ```text
-$ python lookup.py
 Q: Is a cracked windscreen paid without the deductible?
    clauses: ['C4', 'C3', 'C9']
-   answer: Yes, a cracked windscreen is paid without the deductible as glass-only claims are covered under own damage and are paid without the deductible [C4].
+   answer: Yes. Glass-only windscreen claims are paid without the deductible. [C4]
    cited: ['C4'] ok: True
 Q: My scooter was stolen. What must I send?
    clauses: ['C2', 'C5']
-   answer: You must send a copy of the police complaint (FIR) that was filed within 48 hours of discovering the theft, along with your claim [C2].
-   cited: ['C2'] ok: True
+   answer: Send a copy of the police complaint (FIR) filed within 48 hours of discovering the theft, and report the claim within 7 days of the incident. If you report it late, explain the delay. [C2] [C5]
+   cited: ['C2', 'C5'] ok: True
 Q: Do we pay for a puncture?
    clauses: []
    answer: Not in the policy wording.
@@ -224,10 +274,14 @@ Q: Does the policy cover a medical check-up for the driver?
    cited: [] ok: False
 ```
 
-The first two are what Meera's legal team wanted: correct, short, with the clause.
+(Your sentences may differ a little. In our four runs the clauses, the citations and the `ok` values were always these.)
 
-The last one is good behaviour too: the clauses shared only general words ("policy", "driver") with the question, and the
-model refused to stretch them.
+The first two are what Meera's legal team wanted: correct, short, with the clause. But look at **why** the theft clause was
+found. "Stolen" is not the word "theft", and "send" is not "sent". The only word that the question shares with C2 is "must".
+That was luck.
+
+The last one is good behaviour: the clauses shared only general words ("cover", "policy", "driver") with the question, and
+the model refused to stretch them.
 
 The puncture is the instructive failure. Clause **C12** says Deccan Shield does not pay for "tyres damaged without other
 damage", which answers the question. But the question says "puncture" and the clause says "tyres": no shared word, so
@@ -239,9 +293,9 @@ know that a puncture is about a tyre. That is the limit of this method, and the 
 :::question
 The model answers "Glass is always covered [C12]", but C12 was not among the clauses sent. What should Claimdesk do?
 :::
-- [ ] Show it: the model is usually right
-- [x] Mark it as not ok: the citation points to a clause the model was never shown
-- [ ] Look up C12 and trust the answer if C12 exists
+- [ ] Show it: the model may know this policy
+- [x] Mark it as not ok, because that clause was never sent
+- [ ] Accept it when the wording has a clause C12
 :::explain
 A citation is only useful if it can be checked against what was actually given. Here it cannot, so a person must verify.
 :::
@@ -251,9 +305,9 @@ A citation is only useful if it can be checked against what was actually given. 
 :::question
 Why send only the best few clauses instead of the whole wording?
 :::
-- [x] It is cheaper, and the model has less unrelated text to be misled by, so answers are easier to check
-- [ ] Models cannot read fourteen clauses
-- [ ] The gateway limits messages to three lines
+- [ ] The model can read only about three clauses in one message
+- [ ] The gateway refuses messages that are longer than a few lines
+- [x] It costs less, and less unrelated text can mislead the model
 :::explain
 A real policy wording is dozens of pages. Retrieval keeps the input small and on topic; citations keep the answer
 honest.
@@ -268,6 +322,9 @@ both (keyword and meaning), called **hybrid search**.
 **BM25.** The standard keyword ranking in search engines (Elasticsearch, OpenSearch) builds on Spärck Jones's weighting,
 and also accounts for how long each document is.
 
+**Nothing found, nothing asked.** When `find_clauses` returns an empty list, our code still asks the model. You could answer
+"Not in the policy wording." without a call, and save the money. Both are right; the check accepts both.
+
 **Chunking.** Real wordings are long documents. They are split into passages (often by clause or section) before search;
 the split decides what can be found.
 
@@ -281,7 +338,7 @@ You can now:
 - explain retrieval-augmented generation, and why answers must come from the customer's own documents;
 - rank passages by shared meaningful words, leave out the ones that share nothing, and break ties the same way every time;
 - give the model only the found clauses, and check that every citation in its answer is one it was given;
-- recognise the limit of keyword search (a puncture is about tyres) and know what comes next.
+- recognise the limits of keyword search (a puncture is about tyres, "stolen" is not "theft") and know what comes next.
 
 Next, chapter 11: questions that need live data. "Is this policy in force today?" cannot be answered from the wording, so
 the model gets a tool.

@@ -11,7 +11,7 @@ documented protocol; any MCP **client** (an assistant, an IDE, a chat app) can l
 FDE job postings name MCP servers among the things FDEs build for customers.
 
 In this chapter Claimdesk becomes an MCP server with two tools. And because of what you saw in chapter 11, the second
-tool answers "is this policy in force on this date?" with code, not with a model's judgement.
+tool answers "is this policy in force on this date?" with code. Whichever model asks, the answer is the same.
 
 :::mission
 Offer Claimdesk's policy lookup and an exact "in force" check as MCP tools, with errors the client can read and internals
@@ -122,36 +122,73 @@ async with Client(StdioServerParameters(command="python", args=["server.py"])) a
 :::question
 `try_server.py` starts the starter's `server.py` (no tools registered yet) and calls `get_policy`. What does it get?
 :::
-- [ ] The policy, because `_policy` exists in the file
-- [x] An error: the server does not offer a tool called get_policy
-- [ ] The client crashes
+- [ ] The policy, because the function `_policy` is in the file
+- [ ] A list of the functions in `server.py`, so that the client can choose one
+- [x] An error, because the server offers no tool with that name
 :::explain
 A function is not a tool until you register it with `@mcp.tool()`. The client only sees what the server offers.
 :::
 :::
 
 :::step{type=try title="A server with nothing to offer"}
+```bash run
+cd /workspace/12-mcp-server && python try_server.py
+```
+
 ```text
-$ python try_server.py
-...
+Tool 'get_policy' failed: 'Unknown tool: get_policy'
 get_policy {'policy_no': 'DS-POL-40185'} -> error=True Unknown tool: get_policy
+Tool 'in_force' failed: 'Unknown tool: in_force'
 in_force {'policy_no': 'DS-POL-40185', 'on': '2026-10-04'} -> error=True Unknown tool: in_force
 ...
 ```
 
-The server starts and answers, but has no tools. Note the shape of a failure: the client did not crash; it got a result
+You started only the client. It started `server.py` itself, talked to it, and stopped it at the end. Two programs write in
+this terminal:
+
+- `Tool 'get_policy' failed: ...` is the **server's** own log.
+- `get_policy {...} -> error=True ...` is what the **client** received.
+
+The server starts and answers, but it has no tools. Note the shape of a failure: the client did not crash. It got a result
 with `is_error=True` and a message. That is how MCP reports problems.
 :::
 
 :::step{type=task task=mcp_tools title="Your turn: two tools over MCP"}
-In `server.py`, below the TODO:
+Write two functions in `server.py`, below the TODO, and offer both as tools, the way the library's server does:
 
-1. `get_policy(policy_no: str) -> dict`: return `_policy(policy_no)`.
-2. `in_force(policy_no: str, on: str) -> bool`: get the policy and return `start_date <= on <= end_date`. Dates written
-   `YYYY-MM-DD` compare correctly as text (chapter 4).
-3. Put `@mcp.tool()` above each, and give each a docstring that says what it returns and the input format.
+| Tool | Takes | Gives back |
+|---|---|---|
+| `get_policy` | `policy_no`, a text | the policy as a dict; the helper `_policy` (line 12) reads it |
+| `in_force` | `policy_no`, a text, and `on`, a date written `YYYY-MM-DD` | a bool: does the policy cover that day? |
 
-Leave unknown policies for the next task. Press **Check**.
+The first day and the last day of a policy are covered too. DS-POL-40925 runs from 21 October 2025 to 20 October 2026:
+
+| `on` | `in_force` |
+|---|---|
+| `2026-10-20` | true |
+| `2026-10-26` | false |
+| `2025-10-20` | false |
+
+Dates written `YYYY-MM-DD` compare correctly as text (chapter 4). Give each function type hints, and a docstring that tells a
+model what comes back and what the input looks like.
+
+Leave unknown policies for the next task. The client in `try_server.py` starts your server and calls both tools:
+
+```bash run
+cd /workspace/12-mcp-server && python try_server.py
+```
+
+```text
+tool get_policy: Looks up a Deccan Shield motor policy by number (like DS-POL-40185): holder, vehicle_reg, vehicle, start_date,
+tool in_force: True when the policy covers the date `on` (YYYY-MM-DD): on or after start_date and on or before end_date.
+get_policy {'policy_no': 'DS-POL-40185'} -> error=False {"policy_no":"DS-POL-40185","holder":"F. Shaikh","vehicle_reg":"MH12GH9012","vehicle":"car","start_date":"2026-04-01","end_date":"2027-03-31","sum_insured":650000,"deductible":2000}
+in_force {'policy_no': 'DS-POL-40185', 'on': '2026-10-04'} -> error=False true
+in_force {'policy_no': 'DS-POL-40925', 'on': '2026-10-26'} -> error=False false
+...
+```
+
+The first two lines show the first line of **your** docstrings. The last call asks for a policy that does not exist: that is
+the next task. Press **Check**.
 :::
 
 :::step{type=concept title="Errors the client should see, and errors it should not" file="12-mcp-server/server.py" line="20-25"}
@@ -160,52 +197,69 @@ What should happen when someone asks for `DS-POL-99999`?
 Returning `None` is the chapter 11 mistake again: the client's model gets nothing and may fill the gap. The answer must be
 an **error result** with a useful message.
 
-The SDK makes a deliberate distinction, and it is a security one. We tried both kinds of exception in the lab image:
+The SDK makes a deliberate distinction, and it is a security one. We gave the library's server two versions of its tool, and
+asked both for a shelf that does not exist. The first one raises a `ToolError`, the second an ordinary `ValueError`:
 
-```text
-a True Error executing tool a: No policy DS-POL-1
-b True Error executing tool b
+```python
+raise ToolError(f"No shelf {shelf}")
+raise ValueError(f"No shelf {shelf} in /srv/library/shelves.db")
 ```
 
-- Tool `a` raised **`ToolError("No policy DS-POL-1")`**: the client receives that message. `ToolError` means "a problem
-  the caller should know about".
-- Tool `b` raised an ordinary **`ValueError`** with the same text: the client receives only "Error executing tool b".
-  Unexpected exceptions are hidden, because their messages can contain internals (file paths, SQL, other customers'
-  data) that must not leak to whoever is calling.
+This is what the client received:
 
-So: raise `ToolError` for the expected problems you want the caller to read ("No policy DS-POL-99999"), and let
-everything else stay hidden and logged on the server.
+```text
+books_on_shelf S-9 error= True ['Error executing tool books_on_shelf: No shelf S-9']
+books_on_shelf_2 S-9 error= True ['Error executing tool books_on_shelf_2']
+```
+
+- **`ToolError`** means "a problem that the caller should know about". The client receives its message.
+- The text of **any other exception** stays on the server, in its log. The client learns only that the tool failed. Such a
+  text can hold a file path, as here, or SQL, or another customer's data, and none of that may leak to whoever is calling.
+
+So raise `ToolError` for the problems that you expect and want the caller to read, and let everything else stay hidden.
 :::
 
 :::step{type=task task=tool_errors title="Your turn: clear errors for unknown policies"}
-In both tools, when `_policy` returns `None`, raise `ToolError(f"No policy {policy_no}")`.
+When a policy does not exist, both tools must send the client an error that it can read:
 
-Press **Check**.
-:::
-
-:::step{type=try title="Claimdesk, as a server"}
 ```text
-$ python try_server.py
-tool get_policy: Looks up a Deccan Shield motor policy by number (like DS-POL-40185): holder, vehicle_reg, vehicle, start_date,
-tool in_force: True when the policy covers the date `on` (YYYY-MM-DD): on or after start_date and on or before end_date.
-get_policy {'policy_no': 'DS-POL-40185'} -> error=False {
-  "policy_no": "DS-POL-40185",
-  "holder": "F. Shaikh",
-  "vehicle_reg": "MH12GH9012",
-  "vehicle": "car",
-  "start_date": "2026-04-01",
-  "end_date": "2027-03-31",
-  "sum_insured": 650000,
-  "deductible": 2000
-}
-in_force {'policy_no': 'DS-POL-40185', 'on': '2026-10-04'} -> error=False true
-in_force {'policy_no': 'DS-POL-40925', 'on': '2026-10-26'} -> error=False false
+No policy DS-POL-99999
+```
+
+with the number that was asked for. `_policy` returns `None` for such a number.
+
+The last call in `try_server.py` asks for that policy. `2>/dev/null` leaves out the server's own log, and `tail -1` keeps
+only the last line:
+
+```bash run
+cd /workspace/12-mcp-server && python try_server.py 2>/dev/null | tail -1
+```
+
+```text
 get_policy {'policy_no': 'DS-POL-99999'} -> error=True Error executing tool get_policy: No policy DS-POL-99999
 ```
 
-Look at the second line from the end, and the line before it. DS-POL-40185 on 4 October 2026: **true**. That is the
-question the model got wrong in chapter 11 with the same data in front of it. Here, code answers, and code is right every
-time. DS-POL-40925 ended on 20 October, so 26 October is **false**, also exact.
+`error=True`, and a message that says what is wrong. Press **Check**. It asks `in_force` about an unknown policy too.
+:::
+
+:::step{type=try title="Claimdesk, as a server"}
+```bash run
+cd /workspace/12-mcp-server && python try_server.py
+```
+
+```text
+tool get_policy: Looks up a Deccan Shield motor policy by number (like DS-POL-40185): holder, vehicle_reg, vehicle, start_date,
+tool in_force: True when the policy covers the date `on` (YYYY-MM-DD): on or after start_date and on or before end_date.
+get_policy {'policy_no': 'DS-POL-40185'} -> error=False {"policy_no":"DS-POL-40185","holder":"F. Shaikh","vehicle_reg":"MH12GH9012","vehicle":"car","start_date":"2026-04-01","end_date":"2027-03-31","sum_insured":650000,"deductible":2000}
+in_force {'policy_no': 'DS-POL-40185', 'on': '2026-10-04'} -> error=False true
+in_force {'policy_no': 'DS-POL-40925', 'on': '2026-10-26'} -> error=False false
+Tool 'get_policy' failed: 'Error executing tool get_policy: No policy DS-POL-99999'
+get_policy {'policy_no': 'DS-POL-99999'} -> error=True Error executing tool get_policy: No policy DS-POL-99999
+```
+
+Look at the first `in_force` line. DS-POL-40185 on 4 October 2026: **true**. That is Sunil's question from chapter 11, the
+one that the older model answered wrongly with the dates in front of it. Here code answers, and the answer no longer
+depends on which model asks. DS-POL-40925 ended on 20 October, so 26 October is **false**, also exact.
 
 Now Deccan Shield's assistant, the call-centre tool and Claude Desktop can all use these two tools by connecting to one
 server. Write once, use everywhere, with the exact checks living in one place.
@@ -215,9 +269,9 @@ server. Write once, use everywhere, with the exact checks living in one place.
 :::question
 Why does the SDK hide the message of an ordinary exception from the client?
 :::
-- [ ] To save bandwidth
-- [x] Unexpected errors can contain internal details (paths, SQL, data) that must not leak to callers
-- [ ] Clients cannot display long messages
+- [ ] The protocol allows only a few words for an error
+- [x] An unexpected error can hold file paths, SQL or somebody's data
+- [ ] The model would take the message for the answer
 :::explain
 Expected problems are raised as ToolError on purpose, with a message written for the caller. Everything else stays on
 the server, in its logs.
@@ -228,17 +282,22 @@ the server, in its logs.
 :::question
 What does a client learn about a tool when it connects?
 :::
-- [x] Its name, description (the docstring) and input schema (from the type hints)
-- [ ] Its source code
-- [ ] Only its name
+- [x] Its name, its description and the shape of its input
+- [ ] Its name and its Python code, so that the model can run it by itself
+- [ ] Its name only; the model learns the rest by trying the tool
 :::explain
-That is all a model sees. A precise docstring is the difference between a tool used well and a tool used wrongly.
+The description is the docstring, and the shape of the input comes from the type hints. That is all a model sees, so a
+precise docstring is the difference between a tool used well and a tool used wrongly.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: MCP servers at a customer"}
 **Authentication.** A stdio server inherits the access of whoever starts it. An HTTP server shared across a network
 needs proper authentication (the MCP specification describes OAuth-based authorization for remote servers).
+
+**Check the input.** `on` is a text, and a client may send "4 October 2026". Compared as text with "2026-04-01", that gives
+a wrong answer and no error. A production tool first reads the date with `date.fromisoformat(on)`, and raises a `ToolError`
+that says which form it wants.
 
 **Read before write.** Start with read-only tools. Tools that change things (pay, cancel, email a customer) need
 confirmation steps and audit logs, and often a human (chapter 19).

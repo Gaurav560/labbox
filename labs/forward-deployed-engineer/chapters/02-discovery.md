@@ -37,6 +37,29 @@ Check yourself: if three adjusters each name a different biggest problem, what s
 what really happens, with the time it takes.
 :::
 
+:::step{type=concept title="Five questions that get real answers"}
+"What is your biggest problem?" is a weak question. It asks for an opinion, and people answer with whatever annoyed them
+this morning. Ask about **the last time**, and ask for the steps. These five work in almost any office:
+
+| Ask | Why it works |
+|---|---|
+| "Take the last claim you closed. What did you do first? And then?" | you hear the real steps, not the official ones |
+| "Where did you have to stop and wait, and for whom?" | waiting is where the days go, and nobody counts it |
+| "What did you have to ask the customer twice?" | shows the work that is done again |
+| "What do you keep outside the system: a list, a notebook, a chat group?" | shows what the system cannot do |
+| "What must never go wrong?" | gives you the rules nobody wrote down |
+
+Then be quiet and write down their words.
+
+Here is what one good question does. In the morning Sunil said that the policy system is slow. After lunch you ask him about
+the last claim he closed, and he says: "The email came on Monday. On Wednesday I opened the photos, and the number plate
+was not on any of them. I wrote back. New ones came on Saturday, and one was blurred, so I wrote again."
+
+The policy system is not in that story at all. Photos are in it three times. One story proves nothing yet, but it tells you
+what to count: how much of the team's time goes on photos? That is the reason you ask for the sample of 40 emails, with the
+minutes beside each one.
+:::
+
 :::step{type=history title="Go and see, and the vital few"}
 :::before{title="Before: deciding from the office"}
 In factories of the early twentieth century, improvements were usually designed by managers and engineers away from
@@ -87,7 +110,7 @@ To count kinds of work, each email needs a **kind**. You and the team agreed fiv
 | `photos` | a photo was asked for, sent, resent or argued about |
 | `status` | "where is my claim?" |
 | `new_claim` | a new accident, theft or damage |
-| `documents` | the RC book, licence, invoice, estimate, PAN card |
+| `documents` | the RC book (the vehicle's registration certificate), the driving licence, an invoice, an estimate, the PAN card (India's income tax number) |
 | `complaint` | an escalation or an unhappy customer |
 
 Anything else is `other`.
@@ -130,12 +153,12 @@ print(kind("Car wash please"))             # other
 
 :::step{type=predict title="Guess first"}
 :::question
-The rules test `"rc"` for documents (the RC book is a vehicle's registration certificate). The email "New claim: auto
-rickshaw ... Commercial policy DS-POL-90021" contains the letters "rc" inside "Commercial". What kind does it get?
+The rules look for `"rc"` to find documents (for the RC book). The email "New claim: auto rickshaw ... Commercial policy
+DS-POL-90021" has the letters "rc" inside the word "Commercial". Which kind does it get?
 :::
-- [ ] documents, because "rc" matches
-- [x] new_claim, because the new claim rule runs before the documents rule
-- [ ] other
+- [x] `new_claim`: that rule runs before the documents rule
+- [ ] `documents`: the letters "rc" are in the text
+- [ ] `other`: two rules match, so neither decides
 :::explain
 `"rc" in text` matches inside "commercial", so on its own the documents rule would be wrong. The order saves it: "new
 claim" is tested first and wins. Short keywords match inside other words; keep them late in the order, or match them
@@ -146,8 +169,11 @@ with spaces around them.
 :::step{type=try title="The inbox, unsorted"}
 Run the report before writing the rules:
 
+```bash run
+cd /workspace/02-discovery && python discovery.py
+```
+
 ```text
-$ python discovery.py
 kind        emails  minutes
 photos           0        0
 status           0        0
@@ -163,15 +189,53 @@ total is real; the sorting is what you add.
 :::
 
 :::step{type=task task=classify_email title="Your turn: sort the inbox by what each email is about"}
-In `classify` in `discovery.py`:
+Write `classify(email)` in `discovery.py`. It takes one email (a dict with `subject` and `body`) and returns the name of its
+kind. You and the team agreed on these words, in this order:
 
-1. Join `email["subject"]` and `email["body"]` with a space, and lower-case the result.
-2. Test the kinds in the order of the TODO, returning at the first match:
-   `photos`, then `status`, then `new_claim`, then `documents`, then `complaint`.
-3. Return `"other"` when nothing matched.
+| Order | Kind | The email contains one of |
+|---|---|---|
+| 1 | `photos` | photo |
+| 2 | `status` | status, update, where is |
+| 3 | `new_claim` | new claim |
+| 4 | `documents` | attach, rc, invoice, estimate, pan |
+| 5 | `complaint` | complaint, escalat, unhappy, disappointed, poor service |
+| | `other` | none of these |
 
-The check tries a photo email that also says "attached", a new claim with an attachment, and a polite email that is
-none of the kinds. Press **Check**.
+These cases must work:
+
+- `PHOTO`, `Photo` and `photo` all count.
+- The word may stand in the subject or in the body. The email "Documents", with the body "Sending PAN and cancelled cheque",
+  is a `documents` email only because of its body.
+- "Photos for claim DS-26-10014 ... attached" is `photos`: the first kind that matches wins.
+
+Try your function on one email:
+
+```bash run
+cd /workspace/02-discovery && python -c "from discovery import classify; print(classify({'subject': 'Documents', 'body': 'Sending PAN and cancelled cheque'}))"
+```
+
+```text
+documents
+```
+
+Then run the report again. The pile of 40 `other` emails is now sorted:
+
+```bash run
+cd /workspace/02-discovery && python discovery.py
+```
+
+```text
+kind        emails  minutes
+photos          10      207
+status          13       36
+new_claim        7      136
+documents        4       21
+complaint        3       49
+other            3       15
+...
+```
+
+The last line still says `('', 0.0)`. That is the next task. Press **Check**.
 :::
 
 :::step{type=concept title="Count is not cost" file="02-discovery/discovery.py" line="32-36"}
@@ -182,72 +246,99 @@ minutes: look it up, reply. A photo email can take twenty: open the attachment, 
 needed, find it is the wrong angle, write back explaining which photo, and wait. Five quick emails cost less than one
 slow one.
 
-So the question becomes: **which kind costs the most minutes?** `minutes_by_kind` (already written, lines 23 to 29)
-adds up the minutes for each kind. `costliest` picks the kind with the largest total, and says what share of all the
-minutes it is:
+So the question becomes: **which kind costs the most minutes?** `minutes_by_kind` (already written, lines 23 to 29) gives a
+dict with the total minutes of each kind. You need the key with the largest value, and its share of the total.
+
+Here is that idea on another dict, the seconds a web shop's visitors spend waiting. Only to read; it is not in your
+project:
 
 ```python
-minutes = minutes_by_kind(emails)
-kind = max(minutes, key=minutes.get)
+seconds = {"login": 40, "search": 310, "payment": 95}
+
+slowest = max(seconds, key=seconds.get)
+total = sum(seconds.values())
+print(slowest)                                      # search
+print(round(seconds[slowest] / total * 100, 1))     # 69.7
 ```
 
-`max(..., key=minutes.get)` returns the **key** whose value is largest: the kind, not the number.
+- Looping over a dict gives its **keys**, so `max(seconds)` alone would compare the names and answer `"search"` only by luck
+  of the alphabet.
+- `key=seconds.get` tells `max` what to compare: for each key, the value that belongs to it. It still returns the key.
+- The share is one value divided by the sum of all values, times 100.
 
-The share is that kind's minutes divided by all minutes, times 100. A share is easier to say in a meeting than a raw
-count: "this one kind is almost half of the inbox work".
+A share is easier to say in a meeting than a raw number: "this one kind is almost half of the inbox work".
 :::
 
 :::step{type=task task=costliest_kind title="Your turn: find what eats the adjusters' time"}
-In `costliest`:
+Write `costliest(emails)`. It returns a pair: the kind that costs the adjusters the most **minutes**, and its share of all
+the minutes in percent, rounded to 1 decimal place.
 
-1. Call `minutes_by_kind(emails)`.
-2. Find the kind with the most minutes (not the most emails).
-3. Return `(kind, share)`, where share is its minutes / the sum of all minutes x 100, rounded to 1 decimal place.
+| Emails | `costliest` gives |
+|---|---|
+| the 40 in the sample | `("photos", 44.6)` |
+| two status emails of 2 minutes each, one photo email of 10 minutes | `("photos", 71.4)` |
+
+In the second row there are more status emails than photo emails, and photos still win. Try that row with your own code:
+
+```bash run
+cd /workspace/02-discovery && python -c "from discovery import costliest; status = {'subject': 'Status?', 'body': '', 'minutes': '2'}; photo = {'subject': 'Photo', 'body': '', 'minutes': '10'}; print(costliest([status, status, photo]))"
+```
+
+```text
+('photos', 71.4)
+```
 
 Press **Check**.
 :::
 
 :::step{type=try title="The real shape of the inbox"}
+```bash run
+cd /workspace/02-discovery && python discovery.py
+```
+
 ```text
-$ python discovery.py
 kind        emails  minutes
-photos          12      207
-status           9       24
+photos          10      207
+status          13       36
 new_claim        7      136
-documents        5       27
-complaint        4       55
+documents        4       21
+complaint        3       49
 other            3       15
 costliest: ('photos', 44.6)
 ```
 
 Read it slowly, because this table changes the project:
 
-- **Status** emails are many (9) but cheap: **24 minutes** in total. Meera's guess was the most common kind, not the
-  costliest.
-- **Photos** are 12 emails and **207 minutes: 44.6%** of all the time, nearly half. Wrong photos, missing photos, photos
+- **Status** emails are the most common kind: 13 of the 40. Meera was right that customers keep asking. But each one takes
+  about three minutes, so all of them together cost **36 minutes**.
+- **Photos** are only 10 emails, and they cost **207 minutes: 44.6%** of all the time. Wrong photos, missing photos, photos
   that need explaining.
-- **New claims** take long each (136 minutes for 7), but they are the actual work of an insurer; you will help with them
-  later, not remove them.
+- **New claims** take long each (136 minutes for 7), but they are the real work of an insurer. You will help with them, not
+  remove them.
 
-And look at the three `other` emails: "When will I get the money?", "Which documents?", "Any news on my claim?". The
-last is clearly a status question that no keyword caught. Rules handle the phrasings someone thought of; real people
-write in many more. Remember this when Part 3 brings in a model.
+If you had ranked by the number of emails, status would have won, and you would have built an automatic "where is my claim?"
+reply that saves half an hour in every 40 emails. Ranking by minutes gives a different answer.
 
-Now you can say something useful on Wednesday: "Nearly half the inbox time goes on photos. If Claimdesk checks a claim's
-photos and asks for exactly the missing one, the first time, we attack the largest pile first."
+And look at the three `other` emails: "When will I get the money", "Which documents?", "Any news?". The last one is clearly
+a status question that no keyword caught. Rules handle the phrasings someone thought of; real people write in many more.
+Remember this when Part 3 brings in a model.
+
+Now you can say something useful on Wednesday: "Status emails are the ones you see all day. Photos are the ones that cost
+you: nearly half of the inbox time." What to build first is a separate question, because the largest pile is not always the
+best place to start. Chapter 3 decides that.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Status emails are 9 of 40, photo emails 12 of 40, but photos take 207 minutes and status 24. Which should the pilot
-attack first?
+Status emails are 13 of 40 and take 36 minutes. Photo emails are 10 of 40 and take 207 minutes. Which is the bigger problem
+for the claims team?
 :::
-- [ ] Status, because customers ask about it so often
-- [x] Photos, because they cost by far the most adjuster time
-- [ ] Both equally
+- [ ] Status: it is the most common kind, and customers ask about it every day
+- [x] Photos: they cost by far the most time
+- [ ] Both the same: together they are more than half of the emails
 :::explain
-Rank by cost, not by count. A cheap, frequent task is worth automating later; the pile that eats nearly half the time
-is where the first weeks pay back.
+Rank by cost, not by count. A cheap, frequent task may be worth automating later. The pile that eats nearly half of the time
+is the bigger problem.
 :::
 :::
 
@@ -255,12 +346,12 @@ is where the first weeks pay back.
 :::question
 Why sort the emails with keyword rules before trying a model?
 :::
-- [x] For a 40-email sample, rules are quick, free and easy to explain, and they show where the hard cases are
-- [ ] Models cannot read emails
-- [ ] Rules are always more accurate than models
+- [ ] Models cannot read emails as short as these
+- [ ] Rules are always more accurate than a model, also for new phrasings
+- [x] For 40 emails, rules are quick, free and easy to explain
 :::explain
-Rules are the cheap first instrument. Where they fail (like "Any news on my claim?") is exactly where a model may earn its
-cost, and now you have examples to test it on.
+Rules are the cheap first instrument. Where they fail (like "Any news on my claim from last month?") is exactly where a
+model may earn its cost, and now you have examples to test it on.
 :::
 :::
 
@@ -287,8 +378,8 @@ You can now:
 - rank problems by the time they cost, not by how often they appear;
 - tell the customer where the time goes, as a share they can repeat in a meeting.
 
-Next, chapter 3: scoping. Photos are the biggest pile. Now decide exactly which claims the pilot handles, and write a
-goal that can be won or lost.
+Next, chapter 3: scoping. You know where the time goes. Now decide what the pilot does, for which claims, and what has to
+wait, and write a goal that can be won or lost.
 
 :::photo{src="/lesson-images/forward-deployed-engineer/fde-02-notes.webp" alt="Handwritten notes about discovery: Discovery means looking at the real work. Interviews, watching and data each miss something. Sort the work into kinds, then count. Rank problems by time, not by count. Photo emails took 44.6% of the time. Rules miss the phrasings people really use." ai="true"}
 One page of notes for this chapter.

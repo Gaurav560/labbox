@@ -18,8 +18,8 @@ def smoke_test(run, cases=SMOKE):
     """run(email, received_on) -> a draft dict. Returns the failures, an empty list when every case passes:
     "<id>: crashed (<ExceptionName>)" when run raises, "<id>: no reasons list" when the draft has no list under
     "reasons", "<id>: expected <want>, got <draft>" when the draft is wrong."""
-    # TODO (task smoke_test): for each case, call run inside try/except Exception, then check the reasons list, then the
-    # draft, and add at most one failure per case.
+    # TODO (task smoke_test): this never calls run, so it can never fail. Try every case, and return what went wrong: at most
+    # one failure for each case.
     return []
 
 

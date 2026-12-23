@@ -228,7 +228,7 @@
    "incident outside the policy period"
   ],
   "adjuster": "refer",
-  "adjuster_note": "incident before the policy started"
+  "adjuster_note": "incident after the policy ended"
  },
  {
   "email_id": "E-27",

@@ -16,7 +16,7 @@ def from_konkan(row):
     Policy Ref: stripped, in capitals (None when empty). Vehicle: letters and digits only, in capitals (None when empty).
     Loss Date: DD-MM-YYYY to YYYY-MM-DD (None when empty). Cause: CODES, anything else "other". Estimate: "12,500.00" to
     12500, rounded to whole rupees (None when empty). Photos: "Y" is True, anything else False."""
-    # TODO (task from_konkan): build the six fields from the row's columns, following the docstring.
+    # TODO (task from_konkan): this hands on the raw text. Bring every column into the form of the six fields.
     return {"policy_no": row["Policy Ref"], "vehicle_reg": row["Vehicle"], "incident_date": row["Loss Date"],
             "incident_type": "other", "amount_rs": None, "photos_attached": False}
 
@@ -24,9 +24,10 @@ def from_konkan(row):
 def rules(fields, policy, config):
     """The reasons to refer, for any customer. In order: "no policy number", or "policy number not in the expected
     format" (re.fullmatch with config["policy_pattern"]), or "unknown policy" (policy is None); then, with a policy,
-    "registration does not match the policy" and "incident outside the policy period"; then "no amount" or "above the
-    pilot limit" (config["pilot_limit_rs"]); then f"{kind}: always referred" when the kind is in config["always_refer"]."""
-    # TODO (task customer_rules): chapter 13's checks, with the numbers and lists taken from config.
+    "registration does not match the policy" and "incident outside the policy period" (a registration or a date that is
+    None is not compared); then "no amount" or "above the pilot limit" (config["pilot_limit_rs"]); then
+    f"{kind}: always referred" when the kind is in config["always_refer"]."""
+    # TODO (task customer_rules): this finds no reasons, so every claim is paid. No limit, kind or pattern belongs in here.
     return []
 
 
@@ -39,7 +40,7 @@ if __name__ == "__main__":
         policies = json.load(f)
     with open("data/konkan_claims.csv", newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
-    print(f"{KONKAN['name']}: {len(rows)} claims from last night's export")
+    print(f"{KONKAN['name']}: {len(rows)} claims from the November export")
     for row in rows:
         fields = from_konkan(row)
         reasons = rules(fields, policies.get(fields["policy_no"]), KONKAN)

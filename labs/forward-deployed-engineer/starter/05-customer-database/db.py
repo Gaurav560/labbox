@@ -13,15 +13,15 @@ def connect(path="data/policies.db"):
 def policy_for_claim(con, claim_id):
     """The policy behind a claim as a dict (policy_no, holder, vehicle_reg, vehicle, start_date, end_date, sum_insured,
     deductible), or None for an unknown claim."""
-    # TODO (task policy_for_claim): one SELECT p.* FROM claims c JOIN policies p ON p.policy_no = c.policy_no
-    # WHERE c.claim_id = ?, with claim_id passed as a parameter, never pasted into the SQL text. dict(row), or None.
+    # TODO (task policy_for_claim): one query over both tables: the claim knows its policy_no, the policy has the rest.
+    # The claim id is a value, never a part of the SQL text. A claim that does not exist has no policy.
     return None
 
 
 def lapsed_claims(con):
     """Claims received after their policy had ended: (claim_id, end_date, received_day) tuples, ordered by claim_id."""
-    # TODO (task lapsed_claims): JOIN the same way. received_day is substr(c.received_at, 1, 10) (the date part); keep
-    # the rows where it is later than p.end_date, ORDER BY c.claim_id, and return each row as a tuple.
+    # TODO (task lapsed_claims): which claims arrived on a day after their policy's last day? received_at has a time in
+    # it, end_date does not. Let the database compare and sort; give plain tuples back.
     return []
 
 

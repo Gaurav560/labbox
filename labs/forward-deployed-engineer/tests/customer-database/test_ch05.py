@@ -1,4 +1,24 @@
+import sqlite3
+
 import r
+
+
+def small_db():
+    """Two policies and four claims around a policy's last day (8 September), stored out of order."""
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.executescript("""
+        CREATE TABLE policies (policy_no TEXT PRIMARY KEY, holder TEXT, vehicle_reg TEXT, vehicle TEXT, start_date TEXT,
+                               end_date TEXT, sum_insured INTEGER, deductible INTEGER);
+        CREATE TABLE claims (claim_id TEXT PRIMARY KEY, policy_no TEXT, received_at TEXT, amount_rs INTEGER, status TEXT);
+        INSERT INTO policies VALUES ('P-1', 'Holder One', 'MH12AA0001', 'car', '2025-09-09', '2026-09-08', 500000, 2000);
+        INSERT INTO policies VALUES ('P-2', 'Holder Two', 'MH12AA0002', 'car', '2026-01-01', '2026-12-31', 500000, 2000);
+        INSERT INTO claims VALUES ('T-4', 'P-1', '2026-10-01 09:00', 1000, 'pending');
+        INSERT INTO claims VALUES ('T-1', 'P-1', '2026-09-08 10:00', 1000, 'pending');
+        INSERT INTO claims VALUES ('T-3', 'P-2', '2026-09-20 11:15', 1000, 'pending');
+        INSERT INTO claims VALUES ('T-2', 'P-1', '2026-09-09 00:05', 1000, 'pending');
+    """)
+    return con
 
 
 def test_policy_for_claim():
@@ -32,10 +52,22 @@ def test_lapsed_claims():
                 ("DS-26-10120", "2026-08-19", "2026-09-07"), ("DS-26-10210", "2026-06-16", "2026-07-06"),
                 ("DS-26-10220", "2026-06-18", "2026-07-20"), ("DS-26-10222", "2026-07-12", "2026-08-24")]
         if got != want:
-            if isinstance(got, list) and len(got) > 6:
-                return r.failed("lapsed_claims", "Too many rows: compare only the date part, substr(c.received_at, 1, 10), with p.end_date. "
-                                "The full text \"2026-09-08 10:00\" is always later than \"2026-09-08\".", len(want), len(got))
-            return r.failed("lapsed_claims", "Six claims arrived after their policy had ended. Return (claim_id, end_date, received_day) "
-                            "tuples, ORDER BY c.claim_id.", want, got)
+            why = "Six claims arrived after their policy had ended. Return (claim_id, end_date, received_day) tuples, sorted by claim_id."
+            if isinstance(got, list) and got and [tuple(x)[:2] for x in got] == [w[:2] for w in want]:
+                why = ("The six claims are right. received_day should be the date alone, like \"2026-09-20\", without the time, and each row a "
+                       "plain tuple: (claim_id, end_date, received_day).")
+            return r.failed("lapsed_claims", why, want, got)
+        small = lapsed_claims(small_db())
+        want = [("T-2", "2026-09-08", "2026-09-09"), ("T-4", "2026-09-08", "2026-10-01")]
+        if small != want:
+            ids = [tuple(x)[0] for x in small] if isinstance(small, list) else []
+            if "T-1" in ids:
+                return r.failed("lapsed_claims", "A policy that ends on 2026-09-08 covers that whole day, but your query calls a claim received on "
+                                "2026-09-08 at 10:00 lapsed. Compare only the date part of received_at with end_date: as text, "
+                                "\"2026-09-08 10:00\" is later than \"2026-09-08\".", want, small)
+            if sorted(ids) == ["T-2", "T-4"]:
+                return r.failed("lapsed_claims", "The right claims, but not sorted by claim id. Add an ORDER BY to the query.", want, small)
+            return r.failed("lapsed_claims", "On a small test database, given to lapsed_claims as con, two claims arrived after their policy "
+                            "had ended: one the day after the last day, one three weeks later.", want, small)
         r.passed("lapsed_claims", "Six claims on lapsed policies, found in one query. A human must see these before any money moves.")
     r.task("lapsed_claims", check)

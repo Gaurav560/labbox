@@ -1,53 +1,107 @@
+import json
+import sqlite3
+
 import r
 
 ROW = {"Claim No": "KC-1", "Policy Ref": " km/26/004519 ", "Vehicle": "mh 04 cd-5678", "Loss Date": "04-11-2026", "Cause": "THF",
        "Estimate": "28,000.00", "Photos": "Y"}
+FORM = {
+    "policy_no": "policy_no is the Policy Ref without the spaces around it, in capitals. An empty column gives None.",
+    "vehicle_reg": "vehicle_reg is the Vehicle with only its letters and digits, in capitals. An empty column gives None.",
+    "incident_date": "incident_date is the Loss Date written as YYYY-MM-DD. An empty column gives None.",
+    "incident_type": 'incident_type is the Cause translated with CODES. A code that is not there gives "other".',
+    "amount_rs": "amount_rs is the Estimate as a whole number of rupees, rounded, an int. An empty column gives None.",
+    "photos_attached": "photos_attached is True for Y and False for everything else.",
+}
+
+COLUMN = {"policy_no": "Policy Ref", "vehicle_reg": "Vehicle", "incident_date": "Loss Date", "incident_type": "Cause", "amount_rs": "Estimate",
+          "photos_attached": "Photos"}
 
 
 def test_from_konkan():
     def check():
         from product import from_konkan
-        want = {"policy_no": "KM/26/004519", "vehicle_reg": "MH04CD5678", "incident_date": "2026-11-04", "incident_type": "theft",
-                "amount_rs": 28000, "photos_attached": True}
-        got = from_konkan(ROW)
-        if got != want:
-            diff = [k for k in want if got.get(k) != want[k]]
-            return r.failed("from_konkan", f"Wrong: {diff}. Follow the docstring for each column.", want, got)
-        empty = from_konkan({**ROW, "Policy Ref": "", "Vehicle": "", "Loss Date": "", "Cause": "VAN", "Estimate": "", "Photos": ""})
-        want = {"policy_no": None, "vehicle_reg": None, "incident_date": None, "incident_type": "other", "amount_rs": None, "photos_attached": False}
-        if empty != want:
-            return r.failed("from_konkan", "Empty columns become None (photos: False), and an unknown cause code is \"other\".", want, empty)
-        if from_konkan({**ROW, "Estimate": "4,999.60"})["amount_rs"] != 5000:
-            return r.failed("from_konkan", "Round the estimate to whole rupees: 4,999.60 is 5000.", 5000, from_konkan({**ROW, "Estimate": "4,999.60"})["amount_rs"])
-        if type(from_konkan(ROW)["amount_rs"]) is not int:
-            return r.failed("from_konkan", "amount_rs must be an int, like the model's answer for Deccan Shield.")
+        cases = [
+            (ROW, {"policy_no": "KM/26/004519", "vehicle_reg": "MH04CD5678", "incident_date": "2026-11-04", "incident_type": "theft",
+                   "amount_rs": 28000, "photos_attached": True}),
+            ({**ROW, "Policy Ref": "", "Vehicle": "", "Loss Date": "", "Cause": "VAN", "Estimate": "", "Photos": ""},
+             {"policy_no": None, "vehicle_reg": None, "incident_date": None, "incident_type": "other", "amount_rs": None, "photos_attached": False}),
+            ({**ROW, "Policy Ref": "KM/26/004551", "Vehicle": "MH-04-JK-7890", "Loss Date": "31-12-2026", "Cause": "FIR", "Estimate": "4,999.60", "Photos": "N"},
+             {"policy_no": "KM/26/004551", "vehicle_reg": "MH04JK7890", "incident_date": "2026-12-31", "incident_type": "fire",
+              "amount_rs": 5000, "photos_attached": False}),
+        ]
+        for row, want in cases:
+            columns = {k: v for k, v in row.items() if k != "Claim No"}
+            try:
+                got = from_konkan(row)
+            except Exception as e:  # noqa: BLE001 - name the row that stops the adapter
+                return r.failed("from_konkan", f"Your function stopped with {type(e).__name__} ({e}) for this row: {columns}", want, f"stopped with {type(e).__name__}")
+            if not isinstance(got, dict):
+                return r.failed("from_konkan", "Return a dict with the six fields.", want, got)
+            for field, meaning in FORM.items():
+                if field not in got:
+                    return r.failed("from_konkan", f'The dict has no "{field}". {meaning}', want, got)
+                if got[field] != want[field] or type(got[field]) is not type(want[field]):
+                    return r.failed("from_konkan", f"{meaning} Here {COLUMN[field]} is {row[COLUMN[field]]!r}.", repr(want[field]), repr(got[field]))
         r.passed("from_konkan", "Konkan's CSV now looks exactly like what the model reads from Deccan Shield's emails. Everything after it is shared.")
     r.task("from_konkan", check)
 
 
+DECCAN = {"name": "Deccan Shield", "pilot_limit_rs": 50000, "always_refer": ["theft"], "policy_pattern": r"DS-POL-\d{5}"}
+KONKAN = {"name": "Konkan Mutual", "pilot_limit_rs": 30000, "always_refer": ["theft", "fire"], "policy_pattern": r"KM/\d{2}/\d{6}"}
+THIRD = {"name": "Third insurer", "pilot_limit_rs": 40000, "always_refer": ["flood"], "policy_pattern": r"KM/\d{2}/\d{6}"}
+POLICY = {"vehicle_reg": "MH04CD5678", "start_date": "2026-04-01", "end_date": "2027-03-31"}
+CLAIM = {"policy_no": "KM/26/004519", "vehicle_reg": "MH04CD5678", "incident_date": "2026-11-04", "incident_type": "accident",
+         "amount_rs": 12000, "photos_attached": True}
+RULES = [  # (what the claim is, what differs from CLAIM, the policy, the config, the reasons)
+    ("a clean accident of Rs 12,000", {}, POLICY, KONKAN, []),
+    ("Rs 31,000, with a limit of 30,000", {"amount_rs": 31000}, POLICY, KONKAN, ["above the pilot limit"]),
+    ("Rs 31,000, with a limit of 40,000 in the config", {"amount_rs": 31000}, POLICY, THIRD, []),
+    ("exactly Rs 30,000, with a limit of 30,000", {"amount_rs": 30000}, POLICY, KONKAN, []),
+    ("no amount", {"amount_rs": None}, POLICY, KONKAN, ["no amount"]),
+    ("a fire, and fire is in always_refer", {"incident_type": "fire"}, POLICY, KONKAN, ["fire: always referred"]),
+    ("a fire, and only flood is in always_refer", {"incident_type": "fire"}, POLICY, THIRD, []),
+    ("a flood, and flood is in always_refer", {"incident_type": "flood"}, POLICY, THIRD, ["flood: always referred"]),
+    ("the right form, but no policy was found", {}, None, KONKAN, ["unknown policy"]),
+    ("no policy number and no amount", {"policy_no": None, "amount_rs": None}, None, KONKAN, ["no policy number", "no amount"]),
+    ("the number KM/26/04577 has five digits instead of six", {"policy_no": "KM/26/04577"}, None, KONKAN, ["policy number not in the expected format"]),
+    ("the number KM/26/0045123 has seven digits instead of six (the whole number must fit the pattern)", {"policy_no": "KM/26/0045123"}, None, KONKAN,
+     ["policy number not in the expected format"]),
+    ("another registration than the policy's", {"vehicle_reg": "MH04ST1122"}, POLICY, KONKAN, ["registration does not match the policy"]),
+    ("no registration in the claim (what is unknown is not compared)", {"vehicle_reg": None}, POLICY, KONKAN, []),
+    ("no date in the claim (what is unknown is not compared)", {"incident_date": None}, POLICY, KONKAN, []),
+    ("the day before the policy starts", {"incident_date": "2026-03-31"}, POLICY, KONKAN, ["incident outside the policy period"]),
+    ("the first day of the policy", {"incident_date": "2026-04-01"}, POLICY, KONKAN, []),
+    ("the last day of the policy", {"incident_date": "2027-03-31"}, POLICY, KONKAN, []),
+    ("the day after the policy ends", {"incident_date": "2027-04-01"}, POLICY, KONKAN, ["incident outside the policy period"]),
+    ("a theft of Rs 40,000 with another registration, before the policy starts",
+     {"vehicle_reg": "MH04ST1122", "incident_date": "2026-03-01", "amount_rs": 40000, "incident_type": "theft"}, POLICY, KONKAN,
+     ["registration does not match the policy", "incident outside the policy period", "above the pilot limit", "theft: always referred"]),
+]
+
+
 def test_customer_rules():
     def check():
-        from product import DECCAN, KONKAN, rules
-        pol = {"vehicle_reg": "MH04CD5678", "start_date": "2026-04-01", "end_date": "2027-03-31"}
-        f = {"policy_no": "KM/26/004519", "vehicle_reg": "MH04CD5678", "incident_date": "2026-11-04", "incident_type": "accident",
-             "amount_rs": 12000, "photos_attached": True}
-        if rules(f, pol, KONKAN) != []:
-            return r.failed("customer_rules", "A clean claim has no reasons.", [], rules(f, pol, KONKAN))
-        cases = [
-            ({**f, "amount_rs": 31000}, pol, KONKAN, ["above the pilot limit"]),
-            ({**f, "amount_rs": 31000}, {**pol}, {**DECCAN, "policy_pattern": r"KM/\d{2}/\d{6}"}, []),
-            ({**f, "incident_type": "fire"}, pol, KONKAN, ["fire: always referred"]),
-            ({**f, "incident_type": "fire"}, pol, DECCAN | {"policy_pattern": r"KM/\d{2}/\d{6}"}, []),
-            ({**f, "policy_no": "KM/26/04577"}, None, KONKAN, ["policy number not in the expected format"]),
-            ({**f, "policy_no": None, "amount_rs": None}, None, KONKAN, ["no policy number", "no amount"]),
-            (f, None, KONKAN, ["unknown policy"]),
-            ({**f, "vehicle_reg": "MH04ST1122", "incident_date": "2026-03-01", "amount_rs": 40000, "incident_type": "theft"}, pol, KONKAN,
-             ["registration does not match the policy", "incident outside the policy period", "above the pilot limit", "theft: always referred"]),
-        ]
-        for fields, policy, config, want in cases:
-            got = rules(fields, policy, config)
+        from product import rules
+        for what, change, policy, config, want in RULES:
+            try:
+                got = rules({**CLAIM, **change}, policy, config)
+            except Exception as e:  # noqa: BLE001 - name the claim that stops the rules
+                return r.failed("customer_rules", f"Your function stopped with {type(e).__name__} ({e}) for this claim: {what}.", want, f"stopped with {type(e).__name__}")
             if got != want:
-                return r.failed("customer_rules", "Take the limit, the always-refer kinds and the policy pattern from config, and keep the order "
-                                "in the docstring.", want, got)
+                order = isinstance(got, list) and sorted(map(str, got)) == sorted(want)
+                return r.failed("customer_rules", f"The claim: {what}." + (" The reasons are right, but not in the order of the table." if order else ""), want, got)
+        con = sqlite3.connect("file:data/claimdesk.db?mode=ro", uri=True)
+        con.row_factory = sqlite3.Row
+        counts = {"pay": 0, "refer": 0}
+        with open("data/golden.json", encoding="utf-8") as f:
+            for case in json.load(f):
+                row = con.execute("SELECT * FROM policies WHERE policy_no = ?", (case["truth"]["policy_no"],)).fetchone()
+                try:
+                    counts["refer" if rules(case["truth"], dict(row) if row else None, DECCAN) else "pay"] += 1
+                except Exception as e:  # noqa: BLE001 - name the claim that stops the rules
+                    return r.failed("customer_rules", f"Your function stopped with {type(e).__name__} ({e}) for Deccan Shield's claim {case['email_id']}: {case['truth']}")
+        if counts != {"pay": 17, "refer": 13}:
+            return r.failed("customer_rules", "With Deccan Shield's config, 17 of the 30 golden claims are paid and 13 are referred.", {"pay": 17, "refer": 13}, counts)
         r.passed("customer_rules", "One rules function, two customers, the differences in config. That is a product.")
     r.task("customer_rules", check)

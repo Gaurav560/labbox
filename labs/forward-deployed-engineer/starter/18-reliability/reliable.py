@@ -5,7 +5,7 @@ import time
 
 from extract import client, load_emails, safe_extract
 
-PROMPT_VERSION = "v1"  # change it whenever SYSTEM, the schema or the model changes: old answers then stop counting
+PROMPT_VERSION = "v3"  # change it whenever SYSTEM, the schema or the model changes: old answers then stop counting
 
 
 def cache_key(text, version=PROMPT_VERSION):
@@ -24,16 +24,16 @@ class Pacer:
 
     def wait(self):
         """Call just before each model call: sleeps if the previous call was less than gap seconds ago."""
-        # TODO (task pacer): now = self.clock(). If there was a call before (self.last) and now - self.last < self.gap,
-        # sleep the difference and read the clock again. Then remember now as self.last.
+        # TODO (task pacer): this never waits. When the previous call started less than self.gap seconds ago, sleep for the
+        # rest of the gap. Then remember the moment at which this call really starts.
         self.last = self.clock()
 
 
 def cached_extract(text, cache, extract=safe_extract, version=PROMPT_VERSION):
     """(fields as a dict, problem, called). From the cache when this text was read before with this prompt version,
     without a call; otherwise extract(text) once. Only successful reads are stored: a failure is tried again next time."""
-    # TODO (task cache): key = cache_key(text, version). A hit returns (cache[key], None, False). Otherwise call
-    # extract(text) -> (fields, problem); store fields.model_dump() only when problem is None; return (..., ..., True).
+    # TODO (task cache): this asks the model every time. Look into the cache first, and remember what was read well. A
+    # failure is given back, but never remembered.
     fields, problem = extract(text)
     return (fields.model_dump() if fields else None), problem, True
 
@@ -61,6 +61,8 @@ def run_batch(emails, cache, pacer, openai):
     for email in emails:
         _, problem, called = cached_extract(email["text"], cache, paced)
         calls += called
+        if called:
+            print("x" if problem else ".", end="", flush=True)  # one sign for each call, so that you see it working
         if problem:
             failed.append((email["email_id"], problem))
     return calls, failed
@@ -71,6 +73,7 @@ if __name__ == "__main__":
     openai = client()
     for label in ("first run", "second run"):
         start = time.monotonic()
-        calls, failed = run_batch(load_emails(), cache, Pacer(19), openai)
+        print(label, end=": ", flush=True)
+        calls, failed = run_batch(load_emails(), cache, Pacer(28), openai)
         save_cache(cache)
-        print(f"{label}: {calls} model calls, {len(failed)} failed, {time.monotonic() - start:.0f} s {failed}")
+        print(f" {calls} model calls, {len(failed)} failed, {time.monotonic() - start:.0f} s {failed}")

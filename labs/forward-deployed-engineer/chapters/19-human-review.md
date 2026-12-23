@@ -8,8 +8,13 @@ the end of the week you compare, claim by claim: what Claimdesk drafted, and wha
 Why hidden? Because once people see a suggestion, it changes what they do. If the adjusters saw the drafts, you would be
 measuring how often they agree with Claimdesk, not how often Claimdesk agrees with good judgement.
 
-The week's file is `data/shadow_week1.json`: 30 claims. Claimdesk's drafts are what chapter 13's rules give on the
-real model's version 1 output with chapter 16's fixes. The adjusters' decisions and notes are theirs.
+The week's file is `data/shadow_week1.json`: 30 claims. For this course they are the 30 emails that you already know, so you
+can check every draft yourself. Claimdesk's drafts are what chapter 13's rules give when version 3 of the prompt and the
+fixes of chapter 16 have read the emails. The adjusters' decisions and notes are theirs.
+
+Some of the emails are about cars, and the pilot is only for two-wheelers. That is fine in a shadow week: nobody sees the
+drafts, so there is no risk, and every claim teaches you something. When the pilot starts, only the two-wheeler emails go to
+Claimdesk.
 
 :::mission
 Compare a week of hidden drafts with the adjusters' real decisions, separate the safe disagreements from the
@@ -17,7 +22,7 @@ dangerous ones, and decide with agreed numbers whether Claimdesk may go live.
 :::
 :::
 
-:::step{type=concept title="Two kinds of disagreement" file="19-human-review/review.py" line="13-19"}
+:::step{type=concept title="Two kinds of disagreement" file="19-human-review/review.py" line="13-18"}
 Each claim has a Claimdesk draft (`pay` or `refer`) and an adjuster decision (`pay` or `refer`). Four combinations:
 
 | Claimdesk | Adjuster | Name | What it would cost if Claimdesk were trusted |
@@ -35,30 +40,36 @@ The same idea appears wherever errors have different costs. A medical screening 
 patients as possible, accepting more false alarms. Claimdesk is tuned the same way: when in doubt, refer.
 :::
 
-:::step{type=example title="Worked example: a spam filter in shadow mode"}
-This is only to read; it is not in your project. A new spam filter runs silently beside people sorting their mail:
+:::step{type=example title="Worked example: two ways to be wrong about rain"}
+This is only to read; it is not in your project. Somebody compares a weather forecast with the real weather of five days:
 
 ```python
-def compare(rows):
-    lost, nuisance = [], []
-    for r in rows:
-        if r["filter"] == "spam" and r["person"] == "keep":
-            lost.append(r["id"])        # a real email would vanish: unsafe
-        elif r["filter"] == "keep" and r["person"] == "spam":
-            nuisance.append(r["id"])    # one spam gets through: annoying
-    agree = len(rows) - len(lost) - len(nuisance)
-    return {"agree": agree, "lost": lost, "nuisance": nuisance,
-            "agreement": round(agree / len(rows) * 100, 1)}
+from collections import Counter
+
+# (what the forecast said, what the day was)
+days = [("rain", "rain"), ("dry", "rain"), ("dry", "dry"), ("rain", "dry"), ("dry", "dry")]
+
+table = Counter(days)
+print(table[("dry", "rain")])      # 1: a wet day without an umbrella
+print(table[("rain", "dry")])      # 1: an umbrella carried for nothing
+
+right = sum(n for (said, was), n in table.items() if said == was)
+print(right, "of", len(days))                  # 3 of 5
+print(round(right / len(days) * 100, 1))       # 60.0
 ```
 
-- One pass over the rows; every row lands in exactly one bucket.
-- `agree` is computed as what is left, so the three numbers always add up to the total.
-- Which mistake is "unsafe" depends on the job. For spam, losing a real email is the expensive one.
+- There are four combinations. Two of them are right, and the other two are wrong in **different** ways.
+- "40% wrong" hides which way. Getting wet is worse than carrying an umbrella, so the two are counted apart.
+- `Counter` can count pairs as well: the pair is the key. It only counts them. Your report must also say **which** claims they
+  are, so that somebody can read each one.
 :::
 
 :::step{type=try title="A report that sees nothing"}
+```bash run
+cd /workspace/19-human-review && python review.py
+```
+
 ```text
-$ python review.py
 week1: 0 of 30 agree (0.0%)
    go live? (True, [])
 week1_replayed: 0 of 30 agree (0.0%)
@@ -70,12 +81,34 @@ that always says yes is worse than no gate, because people believe it.
 :::
 
 :::step{type=task task=shadow_report title="Your turn: the shadow report"}
-In `shadow_report` in `review.py`:
+Write `shadow_report(rows)` in `review.py`. Each row is one claim. `row["claimdesk"]` and `row["adjuster"]` are the two
+decisions, `"pay"` or `"refer"`, and `row["email_id"]` is the claim's name. Return a dict with five values:
 
-1. Go through the rows once. Claimdesk `pay` and adjuster `refer`: add the id to `unsafe`. Claimdesk `refer` and adjuster
-   `pay`: add it to `extra_work`.
-2. `agree` is the number of rows minus both lists.
-3. Return `cases`, `agree`, `agreement` (agree / cases * 100, rounded to 1 place), `unsafe` and `extra_work`.
+| Key | Value |
+|---|---|
+| `"cases"` | the number of claims |
+| `"agree"` | how many claims have the same decision on both sides |
+| `"agreement"` | the same number as a percentage of all claims, rounded to 1 decimal place |
+| `"unsafe"` | a list with the `email_id` of every claim that Claimdesk would pay and the adjuster referred |
+| `"extra_work"` | a list with the `email_id` of every claim that Claimdesk referred and the adjuster paid |
+
+Both lists keep the order of the rows. An example with five claims, Claimdesk's decision first:
+
+```text
+A pay/pay   B pay/refer   C refer/pay   D refer/refer   E pay/refer
+
+{"cases": 5, "agree": 2, "agreement": 40.0, "unsafe": ["B", "E"], "extra_work": ["C"]}
+```
+
+Give your function exactly these five:
+
+```bash run
+cd /workspace/19-human-review && python -c "from review import shadow_report; rows = [dict(email_id=i, claimdesk=c, adjuster=a) for i, c, a in [('A', 'pay', 'pay'), ('B', 'pay', 'refer'), ('C', 'refer', 'pay'), ('D', 'refer', 'refer'), ('E', 'pay', 'refer')]]; print(shadow_report(rows))"
+```
+
+```text
+{'cases': 5, 'agree': 2, 'agreement': 40.0, 'unsafe': ['B', 'E'], 'extra_work': ['C']}
+```
 
 Press **Check**.
 :::
@@ -97,18 +130,38 @@ accepts or changes each one. Deciding alone, for some kinds of claim, would be a
 :::
 
 :::step{type=task task=go_live_check title="Your turn: the go-live check"}
-In `go_live_check`, build `reasons` in this order, each only when it applies:
+Write `go_live_check(report, min_agreement=90.0, min_cases=30)`. `report` is what `shadow_report` returns. It returns two
+things, `ok` and `reasons`. `reasons` is a list with one text for every rule that is broken, in this order:
 
-1. fewer than `min_cases` cases: `f"only {cases} cases, need {min_cases}"`;
-2. any unsafe ids: `"unsafe drafts: "` and the ids joined with `", "`;
-3. agreement below `min_agreement`: `f"agreement {agreement}% is below {min_agreement}%"`.
+| The rule is broken when | The text |
+|---|---|
+| there are fewer than `min_cases` cases | `only 12 cases, need 30` |
+| there is an unsafe draft | `unsafe drafts: E-02, E-25` |
+| the agreement is below `min_agreement` | `agreement 75.0% is below 90.0%` |
 
-Return `(not reasons, reasons)`. Press **Check**.
+The numbers and the ids come from the report and from the two parameters. `ok` is `True` when the list is empty, otherwise
+`False`. Exactly 30 cases are enough, and exactly 90.0% is enough.
+
+Try a report that breaks all three rules, and one that just keeps them:
+
+```bash run
+cd /workspace/19-human-review && python -c "from review import go_live_check; print(go_live_check({'cases': 12, 'agree': 9, 'agreement': 75.0, 'unsafe': ['E-02', 'E-25'], 'extra_work': ['E-03']})); print(go_live_check({'cases': 30, 'agree': 27, 'agreement': 90.0, 'unsafe': [], 'extra_work': ['E-03', 'E-04', 'E-05']}))"
+```
+
+```text
+(False, ['only 12 cases, need 30', 'unsafe drafts: E-02, E-25', 'agreement 75.0% is below 90.0%'])
+(True, [])
+```
+
+Press **Check**.
 :::
 
 :::step{type=try title="What the shadow week found"}
+```bash run
+cd /workspace/19-human-review && python review.py
+```
+
 ```text
-$ python review.py
 week1: 25 of 30 agree (83.3%)
    unsafe     E-02 theft    Claimdesk pay, adjuster: theft: sent to the investigation team; paid after the police's final report
    unsafe     E-25 theft    Claimdesk pay, adjuster: theft: investigation team
@@ -119,7 +172,7 @@ week1: 25 of 30 agree (83.3%)
 ...
 ```
 
-Read the unsafe ones. Claimdesk read every field of E-02 and E-25 correctly; the model was not the problem.
+Read the unsafe ones. Claimdesk had read every field of E-02 and E-25 correctly; the model was not the problem.
 
 **Thefts.** Every theft at Deccan Shield goes to the investigation team, and is paid only after the police's final
 report. Nobody mentioned it in discovery (chapter 2), because to an adjuster it is too obvious to say. Claimdesk's rules
@@ -136,7 +189,7 @@ The shadow week and its replay, with the numbers from review.py.
 :::
 
 So two changes: a theft rule (`theft: investigation team`, always refer) and chapter 17's guard. Then the same week is
-**replayed**: the same 30 emails, through the changed Claimdesk:
+**replayed**: the same 30 emails, through the changed Claimdesk. That is the second half of your output:
 
 ```text
 week1_replayed: 28 of 30 agree (93.3%)
@@ -193,11 +246,12 @@ was not.
 :::question
 Why are the drafts hidden from the adjusters during the shadow week?
 :::
-- [ ] To save screen space
-- [x] Seeing a suggestion changes people's decisions, and you want to compare Claimdesk with their own judgement
-- [ ] Because the drafts are secret
+- [ ] The drafts contain personal data that the adjusters are not allowed to see
+- [x] A suggestion on the screen changes what people decide
+- [ ] The drafts would slow the adjusters down
 :::explain
-Shown drafts pull decisions toward them. Hidden drafts give an honest comparison.
+You want to compare Claimdesk with the adjusters' own judgement. A draft that they can see pulls their decision towards it.
+Hidden drafts give an honest comparison.
 :::
 :::
 
@@ -205,11 +259,12 @@ Shown drafts pull decisions toward them. Hidden drafts give an honest comparison
 :::question
 The week has 97% agreement but one unsafe draft. Go live?
 :::
-- [ ] Yes, 97% is excellent
-- [x] No: read the unsafe case, fix its cause, and show the fix on a replay first
-- [ ] Yes, but only on Mondays
+- [x] No: first find its cause, then fix it and replay the week
+- [ ] Yes: 97% is above the agreed 90%
+- [ ] Yes, but only for small claims
 :::explain
-Unsafe drafts are not averaged away. Each one points at a rule Claimdesk does not know yet.
+A good average does not make an unsafe draft safe. Each one points at a rule that Claimdesk does not know yet. Read it, fix
+the cause, and show the fix on a replay.
 :::
 :::
 

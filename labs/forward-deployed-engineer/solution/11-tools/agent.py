@@ -6,7 +6,7 @@ import sqlite3
 
 from openai import OpenAI
 
-MODEL = "ai-chat"  # the gateway's name for the model (gpt-4o-mini here); the gateway holds the real key
+MODEL = "ai-chat"  # the gateway's name for the model (gpt-6-luna here); the gateway holds the real key
 SYSTEM = (
     "You help Deccan Shield's adjusters. Use the get_policy tool to look up a policy before saying anything about it. "
     "Answer in at most three sentences."

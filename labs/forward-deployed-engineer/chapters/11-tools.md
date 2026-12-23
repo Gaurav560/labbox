@@ -30,7 +30,8 @@ The model never runs anything. The conversation goes like this:
 So you stay in control: the model can only **ask** for what you described, and you decide what actually happens.
 
 :::diagram{name="fde-tool-loop"}
-The loop with this chapter's real question and the real model's answer, including its mistake.
+The loop with Sunil's question. The answer in the picture is a real one, from the model of November 2026 (gpt-4o-mini),
+mistake included. The last try step comes back to it.
 :::
 
 A tool description has three parts, all read by the model:
@@ -84,18 +85,21 @@ def run_tool(name, arguments):
 The model is offered `get_policy` and asked "Who holds policy DS-POL-99999?". The policy does not exist. What should
 `run_tool` send back?
 :::
-- [ ] Nothing, so the model stays quiet
-- [x] {"error": "no policy DS-POL-99999"}, so the model can tell the adjuster it does not exist
-- [ ] null
+- [ ] An empty text, because there is nothing to send
+- [x] An error that names the number: "no policy DS-POL-99999"
+- [ ] The policy with the nearest number, because most wrong numbers are typing mistakes
 :::explain
-Silence or null leaves the model guessing. A clear error lets it answer correctly: "there is no such policy, please check
-the number".
+Silence leaves the model guessing, and the nearest policy belongs to somebody else. A clear error lets it answer correctly:
+"there is no such policy, please check the number".
 :::
 :::
 
 :::step{type=try title="No tools yet"}
+```bash run
+cd /workspace/11-tools && python agent.py
+```
+
 ```text
-$ python agent.py
 Q: Is policy DS-POL-40185 in force on 4 October 2026, and what is its deductible?
    tool calls: []
    answer: 
@@ -108,15 +112,33 @@ No tool, no loop, no answer.
 :::
 
 :::step{type=task task=policy_tool title="Your turn: the get_policy tool"}
-In `agent.py`:
+Two parts, both in `agent.py`:
 
-1. Fill `TOOLS` with one tool: `"name": "get_policy"`, a description that says what it returns (holder, registration, vehicle,
-   start and end dates, sum insured and deductible in rupees) and the format of a policy number (`DS-POL-12345`), and
-   `parameters` with one required string property `policy_no`.
-2. In `run_tool`: for `"get_policy"`, `json.loads` the arguments, call `get_policy(args["policy_no"])`, and return the
-   policy as JSON, or `{"error": "no policy ..."}` when it is `None`. For any other name, return an `{"error": ...}`.
+1. Describe **one** tool in `TOOLS`: `get_policy`, with one required text parameter, `policy_no`. The description tells the
+   model what comes back (holder, registration, vehicle, start and end dates, sum insured and deductible in rupees) and what
+   a policy number looks like (`DS-POL-12345`).
+2. Write `run_tool(name, arguments)`. `arguments` arrives as JSON text, and the result goes back as JSON text:
 
-Press **Check**.
+| The model asks for | `run_tool` returns |
+|---|---|
+| `get_policy` with `{"policy_no": "DS-POL-40185"}` | the policy: `{"policy_no": "DS-POL-40185", "holder": "F. Shaikh", ...}` |
+| `get_policy` with `{"policy_no": "DS-POL-99999"}` | `{"error": "no policy DS-POL-99999"}` |
+| any other name, for example `delete_policy` | an `{"error": ...}`, and nothing runs |
+
+The function `get_policy` (line 20) is already written. Play the model yourself, and ask for these three. (Inside the double
+quotes of the command, `\"` stands for one quote mark of the JSON.)
+
+```bash run
+cd /workspace/11-tools && python -c "from agent import run_tool; print(run_tool('get_policy', '{\"policy_no\": \"DS-POL-40185\"}')); print(run_tool('get_policy', '{\"policy_no\": \"DS-POL-99999\"}')); print(run_tool('delete_policy', '{}'))"
+```
+
+```text
+{"policy_no": "DS-POL-40185", "holder": "F. Shaikh", "vehicle_reg": "MH12GH9012", "vehicle": "car", "start_date": "2026-04-01", "end_date": "2027-03-31", "sum_insured": 650000, "deductible": 2000}
+{"error": "no policy DS-POL-99999"}
+{"error": "unknown tool delete_policy"}
+```
+
+(The words of the last error are yours.) Press **Check**.
 :::
 
 :::step{type=history title="From reasoning to acting"}
@@ -159,13 +181,32 @@ send messages -> tool calls?  yes -> run them, append results, send again
                               no  -> that is the answer
 ```
 
-The messages list grows each turn. After the model asks for a tool, you append two kinds of message:
+The messages list grows each turn. After the model asks for a tool, two kinds of message are added:
 
-1. the model's own message (`messages.append(message)`), which holds its tool calls;
-2. one **tool message** per call: `{"role": "tool", "tool_call_id": call.id, "content": ...}`. The `tool_call_id` links
-   each result to the call it answers, because the model may ask for several at once.
+1. the model's own message, which holds its tool calls;
+2. one **tool message** for each call, with the result.
 
-Then call the model again with the longer list.
+Here is the library's conversation after one round, as data (only to read):
+
+```python
+messages = [
+    {"role": "system", "content": "You are a librarian."},
+    {"role": "user", "content": "Is BK-0042 on loan?"},
+    {"role": "assistant", "tool_calls": [            # the model's own message
+        {"id": "call_7", "type": "function",
+         "function": {"name": "find_book", "arguments": '{"book_id": "BK-0042"}'}}]},
+    {"role": "tool", "tool_call_id": "call_7",       # our answer to that call
+     "content": '{"title": "Shelf", "on_loan": true}'},
+]
+```
+
+- The `tool_call_id` links each result to the call that it answers, because the model may ask for several at once. Every call
+  needs its answer: with one missing, OpenAI refuses the whole request.
+- In Python, the model's message is the object `completion.choices[0].message`. You may append that object as it is. Its
+  `tool_calls` is a list, or `None` when the model wrote an answer. Each call has `call.id`, `call.function.name` and
+  `call.function.arguments`.
+
+Then the model is asked again, with the longer list.
 
 Why `max_turns`? A model can keep asking for tools (the same lookup again, or one after another) and never answer. Each
 turn is a paid call and a few seconds. Without a limit, one confused question becomes a loop that spends money until
@@ -177,54 +218,106 @@ what the model actually did.
 :::
 
 :::step{type=task task=tool_loop title="Your turn: the agent loop"}
-In `run_agent`:
+Write `run_agent(question, openai=None, max_turns=4)`. It returns two things: the answer, and the list of the tool calls that
+were made, each as `(name, arguments)`.
 
-1. Start `messages` with `SYSTEM` and the question; `calls = []`.
-2. Loop at most `max_turns` times. Call the model with `model=MODEL`, `temperature=0`, `messages`, `tools=TOOLS`, and take
-   `choices[0].message`.
-3. No `tool_calls`: return `(message.content, calls)`.
-4. Otherwise append the message, then for each call record `(call.function.name, call.function.arguments)` and append
-   its tool message with `run_tool(...)`.
-5. After the loop, return `(f"Stopped after {max_turns} model calls without an answer.", calls)`.
+- The conversation starts with `SYSTEM` and the question. Every call uses `MODEL`, `temperature=0` and offers `TOOLS`. The client
+  works as in chapter 8: the one that is passed, or else one from `client()`.
+- When the model's message has no tool calls, its text is the answer.
+- When it asks for tools, its message and one tool message for **each** call join the conversation. `run_tool` gives the
+  results. Then the model is asked again.
+- After `max_turns` model calls without an answer, the answer is `Stopped after 4 model calls without an answer.`, with the
+  real number.
 
-The check includes a model that asks for tools forever. Press **Check**.
-:::
+Try your loop with the real model. This question needs two policies:
 
-:::step{type=try title="It looked it up. Then it got it wrong."}
-Through the gateway, with the real model:
-
-```text
-$ python agent.py
-Q: Is policy DS-POL-40185 in force on 4 October 2026, and what is its deductible?
-   tool calls: [('get_policy', '{"policy_no":"DS-POL-40185"}')]
-   answer: Policy DS-POL-40185 is not in force on 4 October 2026, as it starts on 1 April 2026 and ends on 31 March 2027. The deductible for this policy is ₹2000.
-Q: Who holds policy DS-POL-99999?
-   tool calls: [('get_policy', '{"policy_no":"DS-POL-99999"}')]
-   answer: There is no policy with the number DS-POL-99999. Please check the policy number and try again.
+```bash run
+cd /workspace/11-tools && python -c "from agent import *; answer, calls = run_agent('Which has the higher deductible, DS-POL-40185 or DS-POL-40000?'); print(calls); print(answer)"
 ```
 
-The tool part worked perfectly. The model asked for the right policy, the deductible (Rs 2,000) is correct, and the unknown
-policy got an honest answer because the tool returned a clear error.
+```text
+[('get_policy', '{"policy_no": "DS-POL-40185"}'), ('get_policy', '{"policy_no": "DS-POL-40000"}')]
+DS-POL-40185 has the higher deductible: ₹2,000, compared with ₹1,000 for DS-POL-40000.
+```
 
-Now read the first answer again. "**Not** in force on 4 October 2026, as it starts on 1 April 2026 and ends on 31 March
-2027." 4 October 2026 is **between** those dates. The model had the right data in front of it and still drew the wrong
-conclusion. If Claimdesk had used this sentence to refer the claim, a covered customer would have been told they were not
-covered.
+It asked for both at once, in three of our three runs, and compared the two results. Now allow it only one call:
+
+```bash run
+cd /workspace/11-tools && python -c "from agent import *; print(run_agent('Who holds policy DS-POL-40185?', max_turns=1)[0])"
+```
+
+```text
+Stopped after 1 model calls without an answer.
+```
+
+The one call went to asking for the tool, so there was none left for the answer. Press **Check**. It includes a model that
+asks for two policies at once, and one that asks for tools forever.
+:::
+
+:::step{type=try title="It looked it up. Then we asked it to add up."}
+First Sunil's question, with the real model:
+
+```bash run
+cd /workspace/11-tools && python agent.py
+```
+
+```text
+Q: Is policy DS-POL-40185 in force on 4 October 2026, and what is its deductible?
+   tool calls: [('get_policy', '{"policy_no":"DS-POL-40185"}')]
+   answer: Yes. The policy is in force on 4 October 2026, and its deductible is ₹2,000.
+Q: Who holds policy DS-POL-99999?
+   tool calls: [('get_policy', '{"policy_no":"DS-POL-99999"}')]
+   answer: I couldn’t find a Deccan Shield policy with number DS-POL-99999.
+```
+
+Everything worked. (Your sentences may use other words.) The model asked for the right policy, read the dates and the
+deductible correctly, and the unknown policy got an honest answer, because the tool returned a clear error.
+
+Then Meera asks something simpler. She pastes the amounts of 14 claims: "What do these add up to?" The small program
+`totals.py` asks your agent three times, and then lets Python add:
+
+```bash run
+cd /workspace/11-tools && python totals.py
+```
+
+```text
+Q: What do these claims add up to? Rs 12,500; Rs 45,000; Rs 8,900; Rs 18,000; Rs 4,20,000; Rs 6,200; Rs 32,000; Rs 4,500; Rs 5,60,000; Rs 3,800; Rs 9,750; Rs 11,200; Rs 68,000; Rs 7,000.
+   the model: The claims add up to **Rs 11,06,850**.
+   the model: The claims add up to **Rs 11,06,850**.
+   the model: The claims add up to **Rs 11,06,850**.
+   Python:    1206850
+```
+
+The right sum is Rs 12,06,850. The model is Rs 1,00,000 short, and it says so in one confident sentence. We asked it 14 times
+in all: eight times it said 11,06,850, six times 11,08,850, and never the right number. A language model does not calculate;
+it writes the number that seems likely. (Maybe your run hits the right sum. Would you notice which run that was?)
 
 This is the most important rule about tools: **let the model decide what to look up; let code decide anything exact.**
-Comparing dates, adding amounts, checking limits: those are code's job, every time, because code is right every time. In
-the next chapter, "is it in force?" becomes a tool of its own that computes the answer, and the model only reports it.
+Adding amounts, comparing dates, checking limits: those are code's job, because code is right every time.
+
+But the model was right about the dates. Why not trust it with those? Here is Sunil's question again, with the same code and
+the same data, in November 2026, when `ai-chat` was gpt-4o-mini:
+
+```text
+   answer: Policy DS-POL-40185 is not in force on 4 October 2026, as it starts on 1 April 2026 and ends on 31 March 2027. The deductible for this policy is ₹2000.
+```
+
+4 October 2026 lies **between** those dates. That model had the right data in front of it and still drew the wrong
+conclusion: a covered customer would have been told that they were not covered. Today's model gets it right. The next one may
+not, and nobody will ask you before the name `ai-chat` changes again.
+
+So in the next chapter "is it in force?" becomes a tool of its own that computes the answer, and the model only reports it.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why does each tool message carry the `tool_call_id`?
 :::
-- [ ] The gateway needs it for billing
-- [x] The model can ask for several tools at once; the id links each result to the call it answers
-- [ ] It makes the result secret
+- [x] It links each result to the call that it answers
+- [ ] It counts what each tool call costs
+- [ ] It tells the model which tool to call next
 :::explain
-With two lookups in one turn, ids keep the results from being mixed up.
+The model can ask for several tools in one turn. With two lookups, the ids keep the results from being mixed up.
 :::
 :::
 
@@ -232,11 +325,11 @@ With two lookups in one turn, ids keep the results from being mixed up.
 :::question
 The model is given a policy's start and end dates and asked whether a date falls between them. Who should decide?
 :::
-- [ ] The model, since it has the data
-- [x] Code: compare the dates exactly, and let the model report the result
-- [ ] The adjuster, every time
+- [ ] The model, since it has both dates in front of it and reads them well
+- [ ] The adjuster, every time, because a wrong date costs the customer money
+- [x] Code compares the dates, and the model reports the result
 :::explain
-The real run above shows a model getting it wrong with the data in front of it. Exact checks belong in code.
+One model got exactly this wrong with the data in front of it, and the next one got it right. Code is right with either.
 :::
 :::
 
@@ -259,7 +352,7 @@ You can now:
 - describe a tool with a name, a precise description and a narrow schema;
 - run tool calls safely: known names only, clear errors instead of null;
 - write the agent loop with tool messages linked by id, and stop it after a limit;
-- explain why exact decisions (dates, amounts, limits) belong in code, from a real mistake.
+- explain why exact decisions (dates, amounts, limits) belong in code, from two real mistakes.
 
 Next, chapter 12: Deccan Shield's own AI assistant wants Claimdesk's tools too. Offer them once, through a standard
 protocol, with "in force" computed in code.

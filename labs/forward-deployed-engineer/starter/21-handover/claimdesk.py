@@ -26,7 +26,7 @@ def get_policy(policy_no, path):
 
 
 def fix_fields(fields, received_on):
-    """Chapter 16's fixes. The year is corrected against the day the email arrived, not against today."""
+    """Chapter 16's fixes. The year is corrected against the day the email arrived. A date that is no date becomes None."""
     out = dict(fields)
     for key, value in out.items():
         if isinstance(value, str) and value.lower() == "null":
@@ -38,19 +38,22 @@ def fix_fields(fields, received_on):
     d = out.get("incident_date")
     if d:
         arrived = date.fromisoformat(received_on)
-        when = date.fromisoformat(d)
-        if when.year < arrived.year:
-            when = when.replace(year=arrived.year)
-            if when > arrived:
-                when = when.replace(year=arrived.year - 1)
+        try:
+            when = date.fromisoformat(d)
+            if when.year < arrived.year:
+                when = when.replace(year=arrived.year)
+                if when > arrived:
+                    when = when.replace(year=arrived.year - 1)
             out["incident_date"] = when.isoformat()
+        except ValueError:  # such as "last week"
+            out["incident_date"] = None
     return out
 
 
 def triage(email, received_on, settings, openai=None):
     """{"draft": "pay" or "refer", "reasons": [...], "fields": {...}} for one claim email."""
     openai = openai or OpenAI(base_url=settings.base_url, api_key=settings.api_key, timeout=60, max_retries=2)
-    read, problem = safe_extract(email, openai)
+    read, problem = safe_extract(email, openai, received_on)  # the model is told the day on which this email arrived
     if problem is not None:
         return {"draft": "refer", "reasons": ["could not read the email: " + problem], "fields": None}
     f = fix_fields(read.model_dump(), received_on)

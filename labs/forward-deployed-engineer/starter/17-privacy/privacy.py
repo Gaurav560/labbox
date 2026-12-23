@@ -5,13 +5,13 @@ import re
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 ID12 = re.compile(r"(?<!\d)\d{4} \d{4} \d{4}(?!\d)")  # a 12-digit ID written in groups of four, like an Aadhaar number
-PHONE = re.compile(r"$^")  # TODO (task redact_pii): an Indian mobile number (see the lesson)
+PHONE = re.compile(r"$^")  # TODO (task redact_pii): this finds nothing. Write the pattern of an Indian mobile number.
 
 
 def redact(text):
     """The text with personal data replaced: 12-digit IDs by [ID], email addresses by [EMAIL], mobile numbers by [PHONE].
     Policy numbers, registrations, dates and amounts stay: an adjuster needs them, and they are not about a person."""
-    # TODO (task redact_pii): replace ID12 first, then EMAIL, then PHONE (use .sub).
+    # TODO (task redact_pii): everything stays in the text now. Replace the three kinds, IDs first and phones last.
     return text
 
 # Phrases that give orders to a program instead of describing a claim. Lower case; matched ignoring case.
@@ -26,14 +26,14 @@ SUSPICIOUS = [
 
 def instruction_flags(text):
     """The SUSPICIOUS phrases found in the text, as they were written there, in the order of SUSPICIOUS."""
-    # TODO (task instruction_guard): for each pattern, re.search(pattern, text, re.IGNORECASE); keep match.group(0).
+    # TODO (task instruction_guard): try every pattern of SUSPICIOUS, and collect the words that it found in this text.
     return []
 
 
 def guard_draft(draft, text):
     """The draft, made "refer" with one more reason when the email contains instructions. Returns a new dict."""
-    # TODO (task instruction_guard): no flags -> the draft unchanged. Otherwise {"draft": "refer", "reasons": the old
-    # reasons + ["the email contains instructions to Claimdesk"], "flags": the flags}.
+    # TODO (task instruction_guard): a text without flags changes nothing. With flags, a person must look: add the reason
+    # "the email contains instructions to Claimdesk" and the flags. The draft that came in must stay as it was.
     return draft
 
 
@@ -42,7 +42,7 @@ def log_record(email_id, text, fields, problem):
     return {
         "email_id": email_id,
         "chars": len(text),
-        "excerpt": redact(text[:160]),
+        "excerpt": redact(text)[:160],  # redact first: cutting first could leave half a phone number
         "fields_read": sorted(k for k, v in (fields or {}).items() if v is not None),
         "problem": problem,
         "flags": instruction_flags(text),

@@ -17,12 +17,12 @@ def _policy(policy_no, path="data/claimdesk.db"):
     return dict(row) if row else None
 
 
-# TODO (task mcp_tools): two tools, each a function with @mcp.tool() above it, type hints and a docstring (the docstring
-# is the description clients show and models read):
-#   get_policy(policy_no: str) -> dict: the policy as a dict, from _policy
-#   in_force(policy_no: str, on: str) -> bool: True when the date `on` (YYYY-MM-DD) is between start_date and end_date
-# TODO (task tool_errors): for an unknown policy both raise ToolError(f"No policy {policy_no}"): MCP sends the client an
-# error result with that message. (Any other exception reaches the client only as "Error executing tool ...".)
+# TODO (task mcp_tools): write two functions and offer both as tools. Type hints tell the client what goes in and what
+# comes out; the docstring is the description that every model reads.
+#   get_policy(policy_no)    the policy, as a dict
+#   in_force(policy_no, on)  does the policy cover the day `on` (YYYY-MM-DD)? Its first and last day count as covered.
+# TODO (task tool_errors): for a policy that does not exist, both tools send the client an error that it can read:
+# No policy DS-POL-99999 (with the number that was asked for).
 
 
 if __name__ == "__main__":

@@ -1,6 +1,26 @@
 """Prints one @@RESULT line per task. Checks never fail the run: every task always gets a result."""
 import json
+import os
+import re
+import signal
 import traceback
+
+SECONDS = 30  # no check needs more: a loop without an end in the learner's code stops here
+model = None  # the pretend model, set by conftest.py; it keeps every request it got
+_wrong = set()  # the tasks that failed in this run
+_after = None  # (first task, what it wrote) while the check of a task that uses the first task's code is running
+
+
+class TooLong(BaseException):
+    """Not an Exception, so that an `except Exception` in the learner's code does not swallow it. Its text, when it has one, says what never ended."""
+
+
+class Told(Exception):
+    """An error whose text is already the whole message for the learner."""
+
+
+def _ring(signum, frame):
+    raise TooLong
 
 
 def passed(task: str, message: str) -> None:
@@ -8,6 +28,10 @@ def passed(task: str, message: str) -> None:
 
 
 def failed(task: str, message: str, expected=None, actual=None) -> None:
+    _wrong.add(task)
+    if _after and _after[0] in _wrong:  # the reason may lie in the first task, so do not blame this one's code
+        message, expected = (f"this task uses your {_after[1]}, from the first task, and something is not right there yet. Finish the first task, "
+                             "then press Check again."), None
     result = {"task": task, "passed": False, "message": "Not yet: " + message}
     if expected is not None:
         result["expected"] = str(expected)
@@ -15,11 +39,62 @@ def failed(task: str, message: str, expected=None, actual=None) -> None:
     print("@@RESULT " + json.dumps(result), flush=True)
 
 
-def task(name: str, check) -> None:
-    """Runs one task's check; anything unexpected becomes a clear failure for that task only."""
+def _said(e: BaseException) -> str:
+    """The error in its own words."""
+    lines = [line for line in str(e).splitlines() if "For further information visit" not in line] or [""]
+    text = " ".join(line.strip() for line in lines[:3]) if type(e).__name__ == "ValidationError" else lines[0]
+    return f"{type(e).__name__}: {text}" if text else type(e).__name__
+
+
+def explain(e: BaseException) -> str:
+    """What went wrong, for the learner: the error's own words, and the line of their own file that has to change."""
+    if isinstance(e, Told):
+        return str(e)
+    here, said = os.getcwd() + os.sep, _said(e)
+    slow = (str(e) or f"was still running after {SECONDS} seconds, so it may never end") if isinstance(e, TooLong) else ""
+    if isinstance(e, SyntaxError) and str(e.filename).startswith(here):
+        return (f"Python cannot read {e.filename[len(here):]}. {type(e).__name__} in line {e.lineno}: {e.msg}: `{(e.text or '').strip()}`. Look at this "
+                "line and at the one above it. Nothing in the file runs until that is repaired.")
+    own = [f for f in traceback.extract_tb(e.__traceback__) if f.filename.startswith(here) and "/_checks/" not in f.filename]
+    top = [f for f in own if f.name == "<module>"]
+    if top:  # a line of the file itself fails while the file is read, so no function in it can be tried
+        f, last = top[-1], own[-1]
+        inside = "" if last is f else f" (it happens in {last.filename[len(here):]}, line {last.lineno}: `{(last.line or '').strip()}`)"
+        asked = (" During Check a pretend model answers, and it only says \"Hello from the fake model.\", so a line that asks the model can fail here "
+                 "although it works in your terminal.") if model and model.chat_requests else ""
+        return (f"line {f.lineno} of {f.filename[len(here):]} stops the file, so nothing in it can be checked: `{(f.line or '').strip()}`. "
+                f"It {slow or 'gives ' + said}{inside}.{asked} Fix this line. If it only tries your code, remove it, or move it under "
+                "`if __name__ == \"__main__\":` at the end.")
+    if own:
+        f = own[-1]
+        return f"your code {slow or 'stopped with ' + said} ({f.filename[len(here):]}, line {f.lineno}: `{(f.line or '').strip()}`)."
+    if m := re.search(r"cannot import name '(\w+)' from '(\w+)'|module '(\w+)' has no attribute '(\w+)'", str(e)):
+        name, module = (m[1], m[2]) if m[1] else (m[4], m[3])
+        return f"{module}.py has no {name}. Keep the names that the file had at the start of the chapter."
+    if isinstance(e, ModuleNotFoundError):
+        return f"the file {e.name}.py is missing from this chapter's folder."
+    if "unpack" in str(e):
+        n = {"2": "two", "3": "three", "4": "four"}.get((re.search(r"expected (\d)", str(e)) or [0, "2"])[1], "several")
+        return f"a function must give back {n} things together, as the task says (like `return first, second`), and yours gave back something else."
+    if isinstance(e, TypeError) and re.search(r"positional argument|keyword argument|required argument", str(e)):
+        return f"a function takes other values than at the start of the chapter: {str(e).splitlines()[0]}. Keep its parameters."
+    return f"the check could not use what your code gave back ({said}). Compare its form with the task: a number, a text, a list, a dict?"
+
+
+def task(name: str, check, after=None) -> None:
+    """Runs one task's check; anything unexpected becomes a clear failure for that task only. `after` is for a task that uses the code of the
+    chapter's first task: (that task, what it wrote). While the first task is wrong, a failure here names it."""
+    global _after
+    _after = after
+    signal.signal(signal.SIGALRM, _ring)
+    signal.alarm(SECONDS)
     try:
         check()
-    except Exception as e:  # noqa: BLE001
-        last = traceback.extract_tb(e.__traceback__)[-1]
-        where = f" ({last.filename.rsplit('/', 1)[-1]}, line {last.lineno})" if "/_checks/" not in last.filename else ""
-        failed(name, f"the check stopped with {type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}{where}")
+    except (Exception, SystemExit, TooLong) as e:  # noqa: BLE001
+        why = explain(e)
+        if why.startswith(("line ", "Python cannot read ", "the file ")):  # the whole file is the problem, for both tasks
+            _after = None
+        failed(name, why)
+    finally:
+        signal.alarm(0)
+        _after = None

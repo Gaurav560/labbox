@@ -25,19 +25,23 @@ The database has two **tables** (a table is a grid of rows and named columns):
 | `claims` | a claim | `claim_id`, `policy_no`, `received_at`, `amount_rs`, `status` |
 
 The claim does not repeat the policy's details. It stores only `policy_no`, a **key** that points to one row in
-`policies`. To see a claim with its policy, you **join** the tables on that key:
+`policies`. To see a claim with its policy, you **join** the two tables on that key.
+
+Here is a join in a library's database. A `loans` row says who took which book, and points to one row in `books`:
 
 ```sql
-SELECT p.*
-FROM claims c
-JOIN policies p ON p.policy_no = c.policy_no
-WHERE c.claim_id = 'DS-26-10038';
+SELECT b.*
+FROM loans l
+JOIN books b ON b.book_id = l.book_id
+WHERE l.loan_id = 'L-204';
 ```
 
-- `claims c` and `policies p` give each table a short name (an **alias**).
-- `JOIN ... ON` matches each claim to the policy whose `policy_no` equals the claim's.
-- `p.*` means every column of the policy.
-- `WHERE` keeps only the claim you asked for.
+- `loans l` and `books b` give each table a short name (an **alias**).
+- `JOIN ... ON` matches each loan to the book whose `book_id` equals the loan's.
+- `b.*` means every column of the book, and none of the loan's.
+- `WHERE` keeps only the loan you asked for.
+
+Before you go on, look at the two tables above and ask: which column do `claims` and `policies` share? (`policy_no`.)
 
 The `connect` function (lines 6 to 10) opens the file with `mode=ro`, **read-only**. Claimdesk reads the customer's
 records; it never changes them. We tried a write to be sure:
@@ -69,8 +73,8 @@ those questions, first called SEQUEL, later **SQL**. It is still how most of the
 
 The danger arrived with the web. On 25 December 1998, a security researcher writing as "rain.forest.puppy" (Jeff
 Forristal) described in the magazine *Phrack* how text typed into a web form could change the SQL a program built from
-it. This became known as **SQL injection**. It is still in the OWASP Top Ten list of the most critical web application
-security risks.
+it. This became known as **SQL injection**. Injection is still on the OWASP Top 10, the best known list of security risks in web
+applications: it stands at number 5 in the 2025 edition.
 
 :::solved
 Send values to the database separately from the SQL text (parameters), so a value can never become a command.
@@ -119,34 +123,42 @@ into a dictionary of column names to values.
 
 :::step{type=predict title="Guess first"}
 :::question
-A query is built with an f-string: `... WHERE c.claim_id = '{claim_id}'`. Someone sends the claim id
+A query is built with an f-string: `... WHERE claim_id = '{claim_id}'`. Someone sends the claim id
 `DS-26-99999' OR '1'='1`. Claim DS-26-99999 does not exist. What comes back?
 :::
-- [ ] Nothing, because the claim does not exist
-- [x] A real customer's policy
-- [ ] An error
+- [ ] Nothing, because that claim does not exist
+- [ ] An error, because the quotes do not fit together
+- [x] Another customer's claim
 :::explain
 The quote in the id closes the text early, and `OR '1'='1'` is true for every row. See it for real in the next step.
 :::
 :::
 
 :::step{type=try title="What the last vendor's bug looked like"}
-We built the query the wrong way, in the lab image, with that claim id:
+The file `vendor_bug.py` in your folder does what the last vendor did: it pastes the claim id into the SQL text. It asks for
+one claim, with the claim id from the question above. Run it:
+
+```bash run
+cd /workspace/05-customer-database && python vendor_bug.py
+```
 
 ```text
-SELECT p.policy_no, p.holder FROM claims c JOIN policies p ON p.policy_no = c.policy_no WHERE c.claim_id = 'DS-26-99999' OR '1'='1'
-{'policy_no': 'DS-POL-40000', 'holder': 'M. Joshi'}
+SELECT claim_id, policy_no, amount_rs, status FROM claims WHERE claim_id = 'DS-26-99999' OR '1'='1'
+{'claim_id': 'DS-26-10038', 'policy_no': 'DS-POL-40000', 'amount_rs': 34500, 'status': 'approved'}
 240 rows
 ```
 
 Read the SQL that was really sent: the `WHERE` now says "this claim, **or** one equals one". One always equals one, so
-every row matches: **240 rows**, and the first is M. Joshi's policy, shown to someone who asked about a claim that does
-not exist. In Claimdesk, claim ids arrive inside customers' emails, so this is not theoretical.
+every row matches: **240 rows**, and the first is somebody's real claim, shown to a person who asked about a claim that does
+not exist. In Claimdesk, claim ids arrive inside customers' emails, so this can really happen.
 
-Now run your starter:
+Now run your own starter:
+
+```bash run
+cd /workspace/05-customer-database && python db.py
+```
 
 ```text
-$ python db.py
 None
 None
 claims on a lapsed policy: 0
@@ -156,13 +168,39 @@ Nothing yet. Write it the right way.
 :::
 
 :::step{type=task task=policy_for_claim title="Your turn: the policy behind a claim"}
-In `policy_for_claim` in `db.py`:
+Write `policy_for_claim(con, claim_id)` in `db.py`. It answers the first question, "which policy is behind this claim?", with
+one query over both tables. `con` is the open connection that `connect` returns.
 
-1. Write one query: `SELECT p.* FROM claims c JOIN policies p ON p.policy_no = c.policy_no WHERE c.claim_id = ?`.
-2. Run it with `con.execute(sql, (claim_id,))` and take `.fetchone()`.
-3. Return `dict(row)`, or `None` when there is no row.
+| `claim_id` | What it gives |
+|---|---|
+| `DS-26-10038` | a dict with all eight columns of its policy: `DS-POL-40000`, `M. Joshi` and so on |
+| `DS-26-99999` (there is no such claim) | `None` |
+| `DS-26-99999' OR '1'='1` | `None`, because for the database this is only a strange text |
 
-The check asks for a real claim, an unknown claim, and the sneaky id from the last step. Press **Check**.
+Pass the claim id as a parameter, never inside the SQL text. The last row is how the check sees the difference. Run the
+program to see your function answer the first two:
+
+```bash run
+cd /workspace/05-customer-database && python db.py
+```
+
+```text
+{'policy_no': 'DS-POL-40000', 'holder': 'M. Joshi', 'vehicle_reg': 'MH12EB4010', 'vehicle': 'two-wheeler', 'start_date': '2026-04-27', 'end_date': '2027-04-26', 'sum_insured': 90000, 'deductible': 1000}
+None
+...
+```
+
+Then attack your own function with the claim id that gave the last vendor's customers away:
+
+```bash run
+cd /workspace/05-customer-database && python -c "from db import *; print(policy_for_claim(connect(), \"DS-26-99999' OR '1'='1\"))"
+```
+
+```text
+None
+```
+
+No policy, so nothing leaked. Press **Check**.
 :::
 
 :::step{type=concept title="Asking the database to compare" file="05-customer-database/db.py" line="21-25"}
@@ -173,35 +211,65 @@ You could load every row into Python and compare there. For 240 rows that works;
 several hundred thousand policies, it means moving all of them across the network to throw most away. Let the database
 do the comparison, and send you only the answer.
 
-One detail. `received_at` holds a date **and** a time (`2026-09-20 11:15`), while `end_date` is a date (`2026-09-08`).
-Compared as text, `"2026-09-08 10:00"` is always later than `"2026-09-08"`, so a claim received on the very last day
-would look lapsed. Take only the date part with `substr`:
+One detail. `received_at` holds a date **and** a time (`2026-09-20 11:15`), while `end_date` is only a date (`2026-09-08`).
+Compared as text, `"2026-09-08 10:00"` is later than `"2026-09-08"`, because it is the same text with something after it. So a
+claim that arrives on the very last day of a policy would look too late.
+
+The library has the same problem with books that come back on the due date. It compares only the date part:
 
 ```sql
-substr(c.received_at, 1, 10)
+SELECT l.loan_id, b.title
+FROM loans l
+JOIN books b ON b.book_id = l.book_id
+WHERE substr(l.returned_at, 1, 10) > l.due_date
+ORDER BY l.loan_id;
 ```
 
-`substr(text, start, length)` takes 10 characters from the first one: `2026-09-20`. ISO dates compare correctly as text
-(chapter 4), so `substr(c.received_at, 1, 10) > p.end_date` is the test.
+- `substr(text, start, length)` takes a piece of a text: here 10 characters from the first one, `2026-09-20`.
+- Dates written this way (chapter 4) compare correctly as text, so `>` means "a later day".
+- `AS` can give a computed column a name: `substr(...) AS returned_day`.
+- `ORDER BY` fixes the order, so the result is the same every time. Without it, the database may return the rows in any
+  order.
 
-Return each row as a tuple `(claim_id, end_date, received_day)`, sorted by claim id with `ORDER BY`, so the result is
-the same every time.
+This query finds more than one row. In Python, `fetchall()` gives all of them as a list, where `fetchone()` gave only the
+first. Each row is still a `sqlite3.Row`; `tuple(row)` takes its values out, in the order of the `SELECT`:
+
+```python
+rows = con.execute(sql).fetchall()   # sql is the query above
+print(rows[0])                       # <sqlite3.Row object at 0x77fa407a3310>
+print([tuple(row) for row in rows])  # [('L-204', 'Wings of Fire'), ('L-211', 'Malgudi Days')]
+```
 :::
 
 :::step{type=task task=lapsed_claims title="Your turn: claims on lapsed policies"}
-In `lapsed_claims`:
+Write `lapsed_claims(con)`. It answers the second question: which claims arrived **on a day after** their policy's last day?
+Let the database compare, and return a list of tuples `(claim_id, end_date, received_day)`, sorted by claim id. The received
+day is the date alone, without the time.
 
-1. Join claims to policies as before.
-2. Select `c.claim_id`, `p.end_date` and `substr(c.received_at, 1, 10) AS received_day`.
-3. Keep the rows where the received day is later than the end date, `ORDER BY c.claim_id`.
-4. Return `[tuple(r) for r in rows]`.
+- In Deccan Shield's data you should find **six**. The first is `('DS-26-10088', '2026-09-08', '2026-09-20')`.
+- A policy that ends on 8 September still covers that whole day. A claim received on 8 September at 10:00 is **not** lapsed;
+  one received on 9 September at five past midnight is.
 
-Press **Check**.
+See how many your query finds, and the first of them:
+
+```bash run
+cd /workspace/05-customer-database && python -c "from db import *; rows = lapsed_claims(connect()); print(len(rows)); print(rows[0])"
+```
+
+```text
+6
+('DS-26-10088', '2026-09-08', '2026-09-20')
+```
+
+Press **Check**. It tries the two times on 8 and 9 September too, with a small database of its own.
 :::
 
 :::step{type=try title="Six claims a human must see first"}
+```bash run
+cd /workspace/05-customer-database && python db.py
+```
+
 ```text
-$ python db.py
 {'policy_no': 'DS-POL-40000', 'holder': 'M. Joshi', 'vehicle_reg': 'MH12EB4010', 'vehicle': 'two-wheeler', 'start_date': '2026-04-27', 'end_date': '2027-04-26', 'sum_insured': 90000, 'deductible': 1000}
 None
 claims on a lapsed policy: 6
@@ -215,15 +283,15 @@ claims on a lapsed policy: 6
 
 Six claims arrived after their policies ended. DS-26-10100 came almost two months late. Some of these may still be
 honest (an accident on the last day, reported later); that is the adjuster's call, not Claimdesk's. What Claimdesk can
-do is put them in front of a person every time, which you will build in chapter 19.
+do is put them in front of a person every time. You build that rule in chapter 13.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why pass the claim id as `(claim_id,)` with a `?` in the SQL, instead of an f-string?
 :::
-- [ ] It is faster to type
-- [x] The database then treats the value as data only, so quotes in it can never change the query
+- [x] The value stays data, so a quote in it cannot change the query
+- [ ] It is faster, because the SQL is read only once
 - [ ] f-strings do not work with SQLite
 :::explain
 f-strings work, and that is the problem: they build SQL from whatever text arrives. Placeholders keep data and SQL
@@ -235,9 +303,9 @@ apart.
 :::question
 Why compare `substr(c.received_at, 1, 10)` with `end_date`, instead of `c.received_at`?
 :::
-- [x] received_at has a time too, so as text it is always "later" than a plain date on the same day
-- [ ] substr makes the query faster
-- [ ] end_date is stored as a number
+- [ ] `end_date` is stored as a number, and a text cannot be compared with it
+- [x] With its time, the same day already counts as later than the date
+- [ ] `substr` lets the database use an index, which is faster
 :::explain
 `"2026-09-08 10:00" > "2026-09-08"` is true. Taking the first 10 characters compares day with day.
 :::

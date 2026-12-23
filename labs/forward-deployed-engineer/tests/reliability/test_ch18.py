@@ -10,7 +10,8 @@ class Clock:
         return self.t
 
     def sleep(self, s):
-        self.slept.append(round(s, 3))
+        if round(s, 3) != 0:  # a sleep of nothing is no sleep
+            self.slept.append(round(s, 3))
         self.t += s
 
 
@@ -24,8 +25,11 @@ def test_pacer():
             return r.failed("pacer", "The first call never waits.", [], c.slept)
         c.t += 1.0
         p.wait()
+        if not c.slept:
+            return r.failed("pacer", "20 a minute is one call every 3 seconds. This call came 1 second after the last one, and wait did not sleep. "
+                            "Wait with self.sleep(...) and take the time from self.clock(), not from the time module.", [2.0], c.slept)
         if c.slept != [2.0]:
-            return r.failed("pacer", "20 a minute is one call every 3 seconds: 1 second after a call, wait the other 2.", [2.0], c.slept)
+            return r.failed("pacer", "20 a minute is one call every 3 seconds: 1 second after a call, wait only the other 2.", [2.0], c.slept)
         c.t += 5.0
         p.wait()
         if c.slept != [2.0]:
@@ -37,7 +41,11 @@ def test_pacer():
         p.wait()
         if c.slept != [2.0, 3.0, 2.5]:
             return r.failed("pacer", "Measure from the moment the previous call really started (after its sleep).", [2.0, 3.0, 2.5], c.slept)
-        r.passed("pacer", "A batch of 30 now takes about 95 seconds and never hits the 20-a-minute limit.")
+        c.t += 3.0
+        p.wait()
+        if c.slept != [2.0, 3.0, 2.5]:
+            return r.failed("pacer", "Exactly 3 seconds after the last call the gap is over: do not sleep.", [2.0, 3.0, 2.5], c.slept)
+        r.passed("pacer", "However long the batch is, it now stays under the limit, and it never waits longer than it must.")
     r.task("pacer", check)
 
 
@@ -66,10 +74,13 @@ def test_cache():
         if cache.get(cache_key("email one")) != {"policy_no": "DS-POL-40000", "text_len": 9}:
             return r.failed("cache", "Store the fields as a dict under cache_key(text, version).")
         got = cached_extract("email one", cache, ok)
-        if len(calls) != 1 or got != ({"policy_no": "DS-POL-40000", "text_len": 9}, None, False):
-            return r.failed("cache", "The same email again must come from the cache: no call, and called is False.",
+        if len(calls) != 1:
+            return r.failed("cache", "The same email again must come from the cache, but extract was called once more. Look into the cache first.",
                             "1 call in total", f"{len(calls)} calls")
-        cached_extract("email one", cache, ok, version="v2")
+        if got != ({"policy_no": "DS-POL-40000", "text_len": 9}, None, False):
+            return r.failed("cache", "The same email again: return the stored fields, no problem (None), and False, because no model call was made.",
+                            ({"policy_no": "DS-POL-40000", "text_len": 9}, None, False), got)
+        cached_extract("email one", cache, ok, version="another version")
         if len(calls) != 2:
             return r.failed("cache", "A new prompt version must not reuse old answers: the key includes the version.")
 

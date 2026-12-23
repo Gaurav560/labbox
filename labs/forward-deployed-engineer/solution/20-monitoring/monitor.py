@@ -3,8 +3,8 @@ import json
 import math
 from collections import defaultdict
 
-USD_PER_MILLION_IN = 0.15  # gpt-4o-mini (chapter 8)
-USD_PER_MILLION_OUT = 0.60
+USD_PER_MILLION_IN = 0.10  # gpt-6-luna, December 2026 (chapter 8)
+USD_PER_MILLION_OUT = 0.50
 RS_PER_USD = 88.0
 WATCH = ["p95_ms", "error_pct", "refer_pct", "no_amount_pct"]
 

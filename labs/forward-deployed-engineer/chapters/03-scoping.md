@@ -42,11 +42,34 @@ largest group of claims at Deccan Shield too (135 of 240 last quarter), and each
 Trucks, cars, autos and two-wheelers on Shankarsheth Road, Pune.
 :::
 
-Saying no is easier when the no has a reason and a date: "Car claims are in phase two, after the pilot proves the photo
-checks work on two-wheelers." People accept "not yet, because" far more easily than "no".
+Saying no is easier when the no has a reason and a date: "Car claims are in phase two, after the pilot has met its goal on
+two-wheelers." People accept "not yet, because" far more easily than "no".
 
 Check yourself: why is "email only" part of the pilot, when branch claims matter too? Branch claims arrive on paper,
 which adds a whole scanning problem; email lets the pilot test the idea itself.
+:::
+
+:::step{type=concept title="Why the pilot does not start with the photos"}
+Chapter 2 found that photos are the biggest pile. So why is the pilot not simply "check the photos"? Meera asks you the
+same thing. Put the two ideas side by side:
+
+| | Check the photos | Read the email, prepare the decision |
+|---|---|---|
+| What it needs | a model that judges pictures, and a written rule for which photo must show what | a model that reads text, and rules the adjusters already use |
+| What exists today | no such rule: Sunil and Farah do not ask for the same photos | the emails, the policy database, the policy wording |
+| When it is wrong | the customer is asked again for a photo they already sent | an adjuster sees a wrong draft and corrects it |
+| What it improves | the minutes spent on an email | the days a claim waits |
+
+The first idea attacks the bigger pile, but it cannot start: nobody can say yet what a good photo is, and you cannot test a
+program against a rule that does not exist. The second idea can start on Monday, and it works on the number that hurts
+Deccan Shield most, the 12.5 days.
+
+So the decision is: the pilot reads the email and prepares the decision. Photos are not forgotten. For every claim the pilot
+notes whether the email came with photos, so an adjuster can ask for them on the first day and not in the second week.
+Meanwhile you collect the photo rules with the adjusters, for the next phase.
+
+The biggest pile is where the value is. It is not always the place to begin. An FDE says that aloud, with the reason,
+instead of quietly building something else.
 :::
 
 :::step{type=example title="Worked example: several conditions on one list"}
@@ -80,9 +103,9 @@ print([o["total"] for o in small_pune])  # ['450', '500']
 The pilot is "two-wheelers, by email, for Rs 50,000 or less". Of Deccan Shield's 240 claims, 135 are two-wheelers and 71
 are two-wheelers sent by email. How many do you expect in the pilot?
 :::
-- [ ] 135
-- [ ] 71
-- [x] fewer than 71, because the amount limit removes some
+- [ ] 135, all the two-wheelers
+- [ ] 71, all the two-wheelers sent by email
+- [x] Fewer than 71
 :::explain
 Every condition can only remove claims. The amount limit drops the two-wheeler email claims above Rs 50,000. Run it in
 the next steps to see the exact number.
@@ -90,8 +113,11 @@ the next steps to see the exact number.
 :::
 
 :::step{type=try title="An empty pilot"}
+```bash run
+cd /workspace/03-scoping && python scope.py
+```
+
 ```text
-$ python scope.py
 all claims: 240, in the pilot: 0 (0%)
 missing from the goal: nothing
 missing from 'make claims faster': []
@@ -102,13 +128,30 @@ faster" is missing nothing, as if a vague wish were a plan. You fix both in this
 :::
 
 :::step{type=task task=pilot_slice title="Your turn: choose the pilot's claims"}
-In `pilot_slice` in `scope.py`:
+Write `pilot_slice(claims)` in `scope.py`. It returns the claims of the pilot, in the order they came: **two-wheelers, sent by
+email, for Rs 50,000 or less**. The rows come from the same file as in chapter 1, so every value is text.
 
-1. Keep a claim only when all three hold: `vehicle` is `"two-wheeler"`, `channel` is `"email"`, and
-   `int(amount_rs)` is 50000 or less.
-2. Return the kept claims, in the same order.
+| `vehicle` | `channel` | `amount_rs` | In the pilot? |
+|---|---|---|---|
+| `two-wheeler` | `email` | `"20000"` | yes |
+| `two-wheeler` | `email` | `"50000"` | yes, "or less" includes 50,000 itself |
+| `two-wheeler` | `email` | `"50500"` | no |
+| `car` | `email` | `"20000"` | no |
+| `two-wheeler` | `branch` | `"20000"` | no |
 
-The check includes a claim of exactly Rs 50,000 (it belongs in the pilot). Press **Check**.
+Run the report to see how many of the 240 claims are left:
+
+```bash run
+cd /workspace/03-scoping && python scope.py
+```
+
+```text
+all claims: 240, in the pilot: 57 (24%)
+...
+```
+
+If you get 0, compare one row of the file with your conditions, letter by letter. Press **Check**. It tries the five rows
+above first, then the real export.
 :::
 
 :::step{type=history title="SMART goals"}
@@ -135,7 +178,7 @@ A goal written so that, on a known date, anyone can check whether it was met.
 :::
 
 :::funfact
-Doran's article was about one page long. It became one of the most repeated ideas in management.
+Doran's article fills only two pages of the magazine, 35 and 36. It became one of the most repeated ideas in management.
 :::
 :::
 
@@ -165,28 +208,51 @@ and you know when you are done.
 :::
 
 :::step{type=task task=measurable_goal title="Your turn: a goal you can win or lose"}
-In `missing_parts`:
+Write `missing_parts(goal)`. It returns the names of the parts that a goal still lacks, in the order of `PARTS`. A part is
+missing when the goal does not have it, or has nothing in it (`None` or `""`).
 
-1. Go through `PARTS` in order.
-2. A part is missing when its key is absent from the goal, or its value is empty (`None` or `""`).
-3. For `"baseline"` and `"target"`, a value that is not an `int` or `float` also counts as missing. (A baseline of 0 is
-   a real number and is **not** missing.)
-4. Return the list of missing names, in `PARTS` order.
+| Goal | `missing_parts` gives | Why |
+|---|---|---|
+| `GOAL` | `[]` | all five parts are there |
+| `{"metric": "make claims faster"}` | `["baseline", "target", "unit", "by"]` | only a wish |
+| all five, but the baseline is `"about 12"` and the target `"much less"` | `["baseline", "target"]` | words cannot be compared: both must be numbers |
+| all five, but the metric is `""` and the baseline is `0` | `["metric"]` | 0 is a real number, not an empty value |
+
+The last row is a small trap: in Python, `0`, `None` and `""` all count as false, so a plain `if not value` says that a
+baseline of 0 is missing. `isinstance(value, (int, float))` tells you whether a value is a number.
+
+Try the last two rows with your own code. `{**GOAL, 'baseline': 0}` is a copy of `GOAL` with one part changed:
+
+```bash run
+cd /workspace/03-scoping && python -c "from scope import *; print(missing_parts({**GOAL, 'baseline': 'about 12', 'target': 'much less'})); print(missing_parts({**GOAL, 'metric': '', 'baseline': 0}))"
+```
+
+```text
+['baseline', 'target']
+['metric']
+```
 
 Press **Check**.
 :::
 
 :::step{type=try title="The pilot and its goal"}
+```bash run
+cd /workspace/03-scoping && python scope.py
+```
+
 ```text
-$ python scope.py
 all claims: 240, in the pilot: 57 (24%)
 missing from the goal: nothing
 missing from 'make claims faster': ['baseline', 'target', 'unit', 'by']
 ```
 
-**57 claims**, a quarter of Deccan Shield's volume: small enough to finish, real enough to matter. We also added up the
+**57 claims**, almost a quarter of Deccan Shield's claims: small enough to finish, real enough to matter. We also added up the
 money: these 57 claims ask for Rs 15,49,000 of the Rs 1,86,90,500 claimed in the quarter, about **8%**. If something
 goes wrong early, it goes wrong on the small amounts.
+
+And the work? With chapter 1's `adjuster_hours`, these 57 claims cost 2.6 adjuster hours a week. If the pilot halved that, it
+would save a little more than one hour a week. That is why the goal is written in **days** and not in hours: the days are
+what Deccan Shield's customers feel, and what the pilot can really change.
 
 And "make claims faster" is now visibly missing four of five parts, which is exactly what you will tell Meera, kindly,
 with the full goal next to it.
@@ -196,12 +262,12 @@ with the full goal next to it.
 :::question
 Meera asks to add car claims to the pilot. What is the best answer?
 :::
-- [ ] Yes, it is only one more condition in the code
-- [x] Not in the pilot: cars go into phase two once the two-wheeler goal is met, because they add bigger amounts and more checks
-- [ ] No, cars are not important
+- [x] Not yet: cars come in phase two, when two-wheelers have met the goal
+- [ ] Yes: it is only one more condition in the code
+- [ ] No: car claims are not important enough for a system
 :::explain
-The code change is small; the risk is not. A "not yet, because" with a date keeps the pilot finishable and the customer
-on your side.
+The code change is small; the risk is not, because cars bring bigger amounts and more checks. A "not yet, because" with a
+date keeps the pilot finishable and the customer on your side.
 :::
 :::
 
@@ -209,11 +275,12 @@ on your side.
 :::question
 Which of these is a goal you can win or lose?
 :::
-- [ ] Claims will be much faster with AI
-- [ ] Reduce claim time as much as possible
-- [x] Two-wheeler email claims decided in 5 days or less on average, from 12.2 days, by 31 December 2026
+- [ ] Claims will be decided much faster with the help of AI
+- [x] Two-wheeler email claims: from 12.2 days to 5 by 31 December 2026
+- [ ] Reduce the average time per claim as much as possible in the next quarter
 :::explain
-Only the third has a metric, a baseline, a target, a unit and a date. On 31 December anyone can check it.
+This one has a metric, a baseline, a target, a unit and a date, so on 31 December anyone can check it. "Much faster" and "as
+much as possible" have no number: nobody can say later whether they were reached.
 :::
 :::
 
@@ -237,6 +304,7 @@ this in advance keeps the end of the pilot calm.
 You can now:
 
 - choose a pilot slice that is common, simple and low risk, from the customer's real data;
+- explain, with a reason, why the biggest pile is not always the place to begin;
 - filter records on several conditions, with numbers compared as numbers;
 - write a SMART goal with a metric, a baseline, a target, a unit and a date;
 - say "not yet, because" to scope that does not fit, and offer a later phase.

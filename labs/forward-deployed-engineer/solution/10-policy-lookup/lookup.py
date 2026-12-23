@@ -5,7 +5,7 @@ import re
 
 from openai import OpenAI
 
-MODEL = "ai-chat"  # the gateway's name for the model (gpt-4o-mini here); the gateway holds the real key
+MODEL = "ai-chat"  # the gateway's name for the model (gpt-6-luna here); the gateway holds the real key
 STOP = {"the", "and", "for", "are", "was", "with", "that", "this", "from", "have", "what", "when", "does", "will", "your",
         "about", "into", "only", "than", "then", "they", "were", "which", "after", "under", "there", "their", "would"}
 SYSTEM = (

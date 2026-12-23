@@ -25,19 +25,19 @@ def health():
 
 
 class TriageIn(BaseModel):
-    # TODO (task input_guard): an empty or one-word email, or a 50-page paste, must never reach the model. Give email
-    # limits with Field(...): at least 20 characters, at most 8000. FastAPI then answers 422 by itself.
+    # TODO (task input_guard): an empty or one-word email, or a 50-page paste, must never reach the model. Allow only
+    # emails of 20 to 8000 characters. FastAPI then refuses the others by itself, with status 422.
     email: str
 
 
 @app.post("/triage")
 def triage(body: TriageIn):
     """Reads the email, looks up the policy, and drafts "pay" or "refer to adjuster" with the reasons."""
-    # TODO (task triage_endpoint): fields, problem = safe_extract(body.email). Then build the reasons list:
-    #   - problem is not None -> ["could not read the email: " + problem] and return {"draft": "refer", "reasons": ...}
-    #   - no policy_no in the fields -> "no policy number"; else policy = get_policy(...), None -> "unknown policy"
-    #   - a policy whose vehicle_reg differs from the email's -> "registration does not match the policy"
-    #   - incident_date (when known) outside start_date..end_date -> "incident outside the policy period"
-    #   - amount_rs missing -> "no amount"; above PILOT_LIMIT_RS -> "above the pilot limit"
-    # Return {"draft": "pay" if there are no reasons else "refer", "reasons": reasons, "fields": fields.model_dump()}.
+    # TODO (task triage_endpoint): read the email, find its policy, collect every reason why a person must look, and
+    # return the draft, the reasons and the fields. The reasons, in this order, word for word:
+    #   "no policy number"                          "unknown policy"
+    #   "registration does not match the policy"    "incident outside the policy period"
+    #   "no amount"                                 "above the pilot limit"
+    # A registration or a date that the email does not give is not compared. An email that cannot be read has one reason:
+    #   "could not read the email: " and the problem
     return {"draft": "refer", "reasons": ["not written yet"]}

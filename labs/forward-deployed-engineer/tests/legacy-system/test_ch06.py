@@ -1,4 +1,5 @@
 import threading
+import time
 
 import httpx
 import r
@@ -14,13 +15,15 @@ def serve(busy_every):
 
 
 class Client:
-    """Answers with a list of status codes in turn, and counts the calls."""
+    """Answers with a list of status codes in turn (the last one again and again), and counts the calls."""
     def __init__(self, codes, body):
         self.codes, self.body, self.calls = list(codes), body, 0
 
     def get(self, url, timeout=None):
         self.calls += 1
-        code = self.codes.pop(0)
+        if self.calls > 50:
+            raise r.TooLong("asked the busy system 50 times and did not stop. After the last of the `attempts` tries, the error must come out")
+        code = self.codes.pop(0) if len(self.codes) > 1 else self.codes[0]
         return httpx.Response(code, text=self.body if code == 200 else "<error>busy</error>", request=httpx.Request("GET", url))
 
 
@@ -42,7 +45,16 @@ def test_fetch_policy():
             if isinstance(got, dict) and got.get("sum_insured") == "90000":
                 return r.failed("fetch_policy", "XML text is always a string: turn the tags in NUMBERS (sum_insured, deductible) into int.",
                                 want, got)
+            if isinstance(got, dict) and None in got:
+                return r.failed("fetch_policy", "A tag that is not in TAGS keeps its own name. In your dict, such tags became the key None.", want, got)
+            if isinstance(got, dict) and any(hasattr(v, "tag") for v in got.values()):
+                return r.failed("fetch_policy", "Your values are whole XML elements. Take the text inside each of them.", want, got)
             return r.failed("fetch_policy", "Parse the XML with ET.fromstring and make one key per child element.", want, got)
+        want = {"policy_no": "40000", "holder": "X", "sum_insured": 5, "deductible": 0}
+        got = legacy.parse_policy("<policy><number>40000</number><holder>X</holder><sum_insured>5</sum_insured><deductible>0</deductible></policy>")
+        if got != want:
+            return r.failed("fetch_policy", "Only the keys in NUMBERS hold numbers, all other values stay text. In this small policy the policy number is "
+                            "40000, and it must stay the text '40000'.", want, got)
         r.passed("fetch_policy", "The old system's names stay at the edge: everything after this function speaks Claimdesk's names.")
     r.task("fetch_policy", check)
 
@@ -52,16 +64,37 @@ def test_retry_busy():
         import legacy
         xml = '<policy><number>DS-POL-1</number><holder>X</holder><sum_insured>5</sum_insured><deductible>1</deductible></policy>'
         waits = []
-        real_sleep = legacy.time.sleep
-        legacy.time.sleep = waits.append
+        real_sleep = time.sleep
+        time.sleep = waits.append
+        if hasattr(legacy, "sleep"):  # from time import sleep
+            legacy.sleep = waits.append
         try:
             c = Client([503, 503, 200], xml)
-            got = legacy.fetch_with_retry("DS-POL-1", attempts=3, wait=0.2, client=c)
+            try:
+                got = legacy.fetch_with_retry("DS-POL-1", attempts=3, wait=0.2, client=c)
+            except httpx.HTTPStatusError:
+                return r.failed("retry_busy", f"The old system was busy twice (503), and your function gave up after {c.calls} "
+                                f"{'try' if c.calls == 1 else 'tries'}. Catch that error, wait, and try again: with attempts=3 there are up to three "
+                                "tries.", "3 calls and the policy", f"{c.calls} {'call' if c.calls == 1 else 'calls'}, then HTTPStatusError")
+            except httpx.ConnectError:
+                return r.failed("retry_busy", "fetch_with_retry was given a client, and it asked for the policy without it. Hand the client on to "
+                                "fetch_policy.")
             if c.calls != 3 or not isinstance(got, dict) or got.get("policy_no") != "DS-POL-1":
                 return r.failed("retry_busy", "Busy, busy, then the answer: fetch_with_retry should try three times and return the policy.",
                                 "3 calls and the policy", f"{c.calls} calls, {got!r}")
             if [round(w, 3) for w in waits] != [0.2, 0.4]:
-                return r.failed("retry_busy", "Wait longer each time: wait * 2 ** try_number gives 0.2 then 0.4 seconds.", [0.2, 0.4], waits)
+                return r.failed("retry_busy", "With wait=0.2 the first wait is 0.2 seconds and the second is twice as long, 0.4. Use the wait "
+                                "argument and time.sleep.", [0.2, 0.4], waits)
+            waits.clear()
+            c = Client([503, 503, 503, 200], xml)
+            try:
+                legacy.fetch_with_retry("DS-POL-1", attempts=4, wait=1, client=c)
+            except httpx.HTTPStatusError:
+                pass
+            if c.calls != 4 or [round(w, 3) for w in waits] != [1, 2, 4]:
+                return r.failed("retry_busy", "With attempts=4 and wait=1, and a system that is busy three times, there are four tries and waits of "
+                                "1, 2 and 4 seconds. Use both arguments, not the numbers 3 and 0.2.", "4 tries, waits [1, 2, 4]",
+                                f"{c.calls} tries, waits {waits}")
             waits.clear()
             c = Client([503, 503, 503], xml)
             try:
@@ -88,6 +121,6 @@ def test_retry_busy():
                 return r.failed("retry_busy", "A policy that does not exist will not appear on a retry: LookupError should pass straight through.",
                                 1, c.calls)
         finally:
-            legacy.time.sleep = real_sleep
+            time.sleep = real_sleep
         r.passed("retry_busy", "Busy is temporary, so you wait a little longer each time; missing and broken are not, so you stop.")
-    r.task("retry_busy", check)
+    r.task("retry_busy", check, after=("fetch_policy", "parse_policy"))

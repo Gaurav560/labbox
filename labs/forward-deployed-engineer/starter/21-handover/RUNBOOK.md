@@ -5,13 +5,13 @@ decides every claim. Owner at Deccan Shield: the claims IT team (Priya). Busines
 
 ## Run it
 
-    export OPENAI_BASE_URL=...   OPENAI_API_KEY=...      (from the secrets store, never from this file)
-    export PILOT_LIMIT_RS=50000  PROMPT_VERSION=v1        (optional; these are the defaults)
-    python smoke.py                                        (3 known claims; exit code 0 means healthy)
+    export OPENAI_BASE_URL=... OPENAI_API_KEY=...       # from the secrets store, never from this file
+    export PILOT_LIMIT_RS=50000 PROMPT_VERSION=v3       # optional; these are the defaults
+    python smoke.py; echo "exit code $?"                # 3 known claims; 0 means healthy
 
 ## Before changing the prompt, the model or the rules
 
-1. Change PROMPT_VERSION (the cache keys on it).
+1. The prompt is in extract.py. Change PROMPT_VERSION too: it is the label that tells the cache not to use old answers.
 2. Run the evals on the golden set; the gate must pass (no field may fall).
 3. Run the smoke test.
 
@@ -32,5 +32,6 @@ decides every claim. Owner at Deccan Shield: the claims IT team (Priya). Busines
 ## Decisions (newest first)
 
 - Thefts always go to the investigation team (shadow week).
-- Years without a date are fixed in code against the email's arrival date (failure analysis).
+- Dates without a year: the prompt names the day the email arrived, and code corrects a year that is still wrong (failure
+  analysis).
 - Pilot: two-wheelers, by email, up to Rs 50,000 (scoping, week one).

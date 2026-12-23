@@ -14,8 +14,8 @@ def squash(text):
 def classify_failure(field, got, truth):
     """For a field that is wrong: "missing" (nothing read, the truth has a value), "invented" (the truth is None but
     something was read), "format" (the same once spaces, dashes and case are ignored), otherwise "wrong"."""
-    # TODO (task classify_failure): test in that order: got is None -> "missing"; truth is None -> "invented";
-    # squash(got) == squash(truth) -> "format"; else "wrong".
+    # TODO (task classify_failure): everything is called "wrong" now. Give each failure its kind. The docstring has the four
+    # kinds, in the order in which you should ask for them.
     return "wrong"
 
 
@@ -23,9 +23,9 @@ def fix_fields(fields, today="2026-10-31"):
     """The fixes the analysis points to, done in code: the text "null" becomes None; a policy number that squashes to
     DSPOL and five digits is written DS-POL-12345; a date in an earlier year than today's gets today's year (or the year
     before, when that would be after today). Returns a new dict; the input is not changed."""
-    # TODO (task fix_fields): copy the dict. For every str value equal to "null" (any case) use None. For policy_no,
-    # if squash(value) matches ^DSPOL\d{5}$, rebuild it. For incident_date, date.fromisoformat(value); if its year is
-    # before date.fromisoformat(today).year, replace the year (and use the year before if the result is after today).
+    # TODO (task fix_fields): this returns the fields as they are. Repair three things in the copy: the word "null", the
+    # shape of the policy number, and a date whose year is over. A field can also be None: leave that alone. Values that
+    # are right already must stay exactly as they are.
     return dict(fields)
 
 
@@ -44,14 +44,18 @@ def failure_table(golden, run):
 
 if __name__ == "__main__":
     golden = load_golden()
-    for name in ("v1", "v2"):
+    for name in ("v1", "v2", "nov"):
         table, examples = failure_table(golden, load_run(f"data/run_{name}.json"))
         print(f"run {name}: {sum(table.values())} wrong fields")
         for (field, kind), n in table.most_common():
             print(f"   {n} x {field:<15} {kind:<9} e.g. {examples[(field, kind)]}")
-    run = load_run("data/run_v1.json")
-    fixed = {k: (fix_fields(v) if v else v) for k, v in run.items()}
-    before, after = eval_report(golden, run), eval_report(golden, fixed)
-    print("v1 before and after the code fixes:")
+    reports = []
+    for name in ("v1", "nov"):
+        run = load_run(f"data/run_{name}.json")
+        fixed = {k: (fix_fields(v) if v else v) for k, v in run.items()}
+        reports += [eval_report(golden, run), eval_report(golden, fixed)]
+    print("percent right, before and after the code fixes:")
+    print(f"   {'field':<16}{'v1':>7}{'fixed':>7}{'nov':>9}{'fixed':>7}")
     for field in FIELDS + ["all_fields"]:
-        print(f"   {field:<16}{before[field]:>7}{after[field]:>7}")
+        a, b, c, d = (rep[field] for rep in reports)
+        print(f"   {field:<16}{a:>7}{b:>7}{c:>9}{d:>7}")

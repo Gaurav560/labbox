@@ -1,37 +1,73 @@
 import r
 
-KEY = "sk-lab-very-secret-123"
+URL, KEY = "http://gw/v1", "sk-lab-very-secret-123"
+LIMIT = "PILOT_LIMIT_RS must be a positive whole number of rupees"
+
+
+def attempt(env):
+    """What settings_from_env does with this environment: (settings, None), (None, the message) or (None, another error)."""
+    from settings import ConfigError, settings_from_env
+    try:
+        return settings_from_env(dict(env)), None
+    except ConfigError as e:
+        return None, str(e)
+    except Exception as e:  # noqa: BLE001 - int("50k") and friends: said in the report
+        return None, e
+
+
+def shown(env):
+    return "an empty environment" if not env else "{" + ", ".join(f"{k}: {'(the key)' if v == KEY else repr(v)}" for k, v in env.items()) + "}"
 
 
 def test_settings_from_env():
     def check():
-        from settings import ConfigError, settings_from_env
-        s = settings_from_env({"OPENAI_BASE_URL": "http://gw/v1", "OPENAI_API_KEY": KEY})
-        if (s.base_url, s.api_key, s.pilot_limit_rs, s.prompt_version, s.db_path) != ("http://gw/v1", KEY, 50000, "v1", "data/claimdesk.db"):
-            return r.failed("settings_from_env", "With only the two required variables, use the defaults: 50000, \"v1\", \"data/claimdesk.db\".")
+        from settings import Settings
+        env = {"OPENAI_BASE_URL": URL, "OPENAI_API_KEY": KEY}
+        s, message = attempt(env)
+        if message:
+            return r.failed("settings_from_env", "The two required variables are there and the others have defaults, so this must not raise an error.", "a Settings", str(message).replace(KEY, "(the key)"))
+        if not isinstance(s, Settings):
+            return r.failed("settings_from_env", "When there is no problem, return a Settings object.", "a Settings", type(s).__name__)
+        if (s.base_url, s.api_key) != (URL, KEY):
+            return r.failed("settings_from_env", "base_url comes from OPENAI_BASE_URL and api_key from OPENAI_API_KEY.", URL, s.base_url)
+        if s.pilot_limit_rs != 50000 or not isinstance(s.pilot_limit_rs, int):
+            return r.failed("settings_from_env", "Without PILOT_LIMIT_RS the limit is the number 50000.", 50000, repr(s.pilot_limit_rs))
+        versions = ["v3", Settings.__dataclass_fields__["prompt_version"].default]  # a file from November 2026 says v1
+        if s.prompt_version not in versions:
+            return r.failed("settings_from_env", "Without PROMPT_VERSION the prompt version is the default.", versions[0], s.prompt_version)
+        if s.db_path != "data/claimdesk.db":
+            return r.failed("settings_from_env", "Without CLAIMDESK_DB the database is data/claimdesk.db.", "data/claimdesk.db", s.db_path)
         if KEY in repr(s):
-            return r.failed("settings_from_env", "The key must never appear when settings are printed (Settings already hides it: build a Settings).")
-        s = settings_from_env({"OPENAI_BASE_URL": "u", "OPENAI_API_KEY": KEY, "PILOT_LIMIT_RS": "30000", "PROMPT_VERSION": "v2", "CLAIMDESK_DB": "x.db"})
-        if (s.pilot_limit_rs, s.prompt_version, s.db_path) != (30000, "v2", "x.db"):
-            return r.failed("settings_from_env", "Read PILOT_LIMIT_RS (as an int), PROMPT_VERSION and CLAIMDESK_DB when they are given.",
-                            (30000, "v2", "x.db"), (s.pilot_limit_rs, s.prompt_version, s.db_path))
+            return r.failed("settings_from_env", "The key must never appear when settings are printed. The Settings class hides it with field(repr=False): keep that.")
+        s, message = attempt({**env, "PILOT_LIMIT_RS": "30000", "PROMPT_VERSION": "v4", "CLAIMDESK_DB": "x.db"})
+        if message:
+            return r.failed("settings_from_env", "A limit of 30000 is right, so this must not raise an error.", "a Settings", str(message).replace(KEY, "(the key)"))
+        if s.pilot_limit_rs == "30000":
+            return r.failed("settings_from_env", "The environment holds only text. Make a number of the limit.", 30000, repr(s.pilot_limit_rs))
+        got = (s.pilot_limit_rs, s.prompt_version, s.db_path)
+        if got != (30000, "v4", "x.db"):
+            return r.failed("settings_from_env", "When PILOT_LIMIT_RS, PROMPT_VERSION and CLAIMDESK_DB are given, use their values.", (30000, "v4", "x.db"), got)
         cases = [({}, "OPENAI_BASE_URL is not set; OPENAI_API_KEY is not set"),
-                 ({"OPENAI_BASE_URL": "u", "OPENAI_API_KEY": ""}, "OPENAI_API_KEY is not set"),
-                 ({"OPENAI_API_KEY": KEY, "PILOT_LIMIT_RS": "50k"}, "OPENAI_BASE_URL is not set; PILOT_LIMIT_RS must be a positive whole number of rupees"),
-                 ({"OPENAI_BASE_URL": "u", "OPENAI_API_KEY": KEY, "PILOT_LIMIT_RS": "0"}, "PILOT_LIMIT_RS must be a positive whole number of rupees"),
-                 ({"OPENAI_BASE_URL": "u", "OPENAI_API_KEY": KEY, "PILOT_LIMIT_RS": "-5"}, "PILOT_LIMIT_RS must be a positive whole number of rupees")]
+                 ({"OPENAI_BASE_URL": URL, "OPENAI_API_KEY": ""}, "OPENAI_API_KEY is not set"),
+                 ({"OPENAI_API_KEY": KEY, "PILOT_LIMIT_RS": "50k"}, "OPENAI_BASE_URL is not set; " + LIMIT),
+                 ({**env, "PILOT_LIMIT_RS": "50k"}, LIMIT), ({**env, "PILOT_LIMIT_RS": "0"}, LIMIT),
+                 ({**env, "PILOT_LIMIT_RS": "-5"}, LIMIT), ({**env, "PILOT_LIMIT_RS": "300.50"}, LIMIT)]
         for env, want in cases:
-            try:
-                settings_from_env(env)
-            except ConfigError as e:
-                if str(e) != want:
-                    return r.failed("settings_from_env", f"For {sorted(env)} the message should list every problem, joined by '; '.", want, str(e))
-                if KEY in str(e):
-                    return r.failed("settings_from_env", "Never put a value in a message, least of all the key.")
-                continue
-            return r.failed("settings_from_env", f"{env if KEY not in str(env) else sorted(env)} should raise ConfigError: {want}")
+            s, message = attempt(env)
+            if s is not None or message is None:
+                return r.failed("settings_from_env", f"This environment has a problem, so raise ConfigError: {shown(env)}", want, "no error")
+            if isinstance(message, Exception):
+                return r.failed("settings_from_env", f"This environment should give a ConfigError, but your function stopped with {type(message).__name__}: {shown(env)}",
+                                f"ConfigError: {want}", f"{type(message).__name__}: {message}".replace(KEY, "(the key)"))
+            if KEY in message:
+                return r.failed("settings_from_env", "The message shows the API key. Never put the value of a variable into a message.")
+            if message != want:
+                return r.failed("settings_from_env", f"One ConfigError names every problem, and between two of them stands '; '. This was {shown(env)}", want, message)
         r.passed("settings_from_env", "One message with every problem, no secrets in it, and the same code on a laptop, in CI and in production.")
     r.task("settings_from_env", check)
+
+
+CASES = [("T-1", "a scooter", "2026-11-02", "pay"), ("T-2", "a van", "2026-11-03", "refer"), ("T-3", "a bike", "2026-11-04", "pay")]
 
 
 def test_smoke_test():
@@ -40,27 +76,40 @@ def test_smoke_test():
         seen = []
 
         def good(email, received_on):
-            seen.append(received_on)
-            want = {c[1]: c[3] for c in SMOKE}[email]
-            return {"draft": want, "reasons": [] if want == "pay" else ["x"]}
+            seen.append((email, received_on))
+            want = {c[1]: c[3] for c in SMOKE + CASES}.get(email)
+            return {"draft": want, "reasons": [] if want == "pay" else ["above the pilot limit"]}
 
-        if smoke_test(good) != [] or seen != [c[2] for c in SMOKE]:
-            return r.failed("smoke_test", "Call run(email, received_on) for every case; when every draft is right, return [].", [], smoke_test(good))
+        got = smoke_test(good)
+        if seen != [(c[1], c[2]) for c in SMOKE]:
+            return r.failed("smoke_test", "Call run(email, received_on) once for every case, in order.", [(c[1][9:25] + "...", c[2]) for c in SMOKE],
+                            [tuple(v if len(v) < 12 else v[9:25] + "..." for v in call) for call in seen])
+        if got != []:
+            return r.failed("smoke_test", "Every draft is right here, so return an empty list. A claim that is paid has an empty list of reasons, and an empty list is a list.", [], got)
+        seen.clear()
+        if smoke_test(good, CASES) != [] or [e for e, _ in seen] != ["a scooter", "a van", "a bike"]:
+            return r.failed("smoke_test", "Use the cases that are passed in. SMOKE is only the default.", ["a scooter", "a van", "a bike"], [e if len(e) < 12 else e[9:25] + "..." for e, _ in seen])
 
         def wrong(email, received_on):
             return {"draft": "refer", "reasons": ["above the pilot limit"]}
 
-        if smoke_test(wrong) != ["E-01: expected pay, got refer"]:
-            return r.failed("smoke_test", "A wrong draft is reported as '<id>: expected <want>, got <draft>'.", ["E-01: expected pay, got refer"], smoke_test(wrong))
+        want = ["T-1: expected pay, got refer", "T-3: expected pay, got refer"]
+        got = smoke_test(wrong, CASES)
+        if got != want:
+            return r.failed("smoke_test", "Here every claim is referred, and T-1 and T-3 should be paid.", want, got)
 
         def broken(email, received_on):
-            if "DS-POL-40370" in email:
+            if email == "a scooter":
                 raise TimeoutError("slow")
-            return {"draft": "pay"}
+            return {"draft": "pay"} if email == "a van" else {"draft": "pay", "reasons": "fine"}
 
-        got = smoke_test(broken)
-        want = ["E-01: no reasons list", "E-24: crashed (TimeoutError)", "E-30: no reasons list"]
+        want = ["T-1: crashed (TimeoutError)", "T-2: no reasons list", "T-3: no reasons list"]
+        try:
+            got = smoke_test(broken, CASES)
+        except TimeoutError:
+            return r.failed("smoke_test", "When run raises an exception, the smoke test must not stop: note the crash and try the next case.", want, "the smoke test crashed too")
         if got != want:
-            return r.failed("smoke_test", "Catch exceptions per case (and carry on), and check the reasons list before the draft.", want, got)
-        r.passed("smoke_test", "Anyone at Deccan Shield can now ask \"is it working?\" and get a yes or no in ten seconds.")
+            return r.failed("smoke_test", "Here run crashes for T-1, gives no reasons for T-2 (and the wrong draft), and for T-3 the reasons are a text, not a list. "
+                            "Each case gets one text, and the later cases are tried after a crash.", want, got)
+        r.passed("smoke_test", 'Anyone at Deccan Shield can now ask "is it working?" and get a yes or no within seconds.')
     r.task("smoke_test", check)

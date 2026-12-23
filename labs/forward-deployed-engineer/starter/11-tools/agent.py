@@ -6,7 +6,7 @@ import sqlite3
 
 from openai import OpenAI
 
-MODEL = "ai-chat"  # the gateway's name for the model (gpt-4o-mini here); the gateway holds the real key
+MODEL = "ai-chat"  # the gateway's name for the model (gpt-6-luna here); the gateway holds the real key
 SYSTEM = (
     "You help Deccan Shield's adjusters. Use the get_policy tool to look up a policy before saying anything about it. "
     "Answer in at most three sentences."
@@ -26,28 +26,28 @@ def get_policy(policy_no, path="data/claimdesk.db"):
     return dict(row) if row else None
 
 
-# TODO (task policy_tool): describe get_policy to the model: a list with one tool, {"type": "function", "function":
-# {"name": "get_policy", "description": ..., "parameters": a JSON schema object with one required string property,
-# "policy_no"}}. Say in the description what it returns and the format of a policy number (DS-POL-12345).
+# TODO (task policy_tool): describe one tool to the model, get_policy, with one required text parameter, policy_no.
+# This description is all that the model sees. Tell it what comes back (which facts, in which units) and what a policy
+# number looks like.
 TOOLS = []
 
 
 def run_tool(name, arguments):
     """Runs the tool the model asked for and returns its result as a JSON string (what goes back to the model)."""
-    # TODO (task policy_tool): for "get_policy", json.loads the arguments, call get_policy(args["policy_no"]) and return
-    # json.dumps of the policy, or of {"error": "no policy DS-POL-..."} when it is None. Any other name:
-    # json.dumps({"error": f"unknown tool {name}"}).
+    # TODO (task policy_tool): the model sends the name of a tool, and its arguments as JSON text. For get_policy, give
+    # back the policy as JSON text, or an error that names the number when there is no such policy. For any other name,
+    # give back an error and run nothing.
     return json.dumps({"error": "not written yet"})
 
 
 def run_agent(question, openai=None, max_turns=4):
     """(answer, calls): asks the model; while it asks for tools, runs them and gives back the results; calls is the
     list of (tool name, arguments) in order. After max_turns model calls without an answer, it stops and says so."""
-    # TODO (task tool_loop): messages starts with SYSTEM and the question. Each turn: create(model=MODEL, temperature=0,
-    # messages=messages, tools=TOOLS). If the message has no tool_calls, return (message.content, calls). Otherwise append
-    # the message itself, then for each tool call append {"role": "tool", "tool_call_id": call.id, "content":
-    # run_tool(call.function.name, call.function.arguments)} and record the call. After max_turns, return
-    # ("Stopped after 4 model calls without an answer.", calls) with the real number.
+    # TODO (task tool_loop): a conversation that grows. It starts with SYSTEM and the question, and every call offers
+    # TOOLS. A message without tool calls is the answer. When the model asks for tools, its own message and one tool
+    # message for each call join the conversation, you write each call down in a list, and the model is asked again.
+    # After max_turns model calls without an answer, stop and say so, with the real number:
+    #   Stopped after 4 model calls without an answer.
     return "", []
 
 

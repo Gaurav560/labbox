@@ -34,17 +34,17 @@ def field_match(field, got, truth):
 
 def eval_report(golden, run):
     """{field: percent right, 1 decimal} for each of FIELDS, plus "all_fields": the percent of emails with every field
-    right. An email the run could not read (None) is wrong on every field."""
-    # TODO (task eval_report): for each case, got = run.get(case["email_id"]); compare each field with field_match (an
-    # unread email counts as wrong). Percent = right / number of cases * 100, rounded to 1 place.
+    right. An email the run could not read (None), or does not contain, is wrong on every field."""
+    # TODO (task eval_report): score the run: one percentage for each of FIELDS, and one for "all_fields". Every case of the
+    # golden set counts, also an email that the run could not read or does not contain.
     return {}
 
 
 def regression_gate(before, after, tolerance=0.0):
     """(ok, drops): drops is a list of (field, before, after) for every field in FIELDS and "all_fields" whose percent
     fell by more than tolerance points; ok is True when nothing fell."""
-    # TODO (task regression_gate): compare after[field] with before[field] - tolerance, in the order FIELDS +
-    # ["all_fields"].
+    # TODO (task regression_gate): this lets every version pass. Collect every number that fell, in the order of FIELDS,
+    # and "all_fields" last.
     return True, []
 
 

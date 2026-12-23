@@ -116,6 +116,21 @@ print(loan.days, loan.due, loan.member)
 - `Field(gt=0)` means greater than 0.
 - `@field_validator("member")` runs your own function on that field. Return the cleaned value, or raise `ValueError`
   with a message, which pydantic turns into a validation error.
+
+**A pattern inside your own function.** `Field(pattern=...)` checks a value exactly as it arrives. When you want to tidy the
+value first, you check the pattern yourself. `re.compile` makes a pattern ready to use, and its `match` method gives a match
+when the text fits and `None` when it does not:
+
+```python
+import re
+
+SHELF = re.compile(r"^[A-Z]\d{2}$")
+print(SHELF.match("B12"))  # <re.Match object; span=(0, 3), match='B12'>
+print(SHELF.match("12B"))  # None
+```
+
+`[A-Z]` is one capital letter and `\d{2}` two digits, so this is a shelf number like B12. `None` counts as false, so
+`if not SHELF.match(text):` means "if the text does not fit".
 :::
 
 :::step{type=predict title="Guess first"}
@@ -123,9 +138,9 @@ print(loan.days, loan.due, loan.member)
 `Claim(..., amount_rs="48000", received="2026-10-02", vehicle_reg="mh 12 cd 5678")`, with the contract finished. What is
 `amount_rs`?
 :::
-- [ ] The text "48000"
+- [ ] The text "48000", exactly as it arrived
+- [ ] A validation error, because it is a text
 - [x] The number 48000
-- [ ] A validation error, because it is text
 :::explain
 pydantic converts text that is clearly a number into the declared type. We ran it: `Claim(claim_id='DS-26-10502',
 policy_no='DS-POL-40037', vehicle='car', amount_rs=48000, received=datetime.date(2026, 10, 2), vehicle_reg='MH12CD5678')`.
@@ -134,8 +149,11 @@ The registration was normalised too.
 :::
 
 :::step{type=try title="Nothing is checked yet"}
+```bash run
+cd /workspace/07-data-contract && python contract.py
+```
+
 ```text
-$ python contract.py
 accepted: 0
 rejected rows: 0
 ```
@@ -145,20 +163,42 @@ The twelve rows in `data/incoming_claims.csv` are waiting.
 :::
 
 :::step{type=task task=claim_model title="Your turn: the claim contract"}
-In `class Claim` in `contract.py`:
+Write the class `Claim` in `contract.py`: the six fields that you and Priya agreed, each with its rule.
 
-1. Declare the six fields from the TODO: `claim_id` and `policy_no` with `Field(pattern=...)`, `vehicle` as a
-   `Literal`, `amount_rs: int = Field(gt=0)`, `received: date`, and `vehicle_reg: str`.
-2. Add a `@field_validator("vehicle_reg")` (with `@classmethod` under it) that upper-cases the value, removes spaces and
-   dashes, and raises `ValueError("not a vehicle registration like MH12AB1234")` if the result does not match `REG`.
-   Return the cleaned value.
+| Field | Must be accepted | Must be refused |
+|---|---|---|
+| `claim_id` | `DS-26-10501` | `10508`, and `DS-26-105011` (six digits) |
+| `policy_no` | `DS-POL-40000` | an empty text, and `DS-POL-400001` |
+| `vehicle` | `two-wheeler`, `car`, `commercial` | `bike` |
+| `amount_rs` | `"12500"`, which becomes the number 12500 | `"0"`, `"abc"` |
+| `received` | `"2026-10-02"`, which becomes a date | `2026-09-31` |
+| `vehicle_reg` | `MH12AB1234`, and `mh-12 ab 9876`, which becomes `MH12AB9876` | `KA01MN` |
+
+The worked example has everything you need: a pattern, a fixed list of values, a limit, a date, and a validator that tidies
+a value before it checks it. `REG` (line 10) is the pattern of a clean registration. When a registration does not fit it,
+raise a `ValueError` with the message `not a vehicle registration like MH12AB1234`: Priya will read it.
+
+Try your contract on one claim. The amount arrives as text, and the registration is untidy:
+
+```bash run
+cd /workspace/07-data-contract && python -c "from contract import Claim; print(Claim(claim_id='DS-26-10507', policy_no='DS-POL-40185', vehicle='two-wheeler', amount_rs='15000', received='2026-10-04', vehicle_reg='mh-12 ab 9876'))"
+```
+
+```text
+claim_id='DS-26-10507' policy_no='DS-POL-40185' vehicle='two-wheeler' amount_rs=15000 received=datetime.date(2026, 10, 4) vehicle_reg='MH12AB9876'
+```
+
+A number, a real date, and a tidy registration. Now change `two-wheeler` to `bike` in the command and run it again. Python
+stops with a `ValidationError`, and its last lines say `Input should be 'two-wheeler', 'car' or 'commercial'`. That is what
+you want: the contract said no.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="Turning errors into a report" file="07-data-contract/contract.py" line="29-34"}
 When a value breaks the contract, pydantic raises `ValidationError`, which lists **every** problem in the row, not just
-the first. A real one, from the lab image:
+the first. A real one, for a "bike" with an amount of 0 (pydantic also prints a link to its documentation under each
+problem; we left those out):
 
 ```text
 2 validation errors for Claim
@@ -177,27 +217,62 @@ problem as a dictionary:
 
 - `loc` is the **location** of the problem: a tuple, here `('vehicle',)`. For a flat model like ours, its first part is
   the field name.
-- `msg` is the human-readable message.
+- `msg` is the message for people.
 
-So the report goes through the rows, numbered from 1 with `enumerate(rows, start=1)` (the way Priya sees them in a
-spreadsheet, without the header), tries `Claim(**row)`, and on failure adds one `(row_no, field, message)` per problem.
-`Claim(**row)` unpacks the dictionary: each key becomes an argument of the same name.
+Here is the library's contract from the worked example, with a bad loan (only to read; it is not in your project):
+
+```python
+try:
+    Loan(book_id="42", kind="comic", days="14",
+         due="2026-12-01", member="Asha Rao")
+except ValidationError as e:
+    for problem in e.errors():
+        print(problem["loc"], problem["msg"])
+# ('book_id',) String should match pattern '^BK-\d{4}$'
+# ('kind',) Input should be 'book' or 'magazine'
+```
+
+One bad loan, two problems, two lines.
+
+Two small Python tools help with a whole file of rows. `Loan(**row)` unpacks a dictionary: each key becomes an argument of
+the same name. And `enumerate(rows, start=1)` gives each row together with its number, counted from 1, the way Priya sees
+the rows in a spreadsheet (without the header).
 :::
 
 :::step{type=task task=contract_report title="Your turn: the report by row and field"}
-In `contract_report`:
+Write `contract_report(rows)`. It returns two lists:
 
-1. Go through the rows with `enumerate(rows, start=1)`.
-2. Try `Claim(**row)` and add it to the valid list.
-3. On `ValidationError as e`, go through `e.errors()` and add `(row_no, str(err["loc"][0]), err["msg"])` for each.
-4. Return `(valid, errors)`.
+- `valid`: the `Claim` objects of the rows that keep the contract, in order;
+- `errors`: one tuple `(row_no, field, message)` for **every problem**, with the row's number counted from 1, the field's name
+  as text, and pydantic's own message.
+
+For the twelve rows in the file that is 5 valid claims and 7 problems. The first problem must be:
+
+```python
+(3, "vehicle", "Input should be 'two-wheeler', 'car' or 'commercial'")
+```
+
+A row with two problems, like the "bike" with an amount of 0 above, gives two tuples with the same row number. Try exactly
+that row:
+
+```bash run
+cd /workspace/07-data-contract && python -c "from contract import *; row = dict(claim_id='DS-26-10501', policy_no='DS-POL-40000', vehicle='bike', amount_rs='0', received='2026-10-02', vehicle_reg='MH12AB1234'); print(*contract_report([row])[1], sep='\n')"
+```
+
+```text
+(1, 'vehicle', "Input should be 'two-wheeler', 'car' or 'commercial'")
+(1, 'amount_rs', 'Input should be greater than 0')
+```
 
 Press **Check**.
 :::
 
 :::step{type=try title="Five accepted, seven reasons"}
+```bash run
+cd /workspace/07-data-contract && python contract.py
+```
+
 ```text
-$ python contract.py
 accepted: 5
    DS-26-10501 MH12AB1234 12500
    DS-26-10502 MH12CD5678 48000
@@ -227,9 +302,9 @@ exactly why you check.
 :::question
 Why normalise `vehicle_reg` before checking it against the pattern?
 :::
-- [x] So honest values written with spaces, dashes or lower case are accepted in one standard form
-- [ ] Because the pattern cannot contain dashes
-- [ ] To make validation faster
+- [ ] A pattern cannot contain spaces or dashes
+- [x] Honest values with spaces or small letters are accepted too
+- [ ] Validation is faster on short texts
 :::explain
 `mh-12 ab 9876` and `MH12AB9876` are the same registration. Normalise, then validate, then store one form that matches
 the database.
@@ -240,12 +315,12 @@ the database.
 :::question
 A row has two problems: `vehicle` is "bike" and `amount_rs` is 0. How many entries does it add to the report?
 :::
-- [ ] One, for the first problem
-- [x] Two, one per field, because pydantic reports every problem in the row
-- [ ] None, the row is just skipped
+- [x] Two: one for `vehicle`, one for `amount_rs`
+- [ ] One, for the first problem that pydantic finds
+- [ ] None, because the whole row is skipped
 :::explain
-Reporting all problems at once means the sender fixes the row in one go, instead of finding the second problem a week
-later.
+pydantic reports every problem in the row. So the sender fixes the row in one go, instead of finding the second problem a
+week later.
 :::
 :::
 

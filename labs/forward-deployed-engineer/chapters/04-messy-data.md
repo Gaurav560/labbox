@@ -139,8 +139,11 @@ We ran it: `2026-02-07 (month first)`. No error, just the wrong date. With `"%d/
 :::
 
 :::step{type=try title="Nothing is clean yet"}
+```bash run
+cd /workspace/04-messy-data && python clean.py
+```
+
 ```text
-$ python clean.py
 rows in the export: 245
 clean claims: 0
 rejected: 0 {}
@@ -157,14 +160,31 @@ the cleaning.
 :::
 
 :::step{type=task task=parse_amount title="Your turn: read rupees written four ways"}
-In `parse_amount`:
+Write `parse_amount(text)` in `clean.py`. It gives the amount in whole rupees as an `int`, or `None` when the text holds no
+amount.
 
-1. Remove `"Rs"`, `"₹"` and every comma, then strip the spaces.
-2. If nothing is left, return `None`.
-3. Otherwise read the rest with `float()` and return it as an `int`.
-4. If it is not a number at all, return `None` (catch the `ValueError`).
+| Text in the export | `parse_amount` gives |
+|---|---|
+| `"36500"` | `36500` |
+| `"Rs 21,500"` | `21500` |
+| `"₹ 3,37,500"` | `337500` |
+| `"Rs 1,23,45,678"` | `12345678`, with commas after the crores and the lakhs too |
+| `"34500.00"` | `34500` |
+| `"  8000 "` | `8000` |
+| `""`, or only spaces | `None`, because nobody claimed Rs 0 |
+| `"N/A"` | `None`, and the program must not crash |
 
-The check includes an amount in crores (`Rs 1,23,45,678`), a blank, and `N/A`. Press **Check**.
+The worked example solves the same kind of problem for kilograms. Try three of the hard ones with your own code:
+
+```bash run
+cd /workspace/04-messy-data && python -c "from clean import parse_amount; print(parse_amount('Rs 1,23,45,678'), parse_amount('  8000 '), parse_amount('N/A'))"
+```
+
+```text
+12345678 8000 None
+```
+
+`python clean.py` now reads all five amounts at the end of its report too. Press **Check**.
 :::
 
 :::step{type=concept title="One row per claim, and a reason for every rejection" file="04-messy-data/clean.py" line="32-38"}
@@ -178,38 +198,65 @@ Now the whole export. `clean_export` goes through the rows in order and sorts ea
 | everything readable | clean | `received` becomes a real `date`, `amount_rs` an `int` |
 
 To spot duplicates, keep a **set** of the ids you have seen. A set answers "have I seen this?" instantly, however many
-ids it holds:
+ids it holds. Here is the idea with the badges people show at an office door (only to read; it is not in your project):
 
 ```python
 seen = set()
-if cid in seen:
-    ...  # a duplicate
-seen.add(cid)
+for badge in ["B-7", "B-2", "B-7"]:
+    if badge in seen:
+        print(badge, "was here before")
+    seen.add(badge)
+# B-7 was here before
 ```
 
-Remember the id **before** parsing the rest. Then a second copy of a broken row is reported as a duplicate, not as a
-second broken row, which matches what really happened.
+Remember a claim's id **before** you read the rest of its row. Then a second copy of a broken row is reported as a
+duplicate, not as a second broken row, which matches what really happened.
 
 Check the date before the amount, so the reason is always the first problem in the row. A reason list your customer
 can act on is worth more than a clever fix you made silently.
 :::
 
 :::step{type=task task=clean_export title="Your turn: clean the real export"}
-In `clean_export`:
+Write `clean_export(rows)`. It returns two lists, `clean` and `rejected`, both in the order of the export:
 
-1. Keep a set of seen claim ids. A row whose id is already in it is rejected as `"duplicate"`.
-2. Otherwise add the id to the set, then parse the date (`parse_date`) and the amount (`parse_amount`).
-3. A `None` date is rejected as `"bad date"`; a `None` amount as `"no amount"` (check the date first).
-4. Everything else becomes a clean dict with `claim_id`, `received` (the date), `amount_rs` (the int), `vehicle` and
-   `channel`.
-5. Return `(clean, rejected)`, where rejected is a list of `(claim_id, reason)`.
+- `clean` holds one dict for each good claim, with `claim_id`, `received` (a date), `amount_rs` (an `int`), `vehicle` and
+  `channel`;
+- `rejected` holds a pair `(claim_id, reason)` for each row that was refused. The reason is `"duplicate"`, `"bad date"` or
+  `"no amount"`.
 
-Press **Check**.
+These rows, in this order, must come out like this:
+
+| Row | Where it goes |
+|---|---|
+| A, `02/07/2026`, `Rs 1,000` | clean, received on 2 July 2026 |
+| A again, the same row | rejected: `("A", "duplicate")` |
+| B, `someday`, `500` | rejected: `("B", "bad date")` |
+| C, `2026-07-03`, no amount | rejected: `("C", "no amount")` |
+| C again, the same row | rejected: `("C", "duplicate")` |
+| D, `someday`, no amount | rejected with its first problem only: `("D", "bad date")` |
+| E, `04 Jul 2026`, `700.00` | clean |
+
+`parse_date` and your `parse_amount` do the reading.
+
+Try rows A, A again and D with your own code. `{**row, 'claim_id': 'D'}` is a copy of the row with another id:
+
+```bash run
+cd /workspace/04-messy-data && python -c "from clean import *; row = dict(claim_id='A', received='02/07/2026', amount='Rs 1,000', vehicle='car', channel='email'); print(clean_export([row, row, {**row, 'claim_id': 'D', 'received': 'someday', 'amount': ''}]))"
+```
+
+```text
+([{'claim_id': 'A', 'received': datetime.date(2026, 7, 2), 'amount_rs': 1000, 'vehicle': 'car', 'channel': 'email'}], [('A', 'duplicate'), ('D', 'bad date')])
+```
+
+One clean claim, two rejected rows with their reasons. Press **Check**.
 :::
 
 :::step{type=try title="238 claims you can trust"}
+```bash run
+cd /workspace/04-messy-data && python clean.py
+```
+
 ```text
-$ python clean.py
 rows in the export: 245
 clean claims: 238
 rejected: 7 {'duplicate': 5, 'no amount': 2}
@@ -232,9 +279,9 @@ running two times."
 :::question
 A claim row arrives with the amount `"N/A"`. What should the cleaner do?
 :::
-- [ ] Treat it as Rs 0
+- [ ] Treat it as Rs 0, to keep the claim
+- [ ] Guess it from similar claims
 - [x] Reject the row as "no amount" and report it
-- [ ] Guess the amount from similar claims
 :::explain
 Never invent data at the edge. Reject with a reason; the people who own the data can fix it, and your numbers stay honest.
 :::
@@ -244,12 +291,12 @@ Never invent data at the edge. Reject with a reason; the people who own the data
 :::question
 Why keep the first copy of a duplicate claim and reject the later ones?
 :::
-- [x] The copies are the same claim exported twice; counting it twice inflates every total
-- [ ] The first copy is always more correct
-- [ ] Python sets can only hold the first value
+- [x] It is one claim, so it must count once in every total
+- [ ] The first copy is always more correct than the later ones
+- [ ] A Python set can only hold the first value that it is given
 :::explain
-Here the copies are identical, so either would do; what matters is counting the claim once. If copies ever differ, that
-is a question for the IT team, not a choice for your code.
+The export job ran twice, and counting a claim twice inflates every total. Here the copies are identical, so either would do.
+If copies ever differ, that is a question for the IT team, not a choice for your code.
 :::
 :::
 

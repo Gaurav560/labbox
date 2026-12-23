@@ -17,20 +17,20 @@ def load_incoming(path="data/incoming_claims.csv"):
 
 class Claim(BaseModel):
     """One claim as Claimdesk accepts it."""
-    # TODO (task claim_model): the fields and their rules:
-    #   claim_id: str, pattern ^DS-26-\d{5}$        policy_no: str, pattern ^DS-POL-\d{5}$
-    #   vehicle: Literal["two-wheeler", "car", "commercial"]
-    #   amount_rs: int, greater than 0 (Field(gt=0))  received: date
-    #   vehicle_reg: str, normalised by a field_validator: upper-case, without spaces or dashes, then it must match REG
-    #   (raise ValueError("not a vehicle registration like MH12AB1234") when it does not).
+    # TODO (task claim_model): declare the six fields of the contract, each with its rule:
+    #   claim_id     DS-26- and five digits          policy_no   DS-POL- and five digits
+    #   vehicle      two-wheeler, car or commercial
+    #   amount_rs    a whole number above 0          received    a real date
+    #   vehicle_reg  tidied first (capitals, no spaces, no dashes), and then it must match REG. When it does not, the
+    #                message is: not a vehicle registration like MH12AB1234
     claim_id: str
 
 
 def contract_report(rows):
     """(valid, errors): valid is the list of Claim objects; errors a list of (row_no, field, message) for every
     problem in every rejected row. Rows are numbered from 1, like a spreadsheet without its header."""
-    # TODO (task contract_report): try Claim(**row) for each row. On ValidationError, go through e.errors(): the field
-    # is the first part of err["loc"] and the message err["msg"]. Collect the valid ones and the errors.
+    # TODO (task contract_report): try to make a Claim of every row. A good row goes to the first list. A bad one gives
+    # one entry in the second list for each problem that pydantic found in it.
     return [], []
 
 

@@ -3,8 +3,8 @@ import json
 import math
 from collections import defaultdict
 
-USD_PER_MILLION_IN = 0.15  # gpt-4o-mini (chapter 8)
-USD_PER_MILLION_OUT = 0.60
+USD_PER_MILLION_IN = 0.10  # gpt-6-luna, December 2026 (chapter 8)
+USD_PER_MILLION_OUT = 0.50
 RS_PER_USD = 88.0
 WATCH = ["p95_ms", "error_pct", "refer_pct", "no_amount_pct"]
 
@@ -25,7 +25,7 @@ def daily_metrics(rows):
     """One dict per day, in date order: {"day", "n", "p50_ms", "p95_ms", "error_pct", "refer_pct", "no_amount_pct",
     "cost_rs"}. Percentages are of all the day's requests, rounded to 1 place; cost_rs is the day's tokens priced like
     chapter 8, rounded to 2 places."""
-    # TODO (task daily_metrics): group the rows by day (a defaultdict(list)), then build each day's dict.
+    # TODO (task daily_metrics): this finds no days, so the table stays empty. Return one dict per day, in date order.
     return []
 
 
@@ -33,7 +33,7 @@ def drift_alerts(days, baseline_days=7, factor=1.5):
     """(day, metric, baseline, value) for every day after the first baseline_days and every metric in WATCH whose value
     is above factor times the baseline. The baseline is the metric's mean over the first baseline_days days, rounded to
     1 place. In day order, then WATCH order."""
-    # TODO (task drift_alerts): compute each metric's baseline from days[:baseline_days], then check days[baseline_days:].
+    # TODO (task drift_alerts): this never says anything, not even on the day with the timeouts. Return the alerts.
     return []
 
 

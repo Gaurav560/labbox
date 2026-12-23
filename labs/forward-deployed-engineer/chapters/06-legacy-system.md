@@ -19,19 +19,27 @@ hiding real errors.
 :::
 
 :::step{type=concept title="What the old system really sends"}
-Start the system in a second terminal:
+Start the old system. It is a program that keeps running and waits for requests, so it needs a terminal of its own:
+
+```bash run
+cd /workspace/06-legacy-system && python policy_service.py
+```
 
 ```text
-$ python policy_service.py
 policy system on http://127.0.0.1:8081 (busy on every 3rd request)
 ```
 
-and ask it for a policy with `curl -i` (`-i` shows the status line and headers too):
+Leave it running for the whole chapter. Now open a **second terminal** (the **+** next to the Terminal tab) and ask it for a
+policy with `curl`, a program that sends one HTTP request. `-i` shows the status line and the headers too:
+
+```bash run
+curl -i localhost:8081/policy/DS-POL-40000
+```
 
 ```text
-$ curl -i localhost:8081/policy/DS-POL-40000
 HTTP/1.0 200 OK
 Server: BaseHTTP/0.6 Python/3.12.3
+Date: Wed, 23 Dec 2026 19:44:31 GMT
 Content-Type: application/xml
 Content-Length: 310
 
@@ -51,7 +59,11 @@ Content-Length: 310
 **XML** (Extensible Markup Language) wraps each value in a named **element**: `<holder>M. Joshi</holder>` is an
 element called `holder` with the text `M. Joshi`. `<policy>` contains the others, its **children**.
 
-Ask twice more:
+That was the first request. Send the second and the third, and look only at the status line of each answer:
+
+```bash run
+for n in 2 3; do curl -s -i localhost:8081/policy/DS-POL-40000 | head -1; done
+```
 
 ```text
 HTTP/1.0 200 OK
@@ -97,37 +109,71 @@ the adapter changes.
 Run the starter (with `policy_service.py` running in the other terminal). It asks for four policies, one request each,
 with no retrying yet. What happens to the third?
 :::
-- [ ] It works, like the others
-- [x] It fails with 503, because the system is busy on every third request
-- [ ] The program waits until the system is free
+- [ ] It works, like the other three
+- [x] It fails with a 503
+- [ ] The program waits until the system is free, and then goes on
 :::explain
 The next step shows it. Without a retry, one busy moment becomes a failed claim for a customer.
 :::
 :::
 
 :::step{type=try title="One busy moment, one failed claim"}
+In the second terminal:
+
+```bash run
+cd /workspace/06-legacy-system && python legacy.py
+```
+
 ```text
-$ python legacy.py
 {}
 {}
 DS-POL-40074 failed: 503 <error>System busy, try again</error>
 {}
 ```
 
-Two problems at once. Every policy comes back as `{}`, because `parse_policy` does not read the XML yet. And the third
-request, DS-POL-40074, failed only because the system was busy for a moment: a second later it would have answered.
+Two problems at once. Every policy comes back as `{}`, because `parse_policy` does not read the XML yet. And one request
+failed only because the system was busy for a moment: a second later it would have answered.
+
+Which policy fails depends on how many requests the old system has answered since you started it. Every third one gets the
+503, so with another number of `curl`s before it, you see the message at another policy.
+
+:::tip
+Do you see `httpx.ConnectError: [Errno 111] Connection refused`? Then nobody is listening on port 8081: the old system is not
+running. Start it again in the first terminal.
+:::
 :::
 
 :::step{type=task task=fetch_policy title="Your turn: read a policy from the old system"}
-In `parse_policy` in `legacy.py`:
+Write `parse_policy(xml_text)` in `legacy.py`. It turns the old system's XML into a dict that the rest of Claimdesk can use:
 
-1. Read the XML with `ET.fromstring(xml_text)`.
-2. For each child element, the key is `TAGS.get(child.tag, child.tag)` and the value is `child.text`.
-3. For the keys in `NUMBERS` (`sum_insured`, `deductible`), turn the value into an `int`.
-4. Return the dictionary.
+- Every child of `<policy>` becomes one entry.
+- The keys are **our** names. `TAGS` (line 10) says which of the old names change; all other tags keep their name.
+- The values of the keys in `NUMBERS` (line 9) are whole numbers. All other values stay text.
 
-`fetch_policy` (lines 20 to 26) already sends the request, turns a 404 into a `LookupError`, and calls your function.
-The check starts the system itself. Press **Check**.
+For the policy you saw above, the result must be:
+
+```python
+{"policy_no": "DS-POL-40000", "holder": "M. Joshi",
+ "vehicle_reg": "MH12EB4010", "vehicle": "two-wheeler",
+ "start_date": "2026-04-27", "end_date": "2027-04-26",
+ "sum_insured": 90000, "deductible": 1000}
+```
+
+Try it on a tiny policy first. This needs no running system, because you give the XML yourself:
+
+```bash run
+cd /workspace/06-legacy-system && python -c "from legacy import parse_policy; print(parse_policy('<policy><number>X-1</number><end>2027-04-26</end><deductible>1000</deductible></policy>'))"
+```
+
+```text
+{'policy_no': 'X-1', 'end_date': '2027-04-26', 'deductible': 1000}
+```
+
+`fetch_policy` (lines 20 to 26) already sends the request, turns a 404 into a `LookupError`, and calls your function. So
+`python legacy.py` in the second terminal now prints whole policies. One of the four still fails with the 503: that is the
+next task.
+
+The check starts the old system itself, so it works even when yours is stopped. Press **Check**.
 :::
 
 :::step{type=history title="Back off, and try again"}
@@ -179,60 +225,85 @@ A retry is the right answer only when trying again can give a different result. 
 Retrying a 404 wastes time and hides a real problem (a wrong policy number in the claim). Retrying everything forever
 can turn a busy system into a dead one at month end.
 
-So `fetch_with_retry` makes at most `attempts` tries:
+**How a retry looks in code.** This is a program for an office printer; it is only to read, not in your project. The printer
+raises `PrinterBusy` while someone else is printing:
 
 ```python
-for n in range(attempts):
-    try:
-        return fetch_policy(number, client)
-    except httpx.HTTPStatusError as e:
-        ...
+def print_page(printer, page, attempts=4, wait=1):
+    for n in range(attempts):
+        try:
+            return printer.send(page)
+        except PrinterBusy:
+            if n == attempts - 1:
+                raise
+            time.sleep(wait * 2 ** n)
 ```
 
-- `fetch_policy` calls `response.raise_for_status()`, which raises `httpx.HTTPStatusError` for 4xx and 5xx answers.
-  (A 404 is turned into a `LookupError` first, so it never reaches this `except`.)
-- `e.response.status_code` tells you which status it was.
-- For a 503 that is **not** the last try, sleep and loop again. For anything else, or a 503 on the last try, `raise`
-  the same error so the caller sees exactly what happened.
-- The wait doubles: `wait * 2 ** n` gives 0.2 seconds after the first try and 0.4 after the second (with the default
-  `wait=0.2`).
+- `for n in range(attempts)` counts the tries: 0, 1, 2, 3. When a try works, `return` leaves the function.
+- `wait * 2 ** n` doubles the wait each time: 1, 2, then 4 seconds.
+- On the last try there is nothing left to wait for. `raise` alone throws the same error again, so the caller sees exactly
+  what happened. A common slip is to sleep after the last try too: the caller waits, and gets the error anyway.
 
-Careful: a common slip is sleeping after the last try too. That makes the caller wait for nothing before the error.
+The old policy system is a little harder than the printer, because not every error means "busy". `fetch_policy` raises
+`httpx.HTTPStatusError` for every 4xx and 5xx answer, and `e.response.status_code` tells you which one it was. (A 404 never
+gets that far: it has already become a `LookupError`.)
 :::
 
 :::step{type=task task=retry_busy title="Your turn: retry when the system is busy"}
-In `fetch_with_retry`:
+Write `fetch_with_retry(number, attempts, wait, client)`. It calls `fetch_policy(number, client)`, and tries again only when
+the old system was busy:
 
-1. Loop over the tries with `for n in range(attempts)`, returning `fetch_policy(number, client)` when it works.
-2. Catch `httpx.HTTPStatusError`. If `e.response.status_code` is 503 and `n` is not the last try, call
-   `time.sleep(wait * 2 ** n)` and continue.
-3. Otherwise `raise`.
+| The old system answers | What `fetch_with_retry` does |
+|---|---|
+| busy, busy, then the policy | returns the policy, after waits of 0.2 and 0.4 seconds |
+| busy, busy, busy | raises the last `httpx.HTTPStatusError`; two waits, none after the last try |
+| 500 | raises at once: one try |
+| 404 | lets the `LookupError` through at once: one try |
 
-The check uses a fake system that answers busy, busy, then the policy; one that is busy three times; one with a 500; and
-an unknown policy. Press **Check**.
+These are the numbers for `attempts=3` and `wait=0.2`. Use the arguments, so that `attempts=4, wait=1` waits 1, 2 and 4
+seconds. Wait with `time.sleep`; the check replaces it, so nobody has to sit through the waiting.
+
+Try it in the second terminal, with the old system running in the first one. Ask for the same policy six times:
+
+```bash run
+cd /workspace/06-legacy-system && python -c "from legacy import *; print([fetch_with_retry('DS-POL-40000')['holder'] for n in range(6)])"
+```
+
+```text
+['M. Joshi', 'M. Joshi', 'M. Joshi', 'M. Joshi', 'M. Joshi', 'M. Joshi']
+```
+
+Six answers, although the old system said 503 to every third request. Press **Check**.
 :::
 
 :::step{type=try title="Four policies, no failures"}
+The old system must still be running in the first terminal. In the second one:
+
+```bash run
+cd /workspace/06-legacy-system && python legacy.py
+```
+
 ```text
-$ python legacy.py
 {'policy_no': 'DS-POL-40000', 'holder': 'M. Joshi', 'vehicle_reg': 'MH12EB4010', 'vehicle': 'two-wheeler', 'start_date': '2026-04-27', 'end_date': '2027-04-26', 'sum_insured': 90000, 'deductible': 1000}
 {'policy_no': 'DS-POL-40037', 'holder': 'N. Gokhale', 'vehicle_reg': 'MH14HJ7313', 'vehicle': 'commercial', 'start_date': '2026-04-28', 'end_date': '2027-04-27', 'sum_insured': 1220000, 'deductible': 5000}
 {'policy_no': 'DS-POL-40074', 'holder': 'V. Kale', 'vehicle_reg': 'MH12GJ1664', 'vehicle': 'two-wheeler', 'start_date': '2025-09-30', 'end_date': '2026-09-29', 'sum_insured': 110000, 'deductible': 1000}
 {'policy_no': 'DS-POL-40111', 'holder': 'F. Shaikh', 'vehicle_reg': 'MH14JA8610', 'vehicle': 'two-wheeler', 'start_date': '2026-02-04', 'end_date': '2027-02-03', 'sum_insured': 80000, 'deductible': 1000}
 ```
 
-All four policies, in Claimdesk's names, with `sum_insured` and `deductible` as numbers. DS-POL-40074, the one that
-failed before, came through: the system was busy, Claimdesk waited 0.2 seconds, asked again, and got it. The keys are
-exactly those of the database in chapter 5, so the rest of Claimdesk does not care where a policy came from.
+All four policies, in Claimdesk's names, with `sum_insured` and `deductible` as numbers. The old system was busy on every
+third request, exactly as before, but nobody saw it: Claimdesk waited 0.2 seconds, asked again, and got its answer. The keys
+are exactly those of the database in chapter 5, so the rest of Claimdesk does not care where a policy came from.
+
+You are finished with the old system. Stop it with **Ctrl + C** in the first terminal.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 The old system answers 404 for a policy number. Should Claimdesk retry?
 :::
-- [ ] Yes, three times, to be safe
-- [x] No: the policy does not exist, and a retry only delays the real problem
-- [ ] Yes, but only once
+- [x] No: the policy will not appear, and waiting hides the real problem
+- [ ] Yes, three times: the old system is often unreliable
+- [ ] Yes, but only once: the first answer may be a mistake
 :::explain
 Retry what is temporary (busy), report what is not. A 404 usually means a typing mistake in the claim, which a person
 should see.
@@ -243,11 +314,12 @@ should see.
 :::question
 Why map `<number>` to `policy_no` in the adapter, instead of using the old names everywhere?
 :::
-- [x] So the rest of Claimdesk uses one set of names, and only the adapter changes when the old system is replaced
-- [ ] XML tags cannot be used as dictionary keys
-- [ ] The database requires it
+- [ ] XML tags cannot be keys of a Python dictionary
+- [ ] The database of chapter 5 refuses all names that it does not know
+- [x] Only the adapter changes when the old system is replaced
 :::explain
-Keeping a legacy system's names at the edge stops them spreading through your code, the reports and the prompts.
+The rest of Claimdesk uses one set of names. Keeping a legacy system's names at the edge stops them spreading through your
+code, the reports and the prompts.
 :::
 :::
 

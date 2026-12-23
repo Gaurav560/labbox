@@ -3,9 +3,9 @@ import os
 
 from openai import OpenAI
 
-MODEL = "ai-chat"  # the gateway's name for the model (gpt-4o-mini here); the gateway holds the real key
-USD_PER_MILLION_IN = 0.15  # gpt-4o-mini, per 1,000,000 input tokens (the gateway's own price list)
-USD_PER_MILLION_OUT = 0.60  # per 1,000,000 output tokens
+MODEL = "ai-chat"  # the gateway's name for the model (gpt-6-luna here); the gateway holds the real key
+USD_PER_MILLION_IN = 0.10  # gpt-6-luna, per 1,000,000 input tokens (OpenAI's price list, December 2026)
+USD_PER_MILLION_OUT = 0.50  # per 1,000,000 output tokens
 RS_PER_USD = 88.0  # the rate in Deccan Shield's finance sheet this month
 SYSTEM = "You help motor insurance adjusters at Deccan Shield Insurance in Pune. Answer in at most two short sentences."
 
@@ -17,22 +17,22 @@ def client():
 
 def ask(question, openai=None):
     """(answer text, usage) for one question, with SYSTEM as the system message."""
-    # TODO (task ask_model): openai = openai or client(). Call openai.chat.completions.create with model=MODEL,
-    # temperature=0 and two messages: {"role": "system", "content": SYSTEM} and the user's question. Return the first
-    # choice's message.content and the completion's usage.
+    # TODO (task ask_model): ask the model, and return the text of its answer together with the usage.
+    # When nobody passes a client as `openai`, make one with client(). The model gets two messages: the rules in SYSTEM,
+    # then the question. Ask for its most likely words, so the same question gives nearly the same answer each time.
     return "", None
 
 
 def cost_rs(usage):
     """What one call cost in rupees: input tokens at the input price, output tokens at the output price."""
-    # TODO (task call_cost): usage.prompt_tokens * USD_PER_MILLION_IN plus usage.completion_tokens *
-    # USD_PER_MILLION_OUT, divided by 1,000,000 for dollars, times RS_PER_USD for rupees. Do not round here.
+    # TODO (task call_cost): the cost of this one call in rupees. The three numbers you need are at the top of the file.
+    # Do not round here: one call costs less than one paisa.
     return 0.0
 
 
 def monthly_rs(usage, calls_per_day, days=30):
     """The cost of calls_per_day such calls every day for `days` days, in rupees, rounded to 2 places."""
-    # TODO (task call_cost): cost_rs(usage) * calls_per_day * days, rounded to 2 decimal places.
+    # TODO (task call_cost): the cost of all the calls in this period. This is the place to round.
     return 0.0
 
 

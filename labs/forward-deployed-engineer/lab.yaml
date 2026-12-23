@@ -43,7 +43,7 @@ cover: cover.svg
 cover_credit:
   by: 'Logos: python,fastapi'
   source: devicon (MIT)
-image: labbox/forward-deployed-engineer:v1
+image: labbox/forward-deployed-engineer:v2
 resources: m
 workspace:
   mount_path: /workspace
@@ -105,7 +105,7 @@ chapters:
     xp: 15
     hints:
     - classify returns "other" for every email.
-    - Join the subject and the body, lower-case the text once, then test the kinds in the order the TODO lists them.
+    - Join the subject and the body, lower-case the text once, then test the kinds in the order of the task's table.
     - Return at the first match, so a photo email that also says "attached" stays with photos.
     examples:
     - call: 'classify(subject "Re: PHOTO needed")'
@@ -320,9 +320,10 @@ chapters:
     - Do not round in cost_rs; round only the monthly total to 2 places.
     examples:
     - call: cost_rs(1000 in, 500 out)
-      gives: '0.0396'
+      gives: '0.0308'
+      note: at $0.10 in and $0.50 out per million tokens
     - call: monthly_rs(1000 in, 500 out, 80)
-      gives: '95.04'
+      gives: '73.92'
       note: 80 a day for 30 days
 - id: extraction
   title: Structured extraction from claim emails
@@ -458,7 +459,8 @@ chapters:
     xp: 25
     hints:
     - triage always answers refer, 'not written yet'.
-    - Read the fields with safe_extract, look up the policy, and append one reason per failed check, in the TODO's order.
+    - Read the fields with safe_extract, look up the policy, and append one reason per failed check, in the order of the task's
+      table.
     - The draft is pay when the reasons list is empty, otherwise refer; include fields.model_dump().
     examples:
     - call: POST /triage E-01
@@ -502,7 +504,7 @@ chapters:
     title: two of each kind
     xp: 10
     hints:
-    - 'The starter returns the first per_kind cases overall: all accidents.'
+    - 'The starter returns the first per_kind cases overall, whatever their kind.'
     - Keep a dict from incident_type to how many of that kind you kept so far.
     - Keep a case only while its kind's count is below per_kind, and go through the set in order.
     examples:
@@ -523,9 +525,9 @@ chapters:
     - Divide by the number of cases, multiply by 100 and round to 1 place; all_fields counts emails where every field is right.
     examples:
     - call: eval_report(golden, run_v1)['all_fields']
-      gives: '73.3'
-    - call: eval_report(golden, run_v2)['incident_date']
       gives: '80.0'
+    - call: eval_report(golden, run_v2)['photos_attached']
+      gives: '96.7'
   - id: regression_gate
     title: the regression gate
     xp: 15
@@ -535,11 +537,11 @@ chapters:
     - A field fell when the new value is below the old value minus tolerance; ok is True only when nothing fell.
     examples:
     - call: regression_gate(v1, v2)
-      gives: (False, [('incident_date', 83.3, 80.0)])
+      gives: (False, [('photos_attached', 100.0, 96.7)])
 - id: failure-analysis
   title: 'Failure analysis: fix causes, not cases'
   file: chapters/16-failure-analysis.md
-  minutes: 50
+  minutes: 55
   folder: 16-failure-analysis
   tasks:
   - id: classify_failure
@@ -567,7 +569,7 @@ chapters:
       gives: '''2025-12-20'''
       note: today is 2026-10-31
     - call: eval_report on run v1 after the fixes
-      gives: all_fields 93.3
+      gives: all_fields 86.7
 - id: privacy
   title: Privacy and prompt injection
   file: chapters/17-privacy.md
@@ -684,7 +686,7 @@ chapters:
     - Check only the later days, metric by metric in WATCH order, against factor times the baseline.
     examples:
     - call: drift_alerts(days)[0]
-      gives: ('2026-12-15', 'p95_ms', 1770.3, 10000)
+      gives: ('2026-12-15', 'p95_ms', 1866.6, 10000)
 - id: handover
   title: 'Handing over: settings, a smoke test, a runbook'
   file: chapters/21-handover.md
@@ -717,7 +719,7 @@ chapters:
 - id: second-customer
   title: 'A second customer: from project to product'
   file: chapters/22-second-customer.md
-  minutes: 45
+  minutes: 55
   folder: 22-second-customer
   tasks:
   - id: from_konkan

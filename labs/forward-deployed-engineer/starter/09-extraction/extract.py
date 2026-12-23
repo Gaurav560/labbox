@@ -7,7 +7,7 @@ from typing import Literal
 from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-MODEL = "ai-chat"  # the gateway's name for the model (gpt-4o-mini here); the gateway holds the real key
+MODEL = "ai-chat"  # the gateway's name for the model (gpt-6-luna here); the gateway holds the real key
 SYSTEM = (
     "You read motor insurance claim emails for Deccan Shield Insurance and fill in the claim fields. Use only what the "
     "email says. If a field is not in the email, use null. Write registrations without spaces or dashes, in capitals. "
@@ -45,17 +45,17 @@ def load_emails(path="data/claim_emails.json"):
 
 def extract_claim(email_text, openai=None):
     """The fields of one claim email, as a ClaimFields object."""
-    # TODO (task extract_claim): openai = openai or client(). Call chat.completions.create with model=MODEL,
-    # temperature=0, response_format=RESPONSE_FORMAT and two messages: SYSTEM as the system message, the email text as
-    # the user message. The answer's message.content is JSON: return ClaimFields.model_validate_json(content).
+    # TODO (task extract_claim): ask the model to read this one email. SYSTEM holds the rules, the email is the user
+    # message, and RESPONSE_FORMAT (above) is the shape that the answer must have. Give back a checked ClaimFields
+    # object, not the JSON text. When nobody passes a client as `openai`, make one with client().
     return None
 
 
 def safe_extract(email_text, openai=None):
     """(fields, None) when the email was read, (None, reason) when it was not. Never raises."""
-    # TODO (task safe_extract): call extract_claim inside try. ValidationError (the JSON was broken or the wrong shape)
-    # gives (None, "the answer did not match the claim fields"); any other Exception gives (None, f"the model call
-    # failed: {type(e).__name__}"). Otherwise (fields, None).
+    # TODO (task safe_extract): this line lets every error out. Catch the two kinds and give each its reason:
+    #   the answer was not the claim JSON      "the answer did not match the claim fields"
+    #   the call failed in any other way       "the model call failed: " and the name of the error's class
     return extract_claim(email_text, openai), None
 
 

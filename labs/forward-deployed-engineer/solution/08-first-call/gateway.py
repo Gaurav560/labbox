@@ -3,9 +3,9 @@ import os
 
 from openai import OpenAI
 
-MODEL = "ai-chat"  # the gateway's name for the model (gpt-4o-mini here); the gateway holds the real key
-USD_PER_MILLION_IN = 0.15  # gpt-4o-mini, per 1,000,000 input tokens (the gateway's own price list)
-USD_PER_MILLION_OUT = 0.60  # per 1,000,000 output tokens
+MODEL = "ai-chat"  # the gateway's name for the model (gpt-6-luna here); the gateway holds the real key
+USD_PER_MILLION_IN = 0.10  # gpt-6-luna, per 1,000,000 input tokens (OpenAI's price list, December 2026)
+USD_PER_MILLION_OUT = 0.50  # per 1,000,000 output tokens
 RS_PER_USD = 88.0  # the rate in Deccan Shield's finance sheet this month
 SYSTEM = "You help motor insurance adjusters at Deccan Shield Insurance in Pune. Answer in at most two short sentences."
 
