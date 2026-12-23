@@ -63,7 +63,11 @@ def test_sqlite_backup_is_a_checked_copy_and_old_ones_rotate(tmp_path, monkeypat
 @pytest.mark.skipif(not os.environ.get("LABBOX_TEST_DATABASE_URL"), reason="needs a Postgres test server")
 def test_postgres_backup_restores(tmp_path, monkeypatch):
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path))
-    r = jobs.run("backup")
+    get_settings.cache_clear()  # also when no test before this one did it (pytest -m docker)
+    try:
+        r = jobs.run("backup")
+    finally:
+        get_settings.cache_clear()
     assert r.ok, r.summary
     dump = next(tmp_path.glob("labbox-*.dump"))
     listing = subprocess.run(["docker", "run", "--rm", "-i", "postgres:16", "pg_restore", "--list"],
