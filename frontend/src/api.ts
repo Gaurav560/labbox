@@ -42,11 +42,18 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (method !== "GET" && method !== "HEAD") headers["X-CSRF-Token"] = cookie("labbox_csrf");
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
+  // A read that finds no network for a moment (a phone moving from Wi-Fi to mobile data), or the server just starting
+  // again after a release (502, 504), is asked twice more before the page says so. A change is never sent twice.
+  const waits = method === "GET" ? [400, 1500] : [];
   let res: Response;
-  try {
-    res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  } catch {
-    throw new ApiError(0, "Cannot reach the server");
+  for (let i = 0; ; i++) {
+    try {
+      res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      if (i >= waits.length || (res.status !== 502 && res.status !== 504)) break;
+    } catch {
+      if (i >= waits.length) throw new ApiError(0, "Cannot reach the server");
+    }
+    await new Promise((r) => setTimeout(r, waits[i]));
   }
   // An expired login sends you to the login page, except the start-up "who am I" check
   // (public pages like the home page must still load).
