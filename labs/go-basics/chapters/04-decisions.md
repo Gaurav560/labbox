@@ -99,7 +99,7 @@ tries them.
 The second line comes from line 32, a `switch`, coming up next.
 :::
 
-:::step{type=concept title="switch: many answers, one value"}
+:::step{type=concept title="switch: many answers, one value" file="04-decisions/shipping.go" line="19-28"}
 When one value is compared against many fixed answers, `switch` reads better than a ladder of `if`s:
 
 ```go
@@ -145,14 +145,14 @@ cd /workspace/04-decisions && go run truthy.go
 ```
 
 Go refuses: line 10, column 5 is `parcels`, and the message says the condition is **non-boolean**, not a `bool`.
-An `if` must be given a real `bool`, nothing else. In JavaScript and Python, many values count as false inside an
-`if` (`0`, an empty string, an empty list) and everything else counts as true; programmers call them "falsy" and
-"truthy". Go has no such values, so a whole family of bugs cannot happen, like a count of 0 being treated the same as
-"no count at all". Say what you mean: `if parcels > 0`.
+An `if` must be given a real `bool`, nothing else. In JavaScript and Python, some values count as false inside an `if`
+(`0` and an empty string in both, an empty list only in Python) and everything else counts as true; programmers call them
+"falsy" and "truthy". Go has no such values, so a whole family of bugs cannot happen, like a count of 0 being treated the
+same as "no count at all". Say what you mean: `if parcels > 0`.
 :::
 
 :::step{type=example title="Worked example: impossible values first"}
-A star rating from 1 to 5, as words:
+A star rating from 1 to 5, as words (only to read, it is not in your folder):
 
 ```go
 func Stars(n int) string {
@@ -175,27 +175,31 @@ func Stars(n int) string {
    function whose only `return` was inside an `if`, and Go answered `missing return`: it cannot be sure the `if`
    is ever true.
 
-Your `Grade` task has this exact shape.
+Your first task can be solved in the same way.
 :::
 
 :::step{type=task task=grade title="Your turn: a grade from marks" file="04-decisions/decisions.go" line="4-7"}
-Open `decisions.go` and make `Grade(marks)` give back `"A"` for 80 and up, `"B"` for 60 and up, `"C"` for 40 and up, and
-`"F"` below that. Marks below 0 or above 100 give `"Invalid"`.
+Open `decisions.go`. `Grade(marks)` turns marks out of 100 into a grade:
 
-`Grade(80)` gives `"A"`, `Grade(79)` gives `"B"`, `Grade(39)` gives `"F"`, and `Grade(101)` gives `"Invalid"`.
+| Marks | Grade |
+|---|---|
+| 80 to 100 | `"A"` |
+| 60 to 79 | `"B"` |
+| 40 to 59 | `"C"` |
+| 0 to 39 | `"F"` |
+| below 0, or above 100 | `"Invalid"` |
 
-Your steps, in words:
-
-1. First, the impossible marks: below 0 or above 100, return `"Invalid"`.
-2. Then from the top down: 80 or more is `"A"`, else 60 or more is `"B"`, else 40 or more is `"C"`.
-3. Whatever is left is `"F"`: a last `return` outside the `if`s.
+Before you write, decide the order of your questions, because the first one that is true wins. Which question has to come
+before all the others? And in which order do you ask about the grades, so that 95 becomes an `"A"` and nothing else?
+Look at the edges too: 80 itself is an `"A"`, 79 is not.
 
 ```bash run
 cd /workspace/04-decisions && go run run.go
 ```
 
-The first line should read `A B F Invalid`. (Before you start, it prints four empty strings, so the line looks
-blank.) Then press **Check**. The check also tries the edges: 100, 60, 59, 40, 0 and -1.
+The first line shows the grades for 80, 79, 39 and 101. It should read `A B F Invalid`. (Before you start, it prints
+four empty strings, so the line looks blank.) Then press **Check**. It also tries the other edges: 100, 60, 59, 40, 0
+and -1.
 
 The usual slip, tried on this lab's machine: asking from the bottom up, `if marks >= 40` first. Then 80 is caught by
 the first question and gets `"C"`. The order is the logic: the first `true` wins.
@@ -225,6 +229,21 @@ In `a || b`, if `a` is `true`, Go skips `b`. That is handy: `count > 0 && total/
 
 The remainder operator `%` tests "divisible by": `2024%4 == 0` is `true`, because 2024 divides by 4 with nothing left
 over.
+
+**An exception, and an exception to the exception.** Many rules in real life are built like this one: *the post office
+opens on weekdays, but not on holidays, except the main office, which opens on holidays too.* It looks like a knot.
+Take it one part at a time. Here `weekday`, `holiday` and `mainOffice` are three `bool` variables:
+
+```go
+weekday                               // the rule
+weekday && !holiday                   // the exception takes some days away
+weekday && (!holiday || mainOffice)   // its own exception gives some of them back
+```
+
+Read the last line aloud: it must be a weekday, and it must be either no holiday or the main office. An exception that
+takes something away is an "and not". An exception that gives something back is an "or", and it stands next to the
+part it belongs to, inside the brackets. Without the brackets `&&` would go first, and the main office would be open on
+Sundays too.
 :::
 
 :::step{type=concept title="A rule from 1582"}
@@ -242,39 +261,39 @@ Pope Gregory XIII, whose calendar we still use.
 :::
 
 :::step{type=task task=leap_year title="Your turn: is it a leap year?" file="04-decisions/decisions.go" line="9-12"}
-In `decisions.go`, make `IsLeapYear(year)` follow the rule:
+The calendar's rule has an exception with an exception of its own, like the post office. Write it as `IsLeapYear(year)`
+in `decisions.go`:
 
 1. a year divisible by 4 is a leap year,
 2. **except** years divisible by 100,
 3. **except** years divisible by 400, which are leap years again.
 
-`IsLeapYear(2024)` is `true`, `IsLeapYear(1900)` is `false`, and `IsLeapYear(2000)` is `true`.
-
-Your steps, in words:
-
-1. "Divisible by 4" is `year%4 == 0`; "not divisible by 100" is `year%100 != 0`.
-2. A year is a leap year when it is divisible by 4 **and** (it is not divisible by 100 **or** it is divisible by
-   400). Write that with `&&`, `||` and brackets.
-3. `return` that condition: it is already a `bool`, so no `if` is needed.
+Let the condition grow one sentence at a time, and run the program after each. "Divisible by" is a question for `%`. The
+finished condition is a `bool` already, so you can give it back with `return` as it is.
 
 ```bash run
 cd /workspace/04-decisions && go run run.go
 ```
 
-The second line should read `true false true`. Then press **Check**. The check also tries 2023, 2100, 1600 and 2019.
+The second line is about the years 2024, 1900 and 2000. With the first sentence alone it reads `true true true`. With the
+second it becomes `true false false`. When all three are in, it reads `true false true`, and that is right.
 
-The usual slip, tried on this lab's machine: stopping after the first exception, `year%4 == 0 && year%100 != 0`.
-1900 is right (`false`), but 2000 comes out `false` too, and it was a leap year. Always test the 400 rule.
+Then press **Check**. It also tries 2023, 2100, 1600 and 2019.
+
+The usual slip, tried on this lab's machine: stopping after the first exception. 1900 is right then (`false`), but 2000
+comes out `false` too, and it was a leap year. Always test the 400 rule.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 What does Go say to `if count { ... }` when `count` is an `int`?
 :::
-- [ ] Runs the block when count is not 0
-- [x] A compile error: non-boolean condition
+- [ ] It runs the block when `count` is not 0
+- [ ] It panics when `count` is 0
+- [x] It does not compile
 :::explain
-Go has no truthy values: conditions must be real booleans, like `count > 0`.
+The message is `non-boolean condition in if statement`. Go has no truthy values: a condition must be a real `bool`,
+like `count > 0`.
 :::
 :::
 
@@ -282,10 +301,12 @@ Go has no truthy values: conditions must be real booleans, like `count > 0`.
 :::question
 In a Go `switch`, does the next case run after a matching one?
 :::
-- [ ] Yes, unless you write `break`
-- [x] No, Go stops after the matching case
+- [x] No, never by itself
+- [ ] Yes, unless the case ends with `break`
+- [ ] Only when the next case matches too
 :::explain
-Go ends each case automatically. (The rare opposite wish has its own keyword, `fallthrough`.)
+Go runs the first case that matches and then leaves the `switch`, even when a later case would match as well. (The rare
+opposite wish has its own keyword, `fallthrough`.)
 :::
 :::
 
@@ -293,8 +314,9 @@ Go ends each case automatically. (The rare opposite wish has its own keyword, `f
 :::question
 What is `true && false || true`?
 :::
-- [x] `true`
 - [ ] `false`
+- [x] `true`
+- [ ] It does not compile without brackets
 :::explain
 `&&` goes first: `true && false` is `false`, then `false || true` is `true`.
 :::

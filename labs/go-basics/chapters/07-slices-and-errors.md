@@ -57,6 +57,8 @@ Read it line by line:
 :::
 
 :::step{type=example title="Worked example: the heaviest parcel"}
+A loop that walks through a slice and keeps something in mind (only to read, it is not in your folder):
+
 ```go
 func Heaviest(weights []int) int {
 	best := 0
@@ -70,19 +72,22 @@ func Heaviest(weights []int) int {
 ```
 
 1. `range` over the slice gives each weight (chapter 5).
-2. Keep the best so far, starting at 0, which is also the answer for an empty slice: with no items, the loop never
-   runs. (Chapter 6's `heaviest` started from `weights[0]` instead, and panicked on an empty van.)
-3. `Total` is the same shape, with `+=` instead of a comparison.
+2. Keep the best so far. It can start at 0 here, because every parcel weighs more than 0 kg. That 0 is also the answer
+   for an empty slice: with no items, the loop never runs. (Chapter 6's `heaviest` started from `weights[0]` instead,
+   and panicked on an empty van.)
+3. After the loop every weight has been seen, so `best` is the answer, and the function gives it back.
 :::
 
 :::step{type=task task=total title="Your turn: add up prices" file="07-slices-and-errors/till.go" line="4-7"}
-Open `till.go` (the depot's little counter, which sells boxes and tape, and snacks for the drivers) and make `Total(prices)` return the sum of a
-slice of prices in paise (chapter 3: whole paise keep money exact). An empty slice gives `0`.
+The depot has a little counter that sells boxes and tape, and snacks for the drivers. Its code is `till.go`. Open it.
 
-`Total([]int{1500, 2000})` gives `3500`.
+`Total(prices)` adds up a slice of prices in paise (chapter 3: whole paise keep money exact):
 
-Your steps, in words: a total that starts at 0, a `range` loop over `prices` that adds each price, and the total
-returned after the loop.
+- `Total([]int{1500, 2000})` gives `3500`.
+- An empty slice gives `0`. You need no `if` for that, when your total starts at the right number.
+
+You wrote such a loop in chapter 5, over the numbers from 1 to n. This time the numbers come out of a slice, so let
+`range` hand them to you, one price in each lap.
 
 ```bash run
 cd /workspace/07-slices-and-errors && go run run.go
@@ -155,14 +160,22 @@ func ParseWeight(text string) (int, error) {
 4. `||` joins the three ways to fail: not a number, too small, too big.
 5. The caller checks `err` first, every time. Bad input never panics; it comes back as an error.
 
-For the next task you also need **`strings.Cut(text, ".")`**: it splits text at the first dot and gives back
-**three** results, the part before, the part after, and a `bool` that says whether there was a dot at all. We ran it:
+For the next task you need three more tools. The first is **`strings.Cut(text, sep)`**. It cuts a text in two at the first
+place where `sep` stands, and gives back **three** results: the part before it, the part after it, and a `bool` that says
+whether `sep` was there at all. We ran it with a dot:
 
-| Call | Before | After | Found a dot? |
+| Call | Before | After | Found? |
 |---|---|---|---|
 | `strings.Cut("12.50", ".")` | `"12"` | `"50"` | `true` |
 | `strings.Cut("7", ".")` | `"7"` | `""` | `false` |
 | `strings.Cut("1.2.3", ".")` | `"1"` | `"2.3"` | `true` |
+
+The second is **`strings.Contains(text, part)`**. It says `true` or `false`: does `part` stand somewhere in `text`?
+`strings.Contains("12-50", "-")` is `true`, `strings.Contains("1250", "-")` is `false`.
+
+The third you know already from slices: **`len`**. It takes a text too, and says how long it is: `len("50")` is `2`,
+`len("5")` is `1`, and `len("")` is `0`. (To be exact, it counts bytes, and a digit is one byte. Chapter 8 shows where that
+makes a difference.)
 :::
 
 :::step{type=predict title="Guess first"}
@@ -178,46 +191,55 @@ Bad input comes back as an error, with the zero value for the number. Go functio
 :::
 
 :::step{type=task task=parse_amount title="Your turn: read an amount" file="07-slices-and-errors/till.go" line="9-13"}
-In `till.go`, make `ParseAmount(text)` turn `"12.50"` into `1250` and `"7"` into `700` (paise). Anything else, like `""`,
-`"abc"`, `"1.5"`, `"-3"` or `"12.505"`, returns `0` and a non-nil error.
+`ParseAmount(text)`, in the same file, reads an amount that somebody typed, and gives it back in paise. Two forms are
+right, and only these two:
 
-Your steps, in words:
+- whole rupees: `"7"` gives `700`,
+- rupees, a dot, and exactly two digits for the paise: `"12.50"` gives `1250`, and `"0.05"` gives `5`.
 
-1. Import `errors`, `strconv` and `strings`, and make one error value with `errors.New` and a helpful message.
-2. Cut the text at the dot with `strings.Cut`: rupees before, paise after, and whether there was a dot.
-3. If there was a dot, the paise part must be exactly two characters (`len(paiseText) != 2` means fail).
-4. Turn the rupees into an int with `strconv.Atoi`. Fail on an error, and on a negative number.
-5. If there was a dot, turn the paise into an int the same way, and fail on an error.
-6. Return `rupees*100 + paise` and `nil`. Every failure returns `0` and your error.
+Everything else gives back `0` and an error with a helpful message. That is the harder half of the work. We wrote a quick
+first try, which gave an error only when `strconv.Atoi` gave one. It refused `""`, `"abc"` and `"1.ab"`, as it should.
+And it got these five wrong, without a word:
+
+| Input | The first try gave | What is wrong with that |
+|---|---|---|
+| `"1.5"` | `105` | is `.5` five paise or fifty? Two digits leave no doubt |
+| `"12.505"` | `1705` | `505` paise were added as 5 rupees and 5 paise |
+| `"-3"` | `-300` | `Atoi` reads a minus sign happily, but no price is negative |
+| `"1.-5"` | `95` | the same for the paise: five were taken away |
+| `"-0.50"` | `50` | `Atoi` reads `-0` as 0, so the minus sign was lost on the way |
+
+These are logic bugs (chapter 6): no panic, just wrong money. So plan before you write:
+
+1. Take `"12.50"` apart on paper. Which part becomes which number, and what is each of them worth in paise?
+2. What is different when there is no dot?
+3. At which moments must the function stop and give back the error? One rule about the minus sign covers all three
+   cases in the table. The worked example shows how several reasons fit into one `if`.
+
+You need the packages `errors`, `strconv` and `strings`.
 
 ```bash run
 cd /workspace/07-slices-and-errors && go run run.go
 ```
 
-The last two lines should read `1250 <nil>` and then `0` followed by your error's message. Before you start, both
-show `0 <nil>`. Then press **Check**; it also tries `"0.05"`, `"120.00"` and `"1.ab"`.
+The last two lines should read `1250 <nil>`, and then `0` followed by your own message. (Before you start, both show
+`0 <nil>`.) Now give the five amounts of the table to `run.go` as well, one line for each, such as
+`fmt.Println(till.ParseAmount("1.5"))`. All five should come back as `0` with your message. Then press **Check**. It tries
+every amount named here, and `"120.00"`.
 
-We wrote a first try that only did steps 2, 4 and 5 (no length check, no negative check) and fed it the task's bad
-inputs. It caught `""`, `"abc"` and `"1.ab"`, and quietly got three wrong, with no error at all:
-
-| Input | First try gave | Why it is wrong |
-|---|---|---|
-| `"1.5"` | `105` | `"5"` was read as 5 paise; it means 50. That is why the paise need two digits. |
-| `"-3"` | `-300` | `Atoi` accepts a minus sign; an amount cannot be negative. |
-| `"12.505"` | `1705` | `"505"` paise was added as 5 rupees and 5 paise. |
-
-These are logic bugs (chapter 6): no panic, just wrong money. Steps 3 and 4 exist to stop them.
+(`Atoi` reads a plus sign too, as in `"+3"`. Refuse that as well if you like; Check does not ask for it.)
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Why write `weights = append(weights, 4)` and not just `append(weights, 4)`?
 :::
-- [ ] It is only a style rule
-- [x] `append` gives back the new slice; without storing it, the 4 is lost
+- [x] Because `append` gives back the new slice
+- [ ] It is only a style rule: both lines do the same
+- [ ] Because `append` alone would empty the slice
 :::explain
-`append` may need a bigger block of memory, so it returns the slice to use from now on. Go refuses `append(...)` on
-its own line: `value of type []int is not used`.
+`append` may need a bigger block of memory, so it returns the slice to use from now on. Without storing it, the 4 would be
+lost. Go even refuses such a line: `append(weights, 4) (value of type []int) is not used`.
 :::
 :::
 
@@ -225,11 +247,11 @@ its own line: `value of type []int is not used`.
 :::question
 What does a Go function usually do with bad input?
 :::
-- [ ] Throws an exception
-- [x] Returns an error value alongside its result
-- [ ] Prints a message and stops
+- [ ] It throws an exception, and the caller catches it
+- [x] It gives back an error as a second value
+- [ ] It prints a message and ends the program
 :::explain
-Errors are ordinary values in Go. The caller checks `err != nil`.
+Errors are ordinary values in Go. The caller checks `err != nil` and decides what to do.
 :::
 :::
 
@@ -238,8 +260,8 @@ Errors are ordinary values in Go. The caller checks `err != nil`.
 What is `[]int{4, 12, 7}[1:3]`?
 :::
 - [ ] `[4 12]`
+- [ ] `[4 12 7]`
 - [x] `[12 7]`
-- [ ] `[12 7 0]`
 :::explain
 From position 1 up to, but not including, position 3.
 :::
@@ -254,9 +276,11 @@ will use slices almost all the time. Chapter 9 shows what that "view" means.
 from stops the program, as you saw in chapter 6. So Go does have a way to "throw", but it is kept for bugs; ordinary
 problems, like a typo in a price, are errors.
 
-**The debate.** Some people find `if err != nil` repetitive, and Go's team has discussed shorter forms for years
-without adopting one. Go's designers chose it because every error is visible in the code, right where it happens.
-Nothing flies past three functions without anyone noticing, and a reader can see every place a function might fail.
+**The debate.** Some people find `if err != nil` repetitive. For years the Go team looked at shorter forms, three of
+them its own proposals. In June 2025 it wrote that it will stop looking for a new syntax for errors, "for the foreseeable
+future": no proposal had found enough agreement. So the form you have just learned is here to stay. Its strength is that
+every error is visible in the code, right where it happens. Nothing flies past three functions without anyone noticing,
+and a reader can see every place where a function might fail.
 :::
 
 :::step{type=recap title="What you can do now"}

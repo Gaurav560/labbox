@@ -1,5 +1,5 @@
 # Go from zero. Chapter ids 01-slices-and-errors and 02-maps-and-structs are the original chapters
-# (kept so learners keep their progress); they sit at positions 5 and 8.
+# (kept so learners keep their progress); they are chapters 7 and 10 now.
 id: go-basics
 version: 2
 title: Go from zero
@@ -23,7 +23,7 @@ before_you_start:
   summary: Nothing. This course starts from your very first line of Go and explains every term the first time it appears.
     Some experience with any other language makes the first chapters faster, but it is not needed.
   needs: []
-image: labbox/go-basics:v1
+image: labbox/go-basics:v2
 resources:
   cpus: 0.5
   memory: 512m
@@ -38,7 +38,9 @@ check:
   command:
   - bash
   - /check/tests/run_checks.sh
-  timeout_seconds: 30
+  # A Check takes about 2 seconds. An endless loop is stopped after 10 (tests/kit), with the line it was on, so this limit
+  # is only for a very busy computer.
+  timeout_seconds: 120
   network: none
 chapters:
 - id: hello-go
@@ -77,9 +79,9 @@ chapters:
   - id: greeting
     title: 'hello.go: Greeting(name)'
     hints:
-    - Go joins strings with +, just like numbers are added.
-    - The result must be exactly Hello, then a comma and a space, then the name, then an exclamation mark.
-    - Return the joined string; Go functions always say what type they return.
+    - "Greeting gives back an empty text at the moment. Your answer goes after the word return."
+    - "Go joins strings with +. Two of the pieces are always the same, so they stand in quotes. One piece is the parameter name."
+    - "First piece: Hello with its comma and its space, all inside the quotes. Then name, without quotes. Last piece: the exclamation mark, in quotes."
     examples:
     - call: "Greeting(\"Asha\")"
       gives: "\"Hello, Asha!\""
@@ -88,9 +90,9 @@ chapters:
   - id: total_minutes
     title: 'hello.go: TotalMinutes(hours, minutes)'
     hints:
-    - An hour has 60 minutes.
-    - Multiply the hours by 60 first, then add the minutes.
-    - 'Both inputs are int and so is the result: no conversion is needed.'
+    - "TotalMinutes gives 0 for every time at the moment. How many minutes are 2 hours? And 2 hours and 15 minutes?"
+    - "Your answer goes after the word return. An hour has 60 minutes, so the hours count 60 times as much as the minutes."
+    - "Multiply the hours by 60, then add the minutes. Everything here is an int, so nothing has to be converted."
     examples:
     - call: "TotalMinutes(2, 15)"
       gives: "135"
@@ -105,9 +107,9 @@ chapters:
   - id: percent
     title: 'numbers.go: Percent(scored, total)'
     hints:
-    - '45 / 50 is 0 in Go: dividing two ints throws the fraction away.'
-    - 'Convert both to float64 before dividing: float64(scored).'
-    - Check total == 0 first, and round to one decimal with math.Round(x*10) / 10.
+    - "Percent gives 0 for everything at the moment. Start with the easy case: what should come back when total is 0, before anything is divided?"
+    - "scored and total are ints, and 45 / 50 of two ints is 0: the fraction is thrown away. Convert both numbers first, for example float64(scored)."
+    - "Divide the two float64 values, multiply by 100, then round the way the worked example rounds: times 10, math.Round, divided by 10."
     examples:
     - call: "Percent(45, 50)"
       gives: "90"
@@ -117,9 +119,9 @@ chapters:
   - id: format_rupees
     title: 'numbers.go: FormatRupees(paise)'
     hints:
-    - '1250 paise is 12 rupees and 50 paise: use / and % with 100.'
-    - fmt.Sprintf builds a string; the verb %02d pads a number to two digits with a zero.
-    - Put the rupee sign, the rupees, a dot and the two-digit paise together in one Sprintf.
+    - "FormatRupees gives back an empty text at the moment. 1250 paise are 12 rupees and 50 paise: which two numbers do you need?"
+    - "Divide by 100 for the rupees, take the remainder of 100 for the paise. fmt.Sprintf puts both into one text and gives it back."
+    - "The format has four parts: the rupee sign, %d for the rupees, a dot, and for the paise the same verb that made 05 on the clock."
     examples:
     - call: "FormatRupees(1250)"
       gives: "\"₹12.50\""
@@ -134,9 +136,9 @@ chapters:
   - id: grade
     title: 'decisions.go: Grade(marks)'
     hints:
-    - 'Check the invalid marks first: below 0 or above 100.'
-    - 'Then test from the highest grade down: 80, then 60, then 40.'
-    - 'A switch with nothing after the word switch reads like a list of rules: one case per grade, the highest first.'
+    - "Grade gives back an empty text at the moment. Which marks are not possible at all? Ask about those first: below 0, or above 100."
+    - "Then ask from the highest grade down: 80 or more, then 60 or more, then 40 or more. What is left at the end needs no question."
+    - "The limit belongs to the better grade, so use >= and not >. A switch with nothing after the word switch reads like a list of rules: one case for each grade, the highest first."
     examples:
     - call: "Grade(80)"
       gives: "\"A\""
@@ -147,9 +149,9 @@ chapters:
   - id: leap_year
     title: 'decisions.go: IsLeapYear(year)'
     hints:
-    - Divisible by 4 is usually a leap year, with two exceptions.
-    - Divisible by 100 is not, unless it is also divisible by 400.
-    - Combine the tests with &&, || and !; 1900 is false, 2000 is true.
+    - "Start with the first sentence only: return whether year divides by 4 with nothing left over. % gives what is left over."
+    - "Run it: 1900 comes out true, but it was no leap year. Add the exception for years divisible by 100: \"and it is not divisible by 100\"."
+    - "Now 2000 comes out false. Give those years back with an \"or\" next to the 100 part, and put these two parts in brackets, as in the post office rule."
     examples:
     - call: "IsLeapYear(2024)"
       gives: "true"
@@ -166,9 +168,9 @@ chapters:
   - id: sum_to
     title: 'loops.go: SumTo(n)'
     hints:
-    - "A classic for loop has three parts: start i at 1, keep going while i is at most n, add one each round."
-    - Add each i to a running total that starts at 0.
-    - When n is 0 or negative the loop never runs, so the total stays 0.
+    - "SumTo gives 0 for every number at the moment. Write down the laps for n = 3: which numbers does the loop have to visit, and what is the total after each?"
+    - "Make the total before the loop. Let i start at 1, and add i to the total in every lap. After the loop, give the total back."
+    - "The last number counts too, so the loop goes on while i is at most n. For 0 and below the check is false before the first lap, and the total stays 0."
     examples:
     - call: "SumTo(5)"
       gives: "15"
@@ -178,9 +180,9 @@ chapters:
   - id: count_vowels
     title: 'loops.go: CountVowels(text)'
     hints:
-    - for _, r := range text gives you each character (a rune) in turn.
-    - unicode.ToLower(r) lets you treat A and a the same.
-    - A switch with case 'a', 'e', 'i', 'o', 'u' counts the vowels.
+    - "CountVowels gives 0 for every text at the moment. The worked example counts parcels that fit a rule. Here you count characters that fit a rule."
+    - "Make a count before the loop, then range over text: for _, r := range text gives you one rune in each lap. Give the count back after the loop."
+    - "In the loop, make the rune small with unicode.ToLower, then ask whether it is one of the five vowels: a switch with one case that lists them, or strings.ContainsRune."
     examples:
     - call: "CountVowels(\"Hello World\")"
       gives: "3"
@@ -195,9 +197,9 @@ chapters:
   - id: fix_total_weight
     title: 'van.go: the total that forgets a parcel'
     hints:
-    - 23 should come out, 19 does. 23 - 19 = 4. Which parcel is missing?
-    - Print i and weights[i] inside the loop and run go run ask.go. Which positions does the loop visit?
-    - Positions in a slice start at 0. Look at where the loop variable starts.
+    - "23 should come out, 19 does. 23 - 19 = 4. Which of the three parcels weighs 4 kg, and where does it stand in the list?"
+    - "Print i and weights[i] inside the loop and run go run ask.go. Which position is never printed?"
+    - "Positions in a slice start at 0. Look at the first part of the for line: at which position does the loop start?"
     examples:
     - call: TotalWeight([]int{4, 12, 7})
       gives: '23'
@@ -206,9 +208,9 @@ chapters:
   - id: fix_can_load
     title: 'van.go: a full van takes no more'
     hints:
-    - Try CanLoad(10, 10) in ask.go. A van with 10 parcels and room for 10 is full.
-    - Print room before the return. What is room exactly at the limit?
-    - Loading needs some room left, more than none. Compare the symbols > and >= on the last line.
+    - "Print room before the return, or work it out: a van with 10 parcels and room for 10 has 10 - 10 free places."
+    - "At the limit room is 0. The last line asks a question about room. Which answer does it give for 0, and which one should it give?"
+    - "Another parcel needs at least one free place: more than none. Compare what the symbols > and >= say about 0."
     examples:
     - call: CanLoad(9, 10)
       gives: 'true'
@@ -226,9 +228,9 @@ chapters:
     title: 'till.go: Total(prices)'
     xp: 20
     hints:
-    - prices is a slice of ints in paise. You need their sum.
-    - range over the slice and add each value to a total.
-    - Start a running total at zero, add every price inside a for range loop, then return the total.
+    - "Total gives 0 for every slice at the moment. For the prices 1500 and 2000, write down the total after each lap of the loop."
+    - "Make a total that starts at 0, before the loop. for _, p := range prices gives you one price in each lap."
+    - "Add the price to the total inside the loop with +=, and give the total back after the loop."
     examples:
     - call: "Total([]int{1250, 700})"
       gives: "1950"
@@ -238,10 +240,9 @@ chapters:
     title: 'till.go: ParseAmount(text)'
     xp: 20
     hints:
-    - '"12.50" means 12 rupees and 50 paise, so 1250 paise. Bad text must give an error, not a panic.'
-    - strings.Cut splits on the dot; strconv.Atoi turns each part into an int and returns an error when it cannot.
-    - Allow no dot or exactly two digits after it, return 0 and an error for anything else, otherwise rupees*100
-      plus paise.
+    - "Take the good amounts first. \"12.50\" is 12 rupees and 50 paise, so 1250 paise. \"7\" has no dot, so there are no paise to add."
+    - "strings.Cut gives you the part before the dot, the part after it, and whether there was a dot. strconv.Atoi turns a part into an int, or gives an error."
+    - "Give back 0 and your error when Atoi fails for a part, when a dot is there but not exactly two characters follow it, or when strings.Contains finds a minus sign in the text."
     examples:
     - call: "ParseAmount(\"12.50\")"
       gives: "1250, nil"
@@ -258,9 +259,9 @@ chapters:
   - id: count_words
     title: 'words.go: CountWords(text)'
     hints:
-    - Words are separated by one or more spaces, tabs or new lines.
-    - strings.Fields already ignores extra spaces at the ends and in between.
-    - Count the pieces with len().
+    - "CountWords gives 0 for every text at the moment. Which tool of the package strings gives you the words of a text, without any empty pieces?"
+    - "strings.Split cuts at every single space, so extra spaces become empty pieces. strings.Fields treats several spaces, tabs or new lines in a row as one gap."
+    - "strings.Fields gives you a slice with one item for each word. How many items a slice has, len tells you."
     examples:
     - call: "CountWords(\"Go is fun\")"
       gives: "3"
@@ -269,10 +270,9 @@ chapters:
   - id: clean_name
     title: 'words.go: CleanName(raw)'
     hints:
-    - strings.Fields splits on any run of spaces and drops the empty pieces.
-    - 'For each word: the first letter upper case, the rest lower case. Work on the word as a []rune, so a first letter
-      like é stays whole (the worked example shows how).'
-    - strings.Join puts the words back together with a single space.
+    - "Take one word first. \"SHARMA\" has to become \"Sharma\": all letters small, then the first one a capital. The worked example does exactly that."
+    - "strings.Fields gives you the words. Go over them with an index, for i, w := range, so that you can put each tidy word back at its position."
+    - "For each word: small letters, a []rune, the first rune through unicode.ToUpper, and back to a string. After the loop, strings.Join glues the words together with one space."
     examples:
     - call: "CleanName(\"  riya   SHARMA \")"
       gives: "\"Riya Sharma\""
@@ -287,9 +287,9 @@ chapters:
   - id: top_n
     title: 'slicetools.go: TopN(numbers, n)'
     hints:
-    - 'Sorting the slice you were given changes the caller''s slice too: they share the same array.'
-    - slices.Clone makes a separate copy you can sort safely.
-    - Sort the copy from biggest to smallest, then keep at most n items (min(n, len(...))).
+    - "TopN gives nil for everything at the moment. For [72 45 90 66] and n = 2 the answer is [90 72]. How would you find it with the tools of sorting.go?"
+    - "Work on slices.Clone(numbers). After slices.Sort the biggest number stands last. slices.Reverse turns the slice round."
+    - "Before you take the first n items of the sorted copy, make sure that n is not bigger than its length: an if, or min(n, len(...))."
     examples:
     - call: "TopN([]int{72, 45, 90, 66}, 2)"
       gives: "[90 72]"
@@ -299,9 +299,9 @@ chapters:
   - id: unique
     title: 'slicetools.go: Unique(items)'
     hints:
-    - Keep a map of the items you have already seen.
-    - Loop in the original order and append an item only the first time you see it.
-    - Start the result as an empty slice, not nil, so an empty input gives an empty slice.
+    - "Unique gives nil for every list at the moment. Go through [Pune Goa Pune] by hand: at which item do you need to know what came before?"
+    - "Make a map[string]bool and an empty result before the loop. For each item, ask the map whether it was there already."
+    - "Only when it was not: mark it as seen, and append it to the result. Start the result as []string{}, not as var result []string, so that an empty list gives an empty slice."
     examples:
     - call: "Unique([]string{\"jelly\", \"cookie\", \"jelly\", \"mint\"})"
       gives: "[jelly cookie mint]"
@@ -317,12 +317,12 @@ chapters:
     title: 'orders.go: CountByItem(orders)'
     xp: 20
     hints:
-    - Each Order has an Item and a Qty. Add up Qty per Item.
-    - A map[string]int is the counter; a missing key reads as 0, so you can add to it directly.
-    - Make the map with make, loop over orders and add o.Qty to the entry for o.Item.
+    - "CountByItem gives nil at the moment. For two boxes, one tape and one more box the answer is map[box:3 tape:1]. Which two receipt lines have to land under the same key?"
+    - "Make an empty map before the loop. Go over the orders with for _, o := range orders, and use o.Item as the key."
+    - "The worked example adds 1 for each parcel with ++. Here each line brings o.Qty pieces: use += with that number instead."
     examples:
-    - call: "CountByItem([]Order{{\"jelly\", 2}, {\"mint\", 1}, {\"jelly\", 3}})"
-      gives: "map[jelly:5 mint:1]"
+    - call: "two boxes, one tape and one more box"
+      gives: "map[box:3 tape:1]"
     - call: "CountByItem(nil)"
       gives: "map[]"
       note: "empty, not nil"
@@ -330,13 +330,15 @@ chapters:
     title: 'orders.go: Busiest(orders)'
     xp: 20
     hints:
-    - 'Start from CountByItem: the best seller is the item with the biggest count.'
-    - 'Map order is random in Go, so ties need a rule: the name that sorts first wins.'
-    - Loop over the counts and keep the best item, replacing it when a count is bigger, or equal with a smaller
-      name.
+    - "Begin with the totals: your own CountByItem(orders) gives them. Then one loop over that map is enough."
+    - "Keep two variables, the best name so far and its count, starting at \"\" and 0. Every real count is bigger than 0, so the first item wins by itself."
+    - "Replace both when a count is bigger than the best one, or when it is equal and the name is smaller than the best name (compare names with <)."
     examples:
-    - call: "Busiest([]Order{{\"jelly\", 2}, {\"mint\", 1}, {\"jelly\", 3}})"
-      gives: "\"jelly\""
+    - call: "two boxes, one tape and one more box"
+      gives: "\"box\""
+    - call: "three tapes and three labels"
+      gives: "\"label\""
+      note: "a tie: the name that sorts first"
     - call: "Busiest(nil)"
       gives: "\"\""
 - id: 11-pointers
@@ -348,18 +350,18 @@ chapters:
   - id: deposit
     title: 'wallet.go: fix Deposit'
     hints:
-    - 'With a value receiver, the method gets a copy of the wallet: the change is lost when it returns.'
-    - A pointer receiver (w *Wallet) lets the method change the caller's wallet.
-    - Change only the receiver; Go calls pointer methods on addressable values for you.
+    - "The balance stays at 100, so Deposit changes some other wallet. Read the step about receivers again: which wallet does (w Wallet) work on?"
+    - "Look only at the brackets between func and Deposit. The method needs the address of the caller's wallet, not a copy of it."
+    - "The type of an address of a Wallet is written with a star in front of the name. The line w.Balance += amount stays as it is."
     examples:
     - call: "w := Wallet{Balance: 100}; w.Deposit(50); w.Deposit(25)"
       gives: "w.Balance is 175"
   - id: swap
     title: 'wallet.go: Swap(a, b)'
     hints:
-    - 'a and b are pointers: *a reads or writes the int they point to.'
-    - 'Go can swap two values in one line: x, y = y, x.'
-    - Swap the values the pointers point to, not the pointers themselves.
+    - "a and b hold addresses. *a is the number that a points to: you can read it, and you can write to it."
+    - "Before you write to *a, its old number must be kept somewhere, or *b can never get it."
+    - "Either three lines with a helper variable that keeps the int *a (not the pointer a), or one line with two stars on each side of the = sign."
     examples:
     - call: "x, y := 1, 2; Swap(&x, &y)"
       gives: "x is 2, y is 1"
@@ -374,9 +376,9 @@ chapters:
   - id: areas
     title: 'shapes.go: Area() for Rect and Circle'
     hints:
-    - 'A method is a function with a receiver: func (r Rect) Area() float64.'
-    - A rectangle's area is width times height.
-    - 'A circle''s area is pi times the radius squared: math.Pi * c.R * c.R.'
+    - "Both methods return 0 at the moment. A method reads the fields of its receiver with a dot, like s.Side in the worked example."
+    - "The rectangle needs two fields and one *. The circle needs math.Pi and its radius, and the file must import math."
+    - "The circle's area uses the radius two times: pi times the radius times the radius. 2 * math.Pi * c.R is the way round it instead."
     examples:
     - call: "Rect{W: 3, H: 4}.Area()"
       gives: "12"
@@ -386,9 +388,9 @@ chapters:
   - id: total_area
     title: 'shapes.go: TotalArea(shapes)'
     hints:
-    - Any type with an Area() float64 method is a Shape, so the slice can mix rectangles and circles.
-    - Loop over the shapes and add up s.Area().
-    - Round the total to 2 decimals with math.Round(total*100) / 100.
+    - "Every item of the slice is a Shape, so the only question you can ask it is Area(). That is enough."
+    - "Start a total at 0.0, go over the shapes with range, and add each Area() to the total."
+    - "After the loop, round the total once: times 100, then math.Round, then divided by 100."
     examples:
     - call: "TotalArea([]Shape{Rect{3, 4}, Circle{1}})"
       gives: "15.14"
@@ -405,9 +407,9 @@ chapters:
   - id: withdraw
     title: 'bank.go: Withdraw(balance, amount)'
     hints:
-    - 'Check the amount first: zero or negative is an error of its own.'
-    - For too little money, wrap the sentinel error with fmt.Errorf and the %w verb, so callers can use errors.Is.
-    - On success give back the new balance and a nil error.
+    - "Three cases, three returns. At the moment every withdrawal gives back the old balance and nil. Begin with the two cases that must be refused."
+    - "For an amount of 0 or less, return the balance and an error with your own words (fmt.Errorf or errors.New). For an amount bigger than the balance, the sentinel must be inside your error."
+    - "The second error is a fmt.Errorf whose text ends with %w, with ErrInsufficientFunds as its last value. After both tests, the subtraction is safe."
     examples:
     - call: "Withdraw(500, 200)"
       gives: "300, nil"
@@ -417,9 +419,9 @@ chapters:
   - id: parse_age
     title: 'bank.go: ParseAge(text)'
     hints:
-    - strconv.Atoi turns text into an int, or returns an error you can wrap.
-    - Wrap that error with %w so errors.Is(err, strconv.ErrSyntax) still works for the caller.
-    - After parsing, an age outside 0 to 150 is also an error.
+    - "strconv.Atoi(text) gives a number and an error. Look at the error first, before you use the number."
+    - "When Atoi fails, return 0 and a fmt.Errorf of your own, with the error from Atoi inside it. The verb is %w."
+    - "Then one more test for a number below 0 or above 150, with an error in your own words. Last comes the age with nil."
     examples:
     - call: "ParseAge(\"17\")"
       gives: "17, nil"
@@ -435,23 +437,26 @@ chapters:
   - id: save_manifest
     title: 'manifest.go: SaveManifest(van, parcels)'
     hints:
-    - A struct tag goes after a field's type, between backticks, and names its JSON key.
-    - Count is how many parcels there are, and a slice knows its own length.
-    - Build a Manifest value and give it to json.Marshal, which already returns bytes and an error.
+    - "Two places: the type Manifest decides the names of the keys, and SaveManifest decides the values. Look at the type Parcel right above for the way a tag is written."
+    - "Give Van, Count and Parcels a tag each, between backticks. Then import encoding/json."
+    - "In SaveManifest, make a Manifest value with all three fields, where the count is the length of the slice, and give it to json.Marshal. That call already returns the two results you need."
     examples:
     - call: SaveManifest("Van 7", parcels)
       gives: '{"van":"Van 7","count":1,"parcels":[...]}'
   - id: load_manifest
     title: 'manifest.go: LoadManifest(data)'
     hints:
-    - json.Unmarshal fills in a variable, so it needs that variable's address.
-    - Broken JSON makes Unmarshal return an error. Pass it on.
-    - A missing parcels key leaves the slice nil. Return an empty slice instead.
+    - "The JSON describes a whole manifest, so make an empty Manifest first and let json.Unmarshal fill it in."
+    - "Unmarshal needs the address of your variable. When it gives you an error, return nil and that error."
+    - "At the end, look at the Parcels of your manifest: when they are nil, give back []Parcel{} instead."
     examples:
-    - call: LoadManifest of two parcels
-      gives: the two parcels, nil
-    - call: 'LoadManifest of {"van":"Van 1"}'
-      gives: '[]Parcel{}, nil'
+    - call: "LoadManifest of JSON with two parcels"
+      gives: "the two parcels, nil"
+    - call: "LoadManifest of {\"van\":\"Van 1\"}"
+      gives: "[]Parcel{}, nil"
+      note: "empty, not nil"
+    - call: "LoadManifest of {\"van\": oops}"
+      gives: "nil, an error"
 - id: 12-files-and-cli
   title: Files and a command-line program
   file: chapters/15-files-and-cli.md
@@ -461,27 +466,28 @@ chapters:
   - id: read_totals
     title: 'expenses.go: ReadTotals(path)'
     hints:
-    - os.Open gives a file and an error; return the error (wrapped) when the file is missing.
-    - csv.NewReader reads rows; set FieldsPerRecord to -1 so short rows do not stop the reading.
-    - Skip the header, rows with an empty category and any row whose amount strconv.ParseFloat cannot read; add the rest per category.
+    - "Write the frame first: open the file, give back nil and the error when that fails, defer the closing, and at the end return an empty map and nil. Then fill in the loop."
+    - "Make a csv.NewReader on the file and set FieldsPerRecord to -1. In the loop, io.EOF means break, and any other error goes back to the caller. Then come the reasons to skip a row, each with an if and continue."
+    - "The category is row[1] and the amount row[2], but look at len(row) before you use them. Skip the first row, the header. After the loop, go over the map once more and round every total: times 100, math.Round, divided by 100."
     examples:
     - call: "ReadTotals(\"expenses.csv\")"
-      gives: "map[...rent:18000 shopping:4095...]"
+      gives: "map[...rent:18000 shopping:4095...], nil"
     - call: "ReadTotals(\"missing.csv\")"
-      gives: "nil, fs.ErrNotExist"
+      gives: "nil, an error"
+      note: "errors.Is finds fs.ErrNotExist"
   - id: summary_cli
     title: 'summary/main.go: the top categories'
     hints:
-    - flag.Int defines -top; flag.Parse, then flag.Arg(0) is the file path.
-    - For a missing file, print the message to os.Stderr, then end the program with exit code 1 (the os package has a function for it).
-    - 'Sort the categories by total, biggest first, and print category: amount with %.2f.'
+    - "Begin with the first lines of args.go: declare the flag, then let the flag package read the words. The path is flag.Arg(0). Print what ReadTotals gives you, just to see it."
+    - "Then the missing file: errors.Is(err, fs.ErrNotExist) finds it. Print your line with fmt.Fprintf to os.Stderr, and end the program with exit code 1 (the os package has a function for it)."
+    - "Then the order: collect the names in a slice, sort them with slices.SortFunc and cmp.Compare, with the two totals the other way round than in the example. Print the first *top names, or fewer, with %s: %.2f."
     examples:
     - call: "go run ./summary -top 2 expenses.csv"
       gives: "rent: 18000.00 / shopping: 4095.00"
       note: "two lines"
     - call: "go run ./summary missing.csv"
       gives: "File not found: missing.csv"
-      note: "stderr, exit 1"
+      note: "on standard error, exit code 1"
 - id: 13-goroutines
   title: Goroutines and channels
   file: chapters/16-goroutines.md
@@ -491,27 +497,28 @@ chapters:
   - id: fetch_all
     title: 'concurrent.go: FetchAll(items, fetch)'
     hints:
-    - go f() runs f at the same time as the rest of the program.
-    - 'Make the result slice first, and let each goroutine write only its own index: the order stays right.'
-    - A sync.WaitGroup waits until every goroutine is done before you return.
+    - "The loop and the results slice can stay. Only the line that calls fetch has to run in a goroutine of its own, one for each lap."
+    - "Count the goroutines with a sync.WaitGroup: one more before each start, Done at the end of each goroutine, and Wait after the loop, before you return."
+    - "Each goroutine writes only to results[i], its own place. The Add stands before the word go, and the Done is deferred in the first line inside. (Or use wg.Go, which does both.)"
     examples:
     - call: "FetchAll([]string{\"a\", \"b\"}, strings.ToUpper)"
       gives: "[A B]"
       note: "same order"
-    - call: "five fetches of 200 ms"
-      gives: "well under 1 s"
-      note: "all at once"
+    - call: "FetchAll with five slow items"
+      gives: "five results, in order"
+      note: "all five run at the same time"
   - id: word_counts
     title: 'concurrent.go: CountWords(texts)'
     hints:
-    - Several goroutines writing to one map at once crash the program.
-    - Protect the map with a sync.Mutex (Lock before writing, Unlock after), or send counts over a channel.
-    - Count each text's words in its own goroutine and wait for all of them with a WaitGroup.
+    - "Begin without goroutines: an empty map, a loop over the texts, and in it a loop over the words of the text in lower case. Then move the work for one text into a goroutine."
+    - "The map is shared, so make one sync.Mutex next to it. Lock before you add to the map, and unlock right after it."
+    - "After the loop over the texts, wait for all goroutines with a WaitGroup. Only then return the map. Every Lock needs its Unlock, also when a text has no words at all."
     examples:
-    - call: "CountWords([]string{\"Go is fun\", \"go GO\"})"
-      gives: "map[fun:1 go:3 is:1]"
+    - call: "CountWords([]string{\"go go\", \"Go fast\"})"
+      gives: "map[fast:1 go:3]"
     - call: "CountWords(nil)"
       gives: "map[]"
+      note: "empty, not nil"
 - id: testing
   title: Testing with go test
   file: chapters/17-testing.md
@@ -521,9 +528,9 @@ chapters:
   - id: fix_next_stop
     title: 'stops.go: make the red test green'
     hints:
-    - go test shows which test failed, its file and line, and what it got.
-    - With 3 stops the positions are 0, 1 and 2. After 2, the van goes back to 0.
-    - The remainder operator % wraps a number around. What is 3 % 3?
+    - "NextStop(2, 3) gave 3, but there is no position 3 on a route with 3 stops. The old line is right for every stop but the last one."
+    - "One way: work out index + 1 first, and give back 0 when it has reached count. Do not compare with 2 or 3, because routes have different lengths."
+    - "The short way uses the remainder. What do you get for 1 % 3, for 2 % 3 and for 3 % 3? Put the brackets around index + 1."
     examples:
     - call: NextStop(0, 3)
       gives: '1'
@@ -533,13 +540,15 @@ chapters:
   - id: test_eta
     title: 'eta_test.go: a table that catches a broken ETA'
     hints:
-    - 'Read the rules in eta.go: minutes under an hour, hours with two-digit minutes from 60 up, negative is an error.'
-    - Test the edges, where bugs live. Just under an hour, exactly one hour, and a few minutes past it.
-    - A negative number must return an error. Write a small test that checks err is not nil.
+    - "Go through the three rules in eta.go one by one. Which input would show at once that somebody has broken this rule? 45 minutes shows only one of them."
+    - "The second rule has two parts: from when on it shows hours, and the zero in front of a single minute. Choose the first value that must show hours, and one that is a few minutes past a full hour."
+    - "The third rule needs a function of its own, built like TestWithdrawRefusesNegative: call FormatETA with a negative number, and report with t.Error when the error is nil."
     examples:
-    - call: go test
-      gives: your tests pass on the real FormatETA
-      note: and fail on three broken copies of it
+    - call: "go test"
+      gives: "all your tests pass"
+      note: "on the right FormatETA"
+    - call: "your tests on each of three broken copies"
+      gives: "at least one test fails"
 - id: capstone
   title: 'Capstone: a depot report'
   file: chapters/18-capstone.md
@@ -550,21 +559,22 @@ chapters:
   - id: depot_report
     title: 'report.go: DepotReport(path)'
     hints:
-    - Count every line as you read it, blank ones too, and skip the header and blank lines.
-    - A row is bad when it has no depot, or when strconv.Atoi refuses its weight or its minutes.
-    - Start the map and the slice empty, not nil, and guard the average when nothing was delivered.
+    - "Begin with the frame: open the file, give back Report{} and the error when that fails, defer the closing, and make a report whose map and slice are empty and not nil. Return it with nil. Then write the loop of the worked example into it."
+    - "In the loop, split the line at the commas. First come all reasons for a bad line: not exactly 4 parts, an empty depot, a weight or minutes that strconv.Atoi refuses. Each time, append the line number and go on with the next line. What is left is a good row: add it to the four totals (you need one more variable for the minutes)."
+    - "After the loop, give back the error of scanner.Err() if there is one. Then, only when something was delivered: turn both numbers into float64, divide, and round to one decimal with 10 as in chapter 3."
     examples:
-    - call: DepotReport of the five lines in Guess first
-      gives: 2 delivered, 10 kg, 40.0 min
-      note: bad lines [3 4]
-    - call: DepotReport("deliveries.csv").Delivered
-      gives: '7'
+    - call: "DepotReport of the five lines in Guess first"
+      gives: "2 delivered, 10 kg, 40 min"
+      note: "bad lines [3 4]"
+    - call: "DepotReport(\"deliveries.csv\")"
+      gives: "7 delivered, 48 kg, 40.7 min"
+      note: "bad lines [6 7 10]"
   - id: busiest_depot
     title: 'report.go: BusiestDepot(r)'
     hints:
-    - Walk the PerDepot map, keeping the best depot so far.
-    - Map order is random, so a tie needs a rule of its own.
-    - On equal kilograms, keep the name that sorts first, with depot < best.
+    - "Walk through r.PerDepot and keep two things: the best name so far and its kilograms."
+    - "Map order is random, so two equal depots need a rule. Which of two names sorts first? You can compare strings with <."
+    - "Replace the best when a depot has more kilograms, or when it has the same and its name is smaller. Chapter 10's Busiest had the same two conditions."
     examples:
     - call: BusiestDepot with Pune 26, Mumbai 13
       gives: '"Pune"'

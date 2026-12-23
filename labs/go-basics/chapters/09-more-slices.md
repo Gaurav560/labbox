@@ -43,7 +43,7 @@ First, the new code: `van[:2]` leaves out the start, which means "from position 
   `99 1` says the copy called `safe` changed without touching `van`, and `3 4` is the length and capacity of `front`.
 :::
 
-:::step{type=concept title="A slice is a window onto an array"}
+:::step{type=concept title="A slice is a window onto an array" file="09-more-slices/shared.go" line="9-20"}
 A slice does not hold its numbers. The numbers live in an **array** (chapter 7's deep dive: a fixed row of values
 in memory), and the slice is a small **window** onto that array, with three parts:
 
@@ -71,7 +71,16 @@ Two envelopes with the same address lead to the same house.
 :::
 
 :::step{type=try title="Sort a copy, not the original" file="09-more-slices/sorting.go" line="12-17"}
-The `slices` package (Go 1.21 and later) has the everyday tools:
+The `slices` package (Go 1.21 and later) has the everyday tools. `sorting.go` tries five of them:
+
+```go
+weights := []int{12, 4, 9}
+sorted := slices.Clone(weights)
+slices.Sort(sorted)
+fmt.Println(weights, sorted)
+slices.Reverse(sorted)
+fmt.Println(sorted, slices.Contains(weights, 9), slices.Index(weights, 9))
+```
 
 ```bash run
 cd /workspace/09-more-slices && go run sorting.go
@@ -94,9 +103,17 @@ Line by line (`sorting.go`, lines 12 to 17):
 What if you sort without cloning? We tried it on the marks `[72 45 90 66]`: the function returned the right top two,
 `[90 72]`, and the caller's slice afterwards read `[90 72 66 45]`. The function had quietly reordered numbers that
 belonged to someone else.
+
+One more thing is worth a look. `sorted` holds ints. Does `slices.Sort` work for strings too? We gave it the slice
+`[Pune Goa Agra]`, and it came back as `[Agra Goa Pune]`. One function for many types is called a **generic** function.
+Go has them since version 1.18, from 2022 (chapter 1's timeline). Before that, its library needed one function for each
+type: `sort.Ints` for ints, `sort.Strings` for strings. In this course you use generic functions that others wrote; the
+"Go deeper" step of chapter 18 shows how you write one yourself.
 :::
 
 :::step{type=example title="Worked example: the n smallest, without damage"}
+A function that picks the n smallest numbers and leaves its input as it was (only to read, it is not in your folder):
+
 ```go
 func BottomN(numbers []int, n int) []int {
 	sorted := slices.Clone(numbers)
@@ -122,24 +139,22 @@ func BottomN(numbers []int, n int) []int {
 :::
 - [x] `9`
 - [ ] `1`
+- [ ] `0`
 :::explain
 `b := a` copies the window, not the numbers. Both look at the same array.
 :::
 :::
 
 :::step{type=task task=top_n title="Your turn: the n biggest numbers" file="09-more-slices/slicetools.go" line="4-7"}
-Open `slicetools.go` and make `TopN(numbers, n)` return the n biggest numbers, biggest first, **without changing the
-slice it was given**.
+Open `slicetools.go`. `TopN(numbers, n)` picks the n biggest numbers, biggest first, and keeps its hands off the slice
+it was given:
 
-`TopN([]int{72, 45, 90, 66}, 2)` gives `[90 72]`, `TopN([]int{5, 1}, 5)` gives `[5 1]`, and `n = 0` gives an empty slice.
-After the call, the caller's slice is still `[72 45 90 66]`.
+- `TopN([]int{72, 45, 90, 66}, 2)` gives `[90 72]`, and the caller's slice is still `[72 45 90 66]` after the call.
+- `TopN([]int{5, 1}, 5)` gives `[5 1]`: five were asked for, but there are only two.
+- `TopN([]int{3, 1, 2}, 0)` gives an empty slice.
 
-Your steps, in words:
-
-1. Import `slices`. Clone `numbers`, and work only on the clone.
-2. Sort the clone, then reverse it, so the biggest comes first.
-3. If `n` is more than the length, lower it to the length.
-4. Return the first `n` items.
+The worked example picks the smallest ones. Two of its three steps you can keep as they are: work on a copy, and never
+ask for more than there is. What about the order? One more function in `sorting.go` helps you there.
 
 ```bash run
 cd /workspace/09-more-slices && go run run.go
@@ -180,53 +195,62 @@ A set keeps each item once, like a guest list.
 :::
 
 :::step{type=task task=unique title="Your turn: each item once" file="09-more-slices/slicetools.go" line="9-12"}
-In `slicetools.go`, make `Unique(items)` return each item once, in the order it first appeared.
+`Unique(items)`, in the same file, keeps every item once, in the order in which each one first came:
 
-`Unique([]string{"Pune", "Goa", "Pune"})` gives `[Pune Goa]`, and `Unique(nil)` gives an empty slice, not `nil`.
+- `Unique([]string{"Pune", "Goa", "Pune"})` gives `[Pune Goa]`.
+- `Unique(nil)` gives an empty slice, not `nil`.
 
-Your steps, in words:
-
-1. Make an empty `seen` map and an empty result slice, `[]string{}` (not `nil`).
-2. Loop over the items. If an item is not in `seen` yet, mark it seen and append it to the result.
-3. Return the result.
+You need two things that grow while the loop goes over the items: a set that remembers what was there already, and the
+result. For every item, ask the set one question. What has to happen, in the set and in the result, when the item is
+new? And what when it is not? Then think about the beginning: what must the result be before the loop, so that it is
+right even when the loop never runs?
 
 ```bash run
 cd /workspace/09-more-slices && go run run.go
 ```
 
-The second line should read `[Pune Goa]`. Then press **Check**.
+The second line should read `[Pune Goa]`. `run.go` does not try the empty case. Add it to its `main`, and print the
+question itself, because an empty slice and a nil one look the same on the screen:
+
+```go
+fmt.Println(slicetools.Unique(nil) == nil)
+```
+
+It should say `false`. Then press **Check**.
 
 The usual slip: starting the result with `var result []string`. Every list with items works, but `Unique(nil)` then
 returns `nil`, and Check says so, because of the JSON difference above.
 
 **Why a map, and not `slices.Contains` on the result?** Both give the right answer. But `Contains` looks through the
 whole result for every item, and a map finds a key in about the same time however big it is. We timed both on 20,000
-different parcel ids on this lab's machine: the map version took about 3 milliseconds, the `Contains` version about
-215 milliseconds, roughly 70 times slower. With twice the items (40,000), the `Contains` version took 1.05 seconds,
-more than four times as long, because it does twice as many searches through a result twice as big. This is the "how many laps?" question from chapter 5.
+different parcel ids on this lab's machine: the map version took about 3 milliseconds, the `Contains` version about 0.8
+seconds, more than 200 times as long. With twice the items (40,000), the map version was still done in about 10
+milliseconds or less, and the `Contains` version took 3.5 seconds, about four times as long as before, because it does
+twice as many searches through a result twice as big. This is the "how many laps?" question from chapter 5.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 When does `append` change the array a slice shares with another slice?
 :::
-- [ ] Never
-- [x] When there is room (capacity) behind the slice
-- [ ] Always
+- [ ] Never: `append` always makes a new array
+- [x] When there is room behind the slice
+- [ ] Always: `append` never makes a new array
 :::explain
-With room left, `append` writes into the shared array. Without room, it moves everything to a new array.
+The room behind a slice is its capacity minus its length. With room left, `append` writes into the shared array. Without
+room, it makes a new array and moves everything there.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-Which line makes a truly separate copy of `van`?
+Which line makes a truly separate copy of `weights`?
 :::
-- [ ] `c := van`
-- [ ] `c := van[:]`
-- [x] `c := slices.Clone(van)`
+- [x] `c := slices.Clone(weights)`
+- [ ] `c := weights[0:len(weights)]`
+- [ ] `c := weights`
 :::explain
-The first two only make new windows onto the same array.
+The other two lines only make new windows onto the same array. Change `c[0]` there, and `weights[0]` changes too.
 :::
 :::
 
@@ -234,10 +258,12 @@ The first two only make new windows onto the same array.
 :::question
 What happens with `s[:5]` when `s` has 2 items and capacity 2?
 :::
-- [ ] It gives the 2 items
-- [x] It panics: slice bounds out of range
+- [ ] It gives the 2 items that are there
+- [ ] It gives the 2 items and three zeros
+- [x] It panics
 :::explain
-A slice can only grow up to its capacity. Check the length first.
+The message is `slice bounds out of range [:5] with capacity 2`. A window can only reach to the end of its array. Check
+the length first.
 :::
 :::
 

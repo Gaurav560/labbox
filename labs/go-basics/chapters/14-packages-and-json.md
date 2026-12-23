@@ -20,8 +20,9 @@ JSON.
 :::
 
 :::step{type=concept title="Packages and modules"}
-Every Go file belongs to a **package**: the first line says which. All the files in one folder are one package, and
-they share everything: a function in one file can call a lower-case function in another file of the same folder.
+Every Go file belongs to a **package**: the line that begins with `package`, near the top, says which. All the files in
+one folder are one package, and they share everything: a function in one file can call a lower-case function in another
+file of the same folder.
 (The `//go:build ignore` files in this course are the exception from chapter 1: each is its own little program.)
 
 A **module** is a whole project: a folder with a `go.mod` file at the top, and every package in the folders below it.
@@ -69,6 +70,19 @@ type Parcel struct {
 	secret  string
 	Fragile bool
 }
+
+func main() {
+	p := Parcel{ID: "P-101", Weight: 4, secret: "only Go sees me", Fragile: true}
+	data, err := json.Marshal(p)
+	fmt.Println(string(data), err)
+
+	var back Parcel
+	err = json.Unmarshal([]byte(`{"id":"P-202","weight_kg":9,"city":"Goa","colour":"red"}`), &back)
+	fmt.Printf("%+v %v\n", back, err)
+
+	err = json.Unmarshal([]byte(`{"id": 42}`), &back)
+	fmt.Println(err)
+}
 ```
 
 ```bash run
@@ -92,13 +106,14 @@ Read the first line closely (it comes from lines 20 to 22):
 
 Lines two and three are JSON going the other way, into a Go struct; the next step explains them.
 
-Tags are fussy about their spelling, and the compiler does not check them, but `go vet` (chapter 6) does. We tried
-two broken tags. `` `json:van` `` (no quotes around the name) and `` `json: "count"` `` (a space after the colon)
-both made `go vet` say `struct field tag ... not compatible with reflect.StructTag.Get: bad syntax for struct tag
-value`. Check runs `go vet` first, so a broken tag shows up there as "does not compile".
+Tags are fussy about their spelling, and the compiler does not check them. We tried two broken ones,
+`` `json:van` `` (no quotes around the name) and `` `json: "van"` `` (a space after the colon). Both compiled, the
+program ran, and the key in the JSON was simply `Van` again, as if there were no tag. `go vet` (chapter 6) does look at
+tags. It said `struct field tag ... not compatible with reflect.StructTag.Get: bad syntax for struct tag value` about both.
+So when a tag seems to do nothing, ask `go vet`; Check asks it too, and tells you the line.
 :::
 
-:::step{type=concept title="JSON in, JSON out"}
+:::step{type=concept title="JSON in, JSON out" file="14-packages-and-json/json.go" line="19-30"}
 Two functions do the work (`import "encoding/json"`):
 
 ```go
@@ -110,9 +125,9 @@ err = json.Unmarshal(data, &back)   // JSON bytes fill in a Go value
 languages say serialise and deserialise.)
 
 - `Marshal` gives `[]byte` (chapter 8: bytes), which `string(data)` turns into text.
-- `Unmarshal` needs a **pointer** (`&back`, chapter 11), because it has to change your variable. We left out the `&`:
-  it compiled, `go vet` warned `call of Unmarshal passes non-pointer as second argument`, and when run, `Unmarshal`
-  returned the error `json: Unmarshal(non-pointer main.M)`.
+- `Unmarshal` needs a **pointer** (`&back`, chapter 11), because it has to change your variable. We left out the `&` in a
+  small program with a struct `M`. It compiled, but `Unmarshal` returned the error `json: Unmarshal(non-pointer main.M)`,
+  and `go vet` warned `call of Unmarshal passes non-pointer as second argument`.
 - Unknown keys, like `colour` in line two, are ignored. Missing keys leave the zero value: line two has no
   `Fragile`, so it is `false`.
 - Keys are matched without caring about capitals when no exact match exists: `{"VAN":"Van 9"}` filled a field tagged
@@ -121,7 +136,9 @@ languages say serialise and deserialise.)
   panic: line three. Broken JSON too: `{"van": oops}` gave `invalid character 'o' looking for beginning of value`.
 :::
 
-:::step{type=example title="Worked example: saving a delivery"}
+:::step{type=example title="Worked example: a delivery, saved and loaded"}
+Two functions for one small type, a stop and how many minutes it took (only to read, it is not in your folder):
+
 ```go
 type Delivery struct {
 	Stop    string `json:"stop"`
@@ -132,84 +149,114 @@ func SaveDelivery(stop string, minutes int) ([]byte, error) {
 	return json.Marshal(Delivery{Stop: stop, Minutes: minutes})
 }
 
-// SaveDelivery("MG Road", 25) gives {"stop":"MG Road","minutes":25}
+func LoadDelivery(data []byte) (Delivery, error) {
+	var d Delivery
+	if err := json.Unmarshal(data, &d); err != nil {
+		return Delivery{}, fmt.Errorf("load delivery: %w", err)
+	}
+	return d, nil
+}
 ```
 
-1. Tags choose the JSON keys, in the style the other systems expect: small letters, with an underscore between
+| We called | and got |
+|---|---|
+| `SaveDelivery("MG Road", 25)` | `{"stop":"MG Road","minutes":25}` and `nil` |
+| `LoadDelivery` with that JSON | `{MG Road 25}` and `nil` |
+| `LoadDelivery` with `{"stop":"MG Road","minutes":"soon"}` | an empty `Delivery` and the error `load delivery: json: cannot unmarshal string into Go struct field Delivery.minutes of type int` |
+| `LoadDelivery` with `{"stop":"MG Road"}` | `{MG Road 0}` and `nil` |
+
+1. The tags choose the JSON keys, in the style the other systems expect: small letters, with an underscore between
    words, are common in JSON.
-2. Build the struct value with a struct literal (chapter 10), then `json.Marshal` it.
-3. `Marshal` already returns `([]byte, error)`, the same two results `SaveDelivery` promises, so its call can be
-   returned directly.
+2. `SaveDelivery` builds the struct value (chapter 10) and hands it to `json.Marshal`. That already returns
+   `([]byte, error)`, the same two results `SaveDelivery` promises, so its call can be returned directly.
+3. `LoadDelivery` goes the other way. It makes an empty `Delivery`, lets `Unmarshal` fill it in through its address, and
+   passes an error on with a few words of its own (chapter 13).
+4. The last row is worth a second look: a missing key is **not** an error. The field just keeps its zero value.
 :::
 
 :::step{type=task task=save_manifest title="Your turn: save a manifest" file="14-packages-and-json/manifest.go" line="11-22"}
-Open `manifest.go`. Give each field of `Manifest` a json tag, so the keys are `van`, `count` and `parcels`, then make
-`SaveManifest(van, parcels)` give back the JSON of a `Manifest` for that van, with `Count` set to how many parcels there
-are.
+A manifest is the list of what a van carries. `manifest.go` has the types for it: `Parcel`, whose tags are there already,
+and `Manifest`, which has none yet. `SaveManifest(van, parcels)` turns one van's manifest into JSON:
 
-Your steps, in words:
+- The keys of the JSON are `van`, `count` and `parcels`, all in small letters.
+- `count` says how many parcels there are. Whoever calls `SaveManifest` does not tell you that number.
+- For Van 7 with one parcel, the JSON is
+  `{"van":"Van 7","count":1,"parcels":[{"id":"P-101","weight_kg":4,"city":"Pune"}]}`.
 
-1. After each of the three fields, add a tag in backticks, exactly like the `Parcel` struct above it does.
-2. Import `encoding/json`.
-3. In `SaveManifest`, build a `Manifest` with the van, `len(parcels)` as the count, and the parcels, and return
-   `json.Marshal` of it, like the worked example.
+So there is work in two places, in the type and in the function. What does each of them decide about the JSON?
 
 ```bash run
 cd /workspace/14-packages-and-json && go run run.go
 ```
 
-The first line should read
-`{"van":"Van 7","count":1,"parcels":[{"id":"P-101","weight_kg":4,"city":"Pune"}]} <nil>`. Then press **Check**.
+The first line should be the JSON from above, with `<nil>` behind it. Then press **Check**.
 
-The usual slip: forgetting the tags. The JSON then uses the Go names, `{"Van":"Van 7","Count":...}`, and Check says
-which key is missing.
+The usual slips, each one tried on this lab's machine:
+
+- `{"Van":"Van 7","Count":1,...` has the names from Go, not those from the task. The tags are missing, or Go cannot read
+  them.
+- `more than one character in rune literal`: the tag stands in single quotes. A tag stands between backticks
+  (`` ` ``). On most keyboards that key is at the top left, above Tab.
+- `"count":0`: nobody has filled in `Count`. A struct does not count its own parcels.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-A struct has a field `price int` (small p). What happens to it in `json.Marshal`?
+The JSON `{"van":"Van 1"}` has no key `parcels`. We unmarshal it into `var m Manifest`. What is `m.Parcels` after that?
 :::
-- [ ] It becomes `"price"`
-- [x] It is left out
-- [ ] A compile error
+- [ ] An empty slice with no items, `[]Parcel{}`
+- [x] `nil`
+- [ ] Nobody can say, because `Unmarshal` returns an error
 :::explain
-Lower-case fields are not exported, so the `json` package cannot see them.
+A missing key is no error. The field keeps its zero value, and for a slice that is `nil`. Printed, it looks just like an
+empty slice. The next task shows where the difference counts.
 :::
 :::
 
 :::step{type=task task=load_manifest title="Your turn: load it back" file="14-packages-and-json/manifest.go" line="24-28"}
-In `manifest.go`, make `LoadManifest(data)` give back the parcels in a manifest's JSON:
+`LoadManifest(data)`, in the same file, gets such JSON as bytes and gives back only its parcels:
 
-- broken JSON returns an error (pass on the one from `json.Unmarshal`, wrapped if you like, chapter 13);
-- a manifest with no `"parcels"` key at all returns an **empty slice, not nil**, and no error.
+- JSON with two parcels gives those two parcels and `nil`.
+- Broken JSON, like `{"van": oops}`, gives an error. `json.Unmarshal` tells you about it; pass that on, with or without
+  words of your own.
+- A manifest with no `parcels` at all, `{"van":"Van 1"}`, is fine: no error, and an **empty slice, not nil**.
 
-Why "not nil"? Chapter 9 said it: a nil slice turned into JSON becomes `null`. We marshalled a manifest with a nil
-list and got `"parcels":null`; with an empty slice, `"parcels":[]`. A program that sends this list on to the phone
-app should send `[]`, which every app can loop over.
+Why "not nil"? A nil slice turned into JSON becomes `null`: we marshalled a manifest with a nil list and got
+`"parcels":null`. With an empty slice it was `"parcels":[]`. A program that sends this list on to the phone app should
+send `[]`, which every app can loop over.
 
-Your steps, in words:
-
-1. Make a `Manifest` variable with `var m Manifest`.
-2. `json.Unmarshal(data, &m)`. If it returns an error, return `nil` and that error (wrapped with `%w` if you like).
-3. If `m.Parcels` is `nil` (the key was missing), return `[]Parcel{}` and `nil`.
-4. Otherwise return `m.Parcels` and `nil`.
+Your function returns only the parcels, but the JSON describes a whole manifest. Into which type do you unmarshal? And
+after your answer to "Guess first", what is left to do before you return?
 
 ```bash run
 cd /workspace/14-packages-and-json && go run run.go
 ```
 
-The second line should read `[{P-202 9 Goa}] <nil>`. Then press **Check**.
+The second line should read `[{P-202 9 Goa}] <nil>`. `run.go` does not try a manifest without parcels. Add these two lines at
+the end of its `main`:
+
+```go
+parcels, err = manifest.LoadManifest([]byte(`{"van":"Van 1"}`))
+fmt.Println(parcels == nil, err)
+```
+
+They should print `false <nil>`. (A plain `fmt.Println(parcels)` would not help you here: a nil slice and an empty one
+look the same on the screen.) Then press **Check**.
+
+The usual slip, tried on this lab's machine: `json: Unmarshal(non-pointer manifest.Manifest)`. `Unmarshal` got a copy of
+your variable instead of its address (chapter 11).
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 What is the import path of the package in folder `14-packages-and-json` of module `labbox/lab`?
 :::
-- [ ] `14-packages-and-json`
 - [x] `labbox/lab/14-packages-and-json`
-- [ ] `manifest`
+- [ ] `labbox/lab/14-packages-and-json/manifest`
+- [ ] `14-packages-and-json`
 :::explain
-Module path plus folder. `manifest` is the package's name, which you use in code after importing it.
+The module's name, a slash, then the folder. `manifest` is the name of the package: you use it in the code after the
+import, and it is not part of the path.
 :::
 :::
 
@@ -217,10 +264,12 @@ Module path plus folder. `manifest` is the package's name, which you use in code
 :::question
 Why does `json.Unmarshal(data, &m)` take `&m`?
 :::
+- [ ] A copy of `m` would work as well, but it would be slower
+- [ ] It returns a new struct, and `&m` says where the old one was
 - [x] It has to fill in `m`, so it needs its address
-- [ ] `&` makes it faster
 :::explain
-A function given a copy could not change your variable (chapter 11).
+A function that gets a copy cannot change your variable (chapter 11). `Unmarshal` returns only an error; the data goes
+straight into `m`.
 :::
 :::
 
@@ -228,10 +277,11 @@ A function given a copy could not change your variable (chapter 11).
 :::question
 What does `json:"city,omitempty"` do when the city is `""`?
 :::
-- [ ] Writes `"city":""`
-- [x] Leaves the key out
+- [x] It leaves the key out
+- [ ] It writes `"city":""`
+- [ ] It writes `"city":null`
 :::explain
-`omitempty` skips zero values: empty strings, 0, false, nil.
+`omitempty` leaves out everything that is empty: `""`, `0`, `false`, `nil`, and a slice or a map with nothing in it.
 :::
 :::
 
@@ -244,7 +294,11 @@ downloaded again and its fingerprint differs, Go refuses it, so nobody can swap 
 outside modules at all, and fewer outside modules means fewer things to update and fewer places for a security hole.
 
 **Pretty JSON.** `json.MarshalIndent(v, "", "  ")` adds new lines and two spaces of indent, for people to read.
-Maps come out with their keys sorted: we marshalled `{"b": 2, "a": 1}` and got `a` first.
+Maps come out with their keys sorted: we marshalled a map with `"b": 2` and `"a": 1` and got `{"a":1,"b":2}`.
+
+**A struct is never empty.** `omitempty` does not leave out a struct inside your struct: ours came out as
+`"inner":{"id":"","weight_kg":0}`. Since Go 1.24 (2025) the tag `omitzero` does that: it leaves out a field that has its
+zero value.
 
 **json.Decoder.** `json.NewDecoder(resp.Body).Decode(&m)` reads JSON straight from a file or a network connection
 (any `io.Reader`, chapter 12), without loading it all into memory first.

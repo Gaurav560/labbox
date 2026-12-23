@@ -33,6 +33,13 @@ func dispatch(van string, count int) error {
 	}
 	return nil
 }
+
+func main() {
+	err := dispatch("Van 7", 10)
+	fmt.Println(err)
+	fmt.Println(errors.Is(err, ErrNoRoom), err == ErrNoRoom)
+	fmt.Println(errors.Unwrap(errors.Unwrap(err)) == ErrNoRoom)
+}
 ```
 
 ```bash run
@@ -45,7 +52,7 @@ true false
 true
 ```
 
-Read the code from the bottom up, the way the error travels:
+Read the functions from the top down. That is the way the error travels, from the deepest one to `main`:
 
 - Line 11 makes one error value, `ErrNoRoom`, once, with a capital `E` so other packages could use it too.
 - Lines 13 to 18: `load` returns an `error` only (no other result). With 10 or more parcels it returns a new error
@@ -89,99 +96,107 @@ A known error stored in a variable, like `ErrNoRoom`, is called a **sentinel err
 
 :::
 
-:::step{type=example title="Worked example: a load that refuses"}
-```go
-var ErrTooHeavy = errors.New("too heavy")
+:::step{type=example title="Worked example: a depot nobody knows"}
+A function that looks up how far away a depot is, and one way to use it (only to read, it is not in your folder):
 
-func Load(capacity, kg int) (int, error) {
-	if kg <= 0 {
-		return capacity, fmt.Errorf("invalid weight %d", kg)
+```go
+var ErrUnknownDepot = errors.New("unknown depot")
+
+func Kilometres(distances map[string]int, depot string) (int, error) {
+	km, ok := distances[depot]
+	if !ok {
+		return 0, fmt.Errorf("distance to %q: %w", depot, ErrUnknownDepot)
 	}
-	if kg > capacity {
-		return capacity, fmt.Errorf("load %d kg into %d kg of room: %w", kg, capacity, ErrTooHeavy)
+	return km, nil
+}
+
+func main() {
+	distances := map[string]int{"Pune": 150, "Nashik": 170}
+	km, err := Kilometres(distances, "Goa")
+	fmt.Println(km, err)
+	if errors.Is(err, ErrUnknownDepot) {
+		fmt.Println("Ask the office for the route.")
 	}
-	return capacity - kg, nil
 }
 ```
 
-1. A nonsense value gets its own error, made with `fmt.Errorf` so the message names the bad value. It is checked
-   **first**: see the slip in the task below for why the order matters.
-2. The known problem wraps the sentinel with `%w`, so callers can check `errors.Is(err, ErrTooHeavy)`.
-3. On every error, the room is returned **unchanged**: a refused load must never half-happen.
+```text
+0 distance to "Goa": unknown depot
+Ask the office for the route.
+```
 
-Your `Withdraw` has exactly this shape.
+1. `km, ok := distances[depot]` is chapter 10's comma ok form. Without it, an unknown depot would be 0 kilometres away.
+2. The new error says which depot was asked for, and `%w` puts `ErrUnknownDepot` inside. People read the words. The
+   code of the caller asks `errors.Is`.
+3. Why a sentinel here? Because the caller wants to **do** something about this one problem. An error that nobody needs to
+   tell apart is fine without one: `fmt.Errorf` with plain words, or `errors.New` (chapter 7).
 :::
 
 :::step{type=task task=withdraw title="Your turn: a withdrawal that refuses" file="13-errors-in-depth/bank.go" line="9-13"}
-Open `bank.go` (the depot's **petty cash**: the small amount of money kept at the depot for small expenses) and
-finish `Withdraw(balance, amount)`:
+`bank.go` looks after the depot's **petty cash**, the small box of money for small expenses. `Withdraw(balance, amount)`
+takes an amount out of it and gives back the new balance and an error:
 
-- give back the new balance;
-- an amount of 0 or less returns an error;
-- an amount bigger than the balance returns an error that **wraps** `ErrInsufficientFunds`, so `errors.Is` finds it;
-- on any error, return the balance unchanged.
+- `Withdraw(500, 200)` gives `300` and `nil`. Taking everything is allowed: `Withdraw(500, 500)` gives `0` and `nil`.
+- `Withdraw(100, 250)` gives `100`, because nothing was taken out, and an error with `ErrInsufficientFunds` inside.
+- `Withdraw(100, 0)` and `Withdraw(100, -50)` give `100` and an error too. But the box has enough money for them, so this
+  error has words of its own, and `ErrInsufficientFunds` must not be inside.
 
-Your steps, in words:
-
-1. Import `fmt` as well as `errors`.
-2. First, if the amount is 0 or less, return the balance and an error made with `fmt.Errorf` that names the amount.
-3. Then, if the amount is more than the balance, return the balance and a `fmt.Errorf` error whose format ends with
-   `%w`, with `ErrInsufficientFunds` as its last value.
-4. Otherwise return `balance - amount` and `nil`.
+So there are two ways to refuse. Which one does the code of the caller want to recognise? And what would happen to the
+balance if you forgot the other one? Work out `100 - (-50)`.
 
 ```bash run
 cd /workspace/13-errors-in-depth && go run run.go
 ```
 
-The first two lines should read `300 <nil>`, then your insufficient-funds message followed by `true`. Then press
-**Check**; it also checks that taking the whole balance (500 of 500) is allowed.
+The first two lines should be `300 <nil>`, and your message about too little money with `true` behind it. Then press
+**Check**.
 
 The usual slips:
 
-- Wrapping with `%v`: the message looks right, `errors.Is` gives `false`, and Check says so.
-- Leaving out the "0 or less" test: `Withdraw(100, -50)` is not bigger than the balance, so it passes the second
-  test, and `100 - (-50)` gives a balance of `150`. Taking out a negative amount puts money in.
+- `%v` instead of `%w`: the message looks right, but `errors.Is` gives `false`, and Check says so.
+- No test for "0 or less": -50 is not bigger than the balance, so it passes the other test, and the new balance is `150`.
+  Taking out a negative amount puts money in.
+- Giving back `0` with the error. A program that goes on with this number has just lost its 100 rupees. A withdrawal that
+  is refused changes nothing.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-`err := fmt.Errorf("oops: %v", ErrNoRoom)`. What is `errors.Is(err, ErrNoRoom)`?
+`99999999999999999999` is a whole number, but it is bigger than any `int`. What does
+`strconv.Atoi("99999999999999999999")` give you?
 :::
-- [ ] `true`
-- [x] `false`
+- [ ] The biggest number that fits into an `int`, and no error
+- [ ] The number 0 and the error `invalid syntax`
+- [x] An error that says `value out of range`
 :::explain
-`%v` only copies the text. Only `%w` keeps the original error inside, where `errors.Is` can find it.
+It is written like a number, so nothing is wrong with the syntax. It only does not fit. `strconv` has a sentinel error for
+each of the two problems, and in the next task you keep them for the caller.
 :::
 :::
 
 :::step{type=task task=parse_age title="Your turn: wrap what strconv tells you" file="13-errors-in-depth/bank.go" line="15-18"}
-In `bank.go`, make `ParseAge(text)` read a whole number from 0 to 150:
+`ParseAge(text)`, in the same file, reads an age that somebody typed: a whole number from 0 to 150.
 
-- text that is not a number returns an error that **wraps** `strconv`'s error with `%w`, so the caller can still find
-  `strconv.ErrSyntax` inside;
-- a number outside 0 to 150 returns an error.
+- `ParseAge("42")` gives `42` and `nil`. `0` and `150` are good ages too.
+- `ParseAge("abc")`, `ParseAge("")` and `ParseAge("12.5")` give `0` and an error with `strconv`'s own error inside.
+- `ParseAge("-1")` and `ParseAge("151")` give `0` and an error of your own.
 
-`strconv` has sentinel errors of its own: `strconv.ErrSyntax` (not a number at all) and `strconv.ErrRange` (a number
-too big for an `int`: `strconv.Atoi("99999999999999999999")` gave `value out of range`). The error from `Atoi` wraps
-one of them.
-
-Your steps, in words:
-
-1. Import `strconv`. Call `strconv.Atoi(text)`.
-2. If it failed, return `0` and a `fmt.Errorf` error that says which text was wrong and wraps `err` with `%w`.
-3. If the number is below 0 or above 150, return `0` and an error.
-4. Otherwise return the age and `nil`.
+`strconv` has two sentinel errors: `strconv.ErrSyntax` (not a whole number at all) and `strconv.ErrRange` (too big for an
+`int`). The error that `strconv.Atoi` gives you already wraps one of them, and it knows which text was wrong. So what do
+you put inside your own error, so that the caller can still find all of that? And why is there nothing to wrap for
+`"151"`?
 
 ```bash run
 cd /workspace/13-errors-in-depth && go run run.go
 ```
 
-The last two lines should read `42 <nil>`, then your error for `"forty"`. With the solution's wording it reads
-`age "forty": strconv.Atoi: parsing "forty": invalid syntax`: your words first, then strconv's. Then press **Check**.
+The last two lines should be `42 <nil>`, then `0` and your error for `"forty"`. Ours read
+`0 age "forty": strconv.Atoi: parsing "forty": invalid syntax`: first our words, then those of `strconv`. Then press
+**Check**.
 
-The usual slip: making a fresh error, `errors.New("not a number")`. The message is fine, but strconv's error is
-lost, so `errors.Is(err, strconv.ErrSyntax)` is `false`. Check also opens your error with `errors.As` (see Go deeper),
-which needs strconv's error inside as well.
+The usual slip: making a fresh error, `errors.New("not a number")`. The message is fine, but the error of `strconv` is
+lost, so `errors.Is(err, strconv.ErrSyntax)` is `false`. Wrapping only the sentinel, `strconv.ErrSyntax`, loses the wrong
+text; Check looks for the whole error, with `errors.As` (see Go deeper).
 :::
 
 :::step{type=try title="defer: clean up on the way out" file="13-errors-in-depth/defer.go" line="8-17"}
@@ -213,8 +228,16 @@ deferred last, so it ran first. Go programs write `defer f.Close()` right after 
 forgotten (chapter 15).
 
 One detail catches people out: the **values** given to a deferred call are worked out at once, when the `defer` line
-runs, not later. We tried `x := 1; defer fmt.Println("deferred sees", x); x = 2`: it printed `x is now 2` first and
-then `deferred sees 1`.
+runs, not later. We tried these four lines in a function:
+
+```go
+x := 1
+defer fmt.Println("deferred sees", x)
+x = 2
+fmt.Println("x is now", x)
+```
+
+It printed `x is now 2` first, and then `deferred sees 1`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -222,8 +245,8 @@ then `deferred sees 1`.
 Which verb in `fmt.Errorf` keeps the original error inside the new one?
 :::
 - [ ] `%v`
-- [ ] `%s`
 - [x] `%w`
+- [ ] `%s`
 :::explain
 `%w` wraps. `%v` and `%s` copy the text only.
 :::
@@ -233,10 +256,11 @@ Which verb in `fmt.Errorf` keeps the original error inside the new one?
 :::question
 A function has `defer fmt.Println("A")` then `defer fmt.Println("B")`. What prints when it returns?
 :::
-- [ ] A then B
-- [x] B then A
+- [x] First B, then A
+- [ ] First A, then B
+- [ ] Only B, because the second `defer` replaces the first
 :::explain
-Deferred calls run last in, first out.
+Every deferred call runs, last in, first out: B was deferred last, so it comes first.
 :::
 :::
 
@@ -244,10 +268,12 @@ Deferred calls run last in, first out.
 :::question
 Why compare with `errors.Is(err, ErrNoRoom)` instead of `err == ErrNoRoom`?
 :::
+- [ ] Because Go cannot compare two errors with `==` at all
+- [ ] Because `errors.Is` compares the texts of the two errors
 - [x] Because the error may be wrapped in other errors
-- [ ] Because `==` does not work on errors
 :::explain
-`==` only matches the exact same error. `errors.Is` looks through every layer of wrapping.
+`==` works, but it is only true for the very same error. `errors.Is` looks through every layer of wrapping, and it never
+looks at the text.
 :::
 :::
 
@@ -258,7 +284,9 @@ sentence.
 
 **errors.As.** `var le *LoadError; if errors.As(err, &le) { fmt.Println(le.Van) }` finds an error of a **type** inside
 the wrapping, and hands it to you. We wrapped a `&LoadError{"Van 7", 40}` and `errors.As` gave back `Van 7 40`.
-`strconv`'s errors are of the type `*strconv.NumError`, which is what this chapter's check looks for.
+`strconv`'s errors are of the type `*strconv.NumError`, which is what this chapter's check looks for. Since Go 1.26 (2026)
+there is a shorter way that needs no variable first: `if le, ok := errors.AsType[*LoadError](err); ok { ... }`. The type
+stands in square brackets, because `AsType` is a generic function (chapter 9).
 
 **errors.Join.** `errors.Join(err1, err2)` (Go 1.20) combines several errors into one, for "three of the ten parcels
 failed". Printed, each error is on its own line, and `errors.Is` looks inside every one of them.

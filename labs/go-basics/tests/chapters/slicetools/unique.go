@@ -1,0 +1,38 @@
+package main
+
+import (
+	"slices"
+
+	slicetools "labbox/lab/09-more-slices"
+	"labbox/lab/check/kit"
+)
+
+func unique() {
+	for _, c := range []struct{ items, want []string }{
+		{[]string{"Pune", "Goa", "Pune"}, []string{"Pune", "Goa"}},
+		{[]string{"box", "tape", "box", "label", "tape"}, []string{"box", "tape", "label"}},
+		{[]string{"a", "a", "a"}, []string{"a"}},
+		{[]string{"b", "a"}, []string{"b", "a"}},
+		{[]string{"Pune", "Goa", "Agra", "Goa", "Surat", "Kochi", "Delhi", "Pune", "Nashik", "Indore"}, []string{"Pune", "Goa", "Agra", "Surat", "Kochi", "Delhi", "Nashik", "Indore"}},
+	} {
+		call := kit.Call("Unique(%q)", c.items)
+		for range 100 { // an answer that reads the items out of a map has the right order now and then, by luck
+			got := slicetools.Unique(c.items)
+			if slices.Equal(got, c.want) {
+				continue
+			}
+			why := ""
+			if slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(c.want))) {
+				why = "The items are right, but they must stay in the order in which each one first came. (A map does not keep an order.)"
+			}
+			kit.Fail(c.want, got, "%s gave %q, but it should be %q. %s", call, got, c.want, why)
+		}
+	}
+	call := kit.Call("Unique(nil)")
+	if got := slicetools.Unique(nil); got == nil {
+		kit.Fail("[]string{}", "nil", "%s gave nil, but it should be an empty slice, []string{}. Start your result with that, and it is right for every list.", call)
+	} else if len(got) > 0 {
+		kit.Fail("[]", got, "%s gave %q, but no items go in, so none should come out.", call, got)
+	}
+	kit.Pass("Each item once, in the order it first came, and an empty slice instead of nil when there is nothing.")
+}

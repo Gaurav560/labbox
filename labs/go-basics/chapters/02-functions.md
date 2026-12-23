@@ -90,9 +90,9 @@ Each output line comes from one line of `main`:
    between, just as if you had written `fmt.Println(4, 5)`.
 2. Line 19 calls `describe` with a string and a number. Inside it, line 13, `m, s := minutesAndSeconds(seconds)`,
    catches both answers in two new variables at once: `m` is 150 and `s` is 15 (9015 seconds is 150 minutes and 15
-   seconds). Line 14 builds the text with `fmt.Sprintf`, which works like `Println` but gives the text back instead of
-   printing it. In its first argument, the **format**, each `%s` is replaced by the next string and each `%d` by the
-   next whole number, in order: `name`, then `m`, then `s`.
+   seconds). Line 14 builds the text with `fmt.Sprintf`. It prints nothing: it gives the finished text back, and here
+   `return` hands it on. Its first argument is the **format**, a text with gaps. Each `%s` in it is replaced by the next
+   string and each `%d` by the next whole number, in order: `name`, then `m`, then `s`.
 3. Line 20, `m, _ := minutesAndSeconds(130)`, keeps only the minutes. The underscore `_` is called the **blank
    identifier**: it means "I do not need this one". It is how you tell Go you are throwing a value away **on purpose**
    (remember from chapter 1: Go refuses unused variables). Line 21 prints `2`, because 130 seconds is 2 minutes and 10
@@ -118,9 +118,9 @@ cd /workspace/02-functions && go run missing.go
 ```
 
 Go refused to build it. Line 13, column 23 is right after `describe(`, where the arguments start. And the message is
-exact: you **have** one string, it **wants** a string and an int. In JavaScript, by comparison, a missing argument
-quietly becomes `undefined`, and the program carries on and may print a wrong answer. Go catches it before anything
-runs. (To make it run, pass a number as well, for example `describe("Pune to Mumbai", 9015)`.)
+exact: you **have** one string, it **wants** a string and an int. In some languages, JavaScript for example, a missing
+argument quietly becomes "nothing", and the program carries on and may print a wrong answer. Go catches it before
+anything runs. (To make it run, pass a number as well, for example `describe("Pune to Mumbai", 9015)`.)
 :::
 
 :::step{type=example title="Worked example: a function that builds text"}
@@ -139,7 +139,7 @@ Welcome("Pune")   // "Welcome to Pune!"
    **exported**. A small letter, like `minutesAndSeconds`, keeps it private to its own package. That is Go's whole
    rule for public and private: no extra keywords, just the first letter.
 
-Your first task has this shape, with different words.
+Your first task is a function of this kind, with other words.
 :::
 
 :::step{type=concept title="Where your functions live" file="02-functions/run.go" line="4-15"}
@@ -180,33 +180,43 @@ cd /workspace/02-functions && go run run.go
 0
 ```
 
-The first line is empty, because `Greeting` still returns `""` (an empty string), and the second is `0`. Those are
-the placeholder values in the starter. The two tasks replace them.
+The first line is empty, because `Greeting` still returns `""` (an empty string), and the second is `0`. Both only
+hold the place, so that the file compiles from the start. The two tasks replace them.
+
+`run.go` is yours as well, here and in almost every later chapter. Change the values in it, or add a line to its `main`
+with a case of your own, and run it as often as you like: Check never looks at this file. It is also the right place for
+such a line. At the bottom of `hello.go`, `fmt.Println(Greeting("Asha"))` would stand outside of every function, and Go
+refuses that: `syntax error: non-declaration statement outside function body`.
 :::
 
 :::step{type=task task=greeting title="Your turn: a greeting" file="02-functions/hello.go" line="4-7"}
-Open `hello.go` and make `Greeting(name)` return `"Hello, <name>!"`: `Greeting("Asha")` gives `"Hello, Asha!"`. Mind the
-comma, the space and the exclamation mark: the check compares the text exactly.
+Open `hello.go`. `Greeting(name)` should build the welcome text for one customer: the word `Hello`, a comma and a space,
+the name, and an exclamation mark. So `Greeting("Asha")` gives `"Hello, Asha!"`. Check compares the text exactly, letter
+by letter.
 
-Your steps, in words:
+At the moment the function gives back `""`. What you change is the part after the word `return`. The worked example
+shows the technique: pieces of text, and `+` between them. Before you write, decide which parts of the text are always
+the same, and which part comes from `name`.
 
-1. Replace `return ""` with a `return` that joins three pieces with `+`: the text `Hello` with its comma and space,
-   then `name`, then the exclamation mark.
-2. Run `go run run.go` and look at the first line.
+Then run it. The first line should be `Hello, Asha!`:
 
 ```bash run
 cd /workspace/02-functions && go run run.go
 ```
 
-Then press **Check**. The check also tries other names, and an empty name, which must give `"Hello, !"`.
+Then press **Check**. It tries other names too, and an empty name. With an empty name only the name is missing:
+`"Hello, !"`.
 
 The usual slips, each one tried on this lab's machine:
 
 - A missing comma or space: the program runs and prints `Hello Asha!`; Check shows what it wanted next to what you
   returned.
-- Forgetting the word `return`, writing just `"Hello, " + name + "!"` on the line: Go answers
-  `"Hello, " + name + "!" (value of type string) is not used` and then `missing return`. A function with a result
-  type must say `return`.
+- Forgetting the word `return`, so that the line holds only the joined text. We did this to `Welcome` from the worked
+  example, and Go answered `"Welcome to " + city + "!" (value of type string) is not used`, and then `missing return`.
+  A function with a result type must say `return`.
+- Printing instead of returning: `fmt.Println(...)` in the body, with the `return ""` still under it. The greeting
+  appears on the screen, but it is printed by the function, not given back: whoever called `Greeting` still gets an empty
+  text. A function that others use gives its result back with `return`, and the caller decides what to do with it.
 :::
 
 :::step{type=concept title="Numbers and arithmetic"}
@@ -232,23 +242,24 @@ both `int`. Your next task uses exactly that.
 :::question
 `func twice(n int) int { return n * 2 }`. What happens with `twice("7")`?
 :::
-- [ ] It gives `14`
-- [ ] It gives `"77"`
-- [x] It does not compile: a string is not an int
+- [x] It does not compile
+- [ ] It gives `14`, because Go turns the text into a number
+- [ ] It gives `"77"`, the text two times
 :::explain
-Go checks every argument's type before running. JavaScript would quietly turn `"7"` into 7; Go refuses.
+`"7"` is a string and `n` is an int. Go checks the type of every argument before anything runs, and refuses:
+`cannot use "7" (untyped string constant) as int value in argument to twice`. JavaScript would quietly turn `"7"` into
+7. Go never does that for you; chapter 7 shows how to turn text into a number yourself.
 :::
 :::
 
 :::step{type=task task=total_minutes title="Your turn: hours and minutes" file="02-functions/hello.go" line="9-12"}
-In `hello.go`, make `TotalMinutes(hours, minutes)` return the total number of minutes: `TotalMinutes(2, 15)` gives
-`135`, and `TotalMinutes(0, 45)` gives `45`.
+The second function in `hello.go` turns a time into minutes only. Two hours and fifteen minutes are 135 minutes, so
+`TotalMinutes(2, 15)` gives `135`, and `TotalMinutes(0, 45)` gives `45`.
 
-Your steps, in words:
+Work it out on paper first: what do you do with the 2, and what with the 15? Then write the same sum with the names
+`hours` and `minutes`, and give it back where the function now gives back `0`.
 
-1. An hour is 60 minutes, so the hours are worth `hours` times 60 minutes.
-2. Add the extra `minutes` to that, and return the sum in place of `return 0`.
-3. Run `go run run.go`: the second line should be `135`.
+Run it. The second line should be `135`:
 
 ```bash run
 cd /workspace/02-functions && go run run.go
@@ -257,30 +268,33 @@ cd /workspace/02-functions && go run run.go
 Then press **Check**.
 
 The usual slip, tried on this lab's machine: adding first and multiplying after, `(hours + minutes) * 60`. For 2 hours
-15 minutes that prints `1020` instead of `135`, because it turns the 15 minutes into hours as well. Without brackets,
-`hours*60 + minutes` already multiplies first, just like school maths.
+15 minutes that prints `1020` instead of `135`, because it counts the 15 minutes as 15 hours. Only the hours need the
+60. (Go multiplies before it adds, as you saw in the last step, so you may not need brackets at all.)
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 What does `m, _ := minutesAndSeconds(130)` do with the seconds?
 :::
-- [ ] Stores them in `_`
-- [x] Throws them away, on purpose
-- [ ] A compile error
+- [ ] It keeps them in a variable with the name `_`
+- [x] It throws them away
+- [ ] It does not compile, because one result has no name
 :::explain
-The blank identifier `_` accepts a value and discards it, so Go does not complain about an unused variable.
+The blank identifier `_` takes a value and drops it at once. That is on purpose, so Go does not complain about an
+unused variable. You cannot read `_` later.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-Which function can another package call?
+A package has these three functions. Which one can another package call?
 :::
 - [x] `Greeting`
 - [ ] `greeting`
+- [ ] `greetingText`
 :::explain
-In Go, a name starting with a capital letter is exported (public). Small letter means private to the package.
+In Go, a name that starts with a capital letter is exported (public). A small first letter keeps the name private to its
+own package, whatever comes after it.
 :::
 :::
 
@@ -288,11 +302,11 @@ In Go, a name starting with a capital letter is exported (public). Small letter 
 :::question
 In `func describe(name string, seconds int) string`, what is the last `string`?
 :::
-- [ ] A third parameter
-- [x] The type of the value it gives back
-- [ ] The function's name
+- [ ] A third parameter that has no name
+- [ ] The type of the parameter `seconds`
+- [x] The type of the result
 :::explain
-After the parameters comes the result type: `describe` gives back a string.
+After the round brackets with the parameters comes the type of the result: `describe` gives back a string.
 :::
 :::
 

@@ -25,6 +25,9 @@ func main() {
 			fmt.Println(n, scanner.Text())
 		}
 	}
+	if err := scanner.Err(); err != nil {
+		fmt.Println("reading stopped early:", err)
+	}
 	fmt.Println(n, "lines")
 
 	_, err = os.Open("nope.csv")

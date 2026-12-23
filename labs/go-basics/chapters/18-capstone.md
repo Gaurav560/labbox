@@ -14,8 +14,8 @@ that shipped the most, fairly.
 :::
 :::
 
-:::step{type=try title="Size up the data first"}
-Before writing code against a file, look at it. Two classic terminal tools help:
+:::step{type=try title="Size up the data first" file="18-capstone/deliveries.csv" line="1-12"}
+Before you write code for a file, look at it. A few classic terminal tools help:
 
 ```bash run
 cd /workspace/18-capstone && wc -l deliveries.csv && cut -d, -f2 deliveries.csv | sort | uniq -c | sort -rn
@@ -40,7 +40,8 @@ next):
 
 The two blank depots are one blank line and one row with no depot; `depot` is the header. Open the file, and you will
 also find a weight of `abc` (line 6) and a row with no minutes (line 10). One minute of looking, and you already know
-the three kinds of bad row your code must handle.
+three kinds of bad rows that your code must handle. Next month's file may have a fourth kind: a row with too few values
+or with too many.
 :::
 
 :::step{type=concept title="A plan before code" file="18-capstone/report.go" line="4-11"}
@@ -60,10 +61,11 @@ This is the biggest function in the course, and that is exactly when to stop and
 
 1. Open the file (chapter 15) and read it line by line, counting line numbers as you go.
 2. Skip the header and blank lines. Split each other line into its four parts (chapter 8).
-3. A row is **bad** when it has no depot, or a weight or minutes that `strconv.Atoi` refuses (chapter 7). Note its
-   line number and move on.
+3. A row is **bad** when it does not have exactly four parts, when it has no depot, or when its weight or its minutes are
+   not a whole number (`strconv.Atoi` refuses them, chapter 7). Note its line number and move on.
 4. For a good row: count it, add its weight and minutes, and add its weight to its depot (chapter 10).
-5. At the end, the average (0 when nothing was delivered, chapter 3's guard), rounded to one decimal.
+5. After the loop, ask the scanner whether it really got to the end of the file (chapter 15). Then the average: 0 when
+   nothing was delivered (chapter 3's guard), otherwise rounded to one decimal.
 
 Every step is a chapter you have done. The only new trick is keeping the line numbers.
 
@@ -73,6 +75,8 @@ file from somewhere else, where a value might contain a comma in quotes, chapter
 :::
 
 :::step{type=example title="Worked example: rows with their line numbers"}
+This loop prints every row of a file with its line number (only to read, it is not in your folder). `f` is the open file:
+
 ```go
 scanner := bufio.NewScanner(f)
 line := 0
@@ -84,11 +88,18 @@ for scanner.Scan() {
 	}
 	fmt.Println(line, text)
 }
+if err := scanner.Err(); err != nil {
+	fmt.Println("reading stopped early:", err)
+}
 ```
 
 `line++` comes first in the loop, before any `continue`. So **every** line is counted, blank ones included, before
 the code decides to skip it, and the number always matches what someone sees in an editor.
 `strings.TrimSpace` (chapter 7) removes stray spaces, so a line holding only spaces counts as blank.
+
+The last three lines are for the day when the file cannot be read to its end. Here, a line longer than 64 KB is enough
+(chapter 15): the loop ends in the middle of the file, as if everything were fine. In a report that would be the worst
+mistake of all: rows that are missing, and nobody knows. A function gives such an error back to its caller.
 
 :::trace{title="four lines of a file"}
 | line | text | prints | note |
@@ -112,9 +123,9 @@ P-3,Goa,x,10
 P-4,Goa,6,50
 ```
 :::
-- [ ] Only line 4 (`x`)
-- [x] Lines 3 and 4
+- [ ] Only line 4, because of its `x`
 - [ ] Lines 1, 3 and 4
+- [x] Lines 3 and 4
 :::explain
 Line 3 has no depot and line 4 has no number for its weight, so neither can go in the report. The header is not data,
 so it is never a bad line.
@@ -122,25 +133,22 @@ so it is never a bad line.
 :::
 
 :::step{type=task task=depot_report title="Your turn: the depot report" file="18-capstone/report.go" line="13-18"}
-In `report.go`, finish `DepotReport(path)`. For the five lines in "Guess first", it gives 2 delivered, 10 kg, an
-average of 40.0 minutes, `PerDepot` of `map[Goa:6 Pune:4]` and bad lines `[3 4]`.
+Now build it. `DepotReport(path)` in `report.go` reads the file and gives back one `Report` and an error. The plan above
+is your guide, and these are the exact rules:
 
-Two more rules: a file with only the header gives an **empty** map and slice, never `nil` (chapters 9 and 14), and a
-missing file returns the error from `os.Open`.
+- For the five lines of "Guess first", the report has 2 delivered, 10 kg, an average of `40` minutes, `PerDepot`
+  `map[Goa:6 Pune:4]` and the bad lines `[3 4]`. (Save them in a file of your own, such as `try.csv`, and give its name to
+  `DepotReport` in `run.go`. With so few lines you can follow every step.)
+- Every line counts for the line numbers: the header is line 1, and a blank line has a number too, although it is neither
+  a delivery nor a bad line.
+- The average is rounded to one decimal: 10, 10 and 11 minutes give `10.3`.
+- A file with only the header gives an **empty** map and an **empty** slice, never `nil` (chapters 9 and 14), and an
+  average of 0.
+- When the file is not there, or cannot be read to its end, the function gives back the error.
 
-Your steps, in words, following the plan:
-
-1. Import `bufio`, `math`, `os`, `strconv` and `strings`. Open the file; on an error, return `Report{}` and the
-   error. `defer` closing it.
-2. Make the report with an empty map and an empty slice already in it:
-   `Report{PerDepot: map[string]int{}, BadLines: []int{}}`. Keep a separate total of minutes, starting at 0.
-3. Read line by line with a scanner, counting lines first, as in the worked example. Skip line 1 and blank lines.
-4. Split the line at commas. Fewer or more than 4 parts, or an empty depot: append the line number to `BadLines` and
-   `continue`.
-5. Read the weight and the minutes with `strconv.Atoi`. If either fails: a bad line, `continue`.
-6. A good row: add 1 to `Delivered`, the weight to `TotalKg` and to the depot's entry, the minutes to your total.
-7. After the loop: if anything was delivered, the average is the minutes total divided by `Delivered`, as
-   `float64`s, rounded to one decimal (chapter 3). Return the report and `nil`.
+It is the longest function of this course, so do not write it in one go. Build it in small steps, and run it after each
+one. First only open the file and count the good rows. When that number is right, add the bad lines, then the weights,
+then the average.
 
 ```bash run
 cd /workspace/18-capstone && go run run.go
@@ -152,37 +160,55 @@ map[Delhi:9 Mumbai:13 Pune:26] busiest: Pune
 bad lines: [6 7 10]
 ```
 
-We checked these numbers by hand: the seven good rows weigh 4 + 12 + 7 + 9 + 2 + 6 + 8 = 48 kg, and took
-35 + 50 + 40 + 60 + 15 + 45 + 40 = 285 minutes, and 285 divided by 7 is 40.71, so 40.7. Before you start, `run.go`
-prints `0 delivered, 0 kg, 0.0 min on average <nil>`, `map[] busiest:` and `bad lines: []`. (Until `BusiestDepot`
-works, the second line ends in `busiest:` with nothing after it.) Then press **Check**.
+This is what `run.go` prints when both tasks of this chapter are done. (Until `BusiestDepot` works, the second line ends
+in `busiest:` with nothing after it.) We checked the numbers by hand: the seven good rows weigh
+4 + 12 + 7 + 9 + 2 + 6 + 8 = 48 kg, and they took 35 + 50 + 40 + 60 + 15 + 45 + 40 = 285 minutes. 285 divided by 7 is
+40.71, so 40.7.
 
-The usual slips:
+Then press **Check**. It writes small files of its own, one for every rule above. One of them has a line of 70,000
+letters: your function may read all of it or give back an error, but it must not lose rows without a word.
 
-- Counting a line only after the blank-line test: every line after the blank one is one short, and the bad lines
-  come out as `[5 6 9]` instead of `[6 7 10]`. Check tries a file with a blank line just before a bad row.
+The usual slips, each one tried on this lab's machine:
+
+- Counting a line only after the test for blank lines: every line after the blank one is one short, and the bad lines
+  come out as `[5 6 9]` instead of `[6 7 10]`.
 - Dividing the two ints before converting: `285 / 7` is `40` (chapter 3), so the average shows `40.0`.
-- Starting `BadLines` as `nil` (`var bad []int`): every report with a bad line works, but the header-only file gives
-  `nil`, and Check asks for an empty slice.
+- Leaving `BadLines` or `PerDepot` at `nil`. A nil slice looks fine until a file has no bad lines; a nil map panics at the
+  first good row (chapter 10).
 :::
 
 :::step{type=task task=busiest_depot title="Your turn: the busiest depot, fairly" file="18-capstone/report.go" line="20-23"}
-In `report.go`, make `BusiestDepot(r)` return the depot with the most kilograms. On a tie, the name that sorts first
-wins; with no depots at all, `""`.
+`BusiestDepot(r)`, in the same file, gets a finished report and names the depot with the most kilograms:
 
-Remember chapter 10: map order is random, so without a tie rule two depots with the same weight could swap places from
-run to run. It is the same pattern as chapter 10's `Busiest`, walking `r.PerDepot` this time. The check calls it 20
-times per case, including a tie between Pune and Goa at 7 kg each (Goa must win: G comes before P).
+- Pune with 26 kg, Mumbai with 13 and Delhi with 9 give `"Pune"`.
+- On a tie, the name that sorts first wins: Pune and Goa with 7 kg each give `"Goa"`.
+- With no depots at all, the answer is `""`.
 
-Run `go run run.go` again: the second line now ends in `busiest: Pune`. Then press **Check**.
+You have solved this puzzle before, with boxes and tape. What was the danger with the order of a map, and what made the
+answer fair?
+
+```bash run
+cd /workspace/18-capstone && go run run.go
+```
+
+The second line should now end in `busiest: Pune`. There is no tie in this file, so add one to the `main` of `run.go`,
+with the two depots in both orders, as in chapter 10:
+
+```go
+fmt.Println(report.BusiestDepot(report.Report{PerDepot: map[string]int{"Pune": 7, "Goa": 7}}))
+fmt.Println(report.BusiestDepot(report.Report{PerDepot: map[string]int{"Goa": 7, "Pune": 7}}))
+```
+
+Run it five or six times. Both lines must say `Goa` every time. Then press **Check**. It asks about every map 100 times.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
-A blank line sits at line 3 of the file. What number does the row after it get?
+Line 3 of a file is blank. Which line number does the row right after it have in the report?
 :::
-- [ ] 3
-- [x] 4
+- [x] `4`
+- [ ] `3`
+- [ ] `2`
 :::explain
 Blank lines are skipped, not reported, but they still count, so the number matches what an editor shows.
 :::
@@ -190,12 +216,15 @@ Blank lines are skipped, not reported, but they still count, so the number match
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-Nothing was delivered. What should `AvgMins` be?
+Nothing was delivered: 0 minutes in 0 rows. What do you get when you turn both into `float64` and divide?
 :::
-- [x] `0`
-- [ ] `NaN`, from 0 divided by 0
+- [ ] `0`
+- [x] `NaN`, "not a number"
+- [ ] A panic, because Go refuses to divide by zero
 :::explain
-Dividing a float by zero gives NaN in Go. Check the count first, as in chapter 3.
+Only ints panic when you divide by zero (chapter 3). With floats, zero divided by zero gives `NaN`, and any other number
+divided by zero gives `+Inf` or `-Inf`. Nobody wants to read `NaN min on average`, so look at the count first and leave
+`AvgMins` at 0.
 :::
 :::
 
@@ -203,10 +232,12 @@ Dividing a float by zero gives NaN in Go. Check the count first, as in chapter 3
 :::question
 Why return `[]int{}` rather than `nil` for "no bad lines"?
 :::
-- [ ] `nil` does not compile
-- [x] An empty slice says "none" clearly, and encodes to JSON as `[]`, not `null`
+- [ ] Because the length of a `nil` slice is not 0
+- [ ] Because a program panics when it loops over `nil`
+- [x] Because in JSON it becomes `[]` and not `null`
 :::explain
-Both have length 0, but callers and other systems (chapter 14's JSON) treat them differently.
+Inside Go the two behave alike: both have the length 0, and a loop over either runs no lap at all. But a report travels
+on to other programs as JSON (chapter 14), and one that expects a list may stumble over `null`.
 :::
 :::
 
@@ -218,14 +249,20 @@ You now know the Go that real programs are made of. The natural next steps:
   automatically).
 - **context.** The `context` package carries deadlines and cancellation through goroutines, so a slow request can be
   stopped cleanly.
-- **Generics.** `func Max[T int | float64](xs []T) T` writes one function for many types: `T` stands for "int or
-  float64", chosen at each call. We ran it: `Max([]int{4, 12, 7})` gave `12` and `Max([]float64{2.5, 1.5})` gave
-  `2.5`. Generics were Go 1.18's biggest addition (2022).
-- **Tests for this report.** Chapter 17's table-driven tests fit it well: a row for each kind of bad line, a
-  header-only file, a missing file.
+- **Generics.** You have used functions that work for many types, like `slices.Sort` (chapter 9). This is how you write one:
+  `func Max[T int | float64](xs []T) T`. The square brackets say that `T` stands for "int or float64", and each call
+  chooses. We ran it with an ordinary loop inside: `Max([]int{4, 12, 7})` gave `12` and `Max([]float64{2.5, 1.5})` gave
+  `2.5`. Generics were the biggest addition of Go 1.18 (2022).
 
-Docker, Kubernetes and much of the cloud's machinery are written in exactly this language, by people who started where
-you started: with `go run`.
+**Make this report your own.** Three things you can build now, without a Check:
+
+1. Read the file's name from the command line (chapter 15), so that the report works for every month.
+2. Write a table of tests for it (chapter 17): one row for each kind of bad line, a file with only the header, a missing
+   file.
+3. Think about a weight of `-5`. `strconv.Atoi` takes it, and the rules above say nothing about it. In a real job this is
+   the moment to ask the depot, before you decide anything in code.
+
+Docker, Kubernetes and much of the cloud's machinery are written in exactly this language.
 
 What a report like this is worth: at the end of every month, someone would otherwise open the file in a spreadsheet,
 fix or delete broken rows by hand, and add up the columns, with every chance of a mistake. Your program does it in
@@ -236,7 +273,7 @@ milliseconds, the same way every time, and names the exact lines a person must l
 You can now:
 
 - Size up a data file before coding, and plan a big function in plain words first.
-- Keep line numbers while reading a file, and report broken rows instead of hiding them.
+- Keep line numbers while reading a file, and report broken rows, and a file that broke off, instead of hiding them.
 - Combine files, structs, maps, errors and a fair tie rule into one real program.
 - Write Go from your first `go run` to packages, JSON, command-line tools, goroutines and tests.
 
@@ -244,6 +281,7 @@ You can now:
 One page of notes for this chapter.
 :::
 
-That is Go from zero, all eighteen chapters. Parcel started as two `fmt.Println` lines; it ends as a tested tool that
-reads real files and does many things at once. Well done.
+That is Go from zero, all eighteen chapters. Parcel started as two `fmt.Println` lines. Now it reads a month of real,
+messy data, gives one clear answer, and says which lines a person must look at. On the way you have also written a
+command-line tool, goroutines and tests of your own. Well done.
 :::

@@ -29,7 +29,7 @@ func ReadTotals(path string) (map[string]float64, error) {
 			break
 		}
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("read totals: %w", err)
 		}
 		if first {
 			first = false

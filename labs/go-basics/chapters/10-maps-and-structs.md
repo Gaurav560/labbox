@@ -4,20 +4,20 @@ by that key. Put five cities into a Go map, then walk through it three times, pr
 same order three times. We ran it twice on this lab's machine:
 
 ```text
-round 1: Pune Delhi Goa Kochi Agra
+round 1: Goa Kochi Agra Pune Delhi
 round 2: Delhi Goa Kochi Agra Pune
-round 3: Pune Delhi Goa Kochi Agra
+round 3: Kochi Agra Pune Delhi Goa
 ```
 
 ```text
-round 1: Kochi Agra Pune Delhi Goa
-round 2: Pune Delhi Goa Kochi Agra
-round 3: Pune Delhi Goa Kochi Agra
+round 1: Pune Delhi Goa Kochi Agra
+round 2: Kochi Agra Pune Delhi Goa
+round 3: Delhi Goa Kochi Agra Pune
 ```
 
-The order changes from round to round and from run to run (sometimes two rounds happen to match). It is not even
-the order the cities were written in. That is not a bug: Go's designers **made it random on purpose**. By the end of this chapter you will know why, and how the counter at Parcel's depot finds its best
-seller fairly, every single time.
+The order changes from round to round and from run to run. (Now and then two rounds are the same, by luck.) That is not
+a bug: Go's designers **made it random on purpose**. By the end of this chapter you will know why, and how the counter
+at Parcel's depot finds its best seller fairly, every single time.
 
 Some machines are built to be unpredictable on purpose. A lottery machine mixes the balls so nobody can guess the
 order they come out. Go's maps do the same with their keys.
@@ -60,7 +60,7 @@ Line by line:
 How does a map find a key so fast (chapter 9 measured it)? It turns each key into a number with a **hash function**,
 a fixed recipe that mixes the key's bytes, and uses that number to pick where in memory to store the entry. Looking
 the key up later repeats the recipe and goes straight to that place, instead of searching. This is why maps are also
-called **hash tables**, and why their order has nothing to do with the order you added things.
+called **hash tables**, and why a map cannot promise to give your entries back in the order in which you added them.
 
 :::picture{name="phone-book"}
 Look a value up by its name, like a number in a phone book.
@@ -80,7 +80,24 @@ type Parcel struct {
 
 A **struct** groups named **fields** into one type. `type Parcel struct { ... }` makes a new type called `Parcel`;
 every `Parcel` value has an `ID` (a string), a `Weight` (an int) and a `City` (a string). The capital letters make
-the fields usable from other packages (chapter 2's rule). Run the file:
+the fields usable from other packages (chapter 2's rule). Below it, `main` makes one parcel and one map:
+
+```go
+p := Parcel{ID: "P-101", Weight: 4, City: "Pune"}
+fmt.Println(p)
+fmt.Printf("%+v\n", p)
+p.Weight = 5
+fmt.Println(p.Weight)
+
+waiting := map[string]int{"Pune": 3, "Delhi": 7}
+waiting["Pune"]++
+fmt.Println(waiting["Pune"], waiting["Goa"])
+n, ok := waiting["Goa"]
+fmt.Println(n, ok)
+fmt.Println(len(waiting))
+```
+
+Run the file:
 
 ```bash run
 cd /workspace/10-maps-and-structs && go run depots.go
@@ -98,7 +115,7 @@ cd /workspace/10-maps-and-structs && go run depots.go
 Line by line:
 
 - Line 15, `Parcel{ID: "P-101", Weight: 4, City: "Pune"}`, makes one parcel, naming each field. This is called a
-  **struct literal**.
+  **struct literal**. A field that you leave out gets its zero value.
 - Line 16: `fmt.Println` shows only a struct's values, in curly brackets: `{P-101 4 Pune}`.
 - Line 17: `%+v` (chapter 6) adds the field names: `{ID:P-101 Weight:4 City:Pune}`.
 - Lines 18 and 19: `p.Weight` reads one field with a dot, and `p.Weight = 5` changes it: `5`.
@@ -107,18 +124,35 @@ Line by line:
 :::
 
 :::step{type=try title="The random order" file="10-maps-and-structs/order.go" line="9-16"}
-Now the puzzle. Open `order.go` and run it a few times:
+Now the puzzle. `order.go` walks the same map three times, with a loop inside a loop (chapter 5):
+
+```go
+for round := 1; round <= 3; round++ {
+	fmt.Print("round ", round, ":")
+	for city := range waiting {
+		fmt.Print(" ", city)
+	}
+	fmt.Println()
+}
+```
+
+`for city := range waiting` gives the map's keys, one per lap. `fmt.Print` prints like `Println`, but it does not end the
+line, so the five cities land next to each other. Run the file a few times:
 
 ```bash run
 cd /workspace/10-maps-and-structs && go run order.go
 ```
 
-Your order will likely differ from the ones above, and from your own last run. Go deliberately starts each walk
-through a map at a random place. Before Go 1.0 (2012), the order was not promised but was usually the same on a given machine, and
-programmers kept writing code that accidentally depended on it. That code then broke when a map grew, or when Go's map
-code changed. So from Go 1.0 on, the order is randomised: such bugs show up on day one, on the programmer's own
-machine, not in **production** (the real system that real users depend on) a year later. Go's map code did change
-again, in Go 1.24 (2025), when it moved to a faster inner design; code that relied on order would have broken then.
+Your orders will most likely differ from the ones above, and from those of your own last run. Go deliberately starts
+each walk through a map at a random place. (In a map as small as this one you can see it: after Agra always comes Pune,
+only the start moves. With twelve cities, our first round began `Goa Bhopal Patna Delhi Kochi`: nothing like the order we
+had written them in.)
+
+Why would anybody want that? Before Go 1.0 (2012), nobody had promised an order either. But on one kind of computer it
+was usually the same every time, so people wrote code that depended on it without noticing. The code worked for its
+author, then broke on another machine. So since Go 1.0 the order is random even on your own computer. Such a mistake
+shows on day one, and not a year later in **production** (the real system that real users depend on). It also leaves
+Go's team free to improve maps: in Go 1.24 (2025) they moved to a faster inner design.
 
 One exception, so it does not confuse you: `fmt.Println` of a whole map prints the keys **sorted**. We printed
 `map[string]int{"Pune": 3, "Delhi": 7, "Goa": 1}` and got `map[Delhi:7 Goa:1 Pune:3]`. That is `fmt` tidying its
@@ -128,96 +162,116 @@ The lesson for your code: **never rely on map order**. When you need an order (a
 it yourself: collect the keys into a slice and sort it, or compare explicitly.
 :::
 
-:::step{type=example title="Worked example: the heaviest city"}
+:::step{type=example title="Worked example: the quietest city"}
+Which city has the fewest parcels waiting? The answer takes two steps: count the parcels of each city, then find the
+smallest count (only to read, it is not in your folder):
+
 ```go
-func HeaviestCity(parcels []Parcel) string {
-	totals := map[string]int{}
+func QuietestCity(parcels []Parcel) string {
+	counts := map[string]int{}
 	for _, p := range parcels {
-		totals[p.City] += p.Weight
+		counts[p.City]++
 	}
-	best, bestKg := "", 0
-	for city, kg := range totals {
-		if kg > bestKg || (kg == bestKg && city < best) {
-			best, bestKg = city, kg
+	best, fewest := "", 0
+	for city, n := range counts {
+		if best == "" || n < fewest || (n == fewest && city < best) {
+			best, fewest = city, n
 		}
 	}
 	return best
 }
 ```
 
-1. Count into a map: `totals[p.City] += p.Weight`, starting from the zero value.
-2. Walk the map, keeping the best so far. `for city, kg := range totals` gives each key and its value.
-   `best, bestKg = city, kg` sets two variables at once.
-3. The tie rule `city < best`: `<` on two strings compares them like a dictionary, letter by letter by their Unicode
-   numbers (chapter 5), so `"Agra" < "Pune"` is `true`. The name that sorts first wins a tie, and the answer is the
-   same **whatever order** the map hands out the keys.
+1. The first loop counts into a map. `counts[p.City]++` works from the first parcel on, because a missing city reads
+   as `0`.
+2. The second loop walks the map and keeps the best city so far. `for city, n := range counts` gives each key with its
+   value, and `best, fewest = city, n` sets two variables at once. On the first lap `best == ""` is true: there is
+   nothing to compare with yet, so the first city is taken.
+3. `n == fewest && city < best` is the **tie rule**. `<` compares two strings like a dictionary does, letter by letter
+   by their Unicode numbers (chapter 5), so `"Agra" < "Pune"` is `true`. Of two cities with the same count, the one that
+   sorts first wins, and the answer is the same **whatever order** the map hands out its keys.
 
-Without the tie rule, a tie gives a different winner depending on the walk. We tried exactly that, with `poha` and
-`bun` both at 3, calling the function 20 times: `poha` won 16 times and `bun` 4 times. A report that changes when
-nothing changed is a bug, even though every single answer looks reasonable.
+What happens without the tie rule? We took it out and gave the function one parcel for Pune, one for Agra and two for
+Goa. Pune and Agra are equal. In 20 calls, Pune came out 16 times and Agra 4 times. A report that changes when nothing
+has changed is a bug, even though every single answer looks reasonable.
 :::
 
 :::step{type=task task=count_by_item title="Your turn: count per item" file="10-maps-and-structs/orders.go" line="4-13"}
-Open `orders.go` (the depot counter's sales). Each `Order` is one line on a receipt, with an `Item` and a `Qty`
-(quantity, how many). Make `CountByItem(orders)` return a map from each item to its total quantity. No orders give an
-empty map, not `nil`.
+The depot has a counter that sells boxes, tape and labels. In `orders.go`, each `Order` is one line on a receipt: an
+`Item`, and a `Qty` (quantity, how many of it were sold).
 
-For the sales in `run.go`, two boxes, one tape and one more box, the answer is `map[box:3 tape:1]`.
+`CountByItem(orders)` gives a map from each item to how many of it were sold in total:
 
-Your steps, in words:
+- `run.go` has three receipt lines: two boxes, one tape, and one more box. The answer is `map[box:3 tape:1]`.
+- No orders at all give an empty map, not `nil`.
 
-1. Make an empty map, `map[string]int{}` (or `make(map[string]int)`, which does the same).
-2. Loop over the orders and add each order's `Qty` to the entry for its `Item`.
-3. Return the map.
+The worked example counted parcels, one at a time. Here one receipt line can stand for several boxes. What has to go into
+the map for each line?
 
 ```bash run
 cd /workspace/10-maps-and-structs && go run run.go
 ```
 
-Then press **Check**.
+The line should begin with `map[box:3 tape:1]`. For the second case, add `fmt.Println(orders.CountByItem(nil) == nil)` to
+`run.go`, as in chapter 9. It should say `false`. Then press **Check**.
 
-The usual slip, tried on this lab's machine: `var counts map[string]int`. That is a `nil` map. Reading it works (a
-nil map reads as empty), but the first write panics: `panic: assignment to entry in nil map`. A map must be made
-before you store anything in it.
+The usual slips, each one tried on this lab's machine:
+
+- `var counts map[string]int` makes a `nil` map. Reading from it works (it reads as empty), but the first write panics:
+  `panic: assignment to entry in nil map`. A map must be made before you store anything in it, with `map[string]int{}`
+  or with `make(map[string]int)`; both do the same.
+- `map[box:2 tape:1]` means that you counted the receipt lines instead of what was sold.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 Two items both sold 3. Without a tie rule, which one does a loop over the map pick?
 :::
-- [ ] Always the first one added
+- [ ] Always the one that was added to the map first
 - [x] Either, and it can change from run to run
+- [ ] Always the one whose name sorts first
 :::explain
-Map order is random, so whichever comes first in this walk wins. A tie rule makes it fair and repeatable.
+Map order is random, so the one that comes first in this walk wins. A tie rule makes the answer the same every time.
 :::
 :::
 
 :::step{type=task task=busiest title="Your turn: the best seller" file="10-maps-and-structs/orders.go" line="15-19"}
-In `orders.go`, make `Busiest(orders)` return the item with the biggest total quantity. On a tie, the name that sorts
-first wins. No orders give `""`.
+`Busiest(orders)`, in the same file, gives the name of the best seller: the item with the biggest total quantity.
 
-Your steps, in words:
+- Two boxes, one tape and one more box give `"box"`.
+- On a tie, the name that sorts first wins: three tapes and three labels give `"label"`.
+- No orders give `""`.
 
-1. Call your own `CountByItem(orders)` to get the totals.
-2. Walk the map with the worked example's pattern: a best name and a best count, replaced when a count is bigger,
-   **or** equal with a name that sorts first.
-3. Return the best name. With no orders, the map is empty, the loop never runs, and `""` comes back by itself.
+You have already written half of it: `CountByItem` is a function that you can call. The worked example looked for the
+smallest count, and you need the biggest. So look at its long condition once more: which parts must change, and is the
+part for the first lap still needed?
 
 ```bash run
 cd /workspace/10-maps-and-structs && go run run.go
 ```
 
-The line should end with `box`. Then press **Check**. The check calls it 20 times per case, so a tie rule that depends
-on map order will be caught, like the `poha` and `bun` run above.
+The line should now be `map[box:3 tape:1] box`. There is no tie in `run.go` yet, so add one to its `main`, with the two
+items in both orders:
+
+```go
+fmt.Println(orders.Busiest([]orders.Order{{Item: "tape", Qty: 3}, {Item: "label", Qty: 3}}))
+fmt.Println(orders.Busiest([]orders.Order{{Item: "label", Qty: 3}, {Item: "tape", Qty: 3}}))
+```
+
+Run it five or six times. Both lines must say `label` every time. Why two lines? One line alone can be right by luck. We
+ran an answer without a tie rule 40 times: the first line said `label` 32 times, the second one only 5 times.
+
+Then press **Check**. It asks about every list of orders 100 times, so an answer that depends on the random order is
+caught, like Pune and Agra above.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 What does `counts["nobody"]` give for a `map[string]int` without that key?
 :::
-- [ ] A panic
 - [x] `0`
 - [ ] `nil`
+- [ ] Nothing, it panics
 :::explain
 A missing key gives the value type's zero value. Use `v, ok := m[k]` to tell "missing" from "really 0".
 :::
@@ -225,12 +279,14 @@ A missing key gives the value type's zero value. Use `v, ok := m[k]` to tell "mi
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-How do you print a struct with its field names?
+`p := Parcel{ID: "P-1", Weight: 4}` makes a parcel. What does `fmt.Printf("%+v\n", p)` print?
 :::
-- [ ] `fmt.Println(p)`
-- [x] `fmt.Printf("%+v\n", p)`
+- [ ] `{P-1 4}`
+- [ ] `Parcel{ID: "P-1", Weight: 4}`
+- [x] `{ID:P-1 Weight:4 City:}`
 :::explain
-`%+v` adds the names: `{ID:P-101 Weight:4 City:Pune}`.
+`%+v` prints every field with its name. `City` was left out, so it holds its zero value, the empty string, and nothing
+stands behind its colon.
 :::
 :::
 
@@ -238,10 +294,12 @@ How do you print a struct with its field names?
 :::question
 Why is map order random in Go?
 :::
-- [ ] Because maps are slow
-- [x] So code that wrongly depends on the order breaks early, where you can see it
+- [ ] Because a random start makes the walk through a map faster
+- [x] So that code which wrongly depends on the order breaks early
+- [ ] Because a map does not store its keys, only their hash numbers
 :::explain
-The randomness is deliberate: order is not part of what a map promises.
+Go could walk a map the same way every time. The random start was added on purpose: order is not part of what a map
+promises, and a mistake that you see on the first day is cheap to repair.
 :::
 :::
 
@@ -250,11 +308,13 @@ The randomness is deliberate: order is not part of what a map promises.
 (the `maps` and `slices` packages, Go 1.23 and later). We ran it on the three cities: `[Delhi Goa Pune]`.
 
 **Struct literals.** `Parcel{ID: "P-1", Weight: 4}` names its fields, so adding a field later breaks nothing; missing
-fields get zero values (here `City` is `""`). `Parcel{"P-1", 4, "Pune"}` without names also works, but must list every
-field in order, and breaks when a field is added.
+fields get zero values (here `City` is `""`). `Parcel{"P-1", 4, "Pune"}` without names also works, but it must list every
+field in order. With one missing, Go says `too few values in struct literal of type Parcel`, and that is what happens to
+all your old lines when somebody adds a field.
 
-**Maps of structs.** `byID := map[string]Parcel{}` looks parcels up by ID. To change one, take it out, change it and
-put it back (or store pointers, chapter 11).
+**Maps of structs.** `byID := map[string]Parcel{}` looks parcels up by ID. You cannot change a field inside the map:
+`byID["P-1"].Weight = 5` gives `cannot assign to struct field byID["P-1"].Weight in map`. Take the parcel out, change it
+and put it back: `p := byID["P-1"]`, then `p.Weight = 5`, then `byID["P-1"] = p`. (Or store pointers, chapter 11.)
 :::
 
 :::step{type=recap title="What you can do now"}

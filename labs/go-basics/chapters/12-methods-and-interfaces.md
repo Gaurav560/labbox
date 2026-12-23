@@ -10,10 +10,10 @@ side and the device on the other, and neither needs to know about the other. Go 
 Travel adapters at work: anything with the right plug fits.
 :::
 
-In Java, a van would have to announce it: `class Van implements Deliverer`, written into the van itself, and a van
-written without those words could never be used as a deliverer. Go does something quieter and, many say, smarter: if
-a type **has the right methods**, it **is** a deliverer. No announcement needed. Today you meet methods,
-and Go's interfaces, the idea the whole standard library is built on.
+In Java, another language, a van has to announce it: `class Van implements Deliverer`, written into the van itself. A van
+written without those words can never be used as a deliverer. Go does something quieter: if a type **has the right
+methods**, it **is** a deliverer. No announcement needed. Today you write more methods, and you meet Go's interfaces, the
+idea the whole standard library is built on.
 
 :::mission
 Give rectangles and circles an `Area()` method, then add up the area of any mix of shapes.
@@ -33,6 +33,13 @@ type Van struct{ Stops int }
 
 func (Bike) MinutesFor(km int) int  { return km * 4 }
 func (v Van) MinutesFor(km int) int { return km*2 + v.Stops*5 }
+
+func main() {
+	fleet := []Deliverer{Bike{}, Van{Stops: 3}}
+	for _, d := range fleet {
+		fmt.Printf("%T: %d minutes for 10 km\n", d, d.MinutesFor(10))
+	}
+}
 ```
 
 ```bash run
@@ -81,6 +88,9 @@ Anything with the right plug fits the socket.
 :::
 
 :::step{type=example title="Worked example: a square keeps the promise"}
+`Shape` asks for one method, `Area() float64`. This is how a square becomes a `Shape` (only to read, it is not in your
+folder):
+
 ```go
 type Shape interface {
 	Area() float64
@@ -94,22 +104,25 @@ func (s Square) Area() float64 {
 ```
 
 1. `Square` has an `Area() float64` method, so it is a `Shape`. Nothing else to write.
-2. The check happens when you use a `Square` as a `Shape`. We misspelled the method as `Aera`, and
+2. The compiler looks when you use a `Square` as a `Shape`. We misspelled the method as `Aera`, and
    `var s Shape = Square{2}` failed to compile with this message (shortened at the start):
    `Square does not implement Shape (missing method Area)`. The method must match exactly: name, parameters and
    result type.
-3. A value receiver is right here: computing an area changes nothing (chapter 11).
+3. A value receiver is right here: computing an area changes nothing (chapter 11). With `(s *Square)`, only the address
+   `&Square{2}` would be a `Shape`. We tried it, and `Square{2}` itself was refused:
+   `Square does not implement Shape (method Area has pointer receiver)`.
 :::
 
 :::step{type=task task=areas title="Your turn: areas" file="12-methods-and-interfaces/shapes.go" line="15-19"}
-Open `shapes.go` and make the two `Area()` methods return the right areas: `Rect{W: 3, H: 4}.Area()` gives `12`, and
-`Circle{R: 2}.Area()` gives about `12.566` (use `math.Pi`).
+`shapes.go` has two kinds of shapes, `Rect` with the fields `W` and `H`, and `Circle` with the field `R`, its radius. Both
+have an `Area()` method already, but both answer 0. Make them right:
 
-Your steps, in words:
+- `Rect{W: 3, H: 4}.Area()` gives `12`: width times height.
+- `Circle{R: 2}.Area()` gives about `12.566`: pi times the radius times the radius. The package `math` has pi ready for
+  you, as `math.Pi`.
 
-1. A rectangle's area is its width times its height: the fields `r.W` and `r.H`.
-2. A circle's area is pi times the radius times the radius. `math.Pi` is pi, 3.141592653589793 (import `math`).
-3. Each method is one line with `return`.
+In the worked example, the method of the square finds its side in `s.Side`. Where does each of your two methods find its
+numbers?
 
 ```bash run
 cd /workspace/12-methods-and-interfaces && go run run.go
@@ -118,8 +131,8 @@ cd /workspace/12-methods-and-interfaces && go run run.go
 The first line should read `12 12.566370614359172`. Then press **Check**.
 
 The usual slip, tried on this lab's machine: `2 * math.Pi * c.R`, the formula for the distance **round** a circle.
-For a radius of 2 it gives exactly the same `12.566370614359172` (with a radius of 2, r times r and 2 times r are both 4), so `run.go` looks right.
-Check also tries radii 1 and 3, where the two formulas differ, and tells you which one you wrote.
+For a radius of 2 it gives exactly the same `12.566370614359172` (r times r and 2 times r are both 4), so `run.go` looks
+right. Check also tries the radii 1 and 3, where the two formulas differ, and tells you which one you wrote.
 :::
 
 :::step{type=try title="Teach fmt how to print your type" file="12-methods-and-interfaces/stringer.go" line="8-21"}
@@ -128,6 +141,12 @@ One interface is everywhere: `fmt.Stringer`, which is just `String() string`. Op
 ```go
 func (p Parcel) String() string {
 	return fmt.Sprintf("parcel %s (%d kg)", p.ID, p.Weight)
+}
+
+func main() {
+	p := Parcel{ID: "P-101", Weight: 4}
+	fmt.Println(p)
+	fmt.Println([]Parcel{p, {ID: "P-102", Weight: 9}})
 }
 ```
 
@@ -147,34 +166,39 @@ parcel P-101 (4 kg)
 
 :::step{type=predict title="Guess first"}
 :::question
-A type `Truck` has a method `MinutesFor(km int) int`. Is it a `Deliverer`?
+Next you write `TotalArea(shapes []Shape)`. A year later, somebody else writes a new type `Hexagon` with an
+`Area() float64` method. What must you change in `TotalArea` so that it can add up hexagons too?
 :::
-- [x] Yes, automatically
-- [ ] Only if it says `implements Deliverer`
+- [ ] Add a case for `Hexagon` to its loop
+- [x] Nothing
+- [ ] Add `Hexagon` to a list of allowed types in `Shape`
 :::explain
-Go interfaces are satisfied by having the methods. There is no `implements` keyword at all.
+`Hexagon` has the method, so it is a `Shape`, and your loop only ever asks for `Area()`. There is no list of allowed
+types and no `implements` keyword.
 :::
 :::
 
 :::step{type=task task=total_area title="Your turn: the total area" file="12-methods-and-interfaces/shapes.go" line="21-24"}
-In `shapes.go`, make `TotalArea(shapes)` add up the areas of any shapes, **rounded to 2 decimals**.
+`TotalArea(shapes)`, in the same file, adds up the areas of any mix of shapes and rounds the sum to 2 decimals:
 
-`TotalArea([]Shape{Rect{3, 4}, Circle{1}})` gives `15.14`, and `TotalArea(nil)` gives `0`.
+- `TotalArea([]Shape{Rect{3, 4}, Circle{1}})` gives `15.14`: 12 plus pi, rounded.
+- `TotalArea(nil)`, no shapes at all, gives `0`.
 
-Your steps, in words:
-
-1. A total that starts at `0.0` (a `float64`).
-2. Loop over the shapes and add each one's `Area()`. You do not need to know whether it is a rectangle or a circle:
-   that is the whole point of the interface.
-3. Round to two decimals the chapter 3 way, with 100 instead of 10: times 100, `math.Round`, divided by 100.
+Your loop meets rectangles and circles in one slice. Does it have to find out which is which? And where does the rounding
+belong, inside the loop or after it? (Chapter 3 rounded to one decimal, with 10. For two decimals the number is 100.)
 
 ```bash run
 cd /workspace/12-methods-and-interfaces && go run run.go
 ```
 
-The second line should read `15.14`. Then press **Check**.
+The second line should read `15.14`. Then press **Check**. It also brings a square along, a kind of shape that your file
+has never heard of.
 
-The usual slip: forgetting to round. The sum is `15.141592653589793` (12 plus pi), and Check wants `15.14`.
+The usual slips, both tried on this lab's machine:
+
+- `15.141592653589793`: the sum is right, but it is not rounded yet.
+- Rounding every area before you add it: two circles of radius 2 then give `25.14`, but together they have `25.13`. Every
+  rounding loses a little, so round once, at the end.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -182,20 +206,23 @@ The usual slip: forgetting to round. The sum is `15.141592653589793` (12 plus pi
 What is a method in Go?
 :::
 - [ ] A function inside a class
-- [x] A function with a receiver, attached to a type
+- [ ] A function that only its own package can call
+- [x] A function with a receiver
 :::explain
-Go has no classes. `func (v Van) MinutesFor(...)` attaches the function to `Van`.
+Go has no classes. The receiver in `func (v Van) MinutesFor(...)` attaches the function to `Van`. Who may call it depends
+on its first letter, as for every function (chapter 2).
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-What does `fmt.Println(p)` use when `p` has a `String() string` method?
+What does `fmt.Println(p)` print when `p` has a `String() string` method?
 :::
-- [x] The `String()` method
-- [ ] The field values
+- [x] What `String()` returns
+- [ ] The values of its fields in curly brackets
+- [ ] The word `String()` and then its fields
 :::explain
-`fmt` checks for the `fmt.Stringer` interface and calls it.
+`fmt` looks whether the value is a `fmt.Stringer`. If it is, `fmt` calls its `String()` method and prints the result.
 :::
 :::
 
@@ -203,10 +230,12 @@ What does `fmt.Println(p)` use when `p` has a `String() string` method?
 :::question
 Why are small interfaces, like `io.Reader` with one method, so useful?
 :::
-- [ ] They are faster
-- [x] Many different types can satisfy them, so one function works with all of them
+- [ ] The compiler turns them into faster code
+- [x] Many different types fit them
+- [ ] A type can satisfy only one interface, so it should be small
 :::explain
-The fewer methods an interface asks for, the more types fit it.
+The fewer methods an interface asks for, the more types have them all. So one function that takes an `io.Reader` works with
+files, network connections and strings. A type can satisfy any number of interfaces at the same time.
 :::
 :::
 
@@ -224,7 +253,7 @@ ones instead, which is called **composition**.
 `nothing == nil` gave `true`. Calling a method on it panics, like chapter 11's nil pointer.
 
 **any.** `any` is the interface with no methods, which every type satisfies. `fmt.Println(a ...any)` accepts anything
-because of it. Use it sparingly: you lose the compiler's help.
+because of it (the three dots mean "as many as you like"). Use it sparingly: you lose the compiler's help.
 
 **Why it matters for real programs.** Because interfaces are satisfied quietly, a test (chapter 17) can hand your
 code a fake delivery service, a fake clock or a fake file with the same methods, and your code cannot tell the

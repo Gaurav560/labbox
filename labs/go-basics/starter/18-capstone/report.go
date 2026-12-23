@@ -11,8 +11,8 @@ type Report struct {
 }
 
 // TODO (task depot_report): read the CSV at path (header id,depot,weight_kg,minutes) and build the Report.
-// Skip blank lines; a row with no depot, or a weight or minutes that is not a whole number, is a bad line.
-// A missing file returns the error from opening it.
+// Skip blank lines. A row without exactly four values, with no depot, or with a weight or minutes that is not a whole
+// number, is a bad line. A file that cannot be opened, or not be read to its end, returns the error.
 func DepotReport(path string) (Report, error) {
 	return Report{}, nil
 }

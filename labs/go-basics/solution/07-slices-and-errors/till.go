@@ -7,6 +7,7 @@ import (
 	"strings"
 )
 
+// Total adds up all prices (in paise).
 func Total(prices []int) int {
 	total := 0
 	for _, p := range prices {
@@ -17,21 +18,17 @@ func Total(prices []int) int {
 
 var errAmount = errors.New("amount must look like 12 or 12.50")
 
+// ParseAmount turns "12.50" into 1250 paise and "7" into 700. Anything else gives 0 and an error.
 func ParseAmount(text string) (int, error) {
-	rupeesText, paiseText, hasDot := strings.Cut(strings.TrimSpace(text), ".")
-	if hasDot && len(paiseText) != 2 {
-		return 0, errAmount
+	rupeesText, paiseText, hasDot := strings.Cut(text, ".")
+	if !hasDot {
+		paiseText = "00"
 	}
-	rupees, err := strconv.Atoi(rupeesText)
-	if err != nil || rupees < 0 || strings.HasPrefix(rupeesText, "+") {
+	rupees, rupeesErr := strconv.Atoi(rupeesText)
+	paise, paiseErr := strconv.Atoi(paiseText)
+	// Atoi reads a sign too, and "-0" comes back as 0, so look for signs in the text itself.
+	if rupeesErr != nil || paiseErr != nil || len(paiseText) != 2 || strings.ContainsAny(text, "+-") {
 		return 0, errAmount
-	}
-	paise := 0
-	if hasDot {
-		paise, err = strconv.Atoi(paiseText)
-		if err != nil || paise < 0 || strings.HasPrefix(paiseText, "+") {
-			return 0, errAmount
-		}
 	}
 	return rupees*100 + paise, nil
 }

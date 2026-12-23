@@ -12,7 +12,7 @@ addresses.
 :::
 :::
 
-:::step{type=try title="The box that vanished" file="11-pointers/copy.go" line="10-29"}
+:::step{type=try title="The box that vanished" file="11-pointers/copy.go" line="12-30"}
 Open `copy.go`:
 
 ```go
@@ -53,9 +53,14 @@ running program sits at some numbered place in memory, its **address**. A value 
 
 The same copying happens for every type, not only structs. We tried `func reset(n int) { n = 0 }` on `x := 5`: after
 `reset(x)`, `x` was still `5`.
+
+And slices and maps? They are copied too, but such a copy is small: it only says where the items are. So a function that
+gets your slice can change its items (chapter 9), and a function that gets your map can change what is stored in it. We
+tried both in one function, with `counts["Pune"] = 9` and `weights[0] = 9`: the caller's map and the caller's slice had
+the 9 in them.
 :::
 
-:::step{type=concept title="& and *"}
+:::step{type=concept title="& and *" file="11-pointers/copy.go" line="29-30"}
 A pointer is like this signpost: it is not the town, it tells you where the town is. Follow it, and you reach the
 real place, so whatever you change there, everyone else who follows the sign will see.
 
@@ -111,30 +116,35 @@ Use a pointer receiver when a method **changes** the value. Go calls pointer met
 :::
 
 :::step{type=task task=deposit title="Your turn: fix Deposit" file="11-pointers/wallet.go" line="9-12"}
-Open `wallet.go`. `Deposit` does not work: the balance never changes. Fix it, so that
-
-```go
-w := Wallet{Balance: 100}
-w.Deposit(50)
-w.Deposit(25)
-```
-
-leaves `w.Balance` at `175`. Change as little as possible: one character is enough.
-
-Your steps, in words:
-
-1. Run `go run run.go` first. The first line is `100`: both deposits were made on copies.
-2. Look at the receiver on line 10. Is it a copy or an address?
-3. Make it an address, and run again: `175`.
+`wallet.go` holds a wallet with a balance in rupees. `run.go` starts it with 100, then deposits 50 and 25. That should
+make 175:
 
 ```bash run
 cd /workspace/11-pointers && go run run.go
 ```
 
-Then press **Check**. The check also deposits through a `*Wallet` made with `&Wallet{}`.
+```text
+100
+1 2
+```
+
+The first line still says 100, although the sum inside `Deposit` is right. So whose balance grows there? Find out, and
+repair it with the smallest change you can: one character is enough. Then run the file again; the first line should be
+`175`.
+
+The usual slips, each one tried on this lab's machine:
+
+- `syntax error: unexpected * in parameter list; possibly missing comma or )` means that a star stands behind a type's
+  name. That is how C writes it. In Go, the star comes before the type.
+- `invalid operation: cannot indirect w.Balance (variable of type int)` means that you put a star in front of
+  `w.Balance`. A star follows an address, and the balance is an ordinary number.
+
+Then press **Check**. It also deposits into an empty wallet that was made with `&Wallet{}`.
 :::
 
 :::step{type=example title="Worked example: double a number in place"}
+A function that doubles the caller's own number (only to read, it is not in your folder):
+
 ```go
 func Double(n *int) {
 	*n = *n * 2
@@ -153,22 +163,26 @@ Double(&x)
 
 :::step{type=predict title="Guess first"}
 :::question
-`func reset(n int) { n = 0 }`, then `x := 5; reset(x)`. What is `x`?
+`a := &Parcel{Weight: 4}` makes a parcel and keeps its address. Then come `b := a` and `b.Weight = 9`. What is `a.Weight`
+now?
 :::
-- [x] `5`
+- [ ] `4`
+- [x] `9`
 - [ ] `0`
 :::explain
-`reset` got a copy of 5 and zeroed the copy. To change `x`, take `n *int` and pass `&x`.
+`b := a` copies the address, not the parcel. Both lead to the same parcel, so a change through `b` is there for `a` too.
+Without the `&`, `a` would hold a parcel itself, `b := a` would copy the whole parcel, and `a.Weight` would stay `4`.
 :::
 :::
 
 :::step{type=task task=swap title="Your turn: swap two values" file="11-pointers/wallet.go" line="14-16"}
-In `wallet.go`, make `Swap(a, b *int)` exchange the two values: after `Swap(&x, &y)` with `x, y := 1, 2`, `x` is 2 and `y`
-is 1. `Swap(&x, &x)` must leave `x` unchanged.
+`Swap(a, b *int)`, in the same file, lets two numbers change places:
 
-Your steps, in words: read both values through the pointers, then write each one through the other pointer. Go can
-do both at once with two values on each side of `=`, the same form as `best, bestKg = city, kg` in chapter 10: the
-right side is worked out completely before anything is written.
+- With `x, y := 1, 2`, after `Swap(&x, &y)`, `x` is 2 and `y` is 1.
+- `Swap(&x, &x)`, a number with itself, leaves `x` as it was.
+
+`Double` read one number and wrote it back. Here you have two, and there is a trap: as soon as you have written to one of
+them, its old number is gone. How do you keep it until you need it?
 
 ```bash run
 cd /workspace/11-pointers && go run run.go
@@ -178,16 +192,23 @@ The second line should read `2 1`. Then press **Check**.
 
 The usual slips, each one tried on this lab's machine:
 
-- Swapping the pointers, `a, b = b, a`, without stars: that swaps the two local copies of the **addresses**, and the
-  values do not move. `x, y` stay `1 2`.
-- Two separate lines, `*a = *b` then `*b = *a`: the first line already overwrote `*a`, so both become `2`: `2 2`.
-  Either keep the old value in a third variable first, or do both in one line.
-- A clever trick some people know, swapping with `^` (exclusive or) three times, works for two different variables,
-  but `Swap(&z, &z)` turns `z` from 5 into `0`. That is why Check tries it.
+- Still `1 2`: you exchanged `a` and `b` themselves. They are the function's own copies of the two addresses, so nothing
+  moves outside. Work on what they point to.
+- `2 2`: the first number was overwritten before anybody had read it. Keep it in a variable of its own first, or write
+  both in one line, like `best, fewest = city, n` in chapter 10: Go works out the whole right side of `=` before it
+  writes anything.
+- A clever trick that some people know, `^` (exclusive or) three times, works for two different numbers, but
+  `Swap(&z, &z)` turns `z` from 5 into `0`. That is why Check tries it.
 :::
 
 :::step{type=try title="A pointer to nothing" file="11-pointers/nilptr.go" line="12-16"}
-A pointer that points at nothing is `nil`. Open `nilptr.go`:
+A pointer that points at nothing is `nil`. `nilptr.go` makes one and then asks it for a weight:
+
+```go
+var p *Parcel
+fmt.Println(p == nil)
+fmt.Println(p.Weight)
+```
 
 ```bash run
 cd /workspace/11-pointers && go run nilptr.go
@@ -216,9 +237,9 @@ using a pointer you were handed, or make sure it never is nil.
 :::question
 What is the type of `&parcel`, when `parcel` is a `Parcel`?
 :::
-- [ ] `Parcel`
 - [x] `*Parcel`
 - [ ] `&Parcel`
+- [ ] `Parcel`
 :::explain
 `&` takes an address; the type of an address of a `Parcel` is written `*Parcel`.
 :::
@@ -228,11 +249,11 @@ What is the type of `&parcel`, when `parcel` is a `Parcel`?
 :::question
 When should a method have a pointer receiver?
 :::
+- [ ] Always: a method cannot be called without one
 - [x] When it changes the value it is called on
-- [ ] Always
-- [ ] Never
+- [ ] Never: a method with a value receiver can do the same
 :::explain
-A value receiver works on a copy; changes would be lost. Reading-only methods are fine with either.
+A value receiver works on a copy, and its changes are lost. A method that only reads is fine with either.
 :::
 :::
 
@@ -240,16 +261,19 @@ A value receiver works on a copy; changes would be lost. Reading-only methods ar
 :::question
 What does `p.Weight` do when `p` is a nil `*Parcel`?
 :::
-- [ ] Gives 0
-- [x] Panics: nil pointer dereference
+- [ ] It gives 0, the zero value of an int
+- [ ] It makes an empty parcel first, then gives 0
+- [x] It panics
 :::explain
-There is no parcel at a nil address. Check `p == nil` first.
+The message is `invalid memory address or nil pointer dereference`: there is no parcel at a nil address. Check
+`p == nil` first.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: new, escape analysis and when not to use pointers"}
 **new.** `p := new(Parcel)` makes a zero `Parcel` and gives its address, the same as `&Parcel{}`. Printing `*p` gave
-`{0}`.
+`{0}`. Since Go 1.26 (2026), `new` also takes a value: `age := new(30)` gives the address of an int that holds 30. Before
+that you needed a variable first, because `&30` is not allowed.
 
 **No pointer arithmetic.** In C, you can add a number to an address and wander through memory, a common source of
 security holes. Go refuses: we tried `p = p + 1` on a `*int` and got
@@ -262,8 +286,8 @@ instead. You can watch it decide: `go build -gcflags=-m` on our test file printe
 function. Heap values cost a little more, because Go's **garbage collector** (the part of the runtime that frees
 memory nobody uses any more) must later clean them up. That is one reason Go code passes small structs by value.
 
-**When not to.** Slices and maps already share their data (chapters 9 and 10), so you rarely need a pointer to them.
-Small structs, like a `Parcel`, are cheap to copy, and a copy can never be changed behind your back.
+**When not to.** Slices and maps already share their items (the first step of this chapter), so you rarely need a pointer
+to them. Small structs, like a `Parcel`, are cheap to copy, and a copy can never be changed behind your back.
 :::
 
 :::step{type=recap title="What you can do now"}

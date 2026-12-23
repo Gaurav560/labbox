@@ -2,12 +2,13 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
 	"os"
-	"sort"
+	"slices"
 
 	expenses "labbox/lab/15-files-and-cli"
 )
@@ -25,14 +26,11 @@ func main() {
 		os.Exit(1)
 	}
 	names := make([]string, 0, len(totals))
-	for k := range totals {
-		names = append(names, k)
+	for name := range totals {
+		names = append(names, name)
 	}
-	sort.Slice(names, func(i, j int) bool { return totals[names[i]] > totals[names[j]] })
-	for i, name := range names {
-		if i == *top {
-			break
-		}
+	slices.SortFunc(names, func(a, b string) int { return cmp.Compare(totals[b], totals[a]) })
+	for _, name := range names[:max(0, min(*top, len(names)))] {
 		fmt.Printf("%s: %.2f\n", name, totals[name])
 	}
 }

@@ -6,16 +6,16 @@ Count the letters: J, o, s, é. Four. Ask Go:
 ```
 
 Five. Go is not wrong; it is answering a different question. Go strings are made of **bytes**, and the é takes two of
-them. A **byte** is 8 bits, a number from 0 to 255, the unit computers store everything in. It sounds like a detail until Parcel delivers to Bengaluru, Köln and São Paulo, and every address with an accent,
-or in Hindi, or with an emoji, gets counted, cut and capitalised wrongly. Today you learn to handle text the way the
-world writes it.
+them. A **byte** is 8 bits, a number from 0 to 255, the unit computers store everything in. It sounds like a detail
+until Parcel delivers to Bengaluru, Köln and São Paulo, and every address with an accent, or in Hindi, or with an emoji,
+gets counted, cut and capitalised wrongly. Today you learn to handle text the way the world writes it.
 
 :::mission
 Write `CountWords`, which counts the words in messy text, and `CleanName`, which tidies a badly typed name.
 :::
 :::
 
-:::step{type=try title="Bytes and runes" file="08-strings/jose.go" line="10-16"}
+:::step{type=try title="Bytes and runes" file="08-strings/jose.go" line="11-18"}
 Open `jose.go` and run it:
 
 ```go
@@ -84,7 +84,17 @@ Strings never change in Go: every function gives back a **new** string. We tried
 can never change is called **immutable**. To change text, you build a new string.
 :::
 
-:::step{type=try title="Tidy an address typed in a hurry" file="08-strings/tidy.go" line="10-15"}
+:::step{type=try title="Tidy an address typed in a hurry" file="08-strings/tidy.go" line="11-17"}
+Now the toolbox at work. `tidy.go` takes an address that somebody typed in a hurry, and tries four of the tools on it:
+
+```go
+typed := "   12 mg ROAD,  pune  "
+fmt.Printf("[%s]\n", typed)
+fmt.Printf("[%s]\n", strings.TrimSpace(typed))
+fmt.Println(strings.Fields(typed), len(strings.Fields(typed)))
+fmt.Println(strings.ToUpper("pune"), strings.Contains(typed, "ROAD"), strings.Split("a,b,,c", ","))
+```
+
 ```bash run
 cd /workspace/08-strings && go run tidy.go
 ```
@@ -96,7 +106,7 @@ cd /workspace/08-strings && go run tidy.go
 PUNE true [a b  c]
 ```
 
-The four output lines come from lines 13 to 16 of `tidy.go`:
+The four output lines come from lines 13 to 16 of the file:
 
 1. `fmt.Printf("[%s]\n", typed)` prints the typed text between square brackets, so the spaces at its ends are
    visible.
@@ -113,12 +123,16 @@ gave four pieces, `"" "" "a" "b"`, two of them empty, while `strings.Fields` gav
 :::
 
 :::step{type=task task=count_words title="Your turn: count the words" file="08-strings/words.go" line="9-12"}
-Open `words.go` and make `CountWords(text)` count the words separated by spaces, tabs or new lines.
+Open `words.go`. `CountWords(text)`, the second function in it, says how many words a text has. Words are separated by
+spaces, tabs or new lines, and there may be several of them in a row:
 
-`CountWords("Go is fun")` gives `3`, `CountWords("  lots   of   spaces  ")` gives `3`, and `CountWords("")` gives `0`.
+- `CountWords("Go is fun")` gives `3`.
+- `CountWords("  lots   of   spaces  ")` gives `3` too.
+- `CountWords("")` gives `0`.
 
-Your steps, in words: import `strings`, split the text into words with the toolbox function that ignores runs of
-spaces, and return how many pieces you got (`len` of the slice). One line is enough.
+One of the tools you have just seen does nearly all of the work, and `tidy.go` has used it. Look again at what each tool
+gives for a text with extra spaces, pick the right one, and count what it gives you. One line is enough, plus the import
+at the top.
 
 ```bash run
 cd /workspace/08-strings && go run run.go
@@ -128,11 +142,13 @@ The first line should read `3 3`. Then press **Check**; it also tries `"hello, w
 new line in it.
 
 The usual slip, tried on this lab's machine: splitting with `strings.Split(text, " ")`. The extra spaces become empty
-pieces, so `"  lots   of   spaces  "` gives far too many, and even the empty text `""` gives `1` (one empty piece),
-where `Fields` gives `0`.
+pieces, so `"  lots   of   spaces  "` gives `11`, and even the empty text `""` gives `1` (one empty piece).
 :::
 
 :::step{type=example title="Worked example: capital first, by runes"}
+One word, however it was typed, with a capital letter first and small letters after it (only to read, it is not in your
+folder):
+
 ```go
 func Capitalise(word string) string {
 	runes := []rune(strings.ToLower(word))
@@ -165,28 +181,28 @@ What is `len("naïve")`?
 :::
 - [ ] `5`
 - [x] `6`
-- [ ] `4`
+- [ ] `10`
 :::explain
 `len` counts bytes, and ï takes two. There are 5 characters but 6 bytes.
 :::
 :::
 
 :::step{type=task task=clean_name title="Your turn: a tidy name" file="08-strings/words.go" line="4-7"}
-In `words.go`, make `CleanName(raw)` return the name with no spaces at either end, one space between words, and each word
-starting with a capital letter followed by small letters.
+`CleanName(raw)` in `words.go` tidies a whole name: no spaces at the ends, one space between the words, and every word
+with a capital letter first and small letters after it.
 
-`CleanName("  riya   SHARMA ")` gives `"Riya Sharma"`, `CleanName("ARJUN")` gives `"Arjun"`, `CleanName("   ")`
-gives `""`, and `CleanName("éLAN rao")` gives `"Élan Rao"`.
+- `CleanName("  riya   SHARMA ")` gives `"Riya Sharma"`.
+- `CleanName("ARJUN")` gives `"Arjun"`.
+- `CleanName("éLAN rao")` gives `"Élan Rao"`.
+- `CleanName("   ")` gives `""`.
 
-Your steps, in words:
+You have all the parts. The toolbox can take a text apart into its words, and it can glue words together again. The worked
+example tidies one word. What is missing is the loop between the two: every word has to be tidied, and the tidy word has to
+go back to its place in the slice. (Point 4 of the example shows how a value goes back into a slice.) You may write
+`Capitalise` into `words.go` as well and call it: functions that call other functions are good style.
 
-1. Split the name into words with `strings.Fields`: that already drops the spaces at the ends and in between.
-2. Loop over the words with `for i, w := range parts`, and capitalise each one the way the worked example does, by
-   runes. Store it back with `parts[i] = ...`.
-3. Glue the words back together with `strings.Join` and one space.
-
-A word from `Fields` is never empty, so here you do not need the empty check; an all-space name gives no words, and
-`Join` of no words is `""`.
+And a name that is only spaces? It has no words, so the loop never runs, and gluing no words together gives an empty
+text. That is right already.
 
 ```bash run
 cd /workspace/08-strings && go run run.go
@@ -203,10 +219,12 @@ gives `"��lan Rao"` for `"éLAN rao"`; Check names that case and says what h
 :::question
 Which counts the characters of a string, not its bytes?
 :::
+- [x] `len([]rune(s))`
+- [ ] `len([]byte(s))`
 - [ ] `len(s)`
-- [x] `utf8.RuneCountInString(s)`
 :::explain
-`len` is bytes. Runes are whole characters.
+`[]rune(s)` has one item for each character, so its length is the number of characters. (`utf8.RuneCountInString(s)`
+counts the same.) The other two count bytes.
 :::
 :::
 
@@ -214,8 +232,8 @@ Which counts the characters of a string, not its bytes?
 :::question
 What does `strings.Fields("  a  b ")` give?
 :::
-- [x] `[a b]`
 - [ ] `[ a  b ]`
+- [x] `[a b]`
 - [ ] `[a  b]`
 :::explain
 `Fields` splits on any run of white space and drops the empty pieces.
@@ -226,10 +244,12 @@ What does `strings.Fields("  a  b ")` give?
 :::question
 What does `range` over a string give you?
 :::
-- [ ] Each byte
-- [x] Each rune (whole character), with the byte position where it starts
+- [ ] Each byte, with its position
+- [ ] Each character, with its number: 0 for the first, 1 for the second
+- [x] Each character, with the byte position where it starts
 :::explain
-That is why the positions jumped in `jose.go`: the é starts at byte 3 and takes two bytes.
+In `"José"` the é starts at byte 3 and takes two bytes. We put a letter behind it, `"Joséx"`, and `range` gave the x the
+position 5, although it is the fifth character.
 :::
 :::
 

@@ -1,7 +1,7 @@
 :::step{type=story title="How many kinds of loop does a language need?"}
-A **loop** repeats some lines of code: once for each parcel in a van, or until the fuel runs out. Most languages
-give you a collection of loops. Java has four kinds (`for`, the "for each" `for`, `while` and `do`...`while`).
-JavaScript has five (`for`, `for`...`in`, `for`...`of`, `while` and `do`...`while`).
+A **loop** repeats some lines of code: once for each parcel in a van, or until the fuel runs out. Most languages have
+several kinds of loop, each with a name of its own (Python has two, C has three, Java has four), and you have to pick the
+right one.
 
 Go has **one**. It is called `for`, and it does every job the others do. That is Go all over: fewer features, each one
 doing more, so every Go program reads the same way. Today Parcel goes through its whole van, parcel by parcel, with
@@ -58,7 +58,7 @@ Three loops, three blocks of output. Before reading them, two small pieces of co
 The next two steps take each loop apart.
 :::
 
-:::step{type=concept title="Repeating with a counter"}
+:::step{type=concept title="Repeating with a counter" file="05-loops/route.go" line="11-14"}
 The first shape is the classic counting loop, with three parts separated by `;`:
 
 ```go
@@ -91,7 +91,7 @@ The counter marks each lap until the runner reaches the finish line.
 :::
 :::
 
-:::step{type=concept title="range, and the loop with only a condition"}
+:::step{type=concept title="range, and the loop with only a condition" file="05-loops/route.go" line="16-24"}
 **range** hands you each item with its position:
 
 ```go
@@ -111,7 +111,12 @@ it read `while` as an ordinary name.) Notice the last line of the output: fuel w
 happens **before** each lap: with 2 litres left, `2 > 0` is true, so one more lap ran and took 4. Loops end at the
 check, not in the middle.
 
-And `for { ... }` with nothing at all loops forever, until a `break` or a `return` gets out.
+And `for { ... }` with nothing at all loops forever, until a `break` (which leaves the loop) or a `return` gets out.
+
+Sooner or later you will write a loop that never ends without wanting it: everybody does. The terminal then seems to
+hang, or the same line runs past again and again. Click into the terminal and press **Ctrl + C**. That stops the
+program, and you can look for the reason in peace: which value should have changed inside the loop, so that the check
+becomes false?
 
 The one `for`, in all its shapes:
 
@@ -124,6 +129,8 @@ The one `for`, in all its shapes:
 :::
 
 :::step{type=example title="Worked example: count the heavy parcels"}
+How many parcels weigh 10 kg or more? (Only to read, it is not in your folder.)
+
 ```go
 func CountHeavy(weights []int) int {
 	count := 0
@@ -150,14 +157,25 @@ CountHeavy([]int{4, 12, 7, 15})   // 2
 1. Start the counter at 0, before the loop.
 2. Inside the loop, decide (chapter 4) and add one when it fits.
 3. Return the counter **after** the loop, once every item has been looked at.
+
+**Why must the counter be made before the loop?** A variable lives only inside the curly brackets in which it was made.
+At the closing `}` it is gone. (`w` lives like that too: the loop makes it, and below the loop it does not exist.) We
+moved `count := 0` into the loop, and Go refused to compile the last line, `return count`: `undefined: count`. Down
+there, outside the loop, nothing has that name any more.
+
+There is a trap right beside this rule. We kept `count := 0` before the loop, and wrote it once more inside. That
+compiles, and the answer is 0. Inside new curly brackets `:=` makes a **new** variable, even when the name exists
+outside, so now there were two with the same name. The inner one did the counting, and it was gone after every lap. The
+outer one, which `return` gives back, never changed. So remember: `:=` makes a variable, and `=`, `+=` or `++` change
+one that is there already.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 `total := 0; for i := 1; i <= 3; i++ { total += i }`. What is `total` after the loop?
 :::
-- [ ] `3`
 - [x] `6`
+- [ ] `3`
 - [ ] `10`
 :::explain
 `i` is 1, 2 and 3 (`<=` includes 3), so the total is 1 + 2 + 3 = 6.
@@ -165,18 +183,17 @@ CountHeavy([]int{4, 12, 7, 15})   // 2
 :::
 
 :::step{type=task task=sum_to title="Your turn: add up 1 to n" file="05-loops/loops.go" line="4-7"}
-Open `loops.go` and make `SumTo(n)` give back 1 + 2 + ... + n. When `n` is 0 or less, give back `0`.
+Open `loops.go`. `SumTo(n)` should add up all whole numbers from 1 to `n`:
 
-`SumTo(5)` gives `15`, `SumTo(100)` gives `5050`, and `SumTo(0)` gives `0`.
+- `SumTo(5)` is 1 + 2 + 3 + 4 + 5, so it gives `15`.
+- `SumTo(100)` gives `5050`.
+- `SumTo(0)` gives `0`, and so does every number below 0.
 
-Your steps, in words:
+The worked example counted; now you add up. Three things to decide before you write: where the total is made, at which
+number the loop starts, and which number must be the last one it takes. Then give the total back, once the loop is done.
 
-1. Before the loop, make a running total that starts at 0.
-2. A counting loop where `i` starts at 1 and goes up to **and including** `n`, adding `i` to the total each lap.
-3. After the loop, return the total.
-
-You do not need an `if` for 0 or negative numbers: when `n` is 0, the check `1 <= 0` is false before the first lap,
-so the loop never runs and the total stays 0.
+Do you need an `if` for 0 and for the negative numbers? Look at the check of your loop. Go asks it before the first
+lap too. When it is false right away, the loop never runs, and the total is still what it was at the start.
 
 ```bash run
 cd /workspace/05-loops && go run run.go
@@ -186,8 +203,11 @@ The first line should read `15 5050 0`. Then press **Check**.
 
 The usual slips, each one tried on this lab's machine:
 
-- `i < n` instead of `i <= n`: the last number is left out, and `SumTo(5)` gives `10`.
-- Making the total inside the loop: it starts again at 0 on every lap, so only the last number is left, and
+- Stopping one lap too early, with `<` where `<=` is needed: the last number is left out, and `SumTo(5)` gives `10`.
+- Making the total inside the loop, with `total := 0` there: Go answers `undefined: total` at the `return`, because
+  the variable ended with the loop, as in the worked example. With one `total := 0` before the loop and a second one
+  inside, the program runs and prints `0 0 0`.
+- Setting the total back to 0 on every lap, with `total = 0` inside the loop: only the last number is left, and
   `SumTo(5)` gives `5`.
 
 (A story told about the mathematician Carl Friedrich Gauss says he added 1 to 100 as a schoolboy in seconds: 50 pairs
@@ -208,25 +228,38 @@ tried it). `string(r)` turns the number back into its character. The numbers com
 of characters, where `P` is 80 and a small `u` is 117. Capital and small letters have different numbers, so `'A'` and
 `'a'` are not equal.
 
-Two ways to ignore capitals, from two standard packages:
+Two questions come up again and again when you walk through a text.
 
-- `strings.ToLower("PUNE")` makes a whole string small first (`import "strings"`); `unicode.ToLower(r)` does the
-  same for one rune (`import "unicode"`).
-- `strings.ContainsRune("aeiou", r)` asks whether one character appears in a string, so it answers "is this a
-  vowel?". A `switch` with `case 'a', 'e', 'i', 'o', 'u':` works too: in single quotes, each one is a rune.
+**Is this character one of these?** `strings.ContainsRune(".,!?", r)` is `true` when the rune `r` is one of the four
+characters in the string (it needs `import "strings"`). A `switch` can ask the same question. In single quotes, each of
+these is a rune:
+
+```go
+switch r {
+case '.', ',', '!', '?':
+	marks++
+}
+```
+
+In a loop over the text `"Stop! Really? Yes."` this counted 3 punctuation marks.
+
+**Capital or small?** `'A'` and `'a'` are two different runes, so a question about `'a'` says no to an `'A'`.
+`unicode.ToLower(r)` gives you the small version of one rune (it needs `import "unicode"`), and
+`strings.ToLower("PUNE")` makes a whole string small: `pune`. A character that has no small version, like `!`, stays
+as it is.
 :::
 
 :::step{type=task task=count_vowels title="Your turn: count the vowels" file="05-loops/loops.go" line="9-12"}
-In `loops.go`, make `CountVowels(text)` count the vowels (a, e, i, o, u) in either case.
+`CountVowels(text)`, in the same file, says how many letters of a text are vowels: a, e, i, o or u, small or capital.
 
-`CountVowels("Hello World")` gives `3`, `CountVowels("AEIOU")` gives `5`, and `CountVowels("rhythm")` gives `0`.
+- `CountVowels("Hello World")` gives `3`.
+- `CountVowels("AEIOU")` gives `5`.
+- `CountVowels("rhythm")` gives `0`.
 
-Your steps, in words:
-
-1. Import `unicode` (or `strings`) at the top of the file.
-2. Start a count at 0, then `range` over `text`, one rune at a time.
-3. Make each rune small, ask whether it is one of the five vowels, and add one when it is.
-4. Return the count after the loop.
+You have seen all the parts: a counter that grows inside a loop (the worked example), a loop over the characters of a
+text, and two ways to ask whether a character is one of several (the last step). Pick the way you like better. What is
+left for you to decide: where do you make the letters small, so that an `A` counts like an `a`? The package you use
+needs its import at the top of the file.
 
 ```bash run
 cd /workspace/05-loops && go run run.go
@@ -239,26 +272,62 @@ The usual slip, tried on this lab's machine: forgetting to make the letters smal
 too.
 :::
 
+:::step{type=example title="Worked example: a loop inside a loop"}
+One more shape, because you will meet it soon: the body of a loop can hold another loop. Two vans, three stops each
+(only to read, it is not in your folder):
+
+```go
+for van := 1; van <= 2; van++ {
+	for stop := 1; stop <= 3; stop++ {
+		fmt.Println("van", van, "stop", stop)
+	}
+	fmt.Println("van", van, "is back")
+}
+```
+
+The inner loop is an instruction like any other, so Go runs it **from start to end in every lap of the outer loop**.
+Press Play and watch `stop`:
+
+:::trace{title="two vans, three stops each"}
+| `van` | `stop` | Printed | What happens |
+|---|---|---|---|
+| 1 | 1 | `van 1 stop 1` | the outer loop starts; the inner loop starts |
+| 1 | 2 | `van 1 stop 2` | only the inner loop goes on |
+| 1 | 3 | `van 1 stop 3` | the last lap of the inner loop |
+| 1 | | `van 1 is back` | the inner loop is over; `stop` is gone |
+| 2 | 1 | `van 2 stop 1` | next lap outside; the inner loop starts again at 1 |
+| 2 | 2 | `van 2 stop 2` | the inner loop goes on |
+| 2 | 3 | `van 2 stop 3` | its last lap again |
+| 2 | | `van 2 is back` | both loops are over |
+:::
+
+- `stop := 1` runs again in every lap of the outer loop. That is why each van starts at its stop 1.
+- The laps multiply: 2 vans times 3 stops are 6 laps of the inner loop. With 100 vans and 100 stops it would be 10,000.
+- The inner body can use both variables. The line "is back" stands outside the inner loop, so it can use only `van`.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 How do you write a `while` loop in Go?
 :::
 - [ ] `while fuel > 0 { }`
+- [ ] `for while fuel > 0 { }`
 - [x] `for fuel > 0 { }`
-- [ ] Go cannot do it
 :::explain
-`for` with only a condition is Go's `while`.
+`for` with only a condition is Go's `while`. The word `while` does not exist in Go.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-`for i, w := range weights { fmt.Println(w) }`. What does Go say?
+`for i, w := range weights { fmt.Println(w) }`. What happens?
 :::
 - [ ] It prints every weight
-- [x] A compile error: `i` is declared and not used
+- [x] It does not compile
+- [ ] It prints every position with its weight
 :::explain
-Write `for _, w := range weights` when you do not need the position.
+`i` gets a value and nobody uses it: `declared and not used: i`. Write `for _, w := range weights` when you do not need
+the position.
 :::
 :::
 
@@ -267,9 +336,11 @@ Write `for _, w := range weights` when you do not need the position.
 Where should `total := 0` go, to add up a list?
 :::
 - [x] Before the loop
-- [ ] Inside the loop
+- [ ] Inside the loop, as its first line
+- [ ] After the loop, just before the `return`
 :::explain
-Inside the loop it would be reset on every lap, and only the last item would count.
+A variable that is made inside the loop's curly brackets is gone after them, so `return total` below the loop would not
+even compile: `undefined: total`. Made before the loop, it lives through every lap, and the `return` can still use it.
 :::
 :::
 
@@ -278,12 +349,11 @@ Inside the loop it would be reset on every lap, and only the last item would cou
 next one. A loop over 0 to 9 that says `continue` when `i == 2` and `break` when `i == 5` printed `0 1 3 4`: 2 was
 skipped, and the loop stopped at 5.
 
-**Labels.** A **label** is a name followed by a colon, written before a loop: `outer: for ... { for ... { break outer } }`
-breaks out of both loops at once, where a plain `break` would leave only the inner one.
+**Labels.** In a loop inside a loop, a plain `break` leaves only the inner one. A **label**, a name followed by a colon
+and written before a loop, can be the target of a `break`: `outer: for ... { for ... { break outer } }` leaves both
+loops at once.
 
 **range over a number.** Since Go 1.22 (2024), `for i := range 3` counts 0, 1, 2. We ran it: `0 1 2`.
-
-**Stuck?** A loop whose condition never becomes false runs forever. Press **Ctrl + C** in the terminal to stop it.
 
 **What loops cost.** A loop's time grows with the number of laps. Adding 1 to n with a loop does n additions;
 the formula `n*(n+1)/2` does one multiplication and one division, whatever n is. For 100 numbers the difference is
@@ -298,6 +368,9 @@ You can now:
 - Walk through every item with `for _, w := range items`, using `_` for what you do not need.
 - Repeat while a condition holds with `for condition { }`.
 - Keep a running total or a count: start before the loop, add inside, return after.
+- Explain why a variable made inside `{ }` cannot be used after the `}`.
+- Read a loop inside a loop: the inner one runs from start to end in every lap of the outer one.
+- Stop a program that never ends, with Ctrl + C.
 
 :::photo{src="/lesson-images/go/go-05-notes.webp" alt="Handwritten notes about Go loops: one loop called for, for i colon equals 0, for range gives position and item, underscore when you do not need one, for with a condition is while, total before the loop" ai="true"}
 One page of notes for this chapter.

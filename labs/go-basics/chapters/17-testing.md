@@ -1,21 +1,21 @@
 :::step{type=story title="What if the language came with its own tester?"}
-Every chapter so far, you pressed **Check** and LabBox told you whether your code worked. Someone wrote those checks,
-in Go, with a tool every Go programmer has: `go test`. It is not a library you download. It ships with Go itself, and
-every Go project in the world, including Go's own compiler, is tested with it.
+Every chapter so far, you pressed **Check** and LabBox told you whether your code worked. Somebody had to write those
+checks. Go programmers write checks for their own code too, with a tool that every one of them has: `go test`. It is not a
+library that you download. It comes with Go itself, and Go's own compiler and library are tested with it.
 
 In 1940 the **Tacoma Narrows Bridge** in Washington State, in the United States, opened on 1 July and fell into the
-water on 7 November, twisted apart by a wind of about 65 kilometres an hour: strong, but nothing like a storm. Its
-slim deck had never been tested against the way such a wind could make it twist. After it fell, engineers began
-testing models of long bridges in wind tunnels before building them, and they still do: engineering learned the value
-of tests the hard way.
+water on 7 November, twisted apart by a wind of about 65 kilometres an hour: strong, but nothing like a storm. Before it
+was built, nobody had tested what such a wind could do to its slim deck. The test came that autumn, with a model in a wind
+tunnel. The model began to twist, and the professor who watched it said that on the real bridge this would be the end. He
+finished his tests on 2 November. Five days were not enough to change anything. Today models of long bridges stand in a
+wind tunnel **before** anybody builds them: engineering learned the value of early tests the hard way.
 
 :::photo{src="/lesson-images/go/tacoma-narrows.webp" alt="A black and white photo of the Tacoma Narrows suspension bridge breaking apart, its deck collapsing into the water" credit="Unknown photographer" license="Public domain" source="https://commons.wikimedia.org/wiki/File:Tacoma-narrows-bridge-collapse.jpg"}
 The Tacoma Narrows Bridge collapsing, 7 November 1940.
 :::
 
-Tests matter more than you might think. Change one line of Parcel next month, and a delivery time could quietly show
-`1 h 5 min` instead of `1 h 05 min`. Nobody notices, until a test notices for you, the moment you run it. Today you
-write the tests yourself.
+Tests matter more than you might think. Change one line of Parcel next month, and a customer may read a wrong delivery
+time without anybody noticing. A test notices for you, the moment you run it. Today you write the tests yourself.
 
 :::mission
 Make a failing test pass by fixing `NextStop`, then write a table of tests for `FormatETA` that is good enough to catch
@@ -45,7 +45,7 @@ cd /workspace/17-testing && go test
     stops_test.go:14: NextStop(2, 3) = 3, want 0: after the last stop, back to the depot
 FAIL
 exit status 1
-FAIL	labbox/lab/17-testing	0.001s
+FAIL	labbox/lab/17-testing	0.011s
 ```
 
 First the test file itself, line by line:
@@ -56,7 +56,9 @@ First the test file itself, line by line:
 - Lines 12 to 16: a test function's name starts with `Test`, and it takes one parameter, `t *testing.T`, a pointer
   (chapter 11) to the object that records how the test went.
 - Line 13 calls the code with a known input and compares the result with the answer worked out by hand.
-- Line 14, `t.Errorf(...)`, reports a failure with a message (formatted like `Sprintf`) and lets the test carry on.
+- Line 14, `t.Errorf(...)`, reports a failure with a message (formatted like `Sprintf`) and lets the test carry on. Its
+  sister `t.Fatalf` reports in the same way and then ends this test at once, for a failure after which the rest makes no
+  sense.
 
 A failing test is called **red** (test tools often print it in red). Read the output like a sentence: the test
 `TestNextStopWrapsToTheDepot` failed at `stops_test.go` line 14, and its message says what it got (3) and what it
@@ -66,12 +68,18 @@ line names the package and how long the whole run took.
 :::
 
 :::step{type=task task=fix_next_stop title="Your turn: make it green" file="17-testing/stops.go" line="4-8"}
-Open `stops.go`. With 3 stops, the positions are 0, 1 and 2; after the last one, the van returns to the depot, 0.
-Find the mistake the test points at, fix it, and run the tests again.
+The red test told you what it called (`NextStop(2, 3)`), what it got (3) and what it wanted (0). A route with 3 stops has
+the positions 0, 1 and 2, and after the last stop the van goes back to the depot, which is position 0:
 
-Your steps, in words: `index + 1` is right for every stop except the last, where it gives `count`. Make the answer
-go back to 0 there. Either an `if` does it, or chapter 2's remainder `%`: `3 % 3` is 0, while `1 % 3` is 1 and
-`2 % 3` is 2, so "plus one, then the remainder after dividing by `count`" goes 1, 2, 0.
+| The van is at | The next stop, on a route with 3 stops |
+|---|---|
+| 0 | 1 |
+| 1 | 2 |
+| 2 | 0 |
+
+Open `stops.go`, find the line that goes wrong, and repair it, for a route with any number of stops. For which rows of the
+table is the old line right already? What is special about the last one? (There is a good way with chapter 4, and a short
+one with a sign from chapter 2.) Then run the tests again:
 
 ```bash run
 cd /workspace/17-testing && go test
@@ -79,14 +87,21 @@ cd /workspace/17-testing && go test
 
 ```text
 PASS
-ok  	labbox/lab/17-testing	0.001s
+ok  	labbox/lab/17-testing	0.002s
 ```
 
-That is a **green** run: every test passed. Then press **Check**. It runs your `stops.go` with tests of its own as
-well, so a fix that only makes `NextStop(2, 3)` return 0 and nothing else will not pass.
+That is a **green** run: every test passed. Then press **Check**.
+
+The usual slips, each one tried on this lab's machine:
+
+- `if index == 2` turns both tests green, but it is only right for a route with 3 stops. Check also tries routes with 5
+  stops and with 1.
+- A print that is left over from the hunt, like `fmt.Println("index = %d", index)`. `go test` first asks a part of
+  `go vet`, and then it said `fmt.Println call has possible Printf formatting directive %d` and `[build failed]`, and ran
+  no test at all. Repair such a line, or delete it.
 :::
 
-:::step{type=concept title="Table-driven tests"}
+:::step{type=concept title="Table-driven tests" file="17-testing/eta_test.go" line="6-20"}
 Go programmers rarely write one test per input. They write a **table**: a slice of cases, and one loop. Open
 `eta_test.go`:
 
@@ -113,16 +128,16 @@ func TestFormatETA(t *testing.T) {
 - Adding a case is one line. Ten edge cases cost ten lines, not ten functions.
 - The message names the input, what came back, and what was wanted, so a red test explains itself.
 
-Get the expected answer wrong, and the test tells you just as clearly. We put the case `{65, "1 h 5 min"}` into a
-table and ran it:
+Get the expected answer wrong, and the test tells you just as clearly. We changed the row to `{45, "45 minutes"}` and ran
+it:
 
 ```text
 --- FAIL: TestFormatETA (0.00s)
-    eta_test.go:21: FormatETA(65) = "1 h 05 min", <nil>; want "1 h 5 min"
+    eta_test.go:17: FormatETA(45) = "45 min", <nil>; want "45 minutes"
 ```
 
-(The line number is the `t.Errorf` line, so it depends on how many rows are above it.) Before blaming the code, check
-the rule: minutes always have two digits. Here the **test** was wrong.
+Line 17 is the line with `t.Errorf`; the row itself is found by its input, 45. Before you blame the code, look at the rule
+at the top of `FormatETA`: it says `45 min`. Here the **test** was wrong.
 :::
 
 :::step{type=example title="Worked example: tests for CanLoad"}
@@ -150,75 +165,105 @@ func TestCanLoad(t *testing.T) {
 1. **Test the edges.** `9, 10` and `10, 10` sit on either side of the boundary, exactly where chapter 6's `>=` bug
    lived. `1, 10` would never have caught it.
 2. **Name what each row proves**, in your head or in a comment: "one short of full", "exactly full", "no room at all".
-3. Errors are tested too: `if _, err := F(-1); err == nil { t.Error("want an error") }`.
+
+Errors are tested too, and usually in a test of their own. This one is for chapter 13's `Withdraw`, which must refuse a
+negative amount:
+
+```go
+func TestWithdrawRefusesNegative(t *testing.T) {
+	if _, err := Withdraw(100, -50); err == nil {
+		t.Error("Withdraw(100, -50) gave no error")
+	}
+}
+```
+
+Read the `if` slowly: the test fails when the error **is** `nil`. `t.Error` reports like `t.Errorf`, but it takes plain
+values, as `Println` does.
 :::
 
 :::step{type=concept title="Who tests the tests?"}
 Here is a curious question. Your tests pass. Does that prove anything?
 
-Not by itself. A table with only `{45, "45 min"}` passes on the correct code, and **also** on many broken versions
-of it. We tried exactly that: we changed one character of `FormatETA`, so hours start at 120 minutes instead of 60,
-and ran the starter's one-row table against it. `PASS`. The test was green on broken code.
+Not by itself. We wrote a weak table for `CanLoad`, with only two rows, `{3, 10, true}` and `{12, 10, false}`. On the right
+code it passed. Then we broke the code on purpose and changed `count < limit` to `count <= limit`, chapter 6's bug. The
+table passed again: green on broken code. With the good table from the last step, the same bug gave this:
 
-`go test -cover` (see Go deeper) said that one-row table ran only 60% of `FormatETA`'s statements: the negative check
-and the hours line never ran at all. But even 100% is not proof: a line can run in a test whose answer nobody checks.
+```text
+--- FAIL: TestCanLoad (0.00s)
+    load_test.go:16: CanLoad(10, 10) = true, want false
+    load_test.go:16: CanLoad(0, 0) = true, want false
+```
+
+Is there a number that shows how good your tests are? `go test -cover` prints the **coverage**: how many of your
+statements ran during the tests. For the weak table it said `coverage: 100.0% of statements`, with the bug and without. A
+line can run in a test and still be wrong, when nobody asks at the right place.
 
 So professionals test their tests: they break the code on purpose, one small change at a time (each broken copy is
 called a **mutant**), and check that some test goes red. That is called **mutation testing**.
 
-When you press **Check** for your next task, LabBox does exactly that. It runs your `eta_test.go` against the real
-`FormatETA` (every case must pass), and then against three copies of it, each with one small bug planted inside. Each
-broken copy must make your test fail.
+When you press **Check** for your next task, LabBox does exactly that. It runs your tests against the real `FormatETA`
+(all must pass), and then against three copies of it, each with one small mistake planted inside. Each broken copy must
+turn your tests red.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-`FormatETA` shows hours from 60 minutes up. Which **one** case best catches a bug in where hours start?
+`FormatETA` shows hours from 60 minutes on. Which **one** case is the best to catch a mistake in where the hours start?
 :::
 - [ ] `{45, "45 min"}`
-- [x] `{60, "1 h 00 min"}`
 - [ ] `{200, "3 h 20 min"}`
+- [x] `{60, "1 h 00 min"}`
 :::explain
-60 is exactly the first value that must show hours. A bug that starts hours at 120 would still pass the other two.
+60 is the first value that must show hours, so a mistake about the border shows there. 45 and 200 are far away from it:
+they stay right, even when the border has moved.
 :::
 :::
 
-:::step{type=task task=test_eta title="Your turn: a table that catches a broken ETA"}
-Read `eta.go`. Its `FormatETA(minutes)` is correct:
+:::step{type=task task=test_eta title="Your turn: a table that catches a broken ETA" file="17-testing/eta_test.go" line="6-20"}
+`FormatETA(minutes)` in `eta.go` turns minutes into the text that a customer reads. This time the code is right. It has
+three rules:
 
-- under an hour: `45` gives `"45 min"`, `0` gives `"0 min"`, `59` gives `"59 min"`;
-- an hour or more shows hours, with **two-digit** minutes: `60` gives `"1 h 00 min"`, `65` gives `"1 h 05 min"`, `125`
-  gives `"2 h 05 min"`;
-- negative minutes return an **error**.
+1. Under an hour it shows only minutes, like `45 min`.
+2. From one hour on it shows hours and minutes, and the minutes always have two digits, like `2 h 05 min`.
+3. Negative minutes are an error.
 
-Add cases to the table in `eta_test.go` (and a small test for the error), so that **any** of three small wrong changes
-to `FormatETA` would make your tests fail. Work out each expected answer from the rules, not by running the code: if
-you copy the code's answer into the test, the test can only ever agree with the code.
+But `eta_test.go` has only one row, for the first rule. Write tests that notice when somebody breaks any of the three.
 
-Your steps, in words:
+Which inputs do you choose? Each rule begins somewhere and ends somewhere: ask there, as the table for `CanLoad` does. Not
+everything fits into the table. For the third rule you want an error, and the loop of the table takes every error for a
+failure, so that rule needs a test function of its own.
 
-1. For each rule above, add at least one row to the table: the edges especially (59 and 60, one minute either side
-   of the hour), and a time a few minutes past an hour, where the two-digit rule shows.
-2. Below the table's test, write a second function, `func TestFormatETARefusesNegative(t *testing.T)`, that calls
-   `FormatETA(-1)` and reports with `t.Error` if the error is `nil`, like point 3 of the worked example.
-3. Run `go test -v`: `-v` ("verbose") lists every test with `=== RUN` and `--- PASS`, instead of just `ok`.
+Work out each expected text from the rules, not by running the code. If you copy the code's answer into the test, the test
+can only ever agree with the code.
 
 ```bash run
 cd /workspace/17-testing && go test -v
 ```
 
-All green on the real code? Then press **Check**, and LabBox will try your tests against the broken copies. If one
-broken copy survives, Check tells you which kind of mistake your table missed.
+`-v` ("verbose") lists every test with `=== RUN` and `--- PASS`, instead of only `ok`. Is everything green, and is your new
+test in the list? Then play the mutant yourself: change one character in `eta.go`, save, and run the tests again. Does one
+go red? Change it back.
+
+Then press **Check**. When a broken copy survives, it tells you which kind of mistake your tests have missed.
+
+The usual slips, each one tried on this lab's machine:
+
+- The name `testNegative`, with a small t. Go does not run such a function, and it does not say a word about it. A test's
+  name begins with `Test`.
+- `{60, "60 min"}`: red, although the code is right. Read the rules again before you touch `eta.go`: from one hour on, it
+  shows hours.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Which files does `go test` run tests from?
 :::
-- [ ] Every `.go` file
-- [x] Files ending in `_test.go`, functions starting with `Test`
+- [ ] Every `.go` file in the folder
+- [x] Files whose names end in `_test.go`
+- [ ] Files whose names begin with `Test`
 :::explain
-Test files are compiled only by `go test`, never into your program.
+In these files it runs the functions whose names begin with `Test`. Test files are only for `go test`: they never become a
+part of your program.
 :::
 :::
 
@@ -226,10 +271,12 @@ Test files are compiled only by `go test`, never into your program.
 :::question
 What is the difference between `t.Errorf` and `t.Fatalf`?
 :::
-- [x] `Errorf` reports and carries on; `Fatalf` reports and stops this test
-- [ ] There is none
+- [ ] `Errorf` is only for functions that return an error, `Fatalf` for all others
+- [ ] `Errorf` ends the test, `Fatalf` ends the whole run with all the other tests
+- [x] `Errorf` reports and carries on, `Fatalf` reports and ends this test
 :::explain
-Use `Fatalf` when the rest of the test cannot make sense, like after a failed setup.
+Use `Fatalf` when the rest of the test makes no sense any more, for example when a file it needs could not be opened. The
+other tests still run.
 :::
 :::
 
@@ -237,10 +284,12 @@ Use `Fatalf` when the rest of the test cannot make sense, like after a failed se
 :::question
 Every test passes. What does that prove?
 :::
-- [ ] The code has no bugs
-- [x] The code does what these tests check, and nothing more
+- [x] The code does what these tests ask for
+- [ ] The code has no mistakes any more
+- [ ] Every line of the code has run at least once
 :::explain
-Tests only prove what they check: that is why good tables cover the edges, and why mutation testing tests the tests.
+Tests only prove what they ask. That is why good tables ask at the edges, and why mutation testing tests the tests. How
+many lines have run is what the coverage says, and that is less than it sounds.
 :::
 :::
 
@@ -248,13 +297,14 @@ Tests only prove what they check: that is why good tables cover the edges, and w
 **Subtests.** `t.Run(name, func(t *testing.T) { ... })` inside the loop gives every row its own name in the report,
 and `go test -run TestFormatETA/one_hour` runs just that one.
 
-**Coverage.** `go test -cover` prints the share of statements your tests ran: 60% for the one-row table, 100% for
-this lab's solution table. `go test -coverprofile=c.out` saves which lines ran, for a report.
+**Coverage.** With the starter's single row, `go test -cover` says `coverage: 66.7% of statements` for this folder: the line
+for negative minutes and the line for hours never ran. A low number is a useful warning. A high one is no proof, as you
+saw. `go test -coverprofile=c.out` saves which lines ran, for a report.
 
 **Benchmarks.** `func BenchmarkFormatETA(b *testing.B)` and `go test -bench .` measure speed.
 
-**Fuzzing.** `func FuzzFormatETA(f *testing.F)` lets Go invent thousands of inputs looking for a crash (added in Go
-1.18). All built in, no downloads.
+**Fuzzing.** `func FuzzFormatETA(f *testing.F)` lets Go invent thousands of inputs looking for a crash (since Go 1.18,
+from 2022). All of this is built in, with no downloads.
 
 **What tests are worth.** A bug found by a test on your own machine costs minutes. The same bug found by a customer
 costs a support call, a fix in a hurry, a new release, and some trust. That difference is why teams run every test

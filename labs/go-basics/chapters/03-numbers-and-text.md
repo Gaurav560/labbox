@@ -77,7 +77,7 @@ prints with a format like `Sprintf` does (chapter 2), but does not add a new lin
 the format is how you write "new line" inside a string.
 :::
 
-:::step{type=concept title="Exact constants, and ordinary variables"}
+:::step{type=concept title="Exact constants, and ordinary variables" file="03-numbers-and-text/surprises.go" line="9-16"}
 **Output line 1 is a constant.** A number written straight into the code, like `0.1`, is a **constant**: a value
 fixed when the program is compiled. `0.1 + 0.2`, with only constants in it, is a **constant expression**, and Go
 works it out at compile time **exactly**, with as many digits as it needs, not in binary. The exact answer, 0.3, is
@@ -131,16 +131,18 @@ cd /workspace/03-numbers-and-text && go run mismatch.go
 ./mismatch.go:11:14: invalid operation: weight + label (mismatched types int and string)
 ```
 
-Refused: line 11, column 14 is the `+`, and the message says the two sides have **mismatched types**, an `int` and a
-`string`. `+` adds two numbers or joins two strings, never one of each. To join them, convert on purpose:
-`fmt.Sprint(weight) + label` (`fmt.Sprint` turns any value into its text), or `fmt.Sprintf("%d%s", weight, label)`.
-Both give `"5kg"`. Go makes you say exactly what you mean, every time.
+Refused: line 11, column 14 is where `weight + label` begins, and the message says that its two sides have **mismatched
+types**, an `int` and a `string`. `+` adds two numbers or joins two strings, never one of each. To join them, convert on
+purpose: `fmt.Sprint(weight) + label` (`fmt.Sprint` turns any value into its text), or
+`fmt.Sprintf("%d%s", weight, label)`. Both give `"5kg"`. Go makes you say exactly what you mean, every time.
 
 Why so strict? When a language converts quietly, a mistake like adding a weight to a label still runs and gives a
 strange answer later, somewhere far from the cause. Go stops it on the exact line, before anything runs.
 :::
 
 :::step{type=example title="Worked example: an average, rounded"}
+This function works out the average of three whole numbers (only to read, it is not in your folder):
+
 ```go
 func Average(a, b, c int) float64 {
 	exact := float64(a+b+c) / 3
@@ -154,20 +156,21 @@ Average(7, 8, 8)   // 7.7
 2. `float64(23) / 3` is `7.666666666666667`. `math.Round` rounds to the nearest **whole** number, so to keep one
    decimal, multiply by 10 first: `math.Round(76.666...)` is `77`, and divided by 10 that is `7.7`. (`math` is
    another standard package: write `import "math"` at the top.)
-3. And a guard: what if you divide by zero? We tried both kinds. A `float64` divided by a zero `float64` gives
-   `+Inf` (infinity), a strange value that spreads through every sum. An `int` divided by a zero `int` **panics**:
-   `panic: runtime error: integer divide by zero`. (Writing `7/0` with constants does not even compile: Go answers
-   `invalid operation: division by zero`.) So check for zero first. Your first task needs exactly that check.
+3. And a guard: what if you divide by zero? We tried both kinds. With `float64` values Go does not stop, but the answers
+   are strange: 5 divided by zero gives `+Inf` (infinity), -5 divided by zero gives `-Inf`, and zero divided by zero
+   gives `NaN` ("not a number"). Such a value then spreads through every sum it touches. An `int` divided by a zero
+   `int` **panics**: `panic: runtime error: integer divide by zero`. (Writing `7/0` with constants does not even
+   compile: Go answers `invalid operation: division by zero`.) So check for zero first, before you divide.
 
 To check something first, Go uses `if`. Chapter 4 covers it fully; for now, this is all you need:
 
 ```go
-if total == 0 {
+if count == 0 {
 	return 0
 }
 ```
 
-`==` asks "is it equal?" (one `=` would mean "store"). When `total` is 0, the lines inside the curly brackets run and
+`==` asks "is it equal?" (one `=` would mean "store"). When `count` is 0, the lines inside the curly brackets run and
 `return 0` ends the function there. Otherwise Go skips them and carries on below.
 :::
 
@@ -175,8 +178,8 @@ if total == 0 {
 :::question
 What is `9 / 4` in Go?
 :::
-- [ ] `2.25`
 - [x] `2`
+- [ ] `2.25`
 - [ ] `3`
 :::explain
 Two whole numbers give a whole number: the decimal part is cut off, not rounded. `9.0 / 4` gives 2.25.
@@ -184,82 +187,99 @@ Two whole numbers give a whole number: the decimal part is cut off, not rounded.
 :::
 
 :::step{type=task task=percent title="Your turn: a safe percentage" file="03-numbers-and-text/numbers.go" line="4-7"}
-Open `numbers.go` and make `Percent(scored, total)` give back `scored` as a percentage of `total`, rounded to one
-decimal. When `total` is `0`, give back `0`.
+Open `numbers.go`. `Percent(scored, total)` should say how many percent of `total` were scored, rounded to one decimal:
 
-`Percent(45, 50)` gives `90`, `Percent(1, 3)` gives `33.3`, and `Percent(7, 0)` gives `0`.
+- `Percent(45, 50)` gives `90`, because 45 is 90 percent of 50.
+- `Percent(1, 3)` gives `33.3`.
+- `Percent(7, 0)` gives `0`. When `total` is `0` there is nothing to take a percentage of, so your function answers 0
+  and never divides.
 
-Your steps, in words:
+The worked example has the techniques for this: a guard, a conversion, and rounding to one decimal. Before you write,
+answer three questions for yourself. Where must the guard stand, so that no division happens before it? What does Go do
+with the fraction when it divides two ints, and how did the example avoid that? And where does the 100 of "percent"
+come in?
 
-1. Add `import "math"` under `package numbers` (line 2).
-2. First, the guard: if `total` is 0, return 0.
-3. Convert both numbers to `float64`, divide, and multiply by 100 to get the percentage.
-4. Round to one decimal the way the worked example does: times 10, `math.Round`, divided by 10.
+`math.Round` lives in the package `math`, so the file needs an import. It goes under `package numbers`, in line 3.
 
 ```bash run
 cd /workspace/03-numbers-and-text && go run run.go
 ```
 
-The first line shows the three percentages. Then press **Check**.
+The first line shows the three percentages, `90 33.3 0`. Then press **Check**.
 
 The usual slips, each one tried on this lab's machine:
 
 - Dividing before converting, `float64(scored/total) * 100`: `scored/total` is whole-number division, so `1/3` is
   already `0`, and you get `0` instead of `33.3`.
 - Rounding to a whole number, `math.Round(percent)`: `Percent(1, 3)` gives `33`, not `33.3`.
-- No zero guard: `Percent(7, 0)` gives `+Inf` (the float division by zero above), and Check names that call.
+- No guard for zero: `Percent(7, 0)` gives `+Inf`, as in the worked example, and Check names that call.
 :::
 
 :::step{type=concept title="Money: whole paise, shown as rupees"}
 Because a `float64` cannot hold most decimals exactly, payment systems usually keep money as a whole number of the
 smallest unit: **paise** in India (100 paise make one rupee), cents in the US. That is an `int`, so adding a million
-prices never drifts by a paisa. The number is turned into rupees only for display. Whole-number division and the
-remainder do the work:
+prices never drifts by a paisa. The number is turned into rupees only for display.
+
+How do you show one whole number as two parts? Half of the answer you know from chapter 2: `/` and `%` turned 245
+seconds into 4 minutes and 5 seconds. The other half is how it must look. A clock shows 12 minutes and 5 seconds as
+`12:05`, with a zero in front of the 5. Here is a small program that tries it (only to read, it is not in your folder):
 
 ```go
-paise := 1999
-paise / 100   // 19: the rupees
-paise % 100   // 99: the paise left over
-fmt.Sprintf("%02d", 5)   // "05": at least 2 digits, padded with 0
+seconds := 725
+fmt.Println(seconds/60, seconds%60)
+fmt.Printf("%d:%d\n", seconds/60, seconds%60)
+fmt.Printf("%d:%02d\n", seconds/60, seconds%60)
 ```
 
-We ran these: `19`, `99` and `05`. In `%02d`, the `2` is the smallest width and the `0` says "pad with zeros, not
-spaces". A number already longer stays as it is: `fmt.Sprintf("%02d", 123)` is `123`.
+```text
+12 5
+12:5
+12:05
+```
+
+The first line has the right numbers: 725 seconds are 12 minutes, and 5 seconds are left over. The second line puts a
+colon between them, but `12:5` looks wrong on a clock. The third line is right, thanks to `%02d`: the `2` is the
+smallest width, and the `0` says "fill the empty places with zeros, not with spaces". A number that is already longer
+stays as it is: `fmt.Sprintf("%02d", 123)` is `123`. Everything else in the format, here the colon, is printed as it
+stands.
 :::
 
 :::step{type=task task=format_rupees title="Your turn: show an amount in rupees" file="03-numbers-and-text/numbers.go" line="9-12"}
-In `numbers.go`, make `FormatRupees(paise)` return the amount as text with the ₹ sign and two decimals:
-`FormatRupees(1250)` gives `"₹12.50"`, and `FormatRupees(5)` gives `"₹0.05"`.
+The second function in `numbers.go`, `FormatRupees(paise)`, turns an amount in paise into the text a customer sees: the
+₹ sign, the rupees, a dot, and the paise, always with two digits.
 
-Your steps, in words:
+- `FormatRupees(1250)` gives `"₹12.50"`.
+- `FormatRupees(5)` gives `"₹0.05"`: no rupees, and five paise.
 
-1. Add `"fmt"` to the imports (with two packages, use the `import ( ... )` form from chapter 1).
-2. The rupees are `paise / 100`, and the paise left over are `paise % 100`.
-3. Return one `fmt.Sprintf` whose format is the ₹ sign, a `%d` for the rupees, a dot, and a `%02d` for the paise.
-   The ₹ sign can be typed straight into the string.
+It is the clock's problem with other numbers. A minute has 60 seconds; how many paise make a rupee? Give the text back
+with `return`; `fmt.Sprintf` builds it for you. The ₹ sign is a character like any other: copy it from here straight
+into your string. The file now needs two packages, so write the import with round brackets, as `fixme.go` in chapter 1
+did.
 
 ```bash run
 cd /workspace/03-numbers-and-text && go run run.go
 ```
 
-Then press **Check**. The check also tries 0, 99, 100 and 120000 paise.
+The second line should be `₹12.50 ₹0.05`. Then press **Check**. It also tries 0, 99, 100 and 120000 paise.
 
 The usual slips, each one tried on this lab's machine:
 
-- `%d` instead of `%02d` for the paise: `FormatRupees(5)` gives `"₹0.5"`, which reads as fifty paise.
-- `%2d` without the zero: it pads with a space, `"₹0. 5"`.
-- Converting to a decimal, `fmt.Sprintf("₹%.2f", float64(paise)/100)`: this one happens to print `"₹12.50"`
-  correctly for these amounts, but it brings floats back into money. The task wants the whole-number way.
+- The paise printed without a fixed width: `FormatRupees(5)` gives `"₹0.5"`, which reads as fifty paise.
+- A width without the zero, `%2d`: Go fills up with a space, and the text is `"₹0. 5"`.
+- Converting to a decimal first, `float64(paise)/100` with `%.2f`: the text comes out right, and Check accepts it. But
+  it brings floats back into money, and the next person may start to add them. Practise the whole-number way here.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
-`a, b := 0.1, 0.2` then `a + b`. What prints?
+Which of these prints exactly `0.3`?
 :::
-- [ ] `0.3`
-- [x] `0.30000000000000004`
+- [ ] `a, b := 0.1, 0.2` and then `fmt.Println(a + b)`
+- [ ] `a := 0.1` and then `fmt.Println(a + 0.2)`
+- [x] `fmt.Println(0.1 + 0.2)`
 :::explain
-Variables are ordinary binary floats. Only constant expressions written straight in the code are exact.
+Only an expression made of constants alone is worked out exactly. As soon as one variable takes part, the sum is done
+with ordinary binary floats while the program runs, and it prints `0.30000000000000004`.
 :::
 :::
 
@@ -267,11 +287,12 @@ Variables are ordinary binary floats. Only constant expressions written straight
 :::question
 How do you get 3.5 from the ints 7 and 2?
 :::
-- [ ] `7 / 2`
 - [x] `float64(7) / 2`
-- [ ] `int(7 / 2)`
+- [ ] `float64(7 / 2)`
+- [ ] `7 / 2 * 1.0`
 :::explain
-Convert to `float64` before dividing; Go never converts types for you.
+Convert before you divide. In the other two lines `7 / 2` is worked out first, as a whole number, and it is 3 already.
+Nothing that comes after can bring the lost half back: both give 3.
 :::
 :::
 
@@ -279,11 +300,11 @@ Convert to `float64` before dividing; Go never converts types for you.
 :::question
 What does `%02d` do to the number 5?
 :::
-- [x] Shows it as `05`
 - [ ] Shows it as `5.00`
+- [x] Shows it as `05`
 - [ ] Shows it as `52`
 :::explain
-At least 2 digits wide, padded with zeros: exactly what the paise part of a price needs.
+At least 2 places wide, and the empty ones are filled with zeros: exactly what a clock and a price need.
 :::
 :::
 

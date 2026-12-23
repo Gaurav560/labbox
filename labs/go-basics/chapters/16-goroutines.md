@@ -4,9 +4,8 @@ second). Do them one after another, and it takes 900. Do them at the same time, 
 
 Doing many things at once, called **concurrency**, was one of the three reasons Go was made (chapter 1: fast builds,
 clear code, and this). Its designers worked on Google's servers, where every program handles thousands of requests
-at the same moment, and the languages they had made that painful. So they built it into
-Go itself, with one tiny keyword: `go`. Put it in front of a function call, and the call runs **alongside** everything
-else, in a **goroutine**.
+at the same moment, and the languages they had made that painful. So they built it into Go itself, with one tiny keyword:
+`go`. Put it in front of a function call, and the call runs **alongside** everything else, in a **goroutine**.
 
 :::photo{src="/lesson-images/go/rob-pike.webp" alt="Rob Pike, one of the designers of Go: a man with short dark hair and rimless glasses, in a dark shirt" credit="Chlor at English Wikipedia" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File:Rob-pike_(cropped).jpg"}
 Rob Pike, one of Go's three designers, who has spent decades on languages for doing many things at once.
@@ -21,14 +20,21 @@ words with one goroutine per text, without crashing.
 :::
 :::
 
-:::step{type=try title="Three deliveries that vanish" file="16-goroutines/forgot.go" line="16-21"}
+:::step{type=try title="Three deliveries that vanish" file="16-goroutines/forgot.go" line="11-21"}
 Open `forgot.go`:
 
 ```go
-for _, stop := range []string{"MG Road", "FC Road", "JM Road"} {
-	go deliver(stop)
+func deliver(stop string) {
+	time.Sleep(100 * time.Millisecond)
+	fmt.Println("delivered to", stop)
 }
-fmt.Println("all sent!")
+
+func main() {
+	for _, stop := range []string{"MG Road", "FC Road", "JM Road"} {
+		go deliver(stop)
+	}
+	fmt.Println("all sent!")
+}
 ```
 
 ```bash run
@@ -85,6 +91,10 @@ needs no processor.
 `go func() { ... }()` starts an unnamed function as a goroutine, right there: chapter 2's function values, called at
 once by the `()` at the end. Since Go 1.22, each lap of the loop gets its own `stop`, so every goroutine delivers to
 the right address.
+
+Since Go 1.25 (2025) there is a shorter way to write the same thing. `wg.Go(func() { deliver(stop) })` does the `Add(1)`,
+the `go` and the `Done()` in one call. You will meet both. This chapter shows the long form, because there you can see what
+happens. In the tasks, use the one you like.
 :::
 
 :::step{type=concept title="Channels: goroutines talk"}
@@ -109,8 +119,24 @@ Three goroutines send into one channel, and main receives the results in the ord
 :::
 :::
 
-:::step{type=try title="Results come back in any order" file="16-goroutines/channel.go" line="12-20"}
+:::step{type=try title="Results come back in any order" file="16-goroutines/channel.go" line="8-20"}
 Open `channel.go`: three goroutines each send one result.
+
+```go
+func weigh(parcel string, kg int, results chan<- string) {
+	results <- fmt.Sprintf("%s weighs %d kg", parcel, kg)
+}
+
+func main() {
+	results := make(chan string)
+	go weigh("P-1", 4, results)
+	go weigh("P-2", 12, results)
+	go weigh("P-3", 7, results)
+	for i := 0; i < 3; i++ {
+		fmt.Println(<-results)
+	}
+}
+```
 
 ```bash run
 cd /workspace/16-goroutines && go run channel.go
@@ -125,59 +151,100 @@ P-2 weighs 12 kg
 Line 8's parameter type `chan<- string` means "a channel this function may only send into". Lines 17 to 19 receive
 exactly three times, once for each goroutine, so `main` waits until all three have reported.
 
-Your order may differ: results arrive in the order the goroutines **finish**, not the order they started. We ran it
-twice and got P-3, P-1, P-2, then P-3, P-2, P-1. When the order matters, as in your next task, each goroutine must
-write to its **own** place: for example, `results[i]` of a slice, where `i` is its position.
+Your order may differ: results arrive in the order in which the goroutines **finish**, not in the order in which they
+started. We ran it 60 times on this lab's machine: 54 times the order was P-3, P-1, P-2, four times P-3, P-2, P-1, and
+twice P-1, P-2, P-3. So you cannot build on any of them. When the order matters, as in your next task, every goroutine
+needs a place of its **own** for its result.
 :::
 
-:::step{type=example title="Worked example: weigh every parcel at once"}
+:::step{type=example title="Worked example: two vans, added up at the same time"}
+How heavy is the load of each of two vans? Two goroutines work it out at the same time, with chapter 6's `TotalWeight`
+(only to read, it is not in your folder):
+
 ```go
-func WeighAll(parcels []string, weigh func(string) int) []int {
-	weights := make([]int, len(parcels))
+func BothWeights(first, second []int) (int, int) {
+	var a, b int
 	var wg sync.WaitGroup
-	for i, p := range parcels {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			weights[i] = weigh(p)
-		}()
-	}
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		a = TotalWeight(first)
+	}()
+	go func() {
+		defer wg.Done()
+		b = TotalWeight(second)
+	}()
 	wg.Wait()
-	return weights
+	return a, b
 }
 ```
 
-1. Make the result slice first, the right length.
-2. Each goroutine writes only to **its own slot**, `weights[i]`, so the order is kept and no two goroutines touch the
-   same place.
-3. `wg.Wait()` before returning, or you would return half-empty results.
+`BothWeights([]int{4, 12, 7}, []int{9, 2})` gave `23 11`.
+
+1. `wg.Add(2)`: two goroutines are about to start, so the counter begins at 2.
+2. The goroutine for the first van writes to `a`, the one for the second van to `b`. Each has a variable of its **own**.
+   So it does not matter which of them is ready first, and the two never touch the same thing.
+3. `wg.Wait()` stands before `return`. We left it out, together with the counting, and got `0 0`: the function had
+   returned before the goroutines had written anything.
 :::
 
 :::step{type=task task=fetch_all title="Your turn: fetch everything at once" file="16-goroutines/concurrent.go" line="4-11"}
-Open `concurrent.go`. `FetchAll(items, fetch)` works, but calls `fetch` for one item after another. Make it call every
-fetch **at the same time**, and still return the results in the items' order. (`fetch func(string) string` is a
-function passed in as a value: give it a string, get a string back.)
+`FetchAll(items, fetch)` in `concurrent.go` calls the function `fetch` once for every item and gives back all the results.
+(`fetch func(string) string` is a function that is passed in as a value: give it a string, get a string back.) The results
+are right, but it calls `fetch` for one item after another. With five slow fetches of 200 ms, that is a whole second.
 
-Your steps, in words: keep the results slice, add a WaitGroup and import `sync`, and turn the body of the loop into a
-goroutine that writes its own slot, exactly like the worked example. `Wait` before returning.
+Change it so that all the fetches run **at the same time**. The results must still be in the order of the items: the
+result of item 0 first.
+
+How many goroutines do you need, and where do you start them? In the worked example, every goroutine wrote to a variable
+of its own. What is the own place of item number `i`? And what must have happened before you may return?
 
 ```bash run
 cd /workspace/16-goroutines && go run run.go
 ```
 
-The first line should still read `[MG Road! FC Road!]`. Then press **Check**: it gives five fetches that each take
-200 ms, and wants them all back in well under 600 ms, in order.
+The first line should still read `[MG Road! FC Road!]`. But it did so before you changed anything, so it says nothing about
+the time. Make `shout` slow, and stop the clock, as `waitgroup.go` does. In `run.go`, add `"time"` to the imports, and write
+these four lines in place of the first two of `main`:
 
-The usual slips, each one tried on this lab's machine:
+```go
+shout := func(s string) string { time.Sleep(time.Second); return s + "!" }
+start := time.Now()
+fmt.Println(concurrent.FetchAll([]string{"MG Road", "FC Road"}, shout))
+fmt.Println("took", time.Since(start).Round(100*time.Millisecond))
+```
 
-- Forgetting `wg.Wait()`: the function returns before any goroutine has written, so five fetches came back as five
-  empty strings, `["" "" "" "" ""]`.
-- Appending to one shared slice from the goroutines (with a mutex): every result is there, but in the order they
-  finished: `[A E D C B]`, then `[D B A C E]` on the next run.
+With the old `FetchAll` it says `took 2s`. When both fetches run at the same time, it says `took 1s`.
+
+Then press **Check**. It passes in five items and a `fetch` that waits until all five fetches have begun, so they can only
+finish when they really run at the same time. After 3 seconds, Check gives up.
+
+The usual slips, each one tried on this lab's machine with five fetches of 200 ms:
+
+- No `wg.Wait()`: the function returns before any goroutine has written, and you get five empty strings,
+  `["" "" "" "" ""]`.
+- `wg.Wait()` inside the loop: the results are right, but it took `1s` again. Each lap waits for its own goroutine before
+  the next one starts.
+- All goroutines append to one slice, with a lock around it: every result is there, but in the order of finishing. We got
+  `[d! e! a! b! c!]`, and `[a! e! b! c! d!]` a moment later.
 :::
 
 :::step{type=try title="Many goroutines, one map" file="16-goroutines/race.go" line="11-25"}
-Now the danger. Open `race.go`: 50 goroutines each add 1000 to the same map entry.
+Now the danger. Open `race.go`: 50 goroutines each add 1 to the same map entry, 1,000 times.
+
+```go
+for i := 0; i < 50; i++ {
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for j := 0; j < 1000; j++ {
+			counts["parcels"]++
+		}
+	}()
+}
+wg.Wait()
+fmt.Println(counts["parcels"])
+```
 
 ```bash run
 cd /workspace/16-goroutines && go run race.go
@@ -186,19 +253,24 @@ cd /workspace/16-goroutines && go run race.go
 ```text
 fatal error: concurrent map writes
 
-goroutine 28 [running]:
+goroutine 53 [running]:
 internal/runtime/maps.fatal({0x49dfd4?, 0x553238?})
 	/opt/go/src/runtime/panic.go:1197 +0x18
 main.main.func1()
 	/workspace/16-goroutines/race.go:19 +0x6c
 created by main.main in goroutine 1
+	/workspace/16-goroutines/race.go:16 +0x48
+exit status 2
 ```
 
 A **fatal error** is stronger than a panic: it cannot be caught, and the program ends. Go caught two goroutines
 writing the map at the same instant and stopped the program, on purpose, rather than let it quietly corrupt your
 data. The trace says which goroutine was writing (`main.main.func1`, the unnamed function inside `main`, at
-`race.go:19`) and that `main` created it. We ran it three times with this lab's limits, and all three stopped this way.
-(A lucky run may survive and print a wrong total; that is worse, because nothing tells you.)
+`race.go:19`) and that `main` created it.
+
+Run it a few times. We did it 30 times on this lab's machine: 20 times it stopped like this, and 10 times it printed
+`50000`, the right total, as if nothing were wrong. That is what makes such a mistake so hard to find: it only shows
+sometimes.
 
 Two goroutines touching the same data at the same time, with at least one of them writing, is called a **data
 race**. Shared data needs a guard: a `sync.Mutex` ("mutual exclusion"), which only one goroutine can hold at a time.
@@ -210,56 +282,63 @@ counts["parcels"]++
 mu.Unlock()
 ```
 
-`Lock` waits until no other goroutine holds the mutex, then takes it; `Unlock` gives it back. Every write to the map
-goes between the two, so writes happen one at a time.
+`Lock` waits until no other goroutine holds the mutex, then takes it; `Unlock` gives it back. Every use of the map
+goes between the two, so only one goroutine at a time touches it. There is one mutex for all of them, made next to the map,
+before the loop. A mutex that each goroutine makes for itself guards nothing.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-`main` starts five goroutines with `go work()` and returns at once. How many finish their work?
+Now without a map: 50 goroutines each do `n++` 1,000 times, on one `int` that they share, and nobody locks anything. What
+does the program print?
 :::
-- [ ] All five
-- [x] Probably none: the program ends when `main` returns
+- [ ] Always `50000`, because `n++` is only one small step
+- [x] Often `50000`, but sometimes a smaller number
+- [ ] Nothing: Go stops it with a fatal error, as for the map
 :::explain
-Nothing waits for them. Use a `sync.WaitGroup` and call `Wait()` before `main` ends.
+We ran it 30 times: 24 times it was `50000`, and six times it was less, once only `33406`, without any error. `n++` reads
+the number, adds 1 and writes it back. When two goroutines read the same number, one of the two additions is lost. Go
+watches only its maps for this.
 :::
 :::
 
 :::step{type=task task=word_counts title="Your turn: count words in parallel" file="16-goroutines/concurrent.go" line="13-16"}
-In `concurrent.go`, make `CountWords(texts)` count every word, in lower case, across all the texts, with **one
-goroutine per text**. All of them add to one shared map, so protect it with a `sync.Mutex`.
+`CountWords(texts)`, in the same file, counts how often each word occurs in all the texts together, in lower case:
 
-Your steps, in words:
+- `CountWords([]string{"go go", "Go fast"})` gives `map[fast:1 go:3]`.
+- No texts at all give an empty map, not `nil`.
+- Every text gets **one goroutine of its own**, and all of them add to one shared map.
 
-1. Make an empty map (not `nil`, as in chapter 10), a `sync.Mutex` and a `sync.WaitGroup`. Import `strings`.
-2. For each text, start a goroutine that splits the lower-cased text into words with `strings.Fields` (chapter 8)
-   and, for each word, locks, adds one, and unlocks.
-3. `Wait`, then return the map.
+For a single text you can do this without any goroutine: `strings.Fields` and `strings.ToLower` (chapter 8), and a map that
+counts (chapter 10). Now many goroutines do it side by side. Which line must never run in two of them at the same moment?
+And how does the function know that the last one is done?
 
 ```bash run
 cd /workspace/16-goroutines && go run run.go
 ```
 
-The second line should read `map[fast:1 go:3]`. Then press **Check**: it counts 200 texts, five times over.
+The second line should read `map[fast:1 go:3]`. Then press **Check**. It counts the words of 200 texts, five times over,
+and it also counts your goroutines.
 
 The usual slips, each one tried on this lab's machine:
 
-- No mutex: with 200 goroutines the program stops with `fatal error: concurrent map writes`, and Check reports the
-  crash.
-- `Lock` without `Unlock`: the next goroutine waits for ever, and so does `Wait`. Go notices that nothing can move
-  and stops with `fatal error: all goroutines are asleep - deadlock!`. A **deadlock** is exactly that: everyone
-  waiting for someone who will never come.
+- No mutex: with its two small texts, `run.go` looked fine, 40 times out of 40. Check, with its 200 texts, stops with
+  `concurrent map writes`.
+- `Lock` without `Unlock`: the next goroutine waits for ever, and so does `Wait`. Go notices that nothing can move any
+  more, and `go run run.go` ends with `fatal error: all goroutines are asleep - deadlock!`. A **deadlock** is exactly
+  that: everyone waits for someone who will never come.
+- No `Wait`: the map comes back empty, because nobody has counted yet.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 What does `wg.Wait()` do?
 :::
-- [x] Blocks until every `Done` has balanced every `Add`
-- [ ] Waits one second
-- [ ] Starts the goroutines
+- [x] It waits until the counter is back at zero
+- [ ] It waits until the first goroutine is done
+- [ ] It starts all the goroutines and then waits for them
 :::explain
-A WaitGroup is a counter; `Wait` blocks until it is back to zero.
+A WaitGroup is a counter: `Add` counts up, `Done` counts down, and `Wait` blocks until every `Add` has had its `Done`.
 :::
 :::
 
@@ -267,10 +346,11 @@ A WaitGroup is a counter; `Wait` blocks until it is back to zero.
 :::question
 What does `msg := <-results` do when nothing has been sent yet?
 :::
-- [ ] Gives an empty string
-- [x] Waits until a value arrives
+- [ ] It gives an empty string at once
+- [ ] It panics, because the channel is empty
+- [x] It waits until a value arrives
 :::explain
-Receiving from a channel blocks until another goroutine sends.
+Receiving from a channel blocks until another goroutine sends. That is why `main` in `channel.go` needs no WaitGroup.
 :::
 :::
 
@@ -278,11 +358,12 @@ Receiving from a channel blocks until another goroutine sends.
 :::question
 How do you keep results in order when many goroutines finish in any order?
 :::
-- [x] Each goroutine writes to its own slot, like `results[i]`
-- [ ] Sort them afterwards
-- [ ] Goroutines always finish in order
+- [ ] Append to one slice, with a mutex around the append
+- [x] Give every goroutine a place of its own, like `results[i]`
+- [ ] Start them in the right order: they also finish in that order
 :::explain
-Writing to its own index keeps the order and means no two goroutines share a slot.
+A mutex makes the append safe, but the order is still the order of finishing. In a place of its own, every result lands
+where it belongs, and no two goroutines share anything.
 :::
 :::
 
@@ -294,14 +375,14 @@ chapter have no buffer, so every send waits for a receiver.
 first: the classic way to give up after a **timeout** (a time limit).
 
 **The race detector.** `go run -race` watches every memory access and reports a data race, even when the program
-happens to survive. It needs a C compiler on the machine; this lab's machine has none, so here it answers
-`-race requires cgo`. On your own computer with Go and a C compiler installed, it is worth running on any program
-with goroutines.
+happens to survive. On Linux it needs a C compiler; this lab's machine has none, so here it answers
+`go: -race requires cgo; enable cgo by setting CGO_ENABLED=1`. On your own computer with Go and a C compiler installed, it
+is worth running on any program with goroutines.
 
 **Why so cheap.** A goroutine starts with a small stack of a few kilobytes and grows only if it needs to, and Go's own
 **scheduler** (the part of the runtime that decides which goroutine runs next) spreads them across the computer's
 processor cores. An operating-system thread, by comparison, usually reserves a megabyte or more. We started 100,000
-goroutines that each slept 10 ms, on this lab's half a processor: all of them finished in about 0.3 seconds. That is
+goroutines that each slept 10 ms, on this lab's half a processor: all of them were done after about 0.4 seconds. That is
 why a Go server can give every incoming request its own goroutine, and why one machine can serve many thousands of
 users at once: fewer machines for the same traffic, which is real money.
 :::
