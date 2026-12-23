@@ -63,12 +63,6 @@ export default function CheckDrawer({ result, running, open, onClose, onShowOutp
                 <span className={`task-icon ${r.passed ? "pass" : "fail"}`} aria-hidden="true">{r.passed ? "✓" : "✗"}</span>
                 <strong>{r.title || r.task}</strong>
                 <span className="sr-only">{r.passed ? "passed" : "failed"}</span>
-                <span className="spacer" />
-                {!r.passed && (
-                  <button className="btn btn-small btn-ghost" disabled title="The AI tutor arrives in a later update">
-                    Ask the tutor
-                  </button>
-                )}
               </div>
               {!r.passed && <p className="res-message">{r.message}</p>}
               {/* Passes can teach too (Content standard): show a pass message when the check wrote one. */}
