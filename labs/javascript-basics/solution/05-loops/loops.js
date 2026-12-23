@@ -20,7 +20,7 @@ function countVowels(text) {
 
 if (require.main === module) {
   console.log(sumTo(5), sumTo(100), sumTo(0));
-  console.log(countVowels("Hello World"), countVowels("rhythm"));
+  console.log(countVowels("Hello World"), countVowels("AEIOU"), countVowels("rhythm"));
 }
 
 module.exports = { sumTo, countVowels };

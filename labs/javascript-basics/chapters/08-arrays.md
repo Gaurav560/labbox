@@ -160,12 +160,14 @@ array it was given.
 cd /workspace/08-arrays && node arrays.js
 ```
 
-Before you start it prints `[]` and the list unchanged, `jelly` twice. Then press **Check**.
+Before you start, the first line is `[] from [ 72, 45, 90, 66 ]`: your answer, and after `from` the array you were
+given. When your function works, it is `[ 90, 72 ] from [ 72, 45, 90, 66 ]`. The second line belongs to the next task.
+Then press **Check**.
 
 The usual slips, each one tried on a lab machine:
 
-- Sorting the array you were given, instead of a copy. The answer `[90, 72]` is right, but the caller's array is now
-  `[90, 72, 66, 45]`. The check looks at the array afterwards, and says so.
+- Sorting the array you were given, instead of a copy. The answer `[90, 72]` is right, but the caller's array has
+  changed: the line now ends with `from [ 90, 72, 66, 45 ]`. The check looks at the array afterwards too, and says so.
 - Plain `sort()` and then `reverse()`: fine for two-digit numbers, wrong for `[9, 10, 100, 3]`, where the top two
   come out as `[9, 3]`. Text order again.
 :::
@@ -195,8 +197,8 @@ In `arrays.js`, make `unique(items)` give back each item once, in the order it f
 cd /workspace/08-arrays && node arrays.js
 ```
 
-Then press **Check**. (The check also tries numbers, `[3, 1, 3, 2, 1]`, which should give `[3, 1, 2]`: first
-appearances, in order.)
+The second line shows `jelly` twice now, and `[ 'jelly', 'cookie', 'mint' ]` when it works. Then press **Check**. (The
+check also tries numbers, `[3, 1, 3, 2, 1]`, which should give `[3, 1, 2]`: first appearances, in order.)
 
 The usual slip: asking the wrong array. Every item comes from `items`, so `items.includes(item)` is always `true`, no
 item looks new, and the answer stays `[]` (we tried it). The question is what your **new** array holds so far.

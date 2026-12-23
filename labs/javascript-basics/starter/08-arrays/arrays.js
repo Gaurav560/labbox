@@ -11,7 +11,8 @@ function unique(items) {
 }
 
 if (require.main === module) {
-  console.log(topN([72, 45, 90, 66], 2));
+  const marks = [72, 45, 90, 66];
+  console.log(topN(marks, 2), "from", marks);
   console.log(unique(["jelly", "cookie", "jelly", "mint"]));
 }
 

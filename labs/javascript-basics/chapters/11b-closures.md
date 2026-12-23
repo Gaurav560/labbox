@@ -113,14 +113,16 @@ order, and `false` otherwise. The starter's `return a === b;` is the puzzle from
 cd /workspace/11b-closures && node tracks.js
 ```
 
-The first line prints `false` now, for two playlists with the same tracks. When your function works, it prints
-`true`. Then press **Check**. It tries playlists of different lengths, the same tracks in another order, two empty
-playlists, and the same array passed twice.
+The first line shows three answers: for two playlists with the same tracks, for the same tracks in another order, and
+for a playlist of one track against a longer one. It is `false false false` now, and `true false false` when your
+function works. Then press **Check**. It also tries two empty playlists, and the same array passed twice.
 
 The usual slips (each one is named by the check):
 
-- forgetting that one playlist can be longer than the other: a one-track playlist "matches" a longer one;
-- sorting both playlists first: the same tracks in another order are a different playlist;
+- forgetting that one playlist can be longer than the other: a one-track playlist "matches" a longer one, and the line
+  reads `true false true`;
+- sorting both playlists first: the same tracks in another order are a different playlist. The line reads
+  `true true false`;
 - `a.toString() === b.toString()`: it joins the tracks with commas, so a single track called `"Rain,Rain"` looks
   the same as the two tracks `"Rain"` and `"Rain"`. We tried it: `true`.
 :::
@@ -225,8 +227,12 @@ done.
 cd /workspace/11b-closures && node tracks.js
 ```
 
-The second line prints `track track track` now, and `track-1 track-2 track-3` when it works. Then press **Check**. It
-also makes two makers and calls them in turn.
+The file makes two makers, `nextId` for `"track"` and `nextMix` for `"mix"`, and calls them in turn. The second line is
+`track track mix track` now, and `track-1 track-2 mix-1 track-3` when it works: the mix maker starts at 1, and does not
+disturb the other one. Then press **Check**.
+
+If the third id is `mix-3`, both makers share one number; if every id ends in `-1`, the number is made again at each
+call. The table in the step before this one shows where that comes from.
 
 If you return the id itself instead of a function, `node tracks.js` stops with `TypeError: nextId is not a function`
 (we tried it): `nextId` holds the text `"track-1"`, and text cannot be called. The check names this slip too.

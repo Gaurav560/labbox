@@ -98,9 +98,11 @@ chapters:
   - id: percent
     title: 'numbers.js: percent(scored, total)'
     hints:
-    - What should happen when total is 0? Answer that before you divide.
-    - scored / total gives a fraction; times 100 gives a percentage.
-    - To keep one decimal, multiply by 10, round with Math.round, then divide by 10.
+    - percent gives back -1 for everything now. Take the special case first. When total is 0, the function has to end
+      before it divides, with a guard like the one in songsEach.
+    - Under the guard comes the normal case. scored divided by total is a fraction, and times 100 makes it a percentage.
+    - To keep one decimal, multiply the percentage by 10, round it with Math.round, then divide by 10. The guard is an if
+      that asks whether total is 0, with three equals signs, and gives back 0.
     examples:
     - call: percent(45, 50)
       gives: '90'
@@ -232,6 +234,9 @@ chapters:
       gives: '3'
     - call: countWords("  lots   of   spaces  ")
       gives: '3'
+    - call: countWords("one\ttwo\nthree")
+      gives: '3'
+      note: a tab and a new line between the words
   - id: clean_name
     title: 'words.js: cleanName(raw)'
     hints:
@@ -436,6 +441,9 @@ chapters:
     examples:
     - call: safeSum(["10", "x", "2.5", ""])
       gives: '{ total: 12.5, bad: ["x", ""] }'
+    - call: safeSum(["0", "-3", "5"])
+      gives: '{ total: 2, bad: [] }'
+      note: 0 and negative numbers are numbers too
     - call: safeSum([])
       gives: '{ total: 0, bad: [] }'
 - id: 11-classes
@@ -489,9 +497,11 @@ chapters:
   - id: retry
     title: 'prices.js: retry(task, times)'
     hints:
-    - Loop up to times times, and await the task inside try.
-    - When it works, return its result straight away.
-    - In catch, remember the error; after the loop, throw the last one you saw.
+    - The starter calls task once, and the first failure goes straight to the caller. Look at the two last lines that
+      node prices.js prints. How often may retry call the task?
+    - Loop up to times times, with a try inside the loop. Await the task there and return its value. Without await, the
+      failure comes when the try is already over.
+    - In catch, keep the error in a variable that is made above the loop. After the loop, throw what that variable holds.
     examples:
     - call: retry(failsTwiceThenOk, 5)
       gives: '"ok"'

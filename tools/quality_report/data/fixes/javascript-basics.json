@@ -11,13 +11,13 @@
  ],
  "fixed": [
   {
-   "where": "tests/check.js:21",
+   "where": "tests/check.js:23",
    "was": "Objects were compared by their text, so right answers with the properties in another order were refused (word_counts, safe_sum, with_discount, read_playlist, read_totals, monthly_report). The coordinator's inOrder() in same() held in all of them.",
    "now": "The check was rewritten around one comparison that ignores the order of properties and says exactly what differs: a missing or extra property, a wrong value, a number that is text, a wrong length, the first item that differs. 7 answers with another order tried by hand, one in each of these tasks and in save_playlist: all accepted.",
    "kind": "check too strict"
   },
   {
-   "where": "tests/check.js:765",
+   "where": "tests/check.js:916",
    "was": "One endless loop in one task ended the whole check without any answer, and an error in one task was reported for the other task of the chapter as well.",
    "now": "Each task runs in a Node process of its own with its own time limit; an endless loop, a process.exit() or a promise that never settles gets a message that says what to look for.",
    "kind": "check too strict"
@@ -47,13 +47,13 @@
    "kind": "stuck"
   },
   {
-   "where": "chapters/03-values-and-types.md:191",
+   "where": "chapters/03-values-and-types.md:237",
    "was": "The task needs the ₹ sign, which many keyboards do not have, and did not say whether big amounts get commas.",
    "now": "The sign may be copied; formatRupees(120000) gives \"₹1200.00\" (also in the examples of the task).",
    "kind": "stuck"
   },
   {
-   "where": "chapters/15-async.md:124",
+   "where": "chapters/15-async.md:125",
    "was": "new Promise(...) and resolve stand in three of the chapter's files and were never explained.",
    "now": "One paragraph explains the line where the learner first opens a file that has it.",
    "kind": "stuck"
@@ -65,7 +65,7 @@
    "kind": "stuck"
   },
   {
-   "where": "chapters/12-modules-and-json.md:65",
+   "where": "chapters/12-modules-and-json.md:73",
    "was": "const { f } = require(...) is used in chapters 13, 17 and 18, but was explained only in an optional step of chapter 9.",
    "now": "Explained in the main lesson, and again in short in chapter 18.",
    "kind": "stuck"
@@ -77,7 +77,7 @@
    "kind": "stuck"
   },
   {
-   "where": "chapters/11b-closures.md:181",
+   "where": "chapters/11b-closures.md:183",
    "was": "The 'Check yourself' example was broken inline code (backslashes and backticks showed up in the text).",
    "now": "A normal code block, run in the lab.",
    "kind": "stuck"
@@ -89,37 +89,37 @@
    "kind": "stuck"
   },
   {
-   "where": "tests/check.js:643",
+   "where": "tests/check.js:747",
    "was": "3:5 passed for 3:05; so did a crash on an empty playlist, 'Longest: undefined', the last song named as the longest, and 'File not found' for every kind of error.",
    "now": "Each is refused with its own message.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:725",
+   "where": "tests/check.js:837",
    "was": "A report without any rounding passed (total, average or categories), and so did unrounded totals in readTotals; an empty amount counted as 0 in readTotals.",
    "now": "Cases whose sums are a hair off (71.7 comes out as 71.69999...) and a row with no minutes, each with its own message.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:624",
+   "where": "tests/check.js:728",
    "was": "Rows with empty seconds (counted as 0), 12.5 seconds, and a crash on a row without a comma passed.",
    "now": "One small file per bad row; the message shows the row.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:285",
+   "where": "tests/check.js:372",
    "was": "Wrong answers that passed in the other chapters: grade with upper ends 79 and 59 (79.5 fell through), sum_to(-3) not 0, count_words blind to tabs, clean_name for two words only, with_discount and total_area not rounded or not squared, same_tracks that looks at the first track only, parse_age(\"   \") as 0, safe_sum with parseFloat (\"3 songs\" as 3), bank_account that refuses the whole balance or allows withdraw(0).",
    "now": "A case for each, with a message that names the mistake. 24 wrong answers passed before, 0 of 202 pass now.",
    "kind": "check too loose"
   },
   {
-   "where": "tests/check.js:677",
+   "where": "tests/check.js:783",
    "was": "When the learner's own tests failed on the correct code, the message did not say which test or why.",
    "now": "It names the first test that fails and the reason (the wrong expected value, or an assert.throws without an arrow function).",
    "kind": "check too strict"
   },
   {
-   "where": "chapters/12-modules-and-json.md:70",
+   "where": "chapters/12-modules-and-json.md:78",
    "was": "import and export need .mjs or \"type\": \"module\"; only require works in every .js file without setup.",
    "now": "Since 22.7 Node detects import and export in a plain .js file (Node docs, tried); the reason for require is the amount of existing code.",
    "kind": "untrue"
@@ -131,13 +131,13 @@
    "kind": "untrue"
   },
   {
-   "where": "chapters/03-values-and-types.md:139",
+   "where": "chapters/03-values-and-types.md:179",
    "was": "'Any other number divided by zero gives Infinity.'",
    "now": "A number above 0 gives Infinity, one below 0 gives -Infinity (also in the lesson step).",
    "kind": "untrue"
   },
   {
-   "where": "chapters/17-testing.md:238",
+   "where": "chapters/17-testing.md:243",
    "was": "node --test switches to TAP when its output goes into another program.",
    "now": "True only up to Node 22; since 23 it needs --test-reporter=tap (Node docs, tried).",
    "kind": "untrue"
@@ -167,7 +167,7 @@
    "kind": "untrue"
   },
   {
-   "where": "chapters/04-decisions.md:189",
+   "where": "chapters/04-decisions.md:191",
    "was": "'The Earth goes round the Sun in about 365.2422 days' (that is the year of the seasons, not the orbit).",
    "now": "A year, from one spring to the next. The falsy list also names 0n.",
    "kind": "untrue"
@@ -191,7 +191,7 @@
    "kind": "untrue"
   },
   {
-   "where": "chapters/14-classes.md:148",
+   "where": "chapters/14-classes.md:159",
    "was": "The check's message was quoted wrongly, and React was named as a reason for arrow methods; 'the most common bug' was claimed twice (chapters 2 and 16).",
    "now": "The real message; softer, true wording.",
    "kind": "untrue"
@@ -209,13 +209,13 @@
    "kind": "version"
   },
   {
-   "where": "chapters/10-counting.md:144",
+   "where": "chapters/10-counting.md:235",
    "was": "Timings measured on Node 22 (Set against includes, one at a time against all at once).",
    "now": "Measured again on Node 26: 1.5 ms; 901 ms and 303 ms in chapter 16.",
    "kind": "version"
   },
   {
-   "where": "chapters/17-testing.md:242",
+   "where": "chapters/17-testing.md:247",
    "was": "The test report, watch mode and coverage as in Node 22.",
    "now": "Report captured again; watch mode and coverage as the Node 26 docs describe them.",
    "kind": "version"
@@ -233,7 +233,7 @@
    "kind": "task"
   },
   {
-   "where": "chapters/07-strings.md:168",
+   "where": "chapters/07-strings.md:187",
    "was": "The recipe for a capital first letter was the answer's main line.",
    "now": "The two halves of a word shown on 'nEON'; putting them together is the task.",
    "kind": "task"
@@ -257,19 +257,19 @@
    "kind": "task"
   },
   {
-   "where": "chapters/12-modules-and-json.md:153",
+   "where": "chapters/12-modules-and-json.md:161",
    "was": "loadPlaylist was given as a recipe (JSON.parse, map, ??).",
    "now": "The way back is shown on one song's artist; the task names the goal.",
    "kind": "task"
   },
   {
-   "where": "chapters/03-values-and-types.md:177",
+   "where": "chapters/03-values-and-types.md:220",
    "was": "toFixed was shown on the task's own amount.",
    "now": "Shown on 7 and 2.5.",
    "kind": "task"
   },
   {
-   "where": "chapters/10-counting.md:170",
+   "where": "chapters/10-counting.md:261",
    "was": "Recipes in the task steps of commonItems, withDiscount, fetchAll, retry, sortByLength, cleanName and fix_skip.",
    "now": "The goal, the cases and what goes wrong; no step holds a full answer.",
    "kind": "task"
@@ -281,16 +281,212 @@
    "kind": "other"
   },
   {
-   "where": "lab.yaml:574",
+   "where": "lab.yaml:584",
    "was": "Hints that only repeated the task, or held most of the answer.",
    "now": "Hints that climb: what is wrong now, where to work, almost the answer (with_discount, read_playlist, playlist_cli, read_totals, monthly_report).",
    "kind": "other"
   },
   {
-   "where": "chapters/05-loops.md:202",
+   "where": "chapters/05-loops.md:204",
    "was": "In 54 of 74 questions the right option stood in second place and in 3 in third place; some wrong options were silly; one explanation spoke of 'the second loop'.",
    "now": "Right option at places 24, 24, 26; wrong options are mistakes beginners make, and the explanations say why each is wrong, never by its place.",
    "kind": "quiz"
+  },
+  {
+   "where": "chapters/03-values-and-types.md:140",
+   "was": "The first task of the values chapter (percent, a total of 0) needs `if`, which chapter 4 teaches first. Neither the lesson nor the hints showed it.",
+   "now": "New worked example before the task, on another division (songs for each listener): a guard with an early return, what `if` does, === against =. The task and its answer are not shown. The three hints now climb to the guard.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-decisions.md:105",
+   "was": "Found in the search through all 38 tasks: the worked example before `grade` uses `||`, which is explained four steps later.",
+   "now": "One sentence where it stands first; the step about || stays.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-strings.md:109",
+   "was": "The second task (clean_name) needs the line parts.map((p) => ...), and the arrow was a sign nobody had explained; arrows are taught in chapter 11.",
+   "now": "The arrow and map are explained where they stand first, and the text says that a for...of loop is just as good (the check accepts both).",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-errors.md:234",
+   "was": "`throw error;` for an error that was caught or kept is needed by retry (chapter 16) and by cli.js (chapter 17, 'as chapter 14 advised'), and no chapter showed it.",
+   "now": "New step with a file to run, pass-on.js: instanceof, a catch that passes on what it does not expect, and why a catch for everything hides a bug.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "tests/check.js:216",
+   "was": "A try-out line left at the bottom of a file made Check refuse right answers with a wrong reason ('Is there a process.exit() in it ...?', 'could not be loaded ... (line 3)').",
+   "now": "One shared helper for every chapter: the error's own text, the line itself with its number, and 'This line at the bottom of your file stops it; fix or remove it.' It holds for an error while the file is loaded, an unhandled rejection, a timer that throws, and lines outside the tests in duration.test.js. A leftover line that does no harm no longer matters. Tried with a leftover line in all 18 chapters that have functions.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "tests/check.js:205",
+   "was": "An await at the bottom of prices.js gave Node's text about 'require() cannot be used on an ESM graph with top-level await'.",
+   "now": "'an await stands outside an async function', with the line, and where to put it instead.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "tests/check.js:606",
+   "was": "safeSum with `if (!n)` passed: a real 0 was reported as bad, and Check called it robust.",
+   "now": "The case [\"0\", \"-3\", \"5\"], with the reason (!n is true for 0 too). It also stands in the task text, in its examples and in the last line of ages.js.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/check.js:685",
+   "was": "retry with `if (result) return result` passed, although a task that gives 0, false or empty text is then tried again.",
+   "now": "One more case, a task that gives 0 on its first try, with its own message.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/check.js:355",
+   "was": "No hint for Math.floor in percent (66.6), for a single = in its guard (Infinity), for a return inside the loop of wordCounts, or for counts.key.",
+   "now": "Each of these slips has its own sentence now.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/15-async.md:301",
+   "was": "node prices.js never called retry: it printed the same before and after the work, and no chapter showed how to make a task that fails.",
+   "now": "prices.js now tries retry with a task that fails twice and with one that keeps failing, and prints how each ended; the step shows the lines before and after. fetchAll's time is printed too (301 ms, then about 100 ms).",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "starter/14-classes/bank.js:54",
+   "was": "The same search in all chapters: the usual slip could not be seen in the file's own output (refused amounts in bank.js, a changed array or item in chapters 8, 9 and 11, capitals in countVowels, two makers in tracks.js, bad text in ages.js).",
+   "now": "The last lines of ten task files (starter and solution) show exactly these cases, and each step says what stands there before and after. No function and no task changed.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/17-testing.md:182",
+   "was": "Tests that are all green on the right code show nothing before Check.",
+   "now": "The learner breaks duration.js on purpose, sees a test go red, and puts the line back (tried; the example is none of the check's three bugs).",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-functions.md:116",
+   "was": "Nothing said where a learner's own tries belong.",
+   "now": "Inside the if (require.main === module) block, said at the first task; chapter 13 explains why, chapter 16 shows main().",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/15-async.md:228",
+   "was": "'Like more cooks in the kitchen', with a picture of three cooks: the opposite of the chapter's one worker.",
+   "now": "One cook with three pots: Promise.all saves waiting, not calculating, with a measurement (three long calculations take the same time either way). The picture two-cooks is out of the lesson.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-strings.md:57",
+   "was": "'Five invisible spaces, exactly what makes a search for \"monsoon drive\" fail': includes finds it in spite of them.",
+   "now": "They break a comparison with ===, tried with and without trim().",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-strings.md:255",
+   "was": "'Real characters', right after two texts where the spread does not count what a reader sees (also in the recap).",
+   "now": "'Whole Unicode characters' in all places.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-counting.md:341",
+   "was": "'Every object is born with a few names of its own, such as constructor' (also in chapter 11): Object.keys({}) is empty.",
+   "now": "It can reach a few built-in names that Object.keys does not show.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-counting.md:55",
+   "was": "The quotes in the printed object were given as the proof that keys are text; one step later keys are printed without quotes.",
+   "now": "Node prints quotes only around a key that is not one plain word; every key is text either way.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-modules-and-json.md:51",
+   "was": "'Every task file in this course ends with module.exports': cli.js does not.",
+   "now": "Nearly every task file.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/15-async.md:131",
+   "was": "Depth 3: the chapter never showed a promise that fails, an uncaught rejection, reject or .catch.",
+   "now": "New step with a file to run, failing.js: the same failing download with and without a try, the stack trace read line by line, and reject. .catch in Go deeper, one line about waiting longer after each failure (backoff).",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/15-async.md:277",
+   "was": "Nothing said why await matters in `return await sendMessage();`, the classic slip of the retry task.",
+   "now": "One paragraph under the example, and the slip stands first in the list of the task.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-counting.md:170",
+   "was": "Depth 3: Map stands in the chapter's title, but had one example; delete, a loop and the comparison with an object were missing.",
+   "now": "New step with a file to run, listeners.js: set, get, has, delete, size, the loop and its order, a table of object against Map, square brackets as the usual slip. A quick check about a deleted key. Go deeper: from object to Map and back, objects as keys, and intersection, union and difference of Sets.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-counting.md:66",
+   "was": "The chapter asks which song was played most, and the code never answered it; Object.entries stood only in Go deeper.",
+   "now": "plays.js finds the winner; a new worked example explains Object.entries, [title, count] and 'the best so far', with a trace and the case of a tie.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-values-and-types.md:44",
+   "was": "Missing: the error of a changed const, a test for NaN, the other conversions, and why 7.toFixed(2) is an error.",
+   "now": "The real error, Number.isNaN, a table of conversions (Number, parseInt, String, Boolean), and toFixed on a name.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-strings.md:79",
+   "was": "The task names tabs and new lines, and the course had not shown how to write one, nor a quote inside quotes.",
+   "now": "Shown with a run, in the text of words.js and in the examples of the task.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-modules-and-json.md:17",
+   "was": "From chapter 13 on, folders and notes pages carry the number of the chapter before.",
+   "now": "One sentence at the first such folder says why, and the caption of each of the seven notes pages names the old number; the page of chapter 16 also names the exception to its first rule.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-counting.md:300",
+   "was": "No question about Map.",
+   "now": "One more question, so 75 in all; right option at places 25, 24, 26, the longest in 8.",
+   "kind": "quiz",
+   "round": 2
+  },
+  {
+   "where": "lab.yaml:500",
+   "was": "The hints of retry began with the loop, not with what is wrong.",
+   "now": "They climb: what the starter does now, where the try and the await go, what to do with the last error.",
+   "kind": "other",
+   "round": 2
   }
  ],
  "not_fixed": [
@@ -303,6 +499,24 @@
    "where": "syllabus report, gaps_to_fix",
    "what": "No web page (DOM), no fetch from a real server, import/export only shown, while/switch/ternary only in Go deeper, no random numbers or dates.",
    "why": "They need new chapters or tasks, which this repair must not add."
+  },
+  {
+   "where": "chapters/10-counting.md",
+   "what": "No task uses a Map.",
+   "why": "No new tasks, and no change of what a task checks. The chapter has a program to run, a table and a quick check instead.",
+   "round": 2
+  },
+  {
+   "where": "task files of chapters 5, 7 to 9 and 11 to 16",
+   "what": "A learner who has already changed such a file keeps its old last lines, so the lines before and after in the lesson look different for that file (prices.js has no tries of retry then). Check and the functions are not affected.",
+   "why": "A learner's own file is never overwritten.",
+   "round": 2
+  },
+  {
+   "where": "chapters/12-modules-and-json.md to 18-capstone.md",
+   "what": "The seven notes pages still show the old chapter numbers in the picture.",
+   "why": "They are pictures outside this lab, and no new ones may be made; the captions say it.",
+   "round": 2
   },
   {
    "where": "chapters/18-capstone.md",
@@ -319,11 +533,21 @@
  "outside": [
   {
    "file": "tools/quality_report/data/fixes/javascript-basics.json",
-   "change": "Commit cd7d0a40 holds an earlier copy of this report, from before the last test results were filled in: copy it again."
+   "change": "The copy in the repository is from round 1: copy this report again."
   },
   {
    "file": "backend/app/progress.py (predict_states)",
    "change": "Nothing left to do: reordered options could switch off the right one for a learner with an unsolved question; 04c4ec77 already repairs that. It matters here too, because all 74 questions have a new order and chapter 1 has one step more."
+  },
+  {
+   "file": "frontend/public/lesson-images/javascript/js-12-sketch.webp to js-18-sketch.webp",
+   "change": "The number under each title is one lower than the chapter (12 to 18 for chapters 13 to 19), and js-15 says 'await only works inside an async function' (true with one exception). When pictures may be made again: leave the number out.",
+   "round": 2
+  },
+  {
+   "file": "frontend/src/lesson/Pictures.tsx (two-cooks)",
+   "change": "No lesson uses this drawing any more: three cooks were a wrong picture of one worker. It can go, or become one cook with three pots.",
+   "round": 2
   },
   {
    "file": "frontend/src/lesson/Diagrams.tsx",
@@ -331,17 +555,17 @@
   }
  ],
  "tests": {
-  "validate": "✓ javascript-basics / 1 of 1 labs valid (strict)",
-  "test_lab": "✓ javascript-basics: starter fails every task, solution passes every task (all 19 chapters, 38 tasks, on Node 26.15.1; run twice, the second time on the final files)",
-  "cmds": "95 commands; need the real model 0; to look at 1; lost folder 0; shown output lines matched 185/202 = 92%. The lines that differ are meant to: node fixme.js run after the repair, the REPL (it waits for typing; captured by hand), and test timings. Chapter 19 again after its last edit: 5 commands, 22/22 = 100%.",
-  "answers_tried_by_hand": "256 answers tried (54 right, 202 wrong; 7 with properties in another order), 0 judged wrongly. The same answers against the old check: 24 wrong ones passed and an endless loop gave no answer at all. The capstone was also done by hand as a learner in a real machine (starter refused, first try refused with the right hint, own solution with its properties in another order passed)."
+  "validate": "✓ javascript-basics / 1 of 1 labs valid (strict; on the final files of round 2)",
+  "test_lab": "✓ javascript-basics: starter fails every task, solution passes every task (all 19 chapters, 38 tasks, on Node 26.15.1; run again after round 2)",
+  "cmds": "Round 2, the 17 changed chapters (2 to 5 and 7 to 19): 88 commands; need the real model 0; to look at 3; lost folder 0; shown output lines matched 190/191 = 99%. What differs is meant to: node pass-on.js and node failing.js end with an error, and the lesson says so before and after; the lines of retry from before the work (this run used the finished code; captured on the starter); test timings. Round 1, whole lab: 95 commands, 185/202 = 92%.",
+  "answers_tried_by_hand": "358 answers tried (91 right, 267 wrong; 7 with properties in another order), 0 judged wrongly. They hold the right and wrong answers of both reports and a leftover try-out line in each of the 18 chapters that have functions. In a real lab machine, chapters 3 and 16 were done as the second learner did them: a single = in the guard, the failing line at the bottom of prices.js (Check names that line and no longer blames fetchAll), then own lines in main (both tasks pass). Round 1: 256 answers; against the old check 24 wrong ones passed. The capstone was done by hand in round 1."
  },
  "quiz": {
-  "questions": 74,
+  "questions": 75,
   "longest_right_before": 29,
   "longest_right_after": 8,
   "places_after": [
-   24,
+   25,
    24,
    26
   ]

@@ -139,7 +139,8 @@ Open `loops.js` and make `sumTo(n)` give back 1 + 2 + ... + n. When `n` is 0 or 
 cd /workspace/05-loops && node loops.js
 ```
 
-Before you start, it prints `0 0 0` and `0 0`: the placeholders. Then press **Check**.
+Before you start, it prints `0 0 0` twice: the placeholders. The first line is `sumTo`, and when your function works it
+is `15 5050 0`. The second line is for the next task. Then press **Check**.
 
 The usual slips, each one tried on a lab machine:
 
@@ -182,7 +183,8 @@ cd /workspace/05-loops && node loops.js
 Then press **Check**.
 
 The usual slip: forgetting `toLowerCase()`. `"Hello World"` still gives `3`, because its vowels are all small, so it
-looks finished; but `"AEIOU"` gives `0` (we tried it). That is why the check tries capitals too.
+looks finished; but `"AEIOU"` gives `0`, and the second line reads `3 0 0` instead of `3 5 0` (we tried it). That is why
+the check tries capitals too.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}

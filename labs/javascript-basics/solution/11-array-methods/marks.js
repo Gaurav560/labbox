@@ -10,7 +10,8 @@ function sortByLength(words) {
 
 if (require.main === module) {
   console.log(passing([72, 30, 90, 40, 39]));
-  console.log(sortByLength(["banana", "fig", "apple", "kiwi", "date"]));
+  const fruit = ["banana", "fig", "apple", "kiwi", "date"];
+  console.log(sortByLength(fruit), "from", fruit);
 }
 
 module.exports = { passing, sortByLength };

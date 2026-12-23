@@ -173,7 +173,7 @@ bad lines [19,28,40]
 
 There are the 46 good rows you counted, and the three bad lines you found by eye. Before you start it prints
 `total 0, 0 rows, average 0` and `bad lines []`. The last lines of the file, already written, do the printing:
-`Object.entries` (chapter 10's Go deeper) turns `perCategory` into pairs, a name and its minutes, one pair for each lap
+`Object.entries` (chapter 10) turns `perCategory` into pairs, a name and its minutes, one pair for each lap
 of the loop. Then press **Check**.
 
 The usual slips, each one tried on this file and against the real check:

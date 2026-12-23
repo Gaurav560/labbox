@@ -39,7 +39,7 @@ Look a value up by its name, like a number in a phone book.
 :::
 :::
 
-:::step{type=try title="Which song was played most?" file="10-counting/plays.js" line="2-11"}
+:::step{type=try title="Which song was played most?" file="10-counting/plays.js" line="2-22"}
 Open `plays.js` and run it:
 
 ```bash run
@@ -49,13 +49,51 @@ cd /workspace/10-counting && node plays.js
 ```text
 { 'Neon Lanes': 3, 'Monsoon Drive': 1 }
 Set(2) { 'Neon Lanes', 'Monsoon Drive' } 2 false
+Neon Lanes 3
 ```
 
-The first line is the tally: Neon Lanes was played 3 times. Notice the quotes around the keys: object keys are
-always **text**. Keep that in mind; it is the answer to the puzzle.
+The first line is the tally: Neon Lanes was played 3 times. Its two keys stand in quotes, because these titles have a
+space in them; Node prints a key that is one plain word, like `jelly`, without quotes. With quotes or without, every key
+of an object is **text**. Keep that in mind; it is the answer to the puzzle.
 
 The second line is a **Set**, made from the same list of plays: `new Set(plays)`. A Set keeps **each value once**,
 so four plays became two titles. `size` counts them, and `has` asks "is this one in there?" in an instant.
+
+The third line answers Mixtape's question: the song played most, and how often. The next step shows how the program
+found it.
+:::
+
+:::step{type=example title="Worked example: the winner of the tally" file="10-counting/plays.js" line="13-22"}
+The tally is made. Now the program has to look at every entry and find the biggest count:
+
+```js
+let best = "";
+let most = 0;
+for (const [title, count] of Object.entries(counts)) {
+  if (count > most) {
+    best = title;
+    most = count;
+  }
+}
+console.log(best, most);   // Neon Lanes 3
+```
+
+1. A `for...of` loop cannot walk through an object itself. `Object.entries(counts)` turns it into a list of pairs, a key
+   and its value: `[["Neon Lanes", 3], ["Monsoon Drive", 1]]`.
+2. `const [title, count]` takes each pair apart: the first item gets the name `title`, the second one the name `count`.
+   Taking a list apart in this way is called **destructuring**.
+3. `best` and `most` hold the winner **so far**. When an entry beats it, both change. This is the idea of `longestTitle`
+   from chapter 6, with a count in place of a length.
+
+:::trace{title="the winner of the tally"}
+| title | count | count > most? | best, most after |
+|---|---|---|---|
+| Neon Lanes | 3 | 3 > 0, yes | Neon Lanes, 3 |
+| Monsoon Drive | 1 | 1 > 3, no | Neon Lanes, 3 |
+:::
+
+What happens in a tie? With `>`, the title that comes first keeps its place; with `>=`, the last one wins (we tried
+both, with two plays of each song).
 :::
 
 :::step{type=example title="Worked example: count the letters"}
@@ -126,7 +164,60 @@ cd /workspace/10-counting && node keys.js
 
 An object turns **every number you use as a key into text**. `box[1]` quietly became `box["1"]`, so the second line
 overwrote the first: one entry. A **Map** keeps keys exactly as they are, numbers as numbers and text as text: two
-entries. Use a Map when your keys are not text, or when you add and remove keys all the time.
+entries. Use a Map when your keys are not text, or when you add and remove keys all the time. The next step does both.
+:::
+
+:::step{type=try title="A Map at work: who is listening?" file="10-counting/listeners.js" line="2-14"}
+Mixtape wants to know who is listening to what right now. Every listener has a number, people come and go, and songs
+change. Open `listeners.js`:
+
+```js
+const playing = new Map();
+playing.set(7, "Neon Lanes");
+playing.set(12, "Slow Sunday");
+playing.set(7, "Monsoon Drive");
+console.log(playing.size, playing.get(7));
+
+playing.delete(12);
+console.log(playing.has(12), playing.get(12));
+
+playing.set(3, "Rainy Evening");
+for (const [listener, title] of playing) {
+  console.log(listener, title);
+}
+```
+
+```bash run
+cd /workspace/10-counting && node listeners.js
+```
+
+```text
+2 Monsoon Drive
+false undefined
+7 Monsoon Drive
+3 Rainy Evening
+```
+
+- `set(key, value)` stores an entry. A second `set` with the same key replaces the value: listener 7 went on to another
+  song, and the size is still 2.
+- `delete(key)` removes an entry: listener 12 closed the app. After that, `has` says `false`, and `get` gives
+  `undefined`, as for a missing property.
+- A `for...of` loop can walk through a Map as it is, without `Object.entries`. Each lap gives a pair, a key and its
+  value, in the order in which the keys were added: 7 before 3. (An object would print 3 first: it puts keys that are
+  whole numbers in order of size.)
+
+The same jobs, side by side:
+
+| Job | Object | Map |
+|---|---|---|
+| keys | always text | anything, kept as it is |
+| store and read | `o[key] = value`, `o[key]` | `map.set(key, value)`, `map.get(key)` |
+| remove an entry | `delete o[key]` | `map.delete(key)` |
+| how many entries | `Object.keys(o).length` | `map.size` |
+| walk through them | `Object.entries(o)` | the Map itself |
+
+One slip to know: square brackets on a Map make no entry. After `playing[5] = "Neon Lanes"`, the size is the same as
+before, and `playing.get(5)` is `undefined` (we tried it). A Map is filled with `set` only.
 :::
 
 :::step{type=concept title="A Set: each value once"}
@@ -181,7 +272,7 @@ the first list; and forgetting "each once". The check also tries `["b", "a", "b"
 keeping every shared item of the first list gives `['b', 'a', 'b']`. The right answer there is `['a', 'b']`.
 :::
 
-:::step{type=predict title="Quick check (1 of 3)"}
+:::step{type=predict title="Quick check (1 of 4)"}
 :::question
 What does `(counts.x ?? 0) + 1` give when `counts` has no `x`?
 :::
@@ -193,7 +284,7 @@ The missing key is `undefined`, `??` replaces it with 0, and 0 + 1 is 1.
 :::
 :::
 
-:::step{type=predict title="Quick check (2 of 3)"}
+:::step{type=predict title="Quick check (2 of 4)"}
 :::question
 In an object, are `o[2]` and `o["2"]` the same entry?
 :::
@@ -206,7 +297,20 @@ numbered slots: `o[2]` looks for a key, not for a place.
 :::
 :::
 
-:::step{type=predict title="Quick check (3 of 3)"}
+:::step{type=predict title="Quick check (3 of 4)"}
+:::question
+`const m = new Map(); m.set("a", 1); m.delete("a");` What does `m.get("a")` give now?
+:::
+- [x] `undefined`
+- [ ] `1`
+- [ ] An error: there is no `a`
+:::explain
+`delete` took the entry out. A Map that does not have the key answers `undefined`, just like an object without the
+property. It is not an error.
+:::
+:::
+
+:::step{type=predict title="Quick check (4 of 4)"}
 :::question
 How do you turn a Set back into an array?
 :::
@@ -219,18 +323,28 @@ with one item: the whole Set (we tried both).
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: Object.entries, Map in loops, and WeakMap"}
-**Object.entries.** `Object.entries({ a: 1, b: 2 })` gives `[["a", 1], ["b", 2]]`, perfect for a loop:
-`for (const [key, value] of Object.entries(counts))`.
+:::step{type=deep-dive title="Go deeper: more about Maps and Sets, a trap in objects, and WeakMap"}
+**From an object to a Map, and back.** `new Map(Object.entries(counts))` makes a Map with the same entries, and
+`Object.fromEntries(map)` makes an object again. You need the second one before you save a Map as JSON (chapter 13):
+`JSON.stringify` turns a Map itself into `{}`, with nothing in it.
 
-**Maps in loops.** `for (const [key, value] of map)` walks a Map in the order the keys were added.
+**More Map tools.** `map.keys()` and `map.values()` walk through only the keys or only the values, and `map.clear()`
+removes everything.
 
-**A trap in plain objects.** Every object is born with a few names of its own, such as `constructor`. So the count of
-the word "constructor" does not start at 0: counting it twice gave a strange long text instead of 2 (we tried it). A
-Map starts truly empty and gave 2. When the keys can be any text a stranger types, count with a Map.
+**Objects as keys.** A key of a Map can be an object too, such as a whole listener record. The Map then finds the value
+only for that very object. A second object that looks the same is another key, and `get` gives `undefined`.
 
-**WeakMap.** A Map whose keys must be objects, and which lets those objects be cleaned out of memory when nothing
-else uses them. Libraries use it to attach extra data to objects they do not own.
+**Sets can be compared.** `new Set([1, 2, 3]).intersection(new Set([2, 3, 4]))` gives a new Set with what both have, 2
+and 3. In the same way, `union` gives everything from both, 1 to 4, and `difference` what only the first one has, 1. (We
+ran every line of these four paragraphs.)
+
+**A trap in plain objects.** An object made with `{}` can also reach a few built-in names, such as `constructor`, which
+`Object.keys` does not show. So the count of the word "constructor" does not start at 0: counting it twice gave a
+strange long text instead of 2 (we tried it). A Map starts truly empty and gave 2. When the keys can be any text a
+stranger types, count with a Map.
+
+**WeakMap.** A Map that takes objects as keys, not text or numbers, and lets those objects be cleaned out of memory when
+nothing else uses them. Libraries use it to attach extra data to objects they do not own.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -239,7 +353,8 @@ You can now:
 - Count anything with an object: `counts[key] = (counts[key] ?? 0) + 1`.
 - Explain that object keys are always text, so `1` and `"1"` collide.
 - Use a Set to keep each value once and answer "is it in there?" quickly.
-- Use a Map when keys are not text, with `set`, `get`, `has` and `size`.
+- Walk through a tally with `Object.entries` and find its biggest count.
+- Use a Map when keys are not text, or come and go: `set`, `get`, `has`, `delete`, `size`, and a loop over its entries.
 
 :::photo{src="/lesson-images/javascript/js-10-sketch.webp" alt="Sketchnote: Counting with objects, Sets and Maps. To count, read the count so far (or 0), add one, and store it back under the key. Flow: take the next item, make the key the same case, counts of key or 0, add 1 and store it, next item. Remember: object keys are always text, 1 and the text 1 are one key; a Map keeps keys as they are, numbers as numbers; a Set keeps each value once, has() stays fast; spreading a Set into square brackets turns it back into an array." ai="true"}
 One page of notes for this chapter.

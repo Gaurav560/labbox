@@ -63,6 +63,20 @@ if (require.main === module) {
   account.deposit(500);
   account.withdraw(200);
   console.log(account.owner, account.balance);
+
+  // Two amounts that the account should refuse.
+  const attempt = (name, action) => {
+    try {
+      action();
+      console.log(name, "went through");
+    } catch (error) {
+      console.log(name, "was refused:", error.name);
+    }
+  };
+  attempt("deposit(-5)", () => account.deposit(-5));
+  attempt("withdraw(1000)", () => account.withdraw(1000));
+  console.log("balance now", account.balance);
+
   console.log(totalArea([new Rect(3, 4), new Circle(1)]));
 }
 

@@ -68,8 +68,8 @@ Paper Boats,abc
 The header is not a song. A blank line is not a song. `abc` is not a number of seconds. A good reader skips them all,
 quietly, and keeps the good rows.
 
-`const [title, seconds] = line.split(",");` cuts a row into its two values in one line: array destructuring, the
-array version of chapter 9's `{ title, seconds }`.
+`const [title, seconds] = line.split(",");` cuts a row into its two values in one line: destructuring, as in the tally
+loop of chapter 10.
 
 This works because no title in our file has a comma in it. In a file from a bank or a spreadsheet, a value may hold a
 comma, and then it stands in quotes: `"Rain, Rain",200`. A plain `split(",")` cuts that row into **three** pieces (we

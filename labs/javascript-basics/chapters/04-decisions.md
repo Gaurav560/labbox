@@ -13,7 +13,8 @@ calendar rule.
 :::
 
 :::step{type=concept title="if and else"}
-`if` asks a yes-or-no question. When the answer is `true`, its block runs; otherwise the `else` block runs:
+In chapter 3 you used a small `if` as a guard. Here is the whole tool. `if` asks a yes-or-no question. When the answer
+is `true`, its block runs; otherwise the `else` block runs:
 
 ```js
 if (seconds > 300) {
@@ -101,7 +102,8 @@ function stars(n) {
 }
 ```
 
-1. Impossible values first, so they can never sneak into a real answer.
+1. Impossible values first, so they can never sneak into a real answer. The two bars, `||`, mean **or**: the question is
+   `true` when `n` is below 1 **or** above 5. (`||` gets a step of its own a little later.)
 2. Then the ranges **from the top down**: once `n >= 4` has been ruled out, `n >= 2` only catches 2 and 3.
 3. `stars(4)` is "Loved it", `stars(2)` is "It was fine", `stars(9)` is "Invalid".
 

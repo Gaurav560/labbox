@@ -113,6 +113,10 @@ back `0`, the placeholders in the file. The last lines of `hello.js` (`if (requi
 `module.exports`) let you run the file yourself and let the **Check** button load your two functions; leave them as
 they are. Chapter 13 explains them.
 
+Do you want to try a name of your own? Add another `console.log` line **inside** that `if` block, between its `{` and
+its `}`. It runs when you run the file, and Check skips it. Nearly every task file of this course has such a block for
+your tries.
+
 Then press **Check**.
 
 The usual slips, each one tried on a lab machine:

@@ -14,7 +14,11 @@ Write `savePlaylist`, which turns a playlist into JSON text, and `loadPlaylist`,
 :::
 
 :::step{type=try title="A module, and the file that uses it" file="12-modules-and-json/library.js" line="2-10"}
-Open `library.js`. It is a **module**: a file that shares some of what it has.
+Open `library.js`, in the folder `12-modules-and-json`. (This is chapter 13, and the folder says 12. That is no mistake:
+chapter 12 was added to the course later, and the folders after it kept their names, so that nobody's files had to move.
+From here on, a folder's number is one lower than its chapter's.)
+
+`library.js` is a **module**: a file that shares some of what it has.
 
 ```js
 function formatLength(seconds) {
@@ -44,14 +48,18 @@ undefined
 
 `require` loaded the module and gave back exactly what it exported: an object with one function. `formatLength` works
 (`padStart(2, "0")` turned 2 seconds into `02`). But `library.secret` is `undefined`: it was never exported, so no
-other file can see it. That privacy is the whole point. Every task file in this course ends with `module.exports`,
-and that is how LabBox's checks reach your functions.
+other file can see it. That privacy is the whole point. Nearly every task file in this course ends with
+`module.exports`, and that is how LabBox's checks reach your functions.
 
-And now the promise from chapter 2: the other line every task file has. `if (require.main === module) { ... }` asks
+And now the promise from chapter 2: the other line in your task files. `if (require.main === module) { ... }` asks
 "was this file started with `node`, or loaded by someone else's `require`?" `require.main` is the file Node was
 started with; `module` is this file. When you type `node playlist.js`, they are the same, so the block runs and prints
 the examples. When the Check button `require`s your file, they are different, so the block is skipped and nothing is
 printed in the middle of the check.
+
+That is also why your own tries belong **inside** this block. A line outside it runs every time the file is loaded, also
+when Check loads it. If such a line stops with an error, the whole file stops there, and Check cannot get to your
+functions.
 :::
 
 :::step{type=concept title="require, import, and the node: modules"}
@@ -177,7 +185,8 @@ Open `playlist.js` and make `savePlaylist(name, songs)` give back **JSON text** 
 cd /workspace/12-modules-and-json && node playlist.js
 ```
 
-Before you start it prints an empty line and `[]`. Then press **Check**.
+Before you start, the first line is empty: the placeholder gives back `""`. When your function works, the JSON text
+stands there. The second line, `[] []`, belongs to the next task. Then press **Check**.
 
 The usual slip: building the object and forgetting `JSON.stringify`. The function then gives back an object, not
 text (`typeof` says `"object"`), and the check says it should give back text. And `count` has to come from the songs you
@@ -208,7 +217,8 @@ The way back of the worked example fits here. And turning every song into its ti
 cd /workspace/12-modules-and-json && node playlist.js
 ```
 
-Then press **Check**.
+The second line of the output reads the playlist you saved, and then an old one without songs. When it works, it is
+`[ 'Monsoon Drive' ] []`. Then press **Check**.
 
 The usual slip: no fallback for the missing songs. With `'{"name":"Old"}'` the function then crashes with `TypeError:
 Cannot read properties of undefined (reading 'map')` (we tried it): there is no `songs`, so there is nothing to `map`.

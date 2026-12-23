@@ -9,3 +9,14 @@ console.log(counts);
 
 const titles = new Set(plays);
 console.log(titles, titles.size, titles.has("Slow Sunday"));
+
+// The winner: walk over the tally, and keep the best one so far.
+let best = "";
+let most = 0;
+for (const [title, count] of Object.entries(counts)) {
+  if (count > most) {
+    best = title;
+    most = count;
+  }
+}
+console.log(best, most);

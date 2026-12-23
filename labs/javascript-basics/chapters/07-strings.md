@@ -54,8 +54,9 @@ Neon Lanes
 ```
 
 The square brackets make the invisible spaces visible. `trim()` removed the spaces at both ends, `toLowerCase()`
-made every letter small, and the lengths say 18 characters before and 13 after: five invisible spaces, exactly what
-makes a search for "monsoon drive" fail.
+made every letter small, and the lengths say 18 characters before and 13 after: five invisible spaces. They matter as
+soon as you compare two texts: `typed.toLowerCase() === "monsoon drive"` is `false` because of them, and with `trim()`
+added it is `true` (we tried both).
 
 The last line is the proof that strings never change: `title.toUpperCase()` built `"NEON LANES"`, nobody stored it,
 and `title` is still `Neon Lanes`. To keep a result, store it: `const loud = title.toUpperCase();`.
@@ -74,6 +75,17 @@ The everyday tools for messy text:
 
 `/\s+/` is a small **regular expression** (a pattern for matching text, written between two slashes): `\s` means
 "a space, tab or new line" and `+` means "one or more of them". You will see it often. (We ran all five lines.)
+
+How do you write a tab or a new line into a text of your own? With a **backslash** in front of a letter: `"\n"` is a new
+line, and `"\t"` is a tab, the wide gap that the Tab key makes. In the same way, `\"` is a quote that does not end the
+text. So `console.log("one\ttwo\nthree")` prints two lines:
+
+```text
+one	two
+three
+```
+
+You type two signs, but it is **one** character: `"\n".length` is `1` (we tried it).
 
 :::picture{name="trim-edges" concept="Cleaning tools"}
 Trimming removes the spaces at both edges and keeps the gap between the words.
@@ -94,8 +106,13 @@ code("  neon   lanes 2 ")   // "NEON-LANES-2"
 ```
 
 1. Trim the ends, then split on runs of spaces: `["neon", "lanes", "2"]`.
-2. Change each piece, here to upper case (`map` means "do this to each"; chapter 11 explains it).
+2. Change each piece, here to upper case. `(p) => p.toUpperCase()` is a small function without a name: it takes a piece,
+   calls it `p`, and gives back what stands to the right of the arrow, `=>`. `map` calls it once for each piece and
+   collects the answers in a new list. (Chapter 11 is about both.)
 3. Join the pieces with `-`.
+
+A loop can do the same job: `for (const p of parts)` (chapter 5) visits every piece too, and you can add each changed
+piece to a text of your own. Use the way that is clearer to you. In your tasks, both are right answers.
 
 And a trap: what does an **empty** text give? `"".split(/\s+/)` is `[""]`: one empty piece (we tried it). If you
 count words by counting pieces, empty text has 1 word. Check for it first.
@@ -124,7 +141,9 @@ gives `0`.
 cd /workspace/07-strings && node words.js
 ```
 
-Before you start it prints `0 0 0` and the untouched name in square brackets. Then press **Check**.
+The third text in the file is `"one\ttwo\nthree"`: three words with a tab and a new line between them. Before you start,
+the first line is `0 0 0 0`; when your function works, it is `3 3 3 0`. The second line belongs to the next task. Then
+press **Check**.
 
 The usual slips, each one tried on a lab machine: `split(" ")` instead of `split(/\s+/)`, which gives 7 pieces for
 `"  lots   of   spaces  "` even after `trim()`, empty ones included; and forgetting the empty-text check, so `""`
@@ -186,16 +205,18 @@ In `words.js`, make `cleanName(raw)` give back the name tidied: no spaces at the
 each word with a capital first letter and small letters after.
 
 `cleanName("  riya   SHARMA ")` gives `"Riya Sharma"`, `cleanName("ARJUN")` gives `"Arjun"`, and a name that is only
-spaces gives `""`. The three moves of the worked example fit here too: split, change each piece, join.
+spaces gives `""`. The three moves of the worked example fit here too: split, change each piece, join. What stands to
+the right of an arrow may be longer than in the example. And if you take a loop instead, mind the single space between
+two words.
 
 ```bash run
 cd /workspace/07-strings && node words.js
 ```
 
-Then press **Check**.
+When it works, the second line is `[Riya Sharma] []`: the second name in the file is only spaces. Then press **Check**.
 
 The usual slip: skipping the empty check. A name of only spaces trims to `""`, splits into one empty piece, and that
-piece has no first letter: `p[0]` is `undefined`, and the call crashes with `TypeError: Cannot read properties of
+piece has no first letter: `p[0]` is `undefined`, and the program stops with `TypeError: Cannot read properties of
 undefined (reading 'toUpperCase')` (we tried it).
 :::
 
@@ -231,7 +252,7 @@ What is `[..."hi🎵"].length`?
 - [ ] `4`
 - [ ] `2`
 :::explain
-The spread walks real characters: `h`, `i` and the note. (`"hi🎵".length` would be 4.)
+The spread walks whole Unicode characters: `h`, `i` and the note. (`"hi🎵".length` would be 4.)
 :::
 :::
 
@@ -256,8 +277,9 @@ You can now:
 
 - Read characters and pieces of text with `[i]`, `at`, `slice`, `indexOf`, `includes` and `length`.
 - Tidy text with `trim`, `toLowerCase` and `toUpperCase`, remembering strings never change.
+- Write a new line, a tab and a quote into a text: `"\n"`, `"\t"` and `"\""`.
 - Split with `/\s+/`, avoid the empty-text trap, and join pieces back together.
-- Explain why `"🎵".length` is 2, and count real characters with `[...text]`.
+- Explain why `"🎵".length` is 2, and count whole Unicode characters with `[...text]`.
 
 :::photo{src="/lesson-images/javascript/js-07-sketch.webp" alt="Sketchnote: Strings. A string is a row of characters, each with an index from 0; strings never change, every method gives back a new one. Flow: messy text, trim() the ends, split on runs of spaces, change each piece, join them back. Remember: store the result, s.trim() alone changes nothing; empty text splits into one empty piece, check first; length counts 16-bit pieces, one emoji can be 2; spreading the text into a list counts whole Unicode characters." ai="true"}
 One page of notes for this chapter.

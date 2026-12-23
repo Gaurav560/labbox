@@ -179,8 +179,13 @@ would make at least one test fail. Work out each expected answer from the rules 
 cd /workspace/17-testing && node --test
 ```
 
-All green on the real code? Then press **Check**, and LabBox will try your tests against the broken copies. If a
-broken copy slips through, the check describes what it got wrong, so you know which rule needs a test.
+All green on the real code? Then try the experiment yourself first. Change one small thing in `duration.js`, for example
+`h > 0` on line 11 to `h >= 0`, and run the tests again: the given test goes red, and its report says `'0:01:00' !==
+'1:00'` (we tried it). Then put the line back. If you can make a change that none of your tests notices, you have found
+the test that is still missing.
+
+Then press **Check**, and LabBox will try your tests against its three broken copies. If a broken copy slips through,
+the check describes what it got wrong, so you know which rule needs a test.
 
 The usual slip, tried on a lab machine: `assert.throws(formatDuration(-1), RangeError)` without the arrow. Then
 `formatDuration(-1)` runs **before** `assert.throws` is even called, throws on the spot, and the test fails on the

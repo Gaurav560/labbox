@@ -119,8 +119,8 @@ for `filter`: one line can do it. (A loop with an `if` is a right answer too.)
 cd /workspace/11-array-methods && node marks.js
 ```
 
-Before you start it prints both lists unchanged: the placeholders give back what they were given. Then press
-**Check**.
+Before you start, both lines show the lists unchanged: the placeholders give back what they were given. When your
+function works, the first line is `[ 72, 90, 40 ]`. Then press **Check**.
 
 The usual slip: `> 40` instead of `>= 40`. That gives `[72, 90]` (we tried it): 40 itself is a pass and went missing.
 The check notices and says so.
@@ -193,6 +193,7 @@ In `marks.js`, make `sortByLength(words)` give back the words **shortest first**
 cd /workspace/11-array-methods && node marks.js
 ```
 
+The second line shows your answer and, after `from`, the array you were given: it should still start with `'banana'`.
 Then press **Check**.
 
 The usual slips, each one tried on a lab machine:
@@ -200,8 +201,8 @@ The usual slips, each one tried on a lab machine:
 - No tie-break: sorting by length alone gives `['fig', 'kiwi', 'date', 'apple', 'banana']`. Kiwi and date are both
   4 letters long, and JavaScript's `sort` keeps equal items in the order they came in (it is **stable**, a promise
   since 2019), so kiwi stays first. Your compare function has a first rule, but no second one for a tie.
-- Sorting `words` itself instead of a copy: the right answer, and the caller's array is now sorted too. The check
-  looks.
+- Sorting `words` itself instead of a copy: the right answer, and the caller's array is now sorted too: after `from`,
+  the line starts with `'fig'`. The check looks at the array afterwards.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -249,8 +250,8 @@ songs.
 
 **Object.groupBy.** New in 2024: `Object.groupBy(songs, (s) => (s.seconds > 240 ? "long" : "short"))` sorts songs
 into named groups in one line: `long` holds Monsoon Drive and Slow Sunday, `short` holds Neon Lanes (we tried it). Node
-puts `[Object: null prototype]` in front when it prints the result: the object is made without the few built-in names
-that other objects are born with (the trap of chapter 10).
+puts `[Object: null prototype]` in front when it prints the result: this object cannot reach the few built-in names that
+other objects can (the trap of chapter 10).
 :::
 
 :::step{type=recap title="What you can do now"}

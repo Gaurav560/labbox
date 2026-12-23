@@ -14,7 +14,8 @@ function withDiscount(item, percent) {
 
 if (require.main === module) {
   console.log(cartTotal([{ price: 20, qty: 2 }, { price: 15, qty: 1 }]));
-  console.log(withDiscount({ name: "jelly", price: 20 }, 10));
+  const jelly = { name: "jelly", price: 20 };
+  console.log(withDiscount(jelly, 10), "from", jelly);
 }
 
 module.exports = { cartTotal, withDiscount };

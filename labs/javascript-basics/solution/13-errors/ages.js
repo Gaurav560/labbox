@@ -34,6 +34,7 @@ if (require.main === module) {
     console.log(error.name + ":", error.message);
   }
   console.log(safeSum(["10", "x", "2.5", ""]));
+  console.log(safeSum(["0", "-3", "5"]));
 }
 
 module.exports = { parseAge, safeSum };

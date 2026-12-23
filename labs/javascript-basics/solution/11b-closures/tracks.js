@@ -13,9 +13,11 @@ function makeIdMaker(prefix) {
 }
 
 if (require.main === module) {
-  console.log(sameTracks(["Neon Lanes", "Slow Sunday"], ["Neon Lanes", "Slow Sunday"]));
+  const mine = ["Neon Lanes", "Slow Sunday"];
+  console.log(sameTracks(mine, ["Neon Lanes", "Slow Sunday"]), sameTracks(mine, ["Slow Sunday", "Neon Lanes"]), sameTracks(["Neon Lanes"], mine));
   const nextId = makeIdMaker("track");
-  console.log(nextId(), nextId(), nextId());
+  const nextMix = makeIdMaker("mix");
+  console.log(nextId(), nextId(), nextMix(), nextId());
 }
 
 module.exports = { sameTracks, makeIdMaker };

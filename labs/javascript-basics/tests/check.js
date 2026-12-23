@@ -5,6 +5,8 @@
 const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
+const vm = require("node:vm");
+const { AsyncLocalStorage } = require("node:async_hooks");
 const { spawnSync } = require("node:child_process");
 
 const W = process.env.LABBOX_WORKSPACE || "/check/workspace";
@@ -151,7 +153,8 @@ const PASS = {
   monthly_report: "A complete report from messy data, rounded, with the right line numbers. That was the last task of JavaScript from zero: well done.",
 };
 
-const send = (r) => console.log("@@RESULT " + JSON.stringify(r));
+const print = (r) => console.log("@@RESULT " + JSON.stringify(r));
+let send = print; // while one task is checked, its result waits until the very end: see checkOne
 const pass = (task) => send({ task, passed: true, message: PASS[task] });
 /** expected and got are the texts of the two boxes under the message. Gives back false, so a check can say: return fail(...). */
 function fail(task, message, expected, got) {
@@ -166,8 +169,88 @@ function lineIn(file, text) {
   return at ? ` (line ${at[1]})` : "";
 }
 const NO_SUCH_NAME = "That name does not exist there. Is it spelled the same everywhere? A let or const made inside { } exists only inside them.";
+/** Help for an error that says little to a beginner, or "". */
+const errorTip = (e) => (e?.name === "ReferenceError" ? NO_SUCH_NAME
+  : /^Invalid array length/.test(e?.message) ? "The array grew far too long. Is there a loop that never ends?"
+  : /^Maximum call stack/.test(e?.message) ? "The function calls itself again and again, without an end." : "");
 /** "TypeError: ... (line 12)" for something thrown, even when it is not an Error. */
-const thrown = (e, file) => (e instanceof Error ? `${e.name}: ${String(e.message).split("\n")[0]}${lineIn(file, e.stack)}` : `the value ${show(e)}`);
+const thrown = (e, file) => (e instanceof Error ? `${e.name}: ${String(e.message).split("\n")[0].replace(/\.$/, "")}${lineIn(file, e.stack)}` : `the value ${show(e)}`);
+
+/** The lines of the learner's file that an error's stack names, the newest call first: [{ line, top }]. top: outside every function. */
+function linesIn(file, e) {
+  const own = new RegExp(`^ *at (.*\\()?.*/${path.basename(file).replace(/\./g, "\\.")}:(\\d+):\\d+\\)?$`, "gm");
+  return [...String(e?.stack).matchAll(own)].map((m) => ({ line: Number(m[2]), top: m[1] === "Object.<anonymous> (" }));
+}
+
+/** The line outside the functions that led to this error (or to this print): { line, code, bottom, own }. bottom: it stands
+ * under module.exports, the last line of every starter. own: it looks like a try of the learner, not like a line of the starter. */
+function lineOutside(file, e, later = false) {
+  const source = fs.readFileSync(path.join(W, file), "utf8").split("\n");
+  const ends = source.findLastIndex((l) => /\bexports\b/.test(l)) + 1 || Infinity;
+  const steps = linesIn(file, e);
+  // The step that called one of the functions; or else any step at the bottom; or else the one outside every function.
+  const at = steps[steps.findLastIndex((s) => s.line <= ends) + 1] ?? steps.find((s) => s.line > ends) ?? steps.find((s) => s.top) ?? (later ? steps.at(-1) : undefined);
+  if (!at) return undefined;
+  const code = source[at.line - 1].trim();
+  return { line: at.line, code: code.length > 100 ? `${code.slice(0, 97)}...` : code, bottom: at.line > ends, own: at.line > ends || /^(await )?(console\b|[\w$.]+\()/i.test(code) };
+}
+/** Where a learner's own tries never disturb Check: inside the block, or inside main when only the block calls it (chapter 16). */
+function safe(file) {
+  const source = fs.readFileSync(path.join(W, file), "utf8");
+  if (!source.includes("require.main")) return ""; // the two test files and skip.js have no such block
+  return `Your own tries are safe inside ${/module\) \{\s*main\(\);?\s*\}/.test(source) ? "main" : "the if (require.main === module) block"}: it runs for you, and Check skips it.`;
+}
+
+/** Where an await stands outside an async function: the line at which Node stops reading the file as one that uses require. */
+function awaitOutside(source) {
+  try {
+    vm.compileFunction(source, ["exports", "require", "module"], { filename: "file.js" });
+  } catch (e) {
+    return Number(/^file\.js:(\d+)/.exec(e.stack)?.[1] ?? 0);
+  }
+  return 0;
+}
+
+/** An error that comes from the file's own lines, not from a call of this check: most often a try that was left at the
+ * bottom. Names the error, that line, and what to do. later: a promise failed after loading, and nobody caught it. */
+function ownFault(file, e, later = false) {
+  const short = path.basename(file);
+  if (/in ES module scope/.test(e?.message)) return `${short} uses import or export, so Node reads it as an ES module, and there is no module.exports in one (chapter 13). Use require and module.exports here, as the file did when you got it.`;
+  if (e?.code === "ERR_REQUIRE_ASYNC_MODULE") {
+    const source = fs.readFileSync(path.join(W, file), "utf8"), n = awaitOutside(source);
+    return `${short} cannot be loaded, because an await stands outside an async function${n ? `. Look at line ${n}: ${source.split("\n")[n - 1].trim()}` : "."} Put it inside an async function, like main in forgot.js (an if block alone is not one), or remove the line.`;
+  }
+  const at = lineOutside(file, e, later);
+  if (!at && !later) return `${file} could not be loaded: ${thrown(e, file)}. Run it in the terminal to see more: node ${short}`;
+  const parts = file.endsWith(".test.js") ? "tests" : "functions";
+  const says = [`${short} ${later ? "leaves an error that nobody catches" : "stops while it is loaded"}: ${thrown(e, at?.line === linesIn(file, e)[0]?.line ? undefined : file)}.`, errorTip(e)];
+  if (at) says.push(`Look at line ${at.line}: ${at.code}`);
+  if (!at) says.push(`It comes from a line of your own outside the ${parts}: fix or remove it.`, safe(file));
+  else if (at.bottom) says.push("This line at the bottom of your file stops it; fix or remove it.", safe(file));
+  else if (at.own) says.push(`This line stands outside your ${parts}, so it runs whenever the file is loaded, and it stops the file; fix or remove it.`, safe(file));
+  return says.filter(Boolean).join(" ");
+}
+
+/** What a module of the learner does on its own while another file loads it, in words: it stops with an error, or it prints. "" when it is quiet. */
+function ownNoise(file) {
+  const full = path.join(W, file), here = process.cwd(), { log } = console;
+  let said = "";
+  if (!fs.existsSync(full)) return said;
+  console.log = () => {
+    const at = lineOutside(file, new Error());
+    said ||= `${path.basename(file)} prints something of its own whenever another file loads it. ${at ? `Look at line ${at.line}: ${at.code} ` : ""}Remove that line, or put it inside the if (require.main === module) block: that one runs only for you.`;
+  };
+  process.chdir(path.dirname(full));
+  try {
+    require(full);
+  } catch (e) {
+    said = ownFault(file, e);
+  } finally {
+    console.log = log;
+    process.chdir(here);
+  }
+  return said;
+}
 
 /** Calls the function for each case and gives back true when every answer is right; otherwise it reports the first that is
  * not. A case is [arguments, right answer, tip, call, crash]:
@@ -181,7 +264,7 @@ function cases(task, mod, fn, list) {
     try {
       got = mod[fn](...structuredClone(args));
     } catch (e) {
-      return fail(task, `${call} stopped with ${thrown(e, TASKS[task].file)}. ${e instanceof ReferenceError ? NO_SUCH_NAME : crash}`);
+      return fail(task, `${call} stopped with ${thrown(e, TASKS[task].file)}. ${errorTip(e) || crash}`);
     }
     if (same(got, want)) continue;
     const short = show(got, want).length <= 60 && show(want).length <= 60;
@@ -269,7 +352,11 @@ const TASKS = {
     const tip = (got) => (typeof got === "string" ? "toFixed gives back text. To keep a number: times 10, Math.round, divided by 10."
       : got === 0.9 ? "45 / 50 is 0.9. Times 100 makes it a percentage."
       : got === 33 || got === 67 ? "That is rounded to a whole number. For one decimal: times 10, Math.round, divided by 10."
-      : got > 33 && got < 34 ? "Round it to one decimal: times 10, Math.round, divided by 10." : "");
+      : got === 66.6 ? "Math.floor always rounds down. Math.round takes the nearest, and 66.666... is nearer to 66.7."
+      : got === 30 ? "The fraction was rounded too early. Make it a percentage first, times 100, and round after that."
+      : got > 33 && got < 34 ? "Round it to one decimal: times 10, Math.round, divided by 10."
+      : got === Infinity || Number.isNaN(got) ? "The total is not 0 here, and still something was divided by 0. Is there a single = in your if? One = stores the 0 in total; three, ===, compare."
+      : got === 0 ? "The total is not 0 here, and still 0 came back. Look at the question in your if: it should be true only when total is 0." : "");
     const zero = (got) => (got === Infinity || Number.isNaN(got) ? "Something was divided by 0. Ask about a total of 0 first, before the division." : "When total is 0, give back 0.");
     if (cases(task, m, "percent", [[[45, 50], 90, tip], [[1, 3], 33.3, tip], [[2, 3], 66.7, tip], [[7, 0], 0, zero]])) pass(task);
   } },
@@ -389,6 +476,8 @@ const TASKS = {
     const tip = (got) => (got instanceof Map ? "A Map counts well too, but this task wants a plain object, { }."
       : !isObject(got) ? "" : has(got, "JELLY") ? "jelly and JELLY are the same word: make each word lower case before you count it."
       : Number.isNaN(got.jelly) ? "NaN comes from undefined + 1: when a word appears for the first time, it has no count yet. Start it at 0."
+      : Object.keys(got).length === 1 && has(got, "jelly") ? "Only one word was counted. Does the return stand inside the loop? It ends the function at once."
+      : Object.keys(got).length === 1 ? `With a dot, counts.${Object.keys(got)[0]} always means the property with the name ${Object.keys(got)[0]}. To use the word that a variable holds, write square brackets: counts[key].`
       : got.jelly === 1 ? "Every count is 1: add 1 to the count the word already has." : "");
     if (cases(task, m, "wordCounts", [[[["jelly", "Cookie", "JELLY", "jelly"]], { jelly: 3, cookie: 1 }, tip], [[[]], {}, tip]])) pass(task);
   } },
@@ -519,11 +608,14 @@ const TASKS = {
       : typeof got.total === "string" ? "+ joined the texts. Turn each value into a number before you add it."
       : got.total === 12.5 && same(got.bad, ["x"]) ? "The empty text is bad too, even though Number(\"\") gives 0. Ask for it before you add." : "");
     if (cases(task, m, "safeSum", [[[["10", "x", "2.5", ""]], { total: 12.5, bad: ["x", ""] }, tip], [[["1", "2"]], { total: 3, bad: [] }, tip],
-      [[["3 songs", "4"]], { total: 4, bad: ["3 songs"] }, "\"3 songs\" is not a number. parseFloat stops reading at the first sign it cannot use; Number() looks at the whole text."], [[[]], { total: 0, bad: [] }, tip]])) pass(task);
+      [[["3 songs", "4"]], { total: 4, bad: ["3 songs"] }, "\"3 songs\" is not a number. parseFloat stops reading at the first sign it cannot use; Number() looks at the whole text."],
+      [[["0", "-3", "5"]], { total: 2, bad: [] }, (got) => (!Array.isArray(got?.bad) ? tip(got) : got.bad.includes("-3") ? "Numbers below 0 are numbers too: -3 belongs in the total."
+        : got.bad.includes("0") ? "0 is a number too. !n is true for 0 as well as for NaN, so ask Number.isNaN(n) instead." : tip(got))], [[[]], { total: 0, bad: [] }, tip]])) pass(task);
   } },
 
   // Chapter 15
   bank_account: { chapter: "11-classes", file: "14-classes/bank.js", run(task, m, file) {
+    if (typeof m.BankAccount !== "function") return notExported(task, "BankAccount");
     const account = new m.BankAccount("Riya");
     account.deposit(500);
     account.withdraw(200);
@@ -549,6 +641,7 @@ const TASKS = {
   } },
   total_area: { chapter: "11-classes", file: "14-classes/bank.js", run(task, m) {
     const { Rect, Circle } = m;
+    for (const shape of ["Rect", "Circle"]) if (typeof m[shape] !== "function") return notExported(task, shape);
     if (typeof new Circle(2).area !== "function") return fail(task, "Circle has no area() method yet. Write it inside class Circle, the way Rect has one.");
     if (typeof m.totalArea !== "function") return notExported(task, "totalArea");
     const tip = (got) => (typeof got === "string" ? "toFixed gives back text. Math.round, times and divided by 100, keeps a number."
@@ -617,6 +710,17 @@ const TASKS = {
     if (calls !== 2) return fail(task, `retry(task, 2) tried ${many(calls, "time")}; it should try exactly 2.`, "2 tries", tries(calls));
     if (!threw) return fail(task, `when every try fails, retry should throw, but it gave back ${show(got)}. Keep the last error in a variable and throw it after the loop.`, "throws the last error, \"fail 2\"", `gives back ${show(got)}`);
     if (error?.message !== "fail 2") return fail(task, `when every try fails, retry should throw the last error, "fail 2", but it threw ${show(error?.message ?? error)}.`, "throws \"fail 2\"", `throws ${show(error?.message ?? error)}`);
+    calls = 0;
+    threw = false;
+    try {
+      got = await m.retry(async () => {
+        calls++;
+        return 0;
+      }, 3);
+    } catch (e) {
+      [got, threw] = [e, true];
+    }
+    if (threw || got !== 0 || calls !== 1) return fail(task, `a task that gives 0 on its first try has worked, but retry(task, 3) called it ${many(calls, "time")} and ${threw ? "threw" : "gave back"} ${show(got)}. A value may be 0, false or empty text: a try has failed only when it throws an error.`, "gives back 0 after 1 try", `${threw ? "throws" : "gives back"} ${show(got)} after ${tries(calls)}`);
     pass(task);
   } },
 
@@ -650,9 +754,11 @@ const TASKS = {
     for (const [file, what, want] of [[mix, "a playlist of Alpha (60 s), Gamma (215 s) and Beta (30 s)", "3 songs, 5:05 in all\nLongest: Gamma"], [empty, "a playlist with no songs, only the header", "0 songs, 0:00 in all"]]) {
       const r = node([cli, file]);
       if (r.slow) return fail(task, `for ${what}, node cli.js did not finish. Is there a loop that never ends?`);
+      if (r.code === 0 && r.out.replace(/\n$/, "") === want) continue;
+      const noise = ownNoise("16-files-and-cli/library.js");
+      if (noise) return fail(task, `cli.js loads library.js first, and ${noise}`);
       if (r.code !== 0) return fail(task, `for ${what}, node cli.js stopped with exit code ${r.code}: ${firstError(r.err) || "no message"}${lineIn("cli.js", r.err)}.${file === empty ? " With no songs there is no longest one: look for it only when there are songs." : ""}`);
       if (r.out.trim() === "") return fail(task, `for ${what}, node cli.js printed nothing yet. The answer goes to console.log.`, want, "(nothing)");
-      if (r.out.replace(/\n$/, "") === want) continue;
       const tip = file === empty ? "With no songs there is no longest one, so there is no second line."
         : r.out.startsWith("3 songs, 5:5 ") ? "5 minutes and 5 seconds is written 5:05: padStart (chapters 7 and 13) puts the zero in front."
         : !r.out.startsWith("3 songs") && /^\d+ songs/.test(r.out) ? "The number of songs comes from readPlaylist in library.js: make that task pass first." : "";
@@ -691,6 +797,12 @@ const TASKS = {
       const find = (pattern) => pattern.exec(good.out)?.[1];
       const syntax = find(/^\s*(SyntaxError.*)$/m);
       if (syntax) return fail(task, `duration.test.js cannot run yet: ${syntax}${lineIn("duration.test.js", good.out)}. Run node --test in the terminal to see it.`);
+      // An error in a line outside every test: Node names that line, Object.<anonymous>, or says that the error came from something left running.
+      const stopped = good.out.match(/^\w*Error\b.*\n(?: +at .*\n)+/gm)?.find((s) => /at Object\.<anonymous> \(.*\/duration\.test\.js:/.test(s));
+      const [, errorName, message] = /^(\w+)(?: \[.*?\])?: (.*)/.exec(stopped ?? "") ?? [];
+      if (stopped) return fail(task, ownFault("17-testing/duration.test.js", Object.assign(new Error(message), { name: errorName, stack: stopped })));
+      const left = find(/This activity created the error "(.*?)" which/);
+      if (left) return fail(task, `duration.test.js leaves an error that nobody catches: ${left}. It comes from a line outside your tests: fix or remove it.`);
       // The report of the first failing test: its name, then its error, "RangeError [Error]: seconds cannot be negative: -1".
       const [, title, error] = /^test at .*\n✖ (.+?) \([\d.]+ms\)\n\s*(.*)$/m.exec(good.out) ?? [];
       const is = find(/^\s*actual: (.+?),?$/m), wanted = find(/^\s*expected: (.+?),?$/m);
@@ -741,24 +853,63 @@ const TASKS = {
 
 // ---------- running them ----------
 
+const startedBy = new AsyncLocalStorage(); // "file": a line of the learner's file itself; "check": a call of this check
+const byCheck = (e) => String(e?.stack).split("\n").find((l) => /^ *at /.test(l))?.includes(__filename); // an error this check threw on purpose
+
 /** node check.js <task id>: checks this one task. */
 async function checkOne(task) {
   const { file, run } = TASKS[task];
+  const short = file ? path.basename(file) : "your code";
+  const { exit } = process;
+  const loose = []; // errors that nobody caught: [{ e, by }]
+  let result;
+  send = (r) => { result = r; };
+
+  /** Prints the result, unless an error that nobody caught says more, and ends, whatever the file left running. */
+  const end = () => {
+    const bug = file && loose.find(({ e, by }) => by === "check" && !byCheck(e));
+    const left = file && loose.find(({ by }) => by === "file");
+    if (bug) fail(task, `${short} stopped with ${thrown(bug.e, file)}, and nothing caught that error. ${errorTip(bug.e)}`);
+    else if (left && (!result || result.passed)) fail(task, ownFault(file, left.e, true));
+    else if (!result) fail(task, `${short} never gives an answer: it waits for a promise that is never settled. Does every new Promise call its resolve or reject?`);
+    print(result);
+    exit(0);
+  };
+  Error.stackTraceLimit = 50;
+  for (const event of ["unhandledRejection", "uncaughtException"]) process.on(event, (e) => loose.push({ e, by: startedBy.getStore() }));
+  process.on("beforeExit", end);
+  process.exit = () => {
+    const at = file && linesIn(file, new Error())[0];
+    fail(task, `${short} calls process.exit()${at ? ` in line ${at.line}` : ""}. That ends everything at once, and Check with it. Take it out of this file: a function gives back a value, or throws an error.`);
+    end();
+  };
+
   let mod;
   if (file) {
     const full = path.join(W, file);
-    if (!fs.existsSync(full)) return fail(task, `${file} is missing from your workspace.`);
-    try {
-      mod = require(full);
-    } catch (e) {
-      return fail(task, `${file} could not be loaded: ${thrown(e, file)}. Run it in the terminal to see more: node ${path.basename(file)}`);
+    if (!fs.existsSync(full)) {
+      fail(task, `${file} is missing from your workspace.`);
+      return end();
     }
+    process.chdir(path.dirname(full)); // so that a line of the file finds playlist.csv, as it does in the terminal
+    try {
+      mod = startedBy.run("file", () => require(full));
+    } catch (e) {
+      fail(task, ownFault(file, e));
+      return end();
+    }
+    await new Promise(setImmediate); // a promise that the file left behind may have failed by now
   }
   try {
-    await run(task, mod, file);
+    await startedBy.run("check", () => run(task, mod, file));
   } catch (e) {
-    fail(task, `${file ? path.basename(file) : "your code"} stopped with ${thrown(e, file)}.`);
+    fail(task, `${short} stopped with ${thrown(e, file)}.`);
   }
+  await new Promise(setImmediate); // an error in something that was not awaited may come only now
+  // A try at the bottom of the file may still be waiting for something: give it a second, so that both tasks say the same.
+  const waiting = () => process.getActiveResourcesInfo().some((r) => r === "Timeout" || r.startsWith("FSReq"));
+  for (let i = 0; i < 20 && result?.passed && !loose.length && waiting(); i++) await new Promise((r) => setTimeout(r, 50));
+  end();
 }
 
 /** node check.js: every task of the chapter (or of all chapters), each in a process of its own. */
@@ -772,7 +923,7 @@ function checkAll() {
     if (r.stdout?.includes(`@@RESULT {"task":"${task}"`)) continue;
     const short = file ? path.basename(file) : "your code";
     if (r.error?.code === "ETIMEDOUT") fail(task, `${short} did not finish within ${SECONDS_PER_TASK} seconds. Is there a loop that never ends? Something in the loop has to move it towards its end on every lap.`);
-    else fail(task, `${short} ended before it gave an answer. Is there a process.exit() in it, or does it wait for a promise that never settles?`);
+    else fail(task, `${short} ended before it gave an answer. The usual reason is a loop that never ends and fills up the memory. Run the file in the terminal and read what it says last.`);
   }
 }
 

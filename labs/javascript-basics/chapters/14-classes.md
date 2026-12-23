@@ -140,14 +140,25 @@ After `deposit(500)` and `withdraw(200)`, `balance` is `300`.
 cd /workspace/14-classes && node bank.js
 ```
 
-Before you start it prints `Riya 0` and `0`: the empty methods do nothing yet. Then press **Check**.
+The file pays in 500, takes out 200, and then tries two amounts that your account should refuse. Before you start it
+prints `Riya 0`, and says that both bad amounts `went through`: the empty methods do nothing yet. When yours work, the
+first four lines are these (we ran them):
+
+```text
+Riya 300
+deposit(-5) was refused: RangeError
+withdraw(1000) was refused: RangeError
+balance now 300
+```
+
+The last line, `0`, belongs to the next task. Then press **Check**.
 
 The usual slips, each one tried on a lab machine:
 
 - `throw new Error(...)` instead of `throw new RangeError(...)`: the check says `deposit(0) should throw a
   RangeError, not an Error`. The kind of error is part of the answer.
-- Changing the balance first and checking it after. The error is thrown, but too late: after `withdraw(1000)` the
-  balance is already `-700`, and the check says so. Check first, as the volume knob did.
+- Changing the balance first and checking it after. The error is thrown, but too late: both amounts are refused, and
+  still the fourth line says `balance now -700`. Check first, as the volume knob did.
 :::
 
 :::step{type=try title="The method that forgot its object" file="14-classes/lostthis.js" line="13-22"}
@@ -227,7 +238,7 @@ every shape's area, rounded to 2 decimals.
 cd /workspace/14-classes && node bank.js
 ```
 
-Then press **Check**.
+The last line shows the first example: `0` before you start, `15.14` when it works. Then press **Check**.
 
 The usual slips, each one tried on a lab machine: rounding with `toFixed(2)`, which gives the text `"15.14"`, not the
 number (chapter 3's trap again, and `Math.round` is the way out); and `Math.PI * radius * 2`, which is the distance

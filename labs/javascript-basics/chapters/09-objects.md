@@ -134,7 +134,8 @@ Open `cart.js` and make `cartTotal(cart)` add up `price * qty` for every line of
 cd /workspace/09-objects && node cart.js
 ```
 
-Before you start it prints `0` and the item unchanged. Then press **Check**.
+Before you start, the first line is `0`; when your function works, it is `55`. The second line belongs to the next
+task. Then press **Check**.
 
 The usual slip: adding the prices and forgetting `qty`. That gives `35` for the cart above, and the check notices
 that exact number and tells you to multiply first. The check also tries a decimal price, 12.5 times 4.
@@ -165,12 +166,13 @@ rounding, `17.99` after (we tried it).
 cd /workspace/09-objects && node cart.js
 ```
 
-Then press **Check**.
+The second line shows your answer and, after `from`, the item you were given. When your function works, it reads
+`{ name: 'jelly', price: 18 } from { name: 'jelly', price: 20 }`. Then press **Check**.
 
 The usual slips, each one tried on a lab machine:
 
 - Changing the item and returning it: `item.price = ...; return item;` gives the right answer, `{ name: 'jelly',
-  price: 18 }`, but the original now says 18 too. The check looks at the original afterwards.
+  price: 18 }`, but the item after `from` now says 18 too. The check looks at the original afterwards.
 - A new object without `...item`: `{ price: 18 }` has lost its name, and the check tells you to keep every other
   field.
 - Subtracting the percent as if it were rupees: `price - percent` gives 10 for the jelly and 949 for a 999 bag at 50

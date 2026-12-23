@@ -138,8 +138,10 @@ Open `ages.js` and finish `parseAge(text)`:
 cd /workspace/13-errors && node ages.js
 ```
 
-Before you start it prints `42` and the empty `{ total: 0, bad: [] }`: the starter's `parseAge` is plain `Number(text)`,
-which never throws, so the `try` block in the file has nothing to catch. Then press **Check**.
+Before you start, it prints `42`, and then the two lines of the next task. The file also tries `parseAge("abc")`, inside
+a `try`, but the starter's `parseAge` is plain `Number(text)`, which never throws, so there is nothing to catch and
+nothing to print. When your function works, a new line stands under the `42`: `TypeError:` and the message you wrote.
+Then press **Check**.
 
 The usual slip, tried on a lab machine: testing only `Number.isInteger(Number(text.trim()))`. That lets `""` through
 as `0` and `"-1"` through as `-1`, and the check reports `parseAge("") returned 0; it should throw a TypeError.`
@@ -189,16 +191,23 @@ In `ages.js`, make `safeSum(values)` add up every value that is a number (decima
 not, giving back `{ total, bad }`. Text like `"3 songs"` is not a number, although it starts with one.
 
 `safeSum(["10", "x", "2.5", ""])` gives `{ total: 12.5, bad: ["x", ""] }`: the empty text is bad too, even though
-`Number("")` is 0. An empty list gives `{ total: 0, bad: [] }`.
+`Number("")` is 0. Zero and negative numbers are numbers like any other: `safeSum(["0", "-3", "5"])` gives
+`{ total: 2, bad: [] }`. An empty list gives `{ total: 0, bad: [] }`.
 
 ```bash run
 cd /workspace/13-errors && node ages.js
 ```
 
-Then press **Check**.
+The last two lines of the output are the first two examples. Before you start, both say `{ total: 0, bad: [] }`; when
+your function works, they are `{ total: 12.5, bad: [ 'x', '' ] }` and `{ total: 2, bad: [] }`. Then press **Check**.
 
-The usual slip: testing only `Number.isNaN`. It gives `{ total: 12.5, bad: [ 'x' ] }` (we tried it): the total is even
-right, because the empty text added 0, but `""` is missing from `bad`. The check spots exactly that.
+The usual slips, each one tried on a lab machine:
+
+- Testing only `Number.isNaN`. It gives `{ total: 12.5, bad: [ 'x' ] }`: the total is even right, because the empty text
+  added 0, but `""` is missing from `bad`.
+- Asking `if (!n)` about the number `n`. It looks clever, because it catches `NaN` and the empty text in one go. But
+  `!n` is also true for a real `0` (chapter 4: 0 counts as false), so the last line becomes
+  `{ total: 2, bad: [ '0' ] }`: a good value is reported as bad.
 :::
 
 :::step{type=concept title="finally: the clean-up that always runs" file="13-errors/finally.js" line="2-19"}
@@ -220,6 +229,57 @@ refused: no title to play
 
 Look at the order for the empty title: `speaker off` comes **before** `refused`. The error was on its way out of
 `play`, and JavaScript stopped to run `finally` first. Success or failure, the speaker was turned off.
+:::
+
+:::step{type=try title="Catch what you expect, pass on the rest" file="13-errors/pass-on.js" line="2-16"}
+A `catch` block catches **every** error, also one you never thought of. If it answers all of them in the same way, it
+hides real bugs. So a careful `catch` looks at the error first. Open `pass-on.js`:
+
+```js
+function nameOf(text) {
+  try {
+    const playlist = JSON.parse(text);
+    return playlist.name;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) {
+      throw error;
+    }
+    return "(not readable)";
+  }
+}
+```
+
+- `error instanceof SyntaxError` asks: is this error a SyntaxError? The answer is `true` or `false`. A SyntaxError is
+  what `JSON.parse` throws for damaged text, so this is the problem we expect here.
+- `throw error;` sends the caught error on its way again, to whoever called `nameOf`. `throw` does not need a new error:
+  it takes any error object you have, also one that you caught or kept in a variable.
+
+Now run it. The file asks for three names: from a good text, from a damaged one, and from the text `null`:
+
+```bash run
+cd /workspace/13-errors && node pass-on.js
+```
+
+```text
+Rainy day
+(not readable)
+/workspace/13-errors/pass-on.js:8
+      throw error;
+      ^
+
+TypeError: Cannot read properties of null (reading 'name')
+    at nameOf (/workspace/13-errors/pass-on.js:5:21)
+    at Object.<anonymous> (/workspace/13-errors/pass-on.js:16:13)
+```
+
+(Below these two, Node lists a few lines of its own.) This program is meant to stop here. `null` is perfectly good
+JSON, so `JSON.parse` gives back `null` without an error, and line 5 then asks `null` for its name. That is a
+TypeError, a hole in our own code. It has nothing to do with a damaged file, so `catch` passes it on, and the stack
+trace leads you straight to line 5. Without the `if`, the third answer would be `(not readable)` too (we tried it),
+and nobody would ever hear of the bug.
+
+Mind the brackets after `!`. Without them, `!error` is worked out first, and `false instanceof SyntaxError` is always
+`false`: then nothing is passed on (we tried that too).
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -259,7 +319,7 @@ Optional chaining stops at `undefined` and gives `undefined` instead of throwing
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: error.cause, your own error classes, and catching too much"}
+:::step{type=deep-dive title="Go deeper: error.cause, your own error classes, and the empty catch"}
 **error.cause.** When you catch one error and throw a clearer one, keep the original:
 `throw new Error("could not load the playlist", { cause: error })`. Node then prints both, the cause under `[cause]:`,
 each with its own stack trace, so nothing is lost (we tried it).
@@ -267,8 +327,8 @@ each with its own stack trace, so nothing is lost (we tried it).
 **Your own error classes.** `class PlaylistError extends Error {}` (classes are next chapter) lets callers catch
 exactly your errors: `if (error instanceof PlaylistError)`.
 
-**Do not catch everything.** An empty `catch (error) {}` swallows every problem, including real bugs, silently. Catch
-what you expect, do something useful, and let the rest go.
+**The empty catch.** `catch (error) {}` swallows every problem without a word, real bugs too. If you really want to
+ignore an error, ask with `instanceof` for the kind you mean, and write a comment that says why.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -278,6 +338,7 @@ You can now:
 - Throw the right kind of error (`TypeError`, `RangeError`) with a message that names the bad value.
 - Spot the quiet failures (`NaN`, `undefined`), test with `Number.isNaN`, and read safely with `?.`.
 - Use `finally` for clean-up that must always run.
+- Catch the kind of error you expect with `instanceof`, and pass on every other one with `throw error;`.
 
 :::photo{src="/lesson-images/javascript/js-13-sketch.webp" alt="Sketchnote: Errors. throw stops the function and looks for a catch; try and catch handle the problem, and the program carries on. Flow: risky code in try, something throws, the rest of try is skipped, catch runs, finally always runs. Remember: TypeError is the wrong kind of value, RangeError is out of bounds; a good message names the bad value; getting NaN or undefined is silent, test for them yourself; Number of empty text is 0, empty text needs its own check." ai="true"}
 One page of notes for this chapter.

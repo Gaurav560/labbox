@@ -12,7 +12,7 @@ function loadPlaylist(text) {
 if (require.main === module) {
   const text = savePlaylist("Rainy day", [{ title: "Monsoon Drive", seconds: 245 }]);
   console.log(text);
-  console.log(loadPlaylist(text));
+  console.log(loadPlaylist(text), loadPlaylist('{"name":"Old"}'));
 }
 
 module.exports = { savePlaylist, loadPlaylist };

@@ -15,8 +15,8 @@ function cleanName(raw) {
 }
 
 if (require.main === module) {
-  console.log(countWords("JavaScript is fun"), countWords("  lots   of   spaces  "), countWords(""));
-  console.log(`[${cleanName("  riya   SHARMA ")}]`);
+  console.log(countWords("JavaScript is fun"), countWords("  lots   of   spaces  "), countWords("one\ttwo\nthree"), countWords(""));
+  console.log(`[${cleanName("  riya   SHARMA ")}]`, `[${cleanName("   ")}]`);
 }
 
 module.exports = { countWords, cleanName };

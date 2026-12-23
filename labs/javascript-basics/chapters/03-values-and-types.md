@@ -41,6 +41,10 @@ playing = false;                 // let can change later
 - `const` means the name always points at the same value. Use it by default.
 - `let` is for values that will change, like a counter or a running total.
 
+What happens when you change a `const` anyway? We tried it: after `const seconds = 245;`, the line `seconds = 250;`
+stopped the program with `TypeError: Assignment to constant variable.` When you meet that message, make the name with
+`let` if its value has to change.
+
 :::picture{name="labelled-jars" concept="Variables: names for values"}
 The labels are the names. The picture sorts whole numbers and decimals into different jars; JavaScript calls both
 17 and 12.50 type `number`.
@@ -81,9 +85,17 @@ Now line 2. `+` does two jobs: it **adds** numbers and **joins** text. When one 
 number and gives `10`.
 
 What a person types into a form, or what you read from a text file, arrives as **text**, even when it looks like a
-number. Turn it into a number with `Number("5")` before doing sums: `Number("5") + 3` is `8`. Two things to know (we
-tried both): `Number("abc")` is `NaN`, and `Number("")`, empty text, is `0`, not `NaN`, so an empty form field quietly
-becomes zero.
+number. Turn it into a number before doing sums: `Number("5") + 3` is `8`. There are functions for every direction (we
+ran each line):
+
+| Code | Gives | Good to know |
+|---|---|---|
+| `Number("245")` | `245` | the whole text has to be a number |
+| `Number("245 seconds")` | `NaN` | "Not a Number": there is more about it in the next step |
+| `Number("")` | `0` | not `NaN`: an empty form field quietly becomes zero |
+| `parseInt("245 seconds")` | `245` | reads the whole number at the start and ignores the rest |
+| `String(245)` | `"245"` | the other way: a number becomes text |
+| `Boolean(245)`, `Boolean(0)` | `true`, `false` | chapter 4 shows which values count as true |
 
 :::picture{name="glue-vs-add" concept="typeof, and the + trap"}
 Two number blocks add up, while two text tiles fit together end to end.
@@ -100,7 +112,8 @@ number can be "equal". The triple `===` compares type **and** value. Always use 
 
 **`10 / 0` is `Infinity`, and `"abc" * 2` is `NaN`.** JavaScript does not crash on bad maths: it gives special number
 values instead (`-10 / 0` is `-Infinity`). `NaN` (Not a Number) is so strange that it is not even equal to itself:
-`NaN === NaN` is `false`.
+`NaN === NaN` is `false`. So `x === NaN` can never find it. Ask `Number.isNaN(x)` instead: `Number.isNaN("abc" * 2)` is
+`true`.
 
 And the first line: computers store decimals in binary, where 0.1 cannot be written exactly, just as 1/3 cannot be
 written exactly in decimals (0.3333...). The tiny leftover shows up.
@@ -122,9 +135,36 @@ average(7, 8, 8)   // 7.7
 2. Multiply by 10 (`76.66...`), round with `Math.round`, which gives the nearest whole number (`77`), then divide by
    10: `7.7`.
 3. The same trick with 100 gives two decimals.
+:::
 
-And a guard: what if there were no values to average at all? Dividing by zero gives a strange value, never an
-error, so you must check for it yourself. Your first task needs exactly that check.
+:::step{type=example title="Worked example: a question before the division"}
+Mixtape has 12 songs in the queue and 5 listeners. How many songs may each of them choose? That is a division, and a
+division needs care: with no listeners it would be `12 / 0`, which is `Infinity`. JavaScript reports no error, so the
+function has to ask first:
+
+```js
+function songsEach(songs, listeners) {
+  if (listeners === 0) {
+    return "nobody is listening";
+  }
+  return Math.floor(songs / listeners);
+}
+
+songsEach(12, 5)   // 2
+songsEach(12, 0)   // "nobody is listening"
+```
+
+`if` is new here. It runs the lines between its `{` and `}` only when the question in its round brackets is `true`.
+
+1. `listeners === 0` is the question: is the number of listeners 0? Three equals signs **compare**. A single `=` would
+   store 0 in `listeners`, and that is something else.
+2. With 0 listeners the answer is `true`, so the block runs. Its `return` gives the text back and **ends the function
+   right there**. The division on the last line is never reached.
+3. With 5 listeners the answer is `false`. JavaScript skips the block and goes on below it: `12 / 5` is `2.4`, and
+   `Math.floor` rounds it down to 2 (chapter 2).
+
+A question like this at the top of a function is called a **guard**: it deals with the special case first, and the rest
+of the function no longer has to think about it. Chapter 4 is all about `if`. For your first task, this much is enough.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -158,7 +198,9 @@ The usual slips, each one tried on a lab machine:
   before rounding and divide by 10 after, as in the worked example.
 - `(scored / total * 100).toFixed(1)` looks right, `33.3`, but `toFixed` (the next step explains it) gives back
   **text**, `"33.3"`, and the check wants a number.
-- No check for `total === 0`: `percent(7, 0)` gives `Infinity`.
+- No guard for a total of 0: `percent(7, 0)` gives `Infinity`.
+- One `=` in the guard's question instead of three. It does not ask, it **stores**: `total` becomes 0, and now even
+  `percent(45, 50)` gives `Infinity`.
 :::
 
 :::step{type=concept title="Money: whole paise, shown as rupees"}
@@ -174,9 +216,13 @@ A price needs two decimals every time, also when they are zeros. `toFixed(2)` do
 gives back **text** with exactly two decimals:
 
 ```js
-(7).toFixed(2)      // "7.00"
+const price = 7;
+price.toFixed(2)    // "7.00"
 (2.5).toFixed(2)    // "2.50"
 ```
+
+When you write the number itself in front of the dot, put round brackets around it, as in the last line. Without them,
+`7.toFixed(2)` is a SyntaxError (we tried it): JavaScript takes the first dot for a decimal point.
 
 :::picture{name="coin-jar" concept="Money: whole paise, shown as rupees"}
 Keep 1,999 whole paise in the calculation and write ₹19.99 on the price label.
@@ -255,8 +301,10 @@ You can now:
 
 - Name values with `const` and `let`, and check a type with `typeof`.
 - Explain the + trap: one side text, and `+` joins instead of adding.
+- Turn text into a number with `Number` or `parseInt`, and a number into text with `String`.
 - Explain `0.1 + 0.2`, `typeof null`, `NaN` and `Infinity`.
-- Round with `Math.round`, guard a division by zero, and show money with `toFixed(2)`.
+- Round with `Math.round`, and show money with `toFixed(2)`.
+- Put a guard in front of a division: an `if` with a question, and an early `return`.
 
 :::photo{src="/lesson-images/javascript/js-03-sketch.webp" alt="Sketchnote: Values and types. Every value has a type: number, string, boolean, undefined, null and more; the type decides what plus and triple equals do. Flow: text arrives, Number() turns it into a number, do the maths, round it, toFixed() shows it. Remember: with text on one side, plus joins instead of adding; triple equals checks type and value, double equals converts first; decimals are not exact, keep money in whole paise; bad maths gives NaN or Infinity, not an error." ai="true"}
 One page of notes for this chapter.
