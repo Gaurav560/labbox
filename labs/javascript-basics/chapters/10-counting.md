@@ -4,10 +4,9 @@ make a fine tally sheet, with the title as the label and the count as the value.
 
 Counting things is one of the oldest jobs computers were built for. For the 1890 US census, Herman Hollerith's
 **tabulating machine** counted nearly 63 million people from **punched cards** (stiff cards with holes in set places,
-one card per person), with a dial for each category: a tally, one per key. The census of 1880, counted by hand, had
-taken about eight years; the first population total of 1890 came out in about six weeks (the full detail took
-longer, about two years). His company merged with others in 1911 into a firm
-renamed IBM in 1924.
+one card per person), with a dial for each category: a tally, one per key. The census of 1880, worked out by hand, had
+taken more than eight years. With the machines, the count of 1890 was done in six months, and all its details in two
+years (the numbers come from IBM's own history). His company merged with others in 1911 into a firm renamed IBM in 1924.
 
 :::photo{src="/lesson-images/javascript/hollerith.webp" alt="A black and white photo of a man seated at a Hollerith tabulating machine, a desk with a wall of round counting dials" credit="U.S. Census Bureau" license="Public domain" source="https://commons.wikimedia.org/wiki/File:1902_Hollerith_electric_tabulating_machine.jpg"}
 A Hollerith tabulating machine, 1902: a dial per category, counting.
@@ -125,9 +124,9 @@ cd /workspace/10-counting && node keys.js
 2 the number one the text one
 ```
 
-An object turns **every key into text**. `box[1]` quietly became `box["1"]`, so the second line overwrote the first:
-one entry. A **Map** keeps keys exactly as they are, numbers as numbers and text as text: two entries. Use a Map
-when your keys are not text, or when you add and remove keys all the time.
+An object turns **every number you use as a key into text**. `box[1]` quietly became `box["1"]`, so the second line
+overwrote the first: one entry. A **Map** keeps keys exactly as they are, numbers as numbers and text as text: two
+entries. Use a Map when your keys are not text, or when you add and remove keys all the time.
 :::
 
 :::step{type=concept title="A Set: each value once"}
@@ -142,7 +141,7 @@ guests.add("Kabir");
 ```
 
 `has` stays fast however big the Set grows, which makes Sets perfect for "is it in there?" questions. We measured
-it on the lab machine with a million numbers, looking for the last one: the array's `includes` took about 1.4 ms per
+it on the lab machine with a million numbers, looking for the last one: the array's `includes` took about 1.5 ms per
 question, because it walks the whole list; the Set's `has` took well under a thousandth of a millisecond, because a
 Set finds a value from the value itself, without walking. (Your numbers will differ; the gap will not.)
 
@@ -155,8 +154,8 @@ Each guest is on the list once, however many times their name is written down.
 :::question
 What is `new Set([3, 1, 3, 3, 1]).size`?
 :::
-- [ ] `5`
 - [x] `2`
+- [ ] `5`
 - [ ] `3`
 :::explain
 A Set keeps each value once: only 3 and 1 are left.
@@ -168,7 +167,8 @@ In `counting.js`, make `commonItems(a, b)` give back the items that are in **bot
 
 `commonItems(["toast", "cookie", "mint"], ["mint", "toast", "jelly"])` gives `["mint", "toast"]`.
 
-Put one list in a Set, then keep the items of the other that the Set `has`.
+You ask the same question for every item of `a`: is it in `b` too? That is the question a Set answers. And an item that
+stands in `a` twice still belongs in the answer once.
 
 ```bash run
 cd /workspace/10-counting && node counting.js
@@ -178,7 +178,7 @@ Then press **Check**.
 
 The usual slips, each one tried on a lab machine: forgetting to sort, which gives `['toast', 'mint']`, the order of
 the first list; and forgetting "each once". The check also tries `["b", "a", "b"]` and `["b", "b", "a"]`, where
-keeping the shared items of the first list gives `['b', 'a', 'b']`. Make the answer a Set too, then sort.
+keeping every shared item of the first list gives `['b', 'a', 'b']`. The right answer there is `['a', 'b']`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -187,7 +187,7 @@ What does `(counts.x ?? 0) + 1` give when `counts` has no `x`?
 :::
 - [ ] `NaN`
 - [x] `1`
-- [ ] An error
+- [ ] `0`
 :::explain
 The missing key is `undefined`, `??` replaces it with 0, and 0 + 1 is 1.
 :::
@@ -197,10 +197,12 @@ The missing key is `undefined`, `??` replaces it with 0, and 0 + 1 is 1.
 :::question
 In an object, are `o[2]` and `o["2"]` the same entry?
 :::
-- [x] Yes: object keys are always text
-- [ ] No: one is a number
+- [ ] No: one key is a number, the other is text
+- [ ] No: `o[2]` is the third entry, as in an array
+- [x] Yes: both keys are the text `"2"`
 :::explain
-The number is turned into the text `"2"`. A Map would keep them apart.
+The number is turned into the text `"2"`, so both lines use one entry. A Map would keep them apart. And an object has no
+numbered slots: `o[2]` looks for a key, not for a place.
 :::
 :::
 
@@ -208,11 +210,12 @@ The number is turned into the text `"2"`. A Map would keep them apart.
 :::question
 How do you turn a Set back into an array?
 :::
-- [ ] `set.toArray()`
 - [x] `[...set]`
+- [ ] `set.toArray()`
 - [ ] `Array(set)`
 :::explain
-The spread walks the Set and puts each value into a new array.
+The spread walks the Set and puts each value into a new array. A Set has no `toArray`, and `Array(set)` makes an array
+with one item: the whole Set (we tried both).
 :::
 :::
 
@@ -221,6 +224,10 @@ The spread walks the Set and puts each value into a new array.
 `for (const [key, value] of Object.entries(counts))`.
 
 **Maps in loops.** `for (const [key, value] of map)` walks a Map in the order the keys were added.
+
+**A trap in plain objects.** Every object is born with a few names of its own, such as `constructor`. So the count of
+the word "constructor" does not start at 0: counting it twice gave a strange long text instead of 2 (we tried it). A
+Map starts truly empty and gave 2. When the keys can be any text a stranger types, count with a Map.
 
 **WeakMap.** A Map whose keys must be objects, and which lets those objects be cleaned out of memory when nothing
 else uses them. Libraries use it to attach extra data to objects they do not own.
@@ -238,5 +245,5 @@ You can now:
 One page of notes for this chapter.
 :::
 
-Next, chapter 11: array methods and arrow functions, and the most famous puzzle in JavaScript.
+Next, chapter 11: array methods and arrow functions, and a famous JavaScript puzzle.
 :::

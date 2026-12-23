@@ -68,11 +68,11 @@ undefined function
 ```
 
 Each song counts its own plays: two for Neon Lanes, one for Slow Sunday. `#plays` starts with `#`, which makes it
-**private**: only code inside the class can touch it, so nobody can set a song's plays to -40. A **getter** is a method
-written with `get` in front: the outside reads `a.plays` with no brackets, as if it were a property, and the method
-runs. There is no matching way to **set** it, so `#plays` can only change through `play()`. `a.secret` was never set,
-so it is `undefined`. And the last line: `typeof Song` is `"function"`. Underneath, a
-class is a special kind of function.
+**private**: only code inside the class can touch it, so nobody can set a song's plays to -40. A **getter** is a
+method written with `get` in front: the outside reads `a.plays` with no brackets, as if it were a property, and the
+method runs. There is no matching way to **set** it, so `#plays` can only change through `play()`. `a.secret` was
+never set, so it is `undefined`. And the last line: `typeof Song` is `"function"`. Underneath, a class is a special
+kind of function.
 :::
 
 :::step{type=concept title="Methods, and a private balance"}
@@ -124,7 +124,7 @@ class Volume {
 2. `set` checks **first** and throws (chapter 14) when the value is bad.
 3. Only then does it change the field, so a refused call leaves the volume exactly as it was.
 
-Your `BankAccount` has the same shape, with `deposit` and `withdraw`.
+Your `BankAccount` protects its balance in the same way, with two doors instead of one.
 :::
 
 :::step{type=task task=bank_account title="Your turn: an account that refuses bad amounts"}
@@ -132,7 +132,7 @@ Open `bank.js` and finish `deposit` and `withdraw`:
 
 - `deposit(amount)` adds the amount; zero or a negative amount throws a **RangeError**.
 - `withdraw(amount)` takes it out; a zero or negative amount, or more than the balance, throws a **RangeError** and
-  leaves the balance as it was.
+  leaves the balance as it was. Taking out the whole balance is fine: it leaves `0`.
 
 After `deposit(500)` and `withdraw(200)`, `balance` is `300`.
 
@@ -145,9 +145,9 @@ Before you start it prints `Riya 0` and `0`: the empty methods do nothing yet. T
 The usual slips, each one tried on a lab machine:
 
 - `throw new Error(...)` instead of `throw new RangeError(...)`: the check says `deposit(0) should throw a
-  RangeError, not a Error`. The kind of error is part of the answer.
-- Changing first and checking after: `this.#balance -= amount;` and then "if it went below 0, throw". The error is
-  thrown, but too late: the balance is already `-700`, and the check says so. Check first, as the volume knob did.
+  RangeError, not an Error`. The kind of error is part of the answer.
+- Changing the balance first and checking it after. The error is thrown, but too late: after `withdraw(1000)` the
+  balance is already `-700`, and the check says so. Check first, as the volume knob did.
 :::
 
 :::step{type=try title="The method that forgot its object" file="14-classes/lostthis.js" line="13-22"}
@@ -187,9 +187,9 @@ This bites when you pass a method to something else, like a timer or a button. T
 :::question
 `a` and `b` are two `new BankAccount("Riya")`. After `a.deposit(500)`, what is `b.balance`?
 :::
-- [ ] `500`
 - [x] `0`
-- [ ] An error
+- [ ] `500`
+- [ ] `undefined`
 :::explain
 Each `new` makes a separate object, with its own private balance.
 :::
@@ -210,8 +210,7 @@ for (const s of [new Square(2), new Rect(3, 4)]) {
 ```
 
 `**` means "to the power of": `2 ** 2` is 4, `2 ** 3` is 8. The loop never asks which shape it has: it just calls
-`area()`. Like a wall socket, anything with the right plug fits.
-That idea is called **polymorphism**.
+`area()`. Like a wall socket, anything with the right plug fits. That idea is called **polymorphism**.
 
 :::picture{name="plug-socket" code='area()' concept="Same method name, different classes"}
 Anything with the right plug fits the socket.
@@ -231,8 +230,8 @@ cd /workspace/14-classes && node bank.js
 Then press **Check**.
 
 The usual slips, each one tried on a lab machine: rounding with `toFixed(2)`, which gives the text `"15.14"`, not the
-number (chapter 3's trap again; use `Math.round(x * 100) / 100`); and `Math.PI * radius * 2`, which is the distance
-**around** the circle, not its area, and makes the total `18.28`. Area is the radius times itself: `radius ** 2`.
+number (chapter 3's trap again, and `Math.round` is the way out); and `Math.PI * radius * 2`, which is the distance
+**around** the circle, not its area, and makes the total `18.28`. "Squared" means the radius times itself.
 :::
 
 :::step{type=try title="A podcast is a kind of track" file="14-classes/podcast.js" line="2-30"}
@@ -258,11 +257,13 @@ called the **podcast's** `length()`: the object decides which version runs, poly
 :::question
 What makes a field private in a JavaScript class?
 :::
-- [ ] The word `private`
+- [ ] The word `private` in front of it
+- [ ] An underscore `_` at the start of its name
 - [x] A `#` at the start of its name
-- [ ] Writing it in capitals
 :::explain
-`#balance` can only be used inside the class. Outside, even reading it is a SyntaxError.
+`#balance` can only be used inside the class. Outside, even reading it is a SyntaxError. A name like `_balance` is
+only a polite request: any code can still read and change it. And JavaScript has no `private` keyword (TypeScript has
+one).
 :::
 :::
 
@@ -283,10 +284,11 @@ What makes a field private in a JavaScript class?
 What does `super(title, seconds)` do inside a child class's constructor?
 :::
 - [x] Runs the parent class's constructor
-- [ ] Makes the object private
-- [ ] Copies the parent class
+- [ ] Copies the parent's methods into the child
+- [ ] Makes a second object of the parent class
 :::explain
-The parent sets up its part of the object first; then the child adds its own.
+The parent sets up its part of the new object first; then the child adds its own. It stays one object, and the parent's
+methods are not copied: JavaScript finds them through a link to the parent.
 :::
 :::
 
@@ -297,7 +299,8 @@ hidden link to another object. `class` is a friendlier way to write exactly that
 **static.** `static fromJSON(text) { ... }` belongs to the class itself: `Song.fromJSON(text)`, not `a.fromJSON`.
 
 **Arrow methods.** `` hello = () => `${this.name} says hello`; `` written as a field keeps `this` forever, because arrow
-functions take `this` from where they were written. Many React and Node projects use them for exactly that reason.
+functions take `this` from where they were written. You will meet them in code that hands its methods on, to timers or
+buttons.
 :::
 
 :::step{type=recap title="What you can do now"}

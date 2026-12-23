@@ -18,7 +18,7 @@ before_you_start:
   summary: Nothing. This course starts from your very first line of JavaScript and explains every term the first time it
     appears. You do not need to know HTML or how websites work.
   needs: []
-image: labbox/javascript-basics:v1
+image: labbox/javascript-basics:v2
 resources:
   cpus: 0.5
   memory: 512m
@@ -120,6 +120,9 @@ chapters:
       gives: '"₹12.50"'
     - call: formatRupees(5)
       gives: '"₹0.05"'
+    - call: formatRupees(120000)
+      gives: '"₹1200.00"'
+      note: no commas
 - id: 03-decisions
   title: Making decisions
   file: chapters/04-decisions.md
@@ -135,8 +138,9 @@ chapters:
     examples:
     - call: grade(80)
       gives: '"A"'
-    - call: grade(79)
+    - call: grade(79.5)
       gives: '"B"'
+      note: marks can have decimals
     - call: grade(101)
       gives: '"Invalid"'
   - id: leap_year
@@ -289,8 +293,9 @@ chapters:
     title: 'cart.js: withDiscount(item, percent)'
     hints:
     - The item you were given belongs to the caller. Should it change?
-    - '{ ...item } copies every field into a new object.'
-    - After the copy, give the new object a price lowered by percent, rounded to paise.
+    - '{ ...item } copies every field into a new object. A price written after it replaces the copied one.'
+    - 10 percent off keeps 90 of every 100. Multiply by what is kept, divide by 100, and round to two decimals as in chapter
+      3.
     examples:
     - call: 'withDiscount({ name: "jelly", price: 20 }, 10)'
       gives: '{ name: "jelly", price: 18 }'
@@ -359,10 +364,10 @@ chapters:
     - Two playlists match when they have the same length and the track at every position matches.
     - Compare the lengths first, then use every() with the index to compare a[i] and b[i].
     examples:
-    - call: "sameTracks([Neon Lanes, Slow Sunday], [Neon Lanes, Slow Sunday])"
+    - call: 'sameTracks(["Neon Lanes", "Slow Sunday"], ["Neon Lanes", "Slow Sunday"])'
       gives: "true"
       note: "two arrays, same tracks"
-    - call: "sameTracks([Neon Lanes], [Neon Lanes, Slow Sunday])"
+    - call: 'sameTracks(["Neon Lanes"], ["Neon Lanes", "Slow Sunday"])'
       gives: "false"
   - id: id_maker
     title: 'tracks.js: makeIdMaker(prefix)'
@@ -503,8 +508,9 @@ chapters:
     title: 'library.js: readPlaylist(path)'
     hints:
     - Read the whole file as text, then cut it into lines. The first line is the header, not a song.
-    - Destructure each row into title and seconds. A blank line or a row with no title has an empty title.
-    - Keep a row only when seconds is digits and nothing else, and store seconds as a number.
+    - Destructure each row into title and seconds. A blank line or a row with no title has an empty title, and a row with no
+      comma has no seconds at all.
+    - Keep a row only when seconds is digits and nothing else. Then push one object with the title and the seconds as a number.
     examples:
     - call: readPlaylist("playlist.csv")[0]
       gives: '{ title: "Monsoon Drive", seconds: 245 }'
@@ -515,7 +521,8 @@ chapters:
     hints:
     - The file name the user typed is process.argv[2]. When it is missing, print a usage line with console.error.
     - Wrap readPlaylist in try and catch. A missing file throws an error whose code is ENOENT.
-    - process.exit(1) for a missing file and process.exit(2) for no file name. Minutes and seconds come from the total with Math.floor and the remainder.
+    - process.exit(1) for a missing file and process.exit(2) for no file name. Minutes and seconds come from the total with
+      Math.floor and the remainder, two digits for the seconds. Look for the longest song only when there are songs.
     examples:
     - call: node cli.js playlist.csv
       gives: '4 songs, 17:36 in all / Longest: Slow Sunday'
@@ -560,23 +567,29 @@ chapters:
   - id: read_totals
     title: 'report.js: readTotals(path)'
     hints:
-    - fs.readFileSync(path, "utf8") gives the whole file as text; split it into lines.
-    - Skip line 0 (the header) and blank lines, then split each line on commas.
-    - Skip rows with no category or an amount that is not a number; round each total to 2 decimals.
+    - readTotals gives back an empty object for every file. Read the file as text first, then split it into lines, as
+      you did for the playlist in chapter 17.
+    - Walk over the lines. Skip the header (index 0) and blank lines, and split every other line on commas into date,
+      category and minutes.
+    - Leave a row out when its category is empty, or when its minutes are empty or not a number. For a good row, add
+      the minutes to that category's total so far (chapter 10), and round the total to 2 decimals.
     examples:
-    - call: readTotals("expenses.csv").rent
-      gives: '18000'
-    - call: readTotals("expenses.csv").shopping
-      gives: '4095'
+    - call: readTotals("listening.csv").songs
+      gives: '1285.1'
+    - call: readTotals("listening.csv").radio
+      gives: '180.5'
   - id: monthly_report
     title: 'report.js: monthlyReport(path)'
     hints:
-    - Read the rows once, keeping each row's line number (its index plus 1).
-    - Sort them into good rows and bad rows; blank lines are neither.
-    - Work out total, count, average (0 when there are no rows), perCategory and badLines from those two groups.
+    - Every number in the report is still 0. Read the rows once and give each one its line number, which is its index
+      among all the lines plus 1. Number them before you leave any line out.
+    - Sort the rows into two groups, good rows and bad rows (no category, or minutes that are missing or not a number).
+      The header and blank lines belong to neither.
+    - The total, the count and perCategory come from the good rows, badLines from the bad ones. The average is the total
+      divided by the count, or 0 when the count is 0.
     examples:
     - call: monthlyReport(the five lines in Guess first)
-      gives: total 18120, count 2
+      gives: total 67.5, count 2
       note: badLines [3, 4]
-    - call: monthlyReport("expenses.csv").count
-      gives: '41'
+    - call: monthlyReport("listening.csv").count
+      gives: '46'

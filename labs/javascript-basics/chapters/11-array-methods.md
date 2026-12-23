@@ -10,8 +10,8 @@ array. So what could be simpler than this?
 [ 10, NaN, 2 ]
 ```
 
-Ten, not-a-number, two. From three identical strings. This is the most famous puzzle in JavaScript, and it has fooled
-experienced developers for years. By the end of this chapter you will solve it yourself.
+Ten, not-a-number, two. From three identical strings. This is a famous JavaScript puzzle, and it has fooled experienced
+developers too. By the end of this chapter you will solve it yourself.
 
 On the way you meet the tools that make JavaScript code short and readable: **arrow functions**, and the array
 methods `filter`, `map`, `reduce`, `find` and `sort`.
@@ -31,7 +31,8 @@ const double = (n) => n * 2;           // the same function, as an arrow
 ```
 
 Read it as "n goes to n times 2". With one parameter, the brackets are optional: `n => n * 2`. With a single
-expression after the arrow, it is returned automatically: no `return`, no braces.
+**expression** after the arrow (a piece of code that has a value, like `n * 2`), that value is returned automatically:
+no `return`, no braces.
 
 The trap is the braces. Add them, and the automatic return is gone: `const f = (n) => { n + 1 };` works out 5 for
 `f(4)` and gives back `undefined` (we tried it), chapter 2's missing-`return` bug in a new costume. With braces, write
@@ -109,8 +110,8 @@ Ford's assembly line, 1913: one small job per station.
 :::
 
 :::step{type=task task=passing title="Your turn: the passing marks"}
-Open `marks.js` and make `passing(marks)` give back the marks of **40 or more**, in their original order, using
-`filter`.
+Open `marks.js` and make `passing(marks)` give back the marks of **40 or more**, in their original order. This is a job
+for `filter`: one line can do it. (A loop with an `if` is a right answer too.)
 
 `passing([72, 30, 90, 40, 39])` gives `[72, 90, 40]`.
 
@@ -150,7 +151,8 @@ cd /workspace/11-array-methods && node puzzle.js
 
 Wrapping it in an arrow, `(s) => parseInt(s)`, passes only the item. `Number` takes just one parameter, so it is safe
 too. (The three calls in the list above were each tried on their own: `10`, `NaN`, `2`. For fun, `parseInt("10", 36)`
-is `36`: in base 36 the digits run 0 to 9 and then a to z.) The lesson: when you hand `map` a function written by someone else, check what its extra parameters mean.
+is `36`: in base 36 the digits run 0 to 9 and then a to z.) The lesson: when you hand `map` a function written by
+someone else, check what its extra parameters mean.
 :::
 
 :::step{type=concept title="Sorting by your own rule"}
@@ -197,7 +199,7 @@ The usual slips, each one tried on a lab machine:
 
 - No tie-break: sorting by length alone gives `['fig', 'kiwi', 'date', 'apple', 'banana']`. Kiwi and date are both
   4 letters long, and JavaScript's `sort` keeps equal items in the order they came in (it is **stable**, a promise
-  since 2019), so kiwi stays first. Add `|| a.localeCompare(b)`.
+  since 2019), so kiwi stays first. Your compare function has a first rule, but no second one for a tie.
 - Sorting `words` itself instead of a copy: the right answer, and the caller's array is now sorted too. The check
   looks.
 :::
@@ -220,6 +222,7 @@ What does `(n) => n + 1` give back, called with 4?
 :::
 - [x] `5`
 - [ ] `undefined`, because there is no `return`
+- [ ] A SyntaxError, because the braces are missing
 :::explain
 An arrow with a single expression after `=>` returns it automatically.
 :::
@@ -231,9 +234,10 @@ What does `find` give when nothing matches?
 :::
 - [ ] `[]`
 - [x] `undefined`
-- [ ] An error
+- [ ] `-1`
 :::explain
-`find` gives the first match or `undefined`. `filter` would give an empty array.
+`find` gives the first match or `undefined`. `filter` would give an empty array, and `-1` is the answer of `indexOf`,
+which looks for a position.
 :::
 :::
 
@@ -244,8 +248,9 @@ What does `find` give when nothing matches?
 songs.
 
 **Object.groupBy.** New in 2024: `Object.groupBy(songs, (s) => (s.seconds > 240 ? "long" : "short"))` sorts songs
-into named groups in one line: `long` holds Monsoon Drive and Slow Sunday, `short` holds Neon Lanes (we tried it on
-Node 22; Node prints the result as `[Object: null prototype]`, an object made without the usual built-in extras).
+into named groups in one line: `long` holds Monsoon Drive and Slow Sunday, `short` holds Neon Lanes (we tried it). Node
+puts `[Object: null prototype]` in front when it prints the result: the object is made without the few built-in names
+that other objects are born with (the trap of chapter 10).
 :::
 
 :::step{type=recap title="What you can do now"}

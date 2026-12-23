@@ -100,6 +100,9 @@ function countPassing(marks) {
 countPassing([72, 35, 40, 90])   // 3
 ```
 
+Adding to a variable is so common that it has a short form: `count += 1` means `count = count + 1`, and `count++` does
+the same when you add exactly 1.
+
 :::trace{title="countPassing([72, 35, 40, 90])"}
 | mark | mark >= 40? | count |
 |---|---|---|
@@ -116,13 +119,14 @@ countPassing([72, 35, 40, 90])   // 3
 
 :::step{type=predict title="Guess first"}
 :::question
-`for (let i = 1; i <= 3; i++) { total = total + i; }` starts with `total = 0`. What is `total` after the loop?
+`for (let i = 2; i <= 6; i = i + 2) { total = total + i; }` starts with `total = 0`. What is `total` after the loop?
 :::
-- [ ] `3`
-- [x] `6`
-- [ ] `10`
+- [ ] `6`
+- [x] `12`
+- [ ] `20`
 :::explain
-`i` is 1, 2 and 3 (`<=` includes 3), so the total is 1 + 2 + 3 = 6.
+The third part, `i = i + 2`, adds 2 after every lap, and `<=` includes the 6. So `i` is 2, 4 and 6, and the total is
+2 + 4 + 6 = 12. At 8 the check fails.
 :::
 :::
 
@@ -185,8 +189,8 @@ looks finished; but `"AEIOU"` gives `0` (we tried it). That is why the check tri
 :::question
 How many times does `for (let i = 0; i < 4; i++)` run its block?
 :::
-- [ ] 3
 - [x] 4
+- [ ] 3
 - [ ] 5
 :::explain
 `i` is 0, 1, 2 and 3: four laps. At 4 the check `i < 4` fails.
@@ -197,11 +201,13 @@ How many times does `for (let i = 0; i < 4; i++)` run its block?
 :::question
 Which loop is best for "print every song title"?
 :::
-- [x] `for (const title of titles)`
 - [ ] `for (let i = 0; i <= titles.length; i++)`
+- [ ] `for (let i = 1; i < titles.length; i++)`
+- [x] `for (const title of titles)`
 :::explain
-`for...of` needs no counter. And the second loop has a bug: `<=` goes one step past the end. With two titles it
-prints position 2 as well, and `titles[2]` is `undefined` (we tried it).
+`for...of` needs no counter, so there is nothing to get wrong. With `i <= titles.length` a loop goes one step past the
+end: for two titles it prints position 2 as well, and `titles[2]` is `undefined` (we tried it). With `let i = 1` it
+misses the first title, which stands at position 0.
 :::
 :::
 
@@ -209,16 +215,19 @@ prints position 2 as well, and `titles[2]` is `undefined` (we tried it).
 :::question
 Where should `let total = 0` go, to add up a list?
 :::
+- [ ] Inside the loop, as its first line
 - [x] Before the loop
-- [ ] Inside the loop
+- [ ] After the loop, just before `return`
 :::explain
-Inside the loop, it would be reset to 0 on every lap, and only the last item would count.
+Inside the loop, it would start again from 0 on every lap, and nothing would add up. After the loop is too late: the
+loop needs it to add to.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: while, break, and the loop that never ends"}
 **while.** Repeats while a condition is true, for when you do not know the count in advance:
-`while (queue.length > 0) { play(queue.shift()); }`.
+`while (queue.length > 0) { play(queue.shift()); }` plays the queue until it is empty. (`shift` takes the first item out
+of a list; lists get their own chapter, chapter 8.)
 
 **break and continue.** `break` leaves the loop at once; `continue` skips to the next lap. Chapter 17 uses
 `continue` to skip bad lines in a file.

@@ -105,14 +105,15 @@ function stars(n) {
 2. Then the ranges **from the top down**: once `n >= 4` has been ruled out, `n >= 2` only catches 2 and 3.
 3. `stars(4)` is "Loved it", `stars(2)` is "It was fine", `stars(9)` is "Invalid".
 
-Your `grade` task has this exact shape.
+Your first task needs the same two ideas.
 :::
 
 :::step{type=task task=grade title="Your turn: a grade from marks"}
 Open `decisions.js` and make `grade(marks)` give back `"A"` for 80 and up, `"B"` for 60 and up, `"C"` for 40 and up,
 and `"F"` below that. Marks below 0 or above 100 give `"Invalid"`.
 
-`grade(80)` gives `"A"`, `grade(79)` gives `"B"`, `grade(39)` gives `"F"`, and `grade(101)` gives `"Invalid"`.
+`grade(80)` gives `"A"`, `grade(79)` gives `"B"`, `grade(39)` gives `"F"`, and `grade(101)` gives `"Invalid"`. Marks can
+have decimals too: 79.5 is still below 80, so `grade(79.5)` gives `"B"`.
 
 ```bash run
 cd /workspace/04-decisions && node decisions.js
@@ -158,9 +159,10 @@ null is falsy
 "hello" is truthy
 ```
 
-JavaScript has a short list of **falsy** values: `false`, `0`, `""` (empty text), `null`, `undefined` and `NaN`.
-**Everything else is truthy**, including the text `"0"` and an empty list `[]`. So `if (playlist)` does not check
-whether the playlist has songs: an empty one is still truthy. Check `playlist.length > 0` instead.
+JavaScript has a short list of **falsy** values: `false`, `0`, `""` (empty text), `null`, `undefined` and `NaN` (and
+`0n`, the zero of BigInt from chapter 3's Go deeper). **All other values you will meet in this course are truthy**,
+including the text `"0"` and an empty list `[]`. So `if (playlist)` does not check whether the playlist has songs: an
+empty one is still truthy. Check `playlist.length > 0` instead.
 :::
 
 :::step{type=concept title="Combining conditions: && and ||"}
@@ -184,12 +186,12 @@ A circuit in series needs both switches closed. Parallel paths can light the bul
 :::
 
 :::step{type=concept title="A rule from 1582"}
-The Earth goes round the Sun in about 365.2422 days, not 365. The old Julian calendar, from Julius Caesar's time,
-added a leap day every 4 years, which makes 365.25: slightly too long. The extra 11 minutes a year added up, and by
-1582 the spring equinox (the day of equal day and night) came about ten days earlier on the calendar than it had
-centuries before. Pope Gregory XIII fixed it with the rule we
-still use: skip the leap day in years divisible by 100, but keep it in years divisible by 400. That averages 365.2425
-days a year, close enough to drift only about one day in 3,000 years.
+A year, from one spring to the next, lasts about 365.2422 days, not 365. The old Julian calendar, from Julius Caesar's
+time, added a leap day every 4 years, which makes 365.25: slightly too long. The extra 11 minutes a year added up, and
+by 1582 the spring equinox (the day of equal day and night) came about ten days earlier on the calendar than it had
+centuries before. Pope Gregory XIII fixed it with the rule we still use: skip the leap day in years divisible by 100,
+but keep it in years divisible by 400. That averages 365.2425 days a year, close enough to drift only about one day in
+3,000 years.
 
 :::photo{src="/lesson-images/python/pope-gregory-xiii.webp" alt="A portrait of Pope Gregory XIII in red robes" credit="Unknown artist" license="Public domain" source="https://commons.wikimedia.org/wiki/File:Pope_Gregory_XIII_portrait.jpg"}
 Pope Gregory XIII, whose calendar we still use.
@@ -220,10 +222,11 @@ case people forget.
 :::question
 Is `"0"` (the text with a zero in it) truthy or falsy?
 :::
-- [x] Truthy
 - [ ] Falsy
+- [x] Truthy
+- [ ] Neither: an `if` takes only `true` or `false`
 :::explain
-Only empty text is falsy. `"0"` has a character in it, so it is truthy.
+`if` accepts any value. Only empty text is falsy, and `"0"` has a character in it, so it is truthy.
 :::
 :::
 
@@ -231,11 +234,11 @@ Only empty text is falsy. `"0"` has a character in it, so it is truthy.
 :::question
 `if (x = 5)` is written by mistake. What happens?
 :::
-- [ ] It compares x with 5
-- [x] It stores 5 in x, and the if is always true
-- [ ] A SyntaxError
+- [ ] It compares `x` with 5, and the block runs when they are equal
+- [ ] A SyntaxError: a single `=` is not allowed inside an `if`
+- [x] It stores 5 in `x`, and the block always runs
 :::explain
-One `=` stores a value. Comparisons are `===`.
+One `=` stores a value. The `if` then looks at that value, 5, which is truthy. Comparisons are written `===`.
 :::
 :::
 
@@ -245,6 +248,7 @@ What is `true && false || true`?
 :::
 - [x] `true`
 - [ ] `false`
+- [ ] A SyntaxError: mixing them needs brackets
 :::explain
 `&&` goes first: `true && false` is `false`, then `false || true` is `true`.
 :::

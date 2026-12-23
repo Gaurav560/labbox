@@ -20,7 +20,7 @@ The Patriot's numbers were not the same kind as JavaScript's, but the root is th
 form. And `0.30000000000000004` is not a bug in JavaScript: Python and Java print exactly the same, because they all
 use the same standard way of storing decimals (called IEEE 754). But JavaScript has a few more
 surprises of its own, and they all come from one question: what **type** of value is this? A number? Text? Nothing at
-all? By the end of this chapter, five of the strangest lines in programming will make complete sense.
+all? By the end of this chapter, five very strange lines will make complete sense.
 
 :::mission
 Write `percent`, a safe percentage that never divides by zero, and `formatRupees`, which shows an amount of money
@@ -80,9 +80,10 @@ Now line 2. `+` does two jobs: it **adds** numbers and **joins** text. When one 
 `"5" + 5` turns the 5 into text and gives `"55"`. But `*` only means multiply, so `"5" * 2` turns the text into a
 number and gives `10`.
 
-Values typed into a form or read from a file always arrive as **text**. Turn them into numbers with `Number("5")`
-before doing sums: `Number("5") + 3` is `8`. Two things to know (we tried both): `Number("abc")` is `NaN`, and
-`Number("")`, empty text, is `0`, not `NaN`, so an empty form field quietly becomes zero.
+What a person types into a form, or what you read from a text file, arrives as **text**, even when it looks like a
+number. Turn it into a number with `Number("5")` before doing sums: `Number("5") + 3` is `8`. Two things to know (we
+tried both): `Number("abc")` is `NaN`, and `Number("")`, empty text, is `0`, not `NaN`, so an empty form field quietly
+becomes zero.
 
 :::picture{name="glue-vs-add" concept="typeof, and the + trap"}
 Two number blocks add up, while two text tiles fit together end to end.
@@ -98,7 +99,8 @@ so it stays.
 number can be "equal". The triple `===` compares type **and** value. Always use `===`; chapter 4 shows why.
 
 **`10 / 0` is `Infinity`, and `"abc" * 2` is `NaN`.** JavaScript does not crash on bad maths: it gives special number
-values instead. `NaN` (Not a Number) is so strange that it is not even equal to itself: `NaN === NaN` is `false`.
+values instead (`-10 / 0` is `-Infinity`). `NaN` (Not a Number) is so strange that it is not even equal to itself:
+`NaN === NaN` is `false`.
 
 And the first line: computers store decimals in binary, where 0.1 cannot be written exactly, just as 1/3 cannot be
 written exactly in decimals (0.3333...). The tiny leftover shows up.
@@ -117,10 +119,11 @@ average(7, 8, 8)   // 7.7
 ```
 
 1. Work out the exact value: `23 / 3` is `7.666...`.
-2. Multiply by 10 (`76.66...`), round to a whole number (`77`), then divide by 10: `7.7`.
+2. Multiply by 10 (`76.66...`), round with `Math.round`, which gives the nearest whole number (`77`), then divide by
+   10: `7.7`.
 3. The same trick with 100 gives two decimals.
 
-And a guard: what if there were no values to average at all? Dividing by zero gives `NaN` or `Infinity`, never an
+And a guard: what if there were no values to average at all? Dividing by zero gives a strange value, never an
 error, so you must check for it yourself. Your first task needs exactly that check.
 :::
 
@@ -129,11 +132,11 @@ error, so you must check for it yourself. Your first task needs exactly that che
 What does `0 / 0` give in JavaScript?
 :::
 - [ ] `0`
-- [ ] An error
+- [ ] `Infinity`
 - [x] `NaN`
 :::explain
-Zero divided by zero has no answer, and JavaScript says so with `NaN` instead of stopping. (Any other number divided
-by zero gives `Infinity`.)
+Zero divided by zero has no answer, and JavaScript says so with `NaN` instead of stopping. A number above 0 divided by
+zero gives `Infinity`, and a number below 0 gives `-Infinity`.
 :::
 :::
 
@@ -153,22 +156,27 @@ The usual slips, each one tried on a lab machine:
 
 - `Math.round(scored / total * 100)` rounds to a whole number: `percent(1, 3)` gives `33`, not `33.3`. Multiply by 10
   before rounding and divide by 10 after, as in the worked example.
-- `(scored / total * 100).toFixed(1)` looks right, `33.3`, but `toFixed` gives back **text**, `"33.3"`, and the check
-  wants a number.
+- `(scored / total * 100).toFixed(1)` looks right, `33.3`, but `toFixed` (the next step explains it) gives back
+  **text**, `"33.3"`, and the check wants a number.
 - No check for `total === 0`: `percent(7, 0)` gives `Infinity`.
 :::
 
 :::step{type=concept title="Money: whole paise, shown as rupees"}
-Because decimals are not exact, shops and banks keep money as **whole paise** (or cents), and only turn it into
-rupees for display:
+Because decimals are not exact, programs that handle money often count it in **whole paise** (or cents), and only turn
+it into rupees for display:
 
 ```js
-const paise = 1999;
-(paise / 100).toFixed(2)   // "19.99", text with exactly 2 decimals
-(5 / 100).toFixed(2)       // "0.05"
+const paise = 1999;             // the amount you calculate with: a whole number
+const rupees = paise / 100;     // 19.99, only for showing
 ```
 
-`toFixed(2)` always shows two decimals, which is exactly what a price needs.
+A price needs two decimals every time, also when they are zeros. `toFixed(2)` does that. It is called on a number and
+gives back **text** with exactly two decimals:
+
+```js
+(7).toFixed(2)      // "7.00"
+(2.5).toFixed(2)    // "2.50"
+```
 
 :::picture{name="coin-jar" concept="Money: whole paise, shown as rupees"}
 Keep 1,999 whole paise in the calculation and write ₹19.99 on the price label.
@@ -177,8 +185,11 @@ Keep 1,999 whole paise in the calculation and write ₹19.99 on the price label.
 
 :::step{type=task task=format_rupees title="Your turn: show an amount in rupees"}
 In `numbers.js`, make `formatRupees(paise)` return the amount as text with the ₹ sign and two decimals:
-`formatRupees(1250)` gives `"₹12.50"`, and `formatRupees(5)` gives `"₹0.05"`. (The ₹ sign can be typed straight into
-your code, inside the quotes.)
+`formatRupees(1250)` gives `"₹12.50"`, and `formatRupees(5)` gives `"₹0.05"`. Big amounts get no commas:
+`formatRupees(120000)` gives `"₹1200.00"`.
+
+The ₹ sign may be missing on your keyboard: copy it from this page. It is a character like any letter, so it can stand
+in your text, inside quotes or backticks.
 
 ```bash run
 cd /workspace/03-values-and-types && node numbers.js
@@ -196,7 +207,7 @@ What does `"5" + 3` give?
 :::
 - [ ] `8`
 - [x] `"53"`
-- [ ] An error
+- [ ] `NaN`
 :::explain
 With text on one side, `+` joins, so the 3 becomes text.
 :::
@@ -206,8 +217,8 @@ With text on one side, `+` joins, so the 3 becomes text.
 :::question
 Which comparison is `false`?
 :::
-- [ ] `5 == "5"`
 - [x] `5 === "5"`
+- [ ] `5 == "5"`
 - [ ] `5 === 5`
 :::explain
 `===` checks the type too: a number is never the same as a string.
@@ -218,11 +229,12 @@ Which comparison is `false`?
 :::question
 Why keep money as whole paise?
 :::
-- [ ] Rupees are not allowed in JavaScript
+- [ ] Whole numbers take up much less memory than decimals
+- [ ] `toFixed(2)` works only on whole numbers
 - [x] Decimal maths is not exact, so totals would drift
-- [ ] It is faster
 :::explain
-`0.1 + 0.2` is not exactly `0.3`. Whole numbers are always exact.
+`0.1 + 0.2` is not exactly `0.3`, and in a long sum such errors add up. Whole numbers stay exact. They are the same
+type, `number`, so they take no less memory, and `toFixed` works on any number.
 :::
 :::
 
@@ -233,7 +245,7 @@ JavaScript has seven simple ("primitive") types: `number`, `string`, `boolean`, 
 **undefined versus null.** `undefined` means "nobody set this yet", which is what JavaScript gives you. `null` means
 "deliberately empty", which is what people write.
 
-**BigInt.** Whole numbers are exact only up to 9,007,199,254,740,991 (`Number.MAX_SAFE_INTEGER`). One step past it,
+**BigInt.** Whole numbers are exact only up to 9,007,199,254,740,991 (`Number.MAX_SAFE_INTEGER`). Just past it,
 things slip: `console.log(9007199254740993)` prints `9007199254740992` (we tried it). Write `9007199254740993n`, with
 an `n`, and you get a **BigInt**, which keeps huge whole numbers exact.
 :::

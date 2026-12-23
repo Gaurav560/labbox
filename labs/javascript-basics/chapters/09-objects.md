@@ -1,13 +1,14 @@
 :::step{type=story title="How can a const change?"}
-In chapter 3 you learned that `const` means "this name never changes". So what do you think happens here?
+In chapter 3 you learned that a `const` name always points at the same value. So what do you think happens here?
 
 ```js
 const song = { title: "Monsoon Drive", liked: false };
 song.liked = true;
 ```
 
-No error. The song is now liked. A `const` that changed? (We ran it: no error at all.) By the end of this chapter you will see that nothing broke
-the rule, and you will understand the single most important idea in JavaScript data: names point at things.
+No error. The song is now liked. A `const` that changed? (We ran it: no error at all.) By the end of this chapter you
+will see that nothing broke the rule, and you will understand one of the most important ideas in JavaScript: names point
+at things.
 
 A song is more than a title. It has a length, a like, a count of plays. An **object** keeps all of that together,
 each value with a label.
@@ -53,9 +54,9 @@ undefined
 99 0
 ```
 
-Line two shows the song after the changes: `liked` is now `true`, and `plays` appeared out of nowhere. Line three
-asked for `song.artist`, which was never set: `undefined`, not an error. Typos in property names fail just as
-quietly: `song.tilte` is `undefined` too.
+Line two shows the song after the changes: `liked` is now `true`, and `plays`, which was not there at the start, was
+added just by giving it a value. Line three asked for `song.artist`, which was never set: `undefined`, not an error.
+Typos in property names fail just as quietly: `song.tilte` is `undefined` too.
 :::
 
 :::step{type=concept title="Copy, then change" file="09-objects/song.js" line="10-15"}
@@ -92,12 +93,12 @@ const cart = [
   { name: "cable", price: 150, qty: 2 },
 ];
 for (const line of cart) {
-  console.log(line.name, line.price * line.qty);
+  console.log(line.qty, "x", line.name);
 }
 ```
 
-It prints `earphones 799` and `cable 300` (we ran it). Every shopping cart, playlist and invoice you will ever build
-looks like this.
+It prints `1 x earphones` and `2 x cable` (we ran it). On every lap, `line` is one whole record, and the dot reads the
+property you need. Shopping carts, playlists and invoices usually look like this.
 
 :::picture{name="cart-shelves" concept="Arrays of objects"}
 Each shelf in the cart holds one record with the same labels.
@@ -121,7 +122,7 @@ totalSeconds([{ title: "Monsoon Drive", seconds: 245 }, { title: "Neon Lanes", s
 2. Each item is an object, so read the property you need: `song.seconds`.
 3. An empty playlist gives `0`, because the loop never runs.
 
-Your `cartTotal` task has this shape, with a multiplication inside.
+Your first task adds up a list of objects too. There, each line of the cart needs a small sum of its own first.
 :::
 
 :::step{type=task task=cart_total title="Your turn: the cart total"}
@@ -144,8 +145,8 @@ that exact number and tells you to multiply first. The check also tries a decima
 `const a = { n: 1 }; const b = a; b.n = 2;` What is `a.n`?
 :::
 - [ ] `1`
-- [x] `2`
 - [ ] An error, because `a` is const
+- [x] `2`
 :::explain
 `a` and `b` point at the same object. `const` stops `a` pointing elsewhere; it does not freeze the object.
 :::
@@ -156,9 +157,9 @@ In `cart.js`, make `withDiscount(item, percent)` give back a **new** item with t
 to two decimals. The item it was given must not change.
 
 `withDiscount({ name: "jelly", price: 20 }, 10)` gives `{ name: "jelly", price: 18 }`, and the original still costs 20.
-Lowering by 10 percent means keeping 90 percent: `price * (1 - percent / 100)`. Round to two decimals the way chapter
-3 rounded to one, with 100 in place of 10: 19.99 with 10 percent off is `17.991` before rounding, `17.99` after (we
-tried it).
+Lowering a price by 10 percent means keeping 90 of every 100. Work that out from `percent` first, then round to two
+decimals the way chapter 3 rounded to one, with 100 in place of 10: 19.99 with 10 percent off is `17.991` before
+rounding, `17.99` after (we tried it).
 
 ```bash run
 cd /workspace/09-objects && node cart.js
@@ -180,9 +181,9 @@ The usual slips, each one tried on a lab machine:
 :::question
 What does `song.artist` give when the object has no `artist`?
 :::
-- [ ] An error
 - [x] `undefined`
-- [ ] `""`
+- [ ] `null`
+- [ ] A TypeError
 :::explain
 A missing property is `undefined`. That is also why typos in property names are hard to spot.
 :::
@@ -194,8 +195,10 @@ Which line makes a real copy of `song`?
 :::
 - [ ] `const c = song;`
 - [x] `const c = { ...song };`
+- [ ] `const c = { song };`
 :::explain
-The spread builds a new object. Plain `=` copies only the address.
+The spread builds a new object with every property of `song`. Plain `=` copies only the address. And `{ song }` is an
+object with a single property, called `song`, that points at the same song.
 :::
 :::
 
@@ -204,8 +207,8 @@ The spread builds a new object. Plain `=` copies only the address.
 `const p = { x: 1 };` Which line is an error?
 :::
 - [ ] `p.x = 2;`
-- [x] `p = { x: 2 };`
 - [ ] `p.y = 3;`
+- [x] `p = { x: 2 };`
 :::explain
 `const` stops the name pointing at a different object: `p = { x: 2 }` fails with `TypeError: Assignment to constant
 variable.` (we tried it). Changing the object's own properties is allowed.
@@ -215,7 +218,7 @@ variable.` (we tried it). Changing the object's own properties is allowed.
 :::step{type=deep-dive title="Go deeper: shallow copies, Object.freeze and destructuring"}
 **Shallow copies.** `{ ...song }` copies one level. If a property is itself an object (say `song.album`), the copy
 and the original still share that inner object: changing `copy.album.name` changed `song.album.name` too (we tried
-it). `structuredClone(song)` copies everything, all the way down.
+it). `structuredClone(song)` copies the data on every level, all the way down.
 
 **Object.freeze.** `Object.freeze(song)` really does stop changes. Normally an assignment to a frozen object is
 silently ignored. In **strict mode** (a stricter set of rules a file turns on with the line `"use strict";` at its
@@ -230,7 +233,7 @@ version takes items by position: `const [first, second] = playlist;`.
 You can now:
 
 - Build objects with labelled properties, and read, change and add them with `.` or `["..."]`.
-- Loop over an array of objects, the shape of almost all real data.
+- Loop over an array of objects, the shape of most real data.
 - Explain that variables point at objects, so `const` does not freeze an object.
 - Copy with `{ ...item }` before changing something that belongs to someone else.
 

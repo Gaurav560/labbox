@@ -3,7 +3,7 @@ const fs = require("node:fs");
 
 function readTotals(path) {
   // TODO (task read_totals): the total per category from a CSV file, rounded to 2 decimals;
-  // skip the header, blank lines, rows without a category and amounts that are not numbers
+  // skip the header, blank lines, rows without a category and rows whose minutes are not a number
   return {};
 }
 
@@ -13,9 +13,11 @@ function monthlyReport(path) {
 }
 
 if (require.main === module) {
-  const report = monthlyReport("expenses.csv");
+  const report = monthlyReport(process.argv[2] ?? "listening.csv");
   console.log(`total ${report.total}, ${report.count} rows, average ${report.average}`);
-  console.log(`rent ${report.perCategory.rent}, food ${report.perCategory.food}`);
+  for (const [category, sum] of Object.entries(report.perCategory)) {
+    console.log(`  ${category}: ${sum}`);
+  }
   console.log(`bad lines ${JSON.stringify(report.badLines)}`);
 }
 

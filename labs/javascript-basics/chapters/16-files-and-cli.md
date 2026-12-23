@@ -1,12 +1,11 @@
 :::step{type=story title="Can JavaScript live outside the browser?"}
-For most of its first fourteen years, JavaScript lived inside web browsers. (Netscape did sell a web server that ran
-JavaScript from 1996, but few people used it.) Inside a browser it could not open a file on your computer or run as a
-tool in a terminal: browsers forbid that, for good reason, or any website could read your files.
+For most of its first fourteen years, JavaScript lived inside web browsers. (Netscape also sold a web server that could
+run JavaScript, in the 1990s, but that never became common.) Inside a browser it could not simply open the files on your
+computer, or run as a tool in a terminal: browsers forbid that, for good reason, or any website could read your files.
 
 Then, in 2009, a programmer called **Ryan Dahl** took Chrome's JavaScript engine, V8 (released with Chrome a year
-earlier), out of the browser and wrapped it in
-a program that could read files, talk to networks and run on servers. He called it **Node.js**, and it is the `node`
-you have typed in every chapter of this course.
+earlier), out of the browser and wrapped it in a program that could read files, talk to networks and run on servers.
+He called it **Node.js**, and it is the `node` you have typed in every chapter of this course.
 
 :::photo{src="/lesson-images/javascript/ryan-dahl.webp" alt="Ryan Dahl, the creator of Node.js, standing at a lectern and speaking at a conference" credit="David Calhoun" license="CC BY 2.0" source="https://commons.wikimedia.org/wiki/File:Ryan_Dahl.jpg"}
 Ryan Dahl, who created Node.js in 2009, speaking in 2010.
@@ -44,7 +43,7 @@ cd /workspace/16-files-and-cli && node readme-demo.js
 
 - `node:fs` is Node's built-in **file system** module (chapter 13 told you about the `node:` modules).
 - `readFileSync(path, "utf8")` reads the whole file as text. "Sync" means it waits for the file before going on;
-  `fs.promises.readFile` is the `await` version from chapter 16.
+  `fs.promises.readFile` is the version you can `await`, as in chapter 16.
 - `split("\n")` cuts it into lines (`\n` is the invisible "new line" character at the end of each line). A bare file
   name means "in the folder I am running in".
 
@@ -72,40 +71,67 @@ quietly, and keeps the good rows.
 `const [title, seconds] = line.split(",");` cuts a row into its two values in one line: array destructuring, the
 array version of chapter 9's `{ title, seconds }`.
 
+This works because no title in our file has a comma in it. In a file from a bank or a spreadsheet, a value may hold a
+comma, and then it stands in quotes: `"Rain, Rain",200`. A plain `split(",")` cuts that row into **three** pieces (we
+tried it), and the song is lost without a word. For such files, use a package that knows all the rules of CSV, such as
+`csv-parse`, instead of `split`.
+
 :::picture{name="file-lines" concept="CSV: one record per line"}
 A file is a ribbon of lines: the header first, then one record on each line.
 :::
 :::
 
-:::step{type=example title="Worked example: count the good rows"}
-Not the songs themselves (that is your task), but the same skeleton:
+:::step{type=example title="Worked example: listeners per city"}
+Mixtape gets another file: how many people listened in each city yesterday. It is just as messy. (Only to read; it is
+not in your project.)
+
+```text
+city,listeners
+Pune,1200
+
+Nagpur,none
+,75
+Kochi,830
+```
+
+How many listeners were there in all, counting only the good rows?
 
 ```js
-function countGoodRows(path) {
+const digitsOnly = /^\d+$/;
+
+function totalListeners(path) {
   const lines = fs.readFileSync(path, "utf8").split("\n");
-  let count = 0;
+  let total = 0;
   for (const line of lines.slice(1)) {
-    const [title, seconds] = line.split(",");
-    if (!title || !/^\d+$/.test((seconds ?? "").trim())) {
+    const [city, listeners] = line.split(",");
+    const text = (listeners ?? "").trim();
+    if (!city || !digitsOnly.test(text)) {
       continue;
     }
-    count = count + 1;
+    total = total + Number(text);
   }
-  return count;
+  return total;
 }
 ```
 
+We ran it on this file: `2030`, which is 1200 + 830.
+
 1. `lines.slice(1)` skips the header.
-2. A blank line splits into `[""]`: `title` is empty, so `!title` skips it, and so does a row with no title.
-   `continue` (chapter 5's deep dive) jumps straight to the next lap of the loop.
-3. `/^\d+$/` is a tiny regular expression meaning "only digits, from start to end", so `abc` and `-5` are refused.
-   `?? ""` covers a line with no comma at all, where `seconds` is `undefined`.
+2. A blank line splits into `[""]`: `city` is empty, so `!city` is true, and `continue` (chapter 5's Go deeper) jumps
+   straight to the next lap. A row with no city goes the same way.
+3. On a line with no comma at all there is no second value: `listeners` is `undefined`, and `undefined` has no `trim`.
+   `?? ""` (chapter 4) puts an empty text in its place.
+4. `trim()` removes spaces around the number, and also an invisible sign (`\r`) that files written on Windows have at
+   the end of every line.
+5. `digitsOnly` is a regular expression (chapter 7), read sign by sign: `^` is the start of the text, `\d` is one
+   digit, `+` means one or more of them, and `$` is the end. So nothing but digits fits. `digitsOnly.test(text)` gives
+   `true` or `false`: `"830"` fits; `"none"`, `"-5"`, `"1.5"` and `""` do not.
 :::
 
 :::step{type=task task=read_playlist title="Your turn: read the playlist"}
 Open `library.js` and make `readPlaylist(path)` give back an array of `{ title, seconds }` objects, with `seconds` as
-a **number**. Skip the header, blank lines, rows with no title, and seconds that are not a whole number. A missing
-file throws, and `readFileSync` already does that for you.
+a **number**. Skip the header, blank lines, rows with no title, and rows whose seconds are missing or not a whole
+number. A missing file throws, and `readFileSync` already does that for you.
 
 On `playlist.csv`, it gives four songs: Monsoon Drive (245), Neon Lanes (198), Slow Sunday (312) and Night Train
 (301).
@@ -114,11 +140,12 @@ On `playlist.csv`, it gives four songs: Monsoon Drive (245), Neon Lanes (198), S
 cd /workspace/16-files-and-cli && node library.js
 ```
 
-Then press **Check**. The check uses a file of its own, with a row whose seconds are `-5`.
+Before you start it prints `[]`. Then press **Check**. The check uses small files of its own, each with one bad row in
+the middle: seconds like `-5` or `12.5`, seconds that are missing, a row with no comma at all.
 
 The usual slip, tried against the real check: testing the seconds with `Number.isNaN(Number(seconds))`. That refuses
-`abc`, but lets `-5` through as a song of minus five seconds, and the check says to skip seconds that are not a whole
-number. The "only digits" pattern from the worked example refuses both.
+`abc`, but it lets `-5` through as a song of minus five seconds, and a row with empty seconds through as `0` (chapter
+3). The "only digits" pattern of the worked example refuses all of them.
 :::
 
 :::step{type=concept title="A program people can run" file="16-files-and-cli/args.js" line="2-7"}
@@ -150,8 +177,8 @@ exit 2
 Two habits of every real command-line tool:
 
 - **Problems go to `console.error`**, which writes to "standard error". Both show in the terminal, but when someone
-  saves the normal output to a file (`> out.txt`), errors still reach their screen. (We tried it: the error stayed on
-  screen and the saved file was empty.)
+  saves the normal output to a file (`> out.txt`), errors still reach their screen. (We tried `node args.js > out.txt`:
+  the two normal lines went into the file, and the usage line stayed on the screen.)
 - **The exit code** says how it went: 0 means success, anything else means failure. `process.exitCode = 2` (or
   `process.exit(2)`, which stops at once) sets it, and `$?` in the terminal shows it. Scripts read it.
 :::
@@ -162,7 +189,7 @@ You run `node cli.js june.csv --top 3`. What is `process.argv[3]`?
 :::
 - [ ] `"june.csv"`
 - [x] `"--top"`
-- [ ] the number 3
+- [ ] `3`, as a number
 :::explain
 Items 0 and 1 are node and the file; `argv[2]` is `june.csv`, `argv[3]` is `--top`. Every item is text.
 :::
@@ -171,7 +198,9 @@ Items 0 and 1 are node and the file; `argv[2]` is `june.csv`, `argv[3]` is `--to
 :::step{type=task task=playlist_cli title="Your turn: the playlist tool"}
 Open `cli.js` and make it a real tool:
 
-- `node cli.js playlist.csv` prints two lines: how many songs and their total length, then the longest song;
+- `node cli.js playlist.csv` prints two lines: how many songs and their total length, then the longest song. The seconds
+  of the length always have two digits, `3:05` and not `3:5`: `padStart` (chapters 7 and 13) does that;
+- a playlist with no songs prints only the first line, `0 songs, 0:00 in all`, because it has no longest song;
 - with no file name, it prints a usage line with `console.error` and exits with code **2**;
 - with a missing file, it prints `File not found: <the path>` with `console.error` (no stack trace) and exits with
   code **1**.
@@ -187,7 +216,8 @@ exit 0
 ```
 
 `readPlaylist` throws an error whose `error.code` is `"ENOENT"` when the file is missing: catch that one, and let any
-other error go on (`throw error;`), as chapter 14 advised. Then try the other two cases:
+other error go on (`throw error;`), as chapter 14 advised. When someone types the name of a folder, for example, the
+code is `"EISDIR"`, and "File not found" would be a lie. Then try the other two cases:
 
 ```bash run
 cd /workspace/16-files-and-cli && node cli.js missing.csv; echo "exit $?"; node cli.js; echo "exit $?"
@@ -212,11 +242,13 @@ identical, but it went to standard output, and the check reads standard error: i
 :::question
 Why do error messages go to `console.error`?
 :::
-- [ ] They print in red
-- [x] They still reach the screen when the normal output is saved to a file
-- [ ] Node requires it
+- [x] They stay visible when the output goes to a file
+- [ ] `console.error` also ends the program with an exit code
+- [ ] `console.log` cannot print the text of an error object
 :::explain
-`>` redirects only the normal output, so errors written to standard error stay visible.
+`>` sends only the normal output to the file, so errors written to standard error still reach the screen.
+`console.error` does not end the program and sets no exit code: that is your job. And `console.log` can print any
+text.
 :::
 :::
 
@@ -224,9 +256,9 @@ Why do error messages go to `console.error`?
 :::question
 What does exit code 0 mean?
 :::
-- [x] Success
 - [ ] The program printed nothing
 - [ ] An error
+- [x] Success
 :::explain
 0 is success; any other number tells a script that something went wrong.
 :::
@@ -238,15 +270,17 @@ What does `error.code === "ENOENT"` tell you?
 :::
 - [ ] The file is empty
 - [x] The file does not exist
-- [ ] The file is not CSV
+- [ ] The path is a folder, not a file
 :::explain
-ENOENT is the operating system's code for "no such file or directory".
+ENOENT is the operating system's code for "no such file or directory". A folder in place of a file gives `EISDIR`, and
+an empty file is no error at all.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: big files, writing files and npx"}
-**Big files.** `readFileSync` loads the whole file into memory. For huge files, `fs.createReadStream` with `readline`
-reads one line at a time, and `for await` (chapter 16) walks through them.
+**Big files.** `readFileSync` loads the whole file into memory. For huge files, `fs.createReadStream` with the
+`node:readline` module reads one line at a time. You walk through them with `for await (const line of lines)`: a loop
+that awaits the next item on every lap.
 
 **Writing.** `fs.writeFileSync("summary.txt", text)` writes a file in one line; `fs.appendFileSync` adds to the end.
 

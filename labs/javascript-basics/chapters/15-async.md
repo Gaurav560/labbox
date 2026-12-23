@@ -10,8 +10,9 @@ console.log("4. end");
 
 `setTimeout(f, ms)` asks JavaScript to run the function `f` after `ms` **milliseconds** (thousandths of a second).
 `Promise.resolve().then(f)` asks it to run `f` once a promise, an already-finished one here, is ready; promises get
-their own steps below. A timer of **zero** milliseconds should run straight away, surely? Run it in a minute and see. The real order tells
-you exactly how JavaScript works underneath: one worker, a queue of jobs, and a strict rule about who goes next.
+their own steps below. A timer of **zero** milliseconds should run straight away, surely? Run it in a minute and see.
+The real order tells you exactly how JavaScript works underneath: one worker, a queue of jobs, and a strict rule about
+who goes next.
 
 Mixtape needs this. Downloading a song takes time, and a music app that froze every time it waited for the network
 would be useless. Today you learn how JavaScript waits **without stopping**.
@@ -82,7 +83,7 @@ async function playNext() {
 }
 ```
 
-- `await` only works inside a function marked `async`.
+- `await` works inside a function marked `async`. (There is one exception; Go deeper shows it.)
 - An `async` function always gives back a promise, so whoever calls it awaits it too.
 - If the promise is rejected, `await` **throws**, so chapter 14's `try`/`catch` works as usual.
 
@@ -111,8 +112,19 @@ Promise { <pending> }
 Neon Lanes
 ```
 
-Without `await`, you get the **receipt**, not the song: `Promise { <pending> }`. This is the most common async bug in
-JavaScript, and now you will recognise it on sight.
+Without `await`, you get the **receipt**, not the song: `Promise { <pending> }`. This is one of the most common async
+bugs in JavaScript, and now you will recognise it on sight.
+
+Line 2 of the file makes the pretend download that this chapter plays with:
+
+```js
+const download = (title) => new Promise((resolve) => setTimeout(() => resolve(title), 100));
+```
+
+`new Promise(...)` builds a promise by hand. JavaScript hands you a function, here called `resolve`; when you call it
+with a value, the promise is fulfilled with that value. Here a timer does that after 100 ms. You will rarely write
+such a line yourself: real functions that wait, such as `fetch`, which asks a server for something, give you a promise
+already.
 :::
 
 :::step{type=try title="One at a time, or all at once?" file="15-async/download.js" line="4-29"}
@@ -128,9 +140,9 @@ true true
 ```
 
 `oneByOne` awaits each download before starting the next: at least 900 ms. `allAtOnce` starts all three first, then
-waits once with `Promise.all`: under 450 ms, about as long as the slowest one. We timed both on the lab machine:
-901 ms and 300 ms. The file prints `true true` rather than the times because times wobble a little from run to run. And `Promise.all` gives back the
-values **in the order you asked**, whichever finished first.
+waits once with `Promise.all`: under 450 ms, about as long as the slowest one. We timed both on the lab machine: 901
+ms and 303 ms. The file prints `true true` rather than the times because times wobble a little from run to run. And
+`Promise.all` gives back the values **in the order you asked**, whichever finished first.
 :::
 
 :::step{type=example title="Worked example: two prices at once"}
@@ -158,7 +170,8 @@ More cooks, all at once: dinner is ready sooner.
 Open `prices.js`. `fetchAll(items, fetchPrice)` works, but waits for one price before asking for the next. Make it start
 every fetch at once, and still give back the prices **in the items' order**.
 
-`items.map(...)` makes an array of promises; `Promise.all` waits for them together.
+The worked example started two prices, each by its own name. Here the list can have any length, so start one fetch for
+**each item**, and collect the promises in an array.
 
 ```bash run
 cd /workspace/15-async && node prices.js
@@ -169,11 +182,11 @@ before your change and quickly after. Then press **Check**: it measures how many
 
 The usual slips, each one tried on a lab machine:
 
-- `return items.map(fetchPrice);` with no `Promise.all`: you give back an array of receipts,
+- Starting every fetch, but giving back the promises themselves: that is an array of receipts,
   `[ Promise { <pending> }, ... ]`, not prices. The check says exactly that.
 - `items.map(item => await fetchPrice(item))`: `await` inside an arrow that is not `async`. Node refuses the whole
-  file with a confusing message, `SyntaxError: missing ) after argument list`, pointing at the `await`. Here you do
-  not need `await` inside at all: let `map` collect the promises, and await `Promise.all` once.
+  file with a confusing message, `SyntaxError: missing ) after argument list`, pointing at the `await`. You do not need
+  an `await` in there at all: start first, and wait once, for all of them together.
 :::
 
 :::step{type=concept title="Retrying a flaky task"}
@@ -202,8 +215,8 @@ Each failure opens another attempt while tries remain. A success ends the journe
 What does `console.log("a"); setTimeout(() => console.log("b"), 0); console.log("c");` print?
 :::
 - [ ] `a b c`
-- [x] `a c b`
 - [ ] `b a c`
+- [x] `a c b`
 :::explain
 The timer's job waits in the queue until the current code (which prints a and c) has finished.
 :::
@@ -225,8 +238,8 @@ Then press **Check**.
 The usual slips, each one tried with the real check:
 
 - Catching every failure and never throwing: when all tries fail, the loop ends and the function gives back
-  `undefined`. The check says `when every try fails, retry should throw`. Keep the last error in a variable, and
-  `throw` it after the loop.
+  `undefined`. The check says `when every try fails, retry should throw`. After the loop you still need the last error,
+  and the `error` of a `catch` block exists only inside that block (chapter 5): remember it somewhere that lives longer.
 - `i <= times`: one try too many, and the check says `retry(task, 2) tried 3 times; it should try exactly 2`.
 :::
 
@@ -244,12 +257,13 @@ Without `await` you hold the receipt, not the value.
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-Which runs first: a promise's `then`, or a 0 ms timer set before it?
+Which runs first: the `then` of a promise that is already fulfilled, or a 0 ms timer that was set before it?
 :::
 - [x] The promise's `then`
-- [ ] The timer
+- [ ] The timer, because it was set first
+- [ ] It changes from run to run
 :::explain
-Promise jobs always run before the next timer job.
+Promise jobs always run before the next timer job, so the order is the same on every run.
 :::
 :::
 
@@ -258,6 +272,7 @@ Promise jobs always run before the next timer job.
 In what order does `Promise.all` give back its values?
 :::
 - [ ] The order they finished
+- [ ] An order that changes from run to run
 - [x] The order they were given
 :::explain
 `Promise.all` keeps your order, so each value lines up with what you asked for.
@@ -271,10 +286,13 @@ you which worked and which did not.
 **race and any.** `Promise.race` gives the first to finish, success or failure (handy for timeouts); `Promise.any` the
 first success.
 
-**Top-level await.** In ES modules (`.mjs`), `await` works at the top of a file, outside any function.
+**Top-level await.** In ES modules (chapter 13), `await` works at the top of a file too, outside any function. In a file
+that uses `require` it does not: we tried it, and Node took the file for an ES module and stopped with `ReferenceError:
+require is not defined`. An `async` function around your code, like `main` in `forgot.js`, works in every file.
 
-**Callbacks.** Before promises came into the language (2015), async code passed functions to call later: `readFile(path, (error, text) => {
-... })`. Nest a few, and you get the famous "callback pyramid". Promises and `await` were invented to flatten it.
+**Callbacks.** Before promises came into the language (2015), async code passed functions to call later:
+`readFile(path, (error, text) => { ... })`. Nest a few, and you get the famous "callback pyramid". Promises and
+`await` were invented to flatten it.
 :::
 
 :::step{type=recap title="What you can do now"}

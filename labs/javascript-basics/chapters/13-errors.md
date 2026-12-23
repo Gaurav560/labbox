@@ -127,7 +127,8 @@ console.log("done");
 Open `ages.js` and finish `parseAge(text)`:
 
 - spaces around the number are fine: `parseAge(" 42 ")` gives `42`, and 0 to 150 are all allowed;
-- text that is not a whole number (`"abc"`, `"12.5"`, `""`) throws a **TypeError**;
+- text that is not a whole number throws a **TypeError**: `"abc"`, `"12.5"`, `"12 years"`, and also empty text or text
+  of only spaces;
 - a number above 150 throws a **RangeError**;
 - `"-1"` must be refused too. You can see it two ways: "a minus sign, so not written with digits only" (a TypeError)
   or "a number, but below 0" (a RangeError, like the worked example's quantity). The check accepts either;
@@ -165,7 +166,7 @@ A missing property times 2 is `NaN`. Text that is not a number becomes `NaN`. A 
 :::
 
 :::step{type=concept title="NaN: the quiet failure"}
-`NaN` is the sneakiest of them all. It never throws; it just spreads:
+`NaN` is the sneakiest of the four. It never throws; it just spreads:
 
 ```js
 Number("12.5")              // 12.5
@@ -185,7 +186,7 @@ A failed conversion can carry a bad value into the next sum without ringing an a
 
 :::step{type=task task=safe_sum title="Your turn: add the good, report the bad"}
 In `ages.js`, make `safeSum(values)` add up every value that is a number (decimals too) and collect the ones that are
-not, giving back `{ total, bad }`.
+not, giving back `{ total, bad }`. Text like `"3 songs"` is not a number, although it starts with one.
 
 `safeSum(["10", "x", "2.5", ""])` gives `{ total: 12.5, bad: ["x", ""] }`: the empty text is bad too, even though
 `Number("")` is 0. An empty list gives `{ total: 0, bad: [] }`.
@@ -225,8 +226,8 @@ Look at the order for the empty title: `speaker off` comes **before** `refused`.
 :::question
 Which kind of error fits "age 200 is too big"?
 :::
-- [ ] `TypeError`
 - [x] `RangeError`
+- [ ] `TypeError`
 - [ ] `SyntaxError`
 :::explain
 It is a number (the right type), just outside the allowed range.
@@ -238,8 +239,8 @@ It is a number (the right type), just outside the allowed range.
 What is `undefined?.name`?
 :::
 - [ ] A TypeError
+- [ ] `null`
 - [x] `undefined`
-- [ ] `""`
 :::explain
 Optional chaining stops at `undefined` and gives `undefined` instead of throwing.
 :::
@@ -249,17 +250,19 @@ Optional chaining stops at `undefined` and gives `undefined` instead of throwing
 :::question
 `try` throws and nothing catches the error in this function. Does `finally` still run?
 :::
-- [x] Yes, before the error leaves the function
-- [ ] No
+- [ ] No: the error leaves the function at once
+- [x] Yes, before the error goes on
+- [ ] Only when the function has a `catch` too
 :::explain
-`finally` always runs, whether `try` finished, returned or threw.
+`finally` always runs, whether `try` finished, returned or threw. It needs no `catch` beside it: `play` in
+`finally.js` has none, and the speaker was still turned off.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: error.cause, your own error classes, and catching too much"}
 **error.cause.** When you catch one error and throw a clearer one, keep the original:
-`throw new Error("could not load the playlist", { cause: error })`. Node then prints both, the cause under
-`[cause]:`, each with its own stack trace, so nothing is lost (we tried it).
+`throw new Error("could not load the playlist", { cause: error })`. Node then prints both, the cause under `[cause]:`,
+each with its own stack trace, so nothing is lost (we tried it).
 
 **Your own error classes.** `class PlaylistError extends Error {}` (classes are next chapter) lets callers catch
 exactly your errors: `if (error instanceof PlaylistError)`.

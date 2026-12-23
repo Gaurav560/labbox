@@ -1,44 +1,52 @@
 :::step{type=story title="Can you turn a messy month into one clear answer?"}
-Mixtape is a small company now, and small companies spend money: rent, food, travel, subscriptions. Every purchase
-ends up as a line in `expenses.csv`. At the end of each month, someone has to answer simple questions: how much did we
-spend, on what, and which lines in the file are broken?
+Mixtape has listeners now, and they keep asking the same question: what did I really listen to this month? So the app
+keeps a record. Each time someone stops listening, it adds one line to a file, `listening.csv`: the date, what it was
+(songs, podcasts, radio or audiobooks), and for how many minutes. At the end of the month, Mixtape wants to send every
+listener a short report: how long you listened, to what, and how long at a time.
 
-The developer who started the report left before finishing it. You have the file, a half-written `report.js`, and
-everything from the last seventeen chapters: files, loops, objects, array methods, errors and a plan. This is the
-kind of job a junior developer is given in their first week.
+There is one problem. A phone's battery dies in the middle of a song, a train goes into a tunnel, and a line is
+written with a piece missing. The report must not stop at such a line, and it must not hide it either: it has to say
+**which** lines are broken, so that somebody can look at them.
+
+The developer who started the report left before finishing it. You have one listener's November, a half-written
+`report.js`, and everything from the last eighteen chapters: files, loops, objects, array methods, errors and a plan.
+A new developer could well get a job like this one in their first weeks.
 
 :::mission
-Write `readTotals`, the spending per category, then `monthlyReport`: the total, count, average, the spending per
+Write `readTotals`, the minutes per category, then `monthlyReport`: the total, the count, the average, the minutes per
 category and the line numbers of every broken row.
 :::
 :::
 
 :::step{type=try title="Size up the data first"}
-Before writing code against a file, look at it. Two classic terminal tools help:
+Before writing code for a file, look at the file. Four classic terminal tools help, `wc`, `cut`, `sort` and `uniq`:
 
 ```bash run
-cd /workspace/18-capstone && wc -l expenses.csv && cut -d, -f2 expenses.csv | sort | uniq -c | sort -rn
+cd /workspace/18-capstone && wc -l listening.csv && cut -d, -f2 listening.csv | sort | uniq -c | sort -rn
 ```
 
 ```text
-46 expenses.csv
-     18 food
-     10 travel
-      7 fun
-      5 shopping
-      2 bills
+51 listening.csv
+     25 songs
+      9 radio
+      9 podcasts
+      5 audiobooks
       2 
-      1 rent
       1 category
 ```
 
-46 lines. `cut -d, -f2` takes the second column (`-d,` means "columns are separated by commas", `-f2` means "field
-2"), the category. `sort` puts equal ones next to each other, `uniq -c` counts each run, and the last `sort -rn`
-puts the biggest count first. The `|` between them, a **pipe**, passes each tool's output to the next.
+`wc -l` counts the lines: 51. `cut -d, -f2` takes the second column (`-d,` means "columns are separated by commas",
+`-f2` means "field 2"), the category. `sort` puts equal ones next to each other, `uniq -c` counts each run of equal
+lines, and the last `sort -rn` puts the biggest count first (`-n` sorts by number, `-r` turns the order around). The
+`|` between them, a **pipe**, passes each tool's output to the next.
 
-The two blank categories are one blank line (line 9) and one row with no category (line 32); `category` is the
-header. Two more problems hide in the amounts, where this count cannot see them: line 16 has no amount at all, and
-line 24's amount is `abc`. So: 46 lines, minus the header, the blank line and 3 bad rows, leaves 41 good rows.
+Two of the counts are not about listening. `category` is the header. And the 2 with nothing after it means two lines
+with no category: line 12, which is completely blank, and line 19, a row with its category missing. Two more problems
+hide in the minutes, where this count cannot see them: line 28 says `unknown`, and line 40 has nothing after its last
+comma. Open `listening.csv` in the editor and find those four lines.
+
+So: 51 lines, minus the header, the blank line and 3 bad rows, leaves 46 good rows. Remember that number. When your
+report is ready, it should count the same.
 :::
 
 :::step{type=concept title="A plan before code"}
@@ -46,21 +54,23 @@ This is the biggest function in the course, and that is exactly when to stop and
 code:
 
 1. Read every line of the file (chapter 17), keeping each line's **number**.
-2. Skip the header and blank lines. Split each other line into date, category and amount.
-3. A row is **bad** when its category is empty or its amount is not a number (chapter 14). Note its line number.
+2. Skip the header and blank lines. Split each other line into date, category and minutes.
+3. A row is **bad** when its category is empty, or when its minutes are not a number. No text at all is not a number
+   either (chapter 14). Note the line number of each bad row.
 4. From the good rows: the total (chapter 11's `reduce`), the count, the average (0 when there are none), and the
-   total per category (chapter 10's counting pattern). Round money to two decimals.
+   total per category (chapter 10's counting pattern). Round each result to two decimals. Chapter 3 rounded to one
+   decimal by multiplying and dividing by 10; for two decimals, use 100.
 
-Every step is a chapter you have done. The only new trick is the line numbers.
+Every step comes from a chapter you have done. The only new trick is the line numbers.
 
 :::picture{name="funnel" concept="A plan before code"}
-Three amounts enter the fold and one running total comes out.
+Three numbers pour in, and one total comes out.
 :::
 :::
 
 :::step{type=example title="Worked example: rows with their line numbers"}
 ```js
-const lines = fs.readFileSync("expenses.csv", "utf8").split("\n");
+const lines = fs.readFileSync("listening.csv", "utf8").split("\n");
 lines.forEach((line, i) => {
   if (i === 0 || line.trim() === "") {
     return;
@@ -69,17 +79,22 @@ lines.forEach((line, i) => {
 });
 ```
 
-`forEach` gives each line **with its index**. The index counts blank lines too, so `i + 1` always matches the line
-number someone sees in an editor, even after a blank line. (`return` inside `forEach` skips to the next line, like
-`continue` in a loop.)
+`forEach` is an array method like chapter 11's: it calls your function once for each item. It builds no new list, so it
+fits when you only want to **do** something with each item. It hands your function the item **and its index**.
+
+The index counts blank lines too, so `i + 1` always matches the line number someone sees in an editor. On our file, the
+lines around the blank one print as `11 2026-11-06,radio,20` and then `13 2026-11-07,songs,74.9` (we ran it): there is
+no 12, and nothing after it is counted wrong. `return` inside the function ends the work for this one line, and
+`forEach` goes on with the next, like `continue` in a loop. A `for` loop with `i` does the same job; use the one you
+like better.
 
 :::trace{title="four lines of a file"}
 | i | line | prints | note |
 |---|---|---|---|
-| 0 | date,category,amount | (nothing) | The header is line 1, not data. |
-| 1 | 2026-03-02,food,120 | 2 2026-03-02,food,120 | Index 1 is line 2. |
+| 0 | date,category,minutes | (nothing) | The header is line 1, not data. |
+| 1 | 2026-11-02,songs,42.5 | 2 2026-11-02,songs,42.5 | Index 1 is line 2. |
 | 2 | (blank) | (nothing) | Blank: skipped, but it still uses a number. |
-| 3 | 2026-03-03,,45 | 4 2026-03-03,,45 | So this row is line 4, as an editor shows it. |
+| 3 | 2026-11-03,,18 | 4 2026-11-03,,18 | So this row is line 4, as an editor shows it. |
 :::
 :::
 
@@ -88,94 +103,96 @@ number someone sees in an editor, even after a blank line. (`return` inside `for
 Which of these rows are **bad lines** for the report?
 
 ```text
-date,category,amount
-2026-03-02,food,120
-2026-03-03,,45
-2026-03-03,travel,abc
-2026-03-04,rent,18000
+date,category,minutes
+2026-11-02,songs,42.5
+2026-11-03,,18
+2026-11-03,podcasts,unknown
+2026-11-04,radio,25
 ```
 :::
-- [ ] Only line 4 (`abc`)
+- [ ] Only line 4
 - [x] Lines 3 and 4
 - [ ] Lines 1, 3 and 4
 :::explain
 Line 3 has no category and line 4 has no number, so neither can go in the report. The header is not data, so it is
-never a bad line. Reporting **which** lines were skipped lets someone fix the file instead of wondering why the totals
+never a bad line. Reporting **which** lines were skipped lets someone fix the file, instead of wondering why the totals
 look low.
 :::
 :::
 
-:::step{type=task task=read_totals title="Your turn: spending per category"}
-Open `report.js` and make `readTotals(path)` give back an object of each category to its total, rounded to two
-decimals. Skip the header, blank lines, rows with no category, and amounts that are not numbers.
+:::step{type=task task=read_totals title="Your turn: minutes per category"}
+Open `report.js` and make `readTotals(path)` give back an object with the minutes of each category, rounded to two
+decimals. Skip the header, blank lines, rows with no category, and rows whose minutes are missing or not a number.
 
-On `expenses.csv`, `readTotals("expenses.csv").rent` is `18000`. The file's own run only prints the report, so ask for
-the totals directly:
+On `listening.csv`, `readTotals("listening.csv").songs` is `1285.1`. The file's own run only prints the report, so ask
+for the totals directly:
 
 ```bash run
-cd /workspace/18-capstone && node -e 'console.log(require("./report.js").readTotals("expenses.csv"))'
+cd /workspace/18-capstone && node -e 'console.log(require("./report.js").readTotals("listening.csv"))'
 ```
 
-A finished `readTotals` prints (we ran one):
+Before you start it prints `{}`. A finished `readTotals` prints (we ran one):
 
 ```text
-{
-  rent: 18000,
-  fun: 3250,
-  travel: 930.5,
-  food: 2262.5,
-  bills: 1548,
-  shopping: 4095
-}
+{ songs: 1285.1, podcasts: 378.3, radio: 180.5, audiobooks: 241 }
 ```
 
-`node -e` runs the JavaScript written after it, without a file. Then press **Check**.
+Your categories may stand in another order; that is just as right. `node -e` runs the JavaScript written after it,
+without a file.
+
+If the podcasts come out as `378.30000000000007` and the audiobooks as `240.99999999999997`, your adding is fine. That
+is chapter 3's `0.1 + 0.2` again, and only the rounding is missing. Then press **Check**.
 :::
 
 :::step{type=task task=monthly_report title="Your turn: the monthly report"}
-In `report.js`, make `monthlyReport(path)` give back:
+In `report.js`, make `monthlyReport(path)` give back an object with these five properties, in any order:
 
 | Property | Value |
 |---|---|
-| `total` | the sum of the good amounts, rounded to 2 decimals |
+| `total` | the minutes of all good rows together, rounded to 2 decimals |
 | `count` | how many good rows |
-| `average` | total divided by count, rounded to 2 decimals, or `0` when there are none |
-| `perCategory` | the total per category, rounded to 2 decimals |
-| `badLines` | the line numbers of rows with an empty category or a bad amount; blank lines are skipped, not reported |
+| `average` | total divided by count, rounded to 2 decimals, or `0` when there are no good rows |
+| `perCategory` | the minutes per category, rounded to 2 decimals |
+| `badLines` | the line numbers of rows with no category, or with minutes that are missing or not a number; blank lines are skipped, not reported |
 
-For the five lines in "Guess first", it gives a total of `18120`, a count of `2`, an average of `9060` and bad lines
-`[3, 4]`. On the real file:
+For the five lines in "Guess first", it gives a total of `67.5`, a count of `2`, an average of `33.75` and bad lines
+`[3, 4]`. On the whole month:
 
 ```bash run
 cd /workspace/18-capstone && node report.js
 ```
 
 ```text
-total 30086, 41 rows, average 733.8
-rent 18000, food 2262.5
-bad lines [16,24,32]
+total 2084.9, 46 rows, average 45.32
+  songs: 1285.1
+  podcasts: 378.3
+  radio: 180.5
+  audiobooks: 241
+bad lines [19,28,40]
 ```
 
-Before you start it prints `total 0, 0 rows, average 0`, `rent undefined, food undefined` and `bad lines []`. Then
-press **Check**.
+There are the 46 good rows you counted, and the three bad lines you found by eye. Before you start it prints
+`total 0, 0 rows, average 0` and `bad lines []`. The last lines of the file, already written, do the printing:
+`Object.entries` (chapter 10's Go deeper) turns `perCategory` into pairs, a name and its minutes, one pair for each lap
+of the loop. Then press **Check**.
 
-The usual slips, each one tried against the real check:
+The usual slips, each one tried on this file and against the real check:
 
-- Testing the amount with `Number.isNaN` alone. Line 16's empty amount becomes `Number("")`, which is `0`, so it
-  counts as a good row: the report says `42 rows, average 716.33` and `bad lines [24,32]`. Chapter 14's trap, in real
+- Testing the minutes with `Number.isNaN` alone. Line 40's missing minutes become `Number("")`, which is `0`, so it
+  counts as a good row: the report says `47 rows, average 44.36` and `bad lines [19,28]`. Chapter 14's trap, in real
   data. The check has a small file with exactly this row.
 - Removing the blank lines first (with `filter`) and numbering what is left. Every line after the blank one comes out
-  one too small, and the check tells you that line numbers count the blank line too.
-- No guard for an empty file: `0 / 0` makes the average `NaN`.
+  one too small, `bad lines [18,27,39]`, and the check tells you that the blank line has a number too.
+- Dividing without looking at the count. In a month with no good rows, `0 / 0` makes the average `NaN`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 `lines.forEach((line, i) => ...)`: a blank line sits at index 2. What line number is the row at index 3?
 :::
+- [ ] 2
 - [ ] 3
 - [x] 4
-- [ ] 2
 :::explain
 The line number is always the index plus 1, and blank lines still take a place in the list.
 :::
@@ -185,11 +202,12 @@ The line number is always the index plus 1, and blank lines still take a place i
 :::question
 There are no good rows at all. What should the average be?
 :::
-- [ ] `NaN`
 - [x] `0`
-- [ ] It should throw
+- [ ] `NaN`
+- [ ] It should throw an error
 :::explain
-`0 / 0` is `NaN`, which would spoil anything it touches (chapter 14). Check for an empty list first.
+`0 / 0` is `NaN`, which would spoil anything it touches (chapter 14). And a month without listening is not a mistake, so
+there is no reason to throw an error. Check the count first.
 :::
 :::
 
@@ -197,23 +215,54 @@ There are no good rows at all. What should the average be?
 :::question
 What is the safest first step with a file you have never seen?
 :::
-- [ ] Write the whole report, then run it
-- [x] Look at it: count the lines and the kinds of values
-- [ ] Delete the broken lines by hand
+- [ ] Write the whole report, then see what comes out
+- [ ] Open it and delete the broken lines by hand
+- [x] Look at it: count its lines and its values
 :::explain
-A minute with `wc` and `uniq -c` shows the shape and the mess, so the code handles both from the start.
+A minute with `wc` and `uniq -c` shows the shape and the mess, so your code handles both from the start. Broken lines
+deleted by hand are gone without a trace, and next month's file has new ones.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: where JavaScript goes from here"}
-You now know the JavaScript that real code is made of. The natural next steps:
+:::step{type=deep-dive title="Go deeper: another file, and where JavaScript goes from here"}
+**The same report for another file.** Nothing in your two functions knows about music. Each row needs a date, a
+category and a number, whatever they are about. `expenses.csv`, in the same folder, is a month of a small company's
+spending, in rupees. `report.js` takes the name of a file as its first word (chapter 17's `process.argv`), so try it:
 
-- **Servers.** LabBox's **Express** lab builds a small order-tracking web API with Node: routes that answer with
-  JSON, made of the functions and objects you know.
+```bash run
+cd /workspace/18-capstone && node report.js expenses.csv
+```
+
+```text
+total 30086, 41 rows, average 733.8
+  rent: 18000
+  fun: 3250
+  travel: 930.5
+  food: 2262.5
+  bills: 1548
+  shopping: 4095
+bad lines [16,24,32]
+```
+
+A new file, a new subject, new broken lines, and not one line of code changed. That is what a good function gives you.
+
+**Three more jobs, if you want practice.** Nothing checks them, and you know everything they need:
+
+- Print the category with the most minutes first (chapter 11's `sort`, on the list that `Object.entries` gives).
+- `node report.js missing.csv` ends in a long stack trace. Give it chapter 17's friendly message and exit code.
+- Put the five lines of "Guess first" into a small file and write `report.test.js` for it (chapter 18). To compare what
+  two arrays hold, use `assert.deepEqual(report.badLines, [3, 4])`: `assert.equal` would compare their addresses
+  (chapter 12), and fail.
+
+**What comes next.** You now know the JavaScript that real code is made of. The natural next steps:
+
+- **Servers.** LabBox's course **Express, a real API** builds Hivelog, the web API of a beekeepers' cooperative, with
+  Node: routes that answer with JSON, made of the functions and objects you know.
 - **The browser.** The DOM lets JavaScript change a web page: `document.querySelector("button").addEventListener(...)`.
   Frameworks like React build on exactly the functions, objects and arrays you know.
-- **TypeScript.** JavaScript with types checked before it runs, catching chapter 2's `NaN min` before it ever happens.
-  Many large JavaScript projects use it today.
+- **TypeScript.** JavaScript with types that are checked before the program runs. It would have marked the call
+  behind chapter 2's `NaN min`, `describe("Neon Lanes")` with no seconds, while you were still typing. Many large
+  JavaScript projects use it today.
 
 And it all started with ten days of work at Netscape in 1995.
 :::
@@ -230,6 +279,6 @@ You can now:
 One page of notes for this chapter.
 :::
 
-That is JavaScript from zero, all eighteen chapters. Mixtape started as two `console.log` lines; it ends as a tested
-command-line program that reads real files. Well done.
+That is JavaScript from zero, all nineteen chapters. Mixtape started as two `console.log` lines. It ends as programs
+that read real files, say clearly what is wrong with them, and come with tests of their own. Well done.
 :::

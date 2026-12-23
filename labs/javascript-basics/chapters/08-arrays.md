@@ -12,8 +12,8 @@ Give JavaScript three numbers and ask it to sort them:
 1, then 10, then 9. Not a bug: JavaScript is doing exactly what it was told, just not what you meant. By the end of
 this chapter you will know what it was told, and the one small function that fixes it.
 
-A playlist is the most natural thing in the world to store in an **array**: an ordered list of songs, numbered from
-0, that grows and shrinks as you add and remove.
+A playlist fits perfectly into an **array**: an ordered list of songs, numbered from 0, that grows and shrinks as you
+add and remove.
 
 :::mission
 Write `topN`, which picks the n biggest numbers without disturbing the array it was given, and `unique`, which keeps
@@ -115,22 +115,27 @@ The last line is the same rule for text: capitals have smaller Unicode numbers t
 array** it is called on.
 :::
 
-:::step{type=example title="Worked example: the n smallest, without damage"}
+:::step{type=example title="Worked example: the middle mark, without damage"}
+Five marks: which one stands in the middle, with as many marks below it as above it?
+
 ```js
-function bottomN(numbers, n) {
+function middle(numbers) {
   const copy = [...numbers];
   copy.sort((a, b) => a - b);
-  return copy.slice(0, n);
+  return copy[Math.floor(copy.length / 2)];
 }
 
-const marks = [72, 45, 90, 66];
-bottomN(marks, 2)   // [45, 66]
-marks               // still [72, 45, 90, 66]
+const marks = [72, 45, 90, 66, 58];
+middle(marks)   // 66
+marks           // still [72, 45, 90, 66, 58]
 ```
 
 1. Copy first, because `sort` changes the array in place, and `marks` belongs to the caller.
-2. Sort the copy with a compare function, smallest first.
-3. `slice(0, n)` gives the first n items. Asking for more than there are just gives them all.
+2. Sort the copy with a compare function, smallest first: `[45, 58, 66, 72, 90]`.
+3. Five items have the positions 0 to 4, so the middle one is at 2. `Math.floor(5 / 2)` works that out.
+
+To take **several** items from an array there is `slice`, the same as for text (chapter 7): `[45, 58, 66].slice(0, 2)`
+gives a new array, `[45, 58]`. When you ask for more than there are, `.slice(0, 9)`, you just get them all.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -159,8 +164,8 @@ Before you start it prints `[]` and the list unchanged, `jelly` twice. Then pres
 
 The usual slips, each one tried on a lab machine:
 
-- Sorting without a copy: `numbers.sort((a, b) => b - a).slice(0, n)` gives the right `[90, 72]`, but the caller's
-  array is now `[90, 72, 66, 45]`. The check looks at the array afterwards, and says so.
+- Sorting the array you were given, instead of a copy. The answer `[90, 72]` is right, but the caller's array is now
+  `[90, 72, 66, 45]`. The check looks at the array afterwards, and says so.
 - Plain `sort()` and then `reverse()`: fine for two-digit numbers, wrong for `[9, 10, 100, 3]`, where the top two
   come out as `[9, 3]`. Text order again.
 :::
@@ -192,16 +197,21 @@ cd /workspace/08-arrays && node arrays.js
 
 Then press **Check**. (The check also tries numbers, `[3, 1, 3, 2, 1]`, which should give `[3, 1, 2]`: first
 appearances, in order.)
+
+The usual slip: asking the wrong array. Every item comes from `items`, so `items.includes(item)` is always `true`, no
+item looks new, and the answer stays `[]` (we tried it). The question is what your **new** array holds so far.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 After `const b = a; b.push(1);`, has `a` changed?
 :::
+- [ ] No: `b` is a copy of `a`
+- [ ] No: `const` protects the array from changes
 - [x] Yes: `a` and `b` are one array
-- [ ] No: `b` is a copy
 :::explain
-`=` gives the same array a second name. `[...a]` would make a copy.
+`=` gives the same array a second name; `[...a]` would make a copy. And `const` only keeps the name on the same array:
+what is inside may still change.
 :::
 :::
 
@@ -209,8 +219,8 @@ After `const b = a; b.push(1);`, has `a` changed?
 :::question
 What is `["a", "b", "c"].at(-1)`?
 :::
-- [ ] `"a"`
 - [x] `"c"`
+- [ ] `"a"`
 - [ ] `undefined`
 :::explain
 Negative positions count from the end: -1 is the last item.
@@ -221,8 +231,8 @@ Negative positions count from the end: -1 is the last item.
 :::question
 What is `[5, 1, 10].sort((a, b) => a - b)`?
 :::
-- [x] `[1, 5, 10]`
 - [ ] `[1, 10, 5]`
+- [x] `[1, 5, 10]`
 - [ ] `[10, 5, 1]`
 :::explain
 With a compare function, numbers are compared as numbers.
@@ -231,8 +241,8 @@ With a compare function, numbers are compared as numbers.
 
 :::step{type=deep-dive title="Go deeper: toSorted, splice and holes"}
 **toSorted.** Newer JavaScript (2023) has `toSorted`, `toReversed` and `with`, which give back a new array and never
-touch the old one: `marks.toSorted((a, b) => a - b)` gave `[45, 66, 72, 90]` and left `marks` as it was (we tried it
-on Node 22).
+touch the old one: `marks.toSorted((a, b) => a - b)` gives `[45, 58, 66, 72, 90]` and leaves `marks` as it was (we
+tried it).
 
 **splice.** `playlist.splice(1, 1)` removes one item at position 1, in place. `slice` (with no "p") copies; `splice`
 changes. Everyone mixes them up once.

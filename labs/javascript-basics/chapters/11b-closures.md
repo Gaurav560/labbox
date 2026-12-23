@@ -1,16 +1,15 @@
-:::step{type=story title="Is a playlist equal to itself?"}
+:::step{type=story title="Same songs, same order: equal?"}
 Make two playlists with exactly the same songs, in the same order, and ask JavaScript if they are equal:
 
 ```js
 ["Neon Lanes", "Slow Sunday"] === ["Neon Lanes", "Slow Sunday"]
 ```
 
-The answer is `false`. And here is a second puzzle: a function that has already finished running, yet still
-remembers a number, and adds 1 to it every time you call it.
+The answer is `false`. And here is a second puzzle: a function that remembers. Call it and it says 1. Call it again and
+it says 2, although nobody gave it a number to keep.
 
-Both puzzles come from the same fact about JavaScript: what a variable actually holds. Today Mixtape needs both.
-It must tell whether two playlists are the same, and give every new track an id that counts up: `track-1`,
-`track-2`, `track-3`.
+Both puzzles are about variables: what a variable holds, and how long it lives. Today Mixtape needs both. It must tell
+whether two playlists are the same, and give every new track an id that counts up: `track-1`, `track-2`, `track-3`.
 
 :::mission
 Write `sameTracks`, which compares two playlists track by track, and `makeIdMaker`, which makes id functions that
@@ -62,45 +61,47 @@ compares addresses.
 Check yourself: `const a = [1]; const b = a;` then `a === b` is `true`, and `[1] === [1]` is `false`.
 :::
 
-:::step{type=example title="Worked example: two lists of scores"}
-Are two lists of scores the same, position by position? This is the shape of your first task. (Only to read; it is not
-in your project.)
+:::step{type=example title="Worked example: is a song climbing?"}
+Mixtape writes down how often a song was played each day. Did it get more plays **every single day**? To answer that,
+each number has to be compared with the one before it. (Only to read; it is not in your project.)
 
 ```js
-const sameScores = (x, y) => x.length === y.length && x.every((s, i) => s === y[i]);
+const climbing = (plays) => plays.every((n, day) => day === 0 || n > plays[day - 1]);
 
-const scores1 = [90, 75, 60], scores2 = [90, 75, 60], scores3 = [90, 60, 75];
-console.log(scores1 === scores2, sameScores(scores1, scores2), sameScores(scores1, scores3), sameScores(scores1, [90, 75]));
+console.log(climbing([12, 15, 21]), climbing([12, 21, 15]), climbing([12]), climbing([]));
 ```
 
 We ran it in the lab:
 
 ```text
-false true false false
+true false true true
 ```
 
-1. `x.length === y.length` first: lists of different lengths can never match, so there is no need to look further.
-2. `x.every(...)` (chapter 11's Go deeper) asks "is this true for **every** item?". Its function gets each item `s`
-   **and its position** `i`, a second parameter `every` always passes.
-3. `s === y[i]` compares the item with the item at the same position in the other list: numbers, so `===` compares
-   values.
-4. `&&` joins the two tests. If the lengths differ, JavaScript does not even run `every`.
+1. `plays.every(...)` (chapter 11's Go deeper) asks "is this true for **every** item?" and gives back `true` or `false`.
+   It stops at the first item that fails.
+2. Its function gets each item `n` **and its position**, here called `day`: a second value that `every` always passes,
+   just like `map` in chapter 11.
+3. With the position you can look at another place: `plays[day - 1]` is the number of the day before.
+4. The first day has no day before it, so `day === 0 ||` lets it pass without a comparison.
 
-The results: `===` says two different arrays (`false`); the same scores in the same order (`true`); the same scores in
-another order (`false`); a shorter list (`false`).
+The results: 12, 15, 21 climbs (`true`); 12, 21, 15 falls on the last day (`false`); a single day has nothing to be
+compared with (`true`); and in an empty list no item fails, so `every` says `true`.
+
+Your first task uses `every` with the position too, to look into a second list.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-Without the length test, `x.every((s, i) => s === y[i])`, what would `["Neon Lanes"]` compared with
-`["Neon Lanes", "Slow Sunday"]` give?
+You walk through the **first** list with `every` and compare each track with the one at the same position in the
+second list. What does that give for `["Neon Lanes"]` and `["Neon Lanes", "Slow Sunday"]`?
 :::
-- [x] `true`
 - [ ] `false`
-- [ ] An error, because `y[1]` has no partner
+- [ ] An error, because the second list is longer
+- [x] `true`
 :::explain
-`every` walks through the **first** array only. It has one item, and that item matches, so the answer is `true`, and
-Slow Sunday is never looked at. We ran it: `true`. That is why the length test comes first.
+`every` walks through the first list only. It has one track, and that track matches, so the answer is `true`. Slow
+Sunday is never looked at (we ran it). So comparing track by track is not enough: something else about the two lists
+must be compared as well.
 :::
 :::
 
@@ -118,7 +119,7 @@ playlists, and the same array passed twice.
 
 The usual slips (each one is named by the check):
 
-- forgetting the length test: a one-track playlist "matches" a longer one;
+- forgetting that one playlist can be longer than the other: a one-track playlist "matches" a longer one;
 - sorting both playlists first: the same tracks in another order are a different playlist;
 - `a.toString() === b.toString()`: it joins the tracks with commas, so a single track called `"Rain,Rain"` looks
   the same as the two tracks `"Rain"` and `"Rain"`. We tried it: `true`.
@@ -170,11 +171,22 @@ the browser, gave JavaScript functions the same power. And in 1997, when JavaScr
 (ECMAScript), its editor was Guy Steele.
 
 :::photo{src="/lesson-images/javascript/guy-steele.webp" alt="Guy Steele, smiling, in a striped shirt with pens in the pocket, against a dark background" credit="George Ruban" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File:Guy_Steele.jpg"}
-Guy Steele, co-creator of Scheme, where closures as JavaScript knows them come from, and editor of the first JavaScript standard in 1997.
+Guy Steele, co-creator of Scheme, where closures as JavaScript knows them come from, and editor of the first
+JavaScript standard in 1997.
 :::
 
-Check yourself: `const greet = makeGreeter("Namaste")`, where `makeGreeter(g)` returns `(name) => \`${g}, ${name}!\``.
-`greet("Ravi")` gives `"Namaste, Ravi!"`: the arrow function remembered `g`. We ran it in the lab.
+Check yourself. A parameter is remembered in the same way:
+
+```js
+function makeGreeter(g) {
+  return (name) => `${g}, ${name}!`;
+}
+
+const greet = makeGreeter("Namaste");
+greet("Ravi")   // "Namaste, Ravi!"
+```
+
+`makeGreeter` has finished, and the arrow function still knows `g`. We ran it in the lab.
 :::
 
 :::step{type=concept title="Careful: where the variable lives"}
@@ -216,18 +228,17 @@ cd /workspace/11b-closures && node tracks.js
 The second line prints `track track track` now, and `track-1 track-2 track-3` when it works. Then press **Check**. It
 also makes two makers and calls them in turn.
 
-If you return the id itself instead of a function, `node tracks.js` stops with
-`TypeError: nextId is not a function` (we tried it): `nextId` holds the text `"track-1"`, and text cannot be called.
-The check names this slip too.
+If you return the id itself instead of a function, `node tracks.js` stops with `TypeError: nextId is not a function`
+(we tried it): `nextId` holds the text `"track-1"`, and text cannot be called. The check names this slip too.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 `const a = ["x"]; const b = [...a];` What is `a === b`?
 :::
-- [ ] `true`, they hold the same item
 - [x] `false`
-- [ ] An error
+- [ ] `true`: both hold the same item
+- [ ] `true`: `b` is a second name for `a`
 :::explain
 The spread makes a **new** array (chapter 8), at a new address. `===` compares addresses, so it is `false`, even
 though both hold `"x"`.
@@ -238,8 +249,8 @@ though both hold `"x"`.
 :::question
 `const p = makeCounter(); const q = makeCounter();` then `p(); p(); q();`. What does that last `q()` give?
 :::
-- [x] `1`
 - [ ] `3`
+- [x] `1`
 - [ ] `0`
 :::explain
 Each call of `makeCounter` makes its own `count`. `q` has never been called before, so its count goes from 0 to 1.

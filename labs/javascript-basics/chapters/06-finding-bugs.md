@@ -20,7 +20,8 @@ Read a real stack trace, then use labelled console.log lines and the Node REPL t
 :::
 
 :::step{type=try title="A crash two functions deep" file="06-finding-bugs/report.js" line="2-17"}
-Open `report.js`. It shouts the longest song title of each playlist:
+Open `report.js`. It shouts the longest song title of each playlist. (`title.length` is the number of characters in a
+title, and `toUpperCase()` gives the text back in capitals.)
 
 ```js
 function longestTitle(titles) {
@@ -51,12 +52,12 @@ Morning: MONSOON DRIVE
 TypeError: Cannot read properties of undefined (reading 'toUpperCase')
     at headline (/workspace/06-finding-bugs/report.js:13:44)
     at Object.<anonymous> (/workspace/06-finding-bugs/report.js:17:13)
-    at Module._compile (node:internal/modules/cjs/loader:1781:14)
+    at Module._compile (node:internal/modules/cjs/loader:1968:14)
 ```
 
 The morning playlist worked. The evening one, with no songs at all, crashed. This is a **stack trace**: the list of
-function calls that were waiting for an answer when things went wrong. (Your terminal shows five more `node:internal`
-lines and the Node version after these; as in chapter 1, we cut them.)
+function calls that were waiting for an answer when things went wrong. (Your terminal shows six more lines from
+Node itself after these, and the Node version; as in chapter 1, we cut them.)
 :::
 
 :::step{type=concept title="Read a stack trace from the top"}
@@ -108,8 +109,8 @@ because nothing is wrong with the grammar or the types. The logic is wrong. Time
 :::
 
 :::step{type=example title="Worked example: make the invisible visible"}
-A bug lives in values you cannot see: the variables inside a function while it runs. The simplest debugging tool in
-the world is still `console.log`: print what you want to see, run, compare with what you expected, then remove it.
+A bug lives in values you cannot see: the variables inside a function while it runs. The simplest debugging tool
+is still `console.log`: print what you want to see, run, compare with what you expected, then remove it.
 
 Suppose you doubt a loop that doubles every price. Add one line inside it:
 
@@ -131,29 +132,30 @@ values (`"i =", i`), or a screen full of bare numbers becomes a puzzle of its ow
 
 :::step{type=predict title="Guess first"}
 :::question
-`totalLength` loops with `for (let i = 1; i < seconds.length; i++)`. For `[200, 180, 240]`, which values does it add?
+You add a labelled `console.log` to a loop over a list of **four** songs. It prints `i = 0`, `i = 1`, `i = 2`, and
+then the loop ends. What does that tell you?
 :::
-- [ ] 200, 180 and 240
-- [x] 180 and 240
-- [ ] 200 and 180
+- [ ] All four songs are visited, so the loop is fine
+- [ ] The first song is never visited
+- [x] The last song is never visited
 :::explain
-`i` starts at 1, so position 0, the first song (200), is never visited: 180 + 240 = 420. Positions start at 0.
+Four songs stand at positions 0, 1, 2 and 3. Position 3 never shows up, so the loop ends one song too early. The printed
+lines tell you which lap is missing, and that points at the line to look at.
 :::
 :::
 
 :::step{type=task task=fix_total_length title="Your turn: the total that forgets a song"}
 Fix `totalLength` in `playlist.js`, so that `totalLength([200, 180, 240])` gives `620`.
 
-1. Prove it first: add `console.log("i =", i, "seconds =", seconds[i]);` inside the loop and run `node playlist.js`.
-   Which positions are visited?
-2. Find what decides where the loop starts, and fix it.
+1. Prove it first. Add a labelled `console.log` inside the loop, as in the worked example: print the position and the
+   song's seconds. Run `node playlist.js`. Which song never shows up?
+2. The `for` line decides which positions are visited. Find the part that leaves this song out, and change it.
 3. Remove your `console.log` and run it again: `620`.
 
 An empty list must still give `0`. Then press **Check**.
 
-The usual slip: fixing the start and also changing `<` to `<=`. Then the loop visits position 3, which does not
-exist, adds `undefined`, and the whole total becomes `NaN` (we tried it: even `[]` gives `NaN`). Start at 0, stop
-**before** the length.
+The usual slip: changing `<` to `<=` as well. Then the loop visits position 3, which does not exist, adds `undefined`,
+and the whole total becomes `NaN` (we tried it: even `[]` gives `NaN`). One part of the `for` line is wrong, not two.
 :::
 
 :::step{type=concept title="The REPL: ask a function a question"}
@@ -165,22 +167,28 @@ cd /workspace/06-finding-bugs && node
 ```
 
 ```text
-Welcome to Node.js v22.23.5.
+Welcome to Node.js v26.15.1.
 Type ".help" for more information.
 > const p = require("./playlist.js")
 undefined
-> p.totalLength([200, 180, 240])
-420
 > p.totalLength([200])
-0
+200
+> p.canAdd(9, 10)
+true
 > p.canAdd(10, 10)
 true
+> p.canAdd(11, 10)
+false
 > .exit
 ```
 
-Look at the third question: a single song of 200 seconds gives **0**. That kind of small, sharp test makes a bug
-obvious, and in the REPL it takes two seconds. (The `undefined` after the first line is just the REPL saying "that
-line gave back nothing"; `require` loads a file, and chapter 13 explains it.)
+The first question checks your repair: a single song of 200 seconds gives 200. Then three questions walk over the limit,
+one song at a time: 9, 10 and 11 songs, with a limit of 10. The answer does change to `false`, but one song too late.
+Small, sharp questions like these make a bug obvious, and each one takes two seconds.
+
+The `undefined` after the first line is just the REPL saying "that line gave back nothing". `require` loads a file, and
+chapter 13 explains it. To leave, type `.exit`: the dot belongs to it (`exit` alone gives
+`ReferenceError: exit is not defined`).
 :::
 
 :::step{type=task task=fix_can_add title="Your turn: at the limit means no more"}
@@ -197,9 +205,9 @@ limit, no more:
 
 Then press **Check**.
 
-There is more than one right answer here: `room > 0`, `room >= 1` and `count < limit` all say the same thing for
-whole numbers (we tried them). Pick the one that reads most clearly to you. The one that does not work is
-`count <= limit`: it is the same bug written the other way round, and `canAdd(10, 10)` stays `true`.
+There is more than one right answer: you can compare `room` with a number, or forget `room` and compare `count` with
+`limit` directly. Take the one that reads most clearly to you. The usual slip is to turn the comparison round and keep
+its edge: `count <= limit` is the same bug written the other way round, and `canAdd(10, 10)` stays `true` (we tried it).
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -207,11 +215,11 @@ whole numbers (we tried them). Pick the one that reads most clearly to you. The 
 In a Node stack trace, which line usually tells you where the problem is in **your** code?
 :::
 - [x] The first `at` line that names your own file
-- [ ] The last line
-- [ ] The line `at Module._compile`
+- [ ] The last `at` line, where the program was started
+- [ ] The first `at` line with `node:internal` in it
 :::explain
-The `at` lines are listed newest first. The first one in your own file is where to look; `node:internal` lines are
-Node's own machinery.
+The `at` lines are listed newest first, so the first one in your own file is closest to the problem. Lines with
+`node:internal` are Node's own machinery.
 :::
 :::
 
@@ -219,11 +227,12 @@ Node's own machinery.
 :::question
 A function runs without any error and returns a wrong number. What helps first?
 :::
-- [ ] Reading the error message
-- [x] Printing the values inside it, or asking it small questions in the REPL
-- [ ] Adding more code
+- [ ] Read the stack trace from the top, line by line
+- [x] Print the values inside it, or try tiny inputs
+- [ ] Change one line after another until the number is right
 :::explain
-There is no error to read. Make the hidden values visible, and test with tiny inputs where you know the answer.
+There was no error, so there is no stack trace to read. And changing lines by luck often hides a bug instead of
+repairing it. Make the hidden values visible, and test with tiny inputs where you know the answer.
 :::
 :::
 
@@ -231,9 +240,9 @@ There is no error to read. Make the hidden values visible, and test with tiny in
 :::question
 How do you leave the Node REPL?
 :::
-- [ ] Type `exit()`
+- [ ] Type `exit`, or press Escape
+- [ ] Type `quit`, or press Ctrl + S
 - [x] Type `.exit`, or press Ctrl + D
-- [ ] Close the browser
 :::explain
 `.exit` (with the dot) or Ctrl + D ends the REPL and gives you the terminal back.
 :::
@@ -249,8 +258,8 @@ tools are open), the program pauses right there.
 **console.table.** `console.table([{ title: "Neon Lanes", seconds: 198 }])` prints a neat table, with a column for
 the position, `(index)`, and one for each field: perfect for lists of songs.
 
-**Off-by-one.** Starting at 1 instead of 0, or `>=` instead of `>`: the same two mistakes, in every language, every
-day. You have now fixed both.
+**Off-by-one.** Starting at 1 instead of 0, or `>=` instead of `>`: a loop or a limit that is wrong by exactly one step.
+It is so common, in every language, that it has a name: an **off-by-one error**. You have now fixed two.
 :::
 
 :::step{type=recap title="What you can do now"}

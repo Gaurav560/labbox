@@ -105,8 +105,8 @@ count words by counting pieces, empty text has 1 word. Check for it first.
 :::question
 What is `"   ".trim().split(/\s+/).length`?
 :::
-- [ ] `0`
 - [x] `1`
+- [ ] `0`
 - [ ] `3`
 :::explain
 `trim()` leaves an empty string, and splitting an empty string gives one empty piece, so the length is 1.
@@ -165,14 +165,15 @@ furniture.
 Upper case and lower case: a printer's two type cases.
 :::
 
-A small recipe you will need next:
+To treat the first letter and the rest of a word differently, take the word apart first:
 
 ```js
-const w = "rIYA";
-const nice = w[0].toUpperCase() + w.slice(1).toLowerCase();   // "Riya"
+const w = "nEON";
+w[0]          // "n": the first letter
+w.slice(1)    // "EON": everything from position 1 to the end
 ```
 
-The first letter, made a capital, joined to the rest, made small.
+Each part is a text of its own, so you can change each one with its own method. `+` joins the two again.
 
 :::picture{name="initial-and-tail" concept="Capital first, the rest small"}
 The first letter becomes a capital; the tail becomes small letters.
@@ -185,7 +186,7 @@ In `words.js`, make `cleanName(raw)` give back the name tidied: no spaces at the
 each word with a capital first letter and small letters after.
 
 `cleanName("  riya   SHARMA ")` gives `"Riya Sharma"`, `cleanName("ARJUN")` gives `"Arjun"`, and a name that is only
-spaces gives `""`. Trim, check for empty, split on runs of spaces, fix each word, and join with single spaces.
+spaces gives `""`. The three moves of the worked example fit here too: split, change each piece, join.
 
 ```bash run
 cd /workspace/07-strings && node words.js
@@ -203,8 +204,8 @@ undefined (reading 'toUpperCase')` (we tried it).
 What is `"Mixtape".slice(1, 4)`?
 :::
 - [ ] `"Mix"`
-- [x] `"ixt"`
 - [ ] `"ixta"`
+- [x] `"ixt"`
 :::explain
 From position 1 (`i`) up to, but not including, position 4: `ixt`.
 :::
@@ -214,8 +215,9 @@ From position 1 (`i`) up to, but not including, position 4: `ixt`.
 :::question
 After `let t = "abc"; t.toUpperCase();`, what is `t`?
 :::
-- [x] `"abc"`
 - [ ] `"ABC"`
+- [x] `"abc"`
+- [ ] `undefined`
 :::explain
 Strings never change; the new `"ABC"` was thrown away. Write `t = t.toUpperCase();` to keep it.
 :::
@@ -225,8 +227,8 @@ Strings never change; the new `"ABC"` was thrown away. Write `t = t.toUpperCase(
 :::question
 What is `[..."hi🎵"].length`?
 :::
-- [ ] `4`
 - [x] `3`
+- [ ] `4`
 - [ ] `2`
 :::explain
 The spread walks real characters: `h`, `i` and the note. (`"hi🎵".length` would be 4.)

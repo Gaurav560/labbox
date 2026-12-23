@@ -43,9 +43,9 @@ cd /workspace/17-testing && node --test
 ```
 
 ```text
-✔ a whole minute (0.505114ms)
-✔ skip moves to the next song (0.489455ms)
-✖ after the last song, back to the first (0.511973ms)
+✔ a whole minute (0.702254ms)
+✔ skip moves to the next song (0.687205ms)
+✖ after the last song, back to the first (1.987652ms)
 ℹ tests 3
 ℹ suites 0
 ℹ pass 2
@@ -53,12 +53,12 @@ cd /workspace/17-testing && node --test
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 165.138921
+ℹ duration_ms 293.028566
 
 ✖ failing tests:
 
 test at skip.test.js:10:1
-✖ after the last song, back to the first (0.511973ms)
+✖ after the last song, back to the first (1.987652ms)
   AssertionError [ERR_ASSERTION]: the playlist should wrap around
 
   3 !== 0
@@ -68,8 +68,9 @@ test at skip.test.js:10:1
 
 Your timings will differ. Below this, Node prints six more `at` lines from its own test runner and a short block that
 repeats `actual: 3` and `expected: 0`; we cut them, as in chapter 1. `node --test` finds every file ending in
-`.test.js` and runs it: here, `duration.test.js` (the "whole minute" test) and `skip.test.js`. A failing test is called **red**. Read the report like a sentence: the test "after the last song, back to the
-first", in `skip.test.js` at line 10, failed; its message says why; it got `3` where it expected `0`.
+`.test.js` and runs it: here, `duration.test.js` (the "whole minute" test) and `skip.test.js`. A failing test is
+called **red**. Read the report like a sentence: the test "after the last song, back to the first", in `skip.test.js`
+at line 10, failed; its message says why; it got `3` where it expected `0`.
 :::
 
 :::step{type=task task=fix_skip title="Your turn: make it green" file="17-testing/skip.js" line="3-7"}
@@ -82,9 +83,10 @@ cd /workspace/17-testing && node --test
 
 When every line starts with `✔`, the run is **green**. Then press **Check**.
 
-The usual slip: `return index + 1 % count;` without brackets. `%` is done before `+`, like `*`, so that is
-`index + (1 % count)`, which is `index + 1` again: `nextIndex(2, 3)` still gives `3` (we tried it), and the test stays
-red. The brackets decide what the remainder is taken of.
+There is more than one right answer: an `if` for the last song, or the remainder operator `%` (chapter 4), which can
+bring a number back to 0. The usual slip with `%`: it is done before `+`, just like `*`. So `10 + 1 % 3` is `10 + 1`,
+which is 11, while `(10 + 1) % 3` is 2. With the brackets forgotten, `nextIndex(2, 3)` still gives `3` (we tried it),
+and the test stays red.
 :::
 
 :::step{type=concept title="Inside a test"}
@@ -100,6 +102,8 @@ test("a whole minute", () => {
 });
 ```
 
+- The first three lines load what the test needs: `test` and `assert` from Node, and your function from its own file.
+  `assert/strict` compares the way `===` does, so the text `"5"` is not the number `5`.
 - `test(name, fn)` registers a test. Its **name** says the rule it checks.
 - `assert.equal(actual, expected)` compares, and fails the test if they differ. In Node, **actual comes first**; the
   failure report then reads `actual !== expected`.
@@ -138,7 +142,7 @@ test("a negative limit is refused", () => {
 Here is a curious question. Your tests pass. Does that prove anything?
 
 Not by itself. A test that checks `formatDuration(60)` and nothing else passes on the correct code, and **also** passes
-on a hundred broken versions of it. So professionals test their tests: they break the code on purpose, one small
+on a hundred broken versions of it. So careful teams test their tests: they break the code on purpose, one small
 change at a time, and check that some test goes red. That is called **mutation testing**.
 
 When you press **Check** for your next task, LabBox does exactly that. It runs your `duration.test.js` on the real
@@ -152,8 +156,8 @@ might write them.
 `formatDuration` shows an hour or more as `h:mm:ss`. Which **one** input best catches a bug in where hours start?
 :::
 - [ ] `formatDuration(60)`
-- [x] `formatDuration(3600)`
 - [ ] `formatDuration(245)`
+- [x] `formatDuration(3600)`
 :::explain
 3600 seconds is exactly one hour, the first value that must show hours: `1:00:00`. Smaller inputs never reach that
 rule.
@@ -180,20 +184,21 @@ broken copy slips through, the check describes what it got wrong, so you know wh
 
 The usual slip, tried on a lab machine: `assert.throws(formatDuration(-1), RangeError)` without the arrow. Then
 `formatDuration(-1)` runs **before** `assert.throws` is even called, throws on the spot, and the test fails on the
-correct code: `✖ negative throws` with `seconds cannot be negative: -1`. The check then says your tests fail on the
-correct `formatDuration`. Write `assert.throws(() => formatDuration(-1), RangeError)`, so `assert.throws` makes the
-call and catches it.
+correct code: `✖ negative throws` with `RangeError [Error]: seconds cannot be negative: -1`. The check then says your
+tests fail on the correct `formatDuration`. Put an arrow function around the call, as in the last test of the worked
+example: then `assert.throws` makes the call itself, and catches the error.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Which files does `node --test` run?
 :::
-- [ ] Every `.js` file
-- [x] Files whose names end in `.test.js` (and a few similar patterns)
-- [ ] Only `test.js`
+- [x] Files with names such as `skip.test.js`
+- [ ] Every `.js` file in the folder and below it
+- [ ] Only the one file that is called `test.js`
 :::explain
-The runner looks for test files by name, so your app's own files are not run as tests.
+The runner finds test files by their names. Names like `skip.test.js`, `skip-test.js` and `test.js` count, and so does
+every JavaScript file in a folder called `test`. Your app's own files do not match, so they are not run as tests.
 :::
 :::
 
@@ -203,6 +208,7 @@ In `assert.equal(formatDuration(245), "4:05")`, which value is the expected one?
 :::
 - [ ] `formatDuration(245)`
 - [x] `"4:05"`
+- [ ] `245`
 :::explain
 In Node's `assert`, actual comes first and expected second.
 :::
@@ -212,24 +218,28 @@ In Node's `assert`, actual comes first and expected second.
 :::question
 Every test passes. What does that prove?
 :::
-- [ ] The code has no bugs
-- [x] The code does what these tests check, and nothing more
+- [x] The code does what these tests check
+- [ ] The code has no bugs left in it
+- [ ] The code will keep working after every change
 :::explain
-Tests only prove what they check. That is why good tests target the edges, and why mutation testing tests the tests.
+Tests only prove what they check, and nothing more. That is why good tests target the edges, and why mutation testing
+tests the tests. After the next change, run them again.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: describe, watch mode, coverage and Jest"}
 **describe.** `describe("formatDuration", () => { test(...); test(...); })` groups related tests under one heading.
 
-**Watch mode.** `node --test --watch` reruns the tests every time you save a file: red and green as you type.
+**Watch mode.** `node --test --watch` keeps running, and reruns the tests each time you save a file they use: red and
+green as you work. Ctrl + C ends it.
 
-**TAP.** Send the output into another program (`node --test | head`) and Node switches to an older, plainer format
-called TAP, with `ok 1 - ...` and `not ok 3 - ...` lines, made for programs to read. `--test-reporter=spec` keeps the
-friendly one (we saw both on the lab machine).
+**TAP.** The friendly report is made for people. For other programs there is an older, plainer format called TAP, with
+lines such as `ok 1 - a whole minute` and `not ok 3 - after the last song, back to the first`:
+`node --test --test-reporter=tap` prints it (we ran it). Up to Node 22 you got it unasked as soon as the output went
+into another program or a file; since Node 23 you have to ask for it.
 
 **Coverage.** `node --test --experimental-test-coverage` shows which lines your tests ran. A line no test runs is a
-line nobody has checked.
+line nobody has checked. (The long name is honest: Node 26 still calls this part experimental.)
 
 **Other runners.** Before `node:test` arrived (Node 18, 2022), the JavaScript world used Jest, Mocha or Vitest. They
 look almost the same: `test`, `expect(...).toBe(...)`. Everything you learned here carries over.

@@ -49,8 +49,27 @@ it arrives as the parameter `seconds`. Here is that call, step by step (we ran e
 | 4 | `return` hands it back to the caller | the call is worth `4` |
 :::
 
+:::step{type=example title="Worked example: a function that builds text"}
+A function that gives back text, with a **template literal**:
+
+```js
+function welcome(city) {
+  return `Welcome to ${city}!`;
+}
+
+welcome("Pune")   // "Welcome to Pune!"
+```
+
+1. A template literal is text between **backticks**, not between quotes. On many keyboards the backtick is the key above
+   Tab. If you cannot find it on yours, copy one from this page the first time.
+2. `${city}` puts the value of `city` into the text, right there. Between the `{` and the `}` can stand anything that
+   has a value: a name, a sum like `2 + 3`, even a call of another function.
+3. `return` hands the finished text back to the caller.
+4. The last line calls the function. What stands after `//` is a comment: it shows what the call gives back.
+:::
+
 :::step{type=try title="Run it, and forget an argument" file="02-functions/duration.js" line="6-12"}
-The second function uses the first one:
+Back to `duration.js`. Its second function calls the first one, right inside a template literal:
 
 ```js
 function describe(title, seconds) {
@@ -76,32 +95,14 @@ The second line is `0` because 59 seconds is less than a minute: `59 / 60` is `0
 down to `0`.
 
 Now look at the last line. `describe` wants two arguments and got only one. Many languages, Java among them, would
-refuse to run this at all; JavaScript just shrugs, sets the missing `seconds` to `undefined`, and carries on. `undefined / 60` is `NaN`: **Not a Number**. No
-error, just a strange answer. That is JavaScript's personality: it tries hard to keep going, so **you** have to watch
-what goes in.
-:::
-
-:::step{type=example title="Worked example: a function that builds text"}
-A function that gives back text, with a **template literal**:
-
-```js
-function welcome(city) {
-  return `Welcome to ${city}!`;
-}
-
-welcome("Pune")   // "Welcome to Pune!"
-```
-
-1. Template literals use **backticks** (the key above Tab), not quotes.
-2. `${city}` puts the value of `city` into the text, right there.
-3. `return` hands the finished text back to the caller.
-
-Your first task has exactly this shape, with different words.
+refuse to run this at all; JavaScript just shrugs, sets the missing `seconds` to `undefined`, and carries on.
+`undefined / 60` is `NaN`: **Not a Number**. No error, just a strange answer. That is JavaScript's personality: it
+tries hard to keep going, so **you** have to watch what goes in.
 :::
 
 :::step{type=task task=greet title="Your turn: greet someone"}
-Open `hello.js` and make `greet(name)` return `"Hello, <name>!"`: `greet("Asha")` gives `"Hello, Asha!"`. Mind the comma,
-the space and the exclamation mark: the check compares the text exactly.
+Open `hello.js` and make `greet(name)` return `"Hello, <name>!"`: `greet("Asha")` gives `"Hello, Asha!"`. Mind the
+comma, the space and the exclamation mark: the check compares the text exactly.
 
 ```bash run
 cd /workspace/02-functions && node hello.js
@@ -144,7 +145,7 @@ undefined
 ```
 
 The function **worked out** `42`, and then threw it away, because nothing said `return`. A function without
-`return` gives back `undefined`. This is the most common function bug in JavaScript, and now you will spot it on sight.
+`return` gives back `undefined`. This is one of the most common bugs in JavaScript, and now you will spot it on sight.
 :::
 
 :::step{type=concept title="Numbers and arithmetic"}
@@ -168,9 +169,9 @@ Seven counters fill two groups of three, with one counter left over.
 :::question
 `function twice(n) { return n * 2; }` What does `twice("7")` give back?
 :::
-- [ ] `"77"`
 - [x] `14`
-- [ ] An error
+- [ ] `"77"`
+- [ ] `NaN`
 :::explain
 `*` only works on numbers, so JavaScript quietly turns the text `"7"` into the number 7. (`+` would have joined text
 instead: chapter 3 shows that trap.)
@@ -178,8 +179,8 @@ instead: chapter 3 shows that trap.)
 :::
 
 :::step{type=task task=total_minutes title="Your turn: hours and minutes"}
-In `hello.js`, make `totalMinutes(hours, minutes)` return the total number of minutes: `totalMinutes(2, 15)` gives `135`,
-and `totalMinutes(0, 45)` gives `45`.
+In `hello.js`, make `totalMinutes(hours, minutes)` return the total number of minutes: `totalMinutes(2, 15)` gives
+`135`, and `totalMinutes(0, 45)` gives `45`.
 
 ```bash run
 cd /workspace/02-functions && node hello.js
@@ -196,9 +197,9 @@ need `* 60`.
 :::question
 What does a function without `return` give back?
 :::
-- [ ] `0`
-- [x] `undefined`
 - [ ] An error
+- [ ] The value of its last line
+- [x] `undefined`
 :::explain
 Without `return`, the caller gets `undefined`, whatever the function worked out inside.
 :::
@@ -210,9 +211,10 @@ What does `` `Hi, ${"Riya"}!` `` give?
 :::
 - [ ] `"Hi, ${Riya}!"`
 - [x] `"Hi, Riya!"`
-- [ ] An error
+- [ ] `"Hi, "Riya"!"`
 :::explain
-Inside backticks, `${...}` is replaced by its value.
+Inside backticks, `${...}` is replaced by its value. The quotes around `"Riya"` only say that it is text; they are not
+part of the value.
 :::
 :::
 
@@ -220,9 +222,9 @@ Inside backticks, `${...}` is replaced by its value.
 :::question
 A function `f(a, b)` is called as `f(1)`. What is `b` inside it?
 :::
-- [ ] `0`
 - [x] `undefined`
-- [ ] It does not run
+- [ ] `0`
+- [ ] Nothing: JavaScript refuses the call
 :::explain
 JavaScript runs it anyway, and a parameter with no value is `undefined`.
 :::

@@ -1,11 +1,11 @@
 :::step{type=story title="How does a playlist survive closing the app?"}
 Everything Mixtape knows lives in memory, and memory is wiped the moment the program ends. To keep a playlist, or to
 send it to a friend's phone, it has to leave memory and travel: into a file, across the internet, into a database.
-And there is a catch. Files and networks carry **text**, nothing else. Your beautiful objects cannot travel as they
-are.
+And there is a catch. Files and networks know nothing about JavaScript objects. What they carry easily is **text**. Your
+beautiful objects cannot travel as they are.
 
-The answer is a text format so simple that it took over the world: **JSON**. Almost every app you use sends and
-receives it all day. And a second idea comes with it: once a program grows, its code is split into **modules**, one
+The answer is a text format so simple that it took over the world: **JSON**. Many of the apps you use send and receive
+it all day. And a second idea comes with it: once a program grows, its code is split into **modules**, one
 file for each job.
 
 :::mission
@@ -62,8 +62,17 @@ JavaScript has two ways to share code between files, because modules arrived lat
 | CommonJS (Node, since 2009) | `module.exports = { f }` | `const { f } = require("./file.js")` |
 | ES modules (the standard, 2015) | `export function f() {}` | `import { f } from "./file.mjs"` |
 
-Browsers and new projects use `import` and `export`; Node supports both (`.mjs` files, or `"type": "module"` in
-`package.json`). This course uses `require`, which works in every `.js` file without any setup.
+The braces take `f` out of everything the other file shares. So `const { f } = require("./file.js");` is short for
+`const f = require("./file.js").f;`, and after it you write `f()` instead of `library.f()`. The next chapters use this
+short form often.
+
+Browsers and most new projects use `import` and `export`. Node supports both styles. A file whose name ends in `.mjs`,
+or a project with `"type": "module"` in its `package.json`, uses the new one. And since version 22.7 Node looks inside
+a plain `.js` file too: when it finds `import` or `export` there, it treats the file as an ES module, without any
+setup (we tried it). Its documentation still advises you to say it clearly in `package.json`.
+
+This course uses `require`, because a great deal of existing Node code is written that way, and you will read much of
+it. The idea is the same in both styles: a file says what it shares, and another file asks for it.
 
 Node also comes with built-in modules, named with `node:` in front: `require("node:fs")` reads and writes files
 (chapter 17), and `require("node:test")` runs tests (chapter 18).
@@ -97,8 +106,8 @@ Monsoon Drive false
 - `JSON.parse(text)` built a **new** object from that text. Same data, but `back === playlist` is `false`: it is a
   different object, like a photocopy.
 - Line four is a warning. A `Date` became text, and `skip` (undefined) and `play` (a function) **vanished**. JSON
-  only knows text, numbers, true and false, null, arrays and plain objects. (`new Date(0)` is the moment computers
-  count time from, midnight on 1 January 1970 in UTC, the world's reference time; the `Z` at the end stands for UTC.)
+  only knows text, numbers, true and false, null, arrays and plain objects. (`new Date(0)` is the moment JavaScript
+  counts time from, midnight on 1 January 1970 in UTC, the world's reference time; the `Z` at the end stands for UTC.)
 - `JSON.stringify(playlist, null, 2)` indents it with 2 spaces, for people to read.
 :::
 
@@ -120,10 +129,12 @@ SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 
 
 That was `JSON.parse("{name: 1}")`: at position 1, JSON expected a quoted property name. A trailing comma,
 `JSON.parse('{"a": 1,}')`, gives `SyntaxError: Expected double-quoted property name in JSON at position 8 (line 1
-column 9)` (we tried both on Node 22). Chapter 14 shows how to catch that error instead of crashing.
+column 9)` (we tried both). Chapter 14 shows how to catch that error instead of crashing.
 :::
 
-:::step{type=example title="Worked example: saving a song"}
+:::step{type=example title="Worked example: one song, saved and read back"}
+First the way out, from an object to text:
+
 ```js
 function saveSong(title, seconds) {
   return JSON.stringify({ title, seconds, minutes: Math.floor(seconds / 60) });
@@ -136,7 +147,23 @@ saveSong("Neon Lanes", 198)   // '{"title":"Neon Lanes","seconds":198,"minutes":
 2. Add anything worked out, like `minutes`.
 3. `JSON.stringify` it, and give back the **text**.
 
-Your `savePlaylist` task has this shape.
+Then the way back. A file saved last year may lack something that newer files have, here the artist:
+
+```js
+function artistOf(text) {
+  const song = JSON.parse(text);
+  return song.artist ?? "unknown";
+}
+
+artistOf('{"title":"Neon Lanes","artist":"The Lanes"}')   // "The Lanes"
+artistOf('{"title":"Old demo"}')                          // "unknown"
+```
+
+1. `JSON.parse` first: text has no `.artist`, only the object made from it can have one.
+2. A property that is missing in the text is `undefined` in the object, and `??` (chapter 4) puts a fallback in its
+   place.
+
+The two tasks of this chapter go the same two ways, with a whole playlist.
 :::
 
 :::step{type=task task=save_playlist title="Your turn: save a playlist"}
@@ -153,16 +180,16 @@ cd /workspace/12-modules-and-json && node playlist.js
 Before you start it prints an empty line and `[]`. Then press **Check**.
 
 The usual slip: building the object and forgetting `JSON.stringify`. The function then gives back an object, not
-text (`typeof` says `"object"`), and the check says it should give back text. Also make `count` come from the songs
-(`songs.length`): the check tries a playlist of two songs and an empty one.
+text (`typeof` says `"object"`), and the check says it should give back text. And `count` has to come from the songs you
+were given: the check tries a playlist of two songs and an empty one.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 What is `typeof JSON.stringify({ a: 1 })`?
 :::
-- [ ] `"object"`
 - [x] `"string"`
+- [ ] `"object"`
 - [ ] `"json"`
 :::explain
 JSON is text, so stringify always gives back a string.
@@ -175,7 +202,7 @@ Saved files can be old or incomplete: when the JSON has no `songs` at all, give 
 
 `loadPlaylist('{"name":"Quiet","songs":[]}')` gives `[]`, and `loadPlaylist('{"name":"Old"}')` gives `[]` too.
 
-`JSON.parse`, then chapter 11's `map`, and chapter 4's `??` for the missing songs.
+The way back of the worked example fits here. And turning every song into its title is a job you know from chapter 11.
 
 ```bash run
 cd /workspace/12-modules-and-json && node playlist.js
@@ -183,20 +210,20 @@ cd /workspace/12-modules-and-json && node playlist.js
 
 Then press **Check**.
 
-The usual slip: no `??` for the missing songs. `JSON.parse(text).songs.map(...)` on `'{"name":"Old"}'` crashes with
-`TypeError: Cannot read properties of undefined (reading 'map')` (we tried it): there is no `songs`, so there is
-nothing to `map`.
+The usual slip: no fallback for the missing songs. With `'{"name":"Old"}'` the function then crashes with `TypeError:
+Cannot read properties of undefined (reading 'map')` (we tried it): there is no `songs`, so there is nothing to `map`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 `library.js` has a `const secret` that is not in `module.exports`. What does `require("./library.js").secret` give?
 :::
-- [ ] The secret
+- [ ] The text of `secret`
+- [ ] A ReferenceError: `secret` is not defined
 - [x] `undefined`
-- [ ] An error
 :::explain
-Only what a module exports can be used from outside. Everything else stays private to its file.
+`require` gives back an object with what the module exported. `secret` is not in it, and a missing property is
+`undefined`, not an error. Everything a module does not export stays private to its file.
 :::
 :::
 
@@ -205,8 +232,8 @@ Only what a module exports can be used from outside. Everything else stays priva
 Which of these is valid JSON?
 :::
 - [ ] `{ name: "Asha" }`
-- [ ] `{ 'name': 'Asha' }`
 - [x] `{ "name": "Asha" }`
+- [ ] `{ 'name': 'Asha' }`
 :::explain
 JSON needs double quotes around every key and every piece of text.
 :::
@@ -216,17 +243,17 @@ JSON needs double quotes around every key and every piece of text.
 :::question
 What happens to a function stored in an object when you `JSON.stringify` it?
 :::
-- [ ] It becomes text
+- [ ] It becomes the text of its code
+- [ ] `JSON.stringify` throws an error
 - [x] It disappears
-- [ ] An error
 :::explain
 JSON has no functions, so stringify leaves that property out (just like `undefined`).
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: package.json, npm and JSON everywhere"}
-**package.json.** Every Node project has one: a JSON file with the project's name, its scripts, and the libraries it
-needs.
+**package.json.** Nearly every Node project has one: a JSON file with the project's name, its scripts, and the
+libraries it needs.
 
 **npm.** The Node package registry, with millions of free packages, more than any other language's: `npm install`
 downloads what `package.json` lists into a `node_modules` folder, and `require` finds it there.
