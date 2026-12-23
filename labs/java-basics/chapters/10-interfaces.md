@@ -68,7 +68,7 @@ shapes"): one call, a different behaviour for each kind of object. Add a `Magazi
 for it without a single change.
 :::
 
-:::step{type=concept title="When one file is not enough" file="10-interfaces/Shapes.java" line="1-15"}
+:::step{type=concept title="When one file is not enough" file="10-interfaces/Shapes.java" line="11-17"}
 Your task lives in four files, one type each, which is how real Java projects are laid out:
 
 | File | What it is |
@@ -78,26 +78,41 @@ Your task lives in four files, one type each, which is how real Java projects ar
 | `Circle.java` | a circle, `implements Shape` |
 | `Shapes.java` | `totalArea`, and a `main` with the library's floor plan |
 
-`java Shapes.java` runs one file, and that file uses three others, so in Java 21 it cannot find them. We tried it:
+Run the one with the `main`:
 
-```text
-Shapes.java:7: error: cannot find symbol
-    public static double totalArea(List<Shape> shapes) {
-                                        ^
-  symbol:   class Shape
+```bash run
+cd /workspace/10-interfaces && java Shapes.java
 ```
 
-(Java 22 and later can launch a program of several source files this way; your lab runs Java 21.) The fix is the
-two-step you met in chapter 1: **compile** all the files with `javac`, then **run** the class with the `main`:
+```text
+Reading room: 0.0
+Round room: 0.0
+Library floor: 0.0 square metres
+```
+
+It says 0.0, because every `area()` still gives 0. But notice something: you named one file, and it uses three others.
+How did Java find them? By their names. The type `Shape` must live in a file called `Shape.java`, so that is where Java
+looks. (It does so since Java 22. We tried the same command on Java 21, and it stopped with `cannot find symbol`.)
+
+`java Shapes.java` compiles in memory, runs, and throws the compiled classes away. That is right for trying things
+out. A finished program is **compiled once** and then run many times, often on a computer that never sees your source
+files. Those are the two steps you met in chapter 1, now for a whole folder:
 
 ```bash run
 cd /workspace/10-interfaces && javac -d out *.java && java -cp out Shapes
 ```
 
-- `javac -d out *.java` compiles every `.java` file here and puts the `.class` files in a folder called `out`.
+```text
+Reading room: 0.0
+Round room: 0.0
+Library floor: 0.0 square metres
+```
+
+- `javac -d out *.java` compiles **every** `.java` file here, also one that `Shapes` does not use, and puts the
+  `.class` files in a folder called `out`.
 - `java -cp out Shapes` runs the class `Shapes`; `-cp` (the **class path**) tells Java where the `.class` files are.
 
-Right now it prints `Library floor: 0.0 square metres`, because every `area()` still says 0.
+This is how real projects are built, by hand or by a tool (chapter 17), so from here on you do it this way too.
 :::
 
 :::step{type=example title="Worked example: a square keeps the promise"}
@@ -118,8 +133,9 @@ public class Square implements Shape {
 }
 ```
 
-1. `implements Shape` is the signature on the promise. Leave `area()` out, and `javac` refuses: `Square is not
-   abstract and does not override abstract method area() in Shape`.
+1. `implements Shape` is the signature on the promise. Leave `area()` out, and `javac` refuses:
+   `error: Square is not abstract and does not override abstract method area() in Shape`. In plain words: you promised
+   an `area()`, and there is none.
 2. `@Override` tells Java "this method keeps a promise". Misspell it as `aera()`, and you get a compile error,
    `method does not override or implement a method from a supertype`, instead of a silent second method that
    nobody calls. (We tried both: misspelling the method gives both errors at once.)
@@ -130,15 +146,19 @@ public class Square implements Shape {
 Open `Rect.java` and `Circle.java` and make each `area()` give the right answer:
 
 - a rectangle: width times height, so `new Rect(3, 4).area()` gives `12.0`;
-- a circle: pi times the radius squared, with `Math.PI`, so `new Circle(2).area()` gives about `12.566`
-  (exactly, Java prints `12.566370614359172`).
+- a circle: pi times the radius squared, with `Math.PI`, so `new Circle(3).area()` gives about `28.274`
+  (exactly, Java prints `28.274333882308138`).
 
 ```bash run
 cd /workspace/10-interfaces && javac -d out *.java && java -cp out Shapes
 ```
 
-Then press **Check**. The usual slip: `radius * 2 * Math.PI`, which is the distance around the circle, not its
-area. Squaring is `radius * radius`.
+The first two lines call your two methods. The reading room is 8 by 5 metres, so it must say `40.0`, and the round room has
+a radius of 3, so it must say `28.274333882308138`. (The last line still says `0.0`: the adding up is your next task.) Then
+press **Check**.
+
+The usual slip: `radius * 2 * Math.PI`, which is the distance around the circle, not its area. For a radius of 3 that
+gives 18.8. Squaring is `radius * radius`.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -159,9 +179,8 @@ The variable's type is `Shape`, but the object is a `Circle`, and Java always ru
 In `Shapes.java`, make `totalArea(shapes)` add up the areas of any list of shapes, rounded to two decimals (chapter
 3's `Math.round(x * 100) / 100.0`). An empty list gives `0.0`.
 
-A list with `new Rect(3, 4)` and `new Circle(1)` gives `15.14` (12 + 3.14159...). With both tasks done, the floor
-plan in `main` (a reading room of 8 by 5 metres, 40 square metres, and a round corner with radius 2, 12.566...)
-prints `Library floor: 52.57 square metres`.
+A list with `new Rect(3, 4)` and `new Circle(1)` gives `15.14` (12 + 3.14159...). With both tasks done, the last line of
+the program adds up the two rooms, 40 and 28.274..., and prints `Library floor: 68.27 square metres`.
 
 ```bash run
 cd /workspace/10-interfaces && javac -d out *.java && java -cp out Shapes
@@ -208,28 +227,75 @@ A class can `extend` only **one** class, but `implement` as many interfaces as i
 Java teams reach for interfaces first and keep `extends` for real "is a" families.
 :::
 
+:::step{type=try title="Every object is an Object" file="10-interfaces/Anything.java" line="5-18"}
+`Member` has no `extends`, and still it has a parent. When you write none, Java takes the class at the top of the
+family tree, which is simply called **`Object`**. So every object you will ever make is an `Object`, and gets its
+methods for free. You have met three of them: `toString()` (what `println` shows), `equals` and `hashCode`.
+
+Open `Anything.java`, the library's lost-property box. Anything at all can be in there, so it is an array of `Object`:
+
+```java
+Object[] box = {"a blue scarf", new Book("Dune"), new Umbrella()};
+for (Object thing : box) {
+    System.out.println(thing);
+    if (thing instanceof Book b) {
+        System.out.println("  a book: put " + b.title() + " back on its shelf");
+    }
+}
+```
+
+```bash run
+cd /workspace/10-interfaces && java Anything.java
+```
+
+```text
+a blue scarf
+Book[title=Dune]
+  a book: put Dune back on its shelf
+Umbrella@4206a205
+```
+
+1. **`println(thing)` calls `toString()`.** A string and a record have a readable one. `Umbrella` wrote none, so it uses
+   the one from `Object`: the class name, an `@` and a code (yours may be another one).
+2. **`thing instanceof Book b`** asks: is this thing a `Book`? If so, it gets a second name, `b`, of the type `Book`.
+   You need that name: through `thing` you can only call what every object has. `thing.title()` does not compile
+   (`error: cannot find symbol`, and below it `symbol: method title()`), because not everything has a title.
+
+Now give the umbrella a voice. Add this method to the class `Umbrella` at the bottom of the file, and run it again:
+
+```java
+@Override
+public String toString() {
+    return "a " + colour + " umbrella";
+}
+```
+
+The last line becomes `a red umbrella`. You replaced a method of the parent, just as `Student` replaced `maxBooks()`.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 What does an interface contain?
 :::
-- [ ] Fields and their values
-- [x] Methods that every implementing class must provide
-- [ ] A `main` method
+- [ ] Finished code that all its classes share
+- [x] Methods that each class must write itself
+- [ ] Fields, with the values they start with
 :::explain
-An interface lists methods (normally without bodies). Each class that implements it writes the bodies.
+An interface lists methods (normally without bodies), and each class that implements it writes the bodies. To share
+finished code and fields, use a parent class and `extends`.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-Why does `java Shapes.java` fail here, while `javac -d out *.java && java -cp out Shapes` works?
+`java Shapes.java` runs the program too. What do you get from `javac -d out *.java` that it does not give you?
 :::
-- [ ] `Shapes.java` has an error
-- [x] The single-file launcher compiles only that one file, and `Shapes` needs the other three
-- [ ] `java` cannot run interfaces
+- [ ] It finds the other files the program needs
+- [ ] It runs `main` as soon as it has compiled everything
+- [x] It keeps the compiled `.class` files, to run again later
 :::explain
-`java File.java` is for one-file programs. A program made of several files is compiled together with `javac`
-first.
+Both find the other files. But `java Shapes.java` compiles in memory and keeps nothing, while `javac` writes `.class`
+files that you can run again, or give to somebody else. `javac` runs nothing by itself.
 :::
 :::
 
@@ -256,6 +322,20 @@ new methods to `List` without breaking every program that implemented it.
 **Sealed interfaces.** `sealed interface Shape permits Rect, Circle` says these are the **only** shapes there will
 ever be. Java then checks that a `switch` over a shape handles every kind (chapter 12 shows switch on types).
 
+**Check first, then call the parent.** In a child class, `super(...)` used to be the very first line of the constructor,
+always. Since Java 25 you may check the values before it:
+
+```java
+Student(String name) {
+    if (name.isBlank()) {
+        throw new IllegalArgumentException("a student needs a name");
+    }
+    super(name);
+}
+```
+
+On Java 21 the same code stops with `error: call to super must be first statement in constructor` (we tried both).
+
 **Interfaces everywhere.** `List`, `Map`, `Comparable`, `Runnable`: most of the Java library you will meet next is
 interfaces, and Spring Boot is built almost entirely on them.
 :::
@@ -267,6 +347,7 @@ You can now:
 - Put different kinds of objects in one list and let each answer in its own way (polymorphism).
 - Compile a program of several files with `javac -d out *.java` and run it with `java -cp out`.
 - Share code with `extends` and `super`, and say why interfaces usually come first.
+- Say what every object gets from `Object`, and ask what an object is with `instanceof`.
 
 :::photo{src="/lesson-images/java/java-10-sketch.webp" alt="Sketchnote: Interfaces. An interface lists methods, usually without bodies; each class that implements it writes its own version. Flow: interface Shape, Rect implements Shape, Circle implements Shape, a List of Shape called floor, s.area() for each. Remember: Java runs the method of the real object; @Override turns a misspelt method into a compile error; javac -d out *.java, then java -cp out Shapes; extends one class, implements many interfaces." ai="true"}
 One page of notes for this chapter.

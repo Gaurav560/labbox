@@ -5,7 +5,7 @@ one feature, without breaking anything else.
 
 That is this chapter. Shelf's previous developer left two things behind: a `Book` class with a bug that makes the
 same book appear twice, and a half-finished monthly report for the library's spending. Everything you need is in
-the seventeen chapters behind you.
+the eighteen chapters behind you.
 
 :::mission
 Fix the inherited `Book` class, then write `Report.monthly`, which turns a month of messy spending data into one
@@ -34,13 +34,17 @@ same hash code: false
 books in the set: 2
 ```
 
-The two books are **equal**: same ISBN, and the `equals` the previous developer wrote compares exactly that. Yet a set, which keeps one
-of each, holds **two**. The middle line is the clue. To see why it matters, you need to know how a `HashSet`
-finds anything at all.
+The first value of each book is its **ISBN**, the long number you find at the barcode on the back of a book. Every
+edition of a book in the world has its own.
+
+So the two books are **equal**: the ISBN is the same, and the `equals` that the previous developer wrote compares exactly
+that. Yet a set, which keeps one of each, holds **two**. The middle line is the clue. To see why it matters, you need to
+know how a `HashSet` finds anything at all.
 :::
 
 :::step{type=concept title="First the shelf, then the book"}
-This is the Long Room of Trinity College Library in Dublin, home to about 200,000 of its oldest books. Look at the
+This is the Long Room of Trinity College Library in Dublin. For a long time its shelves held about 200,000 of the
+library's oldest books. (Most of them have been moved out for now, so that the old building can be restored.) Look at the
 end of each bookcase: a column of letters runs up it, `aa`, `bb`, `cc`..., one for each shelf.
 
 :::photo{src="/lesson-images/java/long-room-library.webp" alt="The Long Room of the Old Library at Trinity College Dublin: a long hall with a curved wooden ceiling, tall bookcases on both sides, each bay marked with letters, and marble busts along the aisle" credit="Diliff" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File:Long_Room_Interior,_Trinity_College_Dublin,_Ireland_-_Diliff.jpg"}
@@ -54,8 +58,9 @@ and they only search there. Call that place a "bay". A `HashSet` (and a `HashMap
 2. Only inside that bay does it compare with `equals`.
 
 So the rule every Java class must keep is: **objects that are equal must have the same hash code**. `Book` broke it.
-It wrote its own `equals`, but kept the hash code it inherited from `Object`, which is different for every object.
-Two equal books were sent to two different bays, so the set never compared them, and kept both.
+It has its own `equals`, but it still uses the hash code that every class gets from `Object` (chapter 10). That one knows
+nothing about ISBNs: two objects nearly always get two different numbers, whatever is inside them. So the two equal books
+were sent to two different bays, the set never compared them, and it kept both.
 :::
 
 :::step{type=example title="Worked example: equals and hashCode, always together"}
@@ -75,11 +80,21 @@ public int hashCode() {
 }
 ```
 
-1. `equals` decides what "the same card" means: the same `number`.
-2. `hashCode` is built from **exactly the same field**. Equal cards then always land in the same bay.
-3. `Objects.hash(a, b, ...)` builds a hash code from any number of fields, objects included.
+1. Somebody may compare a card with anything at all, so the parameter is an `Object` (chapter 10). `this == o` asks: is it
+   the very same object? Then the answer is `true` at once.
+2. `o instanceof Card other` asks: is it a card? If so, it is called `other` from here on. The `!` in front turns the
+   question round: everything that is **not** a card gives `false`.
+3. The last line decides what "the same card" means: the same `number`.
+4. `hashCode` is built from **exactly the same field**. Equal cards then always get the same number, and land in the same
+   bay.
 
-Write one, write both: it is the oldest rule in Java. (Records, chapter 9, write both for you.)
+We made two cards with the number 17 and put both into a `HashSet`. `a.equals(b)` gave `true`, and the set held one card.
+
+Which number do you give back? For an `int` field, Java has `Integer.hashCode(number)`. A text brings its own:
+`name.hashCode()`. And for one or more fields of any type there is `Objects.hash(a, b, ...)`, which needs
+`import java.util.Objects;` at the top of the file.
+
+Write one, write both: that is one of the oldest rules in Java. (Records, chapter 9, write both for you.)
 :::
 
 :::step{type=task task=fix_book title="Your turn: fix the inherited Book"}
@@ -102,10 +117,12 @@ The report is the biggest method you have written, and that is exactly when to s
 before any code. Open `MonthlyReport.java`: it is a record (chapter 9) of five values. Then the plan:
 
 1. Read every line (chapter 16). The header is line 1, so the data starts at line 2.
-2. For each line: skip it if blank. Split it with `split(",", -1)`. If the category is empty or the amount is not a
-   number (chapter 13's try and catch), remember the **line number** and skip it.
+2. For each line: a blank line is no mistake, so skip it and say nothing. Split every other line with `split(",", -1)`. If
+   the category is empty or the amount is not a number (chapter 13's try and catch), remember the **line number**, and leave
+   the row out.
 3. From the good rows: add the total, count them, and total per category with `merge`.
-4. Round to two decimals, work out the average (0 when there are no good rows), and return one `MonthlyReport`.
+4. Work out the average (0 when there are no good rows). Round to two decimals, also each total per category (chapter 16's
+   walk through a map), and return one `MonthlyReport`.
 
 Every step is a chapter you have done. The only new trick is the line numbers.
 :::
@@ -148,8 +165,8 @@ date,category,amount
 ```
 :::
 - [ ] Only line 4 (`abc`)
-- [x] Lines 3 and 4
 - [ ] Lines 1, 3 and 4
+- [x] Lines 3 and 4
 :::explain
 Line 3 has no category and line 4 has no number, so neither can go in the report. The header is not data, so it is
 never a bad line. Reporting **which** lines were skipped lets someone fix the file instead of wondering why the
@@ -158,7 +175,7 @@ totals look low.
 :::
 
 :::step{type=try title="Size up the data"}
-Before writing code against a file, look at it. Two classic terminal tools help:
+Before writing code against a file, look at it. A few small terminal programs help:
 
 ```bash run
 cd /workspace/18-capstone && wc -l expenses.csv && cut -d, -f2 expenses.csv | sort | uniq -c | sort -rn
@@ -176,8 +193,16 @@ cd /workspace/18-capstone && wc -l expenses.csv && cut -d, -f2 expenses.csv | so
       1 category
 ```
 
-46 lines. `cut -d, -f2` takes the second column, and `uniq -c` counts each value. The two blank categories are one
-blank line and one row with no category; `category` is the header. Your report should find 41 good rows.
+How to read that command: `wc -l` counts the lines, 46. Then a chain of programs works on the file, and each `|` hands the
+output of one program to the next.
+
+- `cut -d, -f2` cuts every line at its commas and keeps the second piece, the category.
+- `sort` puts equal words next to each other. That is needed, because `uniq -c` counts only neighbours.
+- `sort -rn` puts the biggest number at the top.
+
+The two without a name are the blank line and the row with no category. `category` itself is the header. Of the 46 lines,
+one is the header, one is blank and three are bad (one has no category, one no amount, and one says `abc`). So your report
+should find 41 good rows.
 :::
 
 :::step{type=task task=monthly_report title="Your turn: the monthly report"}
@@ -189,7 +214,7 @@ In `Report.java`, make `monthly(path)` give back a `MonthlyReport` with:
 | `count` | how many good rows |
 | `average` | total divided by count, rounded to 2 decimals, or `0` when there are none |
 | `perCategory` | the total per category, rounded to 2 decimals |
-| `badLines` | the line numbers of rows with an empty category or a bad amount; blank lines are skipped, not reported |
+| `badLines` | the line numbers of the rows with an empty category or a bad amount. A blank line is skipped, not reported, but it still counts as a line |
 
 For the five lines in "Guess first", it gives a total of `18120.0`, a count of `2`, an average of `9060.0` and bad
 lines `[3, 4]`. Right now the starter prints zeros, `null` and `[]`. On the real file:
@@ -209,15 +234,77 @@ line after it then comes out one too small, `[15, 23, 31]`. The worked example's
 avoids it, because the blank line stays in the list.
 :::
 
+:::step{type=try title="One more round: a test that guards your report"}
+Both tasks are done, and Check does not look at this step. It is here because a real team would not stop yet. In a month
+somebody changes `Report`, and nobody remembers the blank line 9. You know the answer from chapter 18: a test.
+
+**1. Bring the report into a project that can run tests.** Chapter 18's project can. This copies your two files into it, and
+`sed -i '1i ...'` writes a package line above the first line of each copy:
+
+```bash run
+cd /workspace/18-capstone && cp Report.java MonthlyReport.java ../17-testing/src/main/java/shelf/ && cd ../17-testing/src/main/java/shelf && sed -i '1i package shelf;' Report.java MonthlyReport.java && head -3 MonthlyReport.java
+```
+
+```text
+package shelf;
+import java.util.List;
+import java.util.Map;
+```
+
+**2. Write the test.** In the file list, open `17-testing/src/test/java/shelf`, make a new file there called
+`ReportTest.java`, and give it this:
+
+```java
+package shelf;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class ReportTest {
+    @Test
+    void aBadRowIsNamedByItsLine() throws IOException {
+        Path file = Files.createTempFile("month", ".csv");
+        Files.write(file, List.of(
+                "date,category,amount",
+                "2026-03-02,food,120",
+                "",
+                "2026-03-03,travel,abc"));
+        assertEquals(List.of(4), Report.monthly(file).badLines());
+    }
+}
+```
+
+The test brings its own small file. `Files.createTempFile` makes an empty one in the computer's folder for temporary files,
+and `Files.write` puts four lines into it. The third one is blank, so the bad row is line 4.
+
+**3. Run all the tests of the project:**
+
+```bash run
+cd /workspace/17-testing && mvn -o -q test
+```
+
+Silence means green. Now make sure that this test **can** fail. In the copy, `17-testing/src/main/java/shelf/Report.java`,
+make the line number one too small, and run the tests again. We did, and the test said
+`expected: <[4]> but was: <[3]>`. Put it back, and your report is guarded.
+
+Want to go on? Write a second test on your own: a file with only the header. What should `count` and `average` be?
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Two objects are `equals`. What must be true of their `hashCode()`?
 :::
-- [ ] Nothing
 - [x] They must be the same
 - [ ] They must be different
+- [ ] Nothing: a set asks only `equals`
 :::explain
-Equal objects must report the same hash code, or hash-based collections look in the wrong bay.
+Equal objects must give the same hash code. A `HashSet` asks for that number first, and only then compares with `equals`. With
+two different numbers it looks in the wrong bay, and never compares them at all.
 :::
 :::
 
@@ -225,11 +312,12 @@ Equal objects must report the same hash code, or hash-based collections look in 
 :::question
 What is the safest first step when fixing someone else's class?
 :::
-- [ ] Rewrite it from scratch
-- [x] Run it on a tiny example and see exactly how it fails
-- [ ] Delete the parts you do not understand
+- [ ] Tidy up the code, so that you can read it better
+- [x] Run it small, and see exactly how it fails
+- [ ] Change the line that looks wrong, and see if it helps
 :::explain
-Seeing the exact failure (chapter 6) points you to the one thing to change, and keeps the fix small and safe.
+Seeing the exact failure (chapter 6) points you to the one thing to change, and keeps the fix small and safe. Tidying first
+changes code that works, and a guess can hide the bug instead of removing it.
 :::
 :::
 
@@ -237,10 +325,13 @@ Seeing the exact failure (chapter 6) points you to the one thing to change, and 
 :::question
 Two different books happen to have the same hash code. Is that a bug?
 :::
-- [x] No: they share a bay, and `equals` tells them apart
-- [ ] Yes: hash codes must be unique
+- [x] No: `equals` tells the two apart
+- [ ] Yes: every object needs its own number
+- [ ] Yes: the set would keep only one of them
 :::explain
-Hash codes only pick the bay. Different objects may share one (that is called a collision); equal objects must.
+The hash code only picks the bay, and one bay can hold several books (that is called a collision). There `equals` compares
+them and finds that they differ, so the set keeps both. It is the other way round that must never happen: equal objects with
+different numbers.
 :::
 :::
 
@@ -253,13 +344,13 @@ You now know the Java that professional code is made of. The natural next steps:
 - **Concurrency**: threads, and Java 21's virtual threads, which let one program serve thousands of people at once.
 - **The JVM itself**: memory, garbage collection, and why a Java program gets faster the longer it runs.
 
-And Duke, the waving mascot from chapter 1, has been on every one of those journeys since Java was first released, in 1995.
+And Duke, the waving mascot from chapter 1, has been on every one of those journeys since Java was announced, in 1995.
 :::
 
 :::step{type=recap title="Course complete"}
 You can now:
 
-- Read code you did not write: run it small, compare what it does with what it should do, and fix one line.
+- Read code you did not write: run it small, compare what it does with what it should do, and add only what is missing.
 - Keep `equals` and `hashCode` together, and explain how a `HashSet` finds things.
 - Plan a multi-part method in plain words first, then build it from parts you know.
 - Write Java from your first `println` to packages, Maven, tests and a real report.
@@ -268,6 +359,6 @@ You can now:
 One page of notes for this chapter.
 :::
 
-That is Java from zero, all eighteen chapters. Shelf started as two lines of `println`; it ends as a tested Maven
-project that reads real data. Well done.
+That is Java from zero, all nineteen chapters. Shelf started as two lines of `println`. Now it reads real files, says which
+lines in them are broken, and you know how to build it, test it and hand it to somebody. Well done.
 :::

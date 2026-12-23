@@ -43,7 +43,9 @@ reverse of chapter 11's boxing, called unboxing). Try `String number = shelf.sec
 refuses: `incompatible types: Integer cannot be converted to String` (we tried it).
 
 Methods can be generic too. `static <T> T firstOr(List<T> items, T fallback)` works for a list of anything, and
-promises to give back the same type it was given.
+promises to give back the same type it was given. It made the last line of the output: the first list begins with Asha, and
+the second one is empty, so the fallback came back, `nobody`. (`List.<String>of()` in line 17 is an empty list of strings.
+With nothing in the list to show its type, the code says the type itself.)
 :::
 
 :::step{type=concept title="A record that checks its values" file="12-generics-records-enums/Loan.java" line="2-5"}
@@ -66,6 +68,8 @@ Because records can never change after they are made, one check here protects th
 :::
 
 :::step{type=example title="Worked example: a rating from 1 to 5 stars"}
+Members can rate a book. The member's name should be tidy, and nobody can give 9 stars:
+
 ```java
 public record Rating(String member, int stars) {
     public Rating {
@@ -130,6 +134,8 @@ year, and the compiler points you at every switch that needs a new arm.
 :::
 
 :::step{type=try title="Values, names and a refusal" file="12-generics-records-enums/Days.java" line="14-23"}
+Run the whole file. Its last line asks for a genre that is not on the list, so it ends with a crash, on purpose:
+
 ```bash run
 cd /workspace/12-generics-records-enums && java Days.java
 ```
@@ -183,10 +189,10 @@ Chapter 7's `split("\\s+")` and `String.join` will help with the middle rule.
 cd /workspace/12-generics-records-enums && java Genre.java
 ```
 
-Right now both lines print `null`. Then press **Check**.
+Right now both lines print `null`. When it works, they print `FANTASY` and `SCIENCE_FICTION`. Then press **Check**.
 
 The usual slip: `.replace(" ", "_")` instead of split and join. With one space it works, but `"  science   fiction "`
-becomes `SCIENCE___FICTION` (three underscores), and `valueOf` refuses it: `No enum constant ...SCIENCE___FICTION`
+becomes `SCIENCE___FICTION` (three underscores), and `valueOf` refuses it: `No enum constant Genre.SCIENCE___FICTION`
 (we tried it).
 :::
 
@@ -224,21 +230,23 @@ Planet Earth: 550 minutes
 an atlas of Goa
 ```
 
-`case Book b` means "if it is a Book, call it `b`". `when` adds a condition, and the arms are tried from the top, so
-the long-book arm must come first. As with enums, leave out `Atlas` and `javac` refuses with the same "does not
-cover all possible input values" (we tried it): it knows every kind there is. This is Java 21, and it is the newest thing in this course.
+`case Book b` means "if it is a Book, call it `b`": the same question as chapter 10's `instanceof Book b`, now for every
+kind in one place. `when` adds a condition, and the arms are tried from the top, so the long-book arm must come first.
+As with enums, leave out `Atlas` and `javac` refuses with the same "does not cover all possible input values" (we tried
+it): it knows every kind there is. Switching on the kind of thing has been in Java since version 21 (2023), so older code
+does the same with a row of `if`s.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
-Why is `Genre.FANTSY` better than the text `"Fantsy"`?
+Someone writes `Genre.FANTSY` in the code. What happens?
 :::
-- [ ] It runs faster
-- [x] It does not compile, so the typo is caught before the program runs
-- [ ] It is shorter
+- [ ] The value is `null`
+- [x] The file does not compile
+- [ ] `valueOf` throws an exception
 :::explain
-An enum lists its values once. Any name that is not on the list is a compile error, while a typo in text is just
-more text.
+An enum lists its values once, and a name that is not on the list is a compile error, before the program ever runs.
+`valueOf` is for text that comes in **while** it runs: that one throws.
 :::
 :::
 
@@ -246,9 +254,9 @@ more text.
 :::question
 In a record's compact constructor, what does `title = title.strip();` do?
 :::
+- [ ] Nothing: a record can never change
 - [x] The field gets the stripped title
-- [ ] Nothing: records can never change
-- [ ] It is a compile error
+- [ ] It does not compile
 :::explain
 Inside the compact constructor the values are not stored yet, so you may replace them. Once the record exists, its
 values can never change.
@@ -257,13 +265,15 @@ values can never change.
 
 :::step{type=predict title="Quick check (3 of 3)"}
 :::question
-What is `T` in `static <T> T firstOr(List<T> items, T fallback)`?
+The method is `static <T> T firstOr(List<T> items, T fallback)`. You call it with a `List<Integer>` and `0`. What type
+does it give back?
 :::
-- [ ] A class called T
-- [x] A blank for a type, filled in each time the method is used
-- [ ] The word "text"
+- [ ] `Object`
+- [ ] `T`
+- [x] `Integer`
 :::explain
-`T` is a type parameter. Call it with a `List<String>` and T is `String`; with a `List<Integer>`, T is `Integer`.
+`T` is a type parameter: a blank, filled in each time the method is used. With a `List<Integer>`, T is `Integer`, in the
+list, in the fallback and in the answer. With a `List<String>` it would be `String`.
 :::
 :::
 

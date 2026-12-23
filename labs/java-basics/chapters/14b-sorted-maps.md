@@ -284,19 +284,19 @@ The usual slips (we tried each against the check):
 - no `reversed()`: `[Emma, Ulysses, It]`, the fewest loans first;
 - `reversed()` at the very end: `[Dune, Matilda, It]`, ties Z to A;
 - no `limit(n)`: all five titles;
-- no `<String, Integer>`: the compile error above.
+- no `<String, Integer>`: the compile error above, for the whole file, so the first task turns red too.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 You need a map you can print for the librarian, keys in alphabetical order. Which class?
 :::
+- [ ] `LinkedHashMap`
 - [ ] `HashMap`
 - [x] `TreeMap`
-- [ ] `List`
 :::explain
 A `TreeMap` keeps its keys sorted at all times. A `HashMap` stores keys by their hash codes, an order that means
-nothing to a person.
+nothing to a person. A `LinkedHashMap` (chapter 11) keeps the order in which you put them in.
 :::
 :::
 

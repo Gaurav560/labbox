@@ -1,0 +1,132 @@
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import javax.tools.ToolProvider;
+
+/**
+ * Chapter 18. The learner's tests of lateFee must pass on the correct code and catch three planted bugs (tests/fines);
+ * they run with JUnit's own console program from the offline repository. canRenew in Renewals.java must be repaired.
+ */
+public class CheckTesting {
+    static final String JUNIT = "/opt/m2/org/junit/platform/junit-platform-console-standalone/6.1.3/junit-platform-console-standalone-6.1.3.jar";
+    static final Path FINES = Path.of("/check/tests/fines");
+
+    /** The three broken copies of lateFee, and what to say when no test notices one. */
+    static final String[][] BROKEN = {
+        {"nocap", "it forgets the limit of 100 rupees, so a book that is a whole year late costs 1804. Test a book that is very late."},
+        {"lateweek", "the higher rate starts one day too late, so 8 days late costs 16 instead of 19. Test the first day after the first week."},
+        {"negative", "it quietly gives 0 for -1 days instead of refusing. Test with assertThrows that a negative number is refused."},
+    };
+
+    public static void main(String[] args) throws Exception {
+        L.packages = true;
+        L.run(args,
+                L.slowTask("test_late_fee", 160, CheckTesting::testLateFee),
+                L.task("fix_renewal", CheckTesting::fixRenewal));
+    }
+
+    static void testLateFee() throws Exception {
+        Path folder = L.folder.resolve("src/test/java/shelf");
+        if (!Files.isRegularFile(folder.resolve("FinesTest.java"))) throw L.no("src/test/java/shelf/FinesTest.java is missing. Your tests for lateFee go there.");
+        Path good = compile(folder);
+        L.Ran r = junit(good, 45);
+        L.OUT.println("Your tests on the correct lateFee:");
+        L.echo(tree(r.out()));
+        if (r.late()) throw L.no("your tests did not finish within 45 seconds. Is there a loop in one of them that never ends?");
+        if (r.code() == 2) throw L.no("JUnit found no test in FinesTest.java. A test is a method with @Test on the line above it.");
+        if (r.code() != 0) {
+            throw L.no("one of your tests fails on the correct lateFee: " + failure(r.out() + r.err()) + ". So the test itself is wrong. Work out its number from the rules once more: 2 a day for 7 days, then 5 a day, at most 100, and no negative days.");
+        }
+        List<String> missed = new ArrayList<>();
+        for (int i = 0; i < BROKEN.length; i++) {
+            Path broken = Files.createTempDirectory("broken");
+            copy(good, broken);
+            Path fines = FINES.resolve(BROKEN[i][0]).resolve("Fines.java");
+            if (ToolProvider.getSystemJavaCompiler().run(null, null, null, "-d", broken.toString(), fines.toString()) != 0) throw new IllegalStateException("could not build " + fines);
+            boolean caught = junit(broken, 30).code() != 0;  // a test that fails, or one that never ends
+            L.OUT.println("Broken copy " + (i + 1) + " of " + BROKEN.length + ": " + (caught ? "caught" : "not noticed, all your tests pass"));
+            if (!caught) missed.add(BROKEN[i][1]);
+        }
+        if (missed.isEmpty()) return;
+        int unmarked = withoutTest(Files.readString(folder.resolve("FinesTest.java")));
+        throw L.no("your tests pass on the correct lateFee, and they caught " + (BROKEN.length - missed.size()) + " of the " + BROKEN.length + " broken copies. In one that slipped through, " + missed.get(0)
+                + (unmarked == 0 ? "" : " (JUnit runs only methods with @Test above them, and " + unmarked + (unmarked == 1 ? " method in your file has" : " methods in your file have") + " none.)"));
+    }
+
+    /** Compiles the tests of lateFee together with the correct Fines, and returns the folder with the classes. */
+    static Path compile(Path tests) throws Exception {
+        Path out = Files.createTempDirectory("tests");
+        List<String> command = new ArrayList<>(List.of(L.javaBin("javac"), "-J-XX:TieredStopAtLevel=1", "-J-XX:+UseSerialGC", "-Xdiags:verbose", "-cp", JUNIT, "-sourcepath",
+                L.folder.resolve("src/test/java") + ":" + L.folder.resolve("src/main/java"), "-d", out.toString(), FINES.resolve("good/Fines.java").toString()));
+        try (Stream<Path> all = Files.list(tests)) {
+            for (Path p : all.sorted().toList()) {
+                String name = p.getFileName().toString();
+                if (name.equals("FinesTest.java") || name.endsWith("Test.java") && Files.readString(p).contains("lateFee")) command.add(p.toString());
+            }
+        }
+        L.Ran r = L.start(tests, 45, command);
+        if (r.code() != 0) {
+            String said = (r.out() + r.err()).replace(L.folder + "/", "");
+            L.echo(said);
+            throw L.no(L.compileMessage("FinesTest.java", said) + " The whole message is in Output." + L.theLine(said));
+        }
+        return out;
+    }
+
+    static L.Ran junit(Path classes, int seconds) throws Exception {
+        return L.start(classes, seconds, List.of(L.javaBin("java"), "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-jar", JUNIT, "execute", "--disable-banner", "--disable-ansi-colors",
+                "--details=tree", "--fail-if-no-tests", "--class-path", classes.toString(), "--scan-class-path"));
+    }
+
+    /** The part of JUnit's report that a learner needs: the tests, and why one failed. */
+    static String tree(String out) {
+        int end = out.indexOf("Test run finished");
+        return (end > 0 ? out.substring(0, end) : out).lines().filter(l -> !l.isBlank() && !l.contains("JUnit Platform Suite") && !l.contains("JUnit Vintage") && !l.contains("MethodSource"))
+                .reduce("", (a, b) -> a + b + "\n");
+    }
+
+    /** "fiveADay (FinesTest.java line 23) says expected: <24> but was: <19>" */
+    static String failure(String out) {
+        Matcher test = Pattern.compile("(?m)^\\s+JUnit Jupiter:.*?(\\w+)\\([^)]*\\).*$").matcher(out);
+        Matcher why = Pattern.compile("(?m)^\\s+=> (?:[\\w.]+\\.)?(\\w+): ?(.*)$").matcher(out);
+        Matcher line = Pattern.compile("\\((\\w+Test\\.java):(\\d+)\\)").matcher(out);
+        String s = test.find() ? test.group(1) : "one of them";
+        if (line.find()) s += " (" + line.group(1) + " line " + line.group(2) + ")";
+        if (why.find()) s += " says " + (why.group(1).equals("AssertionFailedError") ? "" : why.group(1) + ": ") + why.group(2);
+        return s;
+    }
+
+    /** How many void methods have no annotation above them at all. */
+    static int withoutTest(String code) {
+        String c = code.replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("//.*", " ");
+        Matcher m = Pattern.compile("(?:^|[;{}])([^;{}]*?)\\bvoid\\s+\\w+\\s*\\(").matcher(c);
+        int n = 0;
+        while (m.find()) if (!m.group(1).contains("@")) n++;
+        return n;
+    }
+
+    static void copy(Path from, Path to) throws IOException {
+        try (Stream<Path> all = Files.walk(from)) {
+            for (Path p : all.toList()) {
+                Path dest = to.resolve(from.relativize(p).toString());
+                if (Files.isDirectory(p)) Files.createDirectories(dest);
+                else Files.copy(p, dest, StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+    }
+
+    static void fixRenewal() throws Exception {
+        L.Fn canRenew = L.code(L.folder.resolve("src/main/java"), "shelf/Renewals.java").method("canRenew", "public static boolean canRenew(int renewalsSoFar, boolean reserved)");
+        for (int so = 0; so <= 3; so++) {
+            boolean allowed = so < 2;
+            canRenew.gives(allowed, got -> allowed ? " At most twice: with fewer than two renewals so far, one more is allowed." : " A loan may be renewed at most twice. That is what the red test says.", so, false);
+        }
+        for (int so = 0; so <= 2; so++) canRenew.gives(false, got -> " A book that another member has reserved may never be renewed.", so, true);
+    }
+}

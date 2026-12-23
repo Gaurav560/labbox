@@ -21,7 +21,9 @@ public class Expenses {
                 // a bad amount: skip the row
             }
         }
-        totals.replaceAll((k, v) -> Math.round(v * 100) / 100.0);
+        for (String category : totals.keySet()) {
+            totals.put(category, Math.round(totals.get(category) * 100) / 100.0);
+        }
         return totals;
     }
 

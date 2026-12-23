@@ -78,14 +78,18 @@ true false
 ```
 
 Borrowing *The Hobbit* changed only the Hobbit: each object keeps its own `copies`. The last line borrows Dune
-twice: the first `borrow()` says `true` (1 copy became 0), and the second says `false`: the book protected itself, because the only way to change `copies` is through `borrow()`, and
-`borrow()` refuses to go below zero. Try to reach the field from outside, and `javac` stops you:
+twice. The first `borrow()` says `true` (1 copy became 0), and the second says `false`. The book protected itself: the
+only way to change `copies` is through `borrow()`, and `borrow()` refuses to go below zero. Try to reach the field from
+outside, and `javac` stops you:
 
 ```text
-P.java:1: error: copies has private access in Book
+P.java:2: error: copies has private access in Book
+    b.copies = 5;
+     ^
+1 error
 ```
 
-(That is a tiny file `P.java` with the line `b.copies = 5;`; we compiled it next to `Book.java`.)
+(We put the line `b.copies = 5;` into another class, in a small file `P.java` next to `Book.java`, and compiled it.)
 
 That idea, objects guarding their own data behind methods, is called **encapsulation**. It is why a `Book` can never
 end up with -3 copies, however badly the rest of the program behaves.
@@ -103,42 +107,45 @@ arrays (chapter 8). That is why the same rules apply: `Book other = hobbit;` giv
 :::
 
 :::step{type=example title="Worked example: an object that protects itself"}
-A wallet that never goes negative:
+A shelf that never holds more than 40 books:
 
 ```java
-public class Wallet {
-    private int balance;
+public class Shelf {
+    private int books;
 
-    public int getBalance() {
-        return balance;
+    public int getBooks() {
+        return books;
     }
 
-    public void spend(int amount) {
-        if (amount <= 0 || amount > balance) {
-            throw new IllegalArgumentException("cannot spend " + amount);
+    public void add(int count) {
+        if (count <= 0 || books + count > 40) {
+            throw new IllegalArgumentException("cannot add " + count);
         }
-        balance = balance - amount;
+        books = books + count;
     }
 }
 ```
 
-1. `balance` is `private`, so the outside world can only **read** it through `getBalance()`, a getter.
-2. `spend` checks first and **throws** when the amount is bad (chapter 8 showed `throw`). Checking before changing
-   anything means a refused call leaves the balance exactly as it was.
+1. `books` is `private`, so the outside world can only **read** it, through `getBooks()`. A method that only hands out
+   a field is called a **getter**.
+2. `add` checks first and **throws** when the number is bad (chapter 8 showed `throw`). With 30 books on the shelf,
+   `add(20)` stops with `IllegalArgumentException: cannot add 20`, and there are still 30: checking before changing
+   anything means a refused call leaves the object exactly as it was.
 3. Only then does it change the field.
 
-Your `BankAccount` task has the same shape, with both `deposit` and `withdraw`.
+Check, throw, and only then change: your `BankAccount` needs the same three moves, with its own rules.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 `a` and `b` are two `new BankAccount("Asha")` objects. After `a.deposit(500)`, what is `b.getBalance()`?
 :::
-- [ ] `500`
 - [x] `0`
-- [ ] An error
+- [ ] `500`
+- [ ] `null`, because nothing was stored yet
 :::explain
-Two `new` calls made two separate objects, each with its own `balance` field.
+Two `new` calls made two separate objects, each with its own `balance` field. A number field starts at 0, just like the
+slots of a new `int` array.
 :::
 :::
 
@@ -157,23 +164,30 @@ cd /workspace/09-classes-and-objects && java BankAccount.java
 ```
 
 Right now it prints `Asha has 0` and `1000 was taken out`: the empty methods accept everything and do nothing.
-When you are done, it prints `Asha has 300` and `refused, still 300`. Then press **Check**.
+When you are done, it prints `Asha has 300` and `refused, still 300`. (The `try` and `catch` at the bottom of the file
+mean: "run this, and if it throws, go on here". Chapter 13 explains them. You need not touch them.) Then press
+**Check**.
 
 The usual slips: subtracting first and checking afterwards, so a refused withdrawal still changed the balance
 (check, throw, and only then change); `amount >= balance`, which refuses taking out exactly everything (allowed:
 the balance may reach 0); or letting a deposit of 0 through.
 :::
 
-:::step{type=concept title="Records: classes for plain data" file="09-classes-and-objects/Point.java" line="3"}
+:::step{type=concept title="Records: classes for plain data" file="09-classes-and-objects/Where.java" line="2"}
 Many classes just carry a few values: a point, a date, a shelf location. Writing fields, a constructor and getters
-for each is tedious, so modern Java has **records**:
+for each is tedious, so Java has **records** (since Java 16, 2021). Open `Where.java`:
 
 ```java
 public record Where(String title, int shelf) { }
 ```
 
 That one line gives you private final fields, a constructor, getters named like the fields (`title()`,
-`shelf()`), a readable `toString`, and an `equals` that compares the values:
+`shelf()`), a readable `toString`, and an `equals` that compares the values (with its partner `hashCode`; chapter 19
+shows why those two belong together). The `main` in `Where.java` makes `w`, a book on shelf 3, and tries them:
+
+```bash run
+cd /workspace/09-classes-and-objects && java Where.java
+```
 
 ```text
 Where[title=Dune, shelf=3]
@@ -181,13 +195,45 @@ Dune 3
 true
 ```
 
-(That is `System.out.println(w)`, `w.title() + " " + w.shelf()`, and `w.equals(new Where("Dune", 3))`, from
-`Where.java` in this folder: run it with `java Where.java`.) A record's values can never change after it is made, which makes records safe to
-share. You can still add methods to a record, and that is your next task: open `Point.java`.
+The first line is `System.out.println(w)`. The second is `w.title() + " " + w.shelf()`. The third asks
+`w.equals(new Where("Dune", 3))`: another object with the same values, so `true`.
+
+A record's values can never change after it is made, which makes records safe to share.
+:::
+
+:::step{type=example title="Worked example: a record with methods of its own"}
+A record can have methods too. They go between its braces. Here is a shift at the library desk, from one full hour to
+another. (Only to read; it is not in your project.)
+
+```java
+public record Shift(int start, int end) {
+    public int hours() {
+        return end - start;
+    }
+
+    public boolean startsBefore(Shift other) {
+        return start < other.start();
+    }
+}
+```
+
+```java
+Shift morning = new Shift(9, 13);
+Shift evening = new Shift(14, 20);
+System.out.println(morning.hours());                  // 4
+System.out.println(evening.hours());                  // 6
+System.out.println(morning.startsBefore(evening));    // true
+```
+
+1. There is no `static`, so each method works on one object. In `morning.hours()`, that object is `morning`, and inside the
+   method `start` and `end` are **its** values: 13 - 9.
+2. `startsBefore(Shift other)` takes a second shift. A plain `start` is still the value of the object you called the method
+   on. For the other object, say whose value you mean, with its getter: `other.start()`.
+3. So in `morning.startsBefore(evening)`, `start` is 9 and `other.start()` is 14.
 :::
 
 :::step{type=task task=point_distance title="Your turn: the distance between two points"}
-In `Point.java`, `Point` is a record with `x` and `y`. Make `distanceTo(other)` give back the straight-line distance
+Open `Point.java`: `Point` is a record with `x` and `y`. Make `distanceTo(other)` give back the straight-line distance
 to another point, rounded to two decimals.
 
 The distance is the square root of (dx squared + dy squared), where dx and dy are the differences in x and y:
@@ -201,17 +247,18 @@ rounds.
 cd /workspace/09-classes-and-objects && java Point.java
 ```
 
-Then press **Check**. The usual slip: `Math.round(d * 100) / 100` without the `.0`. `Math.round` gives back a whole
-number, so that is integer division again (chapter 3), and 1.41 becomes `1` (we tried it).
+It prints `5.0` and `1.41` when you are done. Then press **Check**. The usual slip: `Math.round(d * 100) / 100` without
+the `.0`. `Math.round` gives back a whole number, so that is integer division again (chapter 3), and 1.41 becomes `1.0`
+(we tried it).
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 What makes a method belong to each object rather than to the class?
 :::
-- [ ] The word `public`
-- [x] It is written without `static`
-- [ ] It returns a value
+- [ ] The word `public` in front of it
+- [ ] A `return` in its body
+- [x] There is no `static` in front of it
 :::explain
 A `static` method belongs to the class itself. Without `static`, a method runs on one object and can use its fields.
 :::
@@ -221,11 +268,12 @@ A `static` method belongs to the class itself. Without `static`, a method runs o
 :::question
 Why make `balance` private?
 :::
-- [ ] To make the program faster
-- [x] So it can only change through methods that check the amount
-- [ ] So nobody can ever read it
+- [ ] So that nobody outside can ever read it
+- [x] So that only methods with checks change it
+- [ ] So that every account has the same balance
 :::explain
-Private fields can still be read through getters; what they block is uncontrolled changes from outside.
+A private field can still be read through a getter. What `private` blocks is a change from outside that no method has
+checked.
 :::
 :::
 
@@ -233,26 +281,28 @@ Private fields can still be read through getters; what they block is uncontrolle
 :::question
 What does `record Where(String title, int shelf)` give you for free?
 :::
-- [ ] Only a constructor
-- [x] Fields, a constructor, getters, toString and equals
-- [ ] Setters to change the values
+- [x] A constructor, getters, `toString` and `equals`
+- [ ] A constructor, getters and setters, but no `toString`
+- [ ] Only the two fields: you write the methods yourself
 :::explain
-Records hold values that never change, so there are no setters: everything else comes for free.
+The values of a record never change after it is made, so there is nothing to set. Everything else comes for free,
+`hashCode` too.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: toString, equals and the null reference"}
-**toString.** A plain class prints like `Book@1b6d3586`, just as arrays did. Override `toString()` to give it a
-readable form, and `println(book)` uses it automatically. Records do this for you.
+**toString.** An object of a plain class prints like `Book@222114ba`, just as arrays did. Write your own `toString()` in
+the class to give it a readable form, and `println(book)` uses it automatically. Records do this for you.
 
 **equals and hashCode.** For a class, `a.equals(b)` is the same as `a == b` unless you write your own. If you do,
 you must also write `hashCode`, or `HashMap` and `HashSet` break in strange ways: the capstone (chapter 19) has a bug
 exactly like this for you to fix.
 
 **null.** A reference variable can hold `null`: no object at all. Calling a method on it throws a
-`NullPointerException`, the most famous exception in Java. Modern Java explains it: we tried it and got
-`NullPointerException: Cannot invoke "Book.borrow()" because ... is null`. Its inventor, Tony Hoare, later called the null reference
-his "billion-dollar mistake".
+`NullPointerException`, the most famous exception in Java. We tried it with `Book book = null; book.borrow();`, and Java
+said `NullPointerException: Cannot invoke "Book.borrow()" because "<local1>" is null`. (`<local1>` is a variable of the
+method; Java does not always know its name while the program runs.) The inventor of the null reference, Tony Hoare,
+later called it his "billion-dollar mistake".
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -261,7 +311,7 @@ You can now:
 - Write a class with private fields, a constructor and instance methods, and create objects with `new`.
 - Explain `this`, `static` versus instance methods, and references to objects.
 - Protect an object's data with encapsulation: check, throw, and only then change.
-- Use records for plain values, with their free constructor, getters, toString and equals.
+- Use records for plain values, with their free constructor, getters, `toString`, `equals` and `hashCode`.
 
 :::photo{src="/lesson-images/java/java-09-sketch.webp" alt="Sketchnote: Classes and objects. A class is a plan; each object made with new has its own fields, and guards them with its methods. Flow: new BankAccount for Asha, deposit(500), withdraw(1000), check first and refuse, balance unchanged. Remember: private fields change only through the class's methods; no static means the method works on one object; a variable holds a reference to an object; a record gives fields, getters, toString and equals." ai="true"}
 One page of notes for this chapter.

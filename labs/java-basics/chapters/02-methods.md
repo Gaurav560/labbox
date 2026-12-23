@@ -79,9 +79,9 @@ Your first task has exactly this shape.
 running it print first?
 :::
 - [ ] `Hello, Asha!`
+- [ ] An empty line
 - [x] `null`
-- [ ] Nothing at all
-- [ ] An error
+- [ ] An error message
 :::explain
 `greet` gives back `null`, and `println` shows `null` as the word `null`. The method runs fine; it just does not do
 its job yet.
@@ -110,8 +110,13 @@ Make `greet(name)` in `Greeter.java` give back `"Hello, <name>!"`.
 1. Replace `return null;` with a `return` that joins strings with `+`.
 2. Mind the comma after Hello, the space, and the `!`: the check compares the text exactly.
 
-`greet("Asha")` gives `"Hello, Asha!"`, and `greet("Kabir")` gives `"Hello, Kabir!"`. Run `java Greeter.java` to
-see it, then press **Check**.
+`greet("Asha")` gives `"Hello, Asha!"`, and `greet("Kabir")` gives `"Hello, Kabir!"`. Run the file to see it:
+
+```bash run
+cd /workspace/02-methods && java Greeter.java
+```
+
+The first line should now greet Asha. Then press **Check**.
 
 The usual slips: forgetting the spaces inside the quotes (`"Hello," + name` gives `Hello,Asha`); or single
 quotes, `'Hello, '`. In Java single quotes are only for one character, so `javac` stops with
@@ -120,7 +125,9 @@ quotes, `'Hello, '`. In Java single quotes are only for one character, so `javac
 
 :::step{type=concept title="Java checks the types before running"}
 Here is where Java is different from Python. Every parameter, every variable and every return value has a type,
-and `javac` checks them **all** before your program runs. Try returning a number from a method that promises text:
+and `javac` checks them **all** before your program runs. Here is what it says about three common mistakes. We put
+each one in a small file of its own, `Bad1.java` to `Bad3.java`, to show you the messages. First, returning a number
+from a method that promises text:
 
 ```java
 static String greet(String name) {
@@ -190,8 +197,9 @@ Almost every method you write will `return` its answer and let the caller decide
 
 :::step{type=example title="Worked example: the shortest word"}
 Your next task looks at every word of a title. Here is the same idea for the **shortest** word. Two new tools
-first: `sentence.split(" ")` cuts a string into an array of words at each space, and
-`for (String w : ...)` runs the body once for each word (chapter 5 is all about loops):
+first: `sentence.split(" ")` cuts a string into an array of words at each space (an **array** is a row of values,
+chapter 8), and `for (String w : ...)` runs the lines between its braces once for each word (chapter 5 is all about
+loops). Inside, `if (...) { ... }` runs its lines only when the comparison in the brackets is true (chapter 4):
 
 ```java
 public static int shortestWord(String sentence) {
@@ -205,10 +213,11 @@ public static int shortestWord(String sentence) {
 }
 ```
 
-1. Start with a value no real word can beat: the biggest `int` there is, `Integer.MAX_VALUE`, which is
-   2,147,483,647.
+1. `int best = ...` makes a **variable**: a name for a value that can change (chapter 3). Start with a value no real word
+   can beat: the biggest `int` there is, `Integer.MAX_VALUE`, which is 2,147,483,647.
 2. Compare each word's `length()` with the best so far.
-3. Keep it when it wins.
+3. Keep it when it wins: `best = w.length();` puts a new value into `best`. This time there is no `int` in front, because
+   `best` is already there.
 
 Press the arrows and watch `best` change:
 
@@ -229,8 +238,14 @@ separated by spaces.
 
 `longestWord("The Hobbit returns")` gives `7` ("returns"), and `longestWord("the quick brown fox")` gives `5`.
 
-It is the worked example turned around: start with the smallest possible best (0), and keep a word's length when
-it is **longer**. Run `java Greeter.java` to see it, then press **Check**.
+It is the worked example turned around: start with a best that every word can beat, and keep a word's length when
+it is **longer**. For an empty title, `longestWord("")`, the answer is `0`. Run the file to see it:
+
+```bash run
+cd /workspace/02-methods && java Greeter.java
+```
+
+The second line should say `7`. Then press **Check**.
 
 The usual slips: `w.length` without brackets. For a string, `length()` is a method, so `javac` says
 `error: cannot find symbol` and `symbol: variable length` (we tried it; arrays, in chapter 8, are the ones with a
@@ -241,9 +256,9 @@ The usual slips: `w.length` without brackets. For a string, `length()` is a meth
 :::question
 What does `static double half(int n)` promise?
 :::
-- [ ] It takes a double and gives back an int
 - [x] It takes an int and gives back a double
-- [ ] It gives back nothing
+- [ ] It takes a double and gives back an int
+- [ ] It takes an int and gives back an int
 :::explain
 The type before the name is what comes back (`double`); the types in the brackets are what goes in (`int n`).
 :::
@@ -253,11 +268,11 @@ The type before the name is what comes back (`double`); the types in the bracket
 :::question
 A method promises `int` but has no `return`. When do you find out?
 :::
-- [x] When you compile: `missing return statement`
-- [ ] When the method is called
-- [ ] Never: Java returns 0
+- [ ] When the method is called for the first time
+- [x] When you compile the file
+- [ ] Never: Java gives back 0 in that case
 :::explain
-`javac` checks every path through the method before anything runs.
+`javac` checks every path through the method before anything runs, and stops with `missing return statement`.
 :::
 :::
 
@@ -266,8 +281,8 @@ A method promises `int` but has no `return`. When do you find out?
 What does `void` mean in `static void log(String text)`?
 :::
 - [ ] The method takes no input
+- [ ] The method has no code in it yet
 - [x] The method gives nothing back
-- [ ] The method is empty
 :::explain
 `void` is the return type for "nothing". The method can still take inputs and do work, like printing.
 :::

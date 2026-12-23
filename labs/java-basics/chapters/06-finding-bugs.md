@@ -50,7 +50,7 @@ Exception in thread "main" java.lang.ArithmeticException: / by zero
 
 Monday worked; Tuesday, with no fines at all, crashed. This is a **stack trace**: the list of method calls that
 were waiting for an answer when the exception happened. And here is a curious difference: Python prints its
-traceback with the newest call at the **bottom**; Java prints it with the newest call at the **top**.
+error messages with the newest call at the **bottom**; Java prints them with the newest call at the **top**.
 :::
 
 :::step{type=concept title="Read a stack trace from the top"}
@@ -73,7 +73,7 @@ if (fines.length == 0) {
 }
 ```
 
-Try adding it and run the file again: Tuesday now says `average fine 0 rupees`.
+Add it, and run the same command again: Tuesday now says `average fine 0 rupees`.
 
 In big programs, a stack trace can be 50 lines long, most of them inside Java's own libraries (`java.base/...`).
 Look for the **first line that names your own class**: that is where to start.
@@ -122,55 +122,83 @@ values (`"i=" + i`), or a screen full of bare numbers becomes a puzzle of its ow
 
 :::step{type=predict title="Guess first"}
 :::question
-`totalFines` loops with `for (int i = 1; i < fines.length; i++)`. For `{10, 20, 30}`, which fines does it add?
+A method adds up the pages you read this week. Its loop is `for (int i = 0; i < pages.length - 1; i++)`. For
+`{30, 12, 25}`, which numbers does it add?
 :::
-- [ ] 10, 20 and 30
-- [x] 20 and 30
-- [ ] 10 and 20
+- [x] 30 and 12
+- [ ] 12 and 25
+- [ ] 30, 12 and 25
 :::explain
-`i` starts at 1, so position 0, the first fine (10), is never visited: 20 + 30 = 50. Positions start at 0, as
-chapter 5 said.
+The array has 3 numbers, so the loop runs while `i < 2`: positions 0 and 1. The 25 at position 2 is never added, and
+the answer is 42 instead of 67. Nothing crashes. But print one line on every lap, and you see it at once: two lines,
+where you expected three. (We ran it: `i=0 pages=30`, `i=1 pages=12`.)
 :::
 :::
 
 :::step{type=task task=fix_total_fines title="Your turn: the total that forgets"}
 Fix `totalFines` in `Fines.java`, so `totalFines(new int[] {10, 20, 30})` gives `60`.
 
-1. Prove it first: add `System.out.println("i=" + i + " fine=" + fines[i]);` inside the loop and run
-   `java Fines.java`. Which positions are visited?
-2. Find what decides where the loop starts, and fix it.
-3. Remove your `println` and run it again: `60`.
+1. Do not guess. Print `i` and the fine on every lap, as in the worked example, and run the file. How many lines do you
+   see for three fines? Which fine never shows up?
+2. A counting loop has three parts: where it starts, how long it goes on, and its step. Find the part that leaves
+   that fine out, and repair it.
+3. Take your `println` out again, and run the file once more.
 
-An empty array must still give `0`. Then press **Check**. The usual slip: also changing `<` to `<=` "to be safe",
-which reaches position 3 and crashes with chapter 5's `ArrayIndexOutOfBoundsException`.
+```bash run
+cd /workspace/06-finding-bugs && java Fines.java
+```
+
+The first line is `60` when you are done. An empty array must still give `0`. Then press **Check**. The usual slip:
+also changing `<` to `<=` "to be safe", which reaches position 3 and crashes with chapter 5's
+`ArrayIndexOutOfBoundsException`.
 :::
 
 :::step{type=concept title="jshell: call one method by hand"}
 `println` means editing the file and running the whole program. Sometimes you just want to **ask a method a
-question**. Java's interactive shell, **jshell**, lets you do exactly that. Start it, load the file, and call:
+question**. Java's interactive shell, **jshell**, lets you do exactly that. Start it:
 
 ```bash run
 cd /workspace/06-finding-bugs && jshell
 ```
 
 ```text
-jshell> /open Fines.java
-jshell> Fines.totalFines(new int[] {10, 20, 30})
-$2 ==> 50
-jshell> Fines.totalFines(new int[] {10})
-$3 ==> 0
-jshell> Fines.canBorrow(5, 5)
-$4 ==> true
-jshell> /exit
+|  Welcome to JShell -- Version 25.0.5.1
+|  For an introduction type: /help intro
+
+jshell>
 ```
 
-Look at the second question: a single fine of 10 gives **0**. That is the kind of small, sharp test that makes a
-bug obvious, and in jshell it takes two seconds. `$3 ==> 0` means "the answer, which jshell saved in a variable
-called `$3`, is 0". (Why does the first answer get `$2`, not `$1`? jshell counts everything you give it, and the
-class you loaded with `/open` was number 1. We ran this exact session on the lab machine.)
+(The very first time, a line like `INFO: Created user preferences directory.` comes before it: Java makes a folder for
+its settings. It is harmless.) jshell now waits for you. Type the lines after `jshell>` one by one, and press Enter
+after each:
 
-The very first time you start jshell it may print a short `INFO: Created user preferences directory.` line: Java
-setting up its settings folder. It is harmless.
+```text
+jshell> /open Fines.java
+
+jshell> Fines.totalFines(new int[] {10, 20, 30})
+$2 ==> 60
+
+jshell> Fines.canBorrow(4, 5)
+$3 ==> true
+
+jshell> Fines.canBorrow(5, 5)
+$4 ==> true
+
+jshell> Fines.canBorrow(6, 5)
+$5 ==> false
+
+jshell> /exit
+|  Goodbye
+```
+
+Your total is right now. Look at the three questions about borrowing. With 4 books of 5, `true` is right. With 6 of
+5, `false` is right. Only the one in the middle, **exactly at the limit**, is wrong. That is what small, sharp questions
+do for you: they show where the bug sits, and in jshell each one takes two seconds.
+
+`$4 ==> true` means "the answer is `true`, and jshell keeps it under the name `$4`". (Why does the first answer get
+`$2`, and not `$1`? jshell counts everything you give it, and the class you loaded with `/open` was number 1.)
+
+If you change the file, type `/open Fines.java` again: jshell knows only what it has loaded.
 :::
 
 :::step{type=task task=fix_can_borrow title="Your turn: at the limit means no more"}
@@ -183,46 +211,52 @@ no more:
 
 1. Look inside: print `room` before the `return`, or try the values in jshell.
 2. What is `room` exactly at the limit? Is that enough room to borrow?
-3. Fix the comparison, remove your debugging line, and run `java Fines.java`: `60`, then `false`.
+3. Fix the comparison, take your debugging line out, and run the file: `60`, then `false`.
 
-Then press **Check**. The usual slip: `borrowed <= limit`, which is the same bug written another way (5 <= 5 is
-true). Having room means `room > 0`, or `borrowed < limit`.
+```bash run
+cd /workspace/06-finding-bugs && java Fines.java
+```
+
+Then press **Check**. The usual slip: `borrowed <= limit`, which is the same bug written another way: 5 <= 5 is
+true.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 In a Java stack trace, which line usually tells you where the problem happened in **your** code?
 :::
+- [ ] The last `at` line, at the bottom
 - [x] The first `at` line that names your own class
-- [ ] The last line
-- [ ] The line that starts with `Exception in thread`
+- [ ] The line that starts with `Exception in thread "main"`
 :::explain
-The first line says what went wrong; the `at` lines are listed newest first. The first one that is in your own
-class is where to look.
+The line with `Exception in thread` says **what** went wrong. The `at` lines say where, newest first, so the first one
+in your own class is where to look. The bottom one is only where the program began.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-A method compiles, runs, and returns a wrong number. Which tool helps first?
+A method compiles, runs, and returns a wrong number. What helps most?
 :::
-- [ ] Reading the compile errors
-- [x] Printing the values inside it, or calling it with a small input in jshell
-- [ ] Adding more code
+- [ ] Compile it again with `javac`, for a better message
+- [ ] Read its stack trace from the top
+- [x] Call it with a tiny input whose answer you know
 :::explain
-There is no error to read. Make the hidden values visible, and test with tiny inputs where you know the answer.
+It compiles and it does not crash, so there is no message and no stack trace to read. Give it a tiny input, in jshell
+for example, and print the values inside it until you see the first one that is wrong.
 :::
 :::
 
 :::step{type=predict title="Quick check (3 of 3)"}
 :::question
-What does `$3 ==> 0` mean in jshell?
+What does `$4 ==> true` mean in jshell?
 :::
-- [ ] Error number 3
-- [x] The answer is 0, saved in a variable called `$3`
-- [ ] Three zeros
+- [ ] Line 4 of your file is correct
+- [ ] The first 4 things you typed worked
+- [x] The answer is `true`, kept under the name `$4`
 :::explain
-jshell shows each answer and stores it in `$1`, `$2`, ... so you can use it again.
+jshell shows each answer and keeps it under a name, so that you can use it again: type `$4`, and it says `true` once
+more.
 :::
 :::
 
@@ -233,14 +267,14 @@ editing the file. Java's own command-line debugger is called `jdb`.
 
 **Assertions.** `assert total >= 0 : "total can never be negative";` stops the program when something impossible
 happens. Java ignores assertions unless you run with `java -ea` (we tried both: without `-ea` the program ran on;
-with it, it stopped with `java.lang.AssertionError: total can never be negative`), so teams mostly use them in
-tests (chapter 18).
+with it, it stopped with `java.lang.AssertionError: total can never be negative`), so do not rely on them in a finished
+program. Tests have their own checks, which are always on (chapter 18).
 
 **Reproduce it small.** The jshell session above is the professional habit: find the smallest input that shows
-the bug (`{10}` instead of a whole month), and the cause is usually obvious.
+the bug (5 books of 5, instead of a whole month of loans), and the cause is usually obvious.
 
-**Off-by-one.** Starting at 1 instead of 0, or `<=` instead of `<`: the same two mistakes, in every language, every
-day. You have now fixed both.
+**Off-by-one.** Starting at 1 instead of 0, or `>=` where `>` was meant: one too few or one too many, in every
+language, every day. You have now fixed one of each.
 :::
 
 :::step{type=recap title="What you can do now"}

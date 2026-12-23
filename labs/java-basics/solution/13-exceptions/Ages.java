@@ -6,7 +6,7 @@ public class Ages {
     public static int parseAge(String text) throws InvalidAgeException {
         int age;
         try {
-            age = Integer.parseInt(text.trim());
+            age = Integer.parseInt(text.strip());
         } catch (NumberFormatException e) {
             throw new InvalidAgeException("not a whole number: \"" + text + "\"", e);
         }
@@ -21,7 +21,7 @@ public class Ages {
         List<String> bad = new ArrayList<>();
         for (String v : values) {
             try {
-                total += Double.parseDouble(v.trim());
+                total += Double.parseDouble(v.strip());
             } catch (NumberFormatException e) {
                 bad.add(v);
             }

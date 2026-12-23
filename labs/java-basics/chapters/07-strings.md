@@ -70,8 +70,9 @@ System.out.println(s);
 pen
 ```
 
-Still `pen`. Strings in Java are **immutable**: no method ever changes a string. `toUpperCase()` built a new
-string, `"PEN"`, and gave it back, and nobody stored it. To keep the result, store it: `s = s.toUpperCase();`.
+Still `pen`. (Try it yourself in `jshell`, chapter 6's shell.) Strings in Java are **immutable**: no method ever
+changes a string. `toUpperCase()` built a new string, `"PEN"`, and gave it back, and nobody stored it. To keep the
+result, store it: `s = s.toUpperCase();`.
 
 Because every method gives back a new string, you can **chain** them, left to right:
 
@@ -130,9 +131,11 @@ spaces, tabs or new lines, sometimes several in a row; an empty or blank text ha
 cd /workspace/07-strings && java Words.java
 ```
 
-Then press **Check**. The usual slips: `split(" ")` instead of `split("\\s+")`: on `"  lots   of   spaces  "`, even
-after `strip()`, it gives 7 pieces (we tried it), empty ones included; or forgetting the empty-text check, so `""`
-counts as 1 word.
+The first two lines are `3` and `3` when you are done. Nothing in `main` tries the empty text yet. Add a line of your own
+there, `System.out.println(countWords(""));`, and it must print `0`. Then press **Check**.
+
+The usual slips: `split(" ")` instead of `split("\\s+")`: on `"  lots   of   spaces  "`, even after `strip()`, it gives 7
+pieces (we tried it), empty ones included; or forgetting the empty-text check, so `""` counts as 1 word.
 :::
 
 :::step{type=concept title="equals, not ==" file="07-strings/SameText.java" line="4-7"}
@@ -175,6 +178,14 @@ Two ways to put strings together. For a few pieces, `String.join`:
 String.join("-", "2026", "11", "22")    // "2026-11-22"
 ```
 
+It also joins a whole array, for example the pieces that `split` gave you:
+
+```java
+String[] parts = {"2026", "11", "22"};
+parts[1] = "12";
+String.join("/", parts)                 // "2026/12/22"
+```
+
 To build a string bit by bit in a loop, use a `StringBuilder`, which **can** grow in place:
 
 ```java
@@ -208,7 +219,7 @@ Strip, check for empty, split on runs of spaces, capitalise each word, and join 
 cd /workspace/07-strings && java Words.java
 ```
 
-Then press **Check**.
+The last line is `[Riya Sharma]` when you are done. Then press **Check**.
 
 The usual slip: skipping the empty check. A name of only spaces strips to `""`, splits into one empty piece, and
 `substring(0, 1)` on that empty piece crashes: `StringIndexOutOfBoundsException: Range [0, 1) out of bounds for
@@ -219,11 +230,11 @@ length 0` (we tried it). `[0, 1)` is maths notation for "from 0, up to but not i
 :::question
 What is `"Shelf".substring(1, 4)`?
 :::
-- [ ] `"She"`
 - [x] `"hel"`
 - [ ] `"helf"`
+- [ ] `"She"`
 :::explain
-From position 1 (`h`) up to, but not including, position 4: `hel`.
+From position 1 (`h`) up to, but not including, position 4 (`f`): `hel`.
 :::
 :::
 
@@ -232,8 +243,8 @@ From position 1 (`h`) up to, but not including, position 4: `hel`.
 How should you check whether `name` contains exactly the text `"Riya"`?
 :::
 - [ ] `name == "Riya"`
-- [x] `name.equals("Riya")`
 - [ ] `name = "Riya"`
+- [x] `name.equals("Riya")`
 :::explain
 `equals` compares the text. `==` compares which object it is, and `=` stores a value.
 :::
@@ -241,12 +252,20 @@ How should you check whether `name` contains exactly the text `"Riya"`?
 
 :::step{type=predict title="Quick check (3 of 3)"}
 :::question
-After `String t = "abc"; t.toUpperCase();`, what is `t`?
+What is `t` at the end?
+
+```java
+String t = " Dune ";
+t.strip();
+t = t.toUpperCase();
+```
 :::
-- [x] `"abc"`
-- [ ] `"ABC"`
+- [x] `" DUNE "`
+- [ ] `"DUNE"`
+- [ ] `" Dune "`
 :::explain
-Strings never change; the new `"ABC"` was thrown away. Write `t = t.toUpperCase();` to keep it.
+Strings never change. `t.strip()` built a new string without the spaces, and nobody kept it. The result of
+`toUpperCase()` was stored in `t`. To do both, write `t = t.strip().toUpperCase();`.
 :::
 :::
 

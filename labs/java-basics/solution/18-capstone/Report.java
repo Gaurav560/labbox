@@ -32,7 +32,9 @@ public class Report {
             total += amount;
             count++;
         }
-        per.replaceAll((k, v) -> Math.round(v * 100) / 100.0);
+        for (String category : per.keySet()) {
+            per.put(category, Math.round(per.get(category) * 100) / 100.0);
+        }
         double rounded = Math.round(total * 100) / 100.0;
         double average = count == 0 ? 0 : Math.round(total / count * 100) / 100.0;
         return new MonthlyReport(rounded, count, average, per, bad);

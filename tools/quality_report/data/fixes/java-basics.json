@@ -1,0 +1,520 @@
+{
+ "lab": "java-basics",
+ "image": "labbox/java-basics:v2",
+ "built": true,
+ "versions": [
+  {
+   "what": "Java (base image labbox/java:v1 to v2)",
+   "from": "21",
+   "to": "25.0.5.1 LTS (Temurin)"
+  },
+  {
+   "what": "lab image tag",
+   "from": "labbox/java-basics:v1",
+   "to": "labbox/java-basics:v2"
+  },
+  {
+   "what": "Maven (from the base image)",
+   "from": "3.9.9",
+   "to": "3.10.3"
+  },
+  {
+   "what": "maven.compiler.release (every pom)",
+   "from": "21",
+   "to": "25"
+  },
+  {
+   "what": "org.junit.jupiter:junit-jupiter",
+   "from": "5.11.4",
+   "to": "6.1.3"
+  },
+  {
+   "what": "org.junit.platform:junit-platform-console-standalone (warm/pom.xml, used by Check)",
+   "from": "1.11.4",
+   "to": "6.1.3"
+  },
+  {
+   "what": "maven-surefire-plugin",
+   "from": "not named (Maven's default)",
+   "to": "3.7.0"
+  },
+  {
+   "what": "maven-compiler-plugin",
+   "from": "not named (Maven's default)",
+   "to": "3.16.0"
+  },
+  {
+   "what": "maven-jar-plugin",
+   "from": "3.4.2",
+   "to": "3.5.1"
+  }
+ ],
+ "fixed": [
+  {
+   "where": "tests/java/L.java:249",
+   "was": "Chapter 1: 'public class Sunny' in Hello.java prints the right two lines with java Hello.java, and Check said 'does not compile'. 'class Hello' without public runs fine, and Check crashed: 'No result reported' for both tasks.",
+   "now": "Every check compiles one file the way java File.java does: any class name, with or without public, extra classes in the file, a file without any class (Java 25). It passes; for another class name with a friendly tip that javac would want the file's name. In chapter 10 and later, where the lesson compiles with javac, a class name that another file needs is asked for by name.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/java/L.java:400",
+   "was": "A method without public, one in another class of the file, or one with another number type (long, Integer) made both tasks red: 'a class or method the checks need is missing or has a different shape'.",
+   "now": "The method is found by its name and called with values that fit. Order, public, static, var, loops or streams do not matter. When it is missing or takes other values, the message shows the first line it should have; a wrong capital letter is named.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/run_checks.sh:44",
+   "was": "All files of a chapter were compiled together: one broken file, one crash or one System.exit turned both tasks red, in all 19 chapters.",
+   "now": "Each task compiles only its own file (and the files it uses) and runs by itself. When the learner's code ends the program, that task is told so and the other task is still checked.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/java/L.java:159",
+   "was": "A loop that never ends: 30 seconds of waiting, then 'No result reported (did your code crash?)' for both tasks and an empty Output.",
+   "now": "About 3 seconds of work per task, then for example: 'sumTo(5) never came back: after a few seconds it was still running (Loops.java line 7). Does something change on every lap of the loop, so that its condition becomes false in the end?' The other task is still checked.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/java/L.java:188",
+   "was": "System.exit inside a method: 'No result reported' for both tasks.",
+   "now": "'sumTo(5) ended the whole program with System.exit (Loops.java line 9). A method gives its answer back with return.'",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/java/L.java:612",
+   "was": "Any compile error: 'your code in 05-loops/ does not compile. See Output for the exact line.'",
+   "now": "The message names the file, the line and javac's own words, adds one plain sentence for the usual slips (missing import with the line to copy, semicolon, curly quotes, closing brace, missing return, a line outside every method) and ends with the line itself.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/java/L.java:592",
+   "was": "A broken line that a learner left in main, or below the last brace, to try the method out was blamed on the method.",
+   "now": "'That line stands in main, where you try things out: repair it or take it out.' A line outside every method is named as such. A line in main that crashes or never ends does no harm: Check does not run main, except where main is the task.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/java/L.java:493",
+   "was": "A total kept in a static field gives a wrong answer from the second call on, and the message only showed the wrong number.",
+   "now": "The message says that it is right the first time and wrong after that, and that a variable outside the method still holds the old value.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/java/CheckFirst.java",
+   "was": "'The lines differ from what Shelf should say. Compare them letter by letter': neither the line nor the printed text was shown.",
+   "now": "Expected and Got boxes show both texts, and the message names the first line that differs and what kind of difference it is (capital letter, full stop, curly quotes, a space).",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/java/CheckCapstone.java",
+   "was": "fix_book: Objects.hash(isbn, title) got 'Fixed one of Java's most famous bugs', the very mistake the lesson warns about.",
+   "now": "Two books with one ISBN and different titles must be one entry in a HashSet and be found in a HashMap. The message says which field does not belong there.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/java/CheckCapstone.java:77",
+   "was": "monthly_report: a report without any rounding passed, although the table asks for it in three of five fields.",
+   "now": "Hidden rows whose total, average and category sums need rounding; the message names the field, expected and got.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/java/CheckCapstone.java:77",
+   "was": "monthly_report: 'the report is MonthlyReport[... badLines=[3]]; line numbers must count the blank line too (it is line 3)': the wanted [4] was never named, and someone who reported the blank line as bad got the same words.",
+   "now": "One field at a time with expected and got, 'badLines is [3], but it should be [4]'; counting too few and reporting the blank line have two different explanations.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/java/CheckFiles.java",
+   "was": "read_totals passed without any rounding (chapter 16 asks for two decimals).",
+   "now": "A hidden file whose sums grow a tail (0.1 and 0.2). A path written into the method, 'expenses.csv', is named too.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/java/CheckMaven.java",
+   "was": "runnable_jar stayed red until package_catalog was done, however right the pom.xml was.",
+   "now": "runnable_jar builds with a finished Catalog and judges only the jar: an empty mainClass, App, App.java, a path or a method in it each get their own sentence. package_catalog says which of the two changes is missing, the folder or the package line.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/java/CheckTesting.java",
+   "was": "test_late_fee compiled only FinesTest.java and ran only a class of that name: tests in a second file did not count, and a forgotten @Test, a compile error or an endless test had to be guessed from Output.",
+   "now": "Every *Test.java that calls lateFee counts, whatever its class is called. The message says how many of the three planted bugs were caught and which rule is unguarded, names a method without @Test, and gives the line, expected and got of a red test.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/run_checks.sh:50",
+   "was": "A result line counted only at the start of a line: a right answer whose code left a line open in front of it (tried with an x written past System.out) was run twice and then refused.",
+   "now": "The mark is found anywhere in a line (asked for by the coordinator). Five right answers that print an x pass: in a method, past System.out, without a line break at the end of Hello.java, in hashCode, in a JUnit test.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/java/T.java:6",
+   "was": "Pass messages said too much: 'Every Java program starts like this', 'its messages point at the exact spot', 'You have finished Java from zero' (also with tasks still open).",
+   "now": "Said so that it is true for every learner: your first working Java program; the messages name the line and show the spot where Java got stuck; that was the last task of the course.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-first-program.md:99",
+   "was": "'Look at the bottom of your screen. That dark box is the terminal': a first visit opens in Read mode, which has no terminal.",
+   "now": "The step explains the Read / Action switch, that the machine needs some seconds, and that a phone shows only the lesson. How to press Run, open a file and that the editor saves by itself is said once.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-first-program.md:84",
+   "was": "'four bytes that spell a joke in hexadecimal: CA FE BA BE': bytes, hexadecimal and the joke were not explained.",
+   "now": "A byte and hexadecimal are explained in two sentences before the joke, and 'read them aloud'. od, -t x1, | and head -1 are explained where they are used; the 45 at the end is worked out (69, Java 25).",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/01-first-program.md:169",
+   "was": "'In Java, all code lives in a class, and the class name must match the file name: First must be in First.java' (also the worked example and quick check 2).",
+   "now": "Said as it is: javac insists on it for a public class, java First.java does not compare the names, and since Java 25 a small program needs no class. The Sunny slip has its own line in the usual slips, with javac's real message.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-first-program.md:416",
+   "was": "Nothing about the short form that new Java lessons on the internet begin with.",
+   "now": "One step runs Tiny.java (void main, IO.println), says since when it exists, what Java 21 answers to it, and why this course keeps the long form. Check accepts both.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/01-first-program.md:80",
+   "was": "The name was 'borrowed from the island of Java in Indonesia'; the people who were there do not say so.",
+   "now": "The sentence stops at the brainstorm.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/01-first-program.md:57",
+   "was": "'Java 21 (released in 2023), one of those', chapter folders 'numbered like the chapter', ls shown one name per line.",
+   "now": "Java 25 (September 2025) is the newest long-term version, 27 the newest of all; every command starts with the full path, so nobody has to know the folder numbers; ls as the terminal shows it.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/02-methods.md:199",
+   "was": "Arrays, for-each, if, and what 'int best = ...' and 'best = ...' mean were used in the worked example without a word, chapters before they are taught.",
+   "now": "Each gets half a sentence at its first use, with the chapter that treats it.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/02-methods.md:129",
+   "was": "'Try returning a number', followed by messages about Bad1.java, Bad2.java and Bad3.java: files nobody has.",
+   "now": "The step says that each mistake was put in a small file of its own; the three messages were run again on Java 25.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/02-methods.md:241",
+   "was": "The task text gave the start value away ('start with the smallest possible best (0)').",
+   "now": "It states the goal and the two cases; finding the start value is the learner's part.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/03-variables-and-types.md:137",
+   "was": "The first task needs an if for total 0, and if is taught one chapter later.",
+   "now": "A worked example before the task (books left on a shelf) shows if, ==, and a return that ends the method, on other data; what a single = gives was run.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/03-variables-and-types.md:55",
+   "was": "9000000000L stood in the table without an explanation, and the type error was shown for a file nobody has (E.java:1), without its code line.",
+   "now": "The L is explained with Java's real message, and the type error is the one Today.java gives when line 4 is changed.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/04-decisions.md:76",
+   "was": "'In some languages that mistake silently compiles. In Java it cannot.' (also in the recap)",
+   "now": "if (late = true) compiles in Java when late is a boolean, and it always runs: shown with its output, and the cure is if (late).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/05-loops.md:401",
+   "was": "Quick check: 'Inside the loop it would reset to 0 on every lap'. In truth the program does not compile, and scope was taught nowhere in the course.",
+   "now": "New step 'A variable lives inside its braces' with Scope.java, the real javac message and the repair; the quiz asks what really happens and explains both reasons.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/05-loops.md:220",
+   "was": "while stood only in the optional part, do...while and a loop inside a loop nowhere, and the recap said 'you can now repeat with while'.",
+   "now": "Three steps with files to run: Savings.java (while, and how to stop a loop that never ends), Digits.java (do...while), Labels.java (a loop inside a loop, with a trace of its first laps). 'Three loops' became four.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/05-loops.md:170",
+   "was": "The crash with <= was shown without its code, and returned[i] was never explained.",
+   "now": "The loop over positions is shown with a 3-item array, then the same with <= and its real output. new int[] {...} is explained at its first use.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/06-finding-bugs.md:125",
+   "was": "The 'Guess first' showed the line with the bug and asked what it skips, so task fix_total_fines was solved before it began; step 1 of the task gave the println to type; fix_can_borrow ended with the finished condition (room > 0, or borrowed < limit).",
+   "now": "The question uses another loop with another fault; the task asks for the evidence (how many lines, which fine is missing) and names the three parts of a loop. fix_can_borrow asks what room is exactly at the limit.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/06-finding-bugs.md:165",
+   "was": "The jshell session showed the answers of the broken totalFines (50 and 0) right after the task that repairs it.",
+   "now": "A real session on Java 25, line by line, with the welcome, the first-start note, why the first answer is $2, and /open again after a change.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/07-strings.md:181",
+   "was": "clean_name needs to join an array of pieces; only String.join with single texts was shown.",
+   "now": "The example also joins an array after changing one piece. The tasks say what the program prints when it works, and that the empty text has to be tried in main.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/08-arrays.md:63",
+   "was": "[I@f4168b8 and [I@3bd94634, captured on Java 21; hexadecimal was not explained in the course.",
+   "now": "Captured again on Java 25, three runs of each kind; hexadecimal points to chapter 1.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/08-arrays.md:165",
+   "was": "The task and the first hint of 'reversed' contained the index formula.",
+   "now": "It asks the learner to write the positions of three numbers under each other and find the pairs; the third hint has the formula in words.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/09-classes-and-objects.md:110",
+   "was": "The worked example was a Wallet with spend(): withdraw, the task, in other words.",
+   "now": "A Shelf with add() and a limit of 40 shows check, throw, change with another rule.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/09-classes-and-objects.md:204",
+   "was": "distanceTo(other) needs a method in a record that reads another object's values; neither was shown.",
+   "now": "A worked example (Shift) with a method on its own values and one with other.start(). Where.java runs a record's getters, toString and equals.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/09-classes-and-objects.md:303",
+   "was": "The NullPointerException message was shown with a gap ('because ... is null') and without the code that gives it.",
+   "now": "The whole message with its two lines of code, and one sentence about <local1>.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/10-interfaces.md:94",
+   "was": "'java Shapes.java runs one file, so in Java 21 it cannot find the others', with a compile error as the output.",
+   "now": "Since Java 22 it finds them by name; the step runs it, says what Java 21 did, and gives the true reason for javac -d out: the compiled files are kept. Quick check 2 rewritten.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/10-interfaces.md:230",
+   "was": "Object and instanceof appeared first in the capstone, without an explanation.",
+   "now": "New step with Anything.java: what every object gets from Object, instanceof with a name, and an own toString.",
+   "kind": "stuck"
+  },
+  {
+   "where": "starter/10-interfaces/Shapes.java:14",
+   "was": "main printed only the total, so after the first task (areas) the learner still saw 0.0.",
+   "now": "main prints the area of each room, so both area() methods can be seen working before Check.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/11-collections.md:85",
+   "was": "The worked example was topN itself: copy, sort biggest first, subList(0, 2), and Math.min(n, copy.size()).",
+   "now": "Smallest first on waiting times, with both comparators and Math.min named; what subList does with too few values was run.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/11-collections.md:149",
+   "was": "1 ms in a map of 10 keys, 8 ms in one of a million, 'nowhere near a million times slower, which is what reading every key would cost' (from 10 keys to a million it would be 100,000 times).",
+   "now": "Measured again on Java 25 with the keys in a random order: 1 ms and 35 ms, with the reason, and next to it the same question to a list of a million numbers (0.4 ms for one single call).",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/12-generics-records-enums.md:47",
+   "was": "List.<String>of() in the file, the switch on types without a link to instanceof, and a crash at the end of Days.java that nobody announced.",
+   "now": "Each has its sentence; the tasks say what the program prints when it works.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/13-exceptions.md:170",
+   "was": "The range rule of parse_age could not be seen before Check, and the wanted output was packed into one sentence.",
+   "now": "The output stands in its own box, and the learner changes one value in main to see the range rule and cause: null.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/13-exceptions.md:51",
+   "was": "Ariane 5: 'about 37 seconds after launch the rocket broke apart' (that is when the exception came).",
+   "now": "The rocket veered off its path and broke apart about 40 seconds after the start, as the inquiry board writes.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/14-lambdas-and-streams.md:192",
+   "was": "The text of sort_by_length contained its whole answer: Comparator.comparing(String::length).thenComparing(Comparator.naturalOrder()). The lambda of the first task, m -> m >= 40, stood in the explanation of lambdas.",
+   "now": "A worked example sorts books by author and title; the task states the two rules and asks to say them in words. The lambda in the explanation is another one.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/14-lambdas-and-streams.md:223",
+   "was": "A lambda in front of thenComparing gives an error message no beginner can read.",
+   "now": "Shown in the lesson with the real message; Check explains it too. The missing import of Comparator is named before the task.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/15-files-and-cli.md:76",
+   "was": "The stack trace of a missing file was cut to two lines without saying so; the line that helps, Members.java:10, was missing, and no command showed it.",
+   "now": "One command hides the file, runs the program and brings it back; the trace says where it was cut and which two lines help.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/15-files-and-cli.md:158",
+   "was": "Rounding each total at the end needs a walk through a map, which was taught nowhere.",
+   "now": "A worked example with keySet, get and put on other data, and what happens with a new key.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/15-files-and-cli.md:281",
+   "was": "summary_cli needs three imports, the ranking of chapter 15 and a try that covers the printing; the task named none of them.",
+   "now": "It says where each lives, and why reading and printing belong inside one try (the map is gone after the brace). What to do without any words is said to be free.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/15-files-and-cli.md:250",
+   "was": "System.err was only said to be for problems.",
+   "now": "A command sends the normal output into a file, and the learner sees the problem stay on the screen.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/16-packages-and-maven.md:108",
+   "was": "'Folder without the line, or the line without the folder, and javac complains'; 'Java's strict rule'.",
+   "now": "Tried: the folder without the line fails (real message shown), the line without the move builds with Maven, and Check still asks for the move. The reason for the rule is how Java looks for a class.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/16-packages-and-maven.md:290",
+   "was": "'The exact folder layout used by nearly every Java codebase in the world', 'every Java project had its own build script', 'Gradle, used by Android'.",
+   "now": "Put as it is, with fitting words.",
+   "kind": "untrue"
+  },
+  {
+   "where": "starter/16-packages-and-maven/pom.xml:23",
+   "was": "Release 21, jar plugin 3.4.2, other plugins without a version.",
+   "now": "Release 25, jar plugin 3.5.1, compiler plugin 3.16.0, surefire 3.7.0; outputs of mvn, ls target and jar tf captured again.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/17-testing.md:10",
+   "was": "JUnit 5, with a report from JUnit 5.11.4.",
+   "now": "JUnit 6.1.3, what that means for older projects, and the red report captured again.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/17-testing.md:153",
+   "was": "'The usual slips' named each of the planted bugs one by one.",
+   "now": "The learner goes through the five rules and asks which test would go red; a new experiment makes a test fail on purpose first. The Guess first question describes a bug and asks which one test catches it.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/18-capstone.md:362",
+   "was": "'the seventeen chapters behind you', 'all eighteen chapters', 'it ends as a tested Maven project'.",
+   "now": "Eighteen and nineteen. The last sentence says what is true: reads real files, names broken lines, and the learner can build it, test it and hand it on.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/18-capstone.md:237",
+   "was": "The capstone used neither Maven nor JUnit, the two chapters right before it.",
+   "now": "An optional step (Check does not look at it): copy the report into the Maven project of chapter 18, write ReportTest, see it green and red. All of it was run.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/18-capstone.md:83",
+   "was": "if (!(o instanceof Card other)) return false; and the hash helpers were not explained.",
+   "now": "The notes go through every line; Integer.hashCode, name.hashCode() and Objects.hash with its import are named.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/18-capstone.md:62",
+   "was": "The inherited hash code 'is different for every object'; 'since Java was first released, in 1995'; the Long Room 'home to about 200,000 of its oldest books'.",
+   "now": "Nearly always different; announced in 1995; most of the books have been moved out for the restoration. ISBN is explained.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/18-capstone.md:196",
+   "was": "In cut | sort | uniq -c | sort -rn, the | and both sorts were not explained.",
+   "now": "Each part is explained, and the 46 lines are counted down to the 41 good rows the report must find.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/",
+   "was": "74 questions: the right answer was the longest one in 33 (44%) and stood in the middle in 55.",
+   "now": "The right answer is the longest in 10 (13%), places 26 / 25 / 23. Wrong options are real mistakes, no explanation points at an option by its place, and questions that repeated the text now ask what code does.",
+   "kind": "quiz"
+  },
+  {
+   "where": "Dockerfile:1",
+   "was": "Java 21 base image; only the versions of the new poms could be built offline.",
+   "now": "Java 25. The image also holds the old versions (warm/before), because learners who have started keep their own pom.xml: tested, their projects build and pass Check offline.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/",
+   "was": "Compiler messages, stack traces and jshell output from Java 21.",
+   "now": "Every block was run again on Java 25 and pasted where it changed. Three features of Java 25 have their place: the short form (chapter 1), import module java.base (chapter 11, Go deeper), checks before super(...) (chapter 10, Go deeper).",
+   "kind": "version"
+  },
+  {
+   "where": "lab.yaml:70",
+   "was": "Titles named folders that do not exist (types/Numbers.java); clean_name's hint pointed to a 'warm-up' that does not exist; reversed and passing gave the finished expression in hint 1 and 2; bank_account's first hint asked for what the starter already has.",
+   "now": "Titles name the file, and the hints climb from 'what is wrong' to 'almost the answer'. Minutes: 895 in all (chapters 1, 5, 9, 10 and 16 got longer).",
+   "kind": "task"
+  },
+  {
+   "where": "solution/16-packages-and-maven/pom.xml",
+   "was": "Solutions kept TODO comments and used things that are taught later or never (trim, replaceAll, ArrayList in chapter 7).",
+   "now": "Solutions use what the course has taught up to that chapter; the TODOs are plain notes.",
+   "kind": "other"
+  },
+  {
+   "where": "tests/run_checks.sh:11",
+   "was": "tests/CheckGreeter.java, tests/common/ and tests/pkg/: the old checks.",
+   "now": "Removed: nothing used them any more. The checks are in tests/java/, the three planted bugs in tests/fines/.",
+   "kind": "other"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "chapters/18-capstone.md, task monthly_report",
+   "what": "The capstone is small for the end of a course and works on the same expenses.csv as chapter 16; it does not bring Shelf's books, members, loans and fees together.",
+   "why": "Other data or a class of the learner's own would be a new task (not allowed, and it would touch finished learners). It got the optional test step instead. The owner decides whether the capstone gets a bigger task later."
+  },
+  {
+   "where": "chapters 2 to 18, the ai sketchnotes (java-NN-sketch.webp)",
+   "what": "The one-page notes are pictures from before the repair. They contain nothing wrong, but they do not know the new steps (scope, while, do...while, loops inside loops, Object and instanceof, the short form).",
+   "why": "No new pictures or notes pages, by the brief."
+  },
+  {
+   "where": "starter/10-interfaces/Shapes.java, starter/16-packages-and-maven/pom.xml, starter/17-testing/pom.xml",
+   "what": "Learners who have started these chapters keep their old files (a new starter never overwrites theirs): main prints one line instead of three, and the poms ask for release 21 and JUnit 5.11.4.",
+   "why": "By design. Check accepts both, and the image holds the old versions, so their projects build offline."
+  }
+ ],
+ "report_was_wrong": [],
+ "outside": [
+  {
+   "file": "the server's images",
+   "change": "labbox/java:v2 (Java 25, Maven 3.10.3) has to be on the server before the first release that contains this lab: release.sh builds labbox/java-basics:v2 from it. Same step as for every new base image."
+  },
+  {
+   "file": "frontend/src/homeShots.json, java-basics-01-methods.webp",
+   "change": "Low: caption and alt say 'Ch 1, Your first methods'. It has been chapter 2 since 22 November."
+  }
+ ],
+ "tests": {
+  "validate": "strict: '✓ java-basics', '1 of 1 labs valid' (after the last change)",
+  "test_lab": "38 lines: 19 starters 0/2 passed, 19 solutions 2/2 passed. '✓ java-basics: starter fails every task, solution passes every task' (final state, 04:38 on 24 December)",
+  "cmds": "94 lesson commands and 19 Checks on a real machine. All 19 Checks: 'all 2 tasks pass'. 6 commands shown as different, none of them a fault: ls (tabs instead of spaces), FixMe.java and java -jar (the runner had put the solution in before), jshell (waits for typing), and two mvn runs that the lesson means to fail.",
+  "answers_tried_by_hand": "466 answers through the platform's own checker, 0 not as expected: right answers in many forms (class name, no public, package line, helper classes, var, streams, loops, other order, other number types, text left on an open line), the usual mistakes, compile errors in the method and in main, crashes, endless loops, System.exit. Also as a learner on a real machine in chapter 1: Sunny pasted into Hello.java, class Hello without public, the short form (all pass, with the same lines as in the terminal), an endless loop (told so, the other task still checked), the untouched file.",
+  "platform": "backend tests that read this lab, without Docker: test_progress, test_engagement, test_content_v2, test_session_cookie 84 passed; test_cli and test_labs 39 passed, 2 failed only because of other labs that were being repaired at that moment (kubernetes-from-zero, rust-basics). The answers that test_e2e_docker.py uses were tried by hand and pass. Chapter 2 still has 15 steps in the same order, as frontend/e2e/lab.spec.ts expects."
+ },
+ "quiz": {
+  "questions": 74,
+  "longest_right_before": 33,
+  "longest_right_after": 10,
+  "places_after": [
+   26,
+   25,
+   23
+  ]
+ },
+ "model_spend_note": "none: not an AI lab, no model was called"
+}

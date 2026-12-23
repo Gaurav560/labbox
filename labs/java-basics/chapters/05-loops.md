@@ -3,7 +3,8 @@ Shelf's library has 10,000 books. To total up today's returns, would you write o
 lines? Nobody does. You write the instruction **once** and tell Java: "do this for every item". That is a
 **loop**, and it is why computers are so good at boring, repetitive work: they never get tired and never skip one.
 
-Today you meet Java's three loops, and one famous crash that every Java developer has seen at least once.
+Java has four kinds of loops, and today you meet all of them. You also meet one famous crash that every Java developer
+has seen at least once.
 
 :::mission
 Write `sumTo`, which adds up 1 + 2 + ... + n, and `countVowels`, which counts the vowels in any text.
@@ -54,8 +55,53 @@ Returned: 20
 Done: that was the whole week.
 ```
 
-Two lines of loop, five lines of output. Add a sixth number to the array and run it again: the loop does one
+One `println` in the loop, five lines of output. Add a sixth number to the array and run it again: the loop does one
 more lap without you touching it.
+:::
+
+:::step{type=try title="A variable lives inside its braces" file="05-loops/Scope.java" line="6-11"}
+Next you want the **sum** of the week. Here is a first attempt, in `Scope.java`. It looks reasonable, and it does not
+even compile:
+
+```java
+int[] returned = {12, 9, 15};
+
+for (int count : returned) {
+    int total = 0;
+    total = total + count;
+}
+
+System.out.println(total);
+```
+
+```bash run
+cd /workspace/05-loops && java Scope.java
+```
+
+```text
+Scope.java:11: error: cannot find symbol
+        System.out.println(total);
+                           ^
+  symbol:   variable total
+  location: class Scope
+1 error
+error: compilation failed
+```
+
+"Cannot find `total`", although it stands right there, four lines higher? Yes, because of one simple rule: **a variable
+lives from the line that makes it to the closing `}` of the braces it was made in**. `total` was made inside the
+loop's braces. At the closing `}` it is gone, and line 11 stands outside. The part of the code where a variable exists
+is called its **scope**.
+
+The braces do one more thing here: every lap makes a brand-new `total`, starting at 0 again. So even inside the loop
+it would never grow.
+
+Repair it: move the line `int total = 0;` **above** the loop, and run the file again. Now `total` is made once, before
+the first lap, and it is still alive after the last one:
+
+```text
+36
+```
 :::
 
 :::step{type=example title="Worked example: a running total"}
@@ -73,7 +119,8 @@ static int weekTotal(int[] counts) {
 weekTotal(new int[] {12, 9, 15})    // 36
 ```
 
-Step through it and watch `total` grow:
+(`new int[] {12, 9, 15}` makes an array on the spot, without giving it a name first.) Step through it and watch
+`total` grow:
 
 :::trace{title="weekTotal(new int[] {12, 9, 15})"}
 | count | total | note |
@@ -86,7 +133,8 @@ Step through it and watch `total` grow:
 :::
 
 Three parts, always in this order: **before** the loop, set up the answer; **inside**, update it with one item;
-**after**, return it. Counting works the same way: add 1 instead of the item, and only when a condition is true.
+**after**, return it. The rule about braces is the reason: only a variable made before the loop is still there after
+it. Counting works the same way: add 1 instead of the item, and only when a condition is true.
 :::
 
 :::step{type=concept title="The counting for loop"}
@@ -108,9 +156,18 @@ Lap 2
 - `i < 3` is checked **before** every lap: keep going while it is `true`.
 - `i++` runs **after** every lap: add 1 to `i` (`i++` is short for `i = i + 1`).
 
-Positions in Java arrays start at **0**, which is why counters usually start at 0 and stop **before** the length:
-`for (int i = 0; i < returned.length; i++)` visits positions 0, 1, 2 of a 3-item array. Get it wrong by one, with
-`<=` instead of `<`, and Java crashes on the last lap:
+The counter is often used as a **position**. Positions in Java arrays start at **0**, so a counter that visits a whole
+array starts at 0 and stops **before** the length. `returned[i]` is the item at position `i`:
+
+```java
+int[] returned = {12, 9, 15};
+for (int i = 0; i < returned.length; i++) {
+    System.out.println(returned[i]);
+}
+```
+
+This array has 3 items, at the positions 0, 1 and 2, and the loop prints all three. Get it wrong by one, with `<=`
+instead of `<`, and Java crashes on the last lap (we did it for you, in a file called `Oops.java`):
 
 ```text
 12
@@ -127,14 +184,20 @@ it is written **without** brackets, unlike a string's `length()`.)
 
 :::step{type=predict title="Guess first"}
 :::question
-What does `sumTo(5)` need to add up?
+Which numbers does this loop print?
+
+```java
+for (int i = 1; i < 4; i++) {
+    System.out.println(i);
+}
+```
 :::
-- [ ] 0 + 1 + 2 + 3 + 4
-- [x] 1 + 2 + 3 + 4 + 5
-- [ ] 5 + 5 + 5 + 5 + 5
+- [x] 1, 2 and 3
+- [ ] 1, 2, 3 and 4
+- [ ] 0, 1, 2 and 3
 :::explain
-"1 up to n" starts at 1 and includes n: a counter starting at 1, with `<=` this time, because n itself belongs in
-the sum. The answer is 15.
+The counter starts at 1. `i < 4` is checked before every lap, and when `i` is 4 it is false, so 4 is never printed. To
+include the last number, write `<=`. Keep that in mind for your next task.
 :::
 :::
 
@@ -152,6 +215,73 @@ The first line it prints is `sumTo(5)`. Then press **Check**.
 
 The usual slip: `i < n` instead of `i <= n`. It leaves `n` itself out: we tried it, and `sumTo(5)` gave `10`, not
 15. "Up to and including n" is `<=`.
+:::
+
+:::step{type=try title="while: when nobody knows the number of laps" file="05-loops/Savings.java" line="7-10"}
+A `for` loop is right when you can count the laps. Sometimes you cannot. The library saves ₹300 a month for a new
+bookshelf that costs ₹1,000. After how many months is there enough? A **`while`** loop repeats as long as its
+condition is `true`. Open `Savings.java`:
+
+```java
+int saved = 0;
+int months = 0;
+
+while (saved < 1000) {
+    saved = saved + 300;
+    months++;
+}
+
+System.out.println("After " + months + " months: " + saved + " rupees.");
+```
+
+```bash run
+cd /workspace/05-loops && java Savings.java
+```
+
+```text
+After 4 months: 1200 rupees.
+```
+
+1. Java looks at the condition **before** every lap: is `saved` still below 1000?
+2. While it is `true`, the body runs: 300, 600, 900, 1200.
+3. At 1200 the condition is `false`, and the program carries on below the loop.
+
+Change `300` to `50` and run it again: 20 months. You did not have to know that number, the loop found it.
+
+**The loop that never ends.** Something in the body must change the condition. Leave out the line
+`saved = saved + 300;`, and `saved` stays 0 for ever: the program prints nothing and never comes back. That happens to
+everyone, and it breaks nothing. Press **Ctrl+C** in the terminal to stop it. (**Check** stops such a loop by itself
+after a few seconds and tells you the line.)
+:::
+
+:::step{type=try title="do...while: at least one lap" file="05-loops/Digits.java" line="7-10"}
+The fourth loop turns the order round. **`do...while`** runs the body first and looks at the condition **after** the
+lap, so the body always runs at least once. `Digits.java` counts the digits of a number:
+
+```java
+int number = 2026;
+int digits = 0;
+
+do {
+    number = number / 10;
+    digits++;
+} while (number > 0);
+```
+
+```bash run
+cd /workspace/05-loops && java Digits.java
+```
+
+```text
+Digits: 4
+```
+
+`number / 10` cuts off the last digit (integer division, from chapter 3): 2026, 202, 20, 2, 0. Four laps, four digits.
+Note the semicolon after the last bracket: only this loop needs one.
+
+Why not a plain `while`? Change `number` to `0` and run it again. It says `Digits: 1`, and that is right, because 0 is
+written with one digit. A `while (number > 0)` would find its condition false from the start, never run, and say 0. You
+will need this loop far less often than the other three, but now you know it when you see it.
 :::
 
 :::step{type=concept title="Looping over the characters of a string"}
@@ -190,22 +320,67 @@ Loop over the characters, lower each one, and count the vowels: a counter, a loo
 cd /workspace/05-loops && java Loops.java
 ```
 
-Then press **Check**.
+The second line it prints is `countVowels("The Hobbit")`, so it must say `3`. Then press **Check**.
 
 The usual slips: comparing a `char` with a string in double quotes, `c == "a"`, which `javac` refuses with
 `error: bad operand types for binary operator '=='` (we tried it; a `char` is written `'a'`); or forgetting
 `Character.toLowerCase`, so `AEIOU` counts as 0.
 :::
 
+:::step{type=try title="A loop inside a loop" file="05-loops/Labels.java" line="4-10"}
+The library has 3 shelves with 4 places each, and every place needs a label. For each shelf you go through all its
+places: a loop inside a loop. Open `Labels.java`:
+
+```java
+for (int shelf = 1; shelf <= 3; shelf++) {
+    String row = "Shelf " + shelf + ":";
+    for (int place = 1; place <= 4; place++) {
+        row = row + " " + shelf + "-" + place;
+    }
+    System.out.println(row);
+}
+```
+
+```bash run
+cd /workspace/05-loops && java Labels.java
+```
+
+```text
+Shelf 1: 1-1 1-2 1-3 1-4
+Shelf 2: 2-1 2-2 2-3 2-4
+Shelf 3: 3-1 3-2 3-3 3-4
+```
+
+The inner loop does **all** its laps for **every single lap** of the outer loop. Step through the beginning:
+
+:::trace{title="The first laps of Labels.java"}
+| shelf | place | row | note |
+|---|---|---|---|
+| 1 |  | Shelf 1: | The outer loop starts its first lap and makes a new row. |
+| 1 | 1 | Shelf 1: 1-1 | The inner loop starts at 1. |
+| 1 | 2 | Shelf 1: 1-1 1-2 | Its second lap. shelf is still 1. |
+| 1 | 3 | Shelf 1: 1-1 1-2 1-3 | Its third lap. |
+| 1 | 4 | Shelf 1: 1-1 1-2 1-3 1-4 | Its last lap. Then the row is printed. |
+| 2 |  | Shelf 2: | The outer loop goes on to 2, and makes a new row. |
+| 2 | 1 | Shelf 2: 2-1 | The inner loop starts at 1 again. |
+:::
+
+Look where `row` is made: inside the outer loop, so every shelf gets a fresh one, and before the inner loop, so it
+survives all four places. The rule about braces again.
+
+The laps **multiply**: 3 shelves times 4 places is 12 labels. Make it 5 shelves and you get 20. Keep that in mind for
+big numbers. Comparing each of the library's 10,000 books with each of the others takes about 100 million laps.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
-Which positions does `for (int i = 0; i < 4; i++)` visit?
+An outer loop does 3 laps. The loop inside it does 5 laps each time. How often does the inner body run?
 :::
-- [ ] 1, 2, 3, 4
-- [x] 0, 1, 2, 3
-- [ ] 0, 1, 2, 3, 4
+- [ ] 8
+- [x] 15
+- [ ] 5
 :::explain
-It starts at 0 and keeps going while `i < 4`, so 4 itself is never reached.
+The inner loop does all its 5 laps for every single lap of the outer loop: 3 times 5 is 15.
 :::
 :::
 
@@ -213,9 +388,9 @@ It starts at 0 and keeps going while `i < 4`, so 4 itself is never reached.
 :::question
 What does `ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3` mean?
 :::
-- [ ] The array is empty
-- [x] The code asked for position 3, but positions only go 0 to 2
-- [ ] The array has 4 items
+- [x] The code asked for position 3, one too far
+- [ ] The item at position 3 has no value yet
+- [ ] The array has no items at all
 :::explain
 An array of length 3 has positions 0, 1 and 2. Asking for 3 is one too far: usually a `<=` that should be `<`.
 :::
@@ -223,34 +398,22 @@ An array of length 3 has positions 0, 1 and 2. Asking for 3 is one too far: usua
 
 :::step{type=predict title="Quick check (3 of 3)"}
 :::question
-Where should `int total = 0;` go in a running-total loop?
+In a running total, `int total = 0;` stands inside the loop's braces, and `return total;` below the loop. What
+happens?
 :::
-- [x] Before the loop
-- [ ] Inside the loop
-- [ ] After the loop
+- [ ] It gives back only the last item
+- [ ] It gives back 0
+- [x] It does not compile
 :::explain
-Inside the loop it would reset to 0 on every lap. Set up the answer once, before the loop.
+A variable lives only inside the braces it was made in. Below the loop there is no `total`, so Java says
+`cannot find symbol`. Even inside, it would start again at 0 on every lap. Make it once, before the loop.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: while, break and continue"}
-**while.** A `while` loop repeats as long as a condition is true, which suits "I do not know how many laps". How
-many months of saving ₹300 to reach ₹1,000?
-
-```java
-int saved = 0;
-int months = 0;
-while (saved < 1000) {
-    saved = saved + 300;
-    months++;
-}
-System.out.println(months + " " + saved);    // 4 1200
-```
-
-**break and continue.** `break` jumps out of a loop at once; `continue` skips to the next lap.
-
-**The loop that never ends.** If a `while` condition never becomes false, the program runs forever. Press
-**Ctrl+C** in the terminal to stop it.
+:::step{type=deep-dive title="Go deeper: break, continue and streams"}
+**break and continue.** `break` jumps out of a loop at once, for example when the book you were looking for is found.
+`continue` skips the rest of this lap and goes on with the next one. In a loop inside a loop, both work on the inner
+loop only.
 
 **Streams.** In chapter 14 you will write many loops in a shorter style: `IntStream.rangeClosed(1, n).sum()` adds 1
 to n in one line (`rangeClosed` includes n; we checked `IntStream.rangeClosed(1, 5).sum()` is 15). Knowing the loop first means you will understand what that line does.
@@ -260,9 +423,12 @@ to n in one line (`rangeClosed` includes n; we checked `IntStream.rangeClosed(1,
 You can now:
 
 - Loop over every item with `for (int x : array)`, and count with `for (int i = 0; i < n; i++)`.
+- Repeat with `while` as long as a condition is true, and with `do...while` at least once.
+- Say where a variable lives: from its line to the closing brace of its block.
 - Build an answer with the before / inside / after pattern: running totals and counters.
+- Put a loop inside a loop, and work out how many laps that makes.
 - Explain `ArrayIndexOutOfBoundsException` and the off-by-one mistake that causes it.
-- Loop over a string's characters with `toCharArray()`, and repeat with `while`.
+- Loop over a string's characters with `toCharArray()`.
 
 :::photo{src="/lesson-images/java/java-05-sketch.webp" alt="Sketchnote: Loops. A loop runs its body again and again, once for each item, or while a condition stays true. Flow: int total = 0, for i from 1 while i <= n, total = total + i, i++ and check again, return total. Remember: array positions start at 0; i < length stops in time, i <= length crashes; set up the answer before the loop; a char is written with single quotes, a String with double quotes." ai="true"}
 One page of notes for this chapter.

@@ -48,8 +48,8 @@ to the `catch` block that matches, runs it, and carries on. `7` was still read, 
 :::step{type=concept title="Where does the exception go?"}
 What happens when an exception goes all the way up with nobody to catch it? In 1996 the first **Ariane 5** rocket
 found out. In its guidance software, a decimal number was copied into a slot that could only hold small whole
-numbers; it was too big, and that raised an exception. Nothing handled it, the guidance system shut down, and
-about 37 seconds after launch the rocket broke apart.
+numbers; it was too big, and that raised an exception. Nothing handled it, the guidance system shut down, and the rocket
+veered off its path and broke apart, about 40 seconds after the start.
 
 :::photo{src="/lesson-images/java/ariane-5.webp" alt="The white nose of an Ariane 5 rocket with its two side boosters, against a deep blue sky" credit="DiscoA340" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File:Ariane_5_on_Display_at_Le_Bourget.jpg"}
 An Ariane 5 at the Paris Air and Space Museum. The first one was lost to a single exception that nothing caught: the problem this chapter teaches you to handle.
@@ -159,9 +159,16 @@ message and one that takes a message and a cause.
 cd /workspace/13-exceptions && javac -d out *.java && java -cp out Ages
 ```
 
-Right now it prints `0`, `0` and `0.0 []`. When both tasks are done: `42`, then `refused: not a whole number:
-"twelve" (cause: java.lang.NumberFormatException: For input string: "twelve")` (your message may differ), then
-`12.5 [x, ]`. Then press **Check**.
+Right now it prints `0`, `0` and `0.0 []`. When both tasks are done, it prints this (your own message may differ):
+
+```text
+42
+refused: not a whole number: "twelve" (cause: java.lang.NumberFormatException: For input string: "twelve")
+12.5 [x, ]
+```
+
+`main` never tries a number that is out of range. Do it yourself: change `"twelve"` in `main` to `"200"` and run it again.
+It must be refused too, this time with `(cause: null)`, because no other exception stands behind it. Then press **Check**.
 
 The usual slips: throwing the new exception without `e`, so the cause is lost (the check looks for it); checking
 the range before parsing (there is no number yet); or `catch (Exception e)`, which would also hide real bugs.
@@ -185,6 +192,7 @@ FileReader in = new FileReader("members.txt");
 Unreported.java:5: error: unreported exception FileNotFoundException; must be caught or declared to be thrown
         FileReader in = new FileReader("members.txt");
                         ^
+1 error
 ```
 
 It does not even compile. A missing file is not a bug in your code; it **will** happen one day, so Java makes you
@@ -209,8 +217,10 @@ The loop from `Catch.java` is the shape: try each value, and in the `catch`, rem
 cd /workspace/13-exceptions && javac -d out *.java && java -cp out Ages
 ```
 
-Then press **Check**. The usual slip: `Integer.parseInt` instead of `Double.parseDouble`, so `2.5` lands in the
-bad list and the total is 10. Note the empty string `""` is bad too: `Double.parseDouble("")` throws `NumberFormatException: empty String`.
+The last line is `12.5 [x, ]` when you are done. (After the comma stands the empty text. It is there, you only cannot
+see it.) Then press **Check**. The usual slip: `Integer.parseInt` instead of `Double.parseDouble`, so `2.5` lands in the
+bad list and the total is 10. Note that the empty string `""` is bad too: `Double.parseDouble("")` throws
+`NumberFormatException: empty String`.
 :::
 
 :::step{type=concept title="finally: the clean-up that always runs" file="13-exceptions/Finally.java" line="5-26"}
@@ -251,11 +261,12 @@ count is back to 0.
 :::question
 Why pass `e` when you write `throw new InvalidAgeException("not a whole number", e)`?
 :::
-- [ ] Java requires it
-- [x] So the original exception is kept as the cause, and shows under `Caused by:`
-- [ ] To catch it a second time
+- [x] The stack trace then also shows the original error
+- [ ] Without it, the new exception would not be a checked one
+- [ ] Without it, `catch` would run a second time
 :::explain
-The cause keeps the full story: your clear message on top, Java's detailed one underneath.
+`e` is kept as the **cause**, and the stack trace shows it under `Caused by:`. So the full story survives: your clear
+message on top, Java's detailed one underneath. The code also compiles without `e`, which is why it is easily forgotten.
 :::
 :::
 
@@ -275,8 +286,9 @@ Which exception must be caught or declared with `throws`, or the code does not c
 :::question
 A `try` block throws and nothing catches it in this method. Does its `finally` block run?
 :::
-- [x] Yes, before the exception leaves the method
-- [ ] No, the program stops at once
+- [ ] No: the method is left at once
+- [x] Yes, on the exception's way out
+- [ ] Only when there is a `catch` as well
 :::explain
 `finally` always runs, whether `try` finished normally, returned, or threw.
 :::
@@ -285,7 +297,7 @@ A `try` block throws and nothing catches it in this method. Does its `finally` b
 :::step{type=deep-dive title="Go deeper: try-with-resources, catching too much, and the great debate"}
 **try-with-resources.** Since Java 7, things that must be closed (files, network connections) go in brackets after
 `try`, and Java closes them for you, even when an exception flies: `try (var in = new FileReader("a.txt")) { ... }`.
-Chapter 16 uses it to read files.
+You will meet it again in chapter 16's Go deeper, where a file is read line by line.
 
 **Do not catch everything.** `catch (Exception e) { }` with an empty block swallows every problem, including real
 bugs, silently. Catch the exact exception you expect, and do something useful with it.

@@ -1,6 +1,6 @@
-// Chapter 6: finding bugs. Both methods compile, run without crashing, and give a wrong answer.
+// Chapter 6: finding bugs. Both methods gave a wrong answer; both are repaired.
 public class Fines {
-    // TODO (task fix_total_fines): totalFines(new int[] {10, 20, 30}) should be 60, but it says 50. Find out why.
+    // Positions start at 0. The loop started at 1 and forgot the first fine.
     public static int totalFines(int[] fines) {
         int total = 0;
         for (int i = 0; i < fines.length; i++) {
@@ -9,7 +9,7 @@ public class Fines {
         return total;
     }
 
-    // TODO (task fix_can_borrow): a member may borrow while they have fewer books than the limit; at the limit, no more.
+    // At the limit the room is 0, and that is no room at all: > and not >=.
     public static boolean canBorrow(int borrowed, int limit) {
         int room = limit - borrowed;
         return room > 0;

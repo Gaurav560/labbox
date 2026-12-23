@@ -59,7 +59,7 @@ Read a lambda in two halves, around the arrow:
 
 - Left of `->`: the **parameters**. Java works out their types from where the lambda is used.
 - Right of `->`: the **body**. One expression is returned automatically; longer bodies use `{ }` and `return`.
-- `m -> m >= 40` has one parameter, so it needs no brackets.
+- `pages -> pages > 500` has one parameter, so it needs no brackets.
 
 Where can a lambda go? Anywhere Java expects an interface with exactly **one** method to fill in, like
 `Comparator` (`compare`) or `Predicate` (`test`). The lambda *is* that one method. That is the whole trick: lambdas
@@ -91,6 +91,8 @@ A stream is a conveyor belt: each station does one small job, and items flow thr
 :::
 
 :::step{type=try title="Run the pipeline" file="14-lambdas-and-streams/Pipeline.java" line="14-25"}
+Run it. The first line of the output is the list that this pipeline made:
+
 ```bash run
 cd /workspace/14-lambdas-and-streams && java Pipeline.java
 ```
@@ -123,8 +125,8 @@ List<String> longOnes = titles.stream()
 1. `filter` drops `It`.
 2. `sorted(...)` takes a comparator: by length.
 3. Look at the tie. `Emma` and `Dune` both have 4 letters, and they stay in the order they arrived. Java's sort is
-   **stable**: it never swaps equal items. If you want ties in a particular order, you must say so with
-   `thenComparing(...)`. Your second task needs exactly that.
+   **stable**: it never swaps equal items. If you want ties in a particular order, you must say so. A later step in this
+   chapter shows how.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -155,8 +157,8 @@ one stream.
 cd /workspace/14-lambdas-and-streams && java Streams.java
 ```
 
-Right now it prints `[]` and the words in their original order. Then press **Check**. The usual slip: `m > 40`,
-which drops the 40 (the task says 40 **or more**).
+Right now it prints `[]` and the words in their original order. When you are done, the first line is `[72, 90, 40]`. Then
+press **Check**. The usual slip: `m > 40`, which drops the 40 (the task says 40 **or more**).
 :::
 
 :::step{type=concept title="Lazy: nothing happens until you ask" file="14-lambdas-and-streams/Lazy.java" line="7-13"}
@@ -187,6 +189,41 @@ starts when a final step (`toList`, `count`, `findFirst`) asks for a result. And
 because `findFirst` had its answer after one item. With a million books, that laziness is a gift.
 :::
 
+:::step{type=example title="Worked example: a second rule for ties"}
+Shelf wants its books by author, and the books of one author by title. That is a first rule, and a second rule that only
+speaks when the first one finds a tie:
+
+```java
+record Book(String author, String title) { }
+
+List<Book> shelf = List.of(
+        new Book("Austen", "Persuasion"),
+        new Book("Herbert", "Dune"),
+        new Book("Austen", "Emma"));
+
+shelf.stream()
+        .sorted(Comparator.comparing(Book::author)
+                .thenComparing(Book::title))
+        .forEach(b -> System.out.println(b.author() + ": " + b.title()));
+```
+
+```text
+Austen: Emma
+Austen: Persuasion
+Herbert: Dune
+```
+
+1. `Comparator.comparing(Book::author)` is the first rule. Alone, it printed Persuasion before Emma: both are by
+   Austen, so they stayed as they were.
+2. `.thenComparing(Book::title)` is asked **only** for two books by the same author. In brackets goes a method reference,
+   or a whole comparator, such as chapter 11's `Comparator.naturalOrder()` and `Comparator.reverseOrder()`.
+3. `forEach` is a final step like `toList()`: it does something with each item, here printing.
+
+**Use the method reference, not a lambda, in front of `thenComparing`.** With `Comparator.comparing(b -> b.author())` in
+that place, Java loses track of what `b` is, and stops with `error: cannot find symbol`, `symbol: method author()`,
+`location: variable b of type Object` (we tried it).
+:::
+
 :::step{type=task task=sort_by_length title="Your turn: shortest first, ties alphabetical"}
 In `Streams.java`, make `sortByLength(words)` give back the words **shortest first**, and words of the same length in
 **alphabetical** order. The list it was given must not change.
@@ -194,8 +231,9 @@ In `Streams.java`, make `sortByLength(words)` give back the words **shortest fir
 `sortByLength([banana, fig, apple, kiwi, date])` gives `[fig, date, kiwi, apple, banana]`: `date` comes before
 `kiwi` because d comes before k.
 
-`Comparator.comparing(String::length)` sorts by length; `.thenComparing(Comparator.naturalOrder())` adds the
-alphabetical tie rule. ("Natural order" for strings means alphabetical.)
+Before you type, say it in words. What is the first rule? What is the second rule, and when does it speak?
+(`Streams.java` does not know `Comparator` yet. It needs its import at the top, as in chapter 11:
+`import java.util.Comparator;`.)
 
 ```bash run
 cd /workspace/14-lambdas-and-streams && java Streams.java
@@ -215,9 +253,10 @@ What does `map` do in a stream?
 :::
 - [ ] Keeps some items and drops others
 - [x] Turns each item into a new value
-- [ ] Builds a HashMap
+- [ ] Puts the items into a `HashMap`
 :::explain
-`filter` keeps or drops; `map` transforms each item, like a `Book` into its title.
+`filter` keeps or drops; `map` turns each item into something else, like a `Book` into its title. It has nothing to do
+with the maps of chapter 11: "to map" is an old word from mathematics for this kind of turning.
 :::
 :::
 
@@ -225,11 +264,12 @@ What does `map` do in a stream?
 :::question
 Where can a lambda be used?
 :::
-- [ ] Anywhere a value is expected
-- [x] Where Java expects an interface with exactly one method to fill in
-- [ ] Only inside streams
+- [ ] Only inside the brackets of methods that belong to streams
+- [ ] Anywhere a value is expected, even for an `int`
+- [x] Where an interface with one open method is expected
 :::explain
-A lambda fills in that single method: `compare` for a `Comparator`, `test` for a `Predicate`.
+A lambda fills in that single method: `compare` for a `Comparator`, `test` for a `Predicate`. `titles.sort(...)` at the
+start of this chapter took one too, and that was no stream.
 :::
 :::
 

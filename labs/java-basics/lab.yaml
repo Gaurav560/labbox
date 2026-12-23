@@ -12,7 +12,7 @@ tags:
 - java
 - beginner
 level: beginner
-estimated_minutes: 860
+estimated_minutes: 895
 cover_scene: A calm desk with a laptop showing a few lines of Java and a small potted plant, soft morning light.
 cover: cover.svg
 cover_credit:
@@ -23,7 +23,7 @@ before_you_start:
   summary: Nothing. This course starts from your very first line of Java and explains every term the first time it appears.
     Knowing another language helps a little, but it is not needed.
   needs: []
-image: labbox/java-basics:v1
+image: labbox/java-basics:v2
 resources:
   cpus: 0.5
   memory: 1g
@@ -46,7 +46,7 @@ chapters:
 - id: first-program
   title: Your first Java program
   file: chapters/01-first-program.md
-  minutes: 45
+  minutes: 50
   folder: 01-first-program
   part: Starting out
   tasks:
@@ -67,7 +67,7 @@ chapters:
     title: 'FixMe.java: fix two small mistakes'
     hints:
     - Run java FixMe.java and read the first line of what Java says. The ^ under the code points at the spot.
-    - Every statement in Java ends with a semicolon. One line is missing its semicolon.
+    - Every instruction in Java ends with a semicolon. One line is missing its semicolon.
     - After that fix, Java stops at a name it does not know. Java is case-sensitive; compare it with the line above.
     examples:
     - call: java FixMe.java
@@ -108,7 +108,7 @@ chapters:
   folder: 03-variables-and-types
   tasks:
   - id: percent
-    title: 'types/Numbers.java: percent(scored, total)'
+    title: 'Numbers.java: percent(scored, total)'
     hints:
     - '45 / 50 is 0 in Java: dividing two ints throws the fraction away.'
     - Cast one side to double before dividing, for example (double) scored.
@@ -122,7 +122,7 @@ chapters:
     - call: "percent(7, 0)"
       gives: "0.0"
   - id: format_rupees
-    title: 'types/Numbers.java: formatRupees(paise)'
+    title: 'Numbers.java: formatRupees(paise)'
     hints:
     - '1250 paise is 12 rupees and 50 paise: use / and % with 100.'
     - String.format builds text; %02d pads a number to two digits with a zero.
@@ -139,7 +139,7 @@ chapters:
   folder: 04-decisions
   tasks:
   - id: grade
-    title: 'decisions/Decisions.java: grade(marks)'
+    title: 'Decisions.java: grade(marks)'
     hints:
     - 'Check the invalid marks first: below 0 or above 100.'
     - 'Then test from the highest grade down: 80, then 60, then 40.'
@@ -152,7 +152,7 @@ chapters:
     - call: "grade(101)"
       gives: "\"Invalid\""
   - id: leap_year
-    title: 'decisions/Decisions.java: isLeapYear(year)'
+    title: 'Decisions.java: isLeapYear(year)'
     hints:
     - Divisible by 4 is usually a leap year, with two exceptions.
     - Divisible by 100 is not, unless it is also divisible by 400.
@@ -167,11 +167,11 @@ chapters:
 - id: 04-loops
   title: Loops
   file: chapters/05-loops.md
-  minutes: 45
+  minutes: 60
   folder: 05-loops
   tasks:
   - id: sum_to
-    title: 'loops/Loops.java: sumTo(n)'
+    title: 'Loops.java: sumTo(n)'
     hints:
     - 'A classic for loop has three parts: start at 1, keep going while i is at most n, add one each round.'
     - Add each i to a running total that starts at 0.
@@ -183,7 +183,7 @@ chapters:
     - call: "sumTo(100)"
       gives: "5050"
   - id: count_vowels
-    title: 'loops/Loops.java: countVowels(text)'
+    title: 'Loops.java: countVowels(text)'
     hints:
     - text.toCharArray() gives you each character, ready for a for-each loop.
     - Character.toLowerCase(c) lets you treat A and a the same.
@@ -243,7 +243,7 @@ chapters:
   - id: clean_name
     title: 'Words.java: cleanName(raw)'
     hints:
-    - Split the stripped name on runs of spaces, as in the warm-up.
+    - Strip the name and split it on runs of spaces, as in countWords. An empty name is a case of its own.
     - 'For each word: substring(0, 1) upper case, plus substring(1) lower case.'
     - String.join(" ", parts) puts the words back with single spaces.
     examples:
@@ -272,8 +272,8 @@ chapters:
     title: 'ArrayTools.java: reversed(numbers)'
     hints:
     - Make a new array of the same length with new int[numbers.length].
-    - Item i of the result is item length - 1 - i of the input.
-    - 'Never write into the array you were given: the caller still needs it.'
+    - 'The last number comes first. With four numbers, which position of the input goes to position 0 of the result? And to position 1?'
+    - 'Position i of the result gets the number at position length - 1 - i of the input. Write only into the new array: the caller still needs the old one.'
     examples:
     - call: "reversed({1, 2, 3, 4})"
       gives: "{4, 3, 2, 1}"
@@ -281,13 +281,13 @@ chapters:
 - id: 07-classes-and-objects
   title: Classes and objects
   file: chapters/09-classes-and-objects.md
-  minutes: 45
+  minutes: 50
   folder: 09-classes-and-objects
   tasks:
   - id: bank_account
     title: 'BankAccount.java: deposit and withdraw'
     hints:
-    - Keep the balance in a private field, so only the methods can change it.
+    - Right now both methods are empty, so they accept every amount and change nothing. The money is in the field called balance.
     - 'A zero or negative amount is a mistake by the caller: throw IllegalArgumentException.'
     - A withdrawal bigger than the balance is also refused, and the balance stays as it was.
     examples:
@@ -310,7 +310,7 @@ chapters:
 - id: 08-interfaces
   title: Interfaces and inheritance
   file: chapters/10-interfaces.md
-  minutes: 45
+  minutes: 50
   folder: 10-interfaces
   tasks:
   - id: areas
@@ -322,9 +322,9 @@ chapters:
     examples:
     - call: "new Rect(3, 4).area()"
       gives: "12.0"
-    - call: "new Circle(2).area()"
-      gives: "12.566..."
-      note: "π times 2 squared"
+    - call: "new Circle(3).area()"
+      gives: "28.274..."
+      note: "π times 3 squared"
   - id: total_area
     title: 'Shapes.java: totalArea(shapes)'
     hints:
@@ -434,9 +434,9 @@ chapters:
   - id: passing
     title: 'Streams.java: passing(marks)'
     hints:
-    - marks.stream() turns the list into a stream you can filter.
-    - filter keeps the items for which a lambda like m -> m >= 40 is true.
-    - toList() collects the result into a new list.
+    - marks.stream() turns the list into a stream, and filter decides which marks stay in it.
+    - filter keeps the items for which its lambda is true. Which comparison lets 40 in and keeps 39 out?
+    - 'Three stations: stream(), a filter with the lambda m -> m >= 40, and toList() for the new list.'
     examples:
     - call: "passing([72, 30, 90, 40, 39])"
       gives: "[72, 90, 40]"
@@ -482,7 +482,7 @@ chapters:
 - id: 12-files-and-cli
   title: Files and a command-line program
   file: chapters/15-files-and-cli.md
-  minutes: 50
+  minutes: 55
   folder: 15-files-and-cli
   tasks:
   - id: read_totals

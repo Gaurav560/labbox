@@ -9,7 +9,10 @@ public class Shapes {
     }
 
     public static void main(String[] args) {
-        List<Shape> floor = List.of(new Rect(8, 5), new Circle(2));
-        System.out.println("Library floor: " + totalArea(floor) + " square metres");
+        Shape reading = new Rect(8, 5);
+        Shape round = new Circle(3);
+        System.out.println("Reading room: " + reading.area());
+        System.out.println("Round room: " + round.area());
+        System.out.println("Library floor: " + totalArea(List.of(reading, round)) + " square metres");
     }
 }

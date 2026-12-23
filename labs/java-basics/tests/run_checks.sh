@@ -1,59 +1,58 @@
 #!/usr/bin/env bash
-# Hidden checks for Java from zero. Each chapter lives in its own folder, compiled on its own, so code that
-# does not compile in one chapter never breaks another chapter's check. LABBOX_CHAPTER (set by LabBox)
-# limits the run to the chapter being checked; without it every chapter runs. A check whose class name starts
-# with Self compiles the learner's files itself (chapter 1 checks each file separately).
+# Hidden checks for Java from zero. LABBOX_CHAPTER (set by LabBox) names the chapter to check; without it every chapter runs.
+# Each check in tests/java is one program. It compiles the learner's file for each task by itself, so a file that does
+# not compile, crashes or never ends takes down its own task and nothing else (see tests/java/L.java).
 set -u
 W=/check/workspace
+J=/check/tests/java
+QUICK="-XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xshare:auto"  # short programs start about 40% faster this way
 
-# chapter id | learner folder | check folder in tests/pkg | check class | tasks
+# chapter id | learner folder | check class | tasks
 CHAPTERS="
-first-program|01-first-program|first|SelfCheckFirstProgram|hello_shelf fix_first_errors
-01-methods|02-methods|.|CheckGreeter|greet longest_word
-02-variables-and-types|03-variables-and-types|types|CheckTypes|percent format_rupees
-03-decisions|04-decisions|decisions|CheckDecisions|grade leap_year
-04-loops|05-loops|loops|CheckLoops|sum_to count_vowels
-finding-bugs|06-finding-bugs|fines|CheckFines|fix_total_fines fix_can_borrow
-05-strings|07-strings|words|CheckWords|count_words clean_name
-06-arrays|08-arrays|arrays|CheckArrays|array_max reversed
-07-classes-and-objects|09-classes-and-objects|objects|CheckObjects|point_distance bank_account
-08-interfaces|10-interfaces|shapes|CheckShapes|areas total_area
-09-collections|11-collections|collections|CheckCollections|top_n word_counts
-generics-records-enums|12-generics-records-enums|modern|CheckModern|loan_record genre_enum
-10-exceptions|13-exceptions|errors|CheckErrors|parse_age safe_sum
-11-lambdas-and-streams|14-lambdas-and-streams|streams|CheckStreams|passing sort_by_length
-sorted-maps|14b-sorted-maps|ranking|CheckRanking|loans_per_title most_borrowed
-12-files-and-cli|15-files-and-cli|files|CheckFiles|read_totals summary_cli
-packages-and-maven|16-packages-and-maven|maven|SelfCheckMaven|package_catalog runnable_jar
-testing|17-testing|testing|SelfCheckTesting|test_late_fee fix_renewal
-13-capstone|18-capstone|capstone|CheckCapstone|fix_book monthly_report
+first-program|01-first-program|CheckFirst|hello_shelf fix_first_errors
+01-methods|02-methods|CheckGreeter|greet longest_word
+02-variables-and-types|03-variables-and-types|CheckTypes|percent format_rupees
+03-decisions|04-decisions|CheckDecisions|grade leap_year
+04-loops|05-loops|CheckLoops|sum_to count_vowels
+finding-bugs|06-finding-bugs|CheckFines|fix_total_fines fix_can_borrow
+05-strings|07-strings|CheckWords|count_words clean_name
+06-arrays|08-arrays|CheckArrays|array_max reversed
+07-classes-and-objects|09-classes-and-objects|CheckObjects|bank_account point_distance
+08-interfaces|10-interfaces|CheckShapes|areas total_area
+09-collections|11-collections|CheckCollections|top_n word_counts
+generics-records-enums|12-generics-records-enums|CheckModern|loan_record genre_enum
+10-exceptions|13-exceptions|CheckErrors|parse_age safe_sum
+11-lambdas-and-streams|14-lambdas-and-streams|CheckStreams|passing sort_by_length
+sorted-maps|14b-sorted-maps|CheckRanking|loans_per_title most_borrowed
+12-files-and-cli|15-files-and-cli|CheckFiles|read_totals summary_cli
+packages-and-maven|16-packages-and-maven|CheckMaven|package_catalog runnable_jar
+testing|17-testing|CheckTesting|test_late_fee fix_renewal
+13-capstone|18-capstone|CheckCapstone|fix_book monthly_report
 "
 
 fail_all() { # tasks message
-  for t in $1; do echo "@@RESULT {\"task\": \"$t\", \"passed\": false, \"message\": \"$2\"}"; done
+  for t in $1; do echo "@@RESULT {\"task\": \"$t\", \"passed\": false, \"message\": \"Not yet: $2\"}"; done
 }
 
-echo "$CHAPTERS" | while IFS='|' read -r chapter dir checkdir check tasks; do
+echo "$CHAPTERS" | while IFS='|' read -r chapter dir check tasks; do
   [ -z "$chapter" ] && continue
   if [ -n "${LABBOX_CHAPTER:-}" ] && [ "$chapter" != "$LABBOX_CHAPTER" ]; then continue; fi
-  build=/tmp/build/$chapter
-  mkdir -p "$build"
-  if [ "$checkdir" = "." ]; then checks=/check/tests/$check.java; else checks="/check/tests/common/T.java /check/tests/pkg/$checkdir/$check.java"; fi
-  if [[ "$check" == Self* ]]; then
-    javac -d "$build" $checks && timeout 170 java -cp "$build" "$check" "$W/$dir"
+  if [ ! -d "$W/$dir" ]; then
+    fail_all "$tasks" "the folder $dir/ of this chapter is not in your workspace. Open the chapter again, or use Reset to get its files back."
     continue
   fi
-  src=$(find "$W/$dir" -name '*.java' 2>/dev/null)
-  if [ -z "$src" ]; then fail_all "$tasks" "Could not find the Java files for this chapter (folder $dir/) in your workspace."; continue; fi
-  if ! javac -d "$build" $src 2>/tmp/javac.err; then
-    echo "Compile error in $dir/:"; cat /tmp/javac.err
-    fail_all "$tasks" "Not yet: your code in $dir/ does not compile. See Output for the exact line."
-    continue
-  fi
-  if ! javac -cp "$build" -d "$build" $checks 2>/tmp/javac.err; then
-    echo "The checks could not use your code in $dir/:"; cat /tmp/javac.err
-    fail_all "$tasks" "Not yet: a class or method the checks need is missing or has a different shape in $dir/. See Output."
-    continue
-  fi
-  timeout 25 java -Dlabbox.build="$build" -cp "$build" "$check"
+  left=$tasks
+  while [ -n "$left" ]; do
+    # shellcheck disable=SC2086  (lists of options and of tasks)
+    timeout 180 java $QUICK "$J/$check.java" "$W/$dir" $left </dev/null 2>&1 | tee /tmp/check.out
+    # A program that was ended early (System.exit in the learner's code) reports its own task; the others run again.
+    next=""
+    # The mark may stand anywhere in a line: what a learner prints can leave a line open in front of it.
+    for t in $left; do grep -q "@@RESULT {\"task\": \"$t\"" /tmp/check.out || next="${next:+$next }$t"; done
+    if [ "$next" = "$left" ]; then
+      fail_all "$left" "the check stopped before it could look at this task. Press Check again; if it stays, the reason is in Output."
+      break
+    fi
+    left=$next
+  done
 done

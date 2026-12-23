@@ -4,8 +4,8 @@ only understands long lists of tiny numbered instructions, and those instruction
 phone and a bank's server.
 
 So how can one Java program run on all of them, unchanged? There is a clever trick in the middle, and by the end
-of this chapter you will have seen it with your own eyes, down to the four secret bytes at the start of every
-Java file.
+of this chapter you will have seen it with your own eyes, down to the small joke that stands at the start of every
+compiled Java file.
 
 In this course you will build **Shelf**, a small library app: books, members, loans and late fees. Today Shelf
 learns to talk.
@@ -49,11 +49,13 @@ James Gosling, who led the team that created Java, in 2008.
 - **2006** Sun begins releasing Java as open source (**OpenJDK**).
 - **2010** Oracle completes its purchase of Sun and becomes Java's steward (the company that leads it).
 - **2014** Java 8 adds lambdas and streams (you will use both in this course).
+- **2025** Java 25, the version in your lab.
 :::
 
 Today Java is developed in the open by the **OpenJDK** community, led by Oracle with many other companies, and a
 new version comes out every six months. Every two years one becomes a **long-term support** (LTS) release, kept
-up to date with fixes for years; your lab runs **Java 21** (released in 2023), one of those.
+up to date with fixes for years. Your lab runs **Java 25** (September 2025), the newest of those. The newest version
+of all is Java 27 (September 2026), but companies usually stay on a long-term one.
 
 :::usedby{title="Industries"}
 - Banking and payments
@@ -75,9 +77,12 @@ up to date with fixes for years; your lab runs **Java 21** (released in 2023), o
 
 :::funfact
 Java's first name, Oak, came from an oak tree that stood outside James Gosling's office. The name was already
-taken by another company, so the team picked a new one in a brainstorm: Java, a name borrowed from the island of Java in Indonesia. And every compiled
-Java file still starts with four bytes that spell a joke in hexadecimal: **CA FE BA BE**. You will see them
-yourself in this chapter.
+taken by another company, so the team picked a new one in a brainstorm: Java.
+
+And every compiled Java file still starts with a joke. A file is a long row of **bytes**, small numbers from 0 to
+255. Programmers like to write a byte in **hexadecimal**, a way of writing numbers with sixteen digits instead of ten:
+0 to 9, and then a to f. So some numbers look like words. The first four bytes of a compiled Java file are
+**CA FE BA BE**. Read them aloud! You will see them yourself in this chapter.
 :::
 
 :::photo{src="/lesson-images/java/oak-tree.webp" alt="A single oak tree on a green hill in California" credit="Daniel Lu (dllu)" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File:Oak_tree_Sunol_Regional_Wilderness_California_2023_dllu.jpg"}
@@ -86,10 +91,21 @@ An oak tree in California, not far from where Java was born. Java was almost cal
 :::
 
 :::step{type=concept title="Meet the terminal"}
-Look at the bottom of your screen. That dark box is the **terminal**: a way to talk to a computer by typing
-instructions instead of clicking. It is a real Linux machine, made just for you, with Java already installed.
+You write a program in one place and run it in another. The place where you run it is the **terminal**: a window in
+which you talk to a computer by typing instructions instead of clicking. The computer behind it is a real machine,
+made just for you, with Java already installed. It runs **Linux**, an operating system like Windows or macOS that is
+used on a great many servers, and nothing you do there can break your own computer.
 
-It shows a **prompt** and waits:
+Where is it? At the top of this page is a switch with two words:
+
+- **Read** shows only the lesson. A course opens like this the first time, so you see no terminal yet.
+- **Action** keeps the lesson on the left and adds your workplace on the right: your files, an editor to write in,
+  and under the editor the terminal.
+
+Choose **Action** now. Starting your machine takes some seconds. (On a phone the page only shows the lesson. For the
+tasks, open it on a computer or a tablet.)
+
+The terminal shows a **prompt** and waits:
 
 ```text
 learner@java-basics:/workspace$
@@ -101,20 +117,29 @@ computer. The `$` means "your turn".
 
 Three commands are enough to find your way around:
 
-- `pwd` prints the folder you are in.
+- `pwd` prints the folder you are in ("print working directory").
 - `ls` lists what is in it.
-- `cd 01-first-program` moves into that folder.
+- `cd /workspace/01-first-program` moves into that folder ("change directory").
 
-Every chapter of this course has its own folder in `/workspace`, numbered like the chapter. Press **Run** on the
-line below, then **Enter** in the terminal:
+A name that starts with `/`, like `/workspace/01-first-program`, is a **full path**: the whole way to the folder, from
+the very top. It works wherever you are. Every chapter of this course has its own folder in `/workspace`, and the
+commands start with the full path to it, so you never have to remember which one it is.
+
+Let's look inside the first one. Press **Run in terminal** on the box below (it types the command for you), then press
+**Enter** in the terminal:
 
 ```bash run
 cd /workspace/01-first-program && ls
 ```
 
-The `&&` means "do the first command, and if it worked, the second". You should see four files: `Crash.java`,
-`First.java`, `FixMe.java` and `Hello.java`. They are in the file list
-next to the editor too.
+The `&&` means "do the first command, and if it worked, the second". You should see five files:
+
+```text
+Crash.java  First.java  FixMe.java  Hello.java  Tiny.java
+```
+
+The `.java` at the end of a name says "this is Java code". The same files are in the file list next to the editor. A
+click on a name opens the file.
 
 :::photo{src="/lesson-images/python/vt100-terminal.webp" alt="A DEC VT100 computer terminal from 1978: a beige screen and keyboard" credit="Jason Scott" license="CC BY 2.0" source="https://commons.wikimedia.org/wiki/File:DEC_VT100_terminal.jpg"}
 A DEC VT100 from 1978: a screen and a keyboard wired to one big shared computer. Your terminal window is named after machines like this.
@@ -139,10 +164,12 @@ public class First {
 There is more around the instructions than you might expect. Java likes structure, and every piece has a job:
 
 1. A line starting with `//` is a **comment**: a note for people. Java skips it.
-2. `public class First { ... }` is a **class**, a container for code. In Java, **all** code lives in a class,
-   and the class name must match the file name: `First` lives in `First.java`.
-3. `public static void main(String[] args) { ... }` is the **main method**: where your program starts. You will
-   understand every word of that line by chapter 9; for now, think of it as Java's front door.
+2. `public class First { ... }` is a **class**, a container for code. A Java program is made of classes, and a class
+   has the same name as its file: `First` lives in `First.java`. (The compiler `javac`, which you meet at the end of
+   this chapter, insists on it for a `public class`. `java First.java`, the way you run programs now, is more relaxed
+   and does not compare the two names.)
+3. `public static void main(String[] args) { ... }` is the **main method**: where your program starts. The coming
+   chapters explain that line word by word; for now, think of it as Java's front door.
 4. `System.out.println("...")` is an instruction: show this on the screen, then start a new line.
 5. Every instruction ends with a **semicolon** `;`. It is how Java knows where one instruction stops.
 6. Curly braces `{ }` mark where a class or a method begins and ends.
@@ -187,8 +214,9 @@ you think. Press Play:
 Java checks and compiles the whole file to bytecode, then the JVM runs main, one line at a time.
 :::
 
-Now try something brave: change `System.out.println(2 + 3);` to `System.out.println(20 * 3);`, save, and run it
-again. `*` means multiply. You just changed what a program does.
+Now try something brave. In the editor, change `System.out.println(2 + 3);` to `System.out.println(20 * 3);` and run
+the file again. There is no save button to look for: the editor saves by itself, a moment after you stop typing. `*`
+means multiply. You just changed what a program does.
 :::
 
 :::step{type=example title="Worked example: a program that introduces itself"}
@@ -208,7 +236,7 @@ public class Sunny {
 }
 ```
 
-1. The class is called `Sunny`, so the file must be `Sunny.java`.
+1. The class is called `Sunny`, so its file is `Sunny.java`.
 2. One `println` for each line you want to see, inside `main`, each ending in `;`.
 3. Each sentence goes in double quotes, so Java shows it exactly as written, capitals and full stops included.
 :::
@@ -239,6 +267,9 @@ The usual slips, with what Java says (we tried each):
 - Curly quotes `“…”` pasted from a document: `error: illegal character: '\u201c'`. Type plain quotes `"`.
 - The `println` lines written below main's closing `}`: `error: <identifier> expected`. Instructions belong
   inside main's braces.
+- `public class Sunny` copied from the example into `Hello.java`: the program runs all the same, because
+  `java Hello.java` does not compare the names. Change it to `public class Hello` anyway. The compiler `javac` would
+  stop with `error: class Sunny is public, should be declared in a file named Sunny.java`.
 :::
 
 :::step{type=concept title="When Java does not understand you" file="01-first-program/FixMe.java" line="4-6"}
@@ -335,7 +366,7 @@ Books on the shelf: 12
 ```
 
 1. Run it and read the first line of Java's message.
-2. Fix that one mistake, save, and run it again.
+2. Fix that one mistake, and run the file again.
 3. Repeat until all three lines appear. Change only the mistakes, not the words.
 
 ```bash run
@@ -354,40 +385,79 @@ cd /workspace/01-first-program && javac First.java && ls && java First
 ```
 
 ```text
-Crash.java
-First.class
-First.java
-FixMe.java
-Hello.java
+Crash.java  First.class  First.java  FixMe.java  Hello.java  Tiny.java
 Java is running this file, line by line.
 2 + 3
 5
 That's the end of main. Bye!
 ```
 
-A new file appeared: `First.class`. That is the **bytecode**, the neutral form the JVM runs on any computer. Note
-that `java First` takes the class name, without `.java`. Now peek at its first bytes:
+(If you changed the sum before, you see your own number.) A new file appeared: `First.class`. That is the
+**bytecode**, the neutral form the JVM runs on any computer. Note that `java First` takes the class name, without
+`.java`.
+
+Now peek at its first bytes. `od` prints a file byte by byte, `-t x1` asks for hexadecimal, and `| head -1` keeps only
+the first line of all that:
 
 ```bash run
 cd /workspace/01-first-program && od -A x -t x1 First.class | head -1
 ```
 
 ```text
-000000 ca fe ba be 00 00 00 41 00 24 0a 00 02 00 03 07
+000000 ca fe ba be 00 00 00 45 00 24 0a 00 02 00 03 07
 ```
 
-There it is: **ca fe ba be**, the start of every class file ever compiled. The JVM checks those four bytes to make
-sure it is looking at a real Java file. (The `41` a few bytes later is hexadecimal for 65, the class-file version
-for Java 21.)
+The first number, `000000`, is the place in the file. Then the bytes begin, and there it is: **ca fe ba be**, "cafe
+babe", the start of every class file ever compiled. The JVM checks those four bytes to make sure it is looking at a
+real class file. (The `45` a few bytes later is hexadecimal for 69, because 4 times 16 plus 5 is 69: the class-file
+version of Java 25.)
+:::
+
+:::step{type=try title="The short form: Java 25 writes the frame for you" file="01-first-program/Tiny.java" line="2-5"}
+Look for a Java lesson on the internet, and you may meet a first program that looks like another language. Open
+`Tiny.java`:
+
+```java
+void main() {
+    IO.println("Hello from the short form!");
+    IO.println(2 + 3);
+}
+```
+
+No class, no `public static`, no `String[] args`. Run it:
+
+```bash run
+cd /workspace/01-first-program && java Tiny.java
+```
+
+```text
+Hello from the short form!
+5
+```
+
+This is real Java, and new. Since **Java 25** (September 2025) a small program may leave the frame out: Java puts the
+class around it by itself, and calls it `Tiny`, like the file. So all Java code still lives in a class, also when you do
+not see one. `IO.println` is a shorter way to say `System.out.println`.
+
+So why does this course teach the long form? For two honest reasons:
+
+- Nearly all the Java code in the world was written before 2025. At work you will read `public class` and
+  `public static void main(String[] args)` every day.
+- An older Java does not know the short form. The same file on Java 21 stops with
+  `error: unnamed classes are a preview feature and are disabled by default.` (A **preview** is a feature you may try
+  before it is finished, if you switch it on.)
+
+Both are right, and Check accepts both. For a small experiment, use the short one if you like it better. The words it
+leaves out stop being a mystery by chapter 9.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 A Java file is missing a semicolon on its very last line. What happens when you run it?
 :::
-- [ ] Every line runs, then Java stops at the last one
-- [x] Nothing runs: Java reports a compile error first
-- [ ] Java skips the broken line and runs the rest
+- [x] Nothing runs: Java reports a compile error
+- [ ] Every line runs, until Java stops at the last one
+- [ ] Java skips the broken line and runs all the others
 :::explain
 Java compiles the whole file before running any of it. A grammar mistake anywhere stops everything.
 :::
@@ -395,13 +465,14 @@ Java compiles the whole file before running any of it. A grammar mistake anywher
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-In which file must the class `public class Shelf` be written?
+You compile `public class Shelf` with `javac`. What must its file be called?
 :::
-- [ ] Any file ending in `.java`
+- [ ] `shelf.java`, all in small letters
 - [x] `Shelf.java`
-- [ ] `Main.java`
+- [ ] `Main.java`, because `main` is in it
 :::explain
-A public class must live in a file with exactly the same name, capitals included, plus `.java`.
+`javac` wants a public class in a file with exactly the same name, capitals included, plus `.java`. (`java Shelf.java`
+does not check this, but keep the habit.)
 :::
 :::
 
@@ -410,8 +481,8 @@ A public class must live in a file with exactly the same name, capitals included
 What does `System.out.println("Books: " + 12);` show?
 :::
 - [ ] `"Books: " + 12`
+- [ ] `"Books: 12"`, with the quotes
 - [x] `Books: 12`
-- [ ] `Books: 1`, then `2`
 :::explain
 `+` between a string and a number joins them into one string, and the quotes are not part of the text.
 :::
@@ -419,7 +490,7 @@ What does `System.out.println("Books: " + 12);` show?
 
 :::step{type=deep-dive title="Go deeper: JDK, JVM and the JIT"}
 **Three names you will hear.** The **JVM** (Java Virtual Machine) runs bytecode. The **JDK** (Java Development
-Kit) is the JVM plus the tools for developers: `javac`, `java`, `jshell` and more. Your lab has JDK 21.
+Kit) is the JVM plus the tools for developers: `javac`, `java`, `jshell` and more. Your lab has JDK 25.
 
 **Why is Java fast, if it is not machine code?** The JVM watches your program run, finds the methods that run most
 often, and compiles those into real machine code for this exact processor, while the program is running. This is
@@ -439,6 +510,7 @@ You can now:
 
 - Find your way in the terminal, and run a Java file with `java File.java`, or `javac` then `java`.
 - Write a class with a `main` method, and print with `System.out.println`, ending each instruction with `;`.
+- Recognise the short form of Java 25: `void main()` without a class around it.
 - Tell a string (in quotes) from a calculation, and join text and numbers with `+`.
 - Read a compile error (line number, message, `^`) and an exception at run time, and fix both.
 

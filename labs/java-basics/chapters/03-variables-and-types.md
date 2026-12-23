@@ -32,11 +32,13 @@ System.out.println("Books still out: " + stillOut);
 ```
 
 `int borrowed = 7;` creates a **variable**: a name (`borrowed`) for a value (`7`), with a **type** (`int`). In Java
-the type comes first, and it never changes: `borrowed` will always hold a whole number. Assign it text, and `javac`
-refuses before anything runs:
+the type comes first, and it never changes: `borrowed` will always hold a whole number. Give it text, with
+`int borrowed = "seven";` in line 4, and Java refuses before anything runs:
 
 ```text
-E.java:1: error: incompatible types: String cannot be converted to int
+Today.java:4: error: incompatible types: String cannot be converted to int
+        int borrowed = "seven";
+                       ^
 ```
 
 The everyday types:
@@ -49,6 +51,9 @@ The everyday types:
 | `boolean` | `true` or `false` | `boolean late = true;` |
 | `char` | one character, in single quotes | `char grade = 'A';` |
 | `String` | text, in double quotes | `String title = "The Hobbit";` |
+
+The `L` at the end of `9000000000L` says "this number is a `long`". Without it Java reads every whole number in your code
+as an `int`, and stops with `error: integer number too large`.
 
 `String` has a capital S: it is a class (chapter 9 explains why), while the others are built-in **primitive**
 types. **Primitive** means built into the language itself, not made from a class. And unlike in maths class,
@@ -74,7 +79,8 @@ Fines today: 12.5 rupees
 ```
 
 Look at the last line. `7 / 2` is **3**? And `7 / 2.0` is 3.5? Hold that thought: it is the most important rule of
-this chapter. Change `borrowed` to 10 first, save, and run it again: every line worked out from it changes.
+this chapter. First change `borrowed` to 10 and run the file again. The first line now says `Books still out: 6`: you
+changed one value, and everything worked out from it follows.
 :::
 
 :::step{type=concept title="Dividing whole numbers throws the fraction away"}
@@ -98,9 +104,9 @@ and the .5 is already gone by the time the cast arrives.
 :::question
 `int onTime = 45; int total = 60;` What is `onTime / total * 100`?
 :::
+- [x] `0`
 - [ ] `75`
 - [ ] `75.0`
-- [x] `0`
 :::explain
 `45 / 60` is integer division: 0.75 is cut down to 0, and `0 * 100` is 0. To get 75.0, make it a double before
 dividing: `(double) onTime / total * 100`.
@@ -128,6 +134,30 @@ average(1, 2)      // 1.5
 Your first task has this shape, with a percentage instead of an average.
 :::
 
+:::step{type=example title="Worked example: one case with its own answer"}
+Your task has one more thing: a special case, a total of 0. A special case gets its own answer, before the real work
+starts. That is a job for `if`, which you met in chapter 2. Here is how a sign on the shelf for new books finds its words:
+
+```java
+static String booksLeft(int books) {
+    if (books == 0) {
+        return "none left";
+    }
+    return books + " left";
+}
+
+booksLeft(0)     // "none left"
+booksLeft(3)     // "3 left"
+```
+
+1. `books == 0` asks a question: is `books` equal to 0? Asking takes **two** equals signs. A single `=` means "store", and
+   Java refuses it here: `error: incompatible types: int cannot be converted to boolean` (we tried it).
+2. `return` gives the answer back **and ends the method**. With 0 books, the last line is never reached.
+3. With any other number, Java skips the lines between the braces and carries on below them.
+
+Chapter 4 is all about `if`. For now, this much is enough.
+:::
+
 :::step{type=task task=percent title="Your turn: books returned on time"}
 Open `Numbers.java` and make `percent(scored, total)` give back `scored` out of `total` as a percentage, rounded to
 one decimal. When `total` is 0, give back 0 (dividing by zero makes no sense).
@@ -139,7 +169,8 @@ one decimal. When `total` is 0, give back 0 (dividing by zero makes no sense).
 cd /workspace/03-variables-and-types && java Numbers.java
 ```
 
-The first line it prints is `percent(45, 60)`. Then press **Check**.
+The first line it prints is `percent(45, 60)`. To see the other two answers, change the numbers in `main` and run the
+file again. Then press **Check**.
 
 The usual slips (we tried them): `scored / total * 100` without a cast gives `0` (the integer division from the
 Guess step); and forgetting the zero check. That one is a surprise: `7.0 / 0` in Java is not an error but
@@ -218,12 +249,13 @@ In `Numbers.java`, make `formatRupees(paise)` give back the amount as rupees: th
 exactly two digits of paise.
 
 `formatRupees(1250)` gives `"₹12.50"`, `formatRupees(5)` gives `"₹0.05"`, and `formatRupees(120000)` gives
-`"₹1200.00"`.
+`"₹1200.00"`. (No ₹ on your keyboard? Copy it from this page.)
 
 ```bash run
 cd /workspace/03-variables-and-types && java Numbers.java
 ```
 
+The second line is `formatRupees(1250)`. Try 5 paise as well: change the 1250 in `main` to 5, and it must print `₹0.05`.
 Then press **Check**.
 
 The usual slip: `"₹" + paise / 100 + "." + paise % 100`. It works for 1250, but for 5 paise it gives `₹0.5` (we
@@ -235,9 +267,9 @@ tried it), because `5 % 100` is just `5`, one digit. That is exactly what `%02d`
 :::question
 What is `10 / 4` in Java?
 :::
-- [x] `2`
 - [ ] `2.5`
 - [ ] `3`
+- [x] `2`
 :::explain
 Both are `int`, so the fraction is cut off (not rounded): 2.
 :::
@@ -259,11 +291,12 @@ What does `5 + 5 + "5"` give?
 :::question
 Why does Shelf store ₹12.50 as the `int` 1250?
 :::
-- [ ] `int` is faster to type
-- [x] Whole numbers are exact; decimals like 0.1 are not
-- [ ] Java has no decimals
+- [x] Whole numbers are always exact
+- [ ] Java has no type for numbers with a decimal point
+- [ ] A `double` is too small for prices
 :::explain
-A `double` cannot store most decimal fractions exactly. Whole paise in an `int` are always exact.
+A `double` holds decimals, and huge ones, but most fractions, even 0.1, only nearly. Whole paise in an `int` are
+always exact.
 :::
 :::
 

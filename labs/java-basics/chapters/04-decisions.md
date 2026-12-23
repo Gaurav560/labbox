@@ -64,8 +64,8 @@ System.out.println("Shelf checked the loan.");
 3. When it is `false`, the `if` block is skipped and the `else` block runs.
 4. Either way, the program carries on after the closing brace.
 
-The condition **must** be a `boolean`. Type `=` instead of `==` by mistake, and Java stops you before anything
-runs:
+The condition **must** be a `boolean`. That catches a famous slip: one `=` (store) where you meant `==` (compare).
+Here `daysLate` is an `int`, and Java stops you before anything runs:
 
 ```text
 Eq.java:4: error: incompatible types: int cannot be converted to boolean
@@ -73,7 +73,18 @@ Eq.java:4: error: incompatible types: int cannot be converted to boolean
                      ^
 ```
 
-In some languages that mistake silently compiles and causes bugs for years. In Java it cannot.
+There is one gap in that fence. When the variable is a `boolean` itself, the same slip compiles:
+
+```java
+boolean late = false;
+if (late = true) {
+    System.out.println("There is a fine to pay.");
+}
+```
+
+It prints `There is a fine to pay.` for a book that is not late at all. `late = true` stores `true` in `late`, and then
+the `if` finds a `true`. The cure is simple: a `boolean` is already an answer, so do not compare it with anything. Write
+`if (late)`, and for the opposite `if (!late)`.
 
 :::picture{name="fork-in-road"}
 An if is a fork in the road: the condition decides the path, then both paths meet again.
@@ -92,7 +103,7 @@ Late by 3 days: fine of 6 rupees.
 Shelf checked the loan.
 ```
 
-Now change `daysLate` to 0, save, and run it again:
+Now change `daysLate` to 0 in the editor and run it again:
 
 ```text
 Returned on time. Thank you!
@@ -150,7 +161,8 @@ Deal with the invalid marks first, then test from the highest grade down. Watch 
 cd /workspace/04-decisions && java Decisions.java
 ```
 
-The first line it prints is `grade(80)`. Then press **Check**.
+The first line it prints is `grade(80)`. Look at the edges too: change the 80 in `main` to 79, which must give `B`, and
+then to 101, which must give `Invalid`. Then press **Check**.
 
 The usual slips: `>` instead of `>=` (80 becomes a B); testing for invalid marks last (101 becomes an A); or
 `return 'A';` with single quotes, which `javac` refuses: `incompatible types: char cannot be converted to String`
@@ -219,11 +231,12 @@ then "book", else "books"". With 4 books it gives `"books"`.
 :::question
 What does `if (count = 1)` do in Java, where `count` is an `int`?
 :::
-- [ ] Sets count to 1, then runs the block
-- [x] Does not compile: an int is not a boolean
-- [ ] Compares count with 1
+- [ ] It stores 1 in `count`, then runs the block
+- [ ] It compares `count` with 1
+- [x] It does not compile
 :::explain
-An `if` needs a `boolean`. `count = 1` is an assignment whose value is an `int`, so `javac` refuses it.
+An `if` needs a `boolean`. `count = 1` stores a value, and that value is an `int`, so `javac` refuses it. (With a
+`boolean` variable it would compile, and always run the block.)
 :::
 :::
 
@@ -232,7 +245,7 @@ An `if` needs a `boolean`. `count = 1` is an assignment whose value is an `int`,
 In an `if` / `else if` chain, two conditions are both `true`. Which block runs?
 :::
 - [x] Only the first one
-- [ ] Both, in order
+- [ ] Both, from top to bottom
 - [ ] Only the last one
 :::explain
 Java stops at the first `true` condition and skips the rest.
@@ -243,8 +256,8 @@ Java stops at the first `true` condition and skips the rest.
 :::question
 What is `true && !false`?
 :::
-- [x] `true`
 - [ ] `false`
+- [x] `true`
 :::explain
 `!false` is `true`, and `true && true` is `true`.
 :::
@@ -269,7 +282,7 @@ You can now:
 - Ask true-or-false questions with `== != < > <= >=`, and combine them with `&&`, `||` and `!`.
 - Choose a path with `if`, `else if` and `else`, testing the biggest threshold first.
 - Return a whole rule as one `boolean`, and pick by value with a `switch` expression.
-- Trust Java to reject `=` where a condition belongs.
+- Compare with `==`, and write a plain `if (late)` for a `boolean`, because `if (late = true)` compiles and always runs.
 
 :::photo{src="/lesson-images/java/java-04-sketch.webp" alt="Sketchnote: Making decisions. A condition is a question whose answer is true or false; if runs its block only when the answer is true. Flow: if marks > 100, true gives Invalid, else if marks >= 80, true gives A, else the next rule. Remember: Java stops at the first condition that is true; if (x = 3) does not compile, = stores and == compares; A in double quotes is a String, in single quotes a char; 2100 is not a leap year, 2000 was." ai="true"}
 One page of notes for this chapter.

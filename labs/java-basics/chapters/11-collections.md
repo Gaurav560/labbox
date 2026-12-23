@@ -28,12 +28,14 @@ System.out.println(queue + " " + queue.size() + " " + queue.get(0));
   Java checks it: `queue.add(42)` will not compile (`error: no suitable method found for add(int)`).
 - `new ArrayList<>()` makes an empty list. The empty `<>` (the "diamond") means "the same type as on the left".
 - `add` puts a value at the end, `remove` takes one out, `size()` counts, `get(i)` reads position i (from 0,
-  as always).
+  as always). Since Java 21 there are also `getFirst()` and `getLast()`.
 
 And unlike an array, a list prints its values: no `[I@` mystery here.
 :::
 
 :::step{type=try title="Run the desk" file="11-collections/Desk.java" line="11-26"}
+Three lines of output, one for each kind of collection:
+
 ```bash run
 cd /workspace/11-collections && java Desk.java
 ```
@@ -79,24 +81,27 @@ position (`int`) and one taking an object, and a plain `1` is an `int`. To remov
 
 :::step{type=example title="Worked example: sort a copy, not the original"}
 Sorting a list changes that list in place. A method that sorts the list it was given wrecks the caller's data
-(the same lesson as arrays in chapter 8). So copy first:
+(the same lesson as arrays in chapter 8). So copy first, and sort the copy. Here are four waiting times at the desk, in
+minutes. What were the two shortest?
 
 ```java
-List<Integer> numbers = new ArrayList<>(List.of(3, 1, 2));
-List<Integer> copy = new ArrayList<>(numbers);
-copy.sort(Comparator.reverseOrder());
-System.out.println(numbers + " " + copy + " " + copy.subList(0, 2));
+List<Integer> waits = new ArrayList<>(List.of(12, 3, 25, 7));
+List<Integer> copy = new ArrayList<>(waits);
+copy.sort(Comparator.naturalOrder());
+System.out.println(waits + " " + copy + " " + copy.subList(0, 2));
 ```
 
 ```text
-[3, 1, 2] [3, 2, 1] [3, 2]
+[12, 3, 25, 7] [3, 7, 12, 25] [3, 7]
 ```
 
-1. `new ArrayList<>(numbers)` builds a **new** list with the same values. The original stays as it was.
-2. `sort(Comparator.reverseOrder())` sorts biggest first; `sort(null)` or `Collections.sort(copy)` sorts smallest
-   first.
-3. `subList(0, 2)` is a view of positions 0 and 1. Asking for more than the list has throws an exception, so check
-   the size first: `Math.min(n, copy.size())`.
+1. `new ArrayList<>(waits)` builds a **new** list with the same values. The original stays as it was: look at the
+   first list in the output.
+2. `sort` wants to know the order. `Comparator.naturalOrder()` is smallest first, and `Comparator.reverseOrder()` is the
+   other way round. (`Comparator` needs its own import: `import java.util.Comparator;`.)
+3. `subList(0, 2)` shows the positions from 0 up to, not including, 2. The list has 4 values, so `subList(0, 5)` stops
+   with `IndexOutOfBoundsException: toIndex = 5`. When the number comes from somebody else, look first how many there
+   are. `Math.min(a, b)` gives the smaller of two numbers.
 :::
 
 :::step{type=task task=top_n title="Your turn: the n biggest numbers"}
@@ -110,12 +115,12 @@ gives an empty list.
 cd /workspace/11-collections && java ListTools.java
 ```
 
-Then press **Check**.
+It prints `[90, 72]` when you are done. Then press **Check**.
 
 The usual slips (we tried them): sorting `numbers` itself. Here that does not just change the caller's list, it
 crashes: `main` passes a `List.of(...)`, which refuses changes, so the sort throws
-`java.lang.UnsupportedOperationException` (see Go deeper). And `subList(0, n)` with `n` bigger than the list throws
-`IndexOutOfBoundsException: toIndex = 5`; that is what `Math.min` is for.
+`java.lang.UnsupportedOperationException` (see Go deeper). And forgetting the list that is shorter than `n`: that is the
+`toIndex` crash from the example.
 :::
 
 :::step{type=concept title="HashMap and HashSet: find it by name" file="11-collections/Desk.java" line="18-25"}
@@ -141,10 +146,13 @@ A **set** is a bag that keeps one of each. `new HashSet<>(List.of("Asha", "Riya"
 names, which is line three: `2 true`.
 
 Why "Hash"? A `HashMap` does not search through every key. It turns the key into a number (its **hash code**) that
-says where to look. We timed it on the lab machine, after letting Java warm up: a million `get` calls took about
-1 ms in a map of 10 keys, and about 8 ms in a map of a million keys. A bit slower (a big map no longer fits in the
-processor's small, fast memory), but nowhere near a million times slower, which is what reading every key would
-cost.
+says where to look. We timed it in the lab machine, after letting Java warm up, with the keys in a random order. A million
+`get` calls took about 1 ms in a map of 10 keys, and about 35 ms in a map of a million keys. That is slower, because a
+big map no longer fits in the processor's small, fast memory, but nowhere near a hundred thousand times slower.
+
+Now the same question to a **list** of a million numbers. `contains` has to read from the front until it meets the
+number, and one single call took about 0.4 ms. In that time, the map answers about 10,000 questions. That is why you
+reach for a map or a set whenever you look things up.
 :::
 
 :::step{type=example title="Worked example: copies per title"}
@@ -172,13 +180,15 @@ Counting is the same idea, adding 1 each time instead of the copies.
 
 :::step{type=predict title="Guess first"}
 :::question
-`m` is an empty `HashMap<String, Integer>`. After `m.put("Emma", 1); m.put("Emma", 2);`, what is `m.size()`?
+`m` is an empty `HashMap<String, Integer>`. After `m.put("Emma", 1); m.put("Emma", 2);`, what does `m.get("Emma")`
+give?
 :::
-- [x] `1`
-- [ ] `2`
+- [ ] `1`
+- [x] `2`
 - [ ] `3`
 :::explain
-A key can only appear once. The second `put` replaced the value 1 with 2, so there is still just one pair.
+A key can only appear once, and the second `put` **replaced** the 1. It does not add. To add, read the old number first
+and put the new total back, as with the donations above.
 :::
 :::
 
@@ -193,8 +203,8 @@ and no words give an empty map.
 cd /workspace/11-collections && java WordCounter.java
 ```
 
-Then press **Check**. The usual slip: counting before lowering, so `Jelly`, `JELLY` and `jelly` become three keys.
-Lower the word first, then use it as the key everywhere.
+It prints the two pairs when you are done. Then press **Check**. The usual slip: counting before lowering, so `Jelly`,
+`JELLY` and `jelly` become three keys. Lower the word first, then use it as the key everywhere.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -202,10 +212,11 @@ Lower the word first, then use it as the key everywhere.
 Which collection fits "every member's id, each one only once, and I only need to ask whether an id is there"?
 :::
 - [ ] `ArrayList`
-- [x] `HashSet`
 - [ ] `HashMap`
+- [x] `HashSet`
 :::explain
-A set keeps one of each and answers `contains` fast. A map would fit if each id also needed a value.
+A set keeps one of each and answers `contains` fast. A list would hold the same id twice and has to read from the
+front. A map would fit if each id also needed a value.
 :::
 :::
 
@@ -213,11 +224,12 @@ A set keeps one of each and answers `contains` fast. A map would fit if each id 
 :::question
 On a `List<Integer>` holding `[7, 3, 1]`, what does `remove(1)` remove?
 :::
-- [ ] The value 1
-- [x] The 3, the value at position 1
-- [ ] Nothing
+- [ ] The 7
+- [x] The 3
+- [ ] The 1
 :::explain
-With an `int` argument, `remove` means a position. `remove(Integer.valueOf(1))` removes the value 1.
+With an `int` argument, `remove` means a position, and position 1 is the second place: the 3.
+`remove(Integer.valueOf(1))` removes the value 1.
 :::
 :::
 
@@ -225,8 +237,8 @@ With an `int` argument, `remove` means a position. `remove(Integer.valueOf(1))` 
 :::question
 What does `shelfOf.get("Emma")` give when the map has no key `"Emma"`?
 :::
-- [ ] `0`
 - [x] `null`
+- [ ] `0`
 - [ ] It throws an exception
 :::explain
 A missing key gives `null`. Use `getOrDefault` or `containsKey` when that matters.
@@ -241,8 +253,12 @@ A missing key gives `null`. Use `getOrDefault` or `containsKey` when that matter
 **Order.** A `HashMap` or `HashSet` keeps no particular order. `LinkedHashMap` keeps the order you added things in;
 `TreeMap` keeps keys sorted.
 
+**One import for all of them.** `Desk.java` starts with six import lines. Since Java 25, a single line
+`import module java.base;` does the same job: it brings in every class of Java's basic library, so lists, maps, files and
+more. You will still see the single lines in nearly all code, because they show at a glance what a file uses.
+
 **Changing while looping.** Removing from a list inside a `for (x : list)` loop is a bug, and a sneaky one. We
-tried three lists. Removing the first item threw `ConcurrentModificationException`. But removing the
+tried several lists of three. Removing the first item threw `ConcurrentModificationException`. But removing the
 second-to-last item made the loop stop early with **no error**: `[1, -2, -3]`, meant to lose both negatives, quietly
 ended as `[1, -3]`. Use `list.removeIf(x -> x < 0)` instead (chapter 14 explains the arrow).
 

@@ -7,8 +7,9 @@ three files away may quietly break. Nobody would know until a member is charged 
 **test**: a small program that calls your code with known inputs and shouts the moment an answer changes.
 
 Java's testing library is **JUnit**. Kent Beck and Erich Gamma, the story goes, wrote its first version on a
-plane, in 1997, and today it is the most used testing library in Java: Spring Boot uses it too. Today you write the
-tests yourself.
+plane, in 1997, and today it is the most used testing library in Java: Spring Boot uses it too. This project has JUnit 6,
+which came out in September 2025. Many older projects still use JUnit 5. Everything you learn in this chapter works the
+same in both. Today you write the tests yourself.
 
 :::mission
 Make a failing test pass by fixing `Renewals`, then write tests for `lateFee` that are good enough to catch three
@@ -33,15 +34,17 @@ cd /workspace/17-testing && mvn -o -q test
 ```
 
 ```text
-[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.114 s <<< FAILURE! -- in shelf.RenewalsTest
-[ERROR] shelf.RenewalsTest.noThirdRenewal -- Time elapsed: 0.099 s <<< FAILURE!
+[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.294 s <<< FAILURE! -- in shelf.RenewalsTest
+[ERROR] shelf.RenewalsTest.noThirdRenewal -- Time elapsed: 0.182 s <<< FAILURE!
 org.opentest4j.AssertionFailedError: two renewals already: a third is not allowed ==> expected: <false> but was: <true>
+	at org.junit.jupiter.api.Assertions.assertFalse(Assertions.java:266)
+	at shelf.RenewalsTest.noThirdRenewal(RenewalsTest.java:22)
 ```
 
 (Your times will differ, and Maven prints a summary and some advice below these lines.) Testers call a failing
 test **red**. Read the report like a sentence: in `RenewalsTest`, the test `noThirdRenewal`
-failed; its message says why; it **expected** `false`, but `canRenew(2, false)` **was** `true`. A good test does not
-just say "wrong": it says what it wanted and what it got.
+failed; its message says why; it **expected** `false`, but `canRenew(2, false)` **was** `true`. The last line even names
+the spot: `RenewalsTest.java`, line 22. A good test does not just say "wrong": it says what it wanted and what it got.
 :::
 
 :::step{type=task task=fix_renewal title="Your turn: make it green" file="17-testing/src/main/java/shelf/Renewals.java" line="5-9"}
@@ -70,7 +73,7 @@ class FinesTest {
 ```
 
 - The test class lives in `src/test/java`, in the **same package** as the code it tests, `shelf`. Maven runs
-  every class there whose name ends in `Test`, and never puts them in the jar.
+  every class there whose name ends in `Test`, and never puts these classes in the jar.
 - `@Test` marks a method JUnit should run. Its name says the rule it checks: `onTimeIsFree`.
 - `assertEquals(expected, actual)` compares, and fails the test if they differ. **Expected first**: get the order
   wrong and the report reads backwards. We tried it: `assertEquals(Fines.lateFee(8), 18)`, a test with a wrong
@@ -79,7 +82,8 @@ class FinesTest {
 - `assertTrue`, `assertFalse` and `assertThrows` complete the everyday toolbox. They are imported with
   `import static`, so you can write them without `Assertions.` in front.
 
-Each test is independent: JUnit runs them in any order, and one failure does not stop the others.
+Each test stands on its own. Do not count on the order in which JUnit runs them, and do not worry when one fails: the
+others still run.
 :::
 
 :::step{type=example title="Worked example: tests for canBorrow"}
@@ -133,22 +137,28 @@ When you press **Check** for your next task, LabBox does exactly that. It runs y
 Each broken copy must make at least one of your tests fail. You will not see the bugs: you have to think like
 someone who might write them.
 
-Try it yourself in one second: change `assertEquals(0, ...)` to `assertEquals(1, ...)`, run `mvn -o -q test`, watch
-it go red, and change it back.
+Break something yourself first. In `FinesTest.java`, change `assertEquals(0, ...)` to `assertEquals(1, ...)`, so that the
+test expects a wrong number. Then run the tests:
 
+```bash run
+cd /workspace/17-testing && mvn -o -q test
+```
+
+It goes red, and says `expected: <1> but was: <0>`. Now you know that this test really looks at the answer: it **can**
+fail. Change the `1` back to `0`.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-The fee is 2 rupees a day for the first 7 days, then 5 a day. Which **one** test is most likely to catch a bug in
-where the second rate starts?
+The fee is 2 rupees a day for the first 7 days, then 5 a day, and never more than 100. Someone starts the second rate one
+day too late. Which **one** test catches that?
 :::
-- [ ] `lateFee(3)`
 - [x] `lateFee(8)`
-- [ ] `lateFee(0)`
+- [ ] `lateFee(3)`
+- [ ] `lateFee(60)`
 :::explain
-Day 8 is the first day of the second rate. A bug that starts it a day early or late changes `lateFee(8)` (or
-`lateFee(7)`), while `lateFee(3)` is the same either way.
+Day 8 is the first day of the second rate: 19 rupees is right, and the broken code says 16. On day 3 both say 6, because
+the second rate has not begun. On day 60 both say 100, because of the limit. Only the edge of the rule shows the bug.
 :::
 :::
 
@@ -170,9 +180,12 @@ cd /workspace/17-testing && mvn -o -q test
 
 All green on the real code? Then press **Check**, and LabBox will try your tests against the broken copies.
 
-The usual slips: testing only small numbers (0, 3, 5), which every broken copy still gets right; no test for a
-book that is very late; no test that a negative number is refused. If a planted bug slips through, the check tells
-you which rule your tests leave unguarded.
+The usual slip: testing only small numbers (0, 3, 5), which every broken copy still gets right. Go through the five rules
+one by one and ask: if exactly this rule were wrong, which of my tests would go red? If you cannot point at one, that
+rule is unguarded. And if a planted bug still slips through, the check tells you which rule it was.
+
+For a new kind of `assert` you need its import too. Copy the `import static` line at the top of the file, and change the
+last word in it.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -182,7 +195,8 @@ In `assertEquals(19, Fines.lateFee(8))`, which value is the expected one?
 - [x] `19`
 - [ ] `Fines.lateFee(8)`
 :::explain
-Expected first, actual second. The report then reads `expected: <19> but was: <...>`.
+Expected first, actual second. The report then reads `expected: <19> but was: <...>`. Written the other way round, it
+would call the number from your code the expected one.
 :::
 :::
 
@@ -190,10 +204,12 @@ Expected first, actual second. The report then reads `expected: <19> but was: <.
 :::question
 A test file `FinesTest.java` lives in `src/test/java/shelf/`. Does its class go into `target/shelf.jar`?
 :::
-- [ ] Yes, with everything else
-- [x] No: tests are compiled and run, but never packed into the jar
+- [ ] Yes: Maven packs every class that it compiled
+- [ ] Yes, but only when all the tests pass
+- [x] No: it is compiled and run, not packed
 :::explain
-Maven keeps tests out of the jar. They are for the people building the program, not for its users.
+Maven keeps tests out of the jar. They are for the people building the program, not for its users. (When a test fails,
+there is no jar at all: `mvn package` stops before it.)
 :::
 :::
 
@@ -201,11 +217,12 @@ Maven keeps tests out of the jar. They are for the people building the program, 
 :::question
 Every test passes. What does that prove?
 :::
-- [ ] The code has no bugs
-- [x] The code does what these tests check, and nothing more
-- [ ] The tests are good
+- [x] The code does what these tests check
+- [ ] The code has no bugs, until someone changes it
+- [ ] The tests are good: weak tests would have failed
 :::explain
-Tests only prove what they check. That is why good tests target the edges, and why mutation testing tests the tests.
+Tests prove only what they check, and nothing more. Weak tests pass too, and that is the danger. So good tests target the
+edges, and mutation testing tests the tests.
 :::
 :::
 
@@ -214,8 +231,17 @@ Tests only prove what they check. That is why good tests target the edges, and w
 pass it (green), then tidy the code while the tests protect you (refactor). Red, green, refactor.
 
 **Parameterized tests.** One test, many inputs:
-`@ParameterizedTest @CsvSource({"7, 14", "8, 19", "25, 100"})` with a method that takes `(int days, int fee)`. JUnit
-runs it once per row.
+
+```java
+@ParameterizedTest
+@CsvSource({"7, 14", "8, 19", "25, 100"})
+void feeForDays(int days, int fee) {
+    assertEquals(fee, Fines.lateFee(days));
+}
+```
+
+JUnit runs the method once for each row, with the row's values as its parameters. We ran it, and JUnit counted 3 tests.
+(The two imports are `org.junit.jupiter.params.ParameterizedTest` and `org.junit.jupiter.params.provider.CsvSource`.)
 
 **Coverage.** Tools like JaCoCo show which lines your tests ran. A line no test runs is a line nobody has checked;
 but running a line is not the same as checking its answer, which is what mutation testing (the PIT tool for Java)

@@ -17,8 +17,8 @@ The answer has three parts, and every professional Java project uses all three:
 - **jar files** pack a whole program into one file you can hand to someone;
 - **Maven** builds it all with one command, and fetches other people's libraries for you.
 
-Today Shelf becomes a real project, with the exact folder layout used by Spring Boot and nearly every Java
-codebase in the world.
+Today Shelf becomes a real project, with the same folder layout that Spring Boot and most Java projects in the world
+use.
 
 :::mission
 Move `Catalog` into its own package so the project builds, then make the jar start with a plain `java -jar`.
@@ -44,7 +44,7 @@ public class App {
   You have used `import java.util.List;` since chapter 8, and that was exactly this: `List` lives in the package
   `java.util`.
 
-And here is Java's strict rule: **the folders must spell the package**, one folder per dot.
+And here is the rule every Java project keeps: **the folders spell the package**, one folder per dot.
 
 | Full class name | File |
 |---|---|
@@ -52,8 +52,12 @@ And here is Java's strict rule: **the folders must spell the package**, one fold
 | `shelf.catalog.Catalog` | `src/main/java/shelf/catalog/Catalog.java` |
 | `java.util.List` | inside Java itself, in `java/util/` |
 
+Why folders? Because that is how Java finds a class. When `App` asks for `shelf.catalog.Catalog`, Java turns the dots
+into folders and looks for `Catalog` inside `shelf/catalog/`. Compiled classes always lie in folders like these. The
+source files belong in the same ones, because everybody looks there: Maven, your editor, and the next developer.
+
 Big companies start their packages with their web address backwards (`com.google...`, `org.apache...`), so two
-companies can never pick the same full name.
+companies never pick the same full name by accident.
 :::
 
 :::step{type=try title="A build that cannot find a package"}
@@ -85,15 +89,15 @@ machine, so the build is quick and works even without a connection. `-q` (quiet)
 :::
 
 :::step{type=example title="Worked example: moving a class into a package"}
-Say a class `Report.java` sits loose in `src/main/java/` and should live in the package `shelf.reports`. Two
-changes, and both are needed:
+Say a class `Report.java` sits loose in `src/main/java/` and should live in the package `shelf.reports`. (Only to read:
+your project has no `Report.java`.) That takes two changes. First, the file moves:
 
 ```bash
 mkdir -p src/main/java/shelf/reports
 mv src/main/java/Report.java src/main/java/shelf/reports/
 ```
 
-and the first code line of `Report.java` becomes:
+Second, the first code line of `Report.java` says the package:
 
 ```java
 package shelf.reports;
@@ -101,8 +105,10 @@ package shelf.reports;
 
 1. `mkdir -p` makes the folders, and the parents too if they are missing.
 2. `mv` moves the file. The folder now spells `shelf/reports`.
-3. The `package` line must say the same thing. Folder without the line, or the line without the folder, and
-   `javac` complains.
+3. The `package` line says the same as the folders, with dots. The two belong together, and we tried each one alone.
+   With the folder but no line, the build fails: Java looks in the right place and finds a file that does not say who it
+   is. With the line but no move, this build works, because Maven hands every file under `src/main/java` to the
+   compiler. But now the file lies where nobody looks for it, and the next developer searches in vain.
 
 A class used from another package must also be `public`, and so must the methods it calls. `Catalog` already is.
 :::
@@ -119,17 +125,30 @@ Then build again:
 cd /workspace/16-packages-and-maven && mvn -o -q package && ls target
 ```
 
-No `ERROR` lines, and `target` now holds `shelf.jar` and a `classes` folder (plus a few folders Maven uses for
-its own bookkeeping). Then press **Check**.
+```text
+classes  generated-sources  maven-archiver  maven-status  shelf.jar
+```
 
-The usual slips: moving the file but forgetting the `package` line (Maven still reports
-`package shelf.catalog does not exist`), or the line without the move. Both halves are needed.
+No `ERROR` lines, and `target` now holds `shelf.jar` and a `classes` folder. (The other folders are Maven's own
+bookkeeping.) Then press **Check**.
+
+The usual slip: moving the file, but forgetting the `package` line. We tried it, and Maven complains in new words:
+
+```text
+[ERROR] /workspace/16-packages-and-maven/src/main/java/shelf/App.java:[4,21] cannot access shelf.catalog.Catalog
+  bad source file: /workspace/16-packages-and-maven/src/main/java/shelf/catalog/Catalog.java
+    file does not contain class shelf.catalog.Catalog
+```
+
+Read the last line: Java found the file in the right folder, but the file does not say that it is
+`shelf.catalog.Catalog`. The other slip is the line without the move. That one builds, and Check still asks you to move
+the file.
 :::
 
 :::step{type=concept title="Maven: one command, a standard layout"}
-Before Maven (its 1.0 came out in 2004), every Java project had its own home-made build script, and every new developer spent their
-first week learning it. Maven's idea was **convention**: put your files where everyone puts them, and one command
-builds anything.
+Before Maven (its 1.0 came out in 2004), most Java projects had a build script of their own, and a new developer had to
+learn it before changing anything. Maven's idea was **convention**: put your files where everyone puts them, and one
+command builds anything.
 
 | Where | What |
 |---|---|
@@ -138,12 +157,16 @@ builds anything.
 | `src/test/java/` | tests (chapter 18) |
 | `target/` | everything Maven makes; delete it any time |
 
-`pom.xml` stands for Project Object Model. Its `<dependencies>` section is Maven's superpower: write a library's
+The letters `pom` stand for Project Object Model. Its `<dependencies>` section is Maven's superpower: write a library's
 name and version, and Maven downloads it, and everything it needs, from **Maven Central**, a public store of
-hundreds of thousands of Java libraries, in millions of versions. Spring Boot projects are Maven projects exactly like this one.
+hundreds of thousands of Java libraries, in millions of versions. (Shelf needs no library yet. In the next chapter it
+gets its first one.) Many Spring Boot projects are Maven projects with exactly this layout.
 
 `mvn package` runs a fixed series of **phases** in order: compile the code, run the tests, then package the result
-into a jar. (The name Maven is Yiddish for "one who knows".)
+into a jar. Each phase has a helper, called a **plugin**: one compiles, one runs the tests, one makes the jar. The
+`pom.xml` gives them fixed versions, so the build does the same on every computer.
+
+(Maven is a Yiddish word. Its makers translate it as "accumulator of knowledge".)
 :::
 
 :::step{type=try title="What is inside a jar?"}
@@ -161,14 +184,14 @@ shelf/catalog/
 META-INF/maven/
 META-INF/maven/com.labbox/
 META-INF/maven/com.labbox/shelf/
-shelf/catalog/Catalog.class
 shelf/App.class
+shelf/catalog/Catalog.class
 META-INF/maven/com.labbox/shelf/pom.xml
 META-INF/maven/com.labbox/shelf/pom.properties
 ```
 
-The package folders again, now holding compiled classes. Run the program from the compiled classes by its full
-name:
+(Your lines may come in another order.) The package folders again, now holding compiled classes. Run the program from
+the compiled classes by its full name:
 
 ```bash run
 cd /workspace/16-packages-and-maven && java -cp target/classes shelf.App
@@ -193,13 +216,15 @@ The jar holds two classes, and `java -jar` has no idea which one has the `main` 
 
 :::step{type=predict title="Guess first"}
 :::question
-`MANIFEST.MF` is a small text file inside every jar. What line would let `java -jar` start the program?
+`MANIFEST.MF` is a small text file inside every jar. A shop has packed its program into a jar. The `main` method is in the
+class `Till`, in the package `shop.checkout`. Which line in the manifest lets `java -jar` start it?
 :::
-- [ ] `Start: main`
-- [x] `Main-Class: shelf.App`
-- [ ] `Main-Class: App.java`
+- [x] `Main-Class: shop.checkout.Till`
+- [ ] `Main-Class: shop/checkout/Till.java`
+- [ ] `Main-Class: Till.main(String[] args)`
 :::explain
-The manifest names the class with `main`, by its full name: package, a dot, and the class, with no `.java`.
+The manifest names the class that has `main`, by its full name: the package, a dot, and the class. It is not a path, so it
+has no slashes and no `.java`. And the word `main` is not needed: Java always starts a program there.
 :::
 :::
 
@@ -223,13 +248,13 @@ and all, with no `.java`.
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
-A class starts with `package shelf.loans;` and is called `Renewal`. Where must its file be, under `src/main/java`?
+A class starts with `package shelf.loans;` and is called `Renewal`. Where does its file belong, under `src/main/java`?
 :::
-- [ ] `loans/Renewal.java`
-- [x] `shelf/loans/Renewal.java`
 - [ ] `shelf.loans/Renewal.java`
+- [ ] `shelf/loans/renewal/Renewal.java`
+- [x] `shelf/loans/Renewal.java`
 :::explain
-One folder per dot of the package: `shelf`, then `loans`.
+One folder for each part of the package: `shelf`, and inside it `loans`. The class itself gets no folder of its own.
 :::
 :::
 
@@ -237,11 +262,12 @@ One folder per dot of the package: `shelf`, then `loans`.
 :::question
 What does `mvn -o -q package` mean?
 :::
-- [x] Build the project into a jar, offline, showing only problems
-- [ ] Download every library from the internet
-- [ ] Run the program
+- [x] Build the jar offline, and show only problems
+- [ ] Build the jar, and start it without showing its output
+- [ ] Fetch new versions of the libraries, then build the jar
 :::explain
-`package` compiles, tests and makes the jar; `-o` stays offline and `-q` keeps it quiet.
+`package` compiles, tests and makes the jar. `-o` stays offline, so nothing is fetched, and `-q` keeps Maven quiet unless
+something is wrong. It never starts your program.
 :::
 :::
 
@@ -261,8 +287,8 @@ Which folder can you delete without losing any work?
 **Package-private.** A class, method or field with no `public` or `private` is visible only inside its own
 package. That is the quiet default, and a good one: make public only what other packages need.
 
-**Gradle.** The other big Java build tool, used by Android. It describes the build in code instead of XML, but the
-folders and the ideas are the same.
+**Gradle.** The other big Java build tool, used by most Android apps. It describes the build in code instead of XML, but
+the folders and the ideas are the same.
 
 **The class path.** `-cp` (chapter 10) is a list of folders and jars where Java looks for classes. Maven builds the
 class path for you from the dependencies in `pom.xml`, which is why real projects rarely type `-cp` by hand.

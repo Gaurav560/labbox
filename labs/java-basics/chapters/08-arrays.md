@@ -3,12 +3,11 @@ Make an array of four numbers and print it with `println`. You would expect the 
 like this:
 
 ```text
-[I@4e50df2e
+[I@3d0f8e03
 ```
 
 A bracket, an `I`, an `@` and a strange code. Print a second array and it gets a different code. What is Java
-telling you? By the end of
-this chapter you will read that line like a sentence, and you will know the one-word fix.
+telling you? By the end of this chapter you will read that line like a sentence, and you will know the fix.
 
 Shelf's library has rows of shelves, and a row of numbered slots is exactly what an **array** is.
 
@@ -34,8 +33,8 @@ System.out.println(Arrays.toString(books));
 - `books[0]` is the first slot, `books[3]` the last: positions run from 0 to `length - 1`.
 - `books[2] = 9;` replaces the value in one slot.
 
-The big difference from a Python list: an array's **size is fixed** when it is created. You can change what is in
-a slot, but you can never add a fifth slot to this array. (Chapter 11's `ArrayList` can grow.)
+One thing surprises people who know lists in other languages: an array's **size is fixed** when it is created. You can
+change what is in a slot, but you can never add a fifth slot to this array. (Chapter 11's `ArrayList` can grow.)
 
 `new int[3]` makes an array of three slots without values, and Java fills them with a default: `0` for numbers,
 `false` for booleans, `null` for objects such as strings.
@@ -61,10 +60,12 @@ cd /workspace/08-arrays && java Shelves.java
 
 Now the mystery from the start: printing `books` directly gives `[I@` and a code, because an array does not know
 how to describe itself. `[I` is Java's internal name for "array of int", and the code after `@` is a number, in
-hexadecimal, that identifies this particular object. We printed two arrays, three runs in a row: each array kept
-its own code on every run (`[I@f4168b8` and `[I@3bd94634`), and running the program another way gave other codes.
-So the code tells objects apart; it means nothing about the values inside. `Arrays.toString(books)` is the fix: it prints the values. Remember `import java.util.Arrays;`
-at the top of the file, which is how you use a class from Java's library (chapter 17 explains imports).
+hexadecimal (chapter 1), that tells this object apart from others. We printed two arrays, three runs in a row: each
+array kept its own code on every run (`[I@3d0f8e03` and `[I@6366ebe0`), and when we compiled the program with `javac`
+first, both got other codes. So the code says nothing about the values inside.
+
+`Arrays.toString(books)` is the fix: it prints the values. Remember `import java.util.Arrays;` at the top of the file,
+which is how you use a class from Java's library (chapter 17 explains imports).
 :::
 
 :::step{type=example title="Worked example: the smallest number"}
@@ -103,8 +104,11 @@ Open `ArrayTools.java` and make `max(numbers)` give back the biggest number. An 
 cd /workspace/08-arrays && java ArrayTools.java
 ```
 
-Then press **Check**. The usual slip: starting `best` at `0`. It works for 3, 9, 2, but for -5, -2, -9 it answers
-`0`, a number that is not even in the array (we tried it). Start with `numbers[0]`, after the empty check.
+The first line is `9` when you are done. Now give it a harder row: change `{3, 9, 2}` in `main` to `{-5, -2, -9}` and run it
+again. It must say `-2`. Then press **Check**.
+
+The usual slip: starting `best` at `0`. It works for 3, 9, 2, but for -5, -2, -9 it answers `0`, a number that is not even
+in the array (we tried it).
 :::
 
 :::step{type=concept title="Two names, one array" file="08-arrays/SameArray.java" line="6-9"}
@@ -141,8 +145,8 @@ caller's array too.
 A method does `Arrays.sort(numbers); return numbers;`. After calling it, what has happened to the caller's array?
 :::
 - [ ] Nothing: the method had its own copy
-- [x] It is now sorted: there was only ever one array
-- [ ] It is empty
+- [ ] Nothing, unless the caller stores the answer
+- [x] It is sorted now: there is only one array
 :::explain
 The method received a reference to the caller's array and sorted that very array in place. To leave the caller's
 data alone, make a new array first.
@@ -155,30 +159,34 @@ array it was given must not change.
 
 `reversed(new int[] {1, 2, 3})` gives `[3, 2, 1]`, and an empty array gives an empty array.
 
-1. Create a new array of the same length: `new int[numbers.length]`.
-2. Loop over the positions and fill it from the other end: the last value goes into position 0.
+1. Make a new array of the same length.
+2. Loop over the positions, and fill it from the other end: the last value goes into position 0.
+
+Unsure which position comes from where? Take a piece of paper, write the positions 0, 1, 2 under a row of three
+numbers, and write the same positions under the answer. Which two belong together?
 
 ```bash run
 cd /workspace/08-arrays && java ArrayTools.java
 ```
 
-Then press **Check**.
+The last line is `[3, 2, 1]` when you are done. Then press **Check**.
 
-The usual slips: `numbers[numbers.length - i]`, one too far: on the first lap that is position 3 of a 3-item array,
-and Java stops with `ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3` (we tried it); the last
-position is `length - 1 - i`. Or swapping the values inside `numbers` itself, which gives the right answer but
-changes the caller's array, and the check notices.
+The usual slips: going one too far. On the first lap, `numbers[numbers.length - i]` asks for position 3 of a 3-item
+array, and Java stops with `ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3` (we tried it). Or
+swapping the values inside `numbers` itself, which gives the right answer but changes the caller's array, and the check
+notices.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 What does `new int[4]` contain?
 :::
-- [ ] Nothing: it has 0 slots
-- [x] Four slots, each 0
+- [x] Four slots, each `0`
 - [ ] Four slots, each `null`
+- [ ] Four slots with random numbers
 :::explain
-Number arrays start filled with 0. Arrays of objects, like `String[]`, start with `null`.
+Java never leaves a slot with something random in it. Number arrays start filled with 0; arrays of objects, like
+`String[]`, start with `null`.
 :::
 :::
 
@@ -187,10 +195,11 @@ Number arrays start filled with 0. Arrays of objects, like `String[]`, start wit
 How do you print the values of an `int[] a`?
 :::
 - [ ] `System.out.println(a)`
+- [ ] `System.out.println(a[0] + " " + a.length)`
 - [x] `System.out.println(Arrays.toString(a))`
-- [ ] `System.out.println(a.length)`
 :::explain
-Printing the array itself shows its type and identity (`[I@...`). `Arrays.toString` shows the values.
+Printing the array itself shows its type and a code (`[I@...`). `a[0]` is only the first value, and `a.length` only
+says how many there are. `Arrays.toString` shows them all.
 :::
 :::
 
@@ -198,8 +207,9 @@ Printing the array itself shows its type and identity (`[I@...`). `Arrays.toStri
 :::question
 After `int[] b = a;` and `b[0] = 5;`, what is `a[0]`?
 :::
+- [ ] What it was before
 - [x] `5`
-- [ ] whatever it was before
+- [ ] `0`
 :::explain
 `b = a` gives the same array a second name. There is only one array.
 :::
