@@ -71,7 +71,9 @@ case "${1:-status}" in
     for lab in "$@"; do
       image="$(grep -E '^image:' "$PROD/current/labs/$lab/lab.yaml" | awk '{print $2}')"
       echo "==> $image"
-      docker build -q -t "$image" "$PROD/current/labs/$lab" >/dev/null
+      # The fingerprint tells the next release that this image is the one its sources give (scripts/image_source.sh).
+      docker build -q -t "$image" --label "labbox.source=$("$PROD/current/scripts/image_source.sh" lab "$lab")" \
+        "$PROD/current/labs/$lab" >/dev/null
     done
     ;;
   *)

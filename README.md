@@ -582,7 +582,7 @@ chapters:
   listed ports. Learner apps must listen on `0.0.0.0`. **In production, serve `/preview` from its own
   origin** (for example `preview.labs.example.com`, a second server block in `deploy/nginx.conf` with the
   same `/preview/` location), so JavaScript written by learners cannot reach the main app's storage.
-- **Live checks** run in `labbox/checker:v1` (Python with requests, psycopg and redis, plus psql,
+- **Live checks** run in `labbox/checker:v2` (Python with requests, psycopg and redis, plus psql,
   redis-cli and curl) on the learner's lab network, with `tests/` read-only and (only with
   `check.mount_workspace: ro`) the learner's files read-only. No learner code runs in it, so printing a
   fake `@@RESULT` has no effect.
@@ -597,18 +597,24 @@ chapters:
 ### Base images
 
 `scripts/build_lab_images.sh` builds `images/base` (Ubuntu 24.04, learner uid 1000), then
-`images/python` (Python 3.12, pytest), `images/java` (Temurin 21, Maven), `images/checker` and
-`images/ai-python` (OpenAI and Anthropic SDKs), then every lab. The base image has the `lab` helper. Lab Dockerfiles start `FROM labbox/python:v1` or `FROM labbox/java:v1` and add a few lines.
+`images/python` (Python 3.12, pytest), `images/java` (Temurin 25 LTS, Maven), `images/node` (Node 26 LTS), `images/go`,
+`images/rust`, `images/checker` and `images/ai-python` (OpenAI and Anthropic SDKs), then every lab. The base image has
+the `lab` helper. Lab Dockerfiles start `FROM labbox/python:v2` or `FROM labbox/java:v2` and add a few lines.
+
+The tag of every base stands in `images/tags`, the tag of a lab's image in its `lab.yaml`. Raise the tag when the image
+changes: a site that still runs the last release keeps its image, and a rollback finds it. Every image also carries a
+fingerprint of its sources (label `labbox.source`, `scripts/image_source.sh`): `build_lab_images.sh --missing` builds
+only what this machine does not have yet, `--list` prints what that is. Releases use it (`deploy/laptop/release.sh`).
 
 ### Labs with their own Docker (Sysbox)
 
-`runtime: sysbox` in `lab.yaml` gives each learner's machine its own Docker engine (base image `labbox/docker:v1`,
-or `labbox/kube:v1` for k3s), without a privileged container: root inside is an unprivileged user on the host.
+`runtime: sysbox` in `lab.yaml` gives each learner's machine its own Docker engine (base image `labbox/docker:v2`,
+or `labbox/kube:v2` for k3s), without a privileged container: root inside is an unprivileged user on the host.
 Add `docker` to `workspace.packages` so builds can pull through the machine's proxy; Docker Hub pulls go through
 the shared cache `labbox-docker-mirror` (`mirror:5000`). Checks run inside the learner's own machine with
 `check.mode: machine`, because a throwaway check container has no engine. `test-lab` handles such labs chapter by
 chapter (`solution/<folder>/apply.sh`), and `test_test_lab` skips them where Sysbox is missing. Host setup:
-`deploy/SYSBOX.md`. The first such courses are `docker-start-to-ship` and `kubernetes-from-zero` (on `labbox/kube:v1`).
+`deploy/SYSBOX.md`. The first such courses are `docker-start-to-ship` and `kubernetes-from-zero` (on `labbox/kube:v2`).
 
 ### AI labs and the LLM gateway (Phase E)
 

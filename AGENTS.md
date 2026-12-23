@@ -38,7 +38,8 @@ Backend venv: `backend/.venv`. Frontend: `frontend/`. Playwright uses the system
 - Worker (Phase H3): `cd backend && .venv/bin/arq app.worker.WorkerSettings` (images, networks, nightly
   backup to /srv/labbox/backups); `scripts/labbox jobs` shows the last runs.
 - Frontend: `cd frontend && npm run dev` (http://localhost:5173).
-- Images: `scripts/build_lab_images.sh` (bases first, then every lab).
+- Images: `scripts/build_lab_images.sh` (bases first, then every lab; `--missing` only what is not here yet, `--list` says
+  what that is). Base tags: `images/tags`.
 - VS Code in labs: `scripts/openvscode.sh` once (downloads to /srv/labbox/openvscode). Browser tests
   that drive the classic editor set `localStorage["labbox.editor"] = "classic"` first.
 - AI: every alias maps to OpenAI (owner, 23 November: "use open ai" for the tutor; Ollama is stopped to save
@@ -102,7 +103,7 @@ standard; the slow checkout and the three short labs folded into bigger courses 
 - Coming-soon features (owner, 6 December): being built, cheap ones first; leaderboard releases 1 to 3, quiz battles and challenges done (ROADMAP 2g). 31 labs now (the hidden
   `challenges` lab included).
 - Phase F (Docker/Kubernetes in labs via Sysbox): Sysbox 0.7.2 runs on this laptop since 9 December (AppArmor rule,
-  deploy/SYSBOX.md). `runtime: sysbox` + `labbox/docker:v1` give a machine its own Docker; the AWS server has it
+  deploy/SYSBOX.md). `runtime: sysbox` + `labbox/docker:v2` give a machine its own Docker; the AWS server has it
   too (9 December). Checks for such labs: `check.mode: machine` (inside the
   learner's machine). Tests: tests/test_sysbox.py (skipped where Sysbox is missing).
 - Examples (owner, 22 November): never chai, tea or any drink, never Dabba Express, and nothing that resembles the Chai aur Code
@@ -191,12 +192,11 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   (blank lab page, no status label) come a little more often; rerun those singly as before.
 - Leaderboards leave out accounts named like browser-test accounts (letters then 6+ digits) unless they signed in with
   Google or GitHub; a browser test that must appear on a board uses a name like `lb_123` (and starts no machine).
-- A brand-new lab on the AWS server: release.sh builds its image, which needs the lab's base image (for example
-  `labbox/python:v1`); the server has only lab images, so copy the base once first:
-  `docker save labbox/python:v1 | zstd | deploy/aws/server ssh 'zstd -d | docker load'` (7 December, challenges).
-- A Sysbox lab (runtime: sysbox) on the AWS server needs `labbox/docker:v1` (or `labbox/kube:v1`) there before the
-  first release that contains the lab, even a hidden one: copy it like any base (`docker save labbox/docker:v1 | zstd
-  | deploy/aws/server ssh 'zstd -d | docker load'`); without it release.sh stops at the lab's image (9 December).
+- Lab images on the AWS server (24 December): release.sh builds every image the server does not have, bases included,
+  before it switches (`scripts/build_lab_images.sh --missing`; the label `labbox.source` tells whether an image comes
+  from these sources). A changed base is every lab: an hour or more on a small server, so build or copy the images
+  beforehand (`deploy/aws/README.md`, "New lab images"). Change an image: raise its tag (`images/tags` for a base,
+  `lab.yaml` for a lab), so the live release keeps the old one; `tests/test_image_tags.py` checks that they fit.
 - Payments (9 December, app/billing.py): without Pro a learner gets the first 5 steps of chapter 1 of every lab; the rest
   answers 402. Backend tests run with PAYWALL=false (conftest; test_billing.py switches it on); browser runs switch the
   site setting off (`scripts/labbox paywall`) and put it back. Never complete a Razorpay payment from a test.

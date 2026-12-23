@@ -40,7 +40,7 @@ tests, moves the `production` branch to that commit, and waits until the live si
 `labbox-prod-deploy.timer` looks at `production` every minute and runs `release.sh` when it moved:
 
 1. a fresh copy of the commit in `releases/<commit>` (packages, frontend build, `labbox validate --strict`),
-2. lab images rebuilt for labs whose folder changed since the live release,
+2. the lab images this machine does not have yet, or has from other sources (`scripts/build_lab_images.sh --missing`),
 3. database migrations (additive only), then `current` switches and the services restart,
 4. `/api/health` must report the new commit with Docker and the database up, and Caddy must serve the page.
 

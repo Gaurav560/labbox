@@ -59,7 +59,7 @@ and the docs section. Then wait for the owner's OK, unless the owner said to bui
 ```text
 labs/<lab>/
   lab.yaml              chapters, tasks, hints, examples, image, resources, previews, check settings
-  Dockerfile            the lab image, FROM a base image (labbox/python:v1, java, node, go)
+  Dockerfile            the lab image, FROM a base image (labbox/python:v2, java, node, go; tags in images/tags)
   warm/                 a project that pulls every dependency at build time (Java and Go)
   chapters/NN-id.md     one file per chapter
   starter/NN-name/      what the learner gets, one folder per chapter

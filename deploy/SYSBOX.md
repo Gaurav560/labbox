@@ -14,14 +14,14 @@ Sysbox CE 0.7.2 (released 23 November 2026):
 
 ## In LabBox
 
-`runtime: sysbox` in a lab.yaml, with `image:` built on `labbox/docker:v1` (images/docker). The machine starts as root
+`runtime: sysbox` in a lab.yaml, with `image:` built on `labbox/docker:v2` (images/docker). The machine starts as root
 (Sysbox root: host uid 165536 and up) so `labbox-machine` can start dockerd; every terminal, VS Code and exec runs as
 the learner, who is in the docker group. `workspace.network: lab` with `packages: [docker]` lets `docker pull` reach
 Docker Hub through the machine's proxy and nothing else. A check container for such a lab also runs under Sysbox as
 root; a check that needs Docker starts it with `labbox-machine <command>`. The inner Docker's layers live in
 /var/lib/sysbox on the host (not counted in the learner's 2 GB folder quota yet).
 
-Kubernetes: `image:` built on `labbox/kube:v1` (images/kube): k3s on the machine's own Docker, so `docker build`
+Kubernetes: `image:` built on `labbox/kube:v2` (images/kube): k3s on the machine's own Docker, so `docker build`
 images run in pods without a registry. kubectl and helm for the learner; KUBECONFIG=/etc/rancher/k3s/k3s.yaml.
 Node Ready in 8 to 20 seconds; give the lab `resources.memory: 2g`.
 
