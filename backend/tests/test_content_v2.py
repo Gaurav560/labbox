@@ -221,6 +221,28 @@ def test_predict_flow(client: TestClient):
     assert client.get(f"/api/labs/{LAB}/chapters/{CH}/progress", headers=auth(client)).json()["predicts"] == {}
 
 
+def test_a_wrong_pick_from_before_never_switches_off_todays_right_option(client: TestClient):
+    """A release may put a question's options in another order (24 December: many answers had always been the longest
+    option). Stored picks are places in the list, so an old wrong pick can now point at the right answer."""
+    from sqlmodel import Session
+
+    from app.db import engine
+    from app.models import PredictAnswer
+
+    h = auth(client)
+    uid = client.get("/api/me", headers=h).json()["id"]
+    answer = _ch1_steps()[PREDICT_STEP].predict.answer
+    other = next(i for i in range(4) if i != answer)
+    with Session(engine) as s:
+        for choice in (answer, other):
+            s.add(PredictAnswer(user_id=uid, lab_id=LAB, chapter_id=CH, step_index=PREDICT_STEP, choice=choice, correct=False))
+        s.commit()
+    progress = client.get(f"/api/labs/{LAB}/chapters/{CH}/progress", headers=h).json()
+    assert progress["predicts"][str(PREDICT_STEP)]["wrong"] == [other]
+    r = client.post(f"/api/labs/{LAB}/chapters/{CH}/predict", json={"step": PREDICT_STEP, "choice": answer}, headers=h).json()
+    assert r["solved"] is True
+
+
 def test_predict_bad_input(client: TestClient):
     h = auth(client)
     url = f"/api/labs/{LAB}/chapters/{CH}/predict"
