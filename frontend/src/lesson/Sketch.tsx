@@ -97,7 +97,7 @@ export function SketchSteps({ title, steps, label, intro = "Press Play to watch 
         {steps.map((s, i) => {
           const state = i === at ? "now" : i < at ? "done" : at < 0 ? "idle" : "next";
           return (
-            <g key={s.label} className={`tl-step tl-${state}`}>
+            <g key={i} className={`tl-step tl-${state}`}>
               <circle className="tl-node" cx={NODE_X} cy={y(i)} r={8} />
               {state === "done" && <path className="tl-tick" d={`M${NODE_X - 3.5} ${y(i)} l2.5 2.5 l4.5 -5`} />}
               <text className="tl-text" x={TEXT_X} y={y(i) + 5}>{s.label}</text>
