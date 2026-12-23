@@ -78,6 +78,15 @@ images() {
     return
   fi
   say "Images to build: $(wc -l <<<"$missing") ($(tr '\n' ' ' <<<"$missing"))"
+  # A full disk in the middle of a build would hurt the live site too, so look first: all 41 images take 14.3 GB (24
+  # December), about 0.35 GB each, and building needs some room of its own. The old release keeps its images meanwhile.
+  local free need
+  free="$(df -BG --output=avail "$(docker info -f '{{.DockerRootDir}}')" | tail -1 | tr -dc 0-9)"
+  need=$(( $(wc -l <<<"$missing") * 35 / 100 + 6 ))
+  if [ "$free" -lt "$need" ]; then
+    say "NOT ENOUGH DISK for the new images: $free GB free, about $need GB needed. Make the disk larger or remove old images (deploy/aws/README.md), then deploy again."
+    return 1
+  fi
   "$DIR/scripts/build_lab_images.sh" --missing
 }
 
