@@ -1497,10 +1497,10 @@ function LinuxPipe() {
     <SketchSteps
       title="a pipeline"
       intro="Press Play to follow the lines through four tools."
-      label="awk prints the IP field of every line; sort puts equal addresses next to each other; uniq dash c squeezes each group into a count; sort dash rn puts the biggest count first; head keeps the top three"
+      label="the lines to count come from a file or from the command before; sort puts equal lines next to each other; uniq dash c squeezes each group into a count; sort dash rn puts the biggest count first; head keeps the top three"
       steps={[
-        { label: "1. awk '{print $2}'", says: "400 log lines become 400 IP addresses." },
-        { label: "2. sort", says: "Equal addresses now sit next to each other." },
+        { label: "1. The lines to count", says: "One name per line, from a file or from the command before." },
+        { label: "2. sort", says: "Equal lines now sit next to each other." },
         { label: "3. uniq -c", says: "Each group becomes one line with its count in front." },
         { label: "4. sort -rn", says: "Biggest count first." },
         { label: "5. head -3", says: "The top three. Every tool ran at the same time, passing lines along." },
@@ -1567,8 +1567,8 @@ function LinuxForLoop() {
       label="the glob makes a list of six file names; the loop takes the first name into the variable f and runs the body; then the next name, and the next; after the last name the loop ends"
       steps={[
         { label: "1. for f in captures/*.csv", says: "The shell makes the list: six names, in order." },
-        { label: "2. First pass", says: "f is captures-2026-11-17.csv; the body runs." },
-        { label: "3. Second pass", says: "f is captures-2026-11-18.csv; the same body runs again." },
+        { label: "2. First pass", says: "f is captures/captures-2026-11-17.csv; the body runs." },
+        { label: "3. Second pass", says: "f is captures/captures-2026-11-18.csv; the same body runs again." },
         { label: "4. ... and so on", says: "One pass per name, whether there are six or six thousand." },
         { label: "5. done", says: "After the last name, the loop ends." },
       ]}
@@ -1597,12 +1597,12 @@ function LinuxPorts() {
     <SketchSteps
       title="one address, many ports"
       intro="Press Play to connect to the right program."
-      label="the machine has one address; port 22 leads to ssh, port 5432 to the database, port 8080 to the observatory app; a client names the address and the port; with nothing listening on a port, the connection is refused"
+      label="the machine has one address; port 22 leads to ssh, port 5432 to the database, port 8080 to the observatory app; a client names the address and the port; with nothing listening on a port, curl cannot connect"
       steps={[
         { label: "1. One machine, one address", says: "127.0.0.1 when you talk to yourself." },
         { label: "2. Many listeners", says: "22: ssh. 5432: the database. 8080: the observatory app." },
         { label: "3. curl localhost:8080", says: "The address picks the machine; the port picks the program." },
-        { label: "4. curl localhost:9999", says: "Nothing listens there: Connection refused, exit code 7." },
+        { label: "4. curl localhost:9999", says: "Nothing listens there: curl cannot connect, exit code 7." },
       ]}
     />
   );
@@ -1612,14 +1612,14 @@ function LinuxCron() {
   return (
     <SketchSteps
       title="five fields"
-      intro="Press Play to read 30 2 * * * field by field."
-      label="minute thirty; hour two; any day of the month; any month; any day of the week; so every day at two thirty in the morning; a job runs when all five fields match the clock"
+      intro="Press Play to read 15 6 * * * field by field."
+      label="minute fifteen; hour six; any day of the month; any month; any day of the week; so every day at a quarter past six in the morning"
       steps={[
-        { label: "1. Minute: 30", says: "At half past." },
-        { label: "2. Hour: 2", says: "Two in the morning (24-hour clock)." },
+        { label: "1. Minute: 15", says: "At a quarter past." },
+        { label: "2. Hour: 6", says: "Six in the morning (24-hour clock)." },
         { label: "3. Day of month: *", says: "Any day." },
         { label: "4. Month: *", says: "Any month." },
-        { label: "5. Day of week: *", says: "Any day of the week. So: every day at 02:30. With 1 here instead, only Mondays." },
+        { label: "5. Day of week: *", says: "Any day of the week. So: every day at 06:15. With 1 here instead, only Mondays." },
       ]}
     />
   );
