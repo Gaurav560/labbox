@@ -3,8 +3,8 @@ Every request carries the partner's API key in the X-API-Key header.
 Start it with: bash run.sh"""
 import asyncio
 import json
-import math
 import os
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException
@@ -13,6 +13,7 @@ import limiter
 
 app = FastAPI(title="Pinpoint")
 HERE = Path(__file__).parent
+STARTED = time.time()
 PINCODES = {p["pin"]: p for p in json.loads((HERE / "pincodes.json").read_text())}
 
 # Pinpoint's database answers 5 lookups at a time, in about 20 ms each.
@@ -28,12 +29,13 @@ async def look_up(pin: str) -> dict | None:
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "port": os.environ.get("PORT")}
+    """Is Pinpoint running, on which port, from which folder, and since when? run.sh and Check ask this."""
+    return {"ok": True, "port": os.environ.get("PORT"), "folder": HERE.name, "started": STARTED}
 
 
-def too_many(detail: str, wait: float) -> HTTPException:
-    """A 429 answer that says how long to wait, in whole seconds."""
-    return HTTPException(status_code=429, detail=detail, headers={"Retry-After": str(max(1, math.ceil(wait)))})
+def too_many(detail: str, wait: int) -> HTTPException:
+    """A 429 answer that says how many seconds to wait: exactly the number it is given."""
+    return HTTPException(status_code=429, detail=detail, headers={"Retry-After": str(wait)})
 
 
 @app.get("/pin/{pin}")

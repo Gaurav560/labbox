@@ -1,7 +1,8 @@
 // A flood and a polite partner at the same time, for 10 seconds.
-// Run it with: k6 run flood.js
+// Run it with: k6 run --quiet flood.js
 // The polite partner asks for 5 lookups a second; the flood asks for 400.
 import http from "k6/http";
+import exec from "k6/execution";
 import { Counter, Trend } from "k6/metrics";
 
 const politeMs = new Trend("polite_ms", true);
@@ -20,6 +21,13 @@ export const options = {
 };
 
 const BASE = __ENV.BASE || "http://localhost:8001";
+
+// Runs once, before the senders start: is Pinpoint there at all?
+export function setup() {
+  if (http.get(`${BASE}/health`).status !== 200) {
+    exec.test.abort(`Pinpoint does not answer. Start it first: cd /workspace/01-why-limits && bash run.sh`);
+  }
+}
 
 export function flood() {
   const r = http.get(`${BASE}/pin/411001`, { headers: { "X-API-Key": "flood" } });

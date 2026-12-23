@@ -2,6 +2,7 @@
 // Run it with: k6 run --quiet -e N=40 at_once.js
 // A bulk lookup of 5 PIN codes instead of one lookup: add -e BULK=1
 import http from "k6/http";
+import exec from "k6/execution";
 import { Counter } from "k6/metrics";
 
 const ok = new Counter("answered_200");
@@ -15,6 +16,9 @@ export const options = {
 };
 // setup() runs once, before the senders start, so all of them use the same new key.
 export function setup() {
+  if (http.get("http://lb:8080/health").status !== 200) {
+    exec.test.abort("Pinpoint does not answer. Start it first: cd /workspace/06-atomic-limits && bash run.sh");
+  }
   return { key: __ENV.KEY || `race-${Date.now()}` };
 }
 

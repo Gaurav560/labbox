@@ -7,8 +7,8 @@ The day after the switch, a partner writes in, puzzled. Its contract says 10 loo
 getting 20, and it wants to know whether it is about to be billed for them. Nobody changed the limiter. It is the same
 code, counting correctly, on each server.
 
-This is the most common rate limiting bug in the world, and the reason this course is filed under system design: a
-limit that is correct on one server quietly multiplies when the system grows.
+This happens to almost every team whose limiter counts in the app's own memory, and it is the reason this course is filed
+under system design: a limit that is correct on one server quietly multiplies when the system grows.
 
 :::mission
 Move the per-key limit into Redis so both servers share one count (10 a second per key, however many servers), and
@@ -16,15 +16,15 @@ make sure the counts clean themselves up.
 :::
 :::
 
-:::step{type=concept title="Pinpoint now: two copies and a load balancer" file="05-shared-limit/run.sh" line="7-9"}
-From this chapter on, your lab has two new machines next to your workspace:
+:::step{type=concept title="Pinpoint now: two copies and a load balancer" file="05-shared-limit/run.sh" line="16-22"}
+From this chapter on, you use two more machines, which run next to your workspace:
 
 | Name | What it is | Address |
 |---|---|---|
 | `lb` | the load balancer, **nginx** (a widely used web server, here only passing requests on) | `http://lb:8080` |
-| `redis` | Redis 7.4, an in-memory data store that many programs can share | `redis:6379` |
+| `redis` | Redis 8.12, an in-memory data store that many programs can share | `redis:6379` |
 
-Look at lines 7 to 9 of `run.sh`. It starts the app **twice**, on ports 8001 and 8002, each in its own process with
+Look at lines 16 to 22 of `run.sh`. This loop starts the app **twice**, on ports 8001 and 8002, each in its own process with
 its own memory, like two separate servers. The environment variable `PORT` tells each copy which one it is, and the
 app returns it as `served_by`, so you can see who answered.
 
@@ -41,7 +41,7 @@ Press Play: one partner's requests are split between two copies, each with its o
 :::
 
 :::step{type=try title="See both copies answer" file="05-shared-limit/limiter.py" line="11-24"}
-Start both copies:
+Start both copies. As before, `run.sh` first stops the app that was running, and you run it again after every change:
 
 ```bash run
 cd /workspace/05-shared-limit && bash run.sh
@@ -53,15 +53,18 @@ Ask the load balancer four times and watch `served_by`:
 for i in 1 2 3 4; do curl -s -H "X-API-Key: demo" http://lb:8080/pin/411001; echo; done
 ```
 
+Captured in this lab:
+
 ```text
 {"pin":"411001","city":"Pune","state":"Maharashtra","served_by":"8001"}
-{"pin":"411001","city":"Pune","state":"Maharashtra","served_by":"8002"}
-{"pin":"411001","city":"Pune","state":"Maharashtra","served_by":"8002"}
+{"pin":"411001","city":"Pune","state":"Maharashtra","served_by":"8001"}
+{"pin":"411001","city":"Pune","state":"Maharashtra","served_by":"8001"}
 {"pin":"411001","city":"Pune","state":"Maharashtra","served_by":"8002"}
 ```
 
-Random, about half each. Now 30 lookups from one key, starting just after a new second begins (`sort | uniq -c`
-counts each answer):
+The choice is random: here three answers came from one copy and one from the other. Over many lookups it is about half each.
+
+Now 30 lookups from one key, starting just after a new second begins (`sort | uniq -c` counts each answer):
 
 ```bash run
 sleep $(python3 -c "import time; print(1.05 - time.time() % 1)"); for i in $(seq 30); do curl -s -o /dev/null -w "%{http_code}\n" -H "X-API-Key: blast" http://lb:8080/pin/411001; done | sort | uniq -c
@@ -104,18 +107,38 @@ command can never be interrupted halfway by another.
 
 The command for counting is **`INCR key`**: add 1 to the number stored at `key` and return the new value. If the key
 does not exist, Redis treats it as 0 first, so the first `INCR` returns 1. Because Redis runs commands one after
-another, a thousand `INCR`s from a hundred servers give exactly a thousand. This is the textbook pattern: Redis's own
-documentation for `INCR` describes a rate limiter built exactly this way, with one key per client and per second.
+another, a thousand `INCR`s from a hundred servers give exactly a thousand.
 
-From Python, with the `redis.asyncio` client already set up on line 7 of `limiter.py`:
+Try it on something that has nothing to do with limits: a website that counts its visitors, with one counter for each page and
+day. `redis-cli` sends one command to Redis and prints the answer:
+
+```bash run
+redis-cli INCR visits:home:2026-12-24; redis-cli INCR visits:home:2026-12-24; redis-cli INCR visits:contact:2026-12-24
+```
+
+```text
+(integer) 1
+(integer) 2
+(integer) 1
+```
+
+Two visits to the home page and one to the contact page. Run it again and the counts go on from there: a counter stays in Redis
+until somebody deletes it.
+
+In Python, every Redis command is a method of the client, with the same name in small letters. The client is already set up on
+line 7 of `limiter.py`:
 
 ```python
-count = await r.incr("rl:alice:1796279876")
+visitors = await r.incr("visits:home:2026-12-24")
 ```
 
 `await` because the answer comes back over the network; while one request waits for Redis, the app serves others.
-The key name follows a convention worth keeping: a prefix that says what the key is for (`rl`, for rate limit), then
-the API key, then the second, joined with colons. With it you can find every limiter key with one pattern, `rl:*`.
+
+The names follow a convention worth keeping: a prefix that says what the key is for (`visits`), then what is counted (`home`),
+then the period (the day), joined with colons. Pinpoint's counters do the same with the prefix `rl`, for rate limit, the API
+key and the current second: `rl:alice:1796279876` counts alice's lookups in one second. With such names you can find every
+limiter key with one pattern, `rl:*`. Redis's own documentation for `INCR` describes a rate limiter built exactly this way,
+with one key per client and per second.
 
 Check yourself: two servers call `INCR rl:alice:1796279876` at the same moment, on a key that does not exist yet. What
 do they get back? (One gets 1 and the other 2, in some order. Never 1 and 1.)
@@ -133,36 +156,79 @@ Salvatore Sanfilippo, who created Redis in 2009, speaking at a conference.
 :::
 
 Rate limiting is one of the jobs Redis is best known for. Stripe described in 2017 that its rate limiters run on Redis,
-and Redis's own documentation has teaching material on rate limiting, from the `INCR` pattern you are about to write
+and Redis's own documentation has teaching material on rate limiting, from the `INCR` pattern you are about to build
 to the Lua scripts of chapter 6.
 :::
 
 :::step{type=task task=per_key_limit title="Your turn: count in Redis"}
-Make `allow()` count in Redis, so the limit of 10 a second per key holds across both copies.
+Make `allow()` count in Redis, so that the limit of 10 a second per key holds across both copies. The TODO is on line 17 of
+`limiter.py`; the second TODO, on line 20, is your next task.
 
-Step by step:
+When you are done, all of this is true:
 
-1. In `limiter.py`, below the TODOs on line 17, build the key's name: `rl:` + the API key + `:` + the current second
-   (`int(time.time())`).
-2. `await r.incr(name)` and keep the count it returns.
-3. Return whether the count is at most `LIMIT`. Delete the three lines that used `_counts` (and the dict itself, lines
-   11 and 12): nothing should count in memory any more.
-4. Run `bash run.sh` and the 30-lookup command again. Captured with the finished code:
+- every lookup adds 1 to a counter in Redis and gets the new count back;
+- each key has one counter for each second, named `rl:<api key>:<second>`, for example `rl:alice:1796279876`. The second is the
+  Unix time as a whole number;
+- `allow()` returns `True` as long as the count is at most `LIMIT`, and `False` above it;
+- nothing is counted in the app's own memory any more. `_counts` is gone, from line 12 and from the function.
+
+Save the file. You can try `allow()` by itself first, without the app. It is an `async` function, so `asyncio.run` has to run it:
+
+```bash run
+cd /workspace/05-shared-limit && python3 -c "import asyncio, limiter; print(asyncio.run(limiter.allow('me')))"
+```
+
+```text
+True
+```
+
+The first lookup of the key `me` may go through. A mistake in your code shows here at once, with its line.
+
+Try it in the terminal, as here, and do not leave such a line at the bottom of `limiter.py`. The app would run that line too, while
+it starts, and the connection to Redis that the line opens is dead as soon as the line has ended. The app's first lookups would then
+answer `500`, with `RuntimeError: Event loop is closed` in the log.
+
+Now restart both copies:
+
+```bash run
+cd /workspace/05-shared-limit && bash run.sh
+```
+
+Then send the 30 lookups again:
+
+```bash run
+sleep $(python3 -c "import time; print(1.05 - time.time() % 1)"); for i in $(seq 30); do curl -s -o /dev/null -w "%{http_code}\n" -H "X-API-Key: blast" http://lb:8080/pin/411001; done | sort | uniq -c
+```
+
+Captured with the finished code:
 
 ```text
      10 200
      20 429
 ```
 
-5. Look at the keys in Redis. `redis-cli --scan --pattern "rl:*"` lists them (it walks through the keys a few at a
-   time; never use `KEYS *` on a busy production Redis, which blocks it while it lists everything):
+Now look at the counters in Redis. `redis-cli --scan --pattern "rl:*"` lists them. It walks through the keys a few at a time;
+never use `KEYS *` on a busy production Redis, which blocks it while it lists everything:
 
 ```bash run
 redis-cli --scan --pattern "rl:*" | head -3
 ```
 
-Press **Check**. It runs a real load test through the load balancer: one key at 30 a second for 3 seconds (about 10 a
-second should get through), another at 4 a second (all should), and the 95th percentile must stay under 50 ms.
+```text
+rl:blast:1798065659
+rl:me:1798065626
+```
+
+One counter for the 30 lookups, and one for `me`, from your own try. The number at the end of each name is the second.
+
+If Pinpoint answers `500` now, the end of `/tmp/pinpoint-8001.log` names the line. A common reason is a forgotten `await`: then
+`count` is not a number yet, and Python cannot compare it with `LIMIT`
+(`TypeError: '<=' not supported between instances of 'coroutine' and 'int'`).
+
+Press **Check**. It sends 14 lookups from one key within one second, one after the other: exactly 10 may go through. Then it sends
+40 at the same moment, and again only 10 may pass. That is the hard case: reading the count and writing it back as two commands
+passes the first part and fails this one. Last comes a real load test through the load balancer: one key at 30 a second for 3
+seconds (about 10 a second should get through), another at 4 a second (all should), and the 95th percentile must stay under 50 ms.
 :::
 
 :::step{type=concept title="Counters that clean up after themselves"}
@@ -171,75 +237,134 @@ In chapter 2 you saw what never-forgotten counts cost in Python: about 15 GB a d
 keeps everything in memory too, so it has the same problem, unless each key knows when to go.
 
 **`EXPIRE key seconds`** gives a key a lifetime. When it runs out, Redis deletes the key by itself. `TTL key` shows the
-seconds left: a positive number, `-1` if the key has no expiry (it will live for ever), or `-2` if the key does not
-exist. A counter for one second is useless one second later, so an expiry of 2 seconds is plenty: long enough for
+seconds left: a positive number, `-1` if the key has no lifetime (it will stay for ever), or `-2` if the key does not
+exist. Ask about the visitors' counter from before, give it a minute to live, and ask again:
+
+```bash run
+redis-cli TTL visits:home:2026-12-24; redis-cli EXPIRE visits:home:2026-12-24 60; redis-cli TTL visits:home:2026-12-24
+```
+
+```text
+(integer) -1
+(integer) 1
+(integer) 60
+```
+
+How long should a lifetime be? A counter for one second is useless one second later, so 2 seconds is plenty: long enough for
 requests that arrive at the very end of their second, short enough to keep Redis small.
 
 There is a trap in the order. If the app runs `INCR` and then, in a second command, `EXPIRE`, and the app crashes or
-loses its connection between the two, the key is left with no expiry, for ever. Redis's documentation shows the fix:
+loses its connection between the two, the key is left with no lifetime, for ever. Redis's documentation shows the fix:
 send both in a **transaction**, `MULTI ... EXEC`, which Redis runs as one unit. In `redis.asyncio` that is a
 **pipeline** with `transaction=True`: the commands are collected and sent together, and Redis runs them back to back.
 
+Here it is on a different counter. This code is **only to read; it is not in your project**. A download service adds up the
+bytes that each customer fetches in a day, and keeps each day's total for two days, 172,800 seconds:
+
 ```python
+name = "bytes:alice:2026-12-24"
 async with r.pipeline(transaction=True) as pipe:
-    count, _ = await pipe.incr(name).expire(name, 2).execute()
+    total, _ = await pipe.incrby(name, 512).expire(name, 172800).execute()
 ```
 
-`execute()` returns one result per command, in order: the new count, and `True` from `EXPIRE`, which the `_` throws
-away.
+`INCRBY` is `INCR` with an amount. Nothing is sent until `execute()`, which returns one result for each command, in order: the
+new total, and `True` from `EXPIRE`, which the `_` throws away.
 
-Is the pipeline faster too? It sends both commands in one **round trip** (the time for a message to go to Redis and
-the answer to come back) instead of two. Measured in this lab, where Redis is on the same machine:
+Redis 8.8 and newer have one command that does both, **`INCREX`** (increment and expire), and this lab's Redis is new
+enough:
+
+```bash run
+redis-cli INCREX bytes:bob:2026-12-24 BYINT 512 EX 172800 ENX
+```
+
+```text
+1) (integer) 512
+2) (integer) 512
+```
+
+It answers with the new total and with how much was added. `ENX` sets the lifetime only when the key has none yet. In Python
+that is `await r.increx(name, byint=512, ex=172800, enx=True)`, which returns the same two numbers as a list. The transaction
+works on every Redis you will meet, also an older one; `INCREX` is shorter. Both are safe, and you may use either.
+
+What do they cost? One **round trip** is the time for a message to go to Redis and the answer to come back. Measured in this
+lab, where Redis runs on the same computer:
 
 | What, from the workspace | Time per call, measured in this lab |
 |---|---|
-| add 1 to a count in a Python dict | 0.12 microseconds |
-| `await r.incr(...)`: one Redis round trip | 25.2 microseconds |
-| `INCR`, then `EXPIRE`, as two awaits | 52.2 microseconds |
-| `INCR` + `EXPIRE` in one pipeline with `transaction=True` | 47.4 microseconds |
+| chapter 1's `allow()`: a count in a Python dict | 0.23 microseconds |
+| `await r.incr(...)`: one Redis round trip | 67 microseconds |
+| `INCR`, then `EXPIRE`, as two awaits | 128 microseconds |
+| `INCR` + `EXPIRE` in one pipeline with `transaction=True` | 108 microseconds |
+| `INCREX`, one command for both | 78 microseconds |
 
-Here the saving is small, because a round trip on one machine is only about 25 microseconds. Between two real
-servers, every round trip also crosses the network, and then sending one instead of two matters more. Notice the
-first two lines too: counting in Redis is about 200 times slower than counting in a dict. Still a fraction of a
-millisecond, and the price of a limit that is right.
+Each number is the middle one of 20,000 calls. The computer was busy with other work at the time, so your numbers may well be
+smaller. How they compare with each other stayed about the same in thirteen runs.
+
+Three things are worth seeing:
+
+- **Counting in Redis takes about 300 times as long as in a dict**, and it is still less than a tenth of a millisecond. That is the
+  price of a count that is right on every server.
+- **Two awaits cost two round trips.** The pipeline sends its commands in one message, so there is one round trip. It saves only a
+  little here, because the way to a Redis on the same computer is short. Between two real servers every round trip crosses the network,
+  and saving one counts for more.
+- **`INCREX` costs little more than `INCR` alone**: one short command, one round trip.
 :::
 
 :::step{type=task task=keys_expire title="Your turn: counters that disappear"}
-Make every `rl:` counter expire a moment after its second ends.
+Make every `rl:` counter disappear by itself a moment after its second ends.
 
-Step by step:
+When you are done, all of this is true:
 
-1. Replace the plain `await r.incr(name)` with a pipeline (`transaction=True`) that sends `INCR` and `EXPIRE name 2`
-   together.
-2. Take the count from the first of `execute()`'s results.
-3. Run `bash run.sh`, make a few lookups, and look at the counters' lifetimes:
+- every new counter has a lifetime of 2 seconds;
+- the count and its lifetime reach Redis in one step that cannot be cut in half: one transaction, or one command that does
+  both;
+- `allow()` still answers from the count, exactly as before. Take care which part of Redis's answer is the count.
+
+Save the file and restart both copies:
 
 ```bash run
-for k in $(redis-cli --scan --pattern "rl:*" | head -2); do echo "$k TTL $(redis-cli TTL $k)"; done
+cd /workspace/05-shared-limit && bash run.sh
+```
+
+Then make five lookups, and ask for the lifetime of the counters they left:
+
+```bash run
+for i in $(seq 5); do curl -s -o /dev/null -H "X-API-Key: demo" http://lb:8080/pin/411001; done; for k in $(redis-cli --scan --pattern "rl:demo:*"); do echo "$k TTL $(redis-cli TTL $k)"; done
 ```
 
 Captured with the finished code:
 
 ```text
-rl:demo:1796279876 TTL 1
-rl:blast:1796279878 TTL 2
+rl:demo:1798063034 TTL 2
 ```
 
-Run it again a few seconds later: those keys are gone. A `TTL` of `-1` means a key will never expire.
+(Two lines, if the five lookups were not all in the same second.) Three seconds later they are gone:
 
-The usual slip: calling `expire` only when the count is 1 (only on the first request of the second), in a separate
-command. It works until the day the app restarts between the two commands.
+```bash run
+sleep 3; redis-cli --scan --pattern "rl:demo:*" | wc -l
+```
 
-Press **Check**. It reads the TTL of every counter the load test created.
+```text
+0
+```
+
+The counters that your last task left behind have no lifetime, and they keep it that way: new code does not change old keys. In
+production you would delete them once by hand.
+
+The usual slip: `INCR` first, and then `EXPIRE` as a second command, perhaps only when the count is 1. It works until the day the
+app stops between the two.
+
+Press **Check**. It makes 8 lookups with a new key and reads how long each of its counters will live. Then it watches what reaches
+Redis during one more lookup: the count and the lifetime must arrive together.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why can't each server keep its own count and divide the limit by the number of servers (5 each for 2 servers)?
 :::
-- [ ] It would be too slow
-- [x] The load balancer does not split one key's requests exactly evenly, so a key could be refused at 6 a second on one server while the other is idle
-- [ ] Redis requires it
+- [x] One key's requests are not split evenly, so one server refuses while another is idle
+- [ ] The parts do not add up: 5 on each of 2 servers would let more than 10 through in total
+- [ ] Each server must first ask the others for their counts, and that takes too long
 :::explain
 It is a real technique (local limits, no shared store), but only approximate: the split is random, servers come and
 go, and a busy key can hit one server's half-limit while the other half is unused. A shared count is exact.

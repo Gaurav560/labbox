@@ -93,7 +93,7 @@ async def use_quota(key: str, plan: str, cost: int = 1) -> int:
 async def allow_in_window(name: str, limit: int, window: int) -> bool:
     """True if fewer than `limit` requests were counted under `name` in the last `window`
     seconds (and then counts this one); False otherwise. Shared by every server."""
-    # TODO (task otp_per_phone): keep the count in Redis under `name`, shared by both servers:
-    # a sliding log in a sorted set (ZADD, ZREMRANGEBYSCORE, ZCARD) or chapter 5's fixed window
-    # (INCR + EXPIRE) both work. The key must vanish by itself once its window is over.
+    # TODO (task otp_per_phone): keep the count in Redis under `name`, shared by both servers. A
+    # sliding log in a sorted set is exact; a counter works too, if a refused request does not
+    # start its window again. The key must vanish by itself once its window is over.
     return True

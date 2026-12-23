@@ -3,13 +3,16 @@ import os
 from datetime import datetime, timedelta, timezone
 
 import redis.asyncio as redis
+from redis.asyncio.retry import Retry
+from redis.backoff import NoBackoff
 
-# A Redis that stops answering must not stop Pinpoint: give up after 0.2 seconds.
+# A Redis that stops answering must not stop Pinpoint: one try, given up after 0.2 seconds.
 r = redis.Redis(
     host=os.environ.get("REDIS_HOST", "redis"),
     decode_responses=True,
     socket_timeout=0.2,
     socket_connect_timeout=0.2,
+    retry=Retry(NoBackoff(), 0),
 )
 
 # What each plan allows one API key: a burst, an average a second, and lookups a day.

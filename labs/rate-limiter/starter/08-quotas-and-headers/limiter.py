@@ -83,7 +83,7 @@ async def quota_left(key: str, plan: str) -> int:
 async def use_quota(key: str, plan: str, cost: int = 1) -> int:
     """Counts `cost` lookups against today's quota. Returns the lookups left, or -1 if this
     request goes over the quota (then it must be refused)."""
-    # TODO (task daily_quota): count today's lookups in Redis under quota_key(key) (INCRBY by
-    # cost), let the key vanish after today ends in India, and return -1 once the plan's
-    # daily number is used up.
+    # TODO (task daily_quota): count today's lookups in Redis under quota_key(key); this request
+    # is `cost` of them. The count must vanish by itself after today has ended in India. Return
+    # -1 once the plan's daily number is used up.
     return PLANS[plan]["daily"]

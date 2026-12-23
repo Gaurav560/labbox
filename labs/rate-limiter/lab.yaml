@@ -24,7 +24,7 @@ before_you_start:
   - know: Reading and changing a small Python web service, with routes, headers and status codes
     why: The limiter lives inside Pinpoint's FastAPI app; every task changes it and runs it again.
     lab: fastapi-first-api
-    where: chapters 1 to 8
+    where: chapters 1 to 8, and 10
   - know: What async and await do in a FastAPI route
     why: From chapter 5 the limiter waits for Redis with await, and chapter 6's race happens between two awaits.
     lab: fastapi-first-api
@@ -32,12 +32,12 @@ before_you_start:
   - know: Redis basics, especially counters, keys that expire, and calling Redis from Python
     why: From chapter 5 the limits live in Redis (INCR, EXPIRE, hashes, sorted sets).
     lab: redis-in-practice
-    where: chapters 2, 3, 4 and 6
+    where: chapters 2 to 6
   - know: Why atomic operations matter in Redis
     why: Chapter 6 builds on it with a Lua script.
     lab: redis-in-practice
     where: chapter 10
-image: labbox/rate-limiter:v2
+image: labbox/rate-limiter:v3
 resources: s
 workspace:
   mount_path: /workspace
@@ -47,7 +47,7 @@ workspace:
 services:
   # Part 2 onward: chapters 1 to 4 run one server and keep their limits in memory.
   - name: redis
-    image: redis:7.4
+    image: redis:8.12.2
     from_chapter: 01-shared-limit
     resources: { cpus: 0.5, memory: 128m, pids_limit: 64 }
     command: [redis-server, --save, "", --appendonly, "no", --maxmemory, 64mb]
@@ -55,7 +55,7 @@ services:
   # The load balancer: nginx sends each request to one of the two app copies in the workspace
   # (ports 8001 and 8002). It looks the workspace up on every request, so it can start first.
   - name: lb
-    image: nginxinc/nginx-unprivileged:1.27.4-alpine
+    image: nginxinc/nginx-unprivileged:1.30-alpine
     from_chapter: 01-shared-limit
     resources: { cpus: 0.5, memory: 64m, pids_limit: 64 }
     command:
@@ -74,6 +74,8 @@ check:
   command: ["bash", "/check/tests/run_checks.sh"]
   timeout_seconds: 120
   network: none
+  # Read, never run: Check compares when a file was saved with when the app started, and names a typing error.
+  mount_workspace: ro
 chapters:
   - id: why-limits
     title: Pinpoint, and why APIs need limits
@@ -149,7 +151,7 @@ chapters:
         hints:
           - "allow() still uses the fixed window, so 6 requests just before an edge and 6 just after all go through."
           - "Keep a deque of times per key in _logs. Remove times from the left while they are WINDOW or more seconds old."
-          - "Refuse when the deque already holds LIMIT times; otherwise append now and allow."
+          - "A full deque (LIMIT times) means no, and nothing is added. Otherwise the time of this lookup goes in on the right, and the answer is yes. The deque of a new key must be stored in _logs, not only made."
         examples:
           - call: "6 lookups at 3.0 s, then 6 at 4.3 s"
             gives: "6 through, then 0 through"
@@ -223,7 +225,7 @@ chapters:
         hints:
           - "Every second leaves an rl: counter behind in Redis, for ever, for every partner."
           - "EXPIRE gives a key a lifetime in seconds. A counter for one second is useless two seconds later."
-          - "Send INCR and EXPIRE together in one pipeline (transaction=True), so every counter gets its lifetime in the same round trip."
+          - "The count and the lifetime must arrive in one step. A pipeline with transaction=True collects both commands and sends them with execute(), which returns the new count first. INCREX with an EX of 2 does both in one command."
         examples:
           - call: "TTL rl:alice:1764748801"
             gives: "1 or 2"
@@ -239,12 +241,12 @@ chapters:
         xp: 70
         hints:
           - "take() reads the bucket, works out the tokens in Python, then writes. Between the read and the write, other requests read the same tokens."
-          - "The bucket script at the top of limiter.py does the whole read, decide and write inside Redis, where nothing runs in between."
-          - "register_script gave you bucket; await it with keys=[the bucket's key] and args=[CAPACITY, RATE, cost], then turn its answer into a float."
+          - "The bucket script at the top of limiter.py does all of it inside Redis, where nothing runs in between. One line is missing there: the refill. Chapter 4's lazy refill is the same sum, and math.min and math.max exist in Lua too."
+          - "In the script, tokens becomes the smaller of two numbers: capacity, and tokens plus (now minus last) times rate. In take(), await bucket(...) with the key's name in keys and capacity, rate and cost in args, and turn the answer, which is text, into a float."
         examples:
           - call: "40 lookups from one new key at the same moment"
             gives: "10 through"
-            note: "the racy version let all 40 through"
+            note: "the version with a race lets about 30 through"
       - id: atomic_cost
         title: "limiter.py: bulk lookups pay inside the script"
         xp: 50
@@ -293,30 +295,30 @@ chapters:
     file: chapters/08-quotas-and-headers.md
     minutes: 55
     tasks:
+      - id: daily_quota
+        title: "limiter.py: a daily quota that renews at midnight in India"
+        xp: 60
+        hints:
+          - "use_quota() never counts anything, so a trial key with 20 lookups a day can make thousands."
+          - "INCRBY on the counter that quota_key(key) names, by cost, returns today's total. EXPIREAT gives it an end, a minute after next_midnight()."
+          - "Both commands belong in one pipeline with transaction=True; execute() returns the total first. The answer is the plan's daily number minus that total, or -1 when this is below zero."
+        examples:
+          - call: "24 lookups from a trial key (20 a day)"
+            gives: "20 through, then 429"
+          - call: "the 429's Retry-After"
+            gives: "the seconds until midnight in India"
       - id: ratelimit_headers
         title: "app.py: X-RateLimit headers on every answer"
         xp: 50
         hints:
           - "Answers say nothing about the quota, so a partner only finds out about the limit when it is refused."
           - "guard() knows the daily number, what is left and the reset time. Successful answers get headers through response.headers; refusals through too_many's headers argument."
-          - "rate_headers is a small dict of three strings: X-RateLimit-Limit, X-RateLimit-Remaining and X-RateLimit-Reset. For a refusal per second, read what is left with quota_left()."
+          - "Write a helper that takes the daily number, what is left and the reset time, and returns a dict of three strings, made with str(). Use it in three places. For a refusal per second, quota_left() says what is left; for a refusal by the quota, it is 0."
         examples:
           - call: "3 lookups from a new free key"
             gives: "X-RateLimit-Remaining: 999, 998, 997"
           - call: "any answer"
             gives: "X-RateLimit-Reset: next midnight in India, as a Unix time"
-      - id: daily_quota
-        title: "limiter.py: a daily quota that renews at midnight in India"
-        xp: 60
-        hints:
-          - "use_quota() never counts anything, so a trial key with 20 lookups a day can make thousands."
-          - "INCRBY quota_key(key) by cost returns today's total. Give the key an expiry at the end of the day with EXPIREAT next_midnight()."
-          - "Send both in one pipeline; return the plan's daily number minus the total, or -1 when that is below zero."
-        examples:
-          - call: "24 lookups from a trial key (20 a day)"
-            gives: "20 through, then 429"
-          - call: "the 429's Retry-After"
-            gives: "the seconds until midnight in India"
   - id: one-time-codes
     title: Limits that save money
     folder: 09-one-time-codes
@@ -328,8 +330,8 @@ chapters:
         xp: 60
         hints:
           - "POST /otp texts a code every time it is asked, and every SMS costs Pinpoint 25 paise."
-          - "Write allow_in_window(name, limit, window) in limiter.py with Redis (a sorted set as a sliding log, or INCR with EXPIRE), then call it in send_code before sending."
-          - "Use the name otp:phone:<number>, a limit of CODES_PER_PHONE and a window of 600 seconds; refuse with too_many when it says no."
+          - "Write allow_in_window() in limiter.py as a Lua script on a sorted set, and call it in send_code before a code is made. The worked example has the commands: remove the old entries, count, and add only when there is room."
+          - "In the script: TIME for now, ZREMRANGEBYSCORE up to now minus the window, ZCARD, and either an answer that means no, or ZADD, EXPIRE and an answer that means yes. In send_code: the name otp:phone:<number>, the limit CODES_PER_PHONE, 600 seconds, and too_many() when it says no."
         examples:
           - call: "5 code requests for +919812345678"
             gives: "3 codes sent, then 429, 429"
@@ -339,7 +341,7 @@ chapters:
         hints:
           - "One visitor can ask for codes for thousands of different numbers, and the per-phone limit never fires."
           - "Count by network address too: otp:ip:<address>, CODES_PER_PLACE in 600 seconds. But request.client.host is the load balancer's address, the same for everyone."
-          - "The load balancer writes the visitor's address into the X-Forwarded-For header; read it in client_address()."
+          - "The load balancer writes the visitor's address into the X-Forwarded-For header. In client_address(), read it, split it at the commas and take the last part without spaces. When there is no such header, keep the address of the connection."
         examples:
           - call: "13 code requests for 13 numbers, from one address"
             gives: "10 sent, then 429"
@@ -355,8 +357,8 @@ chapters:
         xp: 70
         hints:
           - "With Redis paused, every lookup waits for Redis for as long as the pause lasts, then answers late."
-          - "Give the Redis client in limiter.py a socket_timeout and a socket_connect_timeout of a fraction of a second."
-          - "Then, in guard(), wrap the limits in try and catch redis.RedisError: log a warning and let the request through."
+          - "Two places. The Redis client in limiter.py needs three settings: both timeouts at 0.2 seconds, and a retry setting that allows no second try (the lesson's other client shows how one is made). And guard() in app.py has to catch redis.RedisError."
+          - "The retry setting is a Retry made with NoBackoff() and 0. In guard(), a neat way is to move its body into a helper, limits(), and to await that helper inside try. When redis.RedisError comes, write a warning and simply return. Do not catch Exception: a 429 is one too."
         examples:
           - call: "GET /pin/411001 while Redis is paused"
             gives: "200 in about 0.2 s"
@@ -365,8 +367,8 @@ chapters:
         xp: 60
         hints:
           - "With Redis down, POST /otp either waits or, once timeouts work, crashes with 500."
-          - "In send_code, put the two allow_in_window calls in try and catch redis.RedisError."
-          - "In the except, raise an HTTPException with status 503 and a Retry-After header, before anything is sent."
+          - "In send_code, make both allow_in_window calls inside try, the second one only when the first said yes. Keep their answers in two variables, and catch redis.RedisError."
+          - "When it comes, log an error and raise an HTTPException with status 503, a detail and a Retry-After header. The two answers are looked at after the try: a no is still a 429, and only two times yes sends a code."
         examples:
           - call: "POST /otp while Redis is paused"
             gives: "503, Retry-After: 60, no SMS sent"

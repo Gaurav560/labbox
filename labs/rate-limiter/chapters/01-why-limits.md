@@ -50,7 +50,7 @@ Roy Fielding at OSCON in 2008. He co-wrote HTTP/1.1 in the 1990s and, with Mark 
 - **1986** Jonathan Turner describes the leaky bucket for shared networks.
 - **1990s** ATM network standards write it down as the Generic Cell Rate Algorithm.
 - **2012** RFC 6585 adds 429 Too Many Requests and suggests a Retry-After header with it.
-- **2017** Stripe and Cloudflare publish how they limit requests at scale, both with Redis-style shared counters.
+- **2017** Stripe and Cloudflare publish how they limit requests at scale, both with counters that many servers share: Stripe in Redis, Cloudflare in memcached, another in-memory store.
 - **Today** Almost every public API has limits: GitHub's REST API allows 60 requests an hour without signing in and 5,000 with.
 :::
 
@@ -71,23 +71,27 @@ officer standing on the ramp, waving cars on.
 :::
 :::
 
-:::step{type=concept title="Pinpoint's code" file="01-why-limits/app.py" line="13-43"}
+:::step{type=concept title="Pinpoint's code" file="01-why-limits/app.py" line="14-45"}
 Let's read the app before we change it. Open `01-why-limits/app.py` on the right.
 
-**Lines 13 to 15** create the FastAPI app and load `pincodes.json`: ten real head post office PIN codes, like
+**Lines 14 to 17** create the FastAPI app and load `pincodes.json`: ten real head post office PIN codes, like
 `411001` for Pune and `110001` for New Delhi, each with its city and state. `PINCODES` is a dict from PIN code to
 place, so a lookup is one dict read.
 
-**Lines 17 to 25** are the interesting part. A real Pinpoint would read a database, and a database does a limited
+**Lines 19 to 27** are the interesting part. A real Pinpoint would read a database, and a database does a limited
 amount of work at once. This stand-in behaves the same way: `asyncio.Semaphore(5)` lets at most 5 lookups in at the
 same time, and each one takes 20 ms (`asyncio.sleep(0.02)`). The sixth lookup waits at the `async with` until one of
 the five finishes. So Pinpoint can answer at most **5 lookups every 20 ms, which is 250 lookups a second**. That
 number is this lab's stand-in; a real database has a limit of its own, often much higher, but always some limit.
 
-**Lines 33 to 43** are the endpoint. `GET /pin/411001` reads the PIN code from the path and the API key from the
-`X-API-Key` header (FastAPI turns the parameter name `x_api_key` into that header name). Line 35 asks the limiter
-whether this request may go through. Then it looks the PIN code up, answers `404` if Pinpoint does not know it, and
-returns the place.
+**Lines 30 to 33**, `/health`, answer a small question: is Pinpoint running, from which folder, and since when? Many real
+services have such an endpoint, so that other programs can ask whether they are alive. In this lab `run.sh` and the
+**Check** button ask it.
+
+**Lines 36 to 45** are the endpoint this course is about. `GET /pin/411001` reads the PIN code from the path and the API
+key from the `X-API-Key` header (FastAPI turns the parameter name `x_api_key` into that header name). Line 38 asks the
+limiter whether this request may go through. Then it looks the PIN code up, answers `404` if Pinpoint does not know it,
+and returns the place.
 
 Now open `limiter.py`. Line 10's `allow()` is where your limit will live. Right now it is one line, `return True`:
 everyone may always go through.
@@ -102,6 +106,16 @@ Start Pinpoint in the terminal. `run.sh` starts one copy of the app on port 8001
 ```bash run
 cd /workspace/01-why-limits && bash run.sh
 ```
+
+```text
+Pinpoint is running on port 8001 (errors go to /tmp/pinpoint-8001.log). Try:
+  curl -s -H "X-API-Key: demo" localhost:8001/pin/411001
+```
+
+The app now runs in the background, and the same terminal is free for your next command. Remember one thing about
+`run.sh`, because you will need it in every chapter: **run it again after every change to the code.** Python reads your
+files once, when the app starts. A change that you save later does nothing until the app starts again. (`run.sh` stops
+the old app first, so there is never more than one.)
 
 Now look up Pune's PIN code with an API key:
 
@@ -147,42 +161,45 @@ for i in 1 2 3 4 5; do curl -s -o /dev/null -w "%{http_code} %{time_total}s\n" -
 ```
 
 ```text
-200 0.020799s
-200 0.019503s
-200 0.020894s
-200 0.020469s
-200 0.020478s
+200 0.021500s
+200 0.020756s
+200 0.021763s
+200 0.021049s
+200 0.020907s
 ```
 
-About 20 ms: the database stand-in's time, and almost nothing else.
+About 21 ms: the database stand-in's 20 ms, and almost nothing else.
 
 Now open `flood.js`. It is a script for **k6**, a load testing tool: a program that sends many requests on a
 schedule and measures the answers. It runs two senders at the same time for 10 seconds. The `flood` scenario sends
 400 lookups a second with the key `flood`, like the delivery app's buggy loop. The `polite` scenario sends 5 a
-second with the key `polite`, like the bank, and records how long each one took in `polite_ms`. Run it (it takes 10
-seconds):
+second with the key `polite`, like the bank, and records how long each one took in `polite_ms`.
+
+At the end k6 prints a long summary. `grep` keeps only the lines we want to read (and `ERRO`, k6's word for an error, in
+case it cannot run). It takes a little more than 10 seconds:
 
 ```bash run
-k6 run --quiet flood.js 2>&1 | grep -E "polite_ms|polite_ok|flood_ok|dropped|http_reqs"
+k6 run --quiet /workspace/01-why-limits/flood.js 2>&1 | grep -E "polite_ms|polite_ok|flood_ok|dropped|http_reqs|ERRO"
 ```
 
 Captured in this lab:
 
 ```text
-     dropped_iterations.............: 1315   116.953877/s
-     flood_ok.......................: 2698   239.955558/s
-     http_reqs......................: 2737   243.424153/s
-     polite_ms......................: med=1.23s   p(95)=1.24s   max=1.25s
-     polite_ok......................: 39     3.468594/s
+    flood_ok.......................: 2651   232.627594/s
+    polite_ms......................: med=1.25s p(95)=1.27s max=1.27s
+    polite_ok......................: 39     3.422284/s
+    http_reqs......................: 2691   236.137629/s
+    dropped_iterations.............: 1362   119.516704/s
 ```
 
-Read it line by line:
+Each line has a name, then a count, then the same count per second. Only `polite_ms` is different: it has times. Read them one by
+one:
 
-- `flood_ok 2698`: the flood got almost 240 lookups a second answered. That is nearly all of Pinpoint's 250.
-- `polite_ms med=1.23s`: the polite partner's **median** lookup (the middle one, when all are sorted by time) took
-  1.23 seconds instead of 20 ms, more than 60 times slower. `p(95)` is the **95th percentile**: 95 out of 100
-  requests were at least this fast. Here even that is 1.24 s.
-- `polite_ok 39`: the bank wanted 50 lookups in 10 seconds and got 39. `dropped_iterations 1315` counts requests
+- `flood_ok 2651`: the flood got more than 230 lookups a second answered. That is nearly all of Pinpoint's 250.
+- `polite_ms med=1.25s`: the polite partner's **median** lookup (the middle one, when all are sorted by time) took
+  1.25 seconds instead of 21 ms, about 60 times slower. `p(95)` is the **95th percentile**: 95 out of 100
+  requests were at least this fast. Here that is 1.27 s, so nearly every polite lookup was slow, not only a few.
+- `polite_ok 39`: the bank wanted 50 lookups in 10 seconds and got 39. `dropped_iterations 1362` counts requests
   k6 could not even start, because all its senders were stuck waiting for answers.
 
 Why so slow? The flood asks for 400 a second and the database stand-in finishes 250 a second, so 150 more requests
@@ -263,8 +280,8 @@ for now; chapter 2 cleans them up.
 With a limit of 5 a second per key, the flood sends 400 a second with one key. About how many of its lookups a second
 reach the database?
 :::
-- [ ] 250, the database's limit
 - [x] 5
+- [ ] 250, the database's limit
 - [ ] 0, because the key is blocked
 :::explain
 Every second the key starts a fresh count, so the first 5 go through and the other 395 are refused before they reach
@@ -273,24 +290,84 @@ the database. The key is never blocked for good; it simply gets its fair share e
 :::
 
 :::step{type=task task=count_per_key title="Your turn: count each key's requests"}
-Give Pinpoint its first limit: at most `LIMIT` (5) requests a second for each API key.
+Give Pinpoint its first limit: at most `LIMIT` (5) requests a second for each API key. You write it in `allow()` in
+`limiter.py`, below the TODO. The dict `_counts` above it is empty and waiting for your counts.
 
-Step by step:
+When you are done, all of this is true:
 
-1. In `limiter.py`, below the TODO in `allow()`, work out this request's window: the key and the current second.
-2. Add 1 to that window's count in `_counts` (starting from 0 if it has none).
-3. Return whether the count is at most `LIMIT`, instead of `return True`.
-4. Restart Pinpoint so it runs your new code: `bash run.sh`.
-5. Try it: the loop of eight lookups from the try step should now print five `200`s, then three refusals.
+- `allow()` counts every request it is asked about, for each API key and for each second separately.
+- It answers `True` for a key's first 5 requests in a second, and `False` from the sixth on.
+- When the next second begins, the same key may send 5 again. Nobody is blocked for good.
+- One key's flood changes nothing for another key.
 
-The usual slips: counting with one number for everybody (then one partner's flood blocks the bank too), comparing
-with `<` (only 4 get through), or forgetting to restart the app.
+The worked example makes the same three moves: name the window, count, compare. Yours belongs to an API key instead of a
+chat user, and its limit has a name, `LIMIT`.
 
-Press **Check**. It sends 8 lookups from one fresh key within one second, then 3 from another.
+Save the file and restart Pinpoint, so that it runs your new code:
+
+```bash run
+cd /workspace/01-why-limits && bash run.sh
+```
+
+Then send eight lookups in a row again. The `sleep` at the start waits for the next full second, so that all eight fall
+into the same one:
+
+```bash run
+sleep $(python3 -c "import time; print(1 - time.time() % 1)"); for i in $(seq 8); do curl -s -o /dev/null -w "%{http_code} " -H "X-API-Key: alice" localhost:8001/pin/411001; done; echo
+```
+
+Captured with this task done:
+
+```text
+200 200 200 200 200 403 403 403
+```
+
+Five go through, then three refusals. They say `403` for now. That is not the right number for a rate limit, and it is your
+next task.
+
+**When `run.sh` says that Pinpoint did not start**, one line of your code stops it. Look for Python's own error, near the end: it
+says what is wrong. Above it stand the file, the line number and the line itself. Here the colon is missing at the end of line 10:
+
+```text
+Pinpoint did not start. Its log, /tmp/pinpoint-8001.log, says why:
+
+  File "/workspace/01-why-limits/app.py", line 12, in <module>
+    import limiter
+  File "/workspace/01-why-limits/limiter.py", line 10
+    def allow(key: str) -> bool
+                               ^
+SyntaxError: expected ':'
+
+Correct the mistake, or remove the line if it only tried something. Save the file, then run this again: bash run.sh
+```
+
+The first two lines of the error only show how Python came to your file: `app.py` imports `limiter`.
+
+A line that you left at the bottom of `limiter.py`, only to try your function, can stop the app in the same way. The app runs the
+whole file when it starts, that line too. Here `allow()` was called without a key, on line 18:
+
+```text
+  File "/workspace/01-why-limits/limiter.py", line 18, in <module>
+    print(allow())
+          ^^^^^^^
+TypeError: allow() missing 1 required positional argument: 'key'
+```
+
+Correct such a line, or remove it, and run `run.sh` again. Check reads the same log and names the same line.
+
+**When a lookup answers `Internal Server Error`**, the app did start, and your code fails while it runs. The reason is at
+the end of the same log: `tail -n 5 /tmp/pinpoint-8001.log`.
+
+The usual slips: one count for everybody (then one partner's flood blocks the bank too), leaving the second out of the
+window (then a key is blocked for ever after its first 5), comparing with `<` (only 4 get through), and forgetting to
+restart the app. Check notices the last one and tells you.
+
+Press **Check**. It sends 8 lookups from one fresh key within one second, then 3 from another, and one more from the
+first key a second later.
 :::
 
-:::step{type=concept title="Saying no the right way: 429 and Retry-After" file="01-why-limits/app.py" line="35-39"}
-Look at lines 35 to 39. When `allow()` says no, Pinpoint answers `403 Forbidden`. That answer is wrong, and the
+:::step{type=concept title="Saying no the right way: 429 and Retry-After" file="01-why-limits/app.py" line="38-41"}
+Look at lines 38 to 41. When `allow()` says no, Pinpoint answers `403 Forbidden`. That answer is wrong, and the
 difference matters to the partner's program.
 
 **403** means "you are not allowed to do this". A well-written client treats it as permanent: wrong key, no access,
@@ -323,25 +400,37 @@ Check yourself: Pinpoint's limit is per second. A partner refused now can safely
 :::
 
 :::step{type=task task=answer_429 title="Your turn: answer 429 with Retry-After"}
-Make refused lookups get the answer HTTP has for rate limits.
+Make refused lookups get the answer HTTP has for rate limits. The refusal is the `raise HTTPException(...)` below the
+TODO in `pin_lookup()`, in `app.py`.
 
-Step by step:
+A refused lookup must say three things:
 
-1. In `app.py`, replace the `403` on line 39 with status `429`.
-2. Give the exception `headers={"Retry-After": "1"}`.
-3. Write a `detail` that tells a developer what happened, like `f"Too many requests: at most {limiter.LIMIT} a second
-   per API key."`
-4. Run `bash run.sh`, then look at a refusal in full with `curl -i`, which prints the status line and the headers:
+- **its status**: too many requests, not forbidden;
+- **when to come back**: a `Retry-After` header with the seconds to wait, for a limit that counts per second;
+- **what happened**: a `detail` that a developer understands when they find it in a log at night. Say what the limit is.
+  The number is in `limiter.LIMIT`; an f-string that uses it stays true when somebody changes the limit.
+
+The maintenance example in the step before has all three parts, for another situation. Remember that a header's value is
+text.
+
+Save the file and restart Pinpoint:
 
 ```bash run
-for i in 1 2 3 4 5; do curl -s -o /dev/null -H "X-API-Key: bob" localhost:8001/pin/411001; done; curl -si -H "X-API-Key: bob" localhost:8001/pin/411001
+cd /workspace/01-why-limits && bash run.sh
 ```
 
-Captured with the finished code:
+Then use up a key's five lookups and look at the sixth answer in full. `curl -i` prints the status line and the headers
+too:
+
+```bash run
+sleep $(python3 -c "import time; print(1 - time.time() % 1)"); for i in 1 2 3 4 5; do curl -s -o /dev/null -H "X-API-Key: bob" localhost:8001/pin/411001; done; curl -si -H "X-API-Key: bob" localhost:8001/pin/411001; echo
+```
+
+Captured with the finished code (your sentence in `detail` may be another one):
 
 ```text
 HTTP/1.1 429 Too Many Requests
-date: Thu, 03 Dec 2026 06:27:52 GMT
+date: Wed, 23 Dec 2026 21:52:19 GMT
 server: uvicorn
 retry-after: 1
 content-length: 63
@@ -352,38 +441,38 @@ content-type: application/json
 
 (HTTP header names are not case-sensitive: `Retry-After` and `retry-after` are the same header.)
 
-Press **Check**. It sends 7 lookups in one second and reads the refusals.
+Press **Check**. It sends 9 lookups in one second and reads the last refusal: its status, its header and its detail.
 :::
 
 :::step{type=try title="The flood again, with the limit" file="01-why-limits/flood.js"}
 Run the same flood as before, now with your limiter in place:
 
 ```bash run
-k6 run --quiet flood.js 2>&1 | grep -E "polite_ms|polite_ok|flood_ok|flood_429|http_reqs"
+k6 run --quiet /workspace/01-why-limits/flood.js 2>&1 | grep -E "polite_ms|polite_ok|flood_ok|flood_429|http_reqs|ERRO"
 ```
 
 Captured in this lab:
 
 ```text
-     flood_429......................: 3946   393.766881/s
-     flood_ok.......................: 55     5.488388/s
-     http_reqs......................: 4052   404.344502/s
-     polite_ms......................: med=20.24ms  p(95)=21.08ms  max=24.24ms
-     polite_ok......................: 51     5.089232/s
+    flood_429......................: 3946   393.67154/s
+    flood_ok.......................: 55     5.487059/s
+    polite_ms......................: med=20.56ms  p(95)=22.31ms max=46.06ms
+    polite_ok......................: 51     5.088/s
+    http_reqs......................: 4053   404.346363/s
 ```
 
 Compare the two runs:
 
 | | No limit | Limit of 5 a second per key |
 |---|---|---|
-| polite partner, median | 1.23 s | 20.24 ms |
-| polite partner, 95th percentile | 1.24 s | 21.08 ms |
+| polite partner, median | 1.25 s | 20.56 ms |
+| polite partner, 95th percentile | 1.27 s | 22.31 ms |
 | polite lookups answered | 39 | 51 |
-| flood lookups answered | 2,698 | 55 |
+| flood lookups answered | 2,651 | 55 |
 | flood requests refused with 429 | 0 | 3,946 |
 
-The polite partner is back to the 20 ms it got when it was alone. The flood still sent 400 a second, but 394 of every
-400 were refused in well under a millisecond, without touching the database. (55 rather than exactly 50 got through
+The polite partner is back to the 21 ms it got when it was alone. The flood still sent 400 a second, but 394 of every
+400 were refused, each in about half a millisecond, without touching the database. (55 rather than exactly 50 got through
 because 10 seconds of sending touch 11 different seconds, each with its own fresh count of 5.)
 :::
 
@@ -391,9 +480,9 @@ because 10 seconds of sending touch 11 different seconds, each with its own fres
 :::question
 A partner's code gets `403 Forbidden` from an API during a busy minute. What will a careful client most likely do?
 :::
-- [ ] Wait a second and try again
-- [x] Treat it as permanent: stop and report a problem with its access
-- [ ] Send the same request faster
+- [ ] Wait a second, then try the same request again
+- [ ] Send the same request again at once, several times
+- [x] Stop, and report a problem with its access
 :::explain
 403 means "not allowed", which does not get better by waiting. That is why rate limits use 429, which means "not now",
 together with Retry-After, which says when.
@@ -404,9 +493,9 @@ together with Retry-After, which says when.
 :::question
 Where in the endpoint should the limit be checked?
 :::
+- [ ] Last, just before the answer is sent
 - [x] First, before the database is touched
-- [ ] After the lookup, before the answer is sent
-- [ ] In the partner's own code
+- [ ] In the partner's own program
 :::explain
 A limit protects the shared database, so it must refuse before the expensive part. A refusal after the lookup would
 save nothing: the database would already have done the work.

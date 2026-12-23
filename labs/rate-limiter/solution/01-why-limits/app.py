@@ -4,6 +4,7 @@ Start it with: bash run.sh"""
 import asyncio
 import json
 import os
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException
@@ -12,6 +13,7 @@ import limiter
 
 app = FastAPI(title="Pinpoint")
 HERE = Path(__file__).parent
+STARTED = time.time()
 PINCODES = {p["pin"]: p for p in json.loads((HERE / "pincodes.json").read_text())}
 
 # Pinpoint's database answers 5 lookups at a time, in about 20 ms each.
@@ -27,7 +29,8 @@ async def look_up(pin: str) -> dict | None:
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "port": os.environ.get("PORT")}
+    """Is Pinpoint running, on which port, from which folder, and since when? run.sh and Check ask this."""
+    return {"ok": True, "port": os.environ.get("PORT"), "folder": HERE.name, "started": STARTED}
 
 
 @app.get("/pin/{pin}")

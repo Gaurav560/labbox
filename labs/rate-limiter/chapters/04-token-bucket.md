@@ -7,7 +7,8 @@ What Pinpoint actually cares about is two things: the **average** rate a partner
 how much database work it causes, and the **biggest burst** it can send at once, which decides how hard it can hit the
 database in one moment. A good limiter lets you choose both numbers separately.
 
-That limiter is the **token bucket**, and it is what most large APIs use. Pinpoint also gets a bulk endpoint, where one
+That limiter is the **token bucket**. Stripe uses it for its payments API. Amazon uses it for the API of EC2, its rented servers,
+and in API Gateway, the service that companies put in front of their own APIs. Pinpoint also gets a bulk endpoint, where one
 request asks for up to 10 PIN codes, so a request can now cost more than one lookup.
 
 :::mission
@@ -28,9 +29,10 @@ These two numbers answer Pinpoint's two questions. **Capacity is the biggest bur
 full bucket and may send 10 at once. **Rate is the average**: over a long time a key cannot take more tokens than
 arrive, 2 a second, whatever it does.
 
-The photo shows real tokens. Delhi Metro gives every passenger a round plastic token for a single journey, and the
-exit gate takes it back: no token, no ride. A token bucket's tokens work the same way, except nobody buys them: they
-arrive by themselves, at the rate, into a bucket of limited size.
+The photo shows a real token. For its first twenty years, Delhi Metro sold a round plastic token for every single
+journey, and the exit gate took it back: no token, no ride. (Since 2023, tickets with a QR code have taken its place.) A
+token bucket's tokens work the same way, except nobody buys them: they arrive by themselves, at the rate, into a bucket of
+limited size.
 
 :::photo{src="/lesson-images/rate-limiter/metrotoken.webp" alt="A small round blue plastic token resting on the palm of an open hand" credit="Boris Anthony" license="CC BY 2.0" source="https://commons.wikimedia.org/wiki/File%3ADelhi_metro_token.jpg"}
 A Delhi Metro token: one token, one journey.
@@ -54,8 +56,41 @@ tokens now = min(capacity, tokens then + seconds since then x rate)
 That is called a **lazy refill**: the bucket is brought up to date only when a request reads it. A key that sends
 nothing costs nothing. The `min` keeps the bucket from overflowing: a key quiet for an hour has 10 tokens, not 7,210.
 
-Then, if `tokens now` is at least the request's **cost**, the request goes through and the bucket keeps `tokens now -
-cost`, counted at `now`. If not, the request is refused, and the wait is how long the missing tokens take to arrive:
+Here is a lazy refill in code, for another thing that fills up at a steady rate. This code is **only to read; it is not in
+your project**. Electric buses charge in their depot, 20 percent an hour. The depot's screen reads a bus once, when it is
+plugged in, and works out the rest whenever somebody looks:
+
+```python
+import time
+
+FULL = 100      # percent
+PER_HOUR = 20   # percent added in each hour at the charger
+
+_bus = {}  # {bus: (percent, the time it was read)}
+
+def percent_now(bus):
+    percent, read_at = _bus[bus]
+    hours = (time.time() - read_at) / 3600
+    return min(FULL, percent + hours * PER_HOUR)
+```
+
+Two buses, captured in this lab:
+
+```text
+>>> _bus["KA-57"] = (35, time.time() - 2 * 3600)    # 35 percent, read two hours ago
+>>> round(percent_now("KA-57"), 1)
+75.0
+>>> _bus["KA-12"] = (90, time.time() - 5 * 3600)    # 90 percent, read five hours ago
+>>> round(percent_now("KA-12"), 1)
+100
+```
+
+The first bus got 2 x 20 percent on top of its 35. The second would be at 190 percent without the `min`; with it, it is full.
+Notice what is stored: the number **and the time it was true**. One without the other is worth nothing.
+
+A token bucket adds one thing: somebody also takes tokens out. If `tokens now` is at least the request's **cost**, the request
+goes through and the bucket keeps `tokens now - cost`, counted at this moment. If not, the request is refused, and the wait is
+how long the missing tokens take to arrive:
 
 ```text
 wait = (cost - tokens now) / rate
@@ -99,7 +134,7 @@ not 4.
 :::
 
 :::step{type=try title="The same test, before" file="04-token-bucket/limiter.py" line="21-23"}
-Start this chapter's app:
+Start this chapter's app. It stops the one that was running before:
 
 ```bash run
 cd /workspace/04-token-bucket && bash run.sh
@@ -123,16 +158,33 @@ Lines 21 to 23 still call chapter 3's sliding log, 6 in any 4 seconds: a burst o
 :::
 
 :::step{type=task task=token_bucket title="Your turn: a token bucket per key"}
-Make `take()` a token bucket. It returns `0.0` when the request may go through, and otherwise the seconds to wait.
+Make `take()` a token bucket. It is the function with the two TODOs, on lines 17 to 20 of `limiter.py`; this task is the first
+of them. For now every request costs **one** token. The `cost` argument is your next task.
 
-Step by step:
+When you are done, all of this is true:
 
-1. Below the TODOs on line 17, read `now`.
-2. Read this key's `(tokens, then)` from `_buckets`; a new key starts with `(CAPACITY, now)`.
-3. Refill: tokens plus the seconds since `then` times `RATE`, but never more than `CAPACITY`.
-4. If there is at least one token, store one fewer together with `now`, and return `0.0`.
-5. If not, store the refilled tokens with `now`, and return how long until a whole token is there.
-6. Run `bash run.sh` and the try step's command again. Captured with the finished code:
+- `take()` returns `0.0` when the request may go through, and otherwise the seconds until a whole token is there. A fraction
+  is fine: `app.py` rounds it up for the Retry-After header;
+- `_buckets` holds one pair for each key: its tokens, and the time they were counted;
+- a key that Pinpoint has never seen starts with a full bucket;
+- before anything is decided, the bucket gets the tokens that have arrived since it was last counted, `RATE` a second, and
+  it never holds more than `CAPACITY`;
+- a request that goes through takes one token out, and the pair is stored again with this moment's time;
+- a request that is refused takes nothing.
+
+Lines 21 to 23, the calls to chapter 3's sliding log, are no longer needed then. Save the file and restart Pinpoint:
+
+```bash run
+cd /workspace/04-token-bucket && bash run.sh
+```
+
+Then send the same 12 lookups and 4 more:
+
+```bash run
+K=k$RANDOM; for i in $(seq 12); do curl -s -o /dev/null -w "%{http_code} " -H "X-API-Key: $K" localhost:8001/pin/411001; done; echo; sleep 1.1; for i in $(seq 4); do curl -s -o /dev/null -w "%{http_code} " -H "X-API-Key: $K" localhost:8001/pin/411001; done; echo
+```
+
+Captured with the finished code:
 
 ```text
 200 200 200 200 200 200 200 200 200 200 429 429
@@ -143,11 +195,12 @@ The usual slips: starting a new key with 0 tokens (its very first request is ref
 quiet for an hour can then burst thousands), and storing the old time with the new tokens (the same seconds are then
 refilled again on the next request).
 
-Press **Check**. It sends the same 12 and, 1.1 s later, 4 more.
+Press **Check**. It sends the same 12 and, 1.1 s later, 4 more. Then it lets another key rest for 2 seconds and sends 14 at
+once: a full bucket never holds more than 10.
 :::
 
-:::step{type=concept title="Some requests cost more" file="04-token-bucket/app.py" line="51-62"}
-Look at lines 51 to 62 of `app.py`. `POST /pin/bulk` takes up to 10 PIN codes in one request:
+:::step{type=concept title="Some requests cost more" file="04-token-bucket/app.py" line="54-65"}
+Look at lines 54 to 65 of `app.py`. `POST /pin/bulk` takes up to 10 PIN codes in one request:
 
 ```json
 {"pins": ["411001", "560001", "110001"]}
@@ -159,8 +212,8 @@ one. If a bulk request took one token, a key could do 100 lookups with its 10 to
 nothing.
 
 So the endpoint asks for `cost=len(body.pins)` tokens. A limiter that charges by the work, not by the request, is
-called **weighted** or **cost-based**, and it is how many large APIs work: GitHub's GraphQL API, for example, gives
-each query a cost in points from how much data it asks for.
+called **weighted** or **cost-based**. GitHub's GraphQL API works this way: each query costs a number of points, worked out
+from how much data it asks for, and a user has 5,000 points an hour.
 
 One rule follows from the bucket: a request can never cost more than the capacity. A bucket of 10 can never hold 11
 tokens, so a request costing 11 would wait for ever. The bulk endpoint's limit of 10 PIN codes matches `CAPACITY = 10`
@@ -168,20 +221,29 @@ on purpose.
 :::
 
 :::step{type=task task=request_cost title="Your turn: one token per PIN code"}
-Make `take()` charge `cost` tokens instead of one.
+Make a request pay `cost` tokens instead of one. `app.py` already passes the number of PIN codes as `cost`; a single lookup passes
+nothing, and then `cost` is 1.
 
-Step by step:
+When you are done, all of this is true:
 
-1. Compare the refilled tokens with `cost`, not with 1.
-2. Subtract `cost` when there are enough.
-3. When there are not, the wait is the **missing** tokens, `cost - tokens`, divided by `RATE`.
-4. Run `bash run.sh`, then a bulk lookup of 8, a bulk of 3 and a single lookup from one new key:
+- a request goes through only when the bucket holds at least `cost` tokens, and then it takes that many out;
+- a refused request is told how long until the bucket holds `cost` tokens. With 2 tokens there and a cost of 10, eight are
+  missing, and at 2 a second that is 4 seconds;
+- a refused request still takes nothing, so a smaller one right after it can go through.
+
+Save the file and restart Pinpoint:
 
 ```bash run
-K=b$RANDOM; curl -s -w " %{http_code}\n" -H "X-API-Key: $K" -H "Content-Type: application/json" -d '{"pins": ["411001","560001","110001","600001","700001","400001","500001","302001"]}' localhost:8001/pin/bulk | cut -c1-90; curl -si -H "X-API-Key: $K" -H "Content-Type: application/json" -d '{"pins": ["411001","560001","110001"]}' localhost:8001/pin/bulk | grep -iE "^HTTP|retry-after|detail"; curl -s -o /dev/null -w "%{http_code}\n" -H "X-API-Key: $K" localhost:8001/pin/411001
+cd /workspace/04-token-bucket && bash run.sh
 ```
 
-Captured with the finished code:
+Then send a bulk lookup of 8, a bulk of 3 and a single lookup, all from one new key:
+
+```bash run
+K=b$RANDOM; curl -s -H "X-API-Key: $K" -H "Content-Type: application/json" -d '{"pins": ["411001","560001","110001","600001","700001","400001","500001","302001"]}' localhost:8001/pin/bulk | cut -c1-90; curl -si -H "X-API-Key: $K" -H "Content-Type: application/json" -d '{"pins": ["411001","560001","110001"]}' localhost:8001/pin/bulk | grep -iE "^HTTP|retry-after|detail"; curl -s -o /dev/null -w "%{http_code}\n" -H "X-API-Key: $K" localhost:8001/pin/411001
+```
+
+Captured with the finished code (`cut` keeps the first 90 characters of the long answer):
 
 ```text
 {"results":[{"pin":"411001","city":"Pune","state":"Maharashtra"},{"pin":"560001","city":"B
@@ -194,7 +256,8 @@ retry-after: 1
 The bulk of 8 left 2 tokens (and a tiny bit more from the time it took). A bulk of 3 needs 3: refused, with a wait of
 about half a second, rounded up to 1. A single lookup costs 1: through.
 
-Press **Check**. It runs the same three requests with a fresh key.
+Press **Check**. It sends a bulk of 8, then bulks of 3 and of 10, which must be refused with the right Retry-After, and then a
+single lookup, all from one fresh key.
 :::
 
 :::step{type=history title="Leaky buckets and token buckets"}
@@ -234,8 +297,8 @@ You want partners to send at most 600 lookups a minute on average, but never mor
 are the capacity and the rate?
 :::
 - [ ] Capacity 600, rate 10 a second
-- [x] Capacity 50, rate 10 a second
 - [ ] Capacity 50, rate 600 a second
+- [x] Capacity 50, rate 10 a second
 :::explain
 The rate is the average: 600 a minute is 10 a second. The capacity is the biggest burst: 50. A capacity of 600 would
 allow 600 at once.

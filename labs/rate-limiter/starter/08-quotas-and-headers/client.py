@@ -17,7 +17,9 @@ def get(pin: str) -> tuple[int, dict]:
         with urllib.request.urlopen(req) as answer:
             return answer.status, dict(answer.headers)
     except urllib.error.HTTPError as e:
-        return e.code, dict(e.headers)
+        if e.code == 429:
+            return e.code, dict(e.headers)
+        raise SystemExit(f"Pinpoint answered {e.code}: it is not running, or its code fails. In this folder, run: bash run.sh")
 
 
 start = time.time()

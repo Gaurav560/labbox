@@ -25,23 +25,30 @@ cd /workspace/10-redis-down && bash run.sh
 
 Redis has a command made for exactly this test: **`CLIENT PAUSE milliseconds ALL`** stops it from running any client's
 commands for that long. Connections stay open and commands are accepted, but no answer comes until the pause ends:
-the "stuck Redis" case. This command pauses Redis for 3 seconds, then sends a lookup and a sign-in code request at the
-same moment (`&` runs the first `curl` in the background, `wait` waits for it), and finally counts the messages sent:
+the "stuck Redis" case.
+
+The next command does four things. It deletes the messages and the sign-in code counts from before, so that they do not disturb
+the test. It pauses Redis for 3 seconds. It sends a lookup and a sign-in code request at the same moment (`&` runs the first
+`curl` in the background, `wait` waits for it). And it counts the messages that were sent:
 
 ```bash run
-redis-cli CLIENT PAUSE 3000 ALL; curl -s -o /dev/null -w "lookup: %{http_code} in %{time_total}s\n" -H "X-API-Key: calm" http://lb:8080/pin/411001 & curl -s -o /dev/null -w "code:   %{http_code} in %{time_total}s\n" -H "Content-Type: application/json" -d '{"phone": "+919833333333"}' http://lb:8080/otp; wait; sleep 1; redis-cli LLEN sms:outbox
+redis-cli DEL sms:outbox $(redis-cli --scan --pattern "otp:*"); redis-cli CLIENT PAUSE 3000 ALL; curl -s -o /dev/null -w "lookup: %{http_code} in %{time_total}s\n" -H "X-API-Key: calm" http://lb:8080/pin/411001 & curl -s -o /dev/null -w "code:   %{http_code} in %{time_total}s\n" -H "Content-Type: application/json" -d '{"phone": "+919833333333"}' http://lb:8080/otp; wait; sleep 1; redis-cli LLEN sms:outbox
 ```
 
 Captured with the starter:
 
 ```text
+(integer) 1
 OK
-code:   200 in 3.092955s
-lookup: 200 in 3.111961s
-1
+code:   200 in 3.040377s
+lookup: 200 in 3.061705s
+(integer) 1
 ```
 
-Both requests simply **waited**: 3.1 seconds, the whole pause, then carried on as if nothing had happened. That
+The first line is the number of keys that were deleted; yours will differ. `OK` is the pause, and the last line is the number of
+messages sent.
+
+Both requests simply **waited**: 3 seconds, the whole pause, then carried on as if nothing had happened. That
 sounds harmless. It is not:
 
 - In those 3 seconds, every request to Pinpoint waits too. At 50 lookups a second, 150 requests pile up in the two
@@ -50,32 +57,73 @@ sounds harmless. It is not:
 - The sign-in code was sent once Redis woke up. Here that was fine. But had Redis come back with its data lost, the
   limits would have started from zero, mid-attack.
 
-Lines 7 to 9 of `limiter.py`: the Redis client is created with no **timeout**, so it waits for ever.
+And had the pause been longer, both would have gone on waiting. Lines 7 to 9 of `limiter.py`: the Redis client is created without a
+word about how long it may wait, so it uses its own ideas about that.
 :::
 
 :::step{type=concept title="Timeouts: decide how long to wait"}
 A **timeout** is a promise to yourself: "if no answer comes within this long, stop waiting and treat it as an error".
 Every call over a network needs one, because the network can always be slower than you planned.
 
-`redis-py` takes two:
+`redis-py`, the client library, has timeouts of its own: 5 seconds to open a connection, and 5 seconds for each answer. It also
+does something helpful: when a call fails, it **tries the call again**, up to 10 more times, with a short pause before each new
+try. For most programs that is a good idea, because a small hiccup repairs itself and nobody notices.
 
-| Setting | Limits | Pinpoint |
-|---|---|---|
-| `socket_connect_timeout` | how long to wait while opening a connection | 0.2 s |
-| `socket_timeout` | how long to wait for each answer once connected | 0.2 s |
+For a limiter that runs before every request, it is a disaster. Eleven tries of 5 seconds each: measured in this lab with a Redis
+that stayed silent for a minute and a half, one call gave up after **58.7 seconds**.
 
-Why 0.2 seconds? A healthy Redis answers Pinpoint's script in well under a millisecond (chapter 6 measured about 32
+So three settings together decide how long a call can take:
+
+| Setting | What it limits | redis-py 8's own value | Pinpoint |
+|---|---|---|---|
+| `socket_connect_timeout` | the wait while a connection is opened | 5 s | 0.2 s |
+| `socket_timeout` | the wait for each answer, once connected | 5 s | 0.2 s |
+| `retry` | how often a failed call is tried again, and the pauses before that | 10 more times, pauses of up to 1 s | not again: one try |
+
+Why 0.2 seconds? A healthy Redis answers Pinpoint's script in well under a millisecond (chapter 6 measured about 15 to 30
 microseconds of Redis time per call). 0.2 seconds is hundreds of times longer than normal, so it never fires by
 accident, and short enough that a partner barely notices when it does.
 
-With timeouts, a stuck Redis no longer makes requests wait. It makes them **fail**, after 0.2 seconds, with
-`redis.exceptions.TimeoutError`. Captured with timeouts set but nothing else changed:
+And why only one try? Because tries **multiply** the timeout. With both timeouts at 0.2 seconds and the third setting left alone, the
+same silent Redis cost between 5.1 and 6.6 seconds a call, measured four times: eleven tries of 0.2 seconds, and growing pauses
+between them. A timeout is only as short as the number of tries allows. (Older versions of redis-py did not try again by
+themselves, so much advice on the web speaks of the two timeouts only.)
+
+Here are all three settings on another client. This code is **only to read; it is not in your project**. A game shows its list of
+high scores from Redis, and can wait a little longer:
+
+```python
+import redis.asyncio as redis
+from redis.asyncio.retry import Retry
+from redis.backoff import ConstantBackoff
+
+board = redis.Redis(
+    host="scores",
+    socket_connect_timeout=0.5,
+    socket_timeout=0.5,
+    retry=Retry(ConstantBackoff(0.1), 2),
+)
+```
+
+`Retry` takes two things: the pauses, and how many **more** tries there may be after the first. `ConstantBackoff(0.1)` pauses a
+tenth of a second each time. So this client makes at most 3 tries: 3 x 0.5 + 2 x 0.1 = 1.7 seconds. Measured with a paused Redis:
 
 ```text
-$ redis-cli CLIENT PAUSE 3000 ALL; curl -s -w " %{http_code} in %{time_total}s\n" -H "X-API-Key: calm" http://lb:8080/pin/411001
-OK
-Internal Server Error 500 in 0.201973s
-$ grep -h "redis.exceptions" /tmp/pinpoint-800*.log | tail -1
+TimeoutError: Timeout reading from redis:6379 after 1.70 s
+```
+
+`redis.backoff` has other kinds of pauses too. `NoBackoff()` is the one that does not pause at all.
+
+Check yourself: what do 0.2 seconds, one more try and no pause cost at most? (2 x 0.2 = 0.4 seconds.)
+
+With Pinpoint's three settings, a stuck Redis no longer makes requests wait. It makes them **fail**, after 0.2 seconds. This is a
+lookup during a pause with the settings in place and nothing else changed, and the end of the app's log after it:
+
+```text
+Internal Server Error 500 in 0.203406s
+```
+
+```text
 redis.exceptions.TimeoutError: Timeout reading from redis:6379
 ```
 
@@ -111,6 +159,26 @@ Circuit breakers in a home's electrical cabinet. Each one picks a safe state whe
 
 Careful with the words: an electrical breaker that "opens" stops the current, while a limiter that "fails open" lets
 requests through. The words are the same, the meanings opposite. Think about what each one lets **through**.
+
+In code, the choice is a `try` with an `except` for Redis's errors. Here it is for the game's high scores, with the client `board` from
+the last step. This code is again **only to read; it is not in your project**:
+
+```python
+try:
+    best = await board.zrange("scores", 0, 9, desc=True)
+except redis.RedisError as error:
+    log.warning("no high scores: %s", error)
+    best = []
+```
+
+As long as Redis answers, the `except` part never runs. `redis.RedisError` is the parent of all of redis-py's errors, timeouts
+included, and `log.warning` writes a line to the app's log, with the error in the place of the `%s`. Run with a paused Redis, this code had an empty list after 1.71 seconds, and its log said:
+
+```text
+WARNING:game:no high scores: Timeout reading from redis:6379
+```
+
+The players miss a list for a while, and play on.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -118,9 +186,9 @@ requests through. The words are the same, the meanings opposite. Think about wha
 Pinpoint fails open for lookups. Redis is down for 10 minutes, and during that time a partner's bug floods 400 lookups
 a second. What protects the database?
 :::
-- [ ] The token buckets
 - [x] Nothing in the limiter, during those 10 minutes
-- [ ] The daily quota
+- [ ] The token buckets of each server
+- [ ] The daily quota of that partner
 :::explain
 All of Pinpoint's limits live in Redis, so failing open means none of them runs. That is the trade-off you accepted.
 The Go deeper step shows what real systems add for it: a small limit in each server's own memory, used while Redis is
@@ -129,59 +197,113 @@ away.
 :::
 
 :::step{type=task task=fail_open title="Your turn: lookups survive"}
-Make lookups keep working, quickly, while Redis is not answering.
+Make lookups keep working, quickly, while Redis is not answering. There are two places to work in: the Redis client in
+`limiter.py` (the TODO on line 7), and `guard()` in `app.py` (the TODO on line 55).
 
-Step by step:
+When you are done, all of this is true:
 
-1. In `limiter.py`, below the TODO on line 7, create the client with `socket_timeout=0.2` and
-   `socket_connect_timeout=0.2`.
-2. In `app.py`, change `guard()` so that the limits run inside `try:` and a `redis.RedisError` (the base of every
-   redis-py error, timeouts included) is caught: log a warning with the key and the error, and return without
-   raising, so the request goes on. A neat way: move the body of `guard()` into a helper, `limits()`, and make
-   `guard()` call it inside `try`.
-3. You need `import logging` and a logger (`log = logging.getLogger("pinpoint")`), and `import redis.asyncio as redis`
-   in `app.py` for the exception class.
-4. Run `bash run.sh` and the pause command again. Captured with the finished code:
+- a call to a Redis that does not answer is given up after 0.2 seconds: 0.2 for opening a connection, 0.2 for an answer, and one
+  try. The two imports that the third setting needs go to the top of `limiter.py`;
+- when Redis cannot answer, `guard()` lets the lookup through, and writes a **warning** with the key and the error to the log;
+- `guard()` catches `redis.RedisError` and nothing wider;
+- while Redis answers, everything is as before. A partner over its limit still gets its 429.
+
+`app.py` has two things ready for you: line 13 imports `redis`, for the name of the error, and line 21 makes `log`, a logger. For
+example, `log.warning("no answer for %s: %s", key, error)` writes one line, with the two values in the places of the two `%s`.
+
+The usual slip: catching every `Exception`. It looks safer, and it switches your limits off for good. The 429 that `guard()` raises
+is an exception too: it would be caught, and the refused request would go through, also on days when Redis is healthy.
+
+Save both files and restart both copies:
+
+```bash run
+cd /workspace/10-redis-down && bash run.sh
+```
+
+Then pause Redis again, with the same command as before:
+
+```bash run
+redis-cli DEL sms:outbox $(redis-cli --scan --pattern "otp:*"); redis-cli CLIENT PAUSE 3000 ALL; curl -s -o /dev/null -w "lookup: %{http_code} in %{time_total}s\n" -H "X-API-Key: calm" http://lb:8080/pin/411001 & curl -s -o /dev/null -w "code:   %{http_code} in %{time_total}s\n" -H "Content-Type: application/json" -d '{"phone": "+919833333333"}' http://lb:8080/otp; wait; sleep 1; redis-cli LLEN sms:outbox
+```
+
+Captured with this task done:
 
 ```text
+(integer) 0
 OK
-code:   503 in 0.202793s
-lookup: 200 in 0.223056s
-0
+code:   500 in 0.205013s
+lookup: 200 in 0.238478s
+(integer) 0
 ```
 
-(The 503 for the code is the next task.) The lookup was served in 0.22 seconds while Redis was paused. And the logs
-say so, which matters: someone must know the limiter is off.
+The lookup was served in about a quarter of a second while Redis was paused. The sign-in code still fails with a 500, now fast; that
+is your next task. And the log says what happened, which matters: somebody must know that the limiter is off. Your line has the key in it, so
+you can find it by that:
+
+```bash run
+grep -h "calm" /tmp/pinpoint-800*.log | tail -1
+```
 
 ```text
-$ grep -hE "limiter" /tmp/pinpoint-800*.log | tail -2
-limiter unavailable, no sign-in codes sent: TimeoutError('Timeout reading from redis:6379')
-limiter unavailable, letting calm through: TimeoutError('Timeout reading from redis:6379')
+limiter unavailable, letting calm through: Timeout reading from redis:6379
 ```
 
-The usual slip: catching every `Exception`. That would also hide your own bugs (a typo becomes "limiter unavailable").
-Catch `redis.RedisError` only.
-
-Press **Check**. It pauses Redis for 2.5 seconds and times a lookup.
+Press **Check**. It pauses Redis for 2.5 seconds and times a lookup. Then, with Redis healthy again, it makes sure that the limits still
+refuse.
 :::
 
 :::step{type=task task=fail_closed title="Your turn: no codes without limits"}
-Make `POST /otp` refuse, quickly and clearly, when its limits cannot be checked, and send nothing.
+Make `POST /otp` refuse, quickly and clearly, when its limits cannot be checked, and send nothing. The TODO is in `send_code`,
+below its first line.
 
-Step by step:
+When you are done, all of this is true:
 
-1. In `send_code` (below the TODO on line 106), run the two `allow_in_window` checks inside `try:`.
-2. Catch `redis.RedisError`: log an error, then raise an `HTTPException` with status **503 Service Unavailable**, a
-   detail a person can read, and a `Retry-After` header (60 seconds is reasonable: Redis trouble rarely clears in
-   less).
-3. Keep the decisions after the `try`: refuse with 429 when a check said no, exactly as before.
-4. The order is the safety: no code is made and no SMS is sent unless both checks really ran and said yes.
-5. Run `bash run.sh` and the pause command once more: `code: 503` in about 0.2 seconds, and the outbox count stays 0.
+- when Redis cannot answer, the answer is **503 Service Unavailable**, with a detail that a person can read and a `Retry-After`
+  header. 60 seconds is reasonable: trouble with Redis rarely clears in less;
+- the log gets a line about it, this time as an **error**, because partners cannot sign in now;
+- no code is made and no SMS is sent unless both checks really ran and both said yes;
+- while Redis answers, everything is as before: a check that says no is still a 429, and the address is asked about only when the
+  number was fine;
+- again, only `redis.RedisError` counts as "Redis cannot answer".
+
+Save the file and restart both copies:
+
+```bash run
+cd /workspace/10-redis-down && bash run.sh
+```
+
+Then pause Redis once more:
+
+```bash run
+redis-cli DEL sms:outbox $(redis-cli --scan --pattern "otp:*"); redis-cli CLIENT PAUSE 3000 ALL; curl -s -o /dev/null -w "lookup: %{http_code} in %{time_total}s\n" -H "X-API-Key: calm" http://lb:8080/pin/411001 & curl -s -o /dev/null -w "code:   %{http_code} in %{time_total}s\n" -H "Content-Type: application/json" -d '{"phone": "+919833333333"}' http://lb:8080/otp; wait; sleep 1; redis-cli LLEN sms:outbox
+```
+
+Captured with the finished code:
+
+```text
+(integer) 0
+OK
+code:   503 in 0.203767s
+lookup: 200 in 0.223947s
+(integer) 0
+```
+
+A clear answer in a fifth of a second, and 0 messages. Both decisions are in the logs now:
+
+```bash run
+grep -ih "timeout" /tmp/pinpoint-800*.log | tail -2
+```
+
+```text
+limiter unavailable, no sign-in codes sent: Timeout reading from redis:6379
+limiter unavailable, letting calm through: Timeout reading from redis:6379
+```
 
 Why 503 and not 429? 429 says "**you** sent too many". 503 says "**we** cannot do this right now", which is the truth,
 and partners' clients treat it as a temporary server problem, with Retry-After saying when to try again.
 
-Press **Check**. It pauses Redis, asks for a code, and counts the messages after Redis wakes up.
+Press **Check**. It pauses Redis, asks for a code, and counts the messages after Redis wakes up. Then it asks for 4 codes for one
+number with Redis healthy: three are sent, the fourth gets a 429.
 :::
 
 :::step{type=history title="Release It!, and circuit breakers in software"}
@@ -201,9 +323,9 @@ have it built in.
 A payment API's rate limiter cannot reach Redis. Its endpoints: "check a balance" and "send money". Which should fail
 open?
 :::
-- [x] Checking a balance; sending money should fail closed
 - [ ] Both, to stay available
-- [ ] Both should fail closed
+- [x] Checking a balance, but not sending money
+- [ ] Neither of the two
 :::explain
 Ask what a mistake costs. A balance check let through without a limit for a minute costs some load. Money sent without
 its fraud and abuse limits can cost real money that may never come back.
@@ -212,14 +334,14 @@ its fraud and abuse limits can cost real money that may never come back.
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Why set a timeout of 0.2 seconds rather than 5 seconds, when Redis usually answers in under a millisecond?
+Redis usually answers in under a millisecond. Why does Pinpoint give up after 0.2 seconds, and not after 5?
 :::
-- [ ] Redis refuses longer timeouts
-- [x] While Redis is stuck, every request waits the whole timeout; 5 seconds would pile up requests and slow every partner
-- [ ] Shorter timeouts make Redis faster
+- [x] A stuck Redis costs every request the whole timeout
+- [ ] Redis itself closes a connection that waits longer than that
+- [ ] After 5 seconds the bucket is full again, so its answer is worth nothing
 :::explain
-The timeout is the price every request pays while the dependency is in trouble. It should be far above normal (so it
-never fires by accident) and far below what users would notice.
+The timeout is the price every request pays while the dependency is in trouble. With 5 seconds, requests would pile up and every
+partner would wait. It should be far above normal, so that it never fires by accident, and far below what users would notice.
 :::
 :::
 
@@ -229,6 +351,8 @@ What real teams add around a limiter like Pinpoint's:
 - **A local fallback.** Each server keeps chapter 4's in-memory token bucket as a second line: used only while Redis is
   away, with the limit divided by the number of servers. Not exact, but a flood is still stopped.
 - **A circuit breaker** around Redis calls, so a long outage costs one timeout, not one per request.
+- **One more try, sometimes.** With a single try, one lost packet is enough for a warning in the log. Some teams allow a second try
+  at once, and accept that a stuck Redis then costs 0.4 seconds a call instead of 0.2.
 - **Metrics and alerts.** Count allowed and refused requests per layer and per key, and how often the limiter fails
   open. "Fail open" that nobody notices is the same as having no limiter.
 - **Replicas.** Redis can keep a copy on a second server and switch to it (Sentinel, or a managed Redis), so outages are
@@ -246,7 +370,7 @@ plans, quotas and headers, limits chosen for money, and a plan for when the limi
 You can now:
 
 - test a stuck dependency with `CLIENT PAUSE`, and measure what it does to every request;
-- set connection and read timeouts, and explain how to choose their size;
+- set connection and read timeouts, explain how to choose their size, and why tries multiply them;
 - choose fail open or fail closed per endpoint, from what a mistake costs, and build both;
 - answer 503 with Retry-After when your own system cannot serve, and 429 when the client sent too much.
 

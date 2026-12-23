@@ -8,7 +8,7 @@ lookups that was harmless. For something more fragile you want a promise without
 any 4 seconds**, wherever those 4 seconds start.
 
 There are two classic ways to keep that promise. One is exact and remembers every request. The other remembers just
-two numbers and is very nearly exact. You will build both, one for each endpoint, and measure what each costs.
+two numbers and is very nearly exact. You will build both, one for each endpoint, and see what each costs.
 
 :::mission
 Give `/pin` a sliding log, exact to the request, and `/search` a sliding window counter, nearly exact with two numbers
@@ -84,9 +84,9 @@ failure that counted.
 With a sliding log (6 in any 4 seconds), a key sends 6 lookups at 3.8 s and 6 more at 4.05 s, just across a fixed
 window's edge. How many of the second 6 go through?
 :::
-- [ ] 6
-- [ ] 3
 - [x] 0
+- [ ] 3
+- [ ] 6
 :::explain
 At 4.05 s the log still holds 6 times from the last 0.25 seconds, all far younger than 4 seconds. The fixed window's
 edge does not exist for the log, so the second burst is refused.
@@ -94,15 +94,16 @@ edge does not exist for the log, so the second burst is refused.
 :::
 
 :::step{type=try title="The edge test, before" file="03-sliding-window/limiter.py" line="19"}
-Start this chapter's app, then run chapter 2's `edge.py` against it. It still sends 6 lookups just before a 4-second
-edge and 6 just after:
+Start this chapter's app. As always, it stops the app that was running before:
 
 ```bash run
 cd /workspace/03-sliding-window && bash run.sh
 ```
 
+Then run chapter 2's `edge.py` against it. It still sends 6 lookups just before a 4-second edge and 6 just after:
+
 ```bash run
-python3 ../02-fixed-window/edge.py
+python3 /workspace/02-fixed-window/edge.py
 ```
 
 Captured with the starter:
@@ -110,34 +111,55 @@ Captured with the starter:
 ```text
  0.00 s  just before the edge  [200, 200, 200, 200, 200, 200]
  0.25 s  just after the edge   [200, 200, 200, 200, 200, 200]
-12 of 12 went through within 0.37 seconds
+12 of 12 went through within 0.38 seconds
 ```
 
 The same edge burst as in chapter 2, because `allow()` still uses the fixed window.
 :::
 
 :::step{type=task task=sliding_log title="Your turn: a sliding log for /pin"}
-Replace `allow()`'s fixed window with a sliding log: at most `LIMIT` requests in any `WINDOW` seconds.
+Make `allow()` a sliding log: at most `LIMIT` lookups in any `WINDOW` seconds, wherever those seconds start. It is the
+function with the TODO on line 16 of `limiter.py`.
 
-Step by step:
+The worked example splits the work into two functions: one looks at the log, the other adds to it. Here `allow()` does
+both, because it decides and writes down in one go. When you are done, all of this is true:
 
-1. In `limiter.py`, below the TODO on line 16, read the time once into `now`.
-2. Get this key's deque from `_logs`, creating an empty one the first time (`setdefault`).
-3. While the deque is not empty and its oldest time is `WINDOW` or more seconds before `now`, `popleft()` it.
-4. If the deque now holds `LIMIT` times, return `False`.
-5. Otherwise append `now` and return `True`.
-6. Run `bash run.sh`, then `python3 ../02-fixed-window/edge.py` again. Captured with the finished code:
+- `_logs` holds one deque for each key, with the times of the lookups that were **let through**, oldest first;
+- a key that Pinpoint has never seen simply starts with an empty log;
+- a time that is `WINDOW` seconds old or older is gone from the log before anything is counted;
+- a lookup goes through, and `allow()` returns `True`, only when fewer than `LIMIT` times are left. Then its own time is
+  added to the log;
+- a refused lookup returns `False`, and its time is not added.
+
+The line that calls `allow_fixed(key)` is no longer needed in `allow()`. Save the file and restart Pinpoint:
+
+```bash run
+cd /workspace/03-sliding-window && bash run.sh
+```
+
+Then run the edge test again:
+
+```bash run
+python3 /workspace/02-fixed-window/edge.py
+```
+
+Captured with the finished code:
 
 ```text
  0.00 s  just before the edge  [200, 200, 200, 200, 200, 200]
  0.25 s  just after the edge   [429, 429, 429, 429, 429, 429]
-6 of 12 went through within 0.25 seconds
+6 of 12 went through within 0.26 seconds
 ```
 
-The usual slips: appending the time **before** checking (refused requests then fill the log, and a busy key is locked
-out for ever), comparing `< now - WINDOW` with times exactly at the boundary (harmless), and forgetting to restart.
+The first six went through and the second six were refused, although a new 4-second window had just begun: the log does
+not know about windows.
 
-Press **Check**. It sends 6, then 6 across a window edge 1.3 s later, then one more once the first 6 are 4 seconds old.
+Two usual slips. Adding the time **before** deciding: refused lookups then fill the log, and a key that keeps asking is
+locked out for ever. And reading the log with `_logs.get(key, deque())`: for a new key that makes a deque which is never put
+into `_logs`, so every lookup finds an empty log and goes through.
+
+Press **Check**. It sends 6 lookups and 6 more across a window edge, 1.3 seconds later. Then it sends one more once the first
+6 are more than 4 seconds old: that one must go through.
 :::
 
 :::step{type=concept title="When may a refused partner come back?" file="03-sliding-window/limiter.py" line="22-27"}
@@ -156,12 +178,12 @@ refused at 13.2. What does Retry-After say? (The oldest, 10.0, expires at 14.0, 
 The sliding log is exact, but it remembers one time for every allowed request in the window. With `LIMIT = 6` that is
 nothing. With a real limit, like 1,000 requests an hour, each busy key carries up to 1,000 times.
 
-Measured in this lab, for 1,000 keys:
+Measured in this lab with the finished code, for 1,000 keys:
 
 | Limiter | What each key stores | Memory for 1,000 busy keys | Per key |
 |---|---|---|---|
-| Sliding log, limit 1,000 | up to 1,000 times | 31.2 MB | about 32,750 bytes |
-| Sliding window counter | 2 counts | 274 KB | about 281 bytes |
+| Sliding log, limit 1,000 | up to 1,000 times | 33.3 MB | about 33,300 bytes |
+| Sliding window counter | 2 counts | 0.23 MB | about 230 bytes |
 
 The log needs more than 100 times the memory, and it grows with the limit: double the limit, double the log. Each
 check also has to drop old times, which is more work when many expire at once. For a login page with a limit of 3 it
@@ -202,13 +224,16 @@ For `/search`, Pinpoint keeps the same two counts per key in `_search` (line 32)
 4-second window, and in the previous one. `forget_old_search()` on lines 43 to 46 keeps exactly those two and drops
 anything older.
 
-When a search arrives:
+When a search arrives, `allow_search()` needs three numbers:
 
-1. `elapsed` = seconds since the current window started: `now - current * WINDOW`.
-2. The share of the previous window still inside the last 4 seconds is `(WINDOW - elapsed) / WINDOW`. At the start of
-   a window it is 1 (all of it); at the end it is 0.
-3. `estimate = previous x share + this window's count`.
-4. If `estimate >= LIMIT`, refuse. Otherwise count the search in this window and allow it.
+1. **How far into the current window we are**, in seconds. The window started at its number times `WINDOW`, as in chapter 2.
+2. **How much of the previous window still counts.** The last 4 seconds reach back into it. At the very start of a window,
+   all of the previous one is inside those 4 seconds: a share of 1. One second later, three of its four seconds are: 0.75.
+   At the end of the window none of it is left: 0.
+3. **The estimate:** the previous window's count times that share, plus this window's count.
+
+If the estimate has reached `LIMIT`, the search is refused and nothing is counted. Otherwise it is counted in this window
+and goes through.
 
 A key makes 6 searches at 3.0 s into a window, then searches again 0.8 s into the next one:
 
@@ -224,40 +249,57 @@ A key makes 6 searches at 3.0 s into a window, then searches again 0.8 s into th
 Only 1.8 seconds after the first 6, two more searches fit. An exact log would say 0 (all 6 are younger than 4
 seconds); the counter assumes the previous window's 6 were spread over all 4 seconds, so it thinks some of them are
 already old. That is the price of two numbers: an estimate, close but not exact.
+
+Check yourself: 3 seconds into a window, the previous window had 4 searches and this one has 2. What is the estimate? (One
+of the previous window's four seconds still counts, a share of 0.25: 4 x 0.25 + 2 = 3.)
 :::
 
 :::step{type=task task=sliding_counter title="Your turn: a sliding window counter for /search"}
-Make `allow_search()` use the estimate instead of the fixed window.
+Make `allow_search()` decide with the estimate instead of the fixed window. It is the function with the TODO on line 37 of the
+starter's `limiter.py`; if you wrote the sliding log above it, it now stands a few lines lower.
 
-Step by step:
+When you are done, all of this is true:
 
-1. Below the TODO on line 37, read `now`, work out `current = window_number(now)` and call `forget_old_search(current)`.
-2. Read the two counts from `_search`: `(key, current - 1)` and `(key, current)`, with 0 when missing.
-3. Work out `elapsed`, then the estimate: the previous count times `(WINDOW - elapsed) / WINDOW`, plus this window's.
-4. If the estimate is `LIMIT` or more, return `False`. Otherwise add 1 to this window's count and return `True`.
-5. Run `bash run.sh` and try the trace's moment. This command waits until 3.0 s into a window, searches 6 times,
-   waits until 0.8 s into the next, and searches 5 more times:
+- `_search` holds the number of searches that were let through, under `(key, window number)`. A count that is not there is 0;
+- counts older than the previous window are gone: `forget_old_search()` does that when you give it the current window's
+  number;
+- the estimate is worked out from the two counts and the share, exactly as in the trace;
+- a search is refused, with `False`, when the estimate is `LIMIT` or more, and then nothing is counted;
+- otherwise it is counted in the current window, and `allow_search()` returns `True`.
+
+Read the clock once and use that `now` for everything. `window_number()`, further down in the file, turns it into the
+window's number. Save the file and restart Pinpoint:
+
+```bash run
+cd /workspace/03-sliding-window && bash run.sh
+```
+
+Now try the trace's moment. This command waits until 3.0 s into a window, searches 6 times, waits until 0.8 s into the next, and
+searches 5 more times:
 
 ```bash run
 sleep $(python3 -c "import time; print((3.0 - time.time() % 4) % 4 or 4)"); for i in $(seq 6); do curl -s -o /dev/null -w "%{http_code} " -H "X-API-Key: shop" "localhost:8001/search?q=pu"; done; echo; sleep $(python3 -c "import time; print((0.8 - time.time() % 4) % 4)"); for i in $(seq 5); do curl -s -o /dev/null -w "%{http_code} " -H "X-API-Key: shop" "localhost:8001/search?q=pu"; done; echo
 ```
 
-Captured with the starter, then with the finished code:
-
-```text
-200 200 200 200 200 200
-200 200 200 200 200
-```
+Captured with the finished code:
 
 ```text
 200 200 200 200 200 200
 200 200 429 429 429
 ```
 
-The usual slip: weighting by the share that has **passed** (`elapsed / WINDOW`) instead of the share **left**. Then the
-previous window counts for almost nothing right after an edge, exactly when it matters most.
+With the starter's fixed window, the same command printed this:
 
-Press **Check**. It runs the trace above with a fresh key.
+```text
+200 200 200 200 200 200
+200 200 200 200 200
+```
+
+The usual slip: weighting by the share that has **passed** instead of the share that is **left**. Then the previous window
+counts for almost nothing right after an edge, exactly when it matters most.
+
+Press **Check**. It runs the trace above with a fresh key, and once more with a key that sent 12 searches instead of 6. Both
+must get the same 2 through, because refused searches are not counted.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -265,9 +307,9 @@ Press **Check**. It runs the trace above with a fresh key.
 Which limiter should guard a "send me a sign-in code" button, where each request costs money and the limit is 3 an
 hour per phone number?
 :::
-- [x] The sliding log: 3 times per number is tiny, and it is exact
 - [ ] The sliding window counter: it always uses less memory
 - [ ] A fixed window: the edge burst does not matter
+- [x] The sliding log: it is exact, and 3 times per number are little to keep
 :::explain
 With a limit of 3, the log stores at most 3 times per number, so its memory is no issue, and an exact answer matters
 when every request costs money. A fixed window would allow 6 within a few seconds around the edge.
@@ -279,9 +321,9 @@ when every request costs money. A fixed window would allow 6 within a few second
 Halfway through a window, the previous window had 40 requests and this one has 15. The limit is 50. What is the
 counter's estimate?
 :::
-- [ ] 55
-- [x] 35
 - [ ] 15
+- [x] 35
+- [ ] 55
 :::explain
 Half of the previous window is still inside the sliding window: 40 x 0.5 = 20, plus this window's 15, is 35. Below 50,
 so the request is allowed.

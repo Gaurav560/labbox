@@ -42,48 +42,52 @@ capacity: a few per hour per number, and few per visitor, are plenty for real pe
 :::
 :::
 
-:::step{type=try title="Codes without limits" file="09-one-time-codes/app.py" line="84-108"}
+:::step{type=try title="Codes without limits" file="09-one-time-codes/app.py" line="86-110"}
 Start this chapter's copies:
 
 ```bash run
 cd /workspace/09-one-time-codes && bash run.sh
 ```
 
-Read lines 84 to 108 of `app.py`. `CodeRequest` accepts only an Indian mobile number: `+91`, then a digit from 6 to 9,
+Read lines 86 to 110 of `app.py`. `CodeRequest` accepts only an Indian mobile number: `+91`, then a digit from 6 to 9,
 then 9 more digits (a **regular expression**, `pattern=...`, checks the text's shape). `send_code` makes a random
 6-digit code with `secrets.randbelow` (Python's module for random numbers that cannot be guessed) and sends it with
 `sms.send`. In this lab, `sms.py` does not call a real provider: it appends each message to the Redis list
 `sms:outbox`, so you can count them.
 
-Ask for one code and look at the message:
+Ask for one code and look at the message (`--raw` prints the text exactly as it is stored):
 
 ```bash run
-curl -s -H "Content-Type: application/json" -d '{"phone": "+919812345678"}' http://lb:8080/otp; echo; redis-cli LRANGE sms:outbox -1 -1
+curl -s -H "Content-Type: application/json" -d '{"phone": "+919812345678"}' http://lb:8080/otp; echo; redis-cli --raw LRANGE sms:outbox -1 -1
 ```
 
 Captured with the starter:
 
 ```text
 {"sent":true}
-{"to": "+919812345678", "text": "Your Pinpoint sign-in code is 262264", "at": 1796280354.3448524}
+{"to": "+919812345678", "text": "Your Pinpoint sign-in code is 493574", "at": 1798063138.2393312}
 ```
 
-Now 4 more for the same number, and then 13 for 13 different numbers, counting the outbox (`LLEN`, the length of the
-list) after each:
+Now 4 more for the same number, counting the outbox (`LLEN`, the length of the list) after them:
 
 ```bash run
 for i in 1 2 3 4; do curl -s -o /dev/null -w "%{http_code} " -H "Content-Type: application/json" -d '{"phone": "+919812345678"}' http://lb:8080/otp; done; echo; redis-cli LLEN sms:outbox
 ```
+
+```text
+200 200 200 200
+(integer) 5
+```
+
+And then 13 for 13 different numbers:
 
 ```bash run
 for n in $(seq 100 112); do curl -s -o /dev/null -w "%{http_code} " -H "Content-Type: application/json" -d "{\"phone\": \"+919876543$n\"}" http://lb:8080/otp; done; echo; redis-cli LLEN sms:outbox
 ```
 
 ```text
-200 200 200 200
-5
 200 200 200 200 200 200 200 200 200 200 200 200 200
-18
+(integer) 18
 ```
 
 Eighteen paid messages in a few seconds. At 25 paise each, a script that keeps this up all night, one code a second,
@@ -116,7 +120,7 @@ redis-cli ZADD demo:log 1000 "1000" 1020 "1020" 1050 "1050"
 ```
 
 ```text
-3
+(integer) 3
 ```
 
 `ZREMRANGEBYSCORE key min max` removes the members whose score is between `min` and `max`. At time 1065, a 60-second
@@ -127,7 +131,7 @@ redis-cli ZREMRANGEBYSCORE demo:log -inf 1005
 ```
 
 ```text
-1
+(integer) 1
 ```
 
 `ZCARD key` counts the members left:
@@ -137,109 +141,161 @@ redis-cli ZCARD demo:log
 ```
 
 ```text
-2
+(integer) 2
 ```
 
 Remove the old, count what is left, and add the new one if there is room: chapter 3's deque, in Redis. And because
 there are several commands, run them **in one Lua script**, so two servers can never both see "2 of 3" and both add
 (chapter 6). Use Redis's `TIME` for the score, so both servers share one clock. Finally `EXPIRE` the key for the
 window's length, so a number that never asks again leaves nothing behind.
+
+One detail about the member. Lua's `tostring` keeps only 14 digits, and a Unix time already uses ten of them before the point:
+
+```bash run
+redis-cli EVAL "return tostring(1796280374.220192)" 0
+```
+
+```text
+"1796280374.2202"
+```
+
+Two requests within the same tenth of a millisecond would then be the **same** member, and count as one. Give `redis.call` the
+number itself, without `tostring`, and Redis keeps every digit.
 :::
 
 :::step{type=task task=otp_per_phone title="Your turn: 3 codes per number"}
-Write `allow_in_window()` in `limiter.py`, then use it in `send_code` for the phone number.
+There are two parts. `allow_in_window()` in `limiter.py` keeps the count (the TODO on line 96), and `send_code` in `app.py` asks it
+before anything is sent (the TODO on line 104).
 
-Step by step:
+When you are done, all of this is true for `allow_in_window(name, limit, window)`:
 
-1. In `limiter.py`, below the TODO in `allow_in_window()`, keep the count in Redis under `name`. A Lua script with a
-   sorted set (remove older than `window`, count, add if under `limit`, expire) is the exact choice; chapter 5's
-   `INCR` with `EXPIRE` in one pipeline is a simpler fixed window that also passes. Register a script with
-   `r.register_script(...)` at the top level of the file, as in chapter 6.
-2. Return `True` when the request was counted, `False` when the limit was already reached.
-3. In `app.py`, at the start of `send_code` (line 102), refuse with `too_many(...)` when
-   `allow_in_window(f"otp:phone:{body.phone}", CODES_PER_PHONE, 600)` says no, before any code is made.
-4. Run `bash run.sh`. Empty the outbox and the old counts, so the numbers below start from zero:
+- it returns `True`, and counts the request, when fewer than `limit` requests were let through under `name` in the last `window`
+  seconds. Otherwise it returns `False`;
+- the count lives in Redis under exactly that `name`, so both servers share it, and nothing can come between counting and
+  adding;
+- a refused request leaves no entry behind and does not start the wait again. Somebody who keeps pressing the button gets a code as
+  soon as the oldest one is 10 minutes old;
+- the key disappears by itself once its window is over. It gets that lifetime in the same step as the count, so that no crash can
+  leave a key behind for ever.
+
+And for `send_code`:
+
+- it asks first, with the name `otp:phone:<number>`, the limit `CODES_PER_PHONE` and a window of 600 seconds;
+- a refusal is a 429 with a Retry-After, made with `too_many()`, and it happens before a code is made or sent.
+
+The sliding log of the worked example, as one Lua script, is the exact choice. Register it at the top level of the file, like chapter
+6's bucket script. A counter works too, with the edge burst of a fixed window. Then its lifetime may be set **only once**, by the
+first request: chapter 5's `INCREX` with `ENX` does that.
+
+Save both files and restart both copies:
 
 ```bash run
-for k in $(redis-cli --scan --pattern "otp:*"); do redis-cli DEL $k >/dev/null; done; redis-cli DEL sms:outbox
+cd /workspace/09-one-time-codes && bash run.sh
 ```
 
-5. Ask for 5 codes for one number: the single request from the try step, then the loop of 4. Captured with the
-   finished code, the loop and the outbox count:
+Empty the outbox and delete the old counts, so that the numbers below start from zero. `DEL` takes several keys at once, and answers
+with how many it deleted:
+
+```bash run
+redis-cli DEL sms:outbox $(redis-cli --scan --pattern "otp:*")
+```
+
+Then ask for 5 codes for one number, and count the messages:
+
+```bash run
+for i in 1 2 3 4 5; do curl -s -o /dev/null -w "%{http_code} " -H "Content-Type: application/json" -d '{"phone": "+919812345678"}' http://lb:8080/otp; done; echo; redis-cli LLEN sms:outbox
+```
+
+Captured with the finished code:
 
 ```text
-200 200 429 429
-3
+200 200 200 429 429
+(integer) 3
 ```
 
-Three messages, then refusals. The log for a number, two requests in:
+Three messages, then refusals. If you built a sliding log, look at it: two requests for a new number, then the number's log and the
+seconds it has left to live:
+
+```bash run
+P=+9198$((RANDOM % 90000 + 10000))222; for i in 1 2; do curl -s -o /dev/null -H "Content-Type: application/json" -d "{\"phone\": \"$P\"}" http://lb:8080/otp; done; redis-cli ZRANGE otp:phone:$P 0 -1 WITHSCORES; redis-cli TTL otp:phone:$P
+```
 
 ```text
-$ redis-cli ZRANGE otp:phone:+919822222222 0 -1 WITHSCORES
-1796280374.220192
-1796280374.220192
-1796280374.227488
-1796280374.227488
-600
+1) "1798063143.333476"
+2) "1798063143.333476"
+3) "1798063143.339806"
+4) "1798063143.339806"
+(integer) 600
 ```
 
-(`ZRANGE ... WITHSCORES` prints each member, then its score; the last line is the key's `TTL`.)
+(`ZRANGE ... WITHSCORES` prints each member, then its score. Here both are the time of the request.)
 
 The usual slip: refusing **after** sending. Check first; a refusal must cost nothing.
 
-Press **Check**. It asks for 5 codes for one new number and counts the messages.
+Press **Check**. It asks for 5 codes for one new number and counts the messages. Then it looks at the key: its lifetime, whether the
+refused requests left a trace, and whether the number may ask again when its 10 minutes are over. Last, it sends 12 requests for one
+number at the same moment: only 3 codes may go out.
 :::
 
-:::step{type=concept title="Who is the visitor? X-Forwarded-For" file="09-one-time-codes/app.py" line="92-96"}
-The second limit counts by the visitor's **network address**. `client_address()` on lines 92 to 96 returns
+:::step{type=concept title="Who is the visitor? X-Forwarded-For" file="09-one-time-codes/app.py" line="94-98"}
+The second limit counts by the visitor's **network address**. `client_address()` on lines 94 to 98 returns
 `request.client.host`, the address of whoever opened the connection to the app. Here is the catch:
 
 ```bash run
 getent hosts lb workspace
 ```
 
-Captured in this lab:
+Captured in this lab (your two addresses are other ones):
 
 ```text
-172.21.0.3      lb
-172.21.0.4      workspace
+10.88.149.211   lb
+10.88.149.212   workspace
 ```
 
-Every request reaches the app **from the load balancer**. So `request.client.host` is `172.21.0.3` for every visitor
+Every request reaches the app **from the load balancer**. So `request.client.host` is `10.88.149.211` for every visitor
 in the world, and a limit of 10 per address would be 10 for **everyone together**: one attacker would lock every real
 partner out.
 
 A load balancer solves this by passing the real address on in a header, **`X-Forwarded-For`**. This lab's nginx is
 configured with `proxy_set_header X-Forwarded-For $remote_addr`: it writes the address of whoever connected to **it**
 into the header, replacing anything the visitor sent. That last part matters, because the visitor controls every
-header it sends. Captured: a request that claims to come from `1.2.3.4`, counted under its real address:
-
-```text
-$ curl -s -H "X-Forwarded-For: 1.2.3.4" -H "Content-Type: application/json" -d '{"phone": "+919811111111"}' http://lb:8080/otp; echo; redis-cli --scan --pattern "otp:ip:*"
-{"sent":true}
-otp:ip:172.21.0.4
-```
+header it sends, and could claim to come from any address.
 
 The rule: **trust `X-Forwarded-For` only as far as your own load balancer wrote it.** Many load balancers append to
 the header instead of replacing it (`client, proxy1, proxy2`), and then only the last entry, the one your own load
-balancer added, is trustworthy. Taking the last entry after splitting on commas is safe for both kinds.
+balancer added, is trustworthy. Taking the last entry is safe for both kinds.
+
+Check yourself: your load balancer appends. A visitor at `203.0.113.9` sends the header `X-Forwarded-For: 1.2.3.4` itself. What
+does the app receive, and which entry is true? (`1.2.3.4, 203.0.113.9`. Only the last one: the visitor wrote the first.)
 :::
 
 :::step{type=task task=otp_per_ip title="Your turn: 10 codes per address"}
-Count codes by the visitor's real address too.
+Count codes by the visitor's real address too. The TODOs are on lines 96 and 106 of the starter's `app.py`.
 
-Step by step:
+When you are done, all of this is true:
 
-1. In `client_address()`, read the `X-Forwarded-For` header (`request.headers.get(...)`, which ignores upper and lower
-   case), take its last comma-separated entry, and strip spaces. Fall back to `request.client.host` when the header is
-   missing.
-2. In `send_code`, after the phone check, refuse when `allow_in_window(f"otp:ip:{address}", CODES_PER_PLACE, 600)`
-   says no.
-3. Run `bash run.sh`. Clear the earlier counts first, so this run starts fresh, then ask for codes for 13 numbers:
+- `client_address()` returns the entry of `X-Forwarded-For` that your own load balancer wrote, the last one, without a space
+  around it. `request.headers.get(...)` reads a header, and upper and lower case do not matter there;
+- when there is no such header, because somebody called a copy directly, it returns the address of the connection, as it does
+  now;
+- `send_code` asks about the address after it has asked about the number: the name `otp:ip:<address>`, the limit
+  `CODES_PER_PLACE`, 600 seconds. It refuses with 429, again before a code is made or sent.
+
+The order has a small meaning: a number that is refused uses up none of the address's ten.
+
+Save the file and restart both copies:
 
 ```bash run
-for k in $(redis-cli --scan --pattern "otp:*"); do redis-cli DEL $k >/dev/null; done; redis-cli DEL sms:outbox
+cd /workspace/09-one-time-codes && bash run.sh
 ```
+
+Clear the earlier counts, so that this run starts from zero:
+
+```bash run
+redis-cli DEL sms:outbox $(redis-cli --scan --pattern "otp:*")
+```
+
+Then ask for codes for 13 numbers:
 
 ```bash run
 for n in $(seq 100 112); do curl -s -o /dev/null -w "%{http_code} " -H "Content-Type: application/json" -d "{\"phone\": \"+919876543$n\"}" http://lb:8080/otp; done; echo; redis-cli LLEN sms:outbox
@@ -249,21 +305,37 @@ Captured with the finished code:
 
 ```text
 200 200 200 200 200 200 200 200 200 200 429 429 429
-10
+(integer) 10
 ```
 
-Ten codes for ten numbers, then refusals: each number is new, so only the address limit could say no. The keys in
-Redis (`redis-cli --scan --pattern "otp:*" | sort | head -3`):
+Ten codes for ten numbers, then refusals: each number is new, so only the address limit could say no. Look at the first keys in
+Redis:
+
+```bash run
+redis-cli --scan --pattern "otp:*" | sort | head -3
+```
 
 ```text
-otp:ip:172.21.0.4
+otp:ip:10.88.149.212
 otp:phone:+919876543100
 otp:phone:+919876543101
 ```
 
-`172.21.0.4` is your workspace, the real visitor, not the load balancer.
+`10.88.149.212` is your workspace, the real visitor, not the load balancer. Now try to cheat, with a header that claims another address:
 
-Press **Check**. It clears the `otp:ip:` counts, asks for codes for 13 new numbers, and reads which address was counted.
+```bash run
+curl -s -w " %{http_code}\n" -H "X-Forwarded-For: 1.2.3.4" -H "Content-Type: application/json" -d '{"phone": "+919811111111"}' http://lb:8080/otp; redis-cli --scan --pattern "otp:ip:*"
+```
+
+```text
+{"detail":"Too many codes asked from your network. Wait a few minutes."} 429
+"otp:ip:10.88.149.212"
+```
+
+Still refused, and still counted under the real address: the load balancer has replaced the lie.
+
+Press **Check**. It clears the `otp:ip:` counts, asks for codes for 13 new numbers, and reads which address was counted. Then it calls
+one copy directly, once with two entries in the header and once without the header.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -271,12 +343,12 @@ Press **Check**. It clears the `otp:ip:` counts, asks for codes for 13 new numbe
 An attacker sends code requests through 500 different network addresses (rented servers), each for 10 different
 numbers. Which limit stops them?
 :::
-- [ ] The per-phone limit
-- [ ] The per-address limit
-- [x] Neither; they need another layer, like a daily budget for all codes together
+- [x] Neither of the two: every request stays inside both limits
+- [ ] The per-phone limit, because 5,000 different numbers are asked for
+- [ ] The per-address limit, because every address sends ten requests
 :::explain
 Each address stays at 10 and each number gets one code, so both limits allow all 5,000 messages. That is why real
-systems add a global budget (chapter 7's idea) and alerts when the day's SMS count is unusual.
+systems add another layer: a budget for all codes together (chapter 7's idea), and an alert when the day's SMS count is unusual.
 :::
 :::
 
@@ -284,9 +356,9 @@ systems add a global budget (chapter 7's idea) and alerts when the day's SMS cou
 :::question
 Why must `send_code` check the limits before it makes and sends the code, not after?
 :::
-- [x] A refusal after sending has already paid for the message
-- [ ] Python cannot raise an exception after an await
-- [ ] Redis needs the limit first
+- [ ] An exception that is raised after `sms.send` no longer reaches the visitor
+- [x] After sending, the message is already paid for
+- [ ] The visitor would get the code twice, by SMS and in the answer
 :::explain
 The point of these limits is the bill. Every check must come before the action that costs money, so a refused request
 costs nothing but a Redis round trip.

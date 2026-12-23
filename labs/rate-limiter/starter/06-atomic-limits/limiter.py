@@ -20,7 +20,8 @@ local cost = tonumber(ARGV[3])
 local saved = redis.call('HMGET', KEYS[1], 'tokens', 'ts')
 local tokens = tonumber(saved[1]) or capacity
 local last = tonumber(saved[2]) or now
-tokens = math.min(capacity, tokens + math.max(0, now - last) * rate)
+-- TODO (task atomic_bucket): `tokens` is what the bucket held at the moment `last`. Add what has
+-- arrived since then, and never let the bucket hold more than its capacity.
 local wait = 0
 if tokens >= cost then
   tokens = tokens - cost
@@ -39,7 +40,7 @@ async def take(key: str, cost: int = 1) -> float:
     otherwise the seconds to wait."""
     # TODO (task atomic_bucket): this reads the bucket, works out the tokens, then writes them
     # back: two requests at the same moment both read the same tokens and both go through.
-    # Do it in one atomic step instead: call the bucket script above for bucket:<api key>.
+    # Let Redis do all of it in one atomic step: the bucket script above, for bucket:<api key>.
     # TODO (task atomic_cost): a bulk lookup must take all its tokens in that same step.
     name = f"bucket:{key}"
     now = time.time()

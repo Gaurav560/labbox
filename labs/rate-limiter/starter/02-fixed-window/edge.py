@@ -14,7 +14,9 @@ def hit(key: str) -> int:
         with urllib.request.urlopen(req) as answer:
             return answer.status
     except urllib.error.HTTPError as e:
-        return e.code
+        return e.code  # an answer too: 429
+    except urllib.error.URLError:
+        raise SystemExit("Pinpoint does not answer on port 8001. Start this chapter's app first: bash run.sh in its folder.")
 
 
 key = f"edge-{int(time.time())}"

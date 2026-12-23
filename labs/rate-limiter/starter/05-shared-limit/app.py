@@ -5,6 +5,7 @@ import asyncio
 import json
 import math
 import os
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException
@@ -14,6 +15,7 @@ import limiter
 
 app = FastAPI(title="Pinpoint")
 HERE = Path(__file__).parent
+STARTED = time.time()
 PINCODES = {p["pin"]: p for p in json.loads((HERE / "pincodes.json").read_text())}
 SERVER = os.environ.get("PORT")  # which copy answered: 8001 or 8002
 
@@ -29,7 +31,8 @@ async def look_up(pin: str) -> dict | None:
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "port": SERVER}
+    """Is this copy running, on which port, from which folder, and since when? run.sh and Check ask this."""
+    return {"ok": True, "port": SERVER, "folder": HERE.name, "started": STARTED}
 
 
 def too_many(detail: str, wait: float, headers: dict | None = None) -> HTTPException:

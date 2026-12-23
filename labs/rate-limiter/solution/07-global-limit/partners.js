@@ -13,6 +13,9 @@ export const options = {
   summaryTrendStats: ["med", "p(95)"],
 };
 export function setup() {
+  if (http.get("http://lb:8080/health").status !== 200) {
+    exec.test.abort("Pinpoint does not answer. Start it first: cd /workspace/07-global-limit && bash run.sh");
+  }
   return { prefix: `partner-${Date.now()}` };
 }
 export default function (data) {

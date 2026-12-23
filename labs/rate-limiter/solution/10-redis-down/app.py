@@ -3,24 +3,24 @@ Two copies run behind the load balancer: start them with bash run.sh, then call
 http://lb:8080/pin/411001 with an X-API-Key header."""
 import asyncio
 import json
+import logging
 import math
 import os
-from pathlib import Path
-
-from fastapi import FastAPI, Header, HTTPException, Request, Response
-from pydantic import BaseModel, Field
-import logging
 import secrets
 import time
+from pathlib import Path
 
 import redis.asyncio as redis
+from fastapi import FastAPI, Header, HTTPException, Request, Response
+from pydantic import BaseModel, Field
 
-import sms
 import limiter
+import sms
 
 app = FastAPI(title="Pinpoint")
 log = logging.getLogger("pinpoint")
 HERE = Path(__file__).parent
+STARTED = time.time()
 PINCODES = {p["pin"]: p for p in json.loads((HERE / "pincodes.json").read_text())}
 SERVER = os.environ.get("PORT")  # which copy answered: 8001 or 8002
 
@@ -36,7 +36,8 @@ async def look_up(pin: str) -> dict | None:
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "port": SERVER}
+    """Is this copy running, on which port, from which folder, and since when? run.sh and Check ask this."""
+    return {"ok": True, "port": SERVER, "folder": HERE.name, "started": STARTED}
 
 
 def too_many(detail: str, wait: float, headers: dict | None = None) -> HTTPException:
@@ -54,7 +55,7 @@ async def guard(key: str, cost: int, response: Response) -> None:
     try:
         await limits(key, cost, response)
     except redis.RedisError as e:
-        log.warning("limiter unavailable, letting %s through: %r", key, e)
+        log.warning("limiter unavailable, letting %s through: %s", key, e)
 
 
 async def limits(key: str, cost: int, response: Response) -> None:
@@ -113,7 +114,7 @@ async def send_code(body: CodeRequest, request: Request):
         per_phone = await limiter.allow_in_window(f"otp:phone:{body.phone}", CODES_PER_PHONE, 600)
         per_place = per_phone and await limiter.allow_in_window(f"otp:ip:{client_address(request)}", CODES_PER_PLACE, 600)
     except redis.RedisError as e:
-        log.error("limiter unavailable, no sign-in codes sent: %r", e)
+        log.error("limiter unavailable, no sign-in codes sent: %s", e)
         raise HTTPException(status_code=503, detail="Sign-in codes are paused for a moment. Try again in a minute.", headers={"Retry-After": "60"})
     if not per_phone:
         raise too_many("Too many codes for this number. Wait a few minutes.", 600)

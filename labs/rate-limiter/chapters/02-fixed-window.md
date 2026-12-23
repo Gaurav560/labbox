@@ -79,9 +79,9 @@ That is what "fixed" means: the edges are on the clock, not where the events hap
 With the starter's `window_number()` (one-second windows) and `LIMIT = 6`, a partner sends 8 lookups spread over 2
 seconds, starting at the beginning of a 4-second window. How many go through?
 :::
+- [ ] 4
 - [ ] 6
 - [x] 8
-- [ ] 4
 :::explain
 Spread over 2 seconds, the 8 lookups fall into two different one-second windows, about 4 in each, and each window
 allows 6. With true 4-second windows they would all share one count, and only 6 would go through.
@@ -113,12 +113,28 @@ current window we are. `4 - that + 0.1` is how long until a tenth of a second af
 :::
 
 :::step{type=task task=window_any_size title="Your turn: windows of WINDOW seconds"}
-Make `window_number()` number windows of `WINDOW` seconds.
+Make `window_number()` number windows of `WINDOW` seconds, so that all requests in the same 4 seconds share one count. It
+is the function with the TODO on line 14 of `limiter.py`.
 
-Step by step:
+When you are done, all of this is true:
 
-1. In `limiter.py`, below the TODO on line 14, return the number of whole `WINDOW`s since 1970 for `now`, as an int.
-2. Run `bash run.sh` and the command from the try step again. Captured with the finished code:
+- it returns an int: how many whole windows of `WINDOW` seconds have passed since 1970;
+- every moment inside one window gives the same number, and the next window gives the next number;
+- it uses the name `WINDOW`. Somebody who writes `WINDOW = 60` on line 6 gets windows of a minute, and changes nothing else.
+
+`allow()` already calls this function, so there is nothing else to do. Save the file and restart Pinpoint:
+
+```bash run
+cd /workspace/02-fixed-window && bash run.sh
+```
+
+Then send the eight lookups of the try step again:
+
+```bash run
+sleep $(python3 -c "import time; print(4 - time.time() % 4 + 0.1)"); for i in $(seq 8); do curl -s -o /dev/null -w "%{http_code} " -H "X-API-Key: dev" localhost:8001/pin/411001; sleep 0.25; done; echo
+```
+
+Captured with the finished code:
 
 ```text
 200 200 200 200 200 200 429 429
@@ -129,19 +145,19 @@ Six, then two refusals: one count for all 4 seconds.
 The usual slip: `int(now / WINDOW * WINDOW)`, which multiplies back and gives `int(now)` again. Read it aloud: the
 window **number** is how many windows, not when the window starts.
 
-Press **Check**. It sends 4 lookups early in a window and 4 more 1.2 seconds later, then one in the next window.
+Press **Check**. It sends 4 lookups at the start of a window and 4 more 2.2 seconds later, then one in the next window.
 :::
 
-:::step{type=concept title="The burst at the edge" file="02-fixed-window/edge.py" line="20-31"}
+:::step{type=concept title="The burst at the edge" file="02-fixed-window/edge.py" line="22-33"}
 Fixed windows have one well-known weakness. Each window starts with a fresh count, whatever happened a moment before.
 So a partner can use the whole limit at the very end of one window, and the whole limit again at the very start of
 the next.
 
-`edge.py` does exactly that. Lines 20 to 31: it waits until 0.2 seconds before a window edge, sends 6 lookups, waits
-until just after the edge, and sends 6 more. Run it:
+`edge.py` does exactly that. Lines 22 to 33: it waits until 0.2 seconds before a window edge, sends 6 lookups, waits
+until just after the edge, and sends 6 more. Run it (it waits up to 8 seconds for its edge first):
 
 ```bash run
-python3 edge.py
+python3 /workspace/02-fixed-window/edge.py
 ```
 
 Captured with the finished code:
@@ -149,10 +165,10 @@ Captured with the finished code:
 ```text
  0.00 s  just before the edge  [200, 200, 200, 200, 200, 200]
  0.25 s  just after the edge   [200, 200, 200, 200, 200, 200]
-12 of 12 went through within 0.37 seconds
+12 of 12 went through within 0.38 seconds
 ```
 
-The limit says 6 every 4 seconds, and 12 went through in 0.37 seconds: **twice the limit, in under a tenth of the
+The limit says 6 every 4 seconds, and 12 went through in 0.38 seconds: **twice the limit, in under a tenth of the
 window**. Here is the count as the windows see it:
 
 :::trace{title="One key around a window edge (LIMIT 6, WINDOW 4)"}
@@ -182,50 +198,64 @@ provider or a password check, may need a window without edges. That is chapter 3
 second into a window waits 1 second, tries again, is refused again, waits again, and so on for 3.5 seconds. Each try
 is a wasted request, and a partner whose code gives up after three tries gives up for nothing.
 
-The window's end is easy to work out. The current window started at `window_number(now) * WINDOW`, so it ends at
-`(window_number(now) + 1) * WINDOW`. The seconds left are that end minus `now`.
+The end of the window is easy to work out, because the windows are numbered. The current one has the number
+`window_number(now)`, and it started at that number times `WINDOW`: the worked example's `hour_start`, with 4 seconds
+instead of an hour. It ends at the moment the **next** window starts. The seconds left are that moment minus `now`.
 
-Retry-After must be a **whole** number of seconds, so we round. Round **up**, with `math.ceil`: 3.56 seconds left
-becomes 4. Rounding down to 3 would send the partner back 0.56 seconds early, into the same window, to be refused once
-more. Waiting a fraction too long costs a partner almost nothing; coming back too early costs a refusal.
+Retry-After must be a **whole** number of seconds, because HTTP allows no fractions in it. So we round, and we round
+**up**. Python's `math.ceil` does that: `math.ceil(3.56)` is 4. Rounding down to 3 would send the partner back 0.56 seconds early,
+into the same window, to be refused once more. Waiting a fraction too long costs a partner almost nothing; coming back
+too early costs a refusal. (`too_many()` in `app.py`, lines 36 to 38, puts exactly the number that `retry_after()` returns
+into the header. The rounding is yours to do.)
 
 Check yourself: refused 2.4 seconds into a 4-second window, what should Retry-After say? (1.6 seconds are left, so 2.)
 :::
 
 :::step{type=task task=retry_after_exact title="Your turn: Retry-After until the window ends"}
-Make `retry_after()` return the whole seconds until the current window ends, rounded up.
+Make `retry_after()` say how many whole seconds are left until the current window ends. The TODO is on line 30 of
+`limiter.py`.
 
-Step by step:
+When you are done, all of this is true:
 
-1. In `limiter.py`, below the TODO on line 30, read the time once: `now = time.time()`.
-2. Work out when the current window ends, using `window_number(now)` and `WINDOW`.
-3. Return the seconds from `now` to that end, rounded up with `math.ceil`.
-4. Run `bash run.sh` and look at a refusal:
+- half a second into a 4-second window it returns 4, and 2.4 seconds into it, 2;
+- the answer is always a whole number, rounded up, so a client that waits that long is never early;
+- it is never 0. Even at the very end of a window a little time is left, and that rounds up to 1.
+
+You have all the pieces: the current time, `window_number()` from your last task, `WINDOW` and `math.ceil`.
+
+Save the file and restart Pinpoint:
 
 ```bash run
-for i in $(seq 7); do curl -s -o /dev/null -H "X-API-Key: carol" localhost:8001/pin/411001; done; python3 -c "import time; print(round(time.time() % 4, 2), 's into the window')"; curl -si -H "X-API-Key: carol" localhost:8001/pin/411001 | grep -iE "^HTTP|retry-after|detail"
+cd /workspace/02-fixed-window && bash run.sh
+```
+
+This command waits for a new window, uses up a key's six lookups, prints how far into the window we are, and then shows
+the refusal:
+
+```bash run
+sleep $(python3 -c "import time; print(4 - time.time() % 4 + 0.1)"); for i in $(seq 6); do curl -s -o /dev/null -H "X-API-Key: carol" localhost:8001/pin/411001; done; python3 -c "import time; print(round(time.time() % 4, 2), 's into the window')"; curl -si -H "X-API-Key: carol" localhost:8001/pin/411001 | grep -iE "^HTTP|retry-after|detail"
 ```
 
 Captured with the finished code:
 
 ```text
-0.44 s into the window
+0.26 s into the window
 HTTP/1.1 429 Too Many Requests
 retry-after: 4
 {"detail":"Too many requests: at most 6 every 4 seconds."}
 ```
 
-0.44 seconds in, 3.56 seconds left, rounded up to 4.
+At 0.26 seconds into the window, 3.74 seconds are left, rounded up to 4.
 
-The usual slip: reading `time.time()` twice, once for the window and once for the subtraction. Read it once and use
-the same `now` for both.
+The usual slip: reading `time.time()` twice, once for the window and once for the subtraction. A new window can begin
+between the two readings, and then the difference is wrong. Read it once and use the same `now` for both.
 
 Press **Check**. It is refused at two different points in a window and reads Retry-After each time.
 :::
 
 :::step{type=concept title="Forgetting old windows" file="02-fixed-window/limiter.py" line="35-38"}
 In chapter 1, `_counts` gained an entry for every key in every second and never lost one. How much does that matter?
-Measured in this lab: one million counts like `("key-42", 1796279452): 3` take **173 MB**, about **182 bytes each**.
+Measured in this lab: one million counts like `("key-42", 1796279452): 3` take **178 MB**, about **178 bytes each**.
 
 Now imagine 1,000 partners, each making at least one request every second. That is 1,000 new counts a second, 86.4
 million a day (1,000 x 86,400 seconds), about 15 GB of memory a day, for numbers nobody will ever read again. The
@@ -245,9 +275,9 @@ chapter 5, let Redis delete old counts by itself.
 :::question
 A limit says 100 requests per minute in fixed windows. What is the most one partner can get through in any 2 seconds?
 :::
+- [ ] 3
 - [ ] 100
 - [x] 200
-- [ ] 3
 :::explain
 100 in the last second of one minute and 100 in the first second of the next: twice the limit, because each window
 starts its count from zero.
@@ -268,8 +298,8 @@ again; with 60, it would wait 45 seconds longer than needed.
 :::
 
 :::step{type=deep-dive title="Go deeper: fixed windows in production"}
-Fixed windows are the most common limiter in the world because they are the cheapest: one number per key per window,
-and nothing to clean up if the store deletes old keys by itself. Redis's own documentation shows this pattern, with
+Fixed windows are very common because they are the cheapest: one number per key per window, and nothing to clean up if
+the store deletes old keys by itself. Redis's own documentation shows this pattern, with
 `INCR` on a key named after the client and the current second, and you will build it in chapter 5.
 
 Their edges have one more effect worth knowing. If many clients are refused near the start of a window and all wait

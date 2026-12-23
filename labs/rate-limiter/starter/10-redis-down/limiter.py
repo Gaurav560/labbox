@@ -4,8 +4,8 @@ from datetime import datetime, timedelta, timezone
 
 import redis.asyncio as redis
 
-# TODO (task fail_open): with no timeout, a Redis that stops answering makes every request
-# wait for ever. Give up on any Redis call after a fraction of a second.
+# TODO (task fail_open): with redis-py's own settings, a call to a Redis that stops answering is
+# given up only after about a minute. Make every call give up within a fraction of a second.
 r = redis.Redis(host=os.environ.get("REDIS_HOST", "redis"), decode_responses=True)
 
 # What each plan allows one API key: a burst, an average a second, and lookups a day.

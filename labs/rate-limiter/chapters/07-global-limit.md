@@ -25,18 +25,18 @@ cd /workspace/07-global-limit && bash run.sh
 `partners.js` sends 80 lookups a second for 5 seconds, taking turns between 10 new keys, so each key sends 8 a second:
 
 ```bash run
-k6 run --quiet partners.js 2>&1 | grep -E "answered|http_req_duration"
+k6 run --quiet /workspace/07-global-limit/partners.js 2>&1 | grep -E "answered|http_req_duration|ERRO"
 ```
 
 Captured with the starter:
 
 ```text
-     answered_200...................: 400   79.855601/s
-     http_req_duration..............: med=20.77ms p(95)=21.36ms
+    answered_200...................: 401   79.745994/s
+    http_req_duration..............: med=21.7ms p(95)=22.84ms
 ```
 
-All 400 went through: 80 a second reached the database. (The lab's database stand-in can take 250 a second, so the
-times stay good here; Pinpoint's real database is the one that struggles at 50.)
+All 401 went through: 80 a second reached the database. (k6 fits one lookup more than 400 into its 5 seconds. The lab's
+database stand-in can take 250 a second, so the times stay good here; Pinpoint's real database is the one that struggles at 50.)
 :::
 
 :::step{type=concept title="Layers of limits"}
@@ -73,23 +73,6 @@ Read lines 37 to 67. It is chapter 6's script, grown to two buckets:
 - **Lines 57 to 60**: only if nothing is short do **both** buckets pay. Otherwise neither does.
 - **Lines 61 to 65** save both buckets, give both a lifetime, and return the wait.
 
-After one lookup from a new key, both buckets have paid one token, captured in this lab:
-
-```text
-$ redis-cli HGETALL bucket:all
-tokens
-49
-ts
-1796280143.74382
-$ redis-cli HGETALL bucket:x21309
-tokens
-9
-ts
-1796280143.74382
-```
-
-Same time in both, to the microsecond: they were written in the same step.
-
 Check yourself: the key's bucket holds 3 tokens, everyone's holds 0.5, and a bulk lookup costs 2. Is it allowed, and
 does the key's bucket change? (No: everyone's bucket is short. The key keeps its 3 tokens, refilled.)
 :::
@@ -109,29 +92,65 @@ No key goes over its own 10 a second, so only everyone's bucket refuses. It star
 :::
 
 :::step{type=task task=global_limit title="Your turn: a bucket for everyone"}
-Make `take()` use the two-bucket script, so all keys together stay within `EVERYONE`.
+Make `take()` use the two-bucket script, so that all keys together stay within `EVERYONE`. The TODO is on line 77 of
+`limiter.py`; the one on line 80 is your next task.
 
-Step by step:
+When you are done, all of this is true:
 
-1. In `limiter.py`, below the TODOs on line 77, call `buckets` (not `bucket`) with two keys: `bucket:<api key>` and
-   `bucket:all`.
-2. Pass five args in the script's order: the key's capacity and rate (still the free plan's for now), `EVERYONE`'s
-   capacity and rate, and the cost.
-3. Return the answer as a float, as before.
-4. Run `bash run.sh` and `partners.js` again. Captured with the finished code:
+- every request is decided by **one** call of the two-bucket script, which line 67 has registered as `buckets`;
+- its first bucket is the key's own, `bucket:<api key>`, with the free plan's numbers for now; its second is everyone's,
+  `bucket:all`, with the numbers of `EVERYONE` from line 13;
+- the arguments come in the order that the comment on line 38 gives, with the cost last;
+- the wait still comes back as a number;
+- a refused request leaves both buckets as they were. The script takes care of that, as long as it is one call.
 
-```text
-     answered_200...................: 299   59.692225/s
-     answered_429...................: 101   20.163594/s
-     http_req_duration..............: med=20.77ms p(95)=21.55ms
+Save the file and restart both copies:
+
+```bash run
+cd /workspace/07-global-limit && bash run.sh
 ```
 
-299 of 400, against the guess's 300: a full bucket of 50, then 50 a second.
+Then send the ten partners again:
+
+```bash run
+k6 run --quiet /workspace/07-global-limit/partners.js 2>&1 | grep -E "answered|http_req_duration|ERRO"
+```
+
+Captured with the finished code:
+
+```text
+    answered_200...................: 299   59.639236/s
+    answered_429...................: 102   20.345157/s
+    http_req_duration..............: med=21.95ms p(95)=24.54ms
+```
+
+299 lookups got through, against the guess's 300: a full bucket of 50, then 50 a second.
+
+Now look at both buckets after one lookup from a new key. The pause lets everyone's bucket fill up first:
+
+```bash run
+sleep 1.2; K=one$RANDOM; curl -s -o /dev/null -H "X-API-Key: $K" http://lb:8080/pin/411001; redis-cli HGETALL bucket:all; redis-cli HGETALL bucket:$K
+```
+
+```text
+1) "tokens"
+2) "49"
+3) "ts"
+4) "1798063081.409822"
+1) "tokens"
+2) "9"
+3) "ts"
+4) "1798063081.409822"
+```
+
+Everyone's bucket holds 49 and the key's own 9: both have paid one token. And the time in both is the same, to the microsecond,
+because they were written in the same step.
 
 The usual slip: two calls, one to `bucket` for the key and one for `bucket:all`. Each is atomic, but together they are
 not, and a refused request still pays the first bucket.
 
-Press **Check**. It sends 10 keys at 8 a second each for 3 seconds.
+Press **Check**. It sends 10 keys at 8 a second each for 3 seconds. Then it empties everyone's bucket, and after that a key's own,
+and looks whether a refused lookup still cost the other bucket a token.
 :::
 
 :::step{type=concept title="Plans" file="07-global-limit/limiter.py" line="8-13"}
@@ -143,12 +162,17 @@ key `plan:<api key>` holds `pro`, and a key without one is free. `plan_of()` on 
 return await r.get(f"plan:{key}") or "free"
 ```
 
-`r.get` returns `None` for a missing key, and `None or "free"` is `"free"`.
+`r.get` returns `None` for a missing key, and `None or "free"` is `"free"`. `plan_of()` waits for Redis's answer, so it is an `async`
+function like `take()`, and whoever calls it needs `await` too.
 
 You can make any key pro by hand, which is what Pinpoint's sales team would do through an admin page:
 
 ```bash run
 redis-cli SET plan:my-pro-key pro EX 600
+```
+
+```text
+OK
 ```
 
 (`EX 600` makes it expire after 10 minutes, so test keys do not pile up.)
@@ -159,48 +183,56 @@ constantly. Pinpoint keeps it simple here.
 :::
 
 :::step{type=task task=plan_limits title="Your turn: pro keys get the pro plan"}
-Make `take()` use each key's plan.
+Make `take()` use the numbers of each key's own plan.
 
-Step by step:
+When you are done, all of this is true:
 
-1. At the start of `take()`, look up the key's plan with `await plan_of(key)` and get its numbers from `PLANS`.
-2. Pass that plan's capacity and rate as the first two args, instead of the free plan's.
-3. Run `bash run.sh`, then compare a pro key and a free key with `one_key.js`, one at a time:
+- the key's bucket has the capacity and the rate of the key's plan: a pro key may send 30 at once and then 30 a second, a free
+  key 10 and 10;
+- the plan is looked up for every request. A partner that the sales team makes pro gets its new limits at once, and nobody
+  restarts anything;
+- everyone's bucket has not changed.
+
+`plan_of()` and `PLANS` from the last step are all you need. Save the file and restart both copies:
 
 ```bash run
-K=pro$RANDOM; redis-cli SET plan:$K pro EX 600; k6 run --quiet -e KEY=$K -e RATE=60 one_key.js 2>&1 | grep -E "answered"
+cd /workspace/07-global-limit && bash run.sh
 ```
+
+Then compare a pro key and a free key with `one_key.js`, one after the other. First a pro key that sends 60 a second for 5
+seconds:
 
 ```bash run
-k6 run --quiet -e KEY=free$RANDOM -e RATE=20 one_key.js 2>&1 | grep -E "answered"
+K=pro$RANDOM; redis-cli SET plan:$K pro EX 600; k6 run --quiet -e KEY=$K -e RATE=60 /workspace/07-global-limit/one_key.js 2>&1 | grep -E "answered|ERRO"
 ```
 
-Captured with the starter (pro key, then free key):
+Captured before this task, and then after it (`OK` is Redis's answer to `SET`):
 
 ```text
-     answered_200...................: 59    11.798333/s
-     answered_429...................: 242   48.393164/s
-```
-
-```text
-     answered_200...................: 59    11.796016/s
-     answered_429...................: 42    8.397164/s
-```
-
-And with the finished code:
-
-```text
-     answered_200...................: 179   35.798189/s
-     answered_429...................: 121   24.198776/s
+OK
+    answered_200...................: 59    11.787479/s
+    answered_429...................: 241   48.148853/s
 ```
 
 ```text
-     answered_200...................: 59    11.796382/s
-     answered_429...................: 42    8.397424/s
+OK
+    answered_200...................: 179   35.731297/s
+    answered_429...................: 122   24.353174/s
 ```
 
-Over 5 seconds, the pro key got 179 (30 at once, then 30 a second: 180) and the free key 59 (10, then 10 a second: 60).
-With the starter, both got the free plan's 59.
+Then a free key that sends 20 a second. For this key the task changes nothing:
+
+```bash run
+k6 run --quiet -e KEY=free$RANDOM -e RATE=20 /workspace/07-global-limit/one_key.js 2>&1 | grep -E "answered|ERRO"
+```
+
+```text
+    answered_200...................: 59     11.788743/s
+    answered_429...................: 42     8.391987/s
+```
+
+Check the numbers against the buckets. In 5 seconds the pro key got 179: 30 at once, then 30 a second, which would be 180. The
+free key got 59: 10 at once, then 10 a second, which would be 60. Before this task, the pro key got the free plan's 59 as well.
 
 Press **Check**. It makes one key pro in Redis, then measures a pro key and a free key.
 :::
@@ -230,9 +262,9 @@ the sliding log and the token bucket answer that?
 Everyone's bucket is empty because of heavy traffic, and a pro partner with a full bucket of 30 sends one lookup. What
 happens?
 :::
+- [x] It is refused, and its own bucket keeps all of its 30 tokens
 - [ ] It goes through: pro partners skip the global limit
-- [x] It is refused, and its own bucket keeps its tokens
-- [ ] It goes through and everyone's bucket goes below zero
+- [ ] It goes through, and everyone's bucket goes below zero
 :::explain
 Both buckets must have enough, and everyone's has none. Because the script pays all or nothing, the pro partner's 30
 tokens stay where they are for when everyone's bucket refills.
@@ -243,9 +275,9 @@ tokens stay where they are for when everyone's bucket refills.
 :::question
 Why does the script use the longer of the two waits?
 :::
-- [x] A request can only go through when both buckets can pay, so it must wait for the slower one
-- [ ] To punish partners who hit the global limit
-- [ ] Because Lua has no min function
+- [ ] The longer wait is a small penalty for partners who send too much
+- [ ] Everyone's bucket always needs the longer wait, and it comes first
+- [x] Both buckets must pay, so the slower one decides
 :::explain
 If the key's bucket needs 0.1 s and everyone's needs 0.4 s, a partner that retries after 0.1 s is refused again by
 everyone's bucket. The honest answer is 0.4 s.
