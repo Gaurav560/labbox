@@ -30,5 +30,5 @@ test("AI labs in the menu jumps to the AI section; the AI labs list asks to log 
   // A next= to another site is ignored.
   await page.context().clearCookies(); // signed out
   await page.goto("/login?oauth=one-time-code&next=//evil.example.com");
-  await expect(page).toHaveURL(/localhost:\d+\/labs$/);
+  await expect(page).toHaveURL(/^http:\/\/(localhost|127\.0\.0\.1):\d+\/labs$/); // our own page, not the other site
 });
