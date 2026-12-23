@@ -7,8 +7,8 @@ She does not want to commit broken work ("wip, do not look"), and she must not l
 main, something sneaky happens, which you will see in a moment.
 
 Git has a pocket for exactly this moment: the **stash**. You put your unfinished changes in it, your folder becomes
-clean, you do the urgent thing, come back, and take them out again. This chapter also tidies up after yourself with
-`git clean`, the command that deletes untracked files, carefully.
+clean, you do the urgent thing, come back, and take them out again. In the second half of the chapter you tidy up, with
+`git clean`: the command that deletes untracked files, and that needs care.
 
 :::mission
 Ship the urgent spelling fix on main without losing your unfinished work, then clear out the junk files and keep the
@@ -17,164 +17,236 @@ one that matters.
 :::
 
 :::step{type=try title="What happens if you just switch"}
-Look at the state of things on Meera's branch:
+The practice repository of this chapter is in the same state as Meera's: you are on a branch, `feature/gear`, with half a
+tip written.
 
-```text
-$ cd /workspace/08-stash/trails
-$ git status
-On branch feature/lohagad
-Changes not staged for commit:
-  (use "git add <file>..." to update what will be committed)
-  (use "git restore <file>..." to discard changes in working directory)
-	modified:   trails.md
-
-Untracked files:
-  (use "git add <file>..." to include in what will be committed)
-	draft.tmp
-	ideas.md
-	preview/
-
-no changes added to commit (use "git add" and/or "git commit -a")
+```bash run
+cd /workspace/08-stash/practice
+git status
 ```
 
-Now try switching to main, and look again:
-
 ```text
-$ git switch main
-Switched to branch 'main'
-M	trails.md
-$ git status --short
- M trails.md
-?? draft.tmp
-?? ideas.md
-?? preview/
-```
-
-Git switched, and **carried the uncommitted change along** to main (`M trails.md`). Uncommitted work belongs to your
-folder, not to a branch. If Meera now fixed the README and ran `git commit -a`, her half-written Lohagad section
-would go into main with it. (When a switch would overwrite your change, Git refuses instead; either way, it is not
-what you want.) Go back with `git switch feature/lohagad` before trying the right way.
-:::
-
-:::step{type=concept title="git stash: a pocket for unfinished work"}
-`git stash` takes your uncommitted changes (to tracked files, staged or not), saves them in a special place, and
-makes your folder match the last commit again. `git stash pop` puts them back and removes them from the stash.
-
-In a scratch repository, with one unfinished line in `tips.md`:
-
-```text
-$ git status --short
- M tips.md
-$ git stash
-Saved working directory and index state WIP on feature/gear: a00c60b Add tips
-$ git status --short
-$ git stash list
-stash@{0}: WIP on feature/gear: a00c60b Add tips
-```
-
-After `git stash`, the folder is clean ("WIP" means work in progress), and `git stash list` shows one entry,
-`stash@{0}`, remembering the branch and commit it came from. You can now switch anywhere safely. Back on the branch:
-
-```text
-$ git stash pop
 On branch feature/gear
 Changes not staged for commit:
   (use "git add <file>..." to update what will be committed)
   (use "git restore <file>..." to discard changes in working directory)
-	modified:   tips.md
+        modified:   tips.md
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+        export/
+        old-map.tmp
+        plans.md
 
 no changes added to commit (use "git add" and/or "git commit -a")
-Dropped refs/stash@{0} (7687ac6710326d2caba305c6f1e64c036c98d6d2)
 ```
 
-The change is back, exactly as it was, and the stash entry is dropped. The stash is a stack: several stashes pile up
-as `stash@{0}`, `stash@{1}` and so on, newest first. `git stash list` shows them; `git stash show -p` shows what is
-in the newest.
+Now switch to main, and look again:
+
+```bash run
+git switch main
+git status --short
+```
+
+```text
+M       tips.md
+Switched to branch 'main'
+ M tips.md
+?? export/
+?? old-map.tmp
+?? plans.md
+```
+
+Git switched, and **carried the uncommitted change along** to main. It even says so: `M tips.md`. Uncommitted work belongs
+to your folder, not to a branch. If you now made an urgent fix here and ran `git commit -a`, the half-written tip would go
+into main with it.
+
+Sometimes Git refuses to switch instead, with `Your local changes to the following files would be overwritten by checkout`.
+That happens when the two branches have different versions of the file you changed. Either way, it is not what you want. Go
+back to your branch before you try the right way:
+
+```bash run
+git switch feature/gear
+```
+:::
+
+:::step{type=concept title="git stash: a pocket for unfinished work"}
+`git stash` takes your uncommitted changes (to tracked files, staged or not), saves them in a special place, and makes those
+files match the last commit again. `git stash pop` puts the changes back and removes them from the stash.
+
+Put the half tip away:
+
+```bash run
+cd /workspace/08-stash/practice
+git stash
+git status --short
+git stash list
+```
+
+```text
+Saved working directory and index state WIP on feature/gear: 85fde51 Start a gear page
+?? export/
+?? old-map.tmp
+?? plans.md
+stash@{0}: WIP on feature/gear: 85fde51 Start a gear page
+```
+
+1. `git stash` answers with one line. "WIP" means work in progress, and "index" is Git's own name for the staging area.
+2. `tips.md` is no longer on the list of changes: the file is as it was in the last commit. You can switch to any branch
+   now, and nothing travels with you.
+3. `git stash list` shows one entry, `stash@{0}`, with the branch and the commit it came from.
+
+Later, back on your branch, take the work out again:
+
+```bash run
+git stash pop
+```
+
+```text
+On branch feature/gear
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+        modified:   tips.md
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+        export/
+        old-map.tmp
+        plans.md
+
+no changes added to commit (use "git add" and/or "git commit -a")
+Dropped refs/stash@{0} (c3efd5f7b21b44f3371c8d3793a88129a7473db8)
+```
+
+The change is back in `tips.md`, exactly as it was. The last line says that the stash entry is gone, because you have its
+content again.
+
+The stash is a stack: several stashes pile up as `stash@{0}`, `stash@{1}` and so on, newest first. `git stash list` shows
+them all, and `git stash show -p` shows the lines inside the newest one.
 
 :::diagram{name="git-stash"}
 stash moves your changes into a pocket and cleans the folder; pop puts them back.
 :::
 
-Two things a plain `git stash` does **not** take: untracked files (add `-u` for those) and ignored files. Here,
-`draft.tmp`, `ideas.md` and `preview/` would stay in the folder, which is fine, since they exist on every branch.
+A plain `git stash` does **not** take untracked files. You saw it: the three `??` lines stayed. That is often fine, because
+untracked files belong to no branch and disturb nobody. If you want them in the stash too, add `-u` ("untracked").
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 You stash, switch to main, commit a fix, switch back, and forget to pop. Where is your unfinished work?
 :::
-- [ ] Lost, because you switched branches
-- [x] Still in the stash: `git stash list` shows it, and `git stash pop` brings it back
-- [ ] It was committed with the fix
+- [x] Still in the stash, waiting for `git stash pop`
+- [ ] Lost, because you switched branches in between
+- [ ] In the fix: it was committed on main together with it
 :::explain
-The stash keeps it until you pop or drop it. A forgotten stash is a common surprise, so make `git stash list` part of
-your routine when you come back to a branch.
+The stash keeps it until you pop it or drop it, on whatever branch you are. A forgotten stash is a common surprise, so make
+`git stash list` part of your routine when you come back to a branch.
 :::
 :::
 
 :::step{type=task task=stash_work title="Your turn: the urgent fix"}
-On `feature/lohagad`, with the Lohagad lines unfinished:
+Now Meera's repository:
 
-1. Stash your changes.
-2. Switch to `main`, change `Sahyadry` to `Sahyadri` in `README.md`, and commit the fix.
-3. Switch back to `feature/lohagad` and pop the stash.
+```bash run
+cd /workspace/08-stash/trails
+git status --short --branch
+```
 
-At the end you should be on `feature/lohagad`, `git diff` should show your Lohagad lines again, `git stash list`
-should be empty, and `git log --oneline main -1` should show the fix.
+```text
+## feature/lohagad
+ M trails.md
+?? draft.tmp
+?? ideas.md
+?? preview/
+```
 
-Step by step:
+(`--branch` adds the first line: the branch you are on.) The Lohagad section is half written, and the live site needs its fix
+now. On `main`, the word `Sahyadry` in `README.md` must become `Sahyadri`, in a commit of its own. Nothing about Lohagad may
+be in it. Then go on with the Lohagad section where you left it.
 
-1. `git stash`: `Saved working directory and index state WIP on feature/lohagad: 8d39580 Add the README and two trails`.
-   `git status --short` now shows only the three untracked items (`??`).
-2. `git switch main`, then `sed -i 's/Sahyadry/Sahyadri/' README.md` (or edit the file), then
-   `git commit -am 'Fix the spelling of Sahyadri'`. With the stash done, `-a` can only pick up the README.
-3. `git switch feature/lohagad`, then `git stash pop`. It ends with `Dropped refs/stash@{0} (...)`, and `git diff`
-   shows the two Lohagad lines again.
+You are done when:
 
-The usual slip: **skipping the stash.** The Lohagad lines travel to main with you, `git commit -am` takes them too,
-and Check says `The half-written Lohagad section ended up on main`. Press Reset lab and stash first.
+- `git log --oneline -1 main` shows your fix;
+- you are on `feature/lohagad` again, and `git diff` shows the two Lohagad lines;
+- `git stash list` prints nothing.
+
+The usual slips:
+
+- **Skipping the stash.** The Lohagad lines travel to main with you, and `git commit -am` takes them too. Check says `The
+  half-written Lohagad section ended up on main`.
+- **Correcting the README on the wrong branch.** Run `git status` before you commit: its first line must say `On branch main`.
+
+To begin the chapter again, run `bash /lab/setup/08.sh`, then `cd /workspace/08-stash/trails`.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="git clean: deleting untracked files, carefully"}
-Untracked files pile up: previews, temporary files, experiments. `git clean` deletes untracked files. It is one of
-the very few Git commands that destroys work **with no way back**: these files were never committed, so neither the
-reflog nor anything else remembers them. So it refuses to run unless you say `-f` (force), and it has a dry run, `-n`,
-that only **shows** what it would delete. Here is the dry run in this chapter's repository:
+Untracked files pile up: previews, temporary files, experiments. `git clean` deletes them. It is one of the few Git commands
+that destroy work **with no way back**: these files were never committed, so neither the reflog nor anything else remembers
+them. That is why it refuses to run unless you say `-f` (force). And it has a dry run, `-n`, that only **shows** what it would
+delete.
 
-```text
-$ git clean -n
-Would remove draft.tmp
-Would remove ideas.md
-$ git clean -n -d
-Would remove draft.tmp
-Would remove ideas.md
-Would remove preview/
+The practice repository has some leftovers: an old export of the site, and a temporary map. Do the dry run, first without and
+then with `-d` ("directories", which means folders):
+
+```bash run
+cd /workspace/08-stash/practice
+git clean -n
 ```
 
-`-d` includes untracked folders. And look: `ideas.md` is on the list. Meera's ideas file has never been committed,
-so to Git it is just another untracked file. A careless `git clean -fd` would delete it along with the junk.
+```text
+Would remove old-map.tmp
+Would remove plans.md
+```
 
-Two safe ways to clean only what you mean:
+```bash run
+git clean -n -d
+```
 
-- Name the paths: `git clean -f -d preview draft.tmp` deletes just those.
-- Use interactive mode, `git clean -i`, which shows the list and lets you choose.
+```text
+Would remove export/
+Would remove old-map.tmp
+Would remove plans.md
+```
 
-The habit: **always run `git clean -n` first, and read the list.**
+Without `-d`, Git leaves untracked folders alone. And look at the last line: `plans.md` is on the list. It is a real page with
+your plans, which you have not committed yet. To Git it is just another untracked file. A careless `git clean -f -d` would
+delete it along with the junk.
+
+So name what you want to delete:
+
+```bash run
+git clean -f -d export old-map.tmp
+git status --short
+```
+
+```text
+Removing export/
+Removing old-map.tmp
+ M tips.md
+?? plans.md
+```
+
+The junk is gone, and `plans.md` is still there. If the list is long, `git clean -i -d` (interactive) is handy: it shows the
+list and lets you decide file by file.
+
+The habit: **always run `git clean -n -d` first, and read the list.**
 :::
 
 :::step{type=task task=clean_untracked title="Your turn: remove the junk, keep the idea"}
-In this chapter's repository, delete the untracked junk, `preview/` and `draft.tmp`, and **keep** `ideas.md`.
+In Meera's repository, `/workspace/08-stash/trails`, delete the untracked junk: the folder `preview` and the file `draft.tmp`.
+**Keep** `ideas.md`: it holds her ideas for new pages, and it is not committed yet.
 
-Run the dry run first and read it. Afterwards `ls` should show `ideas.md` and no `preview` or `draft.tmp`.
+Look before you delete.
 
-Step by step: `git clean -n -d` lists all three. Then `git clean -f -d preview draft.tmp`, which answers
-`Removing draft.tmp` and `Removing preview/`. `ls` shows `README.md ideas.md trails.md`.
+You are done when `ls` shows `README.md`, `ideas.md` and `trails.md`, and nothing else.
 
-The usual slip: **`git clean -fd` with no names.** It answers `Removing draft.tmp`, `Removing ideas.md`,
-`Removing preview/`, and Meera's ideas are gone for good. Check says `ideas.md was deleted too`; Reset lab is the only
-way back.
+The usual slip: **forcing the clean without naming anything.** Then all three untracked things go, and Meera's ideas are gone
+for good. Check says `ideas.md was deleted too`. The only way out is to begin the chapter again (`bash /lab/setup/08.sh`), and
+that takes your fix from the task before with it.
 
 Press **Check**.
 :::
@@ -183,40 +255,43 @@ Press **Check**.
 :::question
 Which of these can `git reflog` help you recover?
 :::
-- [x] A commit you moved away from with `git reset --hard`
-- [ ] A file deleted with `git clean -f`
-- [ ] An edit thrown away with `git restore`
+- [ ] A new file that `git clean -f` deleted
+- [ ] An edit that you threw away with `git restore`
+- [x] A commit that `git reset --hard` took away
 :::explain
-The reflog remembers commits. Untracked files and uncommitted edits were never in a commit, so once deleted they are
-gone. That is why `clean` and `restore` deserve care, and why committing often is a safety habit.
+The reflog remembers commits. Untracked files and uncommitted edits were never in a commit, so once they are deleted, they
+are gone. That is why `clean` and `restore` deserve care, and why committing often is a safety habit.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-You have changes in a tracked file **and** a new untracked file you want to stash too. What do you run?
+You changed a tracked file **and** made a new file. Both should go into the stash. What do you run?
 :::
 - [ ] `git stash`
 - [x] `git stash -u`
 - [ ] `git stash list`
 :::explain
-Plain `git stash` leaves untracked files in the folder. `-u` (include untracked) takes them too.
+Plain `git stash` leaves untracked files in the folder. `-u` ("include untracked") takes them too.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: named stashes, and a better way to multitask"}
-**Name your stashes.** `git stash push -m "half of Lohagad"` gives the entry a message, which helps when there are
-several. `git stash apply stash@{1}` applies one without dropping it; `git stash drop stash@{1}` deletes one.
+**Name your stashes.** `git stash push -m "half of Lohagad"` gives the entry a message, which helps when there are several.
+`git stash apply stash@{1}` puts one back without dropping it; `git stash drop stash@{1}` deletes one.
 
-**A stash can conflict.** If the branch changed the same lines while your work was stashed, `pop` stops with a
-conflict, exactly like a merge (chapter 5). Resolve it, and drop the stash yourself afterwards.
+**A stash can conflict.** If the branch changed the same lines while your work was in the stash, `pop` stops with a conflict,
+as a merge does (chapter 5). The top part, `<<<<<<< Updated upstream`, is what the branch has now; the bottom part, above
+`>>>>>>> Stashed changes`, is your work. Git says `The stash entry is kept in case you need it again.` So resolve the file,
+`git add` it, and then drop the entry yourself with `git stash drop`.
 
-**Worktrees: two branches at once.** `git worktree add ../trails-main main` checks main out into a second folder,
-sharing the same repository. You can fix main there while your branch stays untouched here. For long interruptions,
-it is cleaner than stashing.
+**Worktrees: two branches at once.** `git worktree add ../trails-main main` checks main out into a second folder, which
+shares the same repository. You can fix main there while your branch stays untouched here. `git worktree remove
+../trails-main` takes the folder away again. For long interruptions, this is cleaner than stashing.
 
-**Or just commit.** Many experienced engineers simply commit unfinished work as "wip" on their own branch, and tidy
-it into proper commits before sharing (chapter 11 shows how). A commit is safer than a stash: it is in the reflog.
+**Or just commit.** Many experienced engineers simply commit unfinished work as "wip" on their own branch, and tidy it into
+proper commits before they share it (chapter 11 shows how). A commit is safer than a stash: it has its place in the history
+of your branch, so you cannot forget it, and the reflog remembers it.
 :::
 
 :::step{type=recap}
@@ -224,7 +299,7 @@ You can now:
 
 - explain why switching branches carries uncommitted changes with you;
 - put unfinished work aside with `git stash`, see it with `git stash list`, and bring it back with `git stash pop`;
-- preview with `git clean -n`, and delete only the untracked files you mean;
+- preview with `git clean -n -d`, and delete only the untracked files you mean;
 - tell what the reflog can and cannot recover.
 
 That completes Part 2. Next, Part 3 starts with chapter 9: working with a server, push and pull.

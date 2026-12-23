@@ -32,9 +32,10 @@ different. That one idea explains a great deal:
   just points at the existing blob again.
 - **Corruption cannot hide.** If a single bit of an object changed on disk, its content would no longer match its
   name, and Git would notice.
-- **A commit's hash covers its whole history.** A commit contains its tree's hash and its parent's hash, which
-  contains its parent's, and so on. Change anything anywhere in the past, and every hash after it changes. This
-  chain of hashes is called a **Merkle tree**, after the computer scientist Ralph Merkle.
+- **A commit's hash covers its whole history.** A commit contains its tree's hash and its parent's hash. The parent
+  contains the hash of its own parent, and so on. Change anything anywhere in the past, and every hash after it changes.
+  Structures like this, where a hash is made from other hashes, are called **Merkle trees**, after the computer
+  scientist Ralph Merkle.
 
 A hash works like a fingerprint: tiny compared with the thing it identifies, different for every one, and easy to check at any time.
 
@@ -51,44 +52,66 @@ store? (One: same content, same hash, same blob.)
 :::
 
 :::step{type=example title="Worked example: from a commit down to a file"}
-Here is a tiny scratch repository (only to read): one commit with `tips.md` and a folder `maps/`. Git's low-level
-command `git cat-file` shows objects: `-t` gives an object's type, `-p` prints it.
+The practice repository of this chapter is tiny: one commit, with the file `tips.md` and the folder `maps`. Git has a low-level
+command that shows objects, `git cat-file`. With `-t` it prints an object's type, and with `-p` it prints the object itself.
 
-Start at the commit:
+Start at the commit. `git rev-parse` turns a name such as `HEAD` into the hash it stands for:
+
+```bash run
+cd /workspace/12-inside-git/practice
+git rev-parse HEAD
+git cat-file -t HEAD
+```
 
 ```text
-$ git rev-parse HEAD
-746dd3138e1a84f05248caa661923fecebfd75ea
-$ git cat-file -t HEAD
+ce0c422b514c12ad807dd92077d0cea4a57d591f
 commit
-$ git cat-file -p HEAD
-tree a3666ce84827a4149ba47b4e21d868825dd816c1
-author Asha <asha@trails.example> 1795149000 +0530
-committer Asha <asha@trails.example> 1795149000 +0530
+```
+
+```bash run
+git cat-file -p HEAD
+```
+
+```text
+tree 51c68afdce2b091b741f5482c335072df6cbc1ff
+author Asha <asha@trails.example> 1795141800 +0530
+committer Asha <asha@trails.example> 1795141800 +0530
 
 Add tips and a map
 ```
 
-That is the **entire** commit: a tree hash, the author and committer with the time in seconds since 1970 and the
-time zone, and the message. (This is the first commit, so it has no `parent` line; later commits have one, and
-merges have two.) Follow the tree:
+That is the **entire** commit: the hash of a tree, the author and the committer (with the time in seconds since 1970, and the
+time zone), and the message. This is the first commit, so it has no `parent` line. Later commits have one, and merges have two.
 
-```text
-$ git cat-file -p HEAD^{tree}
-040000 tree acb9c3aabc74cb378feafe167408bee1e7613f90	maps
-100644 blob 6f8a202ee7bdc27279aee35b1621e59a7bc2097c	tips.md
+Follow the tree. `HEAD^{tree}` means "the tree of the commit HEAD". (Put it in quotes, so that the shell does not touch the special
+characters.)
+
+```bash run
+git cat-file -p 'HEAD^{tree}'
 ```
 
-The tree lists the folder: `maps` is another **tree** (a subfolder), `tips.md` is a **blob** (a file), each with its
-hash. `HEAD^{tree}` means "the tree of the commit HEAD"; you could also paste the tree's hash. Now the blob:
+```text
+040000 tree 6fa72b7134b9fa40cd7daa8b87cb48426acfa274    maps
+100644 blob 6f8a202ee7bdc27279aee35b1621e59a7bc2097c    tips.md
+```
+
+The tree lists the folder. `maps` is another **tree** (a subfolder), and `tips.md` is a **blob** (a file). The numbers in front say
+what kind of entry it is: `040000` is a folder, `100644` an ordinary file. You could also copy a hash from this list and give it to
+`git cat-file -p`; that is how you go down step by step.
+
+Now the blob. `HEAD:tips.md` means "the file tips.md in the commit HEAD":
+
+```bash run
+git rev-parse HEAD:tips.md
+git cat-file -p HEAD:tips.md
+```
 
 ```text
-$ git cat-file -p $(git rev-parse HEAD:tips.md)
+6f8a202ee7bdc27279aee35b1621e59a7bc2097c
 Start early.
 ```
 
-Just the file's content. `HEAD:tips.md` means "the file tips.md in the commit HEAD", and `git rev-parse` turns it into
-its hash.
+The same hash as in the tree, and behind it nothing but the file's content.
 
 Commit, tree, blob: three objects, three hashes, and you have walked from a commit to a file's content by hand.
 :::
@@ -97,129 +120,172 @@ Commit, tree, blob: three objects, three hashes, and you have walked from a comm
 :::question
 A blob holds a file's content. Where is the file's **name** stored?
 :::
-- [ ] In the blob
+- [ ] In the first line of the blob
+- [ ] In the commit, together with the message
 - [x] In the tree that points at the blob
-- [ ] In the commit message
 :::explain
-Names live in trees. That is why renaming a file without changing it reuses the same blob: only the tree changes.
+Names live in trees. That is why a file that is only renamed keeps the same blob: just the tree changes.
 :::
 :::
 
 :::step{type=task task=tree_hash title="Your turn: the tree of the last commit"}
-In `/workspace/12-inside-git/trails`, look at the last commit with `git cat-file -p HEAD`, and find the hash of its
-**tree**.
+Now follow the objects of the Trails website yourself:
 
-Write it (at least the first 7 characters) into `answer-tree.txt`, **next to** the trails folder:
+```bash run
+cd /workspace/12-inside-git/trails
+git log --oneline
+```
 
-```bash
+Find the hash of the **tree** that the last commit points at. Write it (at least its first 7 characters) into the file
+`answer-tree.txt`, **next to** the `trails` folder:
+
+```text
 echo HASH > /workspace/12-inside-git/answer-tree.txt
 ```
 
-Careful: the commit's own hash is a different one.
+You are done when `cat /workspace/12-inside-git/answer-tree.txt` prints your hash, and `git cat-file -t` with this hash answers
+`tree`.
 
-Step by step: `cd /workspace/12-inside-git/trails`, then `git cat-file -p HEAD`. This repository has two commits, so
-the answer has a `parent` line too: `tree ...`, `parent ...`, `author ...`, `committer ...`, then the message
-`Add Rajmachi and Kalsubai`. The hash on the **first** line, after `tree`, is the one to write.
+This repository has two commits, so the last one has a `parent` line, too. The usual slips:
 
-The usual slips:
-
-- **The commit's hash** (from `git rev-parse HEAD` or `git log`): Check says `That is the commit's hash`.
-- **The parent's hash**, from the second line: that is the previous commit, not a tree.
+- **The commit's own hash**, from `git log`: Check says `That is the commit's hash`.
+- **The parent's hash**: that is the commit before, and not a tree.
 
 Press **Check**.
 :::
 
 :::step{type=try title="Compute a hash yourself"}
-The best proof that the name **is** the content: compute a blob's hash with an ordinary tool. Git hashes the word
-`blob`, a space, the content's length in bytes, a zero byte, then the content. In the scratch repository:
+The best proof that the name **is** the content: compute a blob's hash without Git. Git takes the word `blob`, a space, the length of
+the content in bytes, a zero byte, and then the content, and hashes all that together.
+
+First ask Git which name a file would get as a blob:
+
+```bash run
+cd /workspace/12-inside-git/practice
+git hash-object tips.md
+```
 
 ```text
-$ git hash-object tips.md
 6f8a202ee7bdc27279aee35b1621e59a7bc2097c
-$ printf 'blob 13\0Start early.\n' | sha1sum
+```
+
+Now the same with `sha1sum`, a standard Linux tool that knows nothing about Git. The `|` sign is a **pipe**: it hands the output of the
+command on its left to the command on its right.
+
+```bash run
+printf 'blob 13\0Start early.\n' | sha1sum
+```
+
+```text
 6f8a202ee7bdc27279aee35b1621e59a7bc2097c  -
 ```
 
-`git hash-object` computes the hash a file would have as a blob. `sha1sum`, a standard Linux tool that knows nothing
-about Git, gives exactly the same 40 characters from `blob 13`, the zero byte (`\0`), and the 13 bytes of
-`Start early.` plus its newline. Anyone, anywhere, with the same content gets the same name.
+Exactly the same 40 characters, from `blob 13`, the zero byte (`\0`), and the 13 bytes of `Start early.` with its line end (`\n`).
+Anyone, anywhere, with the same content gets the same name. And if you change one single character, here the full stop into an
+exclamation mark, nothing of the old name is left:
 
-And here are all the objects of that tiny repository, as files on disk:
-
-```text
-$ find .git/objects -type f | sort
-.git/objects/6f/8a202ee7bdc27279aee35b1621e59a7bc2097c
-.git/objects/74/6dd3138e1a84f05248caa661923fecebfd75ea
-.git/objects/a3/666ce84827a4149ba47b4e21d868825dd816c1
-.git/objects/ac/b9c3aabc74cb378feafe167408bee1e7613f90
-.git/objects/c9/084086dfa9b7f70428d471d2b8572149e55e69
+```bash run
+echo 'Start early!' | git hash-object --stdin
 ```
 
-Five objects: the commit (`74...`), two trees (`a3...` and `ac...`), and two blobs (`6f...` for tips.md, and `c9...`
-for the map). Each is stored under its hash, split into a two-character folder and the rest. A branch, by the way, is
-just a file holding a commit's hash: `cat .git/refs/heads/main` prints `746dd3138e...`. Now you know everything a
-branch is.
+```text
+f565f899d74de43ed3c5ec0d0740fec5b21aef26
+```
+
+(`--stdin` tells Git to read what comes through the pipe, and not a file.)
+
+Here are all the objects of this tiny repository, as files on disk. `find FOLDER -type f` lists every file under a folder, and `sort`
+puts the lines in order:
+
+```bash run
+find .git/objects -type f | sort
+```
+
+```text
+.git/objects/51/c68afdce2b091b741f5482c335072df6cbc1ff
+.git/objects/6f/8a202ee7bdc27279aee35b1621e59a7bc2097c
+.git/objects/6f/a72b7134b9fa40cd7daa8b87cb48426acfa274
+.git/objects/ce/0c422b514c12ad807dd92077d0cea4a57d591f
+.git/objects/fd/71e81c210844875882bf7cb18e5cfc461f31f6
+```
+
+Five objects: the commit (`ce0c...`), two trees (`51c6...` for the main folder and `6fa7...` for `maps`), and two blobs (`6f8a...` for
+`tips.md` and `fd71...` for the map). Each is stored under its hash, split into a folder name of two characters and the rest.
+
+And a branch? It is just a small file with the hash of a commit in it:
+
+```bash run
+cat .git/refs/heads/main
+```
+
+```text
+ce0c422b514c12ad807dd92077d0cea4a57d591f
+```
+
+Now you know everything a branch is.
 :::
 
 :::step{type=task task=blob_hash title="Your turn: the blob of trails.md"}
-In the same repository, list the last commit's tree with `git cat-file -p` and the tree's hash (or `HEAD^{tree}`),
-and find the hash on the `trails.md` line.
+Go one step further down in `/workspace/12-inside-git/trails`. Which **blob** holds `trails.md` in the last commit? Follow the tree that
+you found, and write the blob's hash into `answer-blob.txt`, next to `answer-tree.txt`.
 
-Write it into `answer-blob.txt`, next to the trails folder.
+You are done when this prints the start of the trails file, with your hash in place of `HASH` (`head -n 3` shows only the first 3
+lines):
 
-Step by step: `git cat-file -p 'HEAD^{tree}'` lists two lines, one blob for `README.md` and one for `trails.md`. Take
-the hash on the `trails.md` line and write it with `echo HASH > /workspace/12-inside-git/answer-blob.txt`. To check
-yourself, `git cat-file -p HASH | head -3` should print the start of the trails file (`# Trails`, an empty line,
-`## Rajmachi`).
+```text
+git cat-file -p HASH | head -n 3
+```
 
-The usual slip: **writing the expression instead of its result**, for example `echo 'HEAD^{tree}' > ...`. The file
-must hold the 40-character hash itself; Check says `Write just the hash`. (`git rev-parse HEAD:trails.md` prints it.)
+The usual slips:
+
+- **The hash of the wrong line.** The tree lists `README.md`, too. Then the test above prints the README.
+- **Writing the expression instead of its result**, for example `echo 'HEAD^{tree}' > ...`. The file must hold the hash itself. Check
+  says `Write just the hash`.
 
 Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Why does every commit after a change to an old commit get a new hash?
+You change an old commit. Why do all the commits after it get new hashes, too?
 :::
-- [ ] Git renames them on purpose
-- [x] Each commit contains its parent's hash, so a change anywhere changes every hash after it
-- [ ] Hashes are random
+- [ ] Git gives every commit a new random number
+- [x] Each commit contains its parent's hash
+- [ ] The files in those commits have changed as well
 :::explain
-The chain of hashes is what makes history tamper-evident, and it is also why rewriting history (amend, rebase) always
-produces new commits.
+A new parent hash means new content, and new content means a new name, all the way up. This chain is why nobody can change history
+unnoticed. It is also why amend and rebase always make new commits.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-You rename `tips.md` to `advice.md` without changing its content, and commit. Which new objects does Git create?
+You rename `tips.md` to `advice.md`, change nothing in it, and commit. Which new objects does Git make?
 :::
+- [x] A new tree and a new commit
 - [ ] A new blob, a new tree and a new commit
-- [x] A new tree and a new commit; the blob is the same
-- [ ] Only a new commit
+- [ ] Only a new commit, which notes the new name
 :::explain
-The content did not change, so the blob (named by its content) is reused. The name changed, so the tree is new, and
-so is the commit pointing at it.
+The content did not change, so the blob, which is named by its content, is used again. The name changed, so the tree is new, and so is
+the commit that points at it.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: packs, SHA-256, and the index"}
-**Packfiles.** Storing every version of every file whole would waste space. Now and then (and when you push or
-fetch), Git compresses objects into **packfiles**, storing similar objects as small differences from each other.
-`git count-objects -v` shows how much is loose and how much is packed. The objects are still blobs, trees and
-commits; only their storage is clever.
+**Packfiles.** Storing every version of every file whole would waste space. Now and then, and when you push or fetch, Git compresses
+objects into **packfiles**, and stores similar objects as small differences from each other. `git count-objects -v` shows how many are
+loose files and how many are packed. The objects are still blobs, trees and commits; only their storage is clever.
 
-**SHA-1 and SHA-256.** In 2017 researchers showed a practical way to make two different files with the same SHA-1
-hash. Git added protection against that attack, and newer versions can create repositories with SHA-256 names
-(`git init --object-format=sha256`), while most of the world still uses SHA-1 repositories. (The famous 2017 attack,
-"SHAttered", was by researchers at Google and CWI Amsterdam.)
+**SHA-1 and SHA-256.** In 2017, researchers at CWI Amsterdam and Google showed a practical way to make two different files with the same
+SHA-1 hash, an attack they called SHAttered. Git has a protection against it, and it can also make repositories with the newer SHA-256
+hashes (`git init --object-format=sha256`). From Git 3.0 on, SHA-256 will be the standard for new repositories, and their hashes have 64
+characters instead of 40. Repositories that exist keep the hashes they have.
 
-**The index.** The staging area from chapter 2 is a real file, `.git/index`: a list of paths, each with the blob hash
-it will have in the next commit. `git ls-files --stage` prints it. `git add` writes blobs and updates the index; `git
-commit` turns the index into trees and a commit.
+**The index.** The staging area from chapter 2 is a real file, `.git/index`: a list of paths, each with the hash of the blob it will have
+in the next commit. `git ls-files --stage` prints it. `git add` writes blobs and updates the index; `git commit` turns the index into
+trees and a commit.
 
-**Tags as objects.** An annotated tag (chapter 13) is a fourth kind of object: a name, a tagger, a message and a
+**Tags as objects.** An annotated tag (chapter 13) is a fourth kind of object: a name, the person who made the tag, a message, and a
 pointer to a commit.
 :::
 

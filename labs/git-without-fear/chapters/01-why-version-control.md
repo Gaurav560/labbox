@@ -50,7 +50,7 @@ The difference from the folder of `_FINAL_really` files: there is **one** `trail
 Git holds every earlier version behind it, labelled and in order. Nothing is lost, and nothing is confusing.
 
 :::diagram{name="git-three-areas"}
-Files move from your working folder, to the staging area with git add, into history with git commit.
+A change starts in your working folder. git add puts it in the staging area, the list of what goes into the next commit. git commit saves that list into history.
 :::
 
 **Check yourself:** if a commit is a photo of the whole folder, what does the history look like? (A line of photos,
@@ -113,148 +113,237 @@ Git is free software, developed by a community of volunteers and companies, led 
 
 :::funfact
 Why "git"? In British slang a git is an unpleasant person. Linus joked that he names all his projects after
-himself, first Linux, then git. The very first README called it "the information manager from hell".
+himself, first Linux, then git. The message of Git's own first commit calls it "the information manager from hell".
 :::
 :::
 
 :::step{type=try title="Make a folder a repository"}
-Open a terminal and look at the Trails folder. It has two files, and Git does not know about it yet:
+Git is a command, and you type commands in the **terminal**, the panel next to this lesson. When it opens, one line is
+waiting for you:
 
 ```text
-$ cd /workspace/01-why-version-control/trails
-$ ls -a
-.
-..
-README.md
-trails.md
-$ git status
+learner@git-without-fear:/workspace$
+```
+
+This is the **prompt**. It says who you are (`learner`), which machine you are on (`git-without-fear`), and which folder
+you are in (`/workspace`). You type after the `$` and press **Enter**. The `$` itself is never typed: where a lesson
+shows `$ git status`, you type `git status`.
+
+In this course, a command for you stands in a box with a **Run in terminal** button. The button writes the command into
+your terminal, and you press **Enter** to start it. The box below it shows what the terminal answers. Typing the commands
+yourself works just as well, and you will remember them better.
+
+First, move into this chapter's practice folder. `cd` (change directory) takes you to the folder you name:
+
+```bash run
+cd /workspace/01-why-version-control/practice
+```
+
+`cd` prints nothing when it works. Look at your prompt instead: it now shows the new folder. `ls` lists the files in the
+folder you are in:
+
+```bash run
+ls -a
+```
+
+```text
+.  ..  packing-list.md
+```
+
+`-a` is an **option**, a small extra word that changes what a command does. This one means "all": without it, `ls` leaves
+out **hidden** files, the ones whose name starts with a dot. (`.` is this folder itself and `..` is the folder above it.
+Every folder has both.) So there is one real file here, a packing list for a trek. Is Git looking after this folder?
+
+```bash run
+git status
+```
+
+```text
 fatal: not a git repository (or any parent up to mount point /)
 Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
 ```
 
-`git status` is the command you will type more than any other: "what is the state of things?". Here it answers that
-this is not a repository at all. `git init` makes it one:
+`git status` is the command you will type more than any other: "what is the state of things?". Here the answer is the
+first line: this is **not a git repository**. (The second line only says how far up Git looked in the folders above.)
+`git init` makes it one:
 
-```text
-$ git init
-Initialized empty Git repository in /workspace/01-why-version-control/trails/.git/
-$ ls -a
-.
-..
-.git
-README.md
-trails.md
+```bash run
+git init
 ```
 
-A new hidden folder, `.git`, appeared. That folder **is** the repository: Git's whole memory lives there. Your
-files did not change at all. (Delete `.git`, and the folder is an ordinary folder again, with its history gone. You
-will look inside it in chapter 12.)
+```text
+Initialized empty Git repository in /workspace/01-why-version-control/practice/.git/
+```
+
+Look again at what is in the folder:
+
+```bash run
+ls -a
+```
+
+```text
+.  ..  .git  packing-list.md
+```
+
+A new hidden folder, `.git`, appeared. That folder **is** the repository: Git's whole memory lives there. Your file did
+not change at all. (Delete `.git`, and this is an ordinary folder again, with its history gone. You will look inside it
+in chapter 12.)
+
+Three keys make the terminal easier. **Tab** finishes a name you have begun to type. The **up arrow** brings back the
+command before. **Ctrl+C** stops a command that does not end by itself.
+
+**How the folders work.** Every chapter has its own folder in `/workspace`. In most chapters you find two folders inside
+it: `practice`, where you try the commands of the lesson, and `trails`, where you do the tasks. Try anything you like in
+`practice`: **Check** never looks there. (No `practice` folder? Press **Reset lab** once:
+it makes the chapter's folders again.)
 :::
 
 :::step{type=task task=first_repo title="Your turn: make Trails a repository"}
-In `/workspace/01-why-version-control/trails`, turn the folder into a Git repository. Then run `git status` and read
-what it says now.
+Now the real one. The Trails website is in this folder:
 
-Step by step: `cd /workspace/01-why-version-control/trails`, then `git init`, then `ls -a` (look for `.git`) and
-`git status`, which now says `On branch main` and `No commits yet`, and lists the two files as untracked.
+```text
+/workspace/01-why-version-control/trails
+```
 
-The usual slip: **`git init` one folder too high**, in `01-why-version-control`. Inside `trails`, `git status` then
-looks right (Git finds the repository in the folder above), but `trails` is not a repository of its own, and Check
-says so and tells you how to remove the extra `.git`.
+Go there, look at what is in it, and turn it into a Git repository, the way you did with the packing list.
+
+You are done when:
+
+- `ls -a` shows a `.git` next to `README.md` and `trails.md`;
+- `git status` no longer says `fatal`. It says `On branch main` and `No commits yet`, and lists the two files as
+  untracked.
+
+The usual slip: **`git init` one folder too high**, in `01-why-version-control`. Inside `trails`, `git status` then looks
+right, because Git finds the repository in the folder above, but `trails` is not a repository of its own. Check notices
+it and tells you how to remove the extra `.git`. Your prompt always shows which folder you are in, so look at it before
+you type `git init`.
 
 Press **Check**.
 :::
 
 :::step{type=example title="Worked example: the first commit, step by step"}
-Saving a version is two steps, and the reason is worth knowing. Right after `git init`, `git status` says:
+Saving a version takes two commands, and the reason is worth knowing. Watch both in the practice folder:
+
+```bash run
+cd /workspace/01-why-version-control/practice
+git status
+```
 
 ```text
-$ git status
 On branch main
 
 No commits yet
 
 Untracked files:
   (use "git add <file>..." to include in what will be committed)
-	README.md
-	trails.md
+        packing-list.md
 
 nothing added to commit but untracked files present (use "git add" to track)
 ```
 
-**Untracked** means Git sees the files but has never been told to look after them. Step one, `git add`, puts files
-in the **staging area**: the list of what will go into the next commit.
+**Untracked** means that Git sees the file but has never been told to look after it. The first command, `git add`, puts
+the file in the **staging area**: the list of what will go into the next commit.
+
+```bash run
+git add packing-list.md
+```
+
+It prints nothing when it works. `git status` shows what changed:
+
+```bash run
+git status
+```
 
 ```text
-$ git add README.md trails.md
-$ git status
 On branch main
 
 No commits yet
 
 Changes to be committed:
   (use "git rm --cached <file>..." to unstage)
-	new file:   README.md
-	new file:   trails.md
+        new file:   packing-list.md
 ```
 
-Step two, `git commit`, saves everything staged as one commit. `-m` gives the message, which says why:
+The file moved from "Untracked files" to "Changes to be committed": it is **staged**. The second command, `git commit`,
+saves everything that is staged as one commit. `-m` stands for message, and the message says what this version is:
+
+```bash run
+git commit -m 'Add the packing list'
+```
 
 ```text
-$ git commit -m 'Add the README and the first two trails'
-[main (root-commit) d9b8277] Add the README and the first two trails
- 2 files changed, 14 insertions(+)
- create mode 100644 README.md
- create mode 100644 trails.md
+[main (root-commit) bd68a86] Add the packing list
+ 1 file changed, 5 insertions(+)
+ create mode 100644 packing-list.md
 ```
 
 Read that answer:
 
-1. `main` is the branch you are on (chapter 4); `root-commit` means the very first one.
-2. `d9b8277` is the start of the commit's **hash**, its unique name. Yours will be different: the hash is computed
-   from everything in the commit, including your name and the exact second you made it.
-3. Two files, 14 lines added.
+1. `main` is the branch you are on (chapter 4 explains branches). `root-commit` means the very first commit.
+2. `bd68a86` is the start of the commit's **hash**, its unique name. Yours is different: the hash is computed from
+   everything in the commit, and that includes the exact second you made it.
+3. One file, with 5 lines added.
 
-Why two steps? Because you often change several files but want to save them as separate, meaningful commits.
-The staging area lets you choose exactly what goes into each one (chapter 2).
+The commit is in the history now, and `git log` shows it:
+
+```bash run
+git log
+```
+
+```text
+commit bd68a86fc98b58649a054e100eff8a3c41bc94c1 (HEAD -> main)
+Author: Learner <learner@trails.example>
+Date:   Wed Dec 23 20:58:11 2026 +0000
+
+    Add the packing list
+```
+
+The full hash, who made it (this machine calls you `Learner`), when, and the message. `(HEAD -> main)` marks where you
+are now; chapter 4 explains it.
+
+Why two commands? Because you often change several files, and want to save them as separate, meaningful commits. The
+staging area lets you choose exactly what goes into each one (chapter 2).
+
+**If you forget `-m`**, Git opens a text editor for the message, and the terminal looks completely different. In this
+lab the editor is called nano. Type your message on the first line, then press **Ctrl+O** and **Enter** to save it, and
+**Ctrl+X** to leave. An empty message stops the commit, and nothing is lost.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-You edit `trails.md` and run `git commit -m "Fix a typo"` without `git add`. What happens?
+You edit `trails.md` and run `git commit -m 'Fix a typo'` without `git add`. What happens?
 :::
-- [ ] The change is committed
-- [x] Nothing is committed: the change was never staged
-- [ ] Git stages it for you and commits
+- [ ] The change is committed, because Git sees that the file is different
+- [ ] Git asks whether to stage the file, then commits it
+- [x] Nothing is committed, because the change was never staged
 :::explain
-A commit saves what is **staged**. An unstaged change stays only in your folder, and Git says "no changes added to
-commit". `git status` would have told you.
+A commit saves what is **staged**. A change that is not staged stays only in your folder, and Git answers `no changes
+added to commit`. `git status` would have told you before.
 :::
 :::
 
 :::step{type=task task=first_commit title="Your turn: the first commit"}
-Save the first version of Trails: stage **both** files, then commit them with a message that says what they are.
-Then look at your history:
+Save the first version of Trails. In `/workspace/01-why-version-control/trails`, make **one commit** that holds **both**
+files, `README.md` and `trails.md`, with a message that says what they are.
 
-```bash
-git log
-```
+Remember the two commands: first you choose, then you save. `git add` takes several file names, one after the other.
+Look at `git status` between the two commands: both files should stand under "Changes to be committed".
 
-You will see your commit with its full hash, the author (you are set up as `Learner`), the date and the message:
+You are done when `git log` shows your commit. Mine looks like this; your hash, date and message are your own:
 
 ```text
-commit d9b8277e558d77d8719d80a831961816dde80b53
+commit c71a805a5b71d5e769267e6d1f471cf109b570ce (HEAD -> main)
 Author: Learner <learner@trails.example>
-Date:   Sun Nov 29 08:21:47 2026 +0000
+Date:   Wed Dec 23 20:58:15 2026 +0000
 
     Add the README and the first two trails
 ```
 
-Step by step: `git add README.md trails.md` (or `git add .`, "everything here"), `git status` to see both under
-"Changes to be committed", then `git commit -m '...'` with your message, then `git log`.
+(If the terminal ever stops at a line with `:` or `(END)`, press the letter `q`. Chapter 2 explains what that is.)
 
-The usual slip: **adding only one file.** Check says `The last commit does not have README.md`. Add the other file
-and commit again: a second commit is fine, Check looks at the latest one.
+The usual slip: **adding only one file.** Check says `The last commit does not have README.md` (or `trails.md`). Add the
+other file and commit again. A second commit is fine: every commit holds the whole folder, and Check looks at the
+latest one.
 
 Press **Check**.
 :::
@@ -263,9 +352,9 @@ Press **Check**.
 :::question
 Where does Git keep all the history of a repository?
 :::
-- [ ] On a server on the internet
-- [x] In the hidden `.git` folder inside the repository
-- [ ] In each file
+- [x] In the hidden `.git` folder inside it
+- [ ] On a server that Git connects to
+- [ ] At the end of each file, out of sight
 :::explain
 Everything is in `.git`. A server, when you use one, is just another full copy (chapter 9).
 :::
@@ -275,26 +364,45 @@ Everything is in `.git`. A server, when you use one, is just another full copy (
 :::question
 What does `git add` do?
 :::
-- [ ] It saves a new version
-- [x] It puts changes in the staging area, ready for the next commit
-- [ ] It adds a file to the server
+- [ ] It saves a new version in the history
+- [x] It puts changes in the staging area, for the next commit
+- [ ] It makes a new file and tells Git about it
 :::explain
-`add` chooses; `commit` saves. Nothing is in the history until you commit.
+`add` chooses, `commit` saves. Nothing is in the history until you commit.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: who you are, and what a commit really holds"}
-**Your identity.** Every commit records an author name and email. On a new machine you set them once:
-`git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"`. This lab has
-done it for you (`git config user.name` shows `Learner`). On a shared server, the email is how your commits are
-linked to your account.
+**Your identity.** Every commit records an author's name and email address. This lab has set both for you; ask Git, and
+it answers `Learner`:
 
-**A commit holds the whole folder, not a diff.** It looks as if Git stores changes, because `git show` displays
-them. Internally each commit points at a complete snapshot, and Git stores every file version only once, by its
-content, so an unchanged file costs nothing in the next commit. Chapter 12 shows the real objects.
+```bash run
+git config get user.name
+```
 
-**`git init` versus `git clone`.** `init` makes a new, empty repository; `clone` copies an existing one, history
-and all, usually from a server (chapter 9).
+On your own computer you set them once, with your own name and address:
+
+```bash
+git config set --global user.name "Your Name"
+git config set --global user.email "you@example.com"
+```
+
+`--global` means "for all my repositories on this computer". A server such as GitHub uses the email address to link your
+commits to your account. (This machine has Git 2.98, from December 2026. On a Git older than 2.46, leave out the words
+`set` and `get`: `git config --global user.name "Your Name"`.)
+
+**Two more settings this lab has made.** `core.editor` is `nano`, a simple editor; without it, Git usually opens one
+called vi, which is hard to leave if you have never met it. And `init.defaultBranch` is `main`, which is why your first branch is
+called `main`. A fresh Git 2.98 still calls it `master`, and prints a hint about it; Git 3.0 will use `main` by itself.
+To have the same on your own computer: `git config set --global init.defaultBranch main`.
+
+**A commit holds the whole folder, not only the changes.** It looks as if Git stores changes, because it likes to show
+them. Inside, each commit points at a complete picture of all the files Git looks after. Git stores each version of a
+file only once, by its content, so a file that did not change costs nothing in the next commit. Chapter 12 shows the real
+objects.
+
+**`git init` and `git clone`.** `init` makes a new, empty repository. `clone` copies one that exists, history and all,
+usually from a server (chapter 9).
 :::
 
 :::step{type=recap}
@@ -302,6 +410,7 @@ You can now:
 
 - explain what version control is: every version, with who, what, when and why;
 - tell the story of Git: BitKeeper, Linus Torvalds in 2005, Junio Hamano, and every copy a full copy;
+- move around in the terminal with `cd` and `ls -a`, and read the prompt;
 - turn a folder into a repository with `git init`, and read `git status`;
 - make a commit in two steps, `git add` then `git commit -m`, and look at it with `git log`.
 

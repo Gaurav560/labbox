@@ -1,0 +1,7 @@
+# Git settings for the chapter setups only (common.sh points GIT_CONFIG_GLOBAL here), so that nothing a learner sets
+# can change the repositories they make. The learner's own settings are in ~/.gitconfig: see learner.gitconfig.
+[user]
+	name = Learner
+	email = learner@trails.example
+[init]
+	defaultBranch = main

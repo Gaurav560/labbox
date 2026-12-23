@@ -1,0 +1,7 @@
+[user]
+	name = Learner
+	email = learner@trails.example
+[init]
+	defaultBranch = main
+[core]
+	editor = nano

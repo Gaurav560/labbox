@@ -24,195 +24,301 @@ At any moment, a change in your repository is in one of three places:
 | **Staging area** (also called the index) | what will go into the next commit | `git add file` |
 | **History** | the commits | `git commit` |
 
-`git status` shows all three at once. Open the Trails repository for this chapter and run it:
+`git status` shows all three at once. Open this chapter's practice repository and run it:
+
+```bash run
+cd /workspace/02-commits/practice
+git status
+```
 
 ```text
-$ cd /workspace/02-commits/trails
-$ git status
 On branch main
 Changes not staged for commit:
   (use "git add <file>..." to update what will be committed)
   (use "git restore <file>..." to discard changes in working directory)
-	modified:   notes.txt
-	modified:   trails.md
+        modified:   README.md
+        modified:   trails.md
 
 Untracked files:
   (use "git add <file>..." to include in what will be committed)
-	rules.md
+        contact.md
 
 no changes added to commit (use "git add" and/or "git commit -a")
 ```
 
-Three kinds of change: two files Git knows are **modified** but not staged, and one file it has never seen,
-**untracked**. Nothing is staged, so a commit now would save nothing. Notice how `git status` even tells you the
-command for each next step: it is a helpful command, read it often.
+Two files that Git knows are **modified**, and one file it has never been told about is **untracked**. Nothing is
+staged, so a commit now would save nothing. Notice that `git status` even tells you the command for each next step
+(`<file>` stands for a file name). It is a helpful command: read it often.
 
 :::diagram{name="git-three-areas"}
 git add moves a change from the working folder to the staging area; git commit moves everything staged into history.
 :::
+
+As in chapter 1, `practice` is for trying things and `trails` is for the tasks.
 :::
 
 :::step{type=try title="See exactly what changed"}
 `git status` says **which** files changed. `git diff` says **how**, line by line:
 
+```bash run
+cd /workspace/02-commits/practice
+git diff
+```
+
 ```text
-$ git diff
-diff --git a/notes.txt b/notes.txt
-index 0b5d883..bf9dd3f 100644
---- a/notes.txt
-+++ b/notes.txt
-@@ -1,2 +1,3 @@
- Ideas for later:
- - a map page
-+- ask Ravi about the night trek
+diff --git a/README.md b/README.md
+index 5bb3a47..5573109 100644
+--- a/README.md
++++ b/README.md
+@@ -1,3 +1,3 @@
+ # Trails
+
+-Treks in the Sahyadri hills near Pune and Mumbai, written by people who walked them.
++Treks in the Sahyadri hills near Pune and Mumbai, written by three friends who walked them.
 diff --git a/trails.md b/trails.md
-index 1adbb97..cc0d4d1 100644
+index 1adbb97..c115f46 100644
 --- a/trails.md
 +++ b/trails.md
-@@ -9,3 +9,8 @@
+@@ -1,7 +1,7 @@
+ # Trails
+
+ ## Rajmachi
+-- Distance: 15 km
++- Distance: about 15 km
+ - Difficulty: easy
+ - Best season: June to September
+
+@@ -9,3 +9,6 @@
  - Distance: 6 km
  - Difficulty: hard
  - Best season: October to February
 +
-+## Harishchandragad
-+- Distance: 14 km
-+- Difficulty: hard
-+- Best season: September to February
++## Tikona
++- Distance: ask Meera
 ```
 
-How to read a diff:
+**Your terminal probably stopped after the first lines, with a `:` at the bottom.** That is not an error. The output is
+longer than your terminal, so Git shows it in a **pager**: a small program, called `less`, that shows long text one
+screen at a time. A `:` on the last line means "there is more below", and `(END)` means "this is the end". While the
+pager is open, every key you press goes to the pager:
 
-- `--- a/` is the version in Git, `+++ b/` the version in your folder.
-- `@@ -9,3 +9,8 @@` says where: from line 9, three lines became eight.
-- Lines starting with `+` were added, `-` removed, and a space means unchanged context around them.
+| Key | What it does |
+|---|---|
+| **Space** | one screen forward |
+| **b** | one screen back |
+| **arrow down**, **arrow up** | one line forward or back |
+| **q** | quit: back to your prompt |
 
-So `trails.md` gained a whole new trail, Harishchandragad, and `notes.txt` gained one private scratch line. Those
-are two very different changes. They do not belong in the same commit; the scratch line probably belongs in no
-commit at all.
+Read to the end with **Space**, then press **q**. Remember that `q`: you cannot type a new command until the pager is
+closed. Suppose you type `git status` into it by mistake. To the pager, each letter is a command of its own, and the
+last line soon says `log file support is not available  (press RETURN)`. No harm is done. Press **Enter** (RETURN is its
+older name), then **q**. If your prompt is still not back, press **Enter** and **q** once more.
 
-`git diff` with no options shows **unstaged** changes. Once you stage something, `git diff --staged` shows what the
-next commit will contain. Run both before every commit and you will never commit a surprise.
+You will meet this at work every day. Git opens the pager for `diff`, `log`, `show`, `blame` and others, but only when
+the output does not fit on your screen. To print everything at once instead, write `--no-pager` right after `git`:
+
+```bash run
+git --no-pager diff
+```
+
+Now the diff itself. How to read it:
+
+- `--- a/README.md` is the version Git has, `+++ b/README.md` is the version in your folder.
+- A line that starts with `-` was taken out, and a line that starts with `+` was put in. A changed line shows up as
+  both: the old text, then the new text. A line that starts with a space did not change; it is there so you can see the
+  place.
+- `@@ -9,3 +9,6 @@` says where: the 3 lines from line 9 became 6 lines. Each part that starts with `@@` is called a
+  **hunk**.
+
+So `README.md` has one reworded line. `trails.md` has two changes: Rajmachi's distance became "about 15 km", and a new
+trail, Tikona, was begun and is not finished.
+
+`git diff` with no options shows what is **not staged** yet. Once you stage something, `git diff --staged` shows what the
+next commit will contain. Look at both before every commit, and you will never commit a surprise.
 :::
 
 :::step{type=example title="Worked example: two changes, two commits"}
-Here are two unrelated changes made in a scratch copy of this repository (only to read): a new contact page, and a
-reworded line in the README. Each gets its own commit:
+The practice repository has two finished pieces of work: a new contact page, and the reworded README. They have nothing
+to do with each other, so each gets its own commit. First the contact page. Stage it by its name:
+
+```bash run
+cd /workspace/02-commits/practice
+git add contact.md
+git status
+```
 
 ```text
-$ git add contact.md
-$ git commit -m 'Add a contact page'
-[main bf6b927] Add a contact page
+On branch main
+Changes to be committed:
+  (use "git restore --staged <file>..." to unstage)
+        new file:   contact.md
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+        modified:   README.md
+        modified:   trails.md
+```
+
+Only `contact.md` is under "Changes to be committed". The other two stay where they are. Commit:
+
+```bash run
+git commit -m 'Add a contact page'
+```
+
+```text
+[main 0f78da8] Add a contact page
  1 file changed, 1 insertion(+)
  create mode 100644 contact.md
-$ git add README.md
-$ git commit -m 'Say who writes Trails'
-[main 204005f] Say who writes Trails
+```
+
+One file, as planned. Then the README, on its own:
+
+```bash run
+git add README.md
+git commit -m 'Say who writes Trails'
+```
+
+```text
+[main b79aaed] Say who writes Trails
  1 file changed, 1 insertion(+), 1 deletion(-)
-$ git log --oneline
-204005f Say who writes Trails
-bf6b927 Add a contact page
+```
+
+Now read the history. `--oneline` shows one line per commit, newest first:
+
+```bash run
+git log --oneline
+```
+
+```text
+b79aaed (HEAD -> main) Say who writes Trails
+0f78da8 Add a contact page
 0819462 Add Rajmachi and Kalsubai
 cab50c3 Add the README and a notes file
 ```
 
-1. `git add contact.md` stages only that file, by name.
-2. The first commit contains only the contact page.
-3. Then the README, staged and committed on its own.
-4. `git log --oneline` shows one line per commit, newest first: the history now reads like a list of ideas.
+It reads like a list of ideas, which is the whole point.
 
-(Run it yourself and the two new hashes will be different, because they include the moment you commit. The two
-older ones, `0819462` and `cab50c3`, are the same for everyone: the lab made those commits with fixed names and
-dates.)
+Your two new hashes are different from mine, because they include the moment you commit. The two older ones, `0819462` and
+`cab50c3`, are the same for everyone: the lab made those commits with fixed names and dates.
 
-Everything not added (here, the other changed files) stayed out of both commits. That is the whole point of the
-staging area.
+The unfinished Tikona in `trails.md` stayed out of both commits, although it was in the folder all the time. That is what
+the staging area is for.
 
-**Messages that help.** Write the message as a short instruction, in the present tense, saying what the commit does:
-"Add a contact page", "Fix Kalsubai's season", "Remove the old map". If it needs a reason, add it: "Fix
-Kalsubai's season: the forest department changed it". Avoid "update", "changes" and "stuff".
+**Messages that help.** Write the message as a short instruction, saying what the commit does: "Add a contact page", "Fix
+Kalsubai's season", "Remove the old map". If it needs a reason, add it: "Fix Kalsubai's season: the forest department
+changed it". Avoid "update", "changes" and "stuff".
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-`git status` shows `rules.md` as **untracked** and `trails.md` as **modified**. You run `git commit -a -m "..."`
-(the `-a` option stages every modified tracked file for you). Which files are committed?
+`git status` shows `rules.md` as **untracked** and `trails.md` as **modified**. You run `git commit -a -m '...'` (the
+`-a` option stages changed files for you). Which files are committed?
 :::
-- [ ] Both
-- [x] Only trails.md: -a only picks up files Git already tracks
-- [ ] Only rules.md
+- [ ] Both, because `-a` means "all files in the folder"
+- [x] Only `trails.md`, because Git does not track `rules.md` yet
+- [ ] Only `rules.md`, because a new file is always the bigger change
 :::explain
-`-a` is a shortcut for "add every **modified tracked** file". A brand new file is untracked, so it is left out. Many
-people have been surprised by a missing new file this way; `git add` by name is always clear.
+`-a` is a shortcut for "stage every **modified file that Git already tracks**". A brand new file is untracked, so it is
+left out. Many people have been surprised by a missing new file this way. `git add` with a name is always clear.
 :::
 :::
 
 :::step{type=task task=commit_hours title="Your turn: commit the safety rules"}
+Now the Trails repository. It has three changes waiting, and they do not belong together:
+
+```bash run
+cd /workspace/02-commits/trails
+git status
+```
+
 Asha wrote three safety rules in a new file, `rules.md`. Commit **only that file**, with a message that mentions the
-safety rules.
+rules. Leave the other two files alone for now.
 
-Use `git status` before and after, and `git log --oneline` to see your commit on top.
+Look at `git status` before you commit: `rules.md` should be the only file under "Changes to be committed". Afterwards,
+`git log --oneline` shows three commits, with yours on top of `0819462`.
 
-Step by step: `git add rules.md`, then `git status` (only `rules.md` under "Changes to be committed"), then
-`git commit -m 'Add the safety rules'`, then `git log --oneline`: your commit is on top of `0819462`.
+The usual slips:
 
-The usual slip: **a message that says nothing**, like `Add a new file`. Check says `its message should mention the
-rules`. Fix the message of the last commit with `git commit --amend -m 'Add the safety rules'` (the deep dive below
-explains `--amend`).
+- **A message that says nothing**, like `Add a new file`. Check says that the message should mention the rules. You can
+  give the last commit a better message with `git commit --amend -m 'A better message'`. (The deep dive below explains
+  `--amend`.)
+- **`git add .`**, which stages everything in the folder. All three files then go into one commit. To begin again, run
+  `bash /lab/setup/02.sh` and then `cd /workspace/02-commits/trails`: that makes this chapter's repositories new, and
+  leaves the other chapters alone.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="Staging part of your work, and unstaging"}
-Now the other two changes. The new trail in `trails.md` is ready for a commit. The scratch line in `notes.txt` is
-not: it is a private reminder. The staging area lets you commit one and not the other: stage `trails.md` by name,
-and leave `notes.txt` alone.
+What if you stage a file by mistake? Try it in the practice repository. `trails.md` holds the unfinished Tikona, so it is
+not ready. Stage it anyway:
 
-If you stage something by mistake, you can take it back out of the staging area without losing the change:
+```bash run
+cd /workspace/02-commits/practice
+git add trails.md
+git status
+```
 
 ```text
-$ git add trails.md
-$ git status
 On branch main
 Changes to be committed:
   (use "git restore --staged <file>..." to unstage)
-	modified:   trails.md
-
-Changes not staged for commit:
-  (use "git add <file>..." to update what will be committed)
-  (use "git restore <file>..." to discard changes in working directory)
-	modified:   notes.txt
-
-Untracked files:
-  (use "git add <file>..." to include in what will be committed)
-	rules.md
-
-$ git restore --staged trails.md
-$ git status --short
- M notes.txt
- M trails.md
-?? rules.md
+        modified:   trails.md
 ```
 
-`git restore --staged file` **unstages**: the file goes back to "modified, not staged", and your edits stay in the
-file. `git status --short` is the compact view: a letter in the first column means staged, in the second column
-means not staged, and `??` means untracked.
+A commit now would save the unfinished trail. `git status` shows the way back in its second line, the one in brackets.
+Take the file out of the staging area:
 
-Avoid `git add .` (which stages everything in the folder) until you have looked at `git status`. It is the most
-common way private notes, passwords and junk end up in history.
+```bash run
+git restore --staged trails.md
+git status --short
+```
+
+```text
+ M trails.md
+```
+
+`git restore --staged` **unstages** a file: it is "modified, not staged" again, and your edit is still in the file.
+Nothing was lost.
+
+`git status --short` is the compact view, one line per file, with two columns for letters. The **first** column is for
+what is staged, the **second** for what is not staged:
+
+| You see | It means |
+|---|---|
+| `M  trails.md` | modified, and staged |
+| ` M trails.md` | modified, not staged |
+| `MM trails.md` | one change is staged, and the file was changed again after that |
+| `A  contact.md` | a new file, staged |
+| `?? contact.md` | untracked: Git does not know it yet |
+
+Avoid `git add .` (the dot means "everything in this folder") until you have looked at `git status`. It is the most common
+way that private notes, passwords and junk end up in history.
 :::
 
 :::step{type=task task=stage_part title="Your turn: commit the trail, not the notes"}
-Commit the new **Harishchandragad** trail in `trails.md`, with a message about it. **Do not** commit `notes.txt`:
-its scratch line must stay in your folder, changed but uncommitted.
+Two changed files are left in the Trails repository. Look at them first:
 
-Afterwards, `git status --short` should still show ` M notes.txt`, and `git show --stat` should list only
-`trails.md`.
+```bash run
+cd /workspace/02-commits/trails
+git diff
+```
 
-Step by step: `git add trails.md`, `git diff --staged` (only the five Harishchandragad lines), then
-`git commit -m 'Add Harishchandragad'`. `git show --stat` ends with `trails.md | 5 +++++` and `1 file changed`.
+(Press `q` if the pager opens.) `trails.md` has a finished new trail, **Harishchandragad**. `notes.txt` has one private
+line, a reminder to ask Ravi something. That line belongs in no commit.
 
-The usual slip: **`git commit -a`.** It stages every modified tracked file, and `notes.txt` is one: the commit lists
-`notes.txt | 1 +` as well, and Check says `notes.txt was committed too`. Press Reset lab and do it again by name.
+Commit the new trail, with a message about it. **Do not** commit `notes.txt`: its line must stay in your folder, changed
+but not committed.
+
+You are done when:
+
+- `git show --stat` (the last commit, with its list of files) names only `trails.md`, with 5 new lines;
+- `git status --short` still shows ` M notes.txt`.
+
+The usual slip: **`git commit -a`.** It stages every changed file that Git tracks, and `notes.txt` is one of them. Check
+then says `notes.txt was committed too`. Start the chapter again (`bash /lab/setup/02.sh`, then
+`cd /workspace/02-commits/trails`), do the rules once more, and stage by name.
 
 Press **Check**.
 :::
@@ -222,11 +328,11 @@ Press **Check**.
 You staged `notes.txt` by mistake. Which command takes it out of the staging area and keeps your edit?
 :::
 - [ ] `git rm notes.txt`
+- [ ] `git restore notes.txt`, because the edit was never committed
 - [x] `git restore --staged notes.txt`
-- [ ] `git restore notes.txt`
 :::explain
-`--staged` means "unstage". Plain `git restore notes.txt` would throw away the edit itself (chapter 6), and `git rm`
-deletes the file.
+`--staged` means "unstage". Plain `git restore notes.txt` throws away an edit that is not staged (chapter 6), and `git rm`
+is for deleting a file.
 :::
 :::
 
@@ -234,9 +340,9 @@ deletes the file.
 :::question
 Which is the most useful commit message?
 :::
-- [ ] `update`
-- [ ] `changes to trails.md`
 - [x] `Add Harishchandragad`
+- [ ] `Changes to trails.md`
+- [ ] `update`
 :::explain
 A good message says what the commit does, so the history reads as a list of ideas. The file name is already in the
 commit; the message should add meaning.
@@ -244,19 +350,44 @@ commit; the message should add meaning.
 :::
 
 :::step{type=deep-dive title="Go deeper: partial staging, and amending the last message"}
-**Stage part of a file.** `git add -p trails.md` walks through each changed block ("hunk") and asks whether to stage
-it: `y` yes, `n` no, `s` split it smaller. With it, two unrelated edits in the **same** file can still become two
-commits.
+**Stage part of a file.** In the practice repository, `trails.md` has two changes: "about 15 km" is finished, Tikona is
+not. `git add -p` (p for "patch") goes through a file hunk by hunk and asks about each one:
 
-**Fix the last message.** `git commit --amend -m "Better message"` replaces the last commit with one that has a new
-message (and anything newly staged). Only do it before you share the commit: chapter 6 explains why.
+```bash run
+cd /workspace/02-commits/practice
+git add -p trails.md
+```
 
-**Longer messages.** `git commit` without `-m` opens an editor (nano in this lab). The first line is the summary,
-under about 50 characters; then a blank line; then as much explanation as the change deserves. Many teams' tools
-show only the first line, so make it count.
+```text
+diff --git a/trails.md b/trails.md
+index 1adbb97..c115f46 100644
+--- a/trails.md
++++ b/trails.md
+@@ -1,7 +1,7 @@
+ # Trails
 
-**Empty folders.** Git tracks files, not folders, so an empty folder never appears in a commit. Teams put a small
-`.gitkeep` file in a folder they want to keep.
+ ## Rajmachi
+-- Distance: 15 km
++- Distance: about 15 km
+ - Difficulty: easy
+ - Best season: June to September
+
+(1/2) Stage this hunk [y,n,q,a,d,k,K,j,J,g,/,e,p,P,?]?
+```
+
+Type a letter and press **Enter**. Here, `y` (yes) for this hunk, then `n` (no) for Tikona. `q` stops, and `?` explains
+all the letters. `git status --short` then shows `MM trails.md`: one part staged, one part not. A commit now saves only
+the finished change.
+
+**Fix the last message.** `git commit --amend -m 'A better message'` replaces the last commit with one that has a new
+message. Anything staged goes in, too. Do this only before you share the commit: chapter 6 explains why.
+
+**Longer messages.** `git commit` without `-m` opens an editor (nano in this lab). The first line is the summary, about
+50 characters at most. Then comes an empty line, then as much explanation as the change deserves. Save with **Ctrl+O** and
+**Enter**, leave with **Ctrl+X**. Many tools show only the first line, so make it count.
+
+**Empty folders.** Git tracks files, not folders, so an empty folder never appears in a commit. Teams put a small file,
+often called `.gitkeep`, in a folder they want to keep.
 :::
 
 :::step{type=recap}
@@ -264,6 +395,7 @@ You can now:
 
 - tell the working folder, the staging area and the history apart, and read `git status` and its short form;
 - see exactly what changed with `git diff`, and what you are about to commit with `git diff --staged`;
+- use the pager: Space to go on, `q` to leave, `git --no-pager` to do without it;
 - make one commit per idea by staging files by name, and unstage with `git restore --staged`;
 - write a commit message that says what the commit does.
 

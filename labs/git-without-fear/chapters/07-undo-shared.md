@@ -3,10 +3,10 @@ Yesterday Ravi committed "Make Kalsubai easy" and pushed it to the server. Kalsu
 Maharashtra, and the climb is hard; a beginner who trusts the site could get into real trouble. And by now Asha and
 Meera have pulled the server's history: the bad commit is on three machines.
 
-Chapter 6's tools rewrite history. Here they would be a disaster: if Ravi amended or reset the pushed commit and
-forced the server to accept it, everyone else's history would no longer match the server's, and the next pull would
-tangle the team in confusing merges. Shared history is like a published newspaper: you do not secretly reprint
-yesterday's edition; you print a **correction**.
+Chapter 6's tools rewrite history. Here they would be a disaster. Suppose Ravi amended the pushed commit, or reset it
+away, and forced the server to accept that. Everyone else's history would no longer match the server's. Their next pull
+would end in an error or a confusing merge, or their next push would quietly bring the bad commit back. Shared history
+is like a published newspaper: you do not secretly reprint yesterday's edition; you print a **correction**.
 
 Git's correction is `git revert`: a **new** commit that does the opposite of an old one. And this chapter has a
 second gift: the **reflog**, Git's private diary, which can bring back commits you thought you had destroyed.
@@ -17,23 +17,26 @@ Undo the pushed Kalsubai mistake with a new commit and push it, then rescue a co
 :::
 
 :::step{type=concept title="Rewrite or add? The one rule"}
-How do you know whether a commit is shared? Compare your branch with what the server has. In this chapter's
-repository, `origin/main` is your copy of the server's main (chapter 9 explains it fully):
+How do you know whether a commit is shared? Compare your branch with what the server has. The practice repository of this
+chapter has a server, too, and so has `trails`. (Here a server is just another folder on this machine, `server`; chapter 9
+explains servers fully.)
+
+```bash run
+cd /workspace/07-undo-shared/practice
+git log --oneline
+```
 
 ```text
-$ cd /workspace/07-undo-shared/trails
-$ git status
-On branch main
-Your branch is up to date with 'origin/main'.
-
-nothing to commit, working tree clean
-$ git log --oneline origin/main
-4c1184b Add trekking tips
+4c1184b (HEAD -> main, origin/main) Add trekking tips
 bd200d6 Make Kalsubai easy
 0c20db6 Add the README and two trails
 ```
 
-All three commits are on the server. So the rule applies:
+There is a new label: `origin/main`. It marks how far the server's main has come. Every commit at or below that label is
+on the server, so all three are shared. `git status` says the same in words: `Your branch is up to date with
+'origin/main'.`
+
+So the rule applies:
 
 | The commit is | Undo it with | Because |
 |---|---|---|
@@ -41,112 +44,178 @@ All three commits are on the server. So the rule applies:
 | pushed, shared | `git revert` | it adds a commit; everyone's history stays the same, plus the fix |
 
 `git revert X` looks at what commit X changed, makes the **opposite** change, and commits it with the message
-`Revert "..."` and a line saying which commit it undoes. History stays honest: the mistake, then its correction, both
+`Revert "..."` and a line that says which commit it undoes. History stays honest: the mistake, then its correction, both
 visible, with reasons.
 
-**Check yourself:** a commit you made ten minutes ago, not pushed, has a wrong message. Amend or revert? (Amend: it
-is only yours.)
+**Check yourself:** a commit you made ten minutes ago, not pushed, has a wrong message. Amend or revert? (Amend: it is
+only yours.)
 :::
 
 :::step{type=example title="Worked example: reverting a pushed commit"}
-Here a team decides to take the tips page back out, in a scratch clone (only to read; your task reverts a different
-commit). The commit to undo is `4c1184b Add trekking tips`:
+In the practice repository, the team decides to take the tips page back out. The commit that added it is
+`4c1184b Add trekking tips`, and it is already on the server. So it gets a revert:
+
+```bash run
+cd /workspace/07-undo-shared/practice
+git revert --no-edit 4c1184b
+```
 
 ```text
-$ git revert --no-edit 4c1184b
-[main 5fe9a02] Revert "Add trekking tips"
- Date: Sun Nov 15 15:00:00 2026 +0530
+[main d9ed539] Revert "Add trekking tips"
+ Date: Wed Dec 23 21:09:36 2026 +0000
  1 file changed, 1 deletion(-)
  delete mode 100644 tips.md
-$ git log --oneline
-5fe9a02 Revert "Add trekking tips"
-4c1184b Add trekking tips
+```
+
+```bash run
+git log --oneline
+```
+
+```text
+d9ed539 (HEAD -> main) Revert "Add trekking tips"
+4c1184b (origin/main) Add trekking tips
 bd200d6 Make Kalsubai easy
 0c20db6 Add the README and two trails
 ```
 
-1. `git revert` takes the hash of the commit to undo; `--no-edit` keeps the default message (without it, Git opens
-   the editor so you can add the reason).
-2. The original commit is still there, unchanged. A new commit on top undoes it: `tips.md`, which it added, is
-   deleted.
-3. The full message even names the undone commit: `This reverts commit 4c1184b7451eb19b63fb7d3ec98885605e759841.`
+1. `git revert` takes the hash of the commit to undo. `--no-edit` keeps the message that Git suggests. (Without it, Git
+   opens nano, where you can add the reason: save with **Ctrl+O** and **Enter**, leave with **Ctrl+X**.)
+2. The old commit is still there, unchanged. A new commit on top undoes it: `tips.md`, which it added, is deleted.
+3. `origin/main` stayed behind. The server does not know about your correction yet.
 
 A revert is an ordinary new commit, so you share it the ordinary way:
 
-```text
-$ git push
-To /workspace/07-undo-shared/server/trails.git
-   4c1184b..5fe9a02  main -> main
+```bash run
+git push
 ```
 
-Everyone who pulls now gets the correction on top of what they already have. No surprises, no tangles.
+Git first prints some lines about counting and compressing. The last two are the ones that matter:
+
+```text
+To ../server/practice.git
+   4c1184b..d9ed539  main -> main
+```
+
+The first line says where it went: `../server/practice.git`, the folder that plays the server. The second says that the
+server's main moved from `4c1184b` to your new commit. Everyone who pulls now gets the correction on top of what they
+already have. No surprises, no tangles.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-You revert a commit that changed one line in `trails.md`. Later commits changed other lines of the same file. What
-does the revert undo?
+You revert a commit that changed one line in `trails.md`. Later commits changed other lines of the same file. What does
+the revert undo?
 :::
 - [ ] The whole file goes back to how it was before that commit
+- [ ] That commit and every commit that came after it
 - [x] Only that commit's change; the later changes stay
-- [ ] Every commit after it
 :::explain
-A revert undoes exactly one commit's changes, as a new change on top of today's files. Everything else stays. (If a
-later commit changed the very same lines, the revert can conflict, and you resolve it as in chapter 5.)
+A revert undoes exactly one commit's change, as a new change on top of today's files. Everything else stays. (If a later
+commit changed the very same lines, the revert can stop with a conflict, and you resolve it as in chapter 5.)
 :::
 :::
 
 :::step{type=task task=revert_bad title="Your turn: undo the Kalsubai mistake"}
-Undo Ravi's pushed commit **"Make Kalsubai easy"** the shared-history way:
+Now the real mistake, in the Trails repository:
 
-1. Find its short hash with `git log --oneline`.
-2. Revert it, keeping the default message.
-3. Check that Kalsubai is `- Difficulty: hard` again in `trails.md`.
-4. Push, so everyone gets the correction.
+```bash run
+cd /workspace/07-undo-shared/trails
+git status
+```
 
-Do not use `reset` or `--amend` here: the commit is already on the server.
+Ravi's commit **"Make Kalsubai easy"** is on the server, so undo it the shared-history way: with a new commit that says
+what it corrects. Keep the message that Git suggests. Then make sure that everyone gets the correction.
 
-Step by step: `git log --oneline` shows `bd200d6 Make Kalsubai easy`. `git revert --no-edit bd200d6` answers
-`[main ...] Revert "Make Kalsubai easy"` and `1 file changed, 1 insertion(+), 1 deletion(-)`. `grep -A3 Kalsubai
-trails.md` shows `- Difficulty: hard`. Then `git push`, which answers `To ../server/trails.git` and `4c1184b..`
-followed by your new hash (`../server/trails.git` is where this chapter's server lives, next to `trails`).
+You are done when:
 
-The usual slip: **forgetting to push.** The fix is then only on your machine, and Check says `Push it, so everyone
-gets it`.
+- Kalsubai is `- Difficulty: hard` again. This command shows the Kalsubai line and the 3 lines after it (`-A 3`, "3
+  after"):
+
+```bash run
+grep -A 3 Kalsubai trails.md
+```
+
+- `git log --oneline` shows all the old commits, with your `Revert "Make Kalsubai easy"` on top;
+- `git status` says that your branch is up to date with `origin/main`.
+
+Do not use `reset` or `--amend` here: others already have the commit.
+
+The usual slip: **forgetting to push.** The correction is then only on your machine, `git status` says `Your branch is
+ahead of 'origin/main' by 1 commit`, and Check asks you to push it.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="The reflog: nothing is ever really lost"}
-Asha had a scary moment yesterday. She committed a new trail, Visapur, then mistyped a command and ran `git reset
---hard HEAD~1`. The branch jumped back one commit, the Visapur commit vanished from `git log`, and so did the
-section from `trails.md`. Is it gone?
+Asha had a scary moment yesterday. She committed a new trail, Visapur, then mistyped a command and ran
+`git reset --hard HEAD~1`. The branch jumped back one commit. The Visapur commit vanished from `git log`, and the section
+vanished from `trails.md`. Is it gone?
 
-No. A reset only moves a branch label; the commit itself is still in the repository. Git also keeps a diary of
-**every place HEAD has been**, called the **reflog** (reference log). Here is the same accident in a scratch repo:
+No. A reset only moves a branch label; the commit itself is still in the repository. Have the same accident in the
+practice repository, where nothing can go wrong. Commit a new page:
 
-```text
-$ git reflog | head -4
-5fe9a02 HEAD@{0}: reset: moving to HEAD~1
-50d7b19 HEAD@{1}: commit: Add a draft page
-5fe9a02 HEAD@{2}: revert: Revert "Add trekking tips"
-4c1184b HEAD@{3}: clone: from /workspace/07-undo-shared/server/trails.git
+```bash run
+cd /workspace/07-undo-shared/practice
+echo '# Draft' > draft.md
+git add draft.md
+git commit -m 'Add a draft page'
 ```
 
-Read it from the top: the newest entry is the reset; just before it, HEAD was on `50d7b19`, the commit "Add a draft
-page", the one that disappeared. `HEAD@{1}` means "where HEAD was one move ago". Give it a branch, and it is back:
-
 ```text
-$ git branch saved HEAD@{1}
-$ git log --oneline saved -1
-50d7b19 Add a draft page
+[main 427f1ba] Add a draft page
+ 1 file changed, 1 insertion(+)
+ create mode 100644 draft.md
 ```
 
-`git branch NAME COMMIT` makes a branch pointing at any commit you name: a hash, or a reflog position. The "lost"
-commit is safe again, on its own branch, ready to merge.
+And "lose" it:
 
-The reflog is private to your repository (it is not pushed), and Git keeps its entries for about 90 days. It cannot
-save edits that were never committed: one more reason to commit small and often.
+```bash run
+git reset --hard HEAD~1
+git log --oneline
+```
+
+```text
+HEAD is now at d9ed539 Revert "Add trekking tips"
+d9ed539 (HEAD -> main, origin/main) Revert "Add trekking tips"
+4c1184b Add trekking tips
+bd200d6 Make Kalsubai easy
+0c20db6 Add the README and two trails
+```
+
+No draft page anywhere. But Git keeps a diary of **every place HEAD has been**, called the **reflog** (reference log):
+
+```bash run
+git reflog
+```
+
+```text
+d9ed539 (HEAD -> main, origin/main) HEAD@{0}: reset: moving to HEAD~1
+427f1ba HEAD@{1}: commit: Add a draft page
+d9ed539 (HEAD -> main, origin/main) HEAD@{2}: revert: Revert "Add trekking tips"
+4c1184b HEAD@{3}: commit: Add trekking tips
+bd200d6 HEAD@{4}: commit: Make Kalsubai easy
+0c20db6 HEAD@{5}: commit (initial): Add the README and two trails
+```
+
+Read it from the top, newest first. The last thing that happened is the reset. Just before it, HEAD was on `427f1ba`, "Add
+a draft page": the commit that disappeared. `HEAD@{1}` means "where HEAD was one move ago". Give that commit a branch, and
+it is back:
+
+```bash run
+git branch saved HEAD@{1}
+git log --oneline -1 saved
+```
+
+```text
+427f1ba (saved) Add a draft page
+```
+
+`git branch NAME COMMIT` makes a branch that points at any commit you name: by its hash, or by its place in the reflog.
+The "lost" commit is safe again, on its own branch, ready to merge.
+
+The reflog is private to your repository: it is never pushed. Git keeps the entries of commits that no branch leads to for
+at least 30 days (and other entries for 90). But it cannot save edits that were never committed. That is one more reason
+to commit small and often.
 
 :::diagram{name="git-reflog"}
 A reset moves the branch label back; the commit is still there, and the reflog remembers where HEAD has been.
@@ -154,42 +223,30 @@ A reset moves the branch label back; the commit is still there, and the reflog r
 :::
 
 :::step{type=task task=rescue_commit title="Your turn: rescue Visapur"}
-In this chapter's repository, find Asha's lost **"Add Visapur"** commit in the reflog, and make a branch called
-`rescued` that points at it.
+Asha's accident happened in the Trails repository, `/workspace/07-undo-shared/trails`. Find her lost commit
+**"Add Visapur"**, and make a branch called `rescued` that points at it.
 
-`git log --oneline rescued -1` should show `Add Visapur`, and `git show rescued:trails.md` should include the Visapur
+You are done when `git log --oneline -1 rescued` shows `Add Visapur`, and `git show rescued:trails.md` has the Visapur
 section.
 
-Step by step: run `git reflog`. If you did the revert first, it begins:
-
-```text
-90653b2 HEAD@{0}: revert: Revert "Make Kalsubai easy"
-4c1184b HEAD@{1}: reset: moving to HEAD~1
-4f03f4b HEAD@{2}: commit: Add Visapur
-4c1184b HEAD@{3}: commit: Add trekking tips
-```
-
-(Your revert's hash differs; the others are the same for everyone.) The line that says `commit: Add Visapur` holds
-the hash you want: `git branch rescued 4f03f4b`.
-
-The usual slip: **copying `HEAD@{1}` from the example above.** Each command you run adds a reflog line on top and
-pushes the numbers down, so here `HEAD@{1}` is the reset, which points at "Add trekking tips". Check says rescued does
-not contain Visapur. Move the branch with `git branch -f rescued 4f03f4b` (`-f` lets `git branch` move an existing
-branch). Reading the message on each line, rather than counting, avoids the slip.
+The usual slip: **using `HEAD@{1}` because the example did.** Every command that moves HEAD, such as your revert, adds a
+line on top and pushes the numbers down. So read the message on each line, and use the hash of the line that says
+`commit: Add Visapur`. If the branch already exists and points at the wrong commit, `git branch -f rescued HASH` moves it
+(`-f` means "force": move a branch that exists).
 
 Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-A bad commit was pushed an hour ago and two teammates have pulled it. What is the safe way to undo it?
+A bad commit was pushed an hour ago, and two teammates have pulled it. What is the safe way to undo it?
 :::
-- [ ] `git reset --hard HEAD~1`, then force push
 - [x] `git revert` the commit, then push
-- [ ] Ask the teammates to delete their repositories
+- [ ] `git commit --amend`, then push with `--force`
+- [ ] `git reset --hard HEAD~1`, then push
 :::explain
-Revert adds a correction that fits on top of everyone's history. Rewriting and force-pushing shared history makes
-everyone else's copy disagree with the server.
+Revert adds a correction that fits on top of everyone's history. If you rewrite shared commits, the server refuses a normal
+push. And if you force it, everyone else's copy disagrees with the server.
 :::
 :::
 
@@ -197,27 +254,28 @@ everyone else's copy disagree with the server.
 :::question
 After `git reset --hard HEAD~1`, where can you find the commit you moved away from?
 :::
-- [ ] Nowhere, it is deleted
-- [x] In `git reflog`, as one of the recent positions of HEAD
-- [ ] On the server
+- [ ] Nowhere, because `--hard` deletes the commit
+- [x] In `git reflog`, the list of places where HEAD has been
+- [ ] In `git status`, under "Untracked files"
 :::explain
-A reset moves a label; the commit stays in the repository, and the reflog records where HEAD was. Make a branch at it
-to keep it.
+A reset moves a label. The commit stays in the repository, and the reflog records where HEAD was. Make a branch at it to
+keep it.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: reverting merges, force pushes, and garbage collection"}
-**Reverting a merge commit.** A merge has two parents, so Git asks which side to keep: `git revert -m 1 MERGE` undoes
-what the merge brought in, keeping parent 1 (the branch you merged into). Re-merging that branch later needs care,
-because Git thinks its commits are already merged.
+**Reverting a merge commit.** A merge has two parents, so Git asks which side to keep: `git revert -m 1 MERGE` undoes what
+the merge brought in, and keeps parent 1 (the branch you merged into). Merging that branch again later needs care, because
+Git thinks its commits are already merged.
 
-**Force pushing.** `git push --force` makes the server accept rewritten history, throwing away commits others may
-depend on. Teams protect main against it. If you ever truly must (for example to remove a leaked secret), use `git
-push --force-with-lease`, which refuses if someone else pushed in the meantime, and tell the team first.
+**Force pushing.** `git push --force` makes the server accept rewritten history, and throws away commits that others may
+depend on. Teams protect main against it. If you ever truly must (for example to remove a leaked secret), tell the team
+first and use `git push --force-with-lease`. It refuses if the server's branch is no longer where you last saw it, for
+example because someone pushed in the meantime.
 
-**When "lost" commits really go.** Commits that no branch, tag or reflog entry points at are eventually removed by
-Git's housekeeping (`git gc`), after the reflog entries expire, typically 30 to 90 days later. Until then, they can
-always be found.
+**When "lost" commits really go.** Git tidies up now and then (`git gc`, for "garbage collection"). It deletes commits that
+no branch, no tag and no reflog entry leads to. For a commit that a reset or an amend left behind, the reflog entry stays
+for 30 days by default. Until then you can find it.
 :::
 
 :::step{type=recap}
@@ -226,7 +284,7 @@ You can now:
 - tell shared commits from your own, with `git status` and `origin/main`;
 - undo a pushed commit with `git revert`, keep history honest, and push the correction;
 - find commits that resets and amends left behind with `git reflog`;
-- bring a lost commit back with `git branch NAME HEAD@{n}`.
+- bring a lost commit back with `git branch NAME HASH`.
 
 Next, chapter 8: putting unfinished work aside for an urgent fix, and cleaning up junk files.
 

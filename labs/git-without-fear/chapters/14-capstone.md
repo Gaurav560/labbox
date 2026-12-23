@@ -25,9 +25,12 @@ v2.0 to the server.
 :::step{type=try title="Diagnose before you touch anything"}
 Start, as always, by looking. The whole picture in one command:
 
+```bash run
+cd /workspace/14-capstone/trails
+git log --oneline --graph --all
+```
+
 ```text
-$ cd /workspace/14-capstone/trails
-$ git log --oneline --graph --all --decorate
 * f84bd85 (HEAD -> main) Remove credentials
 * a0aa73b Add trekking tips
 | * 0048c8d (feature/maps) Add a maps page
@@ -35,25 +38,20 @@ $ git log --oneline --graph --all --decorate
 * 72b9698 (origin/main) Add the README and two trails
 ```
 
-Three lines of facts. `origin/main` is on the server; main has two commits the server does not; `feature/maps` is
-Meera's finished work. Confirm which commits are only local:
+Four commits, and the labels tell the story. `origin/main` is what the server has; main has two commits that the server does not have;
+`feature/maps` is Meera's finished work. Confirm which commits are only local, and who made them:
+
+```bash run
+git status
+git log --stat --format='%h %an: %s' origin/main..main
+```
 
 ```text
-$ git status
 On branch main
 Your branch is ahead of 'origin/main' by 2 commits.
   (use "git push" to publish your local commits)
 
 nothing to commit, working tree clean
-$ git log --oneline origin/main..main
-f84bd85 Remove credentials
-a0aa73b Add trekking tips
-```
-
-And what exactly is in them:
-
-```text
-$ git log --stat --format='%h %an: %s' origin/main..main
 f84bd85 Ravi: Remove credentials
 
  credentials.json | 1 -
@@ -65,103 +63,122 @@ a0aa73b Ravi: Add trekking tips
  2 files changed, 2 insertions(+)
 ```
 
-There it is: `a0aa73b` added **both** the good `tips.md` and the bad `credentials.json`; `f84bd85` removed the file
-again. `git log -- credentials.json` lists both commits. The file is gone from the folder, but not from history.
+There it is: `a0aa73b` added **both** the good `tips.md` and the bad `credentials.json`, and `f84bd85` removed the bad file again. The file
+is gone from the folder. But is it gone from the history?
+
+```bash run
+git show a0aa73b:credentials.json
+```
+
+```text
+{"maps_key": "not-a-real-key"}
+```
+
+No. Everyone who gets commit `a0aa73b` can read the key like this.
 :::
 
 :::step{type=concept title="Plan the rescue"}
-Write the plan down before typing. Good engineers do this even for small jobs, because the order matters:
+Write a plan down before you type anything. Good engineers do this even for small jobs, because the order matters, and because every command
+is easier when you know what the result should look like. Answer these questions, on paper or in your head:
 
-1. **What may I rewrite?** Only `a0aa73b` and `f84bd85`: they are not pushed. `72b9698` is on the server, so it must
-   stay exactly as it is (chapter 7's rule).
-2. **What should main look like afterwards?** The pushed commit, then **one** commit that adds `tips.md` and never
-   contained `credentials.json`.
-3. **Which tool does that?** Chapter 6's `git reset --soft`: move main back to `origin/main`, keeping the changes of
-   the two local commits staged. Their **net** effect is just `tips.md`, because one added the credentials file and
-   the other removed it. Then commit once. (An interactive rebase, chapter 11, squashing the two commits, gives the
-   same result.)
-4. **Then the release:** merge `feature/maps` into the clean main, tag the result as an annotated `v2.0`, and push
-   main **and** the tag (chapter 13: tags are pushed separately).
-5. **Check at every step:** `git log --oneline --graph --all --decorate`, and `git log -- credentials.json`, which
-   must come back empty.
+1. **What may you rewrite?** Which commits does nobody else have yet? Which one must stay exactly as it is?
+2. **What should main look like afterwards?** Which commits, and which files in them?
+3. **Which tool takes you there?** You know two that turn several commits into one: from chapter 6, and from chapter 11.
+4. **What does the release need?** What has to be merged, what marks the version, and what does a plain `git push` leave behind?
+5. **How do you check each step?** Which command must print nothing once the key is gone?
 
-And one note for real life: a key that was ever pushed must be revoked. This one never left Ravi's laptop, so cleaning
-history is enough.
+Only then open "Go deeper" here, and compare your plan with mine:
+
+:::deep-dive
+1. Only `a0aa73b` and `f84bd85` may be rewritten: they are not pushed. `72b9698` is on the server, so it stays (chapter 7's rule).
+2. The pushed commit, and on top of it **one** commit that adds `tips.md` and never had `credentials.json`.
+3. Move main back to `origin/main` with a soft reset. The changes of both local commits stay staged, and together they are just `tips.md`,
+   because one commit added the credentials and the other removed them. Then commit once. Or squash the two in an interactive rebase; that also
+   keeps Ravi's name on his work.
+4. Merge `feature/maps` into the clean main, put an annotated tag on the result, and push main **and** the tag.
+5. `git log --oneline -- credentials.json` must print nothing. And after every step, look at the graph of all branches again.
+:::
+
+One note for real life: a key that was ever pushed must be revoked. This one never left Ravi's laptop, so a clean history is enough.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 After `git reset --soft origin/main`, what is staged?
 :::
-- [ ] Nothing
-- [x] The combined result of the two local commits: just tips.md
-- [ ] tips.md and credentials.json
+- [ ] Nothing: a reset empties the staging area
+- [x] Only `tips.md`
+- [ ] `tips.md` and `credentials.json`
 :::explain
-`--soft` moves the branch and keeps the end state staged. The two commits added and then removed `credentials.json`,
-so only `tips.md` remains. `git status --short` will show `A  tips.md`.
+`--soft` moves the branch and keeps the end result staged. The two commits added `credentials.json` and removed it again, so only `tips.md`
+remains. `git status --short` will show `A  tips.md`.
 :::
 :::
 
 :::step{type=task task=capstone_clean title="Your turn: clean the history"}
-Rewrite **only the unpushed commits**, so that no commit on `main` ever contained `credentials.json`, while keeping
-`tips.md` and the pushed commit exactly as they are.
+In `/workspace/14-capstone/trails`, rewrite **only the commits that are not pushed**, so that no commit on `main` ever contained
+`credentials.json`. The pushed commit stays as it is, and so does the text in `tips.md`.
 
-Check your work: `git log -- credentials.json` prints nothing, `git log --oneline origin/main..main` shows your one
-clean commit, and `tips.md` is still there. Do not push yet.
+You are done when:
+
+- `git log --oneline -- credentials.json` prints nothing;
+- `git log --oneline origin/main..main` shows your clean commit, and nothing else;
+- `cat tips.md` still prints `Start early. Carry water.`
+
+Do not push yet.
 
 The usual slips:
 
-- **`git reset --soft HEAD~1`**, going back one commit instead of to `origin/main`. Only the "Remove credentials"
-  commit is undone, so `a0aa73b`, which added the file, is still on main: `git log --oneline -- credentials.json`
-  lists it, and so does Check. Go back to `origin/main` (Reset lab first if the history is tangled).
-- **Pushing before cleaning.** Then the key is on the server, and cleaning means rewriting shared history: Reset lab
-  and clean first.
+- **Going back only one commit**, to `HEAD~1`. That undoes only "Remove credentials". The commit before it, which added the key, is still on
+  main, and Check shows it. Go back further, to the last commit that is pushed.
+- **Pushing before cleaning.** Then the key is on the server, and in real life you would have to revoke it at once. Begin the chapter again: `bash
+  /lab/setup/14.sh`, then `cd /workspace/14-capstone/trails`.
 
 Press **Check**.
 :::
 
 :::step{type=task task=capstone_release title="Your turn: release Trails 2.0"}
-Now ship it:
+Now ship it. At the end:
 
-1. Merge `feature/maps` into the clean `main`.
-2. Tag the result as `v2.0`, annotated, with a message.
-3. Push `main`, then push the tag.
+- Meera's maps page is part of `main`;
+- the tag `v2.0` marks exactly this version, and records who released it, when, and with which message;
+- the server has both: `main`, and the tag.
 
-`git ls-remote --tags origin` should list `v2.0`, and `git status` should say main is up to date with
-`origin/main`.
+You are done when `git status` says that main is up to date with `origin/main`, and `git ls-remote --tags origin` lists `v2.0`. It prints two
+lines for an annotated tag: `refs/tags/v2.0` is the tag object, and `refs/tags/v2.0^{}` is the commit that it marks. This second hash must be the
+same as the one from `git rev-parse main`.
 
-`ls-remote` prints two lines for an annotated tag: `refs/tags/v2.0` (the tag object) and `refs/tags/v2.0^{}` (the
-commit it marks). The merge is a real merge commit this time, because main has your clean commit and the branch has
-Meera's: a plain `git merge feature/maps` opens nano for the message (Ctrl+O, Enter, Ctrl+X), or add `--no-edit`.
+The usual slips:
 
-The usual slip: **pushing only the tag** (`git push --tags` or `git push origin v2.0`). The server then has a tag
-pointing at a commit its main does not have yet, and Check says `Push main too`.
+- **Tagging before the merge.** Then `v2.0` marks a website without the maps page. Replace the tag as you did in chapter 13: delete it on the
+  server (if you pushed it) and here, tag again, push again.
+- **Pushing only the tag.** The server then has a tag on a commit that its own main does not have, and Check says `Push main too`.
 
-Press **Check**: it inspects the server.
+Press **Check**. It inspects the server.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Why was it right to rewrite these two commits, when chapter 7 said not to rewrite history?
+Chapter 7 said: do not rewrite history. Why was it right to rewrite these two commits?
 :::
-- [x] They were not pushed: nobody else had them, so rewriting harmed nobody
 - [ ] Secrets are an exception to every rule
-- [ ] Because it was main
+- [ ] On `main`, whoever makes the release may do it
+- [x] They were not pushed, so nobody else had them
 :::explain
-The rule is about **shared** commits. Local commits are yours to tidy. Had they been pushed, the right moves would be
-to revoke the key at once, then decide with the team whether to rewrite shared history.
+The rule is about **shared** commits. Local commits are yours to tidy. If they had been pushed, the right moves would be: revoke the key at
+once, and then decide with the team whether to rewrite the shared history.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-You pushed main but your teammates cannot see `v2.0`. What did you forget?
+You pushed main, but your teammates cannot see `v2.0`. What did you forget?
 :::
+- [x] To push the tag as well
 - [ ] To make the tag annotated
-- [x] To push the tag: `git push origin v2.0`
-- [ ] To merge the tag
+- [ ] To merge the tag into main
 :::explain
-Tags travel only when you push them. One more line, and the release is visible to everyone.
+Tags travel only when you push them. One more command, `git push origin v2.0`, and everyone can see the release.
 :::
 :::
 

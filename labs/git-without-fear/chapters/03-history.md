@@ -22,10 +22,13 @@ Find who changed Rajmachi's distance, and which commit removed the water point.
 :::step{type=concept title="git log: the history, your way"}
 `git log` lists commits, newest first. This chapter's repository has eight:
 
+```bash run
+cd /workspace/03-history/trails
+git log --oneline
+```
+
 ```text
-$ cd /workspace/03-history/trails
-$ git log --oneline
-28c3b1d Update Rajmachi's distance
+28c3b1d (HEAD -> main) Update Rajmachi's distance
 0912977 Tidy up the Rajmachi section
 2d961f3 Add Lohagad
 6d3d634 Fix Kalsubai's season
@@ -36,7 +39,10 @@ fa60e0b Add the README
 ```
 
 The first column is each commit's **short hash**: the first 7 characters of its full name. You can use a short hash
-anywhere Git asks for a commit.
+anywhere Git asks for a commit. (`HEAD -> main` marks the commit you are on; chapter 4 explains it.)
+
+This chapter is about reading, and reading changes nothing. So there is no `practice` folder here: try every command
+right in `trails`.
 
 `git log` has many options. A few you will use all the time:
 
@@ -47,28 +53,39 @@ anywhere Git asks for a commit.
 | only one person's commits | `git log --author=Meera` |
 | only commits that touched a file | `git log -- README.md` |
 | the changes themselves, too | `git log -p` |
-| the last N commits | `git log -3` |
+| the last 3 commits | `git log -3` |
 
-For example, who did what in the last three commits:
+You can put them together. For example, everything Asha did, with dates:
 
-```text
-$ git log -3 --format='%h %an %ad %s' --date=short
-28c3b1d Ravi 2026-11-09 Update Rajmachi's distance
-0912977 Meera 2026-11-08 Tidy up the Rajmachi section
-2d961f3 Asha 2026-11-07 Add Lohagad
+```bash run
+git log --author=Asha --format='%h %an %ad %s' --date=short
 ```
 
-(`%h` is the short hash, `%an` the author's name, `%ad` the date, `%s` the message's first line.)
+```text
+2d961f3 Asha 2026-11-07 Add Lohagad
+5e82d81 Asha 2026-11-03 Add Rajmachi and Kalsubai
+fa60e0b Asha 2026-11-03 Add the README
+```
+
+(`%h` is the short hash, `%an` the author's name, `%ad` the date, `%s` the first line of the message. The quotes keep the
+whole format together as one piece.)
+
+Long output opens the **pager** you met in chapter 2. Plain `git log` is long enough: try it, go on with **Space**, and
+leave with **q**.
 
 **Check yourself:** how would you list only Meera's commits? (`git log --oneline --author=Meera`; it shows two.)
 :::
 
 :::step{type=example title="Worked example: looking inside one commit"}
-`git show` with a hash shows one commit in full: who, when, the message, and the exact change. Here is Ravi's
-Kalsubai fix:
+`git show` with a hash shows one commit in full: who, when, the message, and the exact change. Here is Ravi's fix of
+Kalsubai's season. (If the last line of your terminal is a `:`, press **Space** for the rest and **q** to leave.)
+
+```bash run
+cd /workspace/03-history/trails
+git show 6d3d634
+```
 
 ```text
-$ git show 6d3d634
 commit 6d3d634f227b36a02f52c82f174eeb1647d7e63f
 Author: Ravi <ravi@trails.example>
 Date:   Fri Nov 6 21:05:00 2026 +0530
@@ -85,109 +102,127 @@ index b3fdc92..a8b146d 100644
  - Difficulty: hard
 -- Best season: October to February
 +- Best season: October to March
- 
+
  ## Harishchandragad
  - Distance: 14 km
 ```
 
-1. The full hash (40 characters), the author and the date, in the author's time zone (`+0530` is India).
+1. The full hash (40 characters), the author, and the date in the author's time zone (`+0530` is India).
 2. The message.
 3. The diff, exactly as chapter 2 taught you to read it: one line out (`-`), one line in (`+`).
 
-So in one command you know that Ravi changed Kalsubai's season from February to March, on 6 November in the evening.
+So in one command you know that Ravi changed the end of Kalsubai's season from February to March, on 6 November in the
+evening.
 :::
 
 :::step{type=concept title="git blame: who touched this line last?"}
 `git log` starts from commits. Often you start from a **line** instead: "this line is wrong, who wrote it?".
-`git blame` answers it for every line of a file: the commit that last changed it, the author and the date. `-L`
-limits it to some lines; here, the Kalsubai section:
+`git blame` answers that for every line of a file: the commit that last changed it, the author and the date. With `-L`
+it shows only some lines. Here are lines 8 to 11, the Kalsubai section:
 
-```text
-$ git blame -L 8,11 trails.md
-5e82d817 (Asha 2026-11-03 10:00:00 +0530  8) ## Kalsubai
-5e82d817 (Asha 2026-11-03 10:00:00 +0530  9) - Distance: 6 km
-5e82d817 (Asha 2026-11-03 10:00:00 +0530 10) - Difficulty: hard
-6d3d634f (Ravi 2026-11-06 21:05:00 +0530 11) - Best season: October to March
+```bash run
+cd /workspace/03-history/trails
+git blame -L 8,11 trails.md
 ```
 
-Lines 8 to 10 were written by Asha in her first commit; line 11 was last changed by Ravi, in commit `6d3d634f`, the
-season fix you just looked at. Take any hash from `blame` to `git show`, and you see the whole story of that change.
+```text
+5e82d81 (Asha 2026-11-03 10:00:00 +0530  8) ## Kalsubai
+5e82d81 (Asha 2026-11-03 10:00:00 +0530  9) - Distance: 6 km
+5e82d81 (Asha 2026-11-03 10:00:00 +0530 10) - Difficulty: hard
+6d3d634 (Ravi 2026-11-06 21:05:00 +0530 11) - Best season: October to March
+```
 
-Despite its name, `blame` is not about blaming anyone. Most of the time it answers a friendlier question: "who
-knows about this line, so I can ask them?"
+Read one line from left to right: the commit, then in brackets the author, the date and the line's number, then the line
+itself. Lines 8 to 10 are as Asha wrote them. Line 11 was last changed by Ravi, in commit `6d3d634`, the season fix you
+just looked at. Take any hash from `blame` to `git show`, and you see the whole story of that change.
+
+Without `-L`, `git blame trails.md` shows every line of the file. That is longer than your terminal, so it opens the
+pager. In the pager you can search, too: type `/`, a word and **Enter**, and it jumps to that word.
+
+Despite its name, `blame` is not about blaming anyone. Most of the time it answers a friendlier question: "who knows
+about this line, so I can ask them?"
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-`git blame` shows that line 11 was last changed in commit `6d3d634f`. Does that mean line 11 was **created** in that
+`git blame` shows that line 11 was last changed in commit `6d3d634`. Does that mean line 11 was **created** in that
 commit?
 :::
-- [ ] Yes, blame always shows who wrote the line first
-- [x] Not necessarily: blame shows the last commit that changed the line
-- [ ] Blame only shows lines that were never changed
+- [x] Not necessarily: blame shows the latest change to a line
+- [ ] Yes: blame shows the commit in which a line first appeared
+- [ ] Yes: Git writes every line of a file again in each commit
 :::explain
-The Kalsubai season line existed from Asha's first commit; Ravi's commit changed it, so blame now shows Ravi. To see
-earlier versions, run blame on an older commit, or use `git log -L 11,11:trails.md`.
+The line about Kalsubai's season has been there since Asha's first version. Ravi's commit changed it, so blame now shows
+Ravi. To see the whole life of the line, use `git log -L 11,11:trails.md`.
 :::
 :::
 
 :::step{type=task task=find_author title="Your turn: who changed Rajmachi's distance?"}
-Find out who last changed the line `- Distance: 51 km` in `trails.md`.
+In `/workspace/03-history/trails`, the file `trails.md` has the wrong line `- Distance: 51 km`. Find out who changed that
+line last.
 
-Write just their first name in a file called `answer-author.txt`, **next to** the trails folder (in
-`/workspace/03-history`, not inside the repository):
+Write just their first name in a file called `answer-author.txt`, **next to** the trails folder: in
+`/workspace/03-history`, not inside the repository. This command does it, with the real name in place of NAME:
 
 ```bash
 echo NAME > /workspace/03-history/answer-author.txt
 ```
 
-(with the real name instead of NAME).
+(`echo` prints a text, and `>` sends what is printed into a file instead of to the screen. If the file exists, its old
+content is replaced.)
 
-Step by step: inside the repository, `git blame trails.md`, and find the line that ends `- Distance: 51 km` (it is
-line 4). The name in brackets is your answer; the hash at the start of the line is the commit, which you can open
-with `git show`.
+To look at what you wrote, print the file: `cat /workspace/03-history/answer-author.txt`.
 
-The usual slip: **writing the file inside `trails`** (`echo NAME > answer-author.txt` while you are in the
-repository). Check looks next to the folder and tells you to move it one folder up. The full path in the command
-above avoids it.
+And note the hash at the start of that line, too. `git show` with that hash tells you what the person was doing, which is
+what you would want to know before you write to them.
+
+The usual slip: **writing the file inside `trails`**, with `echo NAME > answer-author.txt` while you are in the
+repository. Check looks next to the folder, and tells you how to move the file. The full path above avoids it.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="git log -S: when did this text come or go?"}
-The water point line is the harder case: it is **gone**, so there is no line left to blame. You need the commit in
-which it disappeared.
+The water point is the harder case: the line is **gone**, so there is nothing left to blame. You need the commit in which
+it disappeared.
 
-`git log -S 'text'` (S for "string") lists every commit that changed **how many times** that text appears in the
-files: the commit that added it, and the commit that removed it. Here is the same search for another word:
+`git log -S 'text'` (S for "string", a piece of text) lists every commit that changed **how many times** that text
+appears in the files: the commit that added it, and the commit that removed it. Here is the search for another word:
+
+```bash run
+cd /workspace/03-history/trails
+git log -S 'Lohagad' --oneline
+```
 
 ```text
-$ git log -S 'Lohagad' --oneline
 2d961f3 Add Lohagad
 ```
 
 One commit: Lohagad was added once and never removed. For text that was added **and later removed**, `-S` lists both
-commits, newest first: the removal on top, the addition below. Add `-p` to see each diff and be sure.
+commits, newest first, so the removal stands above the addition. Do not trust the order alone: open the commit with
+`git show`, and look for your text behind a `-` (taken out) or a `+` (put in).
 
-This is how teams answer "when did this feature disappear?" in a history of thousands of commits, in a second.
+This is how teams answer "when did this feature disappear?" in a history of thousands of commits.
 :::
 
 :::step{type=task task=find_commit title="Your turn: which commit removed the water point?"}
-The Rajmachi section used to say `- Water: Udhewadi village`. Find the commit that **removed** that line.
+The Rajmachi section used to have this line:
 
-Write its short hash (the first 7 characters are enough) in `answer-commit.txt`, next to the trails folder:
+```text
+- Water: Udhewadi village
+```
+
+Find the commit that **removed** it. Write its short hash (the first 7 characters are enough) in `answer-commit.txt`,
+next to the trails folder, with the real hash in place of HASH:
 
 ```bash
 echo HASH > /workspace/03-history/answer-commit.txt
 ```
 
-Careful: the search finds two commits.
+Search for a piece of text that only that line has. You will find **two** commits: one put the line in, one took it out.
+Open them, and decide which is which before you write.
 
-Step by step: `git log -S 'Water: Udhewadi' --oneline` lists `0912977 Tidy up the Rajmachi section` and `6b3643e Add a
-water point to Rajmachi`. Newest is on top, so the top one removed it; `git show 0912977` confirms it, with a `-`
-in front of the water line. Write that hash.
-
-The usual slip: **the bottom hash.** That commit added the line, and Check says so.
+The usual slip: **the commit that added the line.** Check recognises it and says so.
 
 Press **Check**.
 :::
@@ -196,50 +231,148 @@ Press **Check**.
 :::question
 Which command shows only the commits that touched `README.md`?
 :::
-- [ ] `git log README.md --oneline --all`
+- [ ] `git log README.md --oneline`
+- [ ] `git log --oneline --author=README.md`
 - [x] `git log --oneline -- README.md`
-- [ ] `git show README.md`
 :::explain
-`--` separates options from file names. It answered one commit, `fa60e0b Add the README`. (Without `--`, Git usually
-guesses right too, but `--` makes it certain.)
+Everything after `--` is a file name. Here it finds one commit, `fa60e0b Add the README`. Options must come before the
+file name: `git log README.md --oneline` stops with `fatal: option '--oneline' must come before non-option arguments`.
+`--author` looks at who made a commit, not at files.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-A line was deleted last month and you want to know who deleted it. Which tool fits?
+A line was deleted last month, and you want to know who deleted it. Which tool fits?
 :::
-- [ ] `git blame`, on today's file
-- [x] `git log -S` with text from that line
-- [ ] `git status`
+- [ ] `git blame` on today's version of the file
+- [x] `git log -S` with some text from that line
+- [ ] `git status`, which lists the deleted lines
 :::explain
-Blame only shows lines that still exist. `-S` finds the commit where the text disappeared, and its author.
+Blame only shows lines that still exist. `-S` finds the commit in which the text disappeared, and its author. `git status`
+knows only about changes that are not committed yet.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: comparing any two versions, and finding a bug by halves"}
-**Compare any two commits.** `git diff 5e82d81 HEAD` shows everything that changed between them, and `--stat`
-summarises it: here, `trails.md | 14 ++++++++++++--`. `HEAD` always means "the commit you are on now"; `HEAD~2`
-means two commits before it.
+**Compare any two commits.** `git diff 5e82d81 HEAD` shows everything that changed between them. With `--stat` you get a
+summary instead:
 
-**See a file as it was.** `git show 5e82d81:trails.md` prints the whole file as it was in that commit, without
-changing anything.
+```bash run
+cd /workspace/03-history/trails
+git diff --stat 5e82d81 HEAD
+```
 
-**Find the commit that broke something: git bisect.** If you know "it worked in November, it is broken now", `git
-bisect` checks out the commit halfway between, you test and say `git bisect good` or `bad`, and it halves the range
-again. In a history of 1,000 commits, it finds the culprit in about 10 steps.
+```text
+ trails.md | 14 ++++++++++++--
+ 1 file changed, 12 insertions(+), 2 deletions(-)
+```
 
-**The history of one line.** `git log -L 4,4:trails.md` shows every commit that ever changed line 4 of `trails.md`,
-with the diffs.
+`HEAD` always means "the commit you are on now", and `HEAD~2` means two commits before it.
+
+**See a file as it was.** `git show 5e82d81:trails.md` prints the whole file as it was in that commit, and changes
+nothing.
+
+**Find the commit that broke something: git bisect.** Sometimes you know "it was right in this old commit, it is wrong
+now", and there are a thousand commits between the two. `git bisect` finds the first wrong one by halves. You tell it one
+bad commit and one good one:
+
+```bash run
+git bisect start
+git bisect bad
+git bisect good 5e82d81
+```
+
+```text
+status: waiting for both 'good' and 'bad' commits
+status: waiting for 'good' commit(s), 'bad' commit known
+Bisecting: 2 revisions left to test after this (roughly 2 steps)
+[6d3d634f227b36a02f52c82f174eeb1647d7e63f] Fix Kalsubai's season
+```
+
+(`git bisect bad` without a hash means "the commit I am on is bad".) Git has now put the files of a commit halfway between
+the two into your folder. Test it. Our test is one look at the distances; `grep` prints the lines of a file that contain
+a word:
+
+```bash run
+grep Distance trails.md
+```
+
+```text
+- Distance: 15 km
+- Distance: 6 km
+- Distance: 14 km
+```
+
+The first line is Rajmachi: 15 km, still right. Say so, and Git moves to the middle of what is left:
+
+```bash run
+git bisect good
+grep Distance trails.md
+```
+
+```text
+Bisecting: 0 revisions left to test after this (roughly 1 step)
+[0912977b223a96474bca15b42573ccc80f35248a] Tidy up the Rajmachi section
+- Distance: 15 km
+- Distance: 6 km
+- Distance: 14 km
+- Distance: 8 km
+```
+
+Still 15 km, so this commit is good, too. (If it said 51 km, you would answer `git bisect bad`.)
+
+```bash run
+git bisect good
+```
+
+```text
+28c3b1dc8543b7c604c9773e64f451745d97d4c8 is the first 'bad' commit
+commit 28c3b1dc8543b7c604c9773e64f451745d97d4c8 (main)
+Author: Ravi <ravi@trails.example>
+Date:   Mon Nov 9 22:30:00 2026 +0530
+
+    Update Rajmachi's distance
+
+ trails.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+```
+
+Two tests, and the culprit is found. In a history of 1,000 commits it takes about 10. The last step is important: your
+folder still shows an old commit. Go back to where you were:
+
+```bash run
+git bisect reset
+```
+
+```text
+Previous HEAD position was 0912977 Tidy up the Rajmachi section
+Switched to branch 'main'
+```
+
+**The history of one line.** `git log -L 4,4:trails.md` shows every commit that ever changed line 4 of `trails.md`, with
+the diffs.
+
+**Answer the reader.** You know what is wrong, who changed it, and in which commit. One thing is left: put it right.
+`sed -i 's/old/new/' file` replaces a piece of text in a file, and the message names the commit that broke the line, so
+that the next person who reads the history understands both:
+
+```bash run
+sed -i 's/51 km/15 km/' trails.md
+git commit -am "Correct Rajmachi's distance: 28c3b1d swapped the digits"
+```
+
+(`-am` is `-a` and `-m` together: stage every changed file that Git tracks, and commit with this message.)
 :::
 
 :::step{type=recap}
 You can now:
 
 - read and filter history with `git log`: one line each, by author, by file, with the changes;
-- look inside any commit with `git show`;
+- look inside any commit with `git show`, and leave the pager with `q`;
 - find who last changed a line with `git blame`, and look at that commit;
-- find when text appeared or disappeared with `git log -S`.
+- find when text appeared or disappeared with `git log -S`;
+- find the commit that broke something with `git bisect`: start, bad, good, and `reset` at the end.
 
 Next, chapter 4: branches, for working on something new without disturbing anyone.
 

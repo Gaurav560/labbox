@@ -15,18 +15,22 @@ cover: cover.svg
 cover_credit: { by: "Logos: git", source: "devicon (MIT)" }
 # What a learner needs to know first (shown on the course page; owner, 24 November).
 before_you_start:
-  summary: Nothing about Git. You only need to be able to type commands in a terminal; the first chapter shows how.
+  summary: Nothing about Git, and almost nothing about the terminal. Chapter 1 explains the few commands you need there.
   needs:
-  - know: Typing commands in a terminal and moving between folders
-    why: Every Git command in the course runs in the terminal.
+  - know: Typing a command in a terminal and moving between folders
+    why: Every Git command in the course is typed there. Chapter 1 shows the basics; these two chapters go deeper.
     lab: linux-on-call
     where: chapters 1 and 2
-image: labbox/git-without-fear:v1
+image: labbox/git-without-fear:v2
 resources: xs
 workspace:
   mount_path: /workspace
   shell: /bin/bash
   network: lab
+  # Git shows long output in the pager less, as on a learner's own computer; chapter 2 explains it. LESS: F prints short
+  # output without the pager, R keeps the colours, X leaves the text on the screen. LESSSECURE: a command typed into
+  # the pager by mistake cannot write a file or open an editor, so Enter and q always lead out of it.
+  env: { PAGER: less, LESS: FRX, LESSSECURE: "1" }
 check:
   mode: live
   command: ["bash", "/check/tests/run_checks.sh"]
@@ -49,9 +53,9 @@ chapters:
     title: make the trails folder a repository
     xp: 10
     hints:
-    - The folder has files, but git does not know about it yet.
-    - One command, run inside the folder, creates the hidden .git folder.
-    - cd into 01-why-version-control/trails and run git init.
+    - "trails is an ordinary folder with two files in it. Git does not know it yet: git status in there says \"not a git repository\"."
+    - One command, run inside the folder, turns it into a repository. You used it on the folder practice in the worked example.
+    - Go into /workspace/01-why-version-control/trails and run git with the word init. Afterwards ls -a shows a .git folder.
     examples:
     - call: ls -a
       gives: .git is there
@@ -59,12 +63,12 @@ chapters:
     title: your first commit
     xp: 20
     hints:
-    - A commit saves what is staged. Nothing is staged yet.
-    - git add puts files in the staging area; git commit records them with a message.
-    - Add README.md and trails.md, then commit with -m and a message that says what they are.
+    - "The repository has no commit yet. A commit saves what is in the staging area, and that is still empty: git status calls both files untracked."
+    - "Two steps: git add puts files into the staging area, and git commit saves them together with a message."
+    - Write both file names after git add. Then git commit with -m and, in quotes, a message that says what the two files are.
     examples:
     - call: git log --oneline
-      gives: one commit
+      gives: one commit, with your message
 - id: 01-commit-branch-merge
   title: Commits
   file: chapters/02-commits.md
@@ -79,9 +83,9 @@ chapters:
     title: commit the safety rules
     xp: 20
     hints:
-    - 'git status shows rules.md as untracked: git does not know about it yet.'
-    - Stage only that file, then commit what is staged.
-    - Add rules.md by name, and give the commit a message that mentions the safety rules.
+    - "git status shows rules.md under \"Untracked files\": it is in the folder, but in no commit."
+    - Stage that one file by its name, and nothing else. Then commit what is staged.
+    - git add with the name rules.md, then git commit -m with a message that has the word rules in it.
     examples:
     - call: git log --oneline -1
       gives: your commit about the rules
@@ -89,12 +93,12 @@ chapters:
     title: commit one file, not the other
     xp: 20
     hints:
-    - Two files are changed, but only trails.md belongs in the next commit.
-    - 'git add takes file names: stage only the one you mean.'
-    - Stage trails.md alone, commit it, and leave notes.txt changed but not staged.
+    - Two files are changed, trails.md and notes.txt, but only the new trail belongs in the next commit.
+    - The staging area decides what goes into a commit. Stage by name only the file you mean, and do not use -a this time.
+    - Stage trails.md alone, and commit it with a message about Harishchandragad. If notes.txt got staged too, git restore --staged with its name takes it out again.
     examples:
-    - call: git status
-      gives: notes.txt still modified
+    - call: git status --short
+      gives: notes.txt, still changed
     - call: git show --stat
       gives: only trails.md
 - id: history
@@ -111,22 +115,22 @@ chapters:
     title: who changed Rajmachi's distance?
     xp: 20
     hints:
-    - The distance line says 51 km. Somebody changed it last.
-    - git blame shows, for every line of a file, the commit and the person who changed it last.
-    - Run git blame on trails.md, find the Rajmachi distance line, and write that name in answer-author.txt.
+    - The Rajmachi distance says 51 km, and somebody changed that line last. git log lists the commits of a file, but not who wrote which line.
+    - git blame shows, for every line of a file, which commit changed it last and who made that commit.
+    - Run git blame on trails.md, find the line with 51 km, and write the first name you see there into answer-author.txt, next to the trails folder.
     examples:
-    - call: cat answer-author.txt
+    - call: cat /workspace/03-history/answer-author.txt
       gives: a first name
   - id: find_commit
     title: which commit removed the water point?
     xp: 20
     hints:
-    - A line about Udhewadi village was there once and is gone now.
-    - git log -S finds the commits where a piece of text appeared or disappeared, newest first.
-    - Search for Udhewadi; of the two commits, the newer one removed it. Write its short hash in answer-commit.txt.
+    - A line about water in the village Udhewadi was in trails.md once, and now it is not. You need the commit that took it out.
+    - git log -S, followed by a piece of text in quotes, lists the commits where that text came or went.
+    - Search for Udhewadi. Of the two commits that come up, one added the line and the other removed it; git show tells you which is which. Write the hash of the one that removed it into answer-commit.txt.
     examples:
-    - call: cat answer-commit.txt
-      gives: a 7 character hash
+    - call: cat /workspace/03-history/answer-commit.txt
+      gives: a hash of 7 characters or more
 - id: branches
   title: Branches and merging
   file: chapters/04-branches.md
@@ -141,24 +145,24 @@ chapters:
     title: a branch for the monsoon page
     xp: 20
     hints:
-    - A branch is a separate line of work. One command makes it and moves you onto it.
-    - git switch -c makes a new branch. On it, create monsoon.md, then add and commit.
-    - Name the branch feature/monsoon, and put the line from the task in monsoon.md.
+    - You are on main, and main must stay as it is. The page needs a line of work of its own.
+    - Make the branch and move onto it first. Only then create the file, stage it and commit it, as you did with a page in practice.
+    - git switch -c with the name feature/monsoon, then the file monsoon.md with exactly the line from the task. The first line of git status must name your branch before you commit.
     examples:
-    - call: git log --oneline --all --graph
-      gives: two lines of work
-    - call: ls on main
+    - call: git log --oneline --graph --all
+      gives: your commit, one step above main
+    - call: ls, after switching to main
       gives: no monsoon.md yet
   - id: merge_combo
     title: merge the monsoon page into main
     xp: 20
     hints:
-    - You merge INTO the branch you are on, so go back to main first.
-    - git switch main, then git merge with the name of the branch that has the work.
-    - After the merge, ls on main shows monsoon.md, and git log shows the monsoon commit.
+    - The page is on feature/monsoon, and main does not have it yet. A merge brings it in.
+    - You always merge INTO the branch you are on. On which branch must you be when you do it?
+    - Go to main with git switch. Then git merge, with the name of the branch that has the work. ls shows monsoon.md afterwards.
     examples:
     - call: ls
-      gives: monsoon.md on main
+      gives: monsoon.md, on main
 - id: merge-conflicts
   title: Merge conflicts
   file: chapters/05-merge-conflicts.md
@@ -173,9 +177,9 @@ chapters:
     title: Ravi's GPS against Asha's map
     xp: 20
     hints:
-    - 'Merging ravi/rajmachi stops with a conflict: both sides changed the distance line.'
-    - 'Open trails.md: between the markers are both versions. Keep the right line, delete the markers.'
-    - Keep Ravi's 16 km line, remove all three marker lines, then git add trails.md and git commit.
+    - Both sides changed the distance of Rajmachi, so Git cannot decide, and the merge stops. That is normal. git status names the file that waits for you.
+    - Open trails.md. Above the row of equal signs is the text of main, below it the text of the other branch. The task says whose number is right.
+    - "Leave one distance line, the one with 16 km, and delete the three marker lines. Then stage the file and commit: the commit finishes the merge."
     examples:
     - call: grep Distance trails.md
       gives: 16 km for Rajmachi
@@ -185,12 +189,12 @@ chapters:
     title: two credits, both right
     xp: 20
     hints:
-    - 'Merging meera/readme conflicts in README.md: both sides added a line at the same place.'
-    - 'Neither side is wrong this time: the resolution keeps both lines.'
-    - Delete only the three marker lines so both credits stay, then add and commit.
+    - "This time the conflict is in README.md: both sides added a line at the same place."
+    - Nobody is wrong here. The right result has both lines.
+    - Delete only the three marker lines, so that both credits stay. Then stage README.md and commit.
     examples:
-    - call: tail -4 README.md
-      gives: both credits
+    - call: tail -n 4 README.md
+      gives: both credits, no markers
 - id: 02-undo-without-fear
   title: Undoing local work
   file: chapters/06-undo-local.md
@@ -206,24 +210,24 @@ chapters:
     title: take the secret out of the last commit
     xp: 20
     hints:
-    - The last commit is only on your machine, so you may change it. git show --stat shows what is in it.
-    - git rm --cached removes a file from git but keeps it on disk. A .gitignore line stops it coming back.
-    - Stage the removal and the .gitignore, then git commit --amend to replace the last commit instead of adding one.
+    - "The last commit has secrets.env in it. Only your machine has this commit, so you may replace it. A new commit on top would not help: the one below would still hold the key."
+    - "Three things, in this order: the file out of Git but still on the disk (git rm with --cached), its name in .gitignore, and then a corrected last commit (git commit with --amend)."
+    - After git rm --cached on secrets.env, write that name into .gitignore, stage .gitignore, and amend with --no-edit, which keeps the message.
     examples:
-    - call: git log --stat -1
-      gives: no secrets.env
+    - call: git show --stat
+      gives: .gitignore and README.md, no secrets.env
     - call: ls secrets.env
-      gives: still on disk
+      gives: still on the disk
   - id: discard_changes
     title: throw away an accident, keep the good edit
     xp: 20
     hints:
-    - trails.md was half deleted by accident; notes.md has an edit worth keeping. git diff shows both.
-    - git restore puts a file back as it was in the last commit. It takes file names.
-    - Restore trails.md only, and check with git status that notes.md is still modified.
+    - "Two files are changed: trails.md by accident, notes.md on purpose. git diff shows both."
+    - git restore puts a file back as it is in the last commit. It changes only the files you name.
+    - Name just one file, trails.md. Afterwards git status --short still shows notes.md as changed.
     examples:
-    - call: git status
-      gives: only notes.md modified
+    - call: git status --short
+      gives: only notes.md
 - id: undo-shared
   title: Undoing shared history
   file: chapters/07-undo-shared.md
@@ -238,23 +242,23 @@ chapters:
     title: undo the pushed Kalsubai mistake
     xp: 20
     hints:
-    - The bad commit is already on the server, so others may have it. Do not rewrite it; add a commit that undoes it.
-    - git log --oneline finds the commit's short hash. git revert makes a new commit with the opposite change.
-    - Revert the "Make Kalsubai easy" commit, keep the default message, check trails.md, then push.
+    - "Kalsubai says easy, and the commit that did it is already on the server. So do not rewrite that commit: add a new one that undoes it."
+    - git log --oneline shows the hash of "Make Kalsubai easy". git revert with a hash makes a commit with the opposite change.
+    - Revert that hash with --no-edit, look at the Kalsubai lines in trails.md, and then push, because the server needs the correction too.
     examples:
-    - call: grep -A2 Kalsubai trails.md
-      gives: 'Difficulty: hard'
+    - call: grep -A 3 Kalsubai trails.md
+      gives: "Difficulty: hard"
     - call: git log --oneline -1
-      gives: Revert ...
+      gives: Revert "Make Kalsubai easy"
   - id: rescue_commit
     title: rescue the commit a reset threw away
     xp: 20
     hints:
-    - A commit called Add Visapur was made and then removed with a hard reset. It is not on any branch.
-    - git reflog lists every place HEAD has been, including commits no branch points at any more.
-    - Find Add Visapur in the reflog and make a branch called rescued that points at it.
+    - No branch leads to the commit "Add Visapur" any more, so git log does not show it. But it is still in the repository.
+    - "git reflog lists every place where HEAD has been, newest first. Look for the line that says: commit: Add Visapur."
+    - "Copy the hash at the start of that line. git branch takes two words here: the new name, rescued, and then the hash."
     examples:
-    - call: git log --oneline rescued -1
+    - call: git log --oneline -1 rescued
       gives: Add Visapur
 - id: stash-and-clean
   title: Stash and clean
@@ -270,11 +274,11 @@ chapters:
     title: an urgent fix in the middle of your work
     xp: 20
     hints:
-    - You have half-written work on feature/lohagad. The fix is needed on main, now.
-    - git stash puts your uncommitted changes aside; git stash pop brings them back.
-    - Stash, switch to main, fix Sahyadry and commit, switch back to feature/lohagad, and pop.
+    - Your lines in trails.md are not committed. If you switch to main like this, they come with you, and they could end up in the fix.
+    - Put them into the stash first. Make the fix on main, in a commit of its own. Then go back to your branch and take your lines out of the stash.
+    - "In this order: git stash, then git switch to main, correct Sahyadry in README.md and commit, git switch back to feature/lohagad, and git stash with the word pop."
     examples:
-    - call: git log --oneline main -1
+    - call: git log --oneline -1 main
       gives: the spelling fix
     - call: git diff
       gives: your Lohagad lines, back
@@ -282,12 +286,12 @@ chapters:
     title: remove the junk, keep the idea
     xp: 20
     hints:
-    - 'Three untracked things: preview/, draft.tmp and ideas.md. Only the first two are junk.'
-    - git clean deletes untracked files; -n shows what it would delete without deleting.
-    - Preview with -n, then clean only preview and draft.tmp (name them, and -d for the folder).
+    - "Three things are untracked: preview, draft.tmp and ideas.md. Only the first two are junk."
+    - git clean deletes untracked files for good. With -n it only shows what it would delete, and -d counts folders in.
+    - Look with -n -d first. Then git clean with -f and -d, and at the end the names of the two things that may go.
     examples:
     - call: ls
-      gives: ideas.md is still there
+      gives: README.md, ideas.md, trails.md
 - id: remotes
   title: 'Remotes: push and pull'
   file: chapters/09-remotes.md
@@ -303,9 +307,9 @@ chapters:
     title: bring in Ravi's commit
     xp: 20
     hints:
-    - Ravi pushed a commit to the server after you cloned. Your copy does not know yet.
-    - git fetch downloads it; git pull downloads it and merges it into your branch.
-    - Run git pull on main, then git log --oneline to see Ravi's Harishchandragad commit.
+    - Ravi has pushed a commit to the server, but your copy has not heard of it. git status does not ask the server.
+    - git fetch downloads the news and leaves your branch alone. git pull also brings the news into your branch.
+    - Run git fetch, and look at git log --oneline main..origin/main to see what he added. Then run git pull on main.
     examples:
     - call: git log --oneline -1
       gives: Add Harishchandragad
@@ -313,12 +317,12 @@ chapters:
     title: push your own trail
     xp: 20
     hints:
-    - Add the Visapur section to trails.md and commit it on main.
-    - git push sends your new commits to the server's main.
-    - Commit, then push. git status should say your branch is up to date with origin/main.
+    - The server has no Visapur yet. Add the section at the end of trails.md and commit it on main. That is still only on your machine.
+    - "git push sends your new commits to the server. If the server refuses, it has something that you do not have: pull first."
+    - git commit -am with a message, then git push. After that, git status says that your branch is up to date with origin/main.
     examples:
-    - call: git status -sb
-      gives: '## main...origin/main'
+    - call: git status
+      gives: up to date with 'origin/main'
 - id: pull-request
   title: A pull request, end to end
   file: chapters/10-pull-request.md
@@ -333,22 +337,22 @@ chapters:
     title: push a branch for review
     xp: 20
     hints:
-    - Reviewed work lives on its own branch, pushed to the server.
-    - Make feature/torna, commit the Torna section, then push the branch with -u.
-    - git push -u origin feature/torna creates the branch on the server and links your copy to it.
+    - The Torna section needs a branch of its own, and the server must get that branch. main stays as it is.
+    - Make feature/torna with git switch -c, add the section to trails.md, and commit. The first push of a new branch needs more than just git push.
+    - git push with -u, then the name of the remote, origin, then the name of the branch. git branch -vv shows the link afterwards.
     examples:
-    - call: git branch -r
-      gives: origin/feature/torna
+    - call: git branch -vv
+      gives: "[origin/feature/torna] next to your branch"
   - id: merge_reviewed
     title: fix what the review asked, then merge
     xp: 20
     hints:
-    - The reviewer asked for Torna's best season. Changes from a review go on the same branch.
-    - Commit the fix on feature/torna and push. Then merge the branch into main.
-    - 'On main: git merge feature/torna, then git push, so the server''s main has the reviewed work.'
+    - "The review asks for one more line: the best season for Torna. It goes on the same branch, in a new commit, and to the server."
+    - "First on feature/torna: add the line, commit, push. Then on main: merge the branch, and push main as well."
+    - Go to main, run git merge with the name of the branch, and then git push. git log --oneline origin/main must show both of your Torna commits.
     examples:
-    - call: git log --oneline --graph -4
-      gives: the merge on main
+    - call: git log --oneline origin/main
+      gives: both Torna commits
 - id: rebase
   title: Rebase or merge?
   file: chapters/11-rebase.md
@@ -363,19 +367,19 @@ chapters:
     title: put your branch on top of the latest main
     xp: 20
     hints:
-    - main moved on after feature/sinhagad started. Rebase replays your commits on top of the new main.
-    - 'On feature/sinhagad: git rebase main.'
-    - Afterwards git log --oneline --graph --all shows one straight line.
+    - main has two commits that the branch does not have. The graph of all branches shows the fork.
+    - Stand on the branch that should move, feature/sinhagad. The name you write after git rebase is the place where it should go.
+    - "You are on feature/sinhagad, and the place to go is main: one word after git rebase. Then the graph is one straight line."
     examples:
     - call: git log --oneline --graph --all
-      gives: a straight line
+      gives: one straight line
   - id: squash_commits
     title: three wip commits become one
     xp: 20
     hints:
-    - '"wip", "wip again" and "done Sinhagad" say nothing to a reader. Make them one commit.'
-    - git rebase -i main lets you squash commits; git reset --soft main then one commit also works.
-    - Whichever way, end with one commit ahead of main, with a clear message like "Add Sinhagad".
+    - wip, wip again and done Sinhagad are one idea. The branch must have exactly one commit more than main.
+    - "Two ways: an interactive rebase onto main, where you change words in the list; or a soft reset to main and one new commit. The second way needs a branch that already sits on top of main."
+    - "With git rebase -i: leave pick on the first line and write squash on the other two. In the second editor window delete the old messages, and write your own on the first line, such as Add Sinhagad."
     examples:
     - call: git log --oneline main..feature/sinhagad
       gives: one commit
@@ -393,22 +397,22 @@ chapters:
     title: find the tree of the last commit
     xp: 20
     hints:
-    - 'A commit points at a tree: a snapshot of the folder.'
-    - git cat-file -p HEAD prints the commit itself, and its first line names its tree.
-    - Copy the tree's hash (at least 7 characters) into answer-tree.txt, next to the trails folder.
+    - A commit does not hold the files itself. It points at a tree, the list of the folder, and it names that tree by its hash.
+    - git cat-file -p prints an object. Give it the last commit, whose name is HEAD.
+    - The first line of the answer begins with the word tree. Write the hash behind it into answer-tree.txt, next to the trails folder.
     examples:
-    - call: cat answer-tree.txt
+    - call: cat /workspace/12-inside-git/answer-tree.txt
       gives: a hash
       note: not the commit's
   - id: blob_hash
     title: find the blob of trails.md
     xp: 20
     hints:
-    - A tree lists its files, each with a blob hash.
-    - git cat-file -p on the tree's hash lists its entries.
-    - Copy the hash on the trails.md line into answer-blob.txt.
+    - The tree of the last commit lists the files of the folder, each with the hash of its blob.
+    - Print the tree with git cat-file -p. You have its hash from the task before.
+    - Take the hash from the line that ends with trails.md, not from the one with README.md, and write it into answer-blob.txt, next to the trails folder.
     examples:
-    - call: cat answer-blob.txt
+    - call: cat /workspace/12-inside-git/answer-blob.txt
       gives: a hash
 - id: good-habits
   title: 'Good habits: ignore, tag, release'
@@ -425,22 +429,22 @@ chapters:
     title: ignore what must never be committed
     xp: 20
     hints:
-    - node_modules/, build.log and .env must never be committed. git status lists them as untracked.
-    - A .gitignore file lists patterns, one per line; a folder ends with a slash.
-    - Write the three patterns (a folder, all .log files, .env), then commit the .gitignore.
+    - git status shows .env, build.log and node_modules as untracked. One careless git add . would commit all three.
+    - A file called .gitignore, at the top of the repository, lists what Git should leave alone, one pattern per line. A slash at the end means a folder, and a star stands for any characters.
+    - "You need three lines: one for the folder node_modules, one for every name that ends in .log, and one for .env. Then commit the file .gitignore itself."
     examples:
-    - call: git status
-      gives: only .gitignore to commit
+    - call: git status --short
+      gives: nothing
   - id: tag_release
     title: tag the first release
     xp: 20
     hints:
-    - The commit "Ready for the first release" is version 1.0.
-    - 'An annotated tag has a message and an author: git tag -a with -m.'
-    - Tag that commit, by its hash, as v1.0. git show v1.0 shows the tag and its commit.
+    - "The commit \"Ready for the first release\" is version 1.0, but nothing says so yet: git tag prints no tags."
+    - "A release gets an annotated tag: git tag with -a, the name, and -m with a message. Which commit does it mark if you say nothing more?"
+    - Find the hash of "Ready for the first release" with git log --oneline, and write it at the very end of the git tag command. The name is v1.0.
     examples:
-    - call: git show v1.0
-      gives: tag v1.0 and the release commit
+    - call: git show --stat v1.0
+      gives: tag v1.0, your message, the release commit
 - id: capstone
   title: 'Capstone: rescue a messy repository'
   file: chapters/14-capstone.md
@@ -455,19 +459,21 @@ chapters:
     title: remove the leaked credentials from history
     xp: 20
     hints:
-    - Two commits are not pushed yet; the first added credentials.json, the second only removed it again.
-    - Rewriting unpushed commits is fine. git log origin/main..main shows which ones those are.
-    - Squash the two local commits into one that never had the file, for example with git reset --soft origin/main.
+    - "Two commits are not pushed. The older one added credentials.json, the newer one removed it: so the key is still in the older one."
+    - "The two may become one clean commit. Either go back to the last pushed commit and keep the changes staged, or squash the two in an interactive rebase. The last pushed commit has a name: origin/main."
+    - A soft reset to origin/main leaves only tips.md staged. Commit it with a clear message. After that, git log --oneline -- credentials.json prints nothing.
     examples:
-    - call: git log main -- credentials.json
+    - call: git log --oneline -- credentials.json
       gives: nothing
   - id: capstone_release
     title: merge the maps feature and release v2.0
     xp: 20
     hints:
-    - Merge feature/maps into the cleaned main.
-    - Tag the result as v2.0, annotated, then push main and the tag.
-    - 'git push origin main, then git push origin v2.0: tags are not pushed by default.'
+    - "The server still has the old main, and no v2.0. Three things are missing: the maps page on main, the tag, and the pushes."
+    - On the clean main, merge feature/maps first and tag the result after that, with an annotated tag. A plain git push does not send tags.
+    - "After the merge: git tag -a with the name v2.0 and a message. Then push main to origin, and push the tag to origin by its name."
     examples:
     - call: git ls-remote --tags origin
       gives: v2.0
+    - call: git status
+      gives: up to date with 'origin/main'

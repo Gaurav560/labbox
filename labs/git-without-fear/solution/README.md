@@ -1,9 +1,5 @@
-# Trails: Git without fear
+# Solutions of Git without fear, for the tests of this lab
 
-Trails is a small website about treks in the Sahyadri hills, written by three friends. Every chapter has its own
-folder with its own practice repository, made fresh when you open the chapter:
-
-    cd /workspace/02-commits/trails && git status
-
-Some chapters also have a `server/` folder: a repository standing in for GitHub. If a practice repository gets into a
-state you do not want, press Reset lab to start the chapter's repositories again.
+One folder for each chapter, with the same name as the chapter's folder in the workspace. Its `apply.sh` does the tasks of
+the chapter with the commands that the chapter teaches. `labbox test-lab git-without-fear` runs it after the chapter's
+setup (`setup/NN.sh`, in the image under `/lab/setup`): before it every task must fail, after it every task must pass.

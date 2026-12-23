@@ -21,163 +21,231 @@ Build the monsoon page on its own branch, then merge it into main.
 :::
 
 :::step{type=concept title="A branch is just a name for a commit"}
-Here is the surprising truth that makes branches easy: **a branch is only a label pointing at a commit**. It does
-not copy any files. You can see it for yourself: in this chapter's repository, `main` is a tiny file in `.git`
-holding one commit hash.
+Here is the surprising truth that makes branches easy: **a branch is only a label pointing at a commit**. It does not
+copy any files. `main` itself is nothing more than such a label. Look at the branches of this chapter's practice
+repository:
 
-```text
-$ cd /workspace/04-branches/trails
-$ git branch
-* main
+```bash run
+cd /workspace/04-branches/practice
+git branch
 ```
 
-`git branch` lists the branches; the `*` marks the one you are on. Making a new one and moving onto it is one
-command:
+```text
+* main
+  meera/tips
+```
+
+`git branch` lists the branches, and the `*` marks the one you are on. There are two: `main`, and one that belongs to
+Meera (you will meet it later in this chapter). Making a new branch and moving onto it is one command:
+
+```bash run
+git switch -c feature/lohagad
+```
 
 ```text
-$ git switch -c feature/lohagad
 Switched to a new branch 'feature/lohagad'
 ```
 
-`git switch` moves you to a branch; `-c` creates it first. (Older tutorials use `git checkout -b`, which does the
-same thing.) The name `feature/...` is just a habit many teams follow; the slash has no special meaning.
+`git switch` moves you to a branch; `-c` creates it first. (Older tutorials use `git checkout -b`, which does the same
+thing.) The name `feature/...` is just a habit that many teams follow; the slash has no special meaning.
 
-When you commit on a branch, **that branch's label moves forward** to the new commit. The other branches stay where
-they were. One more name to know: **HEAD** means "where I am now": it normally points at the branch you are on.
+When you commit on a branch, **that branch's label moves forward** to the new commit. The other branches stay where they
+were. One more name to know: **HEAD** means "where I am now". It normally points at the branch you are on. That is what
+`(HEAD -> main)` told you in the last three chapters.
 
 :::diagram{name="git-branch-pointer"}
 A branch is a label on a commit; committing moves the label of the branch you are on, and HEAD follows you.
 :::
 
-**Check yourself:** you make a branch and then make no commits on it. How many copies of your files exist? (Still
-one. The new branch is just a second label on the same commit.)
+**Check yourself:** you make a branch and then make no commits on it. How many copies of your files exist? (Still one.
+The new branch is just a second label on the same commit.)
 :::
 
 :::step{type=example title="Worked example: a branch, a commit, a merge"}
-Here is the whole life of a small branch, Lohagad, in a scratch copy (only to read; your task uses another name).
-The two older hashes, `ad08525` and `46beb8c`, are the same in your repository; the new ones were made on the day we
-ran it, so yours would differ.
-After `git switch -c feature/lohagad`, one commit is made on the branch, and the history shows two labels:
+Here is the whole life of a small branch. You are in the practice repository, on `feature/lohagad` from the step before.
+Add a new trail to the end of `trails.md`, and commit it:
+
+```bash run
+cd /workspace/04-branches/practice
+printf '\n## Lohagad\n- Distance: 8 km\n' >> trails.md
+git commit -am 'Add Lohagad'
+```
 
 ```text
-$ git log --oneline --graph --all --decorate
-* a45b8d4 (HEAD -> feature/lohagad) Add Lohagad
+[feature/lohagad 5c127ce] Add Lohagad
+ 1 file changed, 3 insertions(+)
+```
+
+(`printf` prints a text, and each `\n` in it starts a new line. `>>` adds what is printed to the **end** of a file; a
+single `>` would replace the whole file. Typing the lines in the editor and saving does the same. `-am` stages the
+changed file and commits it, as in chapter 3.)
+
+Git's answer names the branch: `feature/lohagad`. Now look at the history. `--graph` draws lines between the commits:
+
+```bash run
+git log --oneline --graph
+```
+
+```text
+* 5c127ce (HEAD -> feature/lohagad) Add Lohagad
 * ad08525 (main) Add Rajmachi and Kalsubai
 * 46beb8c Add the README
 ```
 
-`HEAD -> feature/lohagad`: you are on the branch, which points at the new commit. `main` still points one commit
-behind. Now switch back to main, and look for Lohagad in the file:
+You are on the branch, which points at your new commit. `main` still points one commit behind. (The two older hashes are
+the same for everyone. Yours for "Add Lohagad" is different, because it includes the moment you commit.)
+
+Now go back to main, and look for Lohagad in the file. `grep -c` counts the lines that contain a word:
+
+```bash run
+git switch main
+grep -c Lohagad trails.md
+```
 
 ```text
-$ git switch main
 Switched to branch 'main'
-$ grep -c Lohagad trails.md
 0
 ```
 
-Zero: on main, the file is exactly as main left it. Switching branches rewrites your working folder to match the
-branch. Your work is not lost; it is on the other branch. To bring it in, **merge** it into the branch you are on:
+Zero. On main, the file is exactly as main left it: switching branches rewrites the files in your folder to match the
+branch. Your work is not lost, it is on the other branch. To bring it in, **merge** it into the branch you are on:
+
+```bash run
+git merge feature/lohagad
+```
 
 ```text
-$ git merge feature/lohagad
-Updating ad08525..a45b8d4
+Updating ad08525..5c127ce
 Fast-forward
  trails.md | 3 +++
  1 file changed, 3 insertions(+)
-$ git log --oneline --graph --all --decorate
-* a45b8d4 (HEAD -> main, feature/lohagad) Add Lohagad
+```
+
+```bash run
+git log --oneline --graph
+```
+
+```text
+* 5c127ce (HEAD -> main, feature/lohagad) Add Lohagad
 * ad08525 Add Rajmachi and Kalsubai
 * 46beb8c Add the README
 ```
 
-**Fast-forward** means main had not moved since the branch started, so Git simply slid the `main` label forward to
-the branch's commit. No new commit was needed; both labels now point at `a45b8d4`.
+**Fast-forward** means that main had not moved since the branch started, so Git simply slid the `main` label forward to
+the branch's commit. No new commit was needed. Both labels now point at the same one.
 
-The rule to remember: **you merge another branch INTO the branch you are on.** Always switch to the receiving
-branch first.
+The rule to remember: **you merge another branch INTO the branch you are on.** Always switch to the receiving branch
+first.
+
+**Git and your editor.** Git changes files on disk, behind the editor's back. If `trails.md` was open when you switched,
+wait a few seconds: the editor here notices, and its tab shows the new text. Had you typed something that was not saved
+yet, it asks which of the two texts to keep. Read that question: saving an old text would write it over Git's work.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 You are on `feature/monsoon` and run `git merge main`. What happens?
 :::
-- [ ] main receives the monsoon work
-- [x] feature/monsoon receives whatever is new on main; main does not change
-- [ ] Git refuses: you can only merge into main
+- [ ] main receives the monsoon work, because you named main
+- [ ] Git refuses, because you can only merge into main
+- [x] feature/monsoon receives whatever is new on main
 :::explain
-A merge always changes the branch you are on. Merging main into your feature branch is a common way to catch up with
-others' work, but to publish your work you switch to main and merge the feature into it.
+A merge always changes the branch you are **on**; main does not move. Merging main into your own branch is a common way to
+catch up with the others. To publish your work, you switch to main and merge your branch into it.
 :::
 :::
 
 :::step{type=task task=combo_branch title="Your turn: a branch for the monsoon page"}
-In `/workspace/04-branches/trails`:
+Now Meera's monsoon page, in the Trails repository:
 
-1. Make a branch called `feature/monsoon` and move onto it.
-2. Create `monsoon.md` containing exactly this line:
-   `Monsoon treks: carry a raincoat and check the forecast`
-3. Add and commit it **on the branch**.
+```bash run
+cd /workspace/04-branches/trails
+```
 
-`git log --oneline --graph --all --decorate` should show your branch one commit ahead of main.
+1. Make a branch called `feature/monsoon`, and move onto it.
+2. On the branch, create a file `monsoon.md` with exactly this line:
 
-Step by step:
+```text
+Monsoon treks: carry a raincoat and check the forecast
+```
 
-1. `git switch -c feature/monsoon` (Git answers `Switched to a new branch 'feature/monsoon'`).
-2. `echo 'Monsoon treks: carry a raincoat and check the forecast' > monsoon.md`.
-3. `git add monsoon.md`, then `git commit -m 'Add a monsoon page'`.
-4. `git branch` now shows `* feature/monsoon` with the star, and `main` without it.
+3. Commit the new file **on the branch**.
 
-The usual slip: **`git branch feature/monsoon` instead of `git switch -c`.** `git branch NAME` makes the label but
-leaves you on main, so your commit lands on main. Check notices and says so; press Reset lab and start with
-`git switch -c`.
+(You can make the file in the editor, or with `echo '...' > monsoon.md`. It is a new file, so `git commit -am` does not
+see it: chapter 2 told you why.)
+
+You are done when `git branch` shows the star at `feature/monsoon`, and `git log --oneline --graph --all` shows your
+commit one step above `main`. (`--all` shows every branch, not only the one you are on.)
+
+The usual slip: **`git branch feature/monsoon` instead of `git switch -c`.** `git branch NAME` makes the label but leaves
+you on main, so your commit lands on main. Check notices and says so. To begin again, run `bash /lab/setup/04.sh`, then
+`cd /workspace/04-branches/trails`.
 
 Press **Check**.
 :::
 
 :::step{type=concept title="When both sides moved: a merge commit"}
-A fast-forward only works when the receiving branch has not moved. Usually it has: while Meera worked on her branch,
-Asha committed to main. Then history has **forked**, and Git makes a **merge commit**: a commit with **two
-parents**, joining both lines.
+A fast-forward only works when the receiving branch has not moved. Usually it has. In the practice repository, Meera
+wrote a tips page on her branch `meera/tips`, while main received your Lohagad commit. Look at both with `--all`:
 
-Here it is in the scratch copy: a `feature/tips` branch with one commit, while main got a commit of its own:
+```bash run
+cd /workspace/04-branches/practice
+git log --oneline --graph --all
+```
 
 ```text
-$ git log --oneline --graph --all --decorate
-* c704507 (feature/tips) Add tips
-| * 05b838c (HEAD -> main) Reword the README
+* 5c127ce (HEAD -> main, feature/lohagad) Add Lohagad
+| * 3678808 (meera/tips) Add a tips page
 |/
-* a45b8d4 (feature/lohagad) Add Lohagad
 * ad08525 Add Rajmachi and Kalsubai
 * 46beb8c Add the README
 ```
 
-Two lines, starting from the same commit. Merge tips into main:
+Two lines of work start from the same commit, `ad08525`: the history has **forked**. No label can simply slide forward now.
+Git makes a **merge commit** instead: a commit with **two parents**, which joins both lines. Merge Meera's branch into
+main:
+
+```bash run
+git merge --no-edit meera/tips
+```
 
 ```text
-$ git merge --no-edit feature/tips
 Merge made by the 'ort' strategy.
- tips.md | 1 +
- 1 file changed, 1 insertion(+)
+ tips.md | 4 ++++
+ 1 file changed, 4 insertions(+)
  create mode 100644 tips.md
-$ git log --oneline --graph --all --decorate
-*   44ffb0a (HEAD -> main) Merge branch 'feature/tips'
+```
+
+```bash run
+git log --oneline --graph --all
+```
+
+```text
+*   3983e1f (HEAD -> main) Merge branch 'meera/tips'
 |\
-| * c704507 (feature/tips) Add tips
-* | 05b838c Reword the README
+| * 3678808 (meera/tips) Add a tips page
+* | 5c127ce (feature/lohagad) Add Lohagad
 |/
-* a45b8d4 (feature/lohagad) Add Lohagad
 * ad08525 Add Rajmachi and Kalsubai
 * 46beb8c Add the README
 ```
 
-The new commit `44ffb0a` joins both lines. Git combined the two sides by itself, because they changed different
-files ("ort" is the name of Git's merge method). `--no-edit` accepted the default message; without it, Git opens
-the editor so you can write one.
+The new commit on top joins both lines. Git combined the two sides by itself, because they changed different files.
+("ort" is the name of Git's merge method.) `--no-edit` accepts the message that Git suggests. Without it, Git opens the
+editor so you can write your own; in nano, **Ctrl+X** accepts the text as it stands.
 
-A merged branch can be deleted; its commits stay in history: `git branch -d feature/tips` answered
-`Deleted branch feature/tips (was c704507).` `-d` refuses to delete a branch whose work is not merged yet, which
-protects you.
+A merged branch has done its job, and you can delete its label. Its commits stay in the history:
+
+```bash run
+git branch -d meera/tips
+```
+
+```text
+Deleted branch meera/tips (was 3678808).
+```
+
+`-d` protects you: if the branch has work that is not merged anywhere yet, Git refuses with `error: the branch '...' is not
+fully merged`.
 
 :::diagram{name="git-merge"}
 A fast-forward slides the label; when both sides moved, a merge commit with two parents joins them.
@@ -185,17 +253,17 @@ A fast-forward slides the label; when both sides moved, a merge commit with two 
 :::
 
 :::step{type=task task=merge_combo title="Your turn: merge the monsoon page"}
-Bring the monsoon page into `main`: switch to main, and merge `feature/monsoon` into it.
+The monsoon page is ready. In `/workspace/04-branches/trails`, bring it into `main`.
 
-Afterwards, `ls` on main should show `monsoon.md`, and `git log --oneline --graph --all --decorate` should show main
-at the monsoon commit. Was your merge a fast-forward?
+Before you type, answer one question: which branch must you be on? Your prompt does not tell you, but `git status` and
+`git branch` do.
 
-Step by step: `git switch main`, then `git merge feature/monsoon`. Git answers `Updating ad08525..` and
-`Fast-forward`: nobody committed to main while you worked, so the label just slid forward.
+You are done when `ls` on main shows `monsoon.md`, and `git log --oneline --graph --all` shows `main` at the monsoon
+commit. Read what Git answered to your merge: was it a fast-forward, and why?
 
-The usual slip: **`git merge main` while still on the feature branch.** Git answers `Already up to date.`, because
-the branch already has everything main has, and main is unchanged. Check says `main does not have the
-feature/monsoon commits yet`. Switch to main first, then merge the feature into it.
+The usual slip: **`git merge main` while you are still on the feature branch.** Git answers `Already up to date.`, because
+the branch already has everything that main has, and main does not change. Check says `main does not have the
+feature/monsoon commits yet`. Nothing is broken; go to the receiving branch first.
 
 Press **Check**.
 :::
@@ -204,12 +272,12 @@ Press **Check**.
 :::question
 What does a branch contain?
 :::
-- [ ] A full copy of every file
-- [x] Just the hash of one commit; the files come from that commit and its history
-- [ ] The list of changes since main
+- [ ] A copy of every file, made when the branch was created
+- [x] Only the hash of one commit
+- [ ] The list of changes that were made since main
 :::explain
-`cat .git/refs/heads/main` prints one hash (40 characters, here the merge commit's). That is all a branch is, which is why making one
-is instant, even in a huge repository.
+The files come from that commit and the commits before it. That is why making a branch is instant, even in a huge
+repository. You can see the hash yourself: `cat .git/refs/heads/main` prints 40 characters and nothing else.
 :::
 :::
 
@@ -217,27 +285,64 @@ is instant, even in a huge repository.
 :::question
 When does `git merge` make a fast-forward instead of a merge commit?
 :::
-- [x] When the branch you are on has not moved since the other branch started
-- [ ] When the branches changed different files
-- [ ] Always, on main
+- [x] When the branch you are on has no new commits since the other one started
+- [ ] When the two branches changed different files
+- [ ] When the branch you are on is called main
 :::explain
-If nothing new happened on the receiving branch, there is nothing to join: Git just moves its label forward. When
-both sides have new commits, it needs a merge commit.
+If nothing new happened on the receiving branch, there is nothing to join: Git just moves its label forward. When both
+sides have new commits, it needs a merge commit.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: HEAD, detached HEAD, and branch habits"}
-**HEAD is a file too.** `cat .git/HEAD` answers `ref: refs/heads/main`: HEAD points at a branch, which points at a
-commit. When you commit, Git moves the branch HEAD points at.
+**Labels and HEAD are small files.** Look at them in the practice repository (`cat` prints a file):
 
-**Detached HEAD.** `git switch --detach a45b8d4` (or `git checkout a45b8d4`) puts HEAD on a commit directly, not on a
-branch. You can look around and even commit, but those commits belong to no branch, and switching away leaves them
-behind (chapter 7 shows how to find them again). To keep work from there, make a branch: `git switch -c name`.
+```bash run
+cd /workspace/04-branches/practice
+cat .git/HEAD
+cat .git/refs/heads/main
+```
 
-**Habits that keep teams calm.** Keep branches short-lived (days, not months), so merges stay small. Name them for
-what they do (`feature/monsoon`, `fix/kalsubai-season`). Merge main into a long branch now and then, so the final
-merge holds no surprises. Many teams never commit straight to main at all: every change arrives through a reviewed
-branch (chapter 10).
+```text
+ref: refs/heads/main
+3983e1fec0c1335f4059b2367905a7605cbd1834
+```
+
+HEAD points at a branch, and the branch points at a commit. When you commit, Git moves the branch that HEAD points at.
+(Git 3.0 will keep all the labels of a new repository together in a format called reftable, so these files will not be
+there, but a branch is still a name for one commit.)
+
+**Detached HEAD.** You can also stand on a commit directly, not on a branch:
+
+```bash run
+git switch --detach ad08525
+git status
+```
+
+```text
+HEAD is now at ad08525 Add Rajmachi and Kalsubai
+HEAD detached at ad08525
+nothing to commit, working tree clean
+```
+
+Your folder now shows that old version, and you can look around. You can even commit, but such commits belong to no
+branch, and switching away leaves them behind (chapter 7 shows how to find them again). To keep work from there, make a
+branch on the spot with `git switch -c NAME`. (Many tutorials write `git checkout ad08525`. It does the same, and prints a
+long note about the "detached HEAD state". That note is advice, not an error.) Go back to main:
+
+```bash run
+git switch main
+```
+
+```text
+Previous HEAD position was ad08525 Add Rajmachi and Kalsubai
+Switched to branch 'main'
+```
+
+**Habits that keep teams calm.** Keep branches short-lived (days, not months), so merges stay small. Name them for what
+they do (`feature/monsoon`, `fix/kalsubai-season`). Merge main into a long branch now and then, so the final merge holds
+no surprises. Many teams never commit straight to main at all: every change arrives through a reviewed branch
+(chapter 10).
 :::
 
 :::step{type=recap}
@@ -246,7 +351,7 @@ You can now:
 - explain that a branch is a label on a commit, and HEAD is where you are;
 - make a branch and move onto it with `git switch -c`, and move between branches with `git switch`;
 - merge a branch into the one you are on, and tell a fast-forward from a merge commit;
-- read `git log --oneline --graph --all --decorate`, and delete a merged branch with `git branch -d`.
+- read `git log --oneline --graph --all`, and delete a merged branch with `git branch -d`.
 
 Next, chapter 5: what happens when two branches change the same line.
 
