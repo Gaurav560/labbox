@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""basket-data <chapter>: puts a chapter's data into the lab's Redis again, as it was on your first visit.
+
+    basket-data 13
+
+Use it when you deleted or changed something by mistake, or when the lab's servers were restarted after a break.
+It never touches your files in /workspace. LabBox runs this same script the first time you open a chapter.
+"""
+import json
+import os
+import sys
+import time
+from contextlib import contextmanager
+
+import redis
+
+r = redis.Redis(host=os.environ.get("REDIS_HOST", "redis"), decode_responses=True, socket_timeout=60)
+
+
+@contextmanager
+def room():
+    """Lift the memory limit while the data is loaded, then put it back."""
+    limit = r.config_get("maxmemory")["maxmemory"]
+    r.config_set("maxmemory", 0)
+    try:
+        yield
+    finally:
+        r.config_set("maxmemory", limit)
+
+
+def fill(count, add, size=2000):
+    """Call add(pipeline, i) for i = 1 to count, a few thousand commands per trip."""
+    for start in range(1, count + 1, size):
+        pipe = r.pipeline(transaction=False)
+        for i in range(start, min(start + size, count + 1)):
+            add(pipe, i)
+        pipe.execute()
+
+
+def drop_cached_pages():
+    """Chapter 14 fills Redis with cached pages. Later chapters need the room, and a cache may always go."""
+    batch = []
+    for key in r.scan_iter("cache:page:*", count=1000):
+        batch.append(key)
+        if len(batch) == 1000:
+            r.unlink(*batch)
+            batch = []
+    if batch:
+        r.unlink(*batch)
+
+
+def wait_until_freed():
+    """UNLINK frees memory in the background: wait until it is really gone before counting it."""
+    for _ in range(100):
+        if not r.info("memory")["lazyfree_pending_objects"]:
+            break
+        time.sleep(0.05)
+
+
+def chapter_2():
+    """The egg stock, and what an old import script left behind."""
+    r.set("stock:eggs", 120)
+    for i in range(1, 6):
+        r.set(f"tmp:import:{i}", f"row {i}")
+
+
+def chapter_3():
+    """A session without a timer, and a promotion that ends in an hour."""
+    r.set("session:7f3a", '{"customer": 42, "store": "kothrud"}')
+    r.set("promo:diwali", "20% off mangoes", ex=3600)
+
+
+def chapter_5():
+    """This month's customers of Basket's two stores."""
+    r.delete("customers:kothrud", "customers:baner")
+    r.sadd("customers:kothrud", "asha", "ravi", "meera", "kabir", "priya", "dev")
+    r.sadd("customers:baner", "ravi", "sana", "priya", "arjun", "dev", "zoya")
+
+
+def chapter_12():
+    """Two payments that a worker read ten minutes ago and never finished."""
+    r.delete("payments:stream")
+    ids = [r.xadd("payments:stream", {"order": "o101", "amount": 120}), r.xadd("payments:stream", {"order": "o102", "amount": 45})]
+    r.xgroup_create("payments:stream", "billing", "0")
+    r.xreadgroup("billing", "worker-crashed", {"payments:stream": ">"}, count=2)
+    r.xclaim("payments:stream", "billing", "worker-crashed", 0, ids, idle=600_000, retrycount=1)
+
+
+def chapter_13():
+    """Last night's report jobs, what the slow log caught of them, and the slow log switched off afterwards."""
+    drop_cached_pages()
+    r.unlink("report:2025", "report:pages", "report:visitors")
+    with room():
+        fill(100_000, lambda p, i: p.zadd("report:2025", {f"order:{i}": i}))
+        fill(60_000, lambda p, i: p.rpush("report:pages", f"page:{i}"))
+        fill(40_000, lambda p, i: p.sadd("report:visitors", f"visitor:{i}"))
+    r.config_set("slowlog-log-slower-than", 500)
+    r.config_set("slowlog-max-len", 128)
+    for _ in range(10):  # a busy computer can stretch any single command: play the night again until its order is clear
+        r.slowlog_reset()
+        r.zrange("report:2025", 0, -1, withscores=True)
+        r.smembers("report:visitors")
+        r.lrange("report:pages", 0, -1)
+        took = {e["command"].split()[1].decode(): e["duration"] for e in r.slowlog_get(10)}
+        if len(took) == 3 and took["report:2025"] > 1.3 * max(took["report:pages"], took["report:visitors"]):
+            break
+    r.config_set("slowlog-log-slower-than", -1)
+    r.unlink("report:pages", "report:visitors")
+
+
+def chapter_14():
+    """The incident: a log nobody trimmed, a cache that took the rest, and a Redis that refuses writes."""
+    budget = 64 * 1024 * 1024
+
+    def over():
+        """Bytes above the budget, counted the way Redis decides: its own write buffers do not count."""
+        info = r.info("memory")
+        return info["used_memory"] - info["mem_not_counted_for_evict"] - budget
+
+    r.config_set("maxmemory", budget)
+    r.config_set("maxmemory-policy", "noeviction")
+    drop_cached_pages()
+    r.unlink("debug:log")
+    wait_until_freed()
+    with room():
+        for customer in (41, 42, 43, 44, 45):
+            r.hset(f"cart:{customer}", mapping={"rice": 2, "dal": 1})
+        fill(260_000, lambda p, i: p.rpush("debug:log", f"request {i} " + "x" * 80))
+    page = 0
+    for _ in range(20):
+        with room():
+            while over() < 1_000_000:  # cached pages, each with a lifetime, until it is full
+                pipe = r.pipeline(transaction=False)
+                for page in range(page + 1, page + 501):
+                    pipe.set(f"cache:page:{page}", "c" * 1000, ex=7200)
+                pipe.execute()
+        time.sleep(0.5)  # what the loading itself needed is given back
+        if over() > 500_000:
+            break
+    r.config_resetstat()
+
+
+def chapter_15():
+    """Somebody "made Redis faster" by switching off everything that writes to disk."""
+    drop_cached_pages()
+    for _ in range(100):  # a save that is still running would count as a new one
+        info = r.info("persistence")
+        if not info["rdb_bgsave_in_progress"] and not info["aof_rewrite_in_progress"]:
+            break
+        time.sleep(0.1)
+    r.config_set("appendonly", "no")
+    r.config_set("save", "")
+    r.config_resetstat()
+    with room():
+        r.set("lab:ch15:saves", r.info("persistence")["rdb_saves"])
+
+
+def chapter_16():
+    """A second Redis server, on its own and empty."""
+    drop_cached_pages()
+    second = redis.Redis(host="replica", decode_responses=True, socket_timeout=60)
+    second.replicaof("NO", "ONE")
+    second.flushall()
+
+
+def chapter_17():
+    """The evening of the incident: 30,000 sessions, one huge analytics key, and a slow log that already saw trouble."""
+    drop_cached_pages()
+    r.unlink("analytics:raw")
+    with room():
+        fill(30_000, lambda p, i: p.set(f"session:s{i}", json.dumps({"customer": i})))
+        fill(150_000, lambda p, i: p.hset("analytics:raw", f"event:{i}", json.dumps({"customer": i % 5000, "page": "rice"})))
+    r.config_set("slowlog-log-slower-than", 1000)
+    r.config_set("slowlog-max-len", 128)
+    r.config_resetstat()
+    r.slowlog_reset()
+    for _ in range(2):  # the report that runs at night
+        r.hgetall("analytics:raw")
+
+
+CHAPTERS = {name.removeprefix("chapter_"): work for name, work in list(globals().items()) if name.startswith("chapter_")}
+
+
+def main():
+    number = sys.argv[1].lstrip("0") if len(sys.argv) == 2 else ""
+    if number not in CHAPTERS:
+        sys.exit(f"Usage: basket-data <chapter>, for example basket-data 13\nChapters with data of their own: {', '.join(CHAPTERS)}")
+    try:
+        CHAPTERS[number]()
+    except redis.RedisError as e:
+        sys.exit(f"That did not work: {e}")
+    print(f"Chapter {number}'s data is in Redis again, as on your first visit. Your files were not touched.")
+
+
+if __name__ == "__main__":
+    main()

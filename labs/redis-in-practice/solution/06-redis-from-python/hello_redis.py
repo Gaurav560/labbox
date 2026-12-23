@@ -6,7 +6,7 @@ import os
 
 import redis
 
-# One connection, opened once. REDIS_HOST is "redis" in this lab.
+# The client: made once, used everywhere. REDIS_HOST is "redis" in this lab.
 r = redis.Redis(host=os.environ.get("REDIS_HOST", "redis"))
 
 r.set("greeting", "Hello from Python")

@@ -10,7 +10,8 @@ This has a name: a **cache stampede**, or the **thundering herd problem**. It is
 systems fall over: the cache is fine 99.99% of the time, and in the one moment it is empty, the whole crowd runs
 straight past it to the system it was protecting.
 
-Every year more than a million wildebeest cross the Mara River in East Africa, and when the first ones go, the whole herd follows at once. To the system behind a cache, a stampede of requests looks just the same.
+Every year hundreds of thousands of wildebeest cross the Mara River in East Africa, and when the first ones go, the whole
+herd follows at once. To the system behind a cache, a stampede of requests looks just the same.
 
 :::photo{src="/lesson-images/redis/wildebeest-crossing.webp" alt="A dense herd of wildebeest pouring down a dusty riverbank into a brown river, splashing as they cross" credit="Naturaltracksafaris" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File:Wildebeests_migration_crossing.jpg"}
 Wildebeest crossing the Mara River during the great migration.
@@ -22,25 +23,25 @@ together.
 :::
 :::
 
-:::step{type=try title="Watch a stampede" file="09-stampede/stampede.py" line="17-26"}
+:::step{type=try title="Watch a stampede" file="09-stampede/stampede.py" line="21-40"}
 `stampede.py` in this chapter's folder recreates the sale: it empties the cache for one item, sends **30 requests
 at the same moment** to your app, and counts how many reached the catalogue.
 
-Stop the previous chapter's app and start this one (it already has the cache and the counters from chapters 7
-and 8):
+Stop another chapter's app if one is still running (**Ctrl+C** in its terminal), and start this one. It already has the
+cache and the counters from chapters 7 and 8:
 
 ```bash run
 cd /workspace/09-stampede && uvicorn app:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-In a second terminal:
+In a **second terminal** (the + button), where you can stay for the rest of the chapter:
 
 ```bash run
 cd /workspace/09-stampede && python3 stampede.py paneer
 ```
 
 ```text
-30 requests for paneer: 30 answered in 1.9 s
+30 requests for paneer: 30 answered in 1.7 s
 catalogue calls: 30
 ```
 
@@ -57,7 +58,8 @@ What is missing is **coordination**. Thirty requests each decided on their own "
 What we want is: **one** of them asks, and the other 29 wait a moment for its answer.
 
 Redis can make that decision for us, with a tiny **lock**: a key that only one request can create.
-Chapter 2's deep dive mentioned `SET ... NX`, "set only if it does **not** exist". Watch it in `redis-cli`:
+Chapter 2's deep dive mentioned `SET ... NX`, "set only if it does **not** exist". Open `redis-cli` in the second terminal
+and watch it (`>` is its prompt, shortened):
 
 ```text
 > SET lock:price:paneer 1 NX EX 5
@@ -115,16 +117,22 @@ None
 2. `ex=600` makes the lock expire after ten minutes, longer than a report takes, in case a worker crashes.
 3. The winner removes the lock when it is done. The others do nothing.
 
-The stampede is the same shape, with one difference: the losers do not give up. They **wait and read the cache
-again**, because they still need the price. A loop like this does that, with a limit so nobody waits forever:
+The stampede is the same shape, with one difference: the losers do not give up. They still need the answer, so they
+**wait and look again**. Suppose the finished report is kept in the key `report:today`, and somebody opens the report page
+while it is still being built:
 
 ```python
-for _ in range(50):
-    time.sleep(0.1)
-    cached = r.get(key)
-    if cached is not None:
-        return ...  # the winner's answer
+def todays_report():
+    for _ in range(20):
+        report = r.get("report:today")
+        if report is not None:
+            return report  # the winner has finished it
+        time.sleep(0.5)
+    return build_report()  # nobody finished it: do it ourselves
 ```
+
+The loop looks, rests half a second, and looks again, at most 20 times. The limit is important: without it, one crashed
+winner would leave the others waiting for ever.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -132,37 +140,48 @@ for _ in range(50):
 The winner takes the lock, asks the catalogue, and crashes before storing the price or removing the lock. The lock
 was set with `EX 5`. What happens to the 29 waiting requests?
 :::
-- [ ] They wait forever
-- [x] The lock expires within 5 seconds; a waiter that runs out of patience asks the catalogue itself
-- [ ] They all get an error at once
+- [x] They wait a few seconds at most, then ask themselves
+- [ ] They wait for ever, because nobody removes the lock
+- [ ] They get an error at the moment when the winner crashes
 :::explain
-That is what the lock's lifetime is for: a crashed winner cannot block everyone. Combined with a limited wait
-loop (50 tries of 100 ms), every request gets an answer, at worst a few seconds late.
+Redis removes the lock after 5 seconds, so a crashed winner cannot block everyone. And each waiter looks only a limited
+number of times (50 tries of 100 ms in the task below) before it asks the catalogue itself. Every request gets an answer,
+at worst a few seconds late.
 :::
 :::
 
 :::step{type=task task=stampede_lock title="Your turn: survive the stampede"}
 Change `price()` in `09-stampede/app.py` so that on a miss, only one request asks the catalogue:
 
-1. On a miss, try to take a lock `lock:price:<item>` with `SET ... NX` and a short lifetime (5 seconds).
-2. If you got it: ask the catalogue, store the price and count the miss as now, then **delete the lock** (a
-   `try`/`finally` makes sure it is deleted even if something fails).
+1. On a miss, try to take a lock called `lock:price:<item>`, with a lifetime of 5 seconds.
+2. If you got it: ask the catalogue, store the price and count the miss as now, then **delete the lock**. Python's
+   `try: ... finally: ...` runs the `finally` part in every case, so the lock is deleted even if something fails.
 3. If you did not: wait 0.1 s and look in Redis again, up to 50 times. When the price appears, count a hit and
    return it. If it never appears, ask the catalogue yourself.
 
-Run `python3 stampede.py paneer` again: it should say `catalogue calls: 1`. Press **Check**.
+(`time.sleep` needs an `import time` at the top of the file. If the same four lines appear twice in your code, you can
+move them into a function of their own.)
 
-The usual slip, tried in this lab: checking the lock and taking it in **two** commands, `if r.get(lock) is None:`
-and then `r.set(lock, "1", ex=5)`. That is chapter 2's read-then-write race again. Two requests can both see "no
-lock" before either sets it. We ran Check twice on that version: once 2 catalogue calls, once 1. Check allows 2,
-because a machine this small rarely shows more, but under real load many requests would slip through the gap. Only
-`nx=True` makes "is it free?" and "take it" one step.
+Run `python3 stampede.py paneer` again: it should say `catalogue calls: 1`. (If it says `No answer on port 8000` instead, the
+app could not load your file. The last lines in the app's terminal say which line stops it: chapter 6 shows how to read them.)
+Press **Check**.
+
+The usual slip: checking the lock and taking it in **two** commands, first a `GET`, then a `SET`. That is chapter 2's
+read-then-write race again: two requests can both see "no lock" before either of them sets it. On a computer this small it
+often goes well by luck, and under real load many requests would slip through the gap. So Check also looks at the commands
+that your app sends to Redis, and wants "is it free?" and "take it" in one step.
 :::
 
 :::step{type=concept title="A herd of expiries: why lifetimes need jitter"}
-There is a quieter version of the same problem. Look at what this lab's app did when six prices were cached at
-the same moment (for example right after a deploy, or when the home page loads six items at once), each with
-`EX 60`:
+There is a quieter version of the same problem. It shows when several prices are cached at the same moment, for example
+right after a deploy, or when the home page loads six items at once. Play that moment:
+
+```bash run
+items="rice dal mangoes eggs atta onions"
+for it in $items; do redis-cli DEL price:$it > /dev/null; done
+(for it in $items; do curl -sS localhost:8000/price/$it > /dev/null & done; wait)
+for it in $items; do echo "$it $(redis-cli TTL price:$it)"; done
+```
 
 ```text
 rice 60
@@ -173,75 +192,103 @@ atta 60
 onions 60
 ```
 
+(The second line empties the cache. The third asks for all six prices at once: `&` sends each request into the background,
+and `wait` waits until all have an answer. The last line prints how many seconds each price has left.)
+
 Six prices, six identical lifetimes. Sixty seconds from now they all expire **in the same second**, so the next
 visitor misses six times at once, and the catalogue gets a burst. Then they are all cached again together, with
 identical lifetimes again, and a minute later the burst repeats. On a real shop with thousands of items cached
 in the first second after a deploy, these bursts can last for hours.
 
-The fix is beautifully simple: give each key a slightly **random** lifetime, called **jitter**. Instead of exactly
-60 seconds, pick anything between 45 and 60:
+The fix is beautifully simple: give each key a slightly **random** lifetime, called **jitter**. Say a shop signs in
+thousands of people at 9 in the morning, and every session lives for 30 minutes. At half past nine they would all have to
+sign in again, in the same second. With jitter, each session gets between 25 and 30 minutes:
 
 ```python
 import random
 
-random.randint(45, 60)
+r.set(f"session:{token}", customer, ex=random.randint(1500, 1800))
 ```
 
-`randint(45, 60)` gives a whole number from 45 to 60, both included. Six calls in this lab gave
-`[57, 50, 58, 48, 57, 51]`. The expiries spread out over fifteen seconds, the catalogue sees a gentle trickle
-instead of a burst, and the worst case for a stale price is still one minute.
+`randint(1500, 1800)` gives a random whole number from 1500 to 1800, both included. Six calls in this lab gave
+`[1675, 1584, 1767, 1757, 1769, 1633]`. The expiries spread out over five minutes, the slow system sees a gentle
+trickle instead of a burst, and no session lives longer than before.
 :::
 
 :::step{type=task task=jitter_ttl title="Your turn: spread out the expiries"}
 In the same `price()`, store each price with a **random** lifetime between **45 and 60** seconds instead of the
-fixed 60. (Python's `random` module needs an `import random` at the top of the file.)
+fixed 60. The worst case for an old price must stay one minute. (Python's `random` module needs an `import random` at the
+top of the file.)
 
-Cache a few prices at once (open several in parallel, or run the stampede script for different items) and look at
-their TTLs: they should differ. Press **Check**: it caches six prices at the same moment and compares their
-lifetimes.
+Run the six-price commands from the step before again and look at the numbers: they should differ. Press **Check**: it
+caches six prices at the same moment and compares their lifetimes.
 
-The usual slip, tried in this lab: `random.uniform(45, 60)`, which gives a decimal like 51.7. redis-py refuses it:
-`DataError: ex must be datetime.timedelta or int`, so every request fails with a 500. `randint` gives whole
-seconds.
+The usual slip is a random number with decimals, such as 51.7, which `random.uniform` gives. redis-py refuses it with
+`DataError: ex must be datetime.timedelta, int, or a digit string`, so every request fails with a 500. The lifetime must
+be a whole number of seconds.
 :::
 
 :::step{type=try title="The stampede, tamed"}
-With both tasks done, here is what this lab's app did. The stampede first:
+With both tasks done, look at everything together. Set the two counters back, then the stampede first:
+
+```bash run
+redis-cli DEL stats:price:hits stats:price:misses; cd /workspace/09-stampede && python3 stampede.py paneer
+```
 
 ```text
-30 requests for paneer: 30 answered in 1.8 s
+(integer) 1
+30 requests for paneer: 30 answered in 1.6 s
 catalogue calls: 1
 ```
 
-The same 30 requests, the same total time (everyone still waits for one catalogue answer), but **one** call
-instead of thirty: one fee instead of thirty, and no burst on the catalogue. Then six prices cached together:
+(The first number says how many of the two counters there were to delete. Yours may be 2.) The same 30 requests, and
+everyone still waits for one catalogue answer, but it is **one** call instead of thirty: one fee instead of thirty, and
+no burst on the catalogue. Now six prices cached together:
 
-```text
-rice 55
-dal 48
-mangoes 60
-eggs 45
-atta 54
-onions 60
+```bash run
+items="rice dal mangoes eggs atta onions"
+for it in $items; do redis-cli DEL price:$it > /dev/null; done
+(for it in $items; do curl -sS localhost:8000/price/$it > /dev/null & done; wait)
+for it in $items; do echo "$it $(redis-cli TTL price:$it)"; done
 ```
 
-The expiries are now spread over fifteen seconds instead of landing in one (two of them happen to share 60,
-which is fine: what matters is that they no longer all arrive together). A run tonight gave 45, 49, 46, 51, 52 and
-46: different numbers each time, because they are random. And the counters agree with the story: `MGET stats:price:hits stats:price:misses`
-answered 29 hits and 7 misses: the stampede's 29 waiters were served from the cache (hits), and the 7 misses were
-the stampede's single winner plus the six new prices.
+```text
+rice 49
+dal 57
+mangoes 55
+eggs 58
+atta 59
+onions 47
+```
+
+The expiries are now spread out instead of landing in one second. Yours are different numbers each time, because they are
+random, and two of them may be the same. That is fine: what matters is that they no longer all arrive together. Do the
+counters agree with the story?
+
+```bash run
+redis-cli MGET stats:price:hits stats:price:misses
+```
+
+```text
+1) "29"
+2) "7"
+```
+
+29 hits: the stampede's waiters, who were served from the cache. 7 misses: the stampede's single winner, plus the six new
+prices.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why does `SET lock NX` pick exactly one winner, even when 30 requests send it at the same instant?
 :::
-- [ ] redis-py retries the losers
-- [x] Redis runs commands one at a time: the first `SET NX` creates the key, and every later one finds it there
-- [ ] Each request locks for a different number of seconds
+- [ ] redis-py sends the losers' commands again a moment later
+- [ ] The last request to arrive overwrites the lock of the others
+- [x] Redis runs them one after another, and only the first one finds the key missing
 :::explain
-There is no gap between "is the key there?" and "create it" inside one command, so two requests can never both
-see "not there". The same one-at-a-time rule made `INCR` safe in chapter 2.
+Redis runs the 30 commands one after another. The first creates the key, and every later one finds it there. There is no
+gap between "is the key there?" and "create it" inside one command, so two requests can never both see "not there". The
+same one-at-a-time rule made `INCR` safe in chapter 2.
 :::
 :::
 
@@ -250,9 +297,9 @@ see "not there". The same one-at-a-time rule made `INCR` safe in chapter 2.
 Prices are cached with `EX 60`. What does adding jitter (a random lifetime from 45 to 60 seconds) change about the
 worst case for a stale price?
 :::
-- [ ] It makes stale prices last longer
-- [x] Nothing: a copy still lives 60 seconds at most, it just expires at a less predictable moment
-- [ ] It removes stale prices completely
+- [ ] It gets worse, because some copies now live longer
+- [x] Nothing: 60 seconds is still the most
+- [ ] It disappears, because no copy is old any more
 :::explain
 The upper limit stays at 60 seconds, so the promise to the pricing team is unchanged. Jitter only spreads the
 expiries out, so they do not all arrive together.

@@ -10,7 +10,7 @@ language: python
 track: databases
 tags: [redis, python, caching, performance]
 level: beginner
-estimated_minutes: 770
+estimated_minutes: 780
 cover_scene: "A grocery delivery app's backend: a glowing red Redis cube beside a server, a stopwatch showing under one millisecond, delivery bags on a shelf."
 cover: cover.svg
 cover_credit: { by: "Logos: redis,python", source: "devicon (MIT)" }
@@ -27,7 +27,7 @@ before_you_start:
     why: You talk to Redis with redis-cli in the terminal from the first chapters.
     lab: linux-on-call
     where: chapters 1 and 2
-image: labbox/redis-in-practice:v1
+image: labbox/redis-in-practice:v2
 resources: s
 workspace:
   mount_path: /workspace
@@ -38,7 +38,7 @@ preview:
   - { name: "Basket API", port: 8000, path: "/docs" }
 services:
   - name: redis
-    image: redis:7.4
+    image: redis:8.12.2
     # 64 MB budget for data; the container gets room above it for incidents and background saves.
     resources: { cpus: 1, memory: 256m, pids_limit: 64 }
     command: [redis-server, --appendonly, "yes", --maxmemory, 64mb, --repl-diskless-sync-delay, "0"]
@@ -46,7 +46,7 @@ services:
     ready: [redis-cli, ping]
   # Chapter 16: a second server, which the learner turns into a replica.
   - name: replica
-    image: redis:7.4
+    image: redis:8.12.2
     resources: { cpus: 0.5, memory: 256m, pids_limit: 64 }
     command: [redis-server, --appendonly, "no", --save, "", --dir, /tmp]  # /tmp: writable for the first sync
     ready: [redis-cli, ping]
@@ -55,6 +55,7 @@ check:
   command: ["bash", "/check/tests/run_checks.sh"]
   timeout_seconds: 90
   network: none
+  mount_workspace: ro  # when the app does not answer: read app.py (never run it) and name the line that stops it
 chapters:
 - id: why-redis
   title: Why Redis exists
@@ -72,7 +73,7 @@ chapters:
     - 'Store only the number: SET bench:latency_ms followed by the avg it printed (a decimal like 0.21 is fine).'
     examples:
     - call: GET bench:latency_ms
-      gives: '"0.08"'
+      gives: '"0.21"'
       note: your own number
   - id: measure_redis
     title: measure how many GETs and SETs a second Redis serves
@@ -83,10 +84,10 @@ chapters:
     - 'Store the two whole numbers it printed: bench:get_per_sec and bench:set_per_sec (no commas, no decimals needed).'
     examples:
     - call: GET bench:get_per_sec
-      gives: '"203665"'
+      gives: '"62774"'
       note: your own number
     - call: GET bench:set_per_sec
-      gives: '"195312"'
+      gives: '"35473"'
       note: your own number
 - id: 01-what-redis-is
   title: Your first keys
@@ -172,7 +173,7 @@ chapters:
     hints:
     - TTL promo:diwali shows its timer is counting down. You want the opposite of EXPIRE.
     - One command removes a key's timer and keeps its value.
-    - After it, TTL promo:diwali should answer -1, and GET still shows the offer.
+    - 'The command is PERSIST, followed by the key. After it, TTL answers -1, and GET still shows the offer.'
     examples:
     - call: TTL promo:diwali
       gives: '-1'
@@ -259,7 +260,7 @@ chapters:
     - ZADD takes score member pairs. ZINCRBY adds to one member's score.
     - ZADD sales:today 120 mangoes 80 rice 45 dal, then give dal 5 more with ZINCRBY.
     examples:
-    - call: ZREVRANGE sales:today 0 -1 WITHSCORES
+    - call: ZRANGE sales:today 0 -1 REV WITHSCORES
       gives: mangoes 120, rice 80, dal 50
 - id: 05-redis-from-python
   title: Redis from Python
@@ -320,7 +321,7 @@ chapters:
     hints:
     - After a price change, Redis still holds the old price for up to a minute.
     - The catalogue is the source of truth. The cached copy just has to go.
-    - 'Removing the cached value is enough: the next read misses and asks the catalogue again.'
+    - 'Removing the copy is enough: redis-py does that with its delete method, and the key is the one that price() reads.'
     examples:
     - call: PUT /price/bread 50, then GET /price/bread
       gives: '{"item": "bread", "price": 50}'
@@ -498,8 +499,8 @@ chapters:
     title: find the slowest command in the slow log
     xp: 20
     hints:
-    - SLOWLOG GET shows the slowest commands Redis caught, newest first.
-    - Each entry shows an id, a time, the duration in microseconds, and the command with its arguments.
+    - SLOWLOG GET shows the commands that took too long. The newest comes first, not the slowest.
+    - The first four parts of an entry are an id, a time, the duration in microseconds, and the command with its arguments.
     - Find the entry with the biggest duration. Store its key in answer:slow_key and its command in answer:slow_command.
     examples:
     - call: GET answer:slow_key
@@ -510,9 +511,9 @@ chapters:
     title: switch the slow log back on, at 10 ms
     xp: 20
     hints:
-    - CONFIG GET slowlog* shows two settings. A negative threshold means nothing is logged.
+    - CONFIG GET slowlog* shows the settings of the slow log. A negative threshold means nothing is logged.
     - 'slowlog-log-slower-than is in microseconds: 10 ms is 10000. slowlog-max-len is how many entries it keeps.'
-    - CONFIG SET slowlog-log-slower-than 10000, and CONFIG SET slowlog-max-len 1000.
+    - Two CONFIG SET commands, one for each of the two settings. Each takes the setting's name, then its new number.
     examples:
     - call: CONFIG GET slowlog-log-slower-than
       gives: '10000'
@@ -532,28 +533,33 @@ chapters:
     hints:
     - INFO memory shows how much memory is used. redis-cli --bigkeys finds the biggest key of each type.
     - MEMORY USAGE tells you how many bytes one key takes.
-    - 'One key is far bigger than the rest. Remove it without blocking Redis: UNLINK.'
+    - One key is far bigger than the rest. UNLINK followed by its name removes it without blocking Redis.
     examples:
     - call: SET lab:test ok
       gives: OK
       note: writes work again
-    - call: the debug log
+    - call: the key that filled Redis
       gives: gone
+    - call: EXISTS cart:41 cart:42 cart:43 cart:44 cart:45
+      gives: '5'
+      note: the carts are still there
   - id: eviction_policy
     title: evict cache entries, never real data
     xp: 20
     hints:
     - 'CONFIG GET maxmemory-policy says noeviction: when Redis is full, it refuses writes.'
     - Cache entries have a TTL; carts, sessions and counters do not. Some policies only evict keys with a TTL.
-    - 'CONFIG SET maxmemory-policy volatile-lru: evict the least recently used key that has an expiry.'
+    - 'The name of the policy has two parts: which keys may go at all (volatile: only those with a TTL), and which of them goes first (lru).'
     examples:
     - call: CONFIG GET maxmemory-policy
-      gives: volatile-lru
-      note: or another volatile- policy
+      gives: a policy that only touches keys with a TTL
+    - call: a full Redis, and one more cached page
+      gives: an old page goes, no cart does
 - id: 11-persistence
   title: Persistence
   file: chapters/15-persistence.md
-  minutes: 40
+  minutes: 50
+  folder: 15-persistence
   setup:
   - bash
   - /lab/setup/15.sh
@@ -564,20 +570,23 @@ chapters:
     hints:
     - 'CONFIG GET appendonly says no: only snapshots (if any) protect the data.'
     - The append-only file logs every write. appendfsync decides how often it is flushed to disk.
-    - CONFIG SET appendonly yes, and CONFIG SET appendfsync everysec.
+    - Two CONFIG SET commands. appendonly takes yes or no, and appendfsync takes always, everysec or no.
     examples:
     - call: CONFIG GET appendonly
       gives: 'yes'
     - call: CONFIG GET appendfsync
       gives: everysec
   - id: fresh_snapshot
-    title: take a snapshot now
+    title: take a snapshot now, and plan the next ones
     xp: 20
     hints:
-    - Persistence was off, so the last snapshot on disk is old.
-    - BGSAVE writes a snapshot in the background, while Redis keeps serving.
-    - Run BGSAVE, then LASTSAVE shows when the newest snapshot finished.
+    - Persistence was off, so the last snapshot on disk is old, and CONFIG GET save is empty, so no other would follow by itself.
+    - BGSAVE writes a snapshot in the background, while Redis keeps serving. LASTSAVE shows when the newest one finished.
+    - 'The schedule is the setting save: pairs of seconds and changes, all in one text in quotes. An hour with 1 change is the pair 3600 1. The other two pairs follow it.'
     examples:
+    - call: CONFIG GET save
+      gives: three pairs of numbers
+      note: no longer empty
     - call: INFO persistence
       gives: rdb_last_bgsave_status:ok
     - call: LASTSAVE
@@ -596,7 +605,7 @@ chapters:
     hints:
     - redis-cli -h replica talks to the second server. INFO replication shows its role.
     - REPLICAOF host port turns a server into a copy of another one.
-    - 'On the replica: REPLICAOF redis 6379. Then write a key on redis and read it on the replica.'
+    - Send REPLICAOF to the second server (redis-cli -h replica), followed by the name of the main server and its port, 6379.
     examples:
     - call: redis-cli -h replica INFO replication
       gives: role:slave, master_link_status:up
@@ -610,7 +619,6 @@ chapters:
     examples:
     - call: key_slot() of both key names
       gives: the same number
-      note: 4672 for {customer:42}
 - id: 13-production-capstone
   title: 'Capstone: production is slow'
   file: chapters/17-capstone.md

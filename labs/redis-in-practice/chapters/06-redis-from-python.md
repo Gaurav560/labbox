@@ -4,9 +4,9 @@ never type Redis commands. The Basket **app** does, thousands of times a second,
 server.
 
 In this part you build that app's backend, one chapter folder at a time: customer profiles, cached prices, a
-report of what the cache saves, protection against stampedes, safe counters, locks and order streams. Every
-chapter's code lives in its own folder, like `06-redis-from-python/`, and the check calls your running app over
-HTTP exactly the way the real Basket app would.
+report of what the cache saves, protection against stampedes, safe counters and locks. Every chapter's code lives in
+its own folder, like `06-redis-from-python/`, and Check calls your running app over HTTP exactly the way the real
+Basket app would.
 
 This chapter starts with the basics: connecting from Python, what Redis answers look like there, and the one
 hidden cost that surprises everyone the first time: the **round trip**.
@@ -20,7 +20,7 @@ Serve customer profiles straight from Redis, and make a 2000 row import fast by 
 Python talks to Redis through a **client library** called `redis-py` (you import it as `redis`). It is already
 installed in this lab. Look at `hello_redis.py`, on the right.
 
-**Line 10** opens the connection:
+**Line 10** creates the client, the object through which your program talks to Redis:
 
 ```python
 r = redis.Redis(host=os.environ.get("REDIS_HOST", "redis"))
@@ -31,11 +31,12 @@ environment variable `REDIS_HOST` also holds. (In production it would be an addr
 `basket-cache.internal`.) The default port, 6379, needs no mention.
 
 You make this object **once**, at the top of your program, and use it everywhere. Behind it, redis-py keeps a
-small **pool** of open connections and reuses them, because opening a new network connection for every command
-would cost more than the command itself.
+small **pool** of open connections. It opens the first one when you send your first command, and then uses it again and
+again, because opening a new network connection for every command would cost more than the command itself.
 
 **Lines 12 and 13** are the `SET` and `GET` you know, as Python methods: every Redis command is a method with the
-same name in lower case (`r.incr`, `r.hset`, `r.zadd`, and so on).
+same name in lower case (`r.incr`, `r.hset`, `r.zadd`, and so on). One name is different: `DEL` is `r.delete(...)`, because
+`del` is already a word of the Python language itself.
 
 Now the surprise. By default, redis-py gives you **bytes**, not text, because a Redis value can be any bytes at
 all. **Line 16** makes a second client with `decode_responses=True`, which turns every answer into a normal Python
@@ -67,7 +68,7 @@ Try changing line 12 to store your own name, and run it again.
 
 :::step{type=example title="Worked example: a hash, as Python sees it"}
 Chapter 4's hash commands work the same way in Python. Here is what redis-py answered in this lab for Asha's
-profile, and for a customer that does not exist (this code is only to read; it is not in your project):
+profile, and for a customer who does not exist (this code is only to read; it is not in your project):
 
 ```python
 r = redis.Redis(host="redis", decode_responses=True)
@@ -102,18 +103,21 @@ Now the real app. `app.py` is a small web API built with **FastAPI**: each funct
 cd /workspace/06-redis-from-python && uvicorn app:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-`uvicorn` is the web server that runs FastAPI apps; `app:app` means "the `app` object in `app.py`"; `--reload`
-restarts it whenever you save the file. It prints:
-
 ```text
-INFO:     Started server process [975]
+INFO:     Will watch for changes in these directories: ['/workspace/06-redis-from-python']
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [31] using WatchFiles
+INFO:     Started server process [33]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
-INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
 ```
 
-Leave it running, and open a **second terminal** (the + button) to call it. First give Asha a profile, then ask
-the API for it:
+`uvicorn` is the web server that runs FastAPI apps; `app:app` means "the `app` object in `app.py`"; `--reload`
+restarts it whenever you save a file in the folder, so you never have to do that yourself. "Application startup
+complete" is the line to wait for.
+
+This terminal is now busy with the app. Leave it running, and open a **second terminal** (the + button) to call it.
+First give Asha a profile, then ask the API for it:
 
 ```bash run
 redis-cli HSET customer:42 name Asha orders 8 tier gold
@@ -125,22 +129,67 @@ curl -i localhost:8000/customers/42
 
 ```text
 HTTP/1.1 501 Not Implemented
-...
+date: Wed, 23 Dec 2026 22:31:49 GMT
+server: uvicorn
+content-length: 28
+content-type: application/json
+
 {"detail":"Not written yet"}
 ```
 
-**501** means "not implemented": look at lines 18 to 22 on the right, the function only raises an error. That is
-your first task. (You can also open the API's own page, **Basket API** in the preview, to try every endpoint in
-the browser.)
+`-i` makes curl show the first lines of the answer too. **501** means "not implemented": look at lines 18 to 22 on the
+right, the function only raises an error. That is your first task. (You can also open the API's own page, **Basket API** in
+the preview, to try every endpoint in the browser.)
+:::
+
+:::step{type=concept title="When the app stops answering"}
+From now on you change `app.py` while the app is running. Sooner or later you will save it with a mistake inside, and what
+happens then looks strange the first time: `curl` waits and waits, and nothing comes back. (**Ctrl+C** ends the waiting.)
+
+`uvicorn` is still running and keeps the port open, but it could not load your file, so there is no app that could answer. It
+has written the reason into the **first** terminal. The message is long, and you only need its **end**. Here somebody forgot
+a colon:
+
+```text
+  File "/workspace/06-redis-from-python/app.py", line 21
+    if not profile
+                  ^
+SyntaxError: expected ':'
+```
+
+Read it from the bottom up. The last line says **what** is wrong. The lines above it say **where**: the file, the number of
+the line, and the line itself. Correct the line and save. `uvicorn` loads the file again by itself, and the words
+`Application startup complete` tell you that the app is back.
+
+There is a second way to stop the whole app, and it is harder to see. Perhaps you like to try a function with an extra line at
+the bottom of the file, such as `print(customer(42))`. That line stands outside every function, so it runs each time the app
+starts. If it ends in an error, the app does not start at all. With `customer()` as it is now, the terminal then says:
+
+```text
+  File "/workspace/06-redis-from-python/app.py", line 36, in <module>
+    print(customer(42))
+          ^^^^^^^^^^^^
+  File "/workspace/06-redis-from-python/app.py", line 22, in customer
+    raise HTTPException(status_code=501, detail="Not written yet")
+fastapi.exceptions.HTTPException: 501: Not written yet
+```
+
+(`<module>` means "outside every function".) Repair such a line or take it out again. Better still, try your functions from
+the second terminal with `curl`, as the lessons do. An error then ends only that one request: `curl` gets
+`Internal Server Error`, the app keeps running, and the end of the message in the first terminal names the line, just as
+here.
+
+If you press **Check** while the app does not answer, it says so, and it names the line that stops your app when it can find
+it in the file.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 `r.hgetall("customer:7")` runs for a customer who does not exist. What does it give?
 :::
-- [ ] `None`
-- [x] `{}`, an empty dict
-- [ ] It raises an exception
+- [ ] `None`, like `r.get` for a missing key
+- [ ] It raises a `KeyError`
+- [x] `{}`, a dict without any fields
 :::explain
 For a missing hash, `hgetall` answers an empty dict. Test it with `if not profile:` and answer 404.
 :::
@@ -149,7 +198,9 @@ For a missing hash, `hgetall` answers an empty dict. Test it with `if not profil
 :::step{type=task task=profile_api title="Your turn: profiles from Redis"}
 Write `GET /customers/{cid}` in `app.py`:
 
-1. Read the whole hash `customer:<cid>` (for example `customer:42`) with one command.
+1. Read the whole hash `customer:<cid>` (for example `customer:42`) with one command. The number comes from the URL and is in
+   the variable `cid`. Python puts a variable into a text with an **f-string**: when `store` is `"baner"`, `f"stock:{store}"`
+   is `stock:baner`.
 2. If it is empty, raise `HTTPException(status_code=404, detail=...)`.
 3. Otherwise return `{"id": cid, "name": ..., "orders": ..., "tier": ...}`, with `orders` as an **int**.
 
@@ -157,9 +208,9 @@ Save the file (uvicorn reloads it), and try `curl localhost:8000/customers/42` a
 back as `{"id":42,"name":"Asha","orders":8,"tier":"gold"}`, with `8` a number (no quotes), and customer 7 should get
 `404 Not Found`. Press **Check**: it creates a customer of its own with a random id, and asks your API.
 
-The usual slips, each one tried in this lab:
+The usual slips:
 
-- Returning `profile["orders"]` as it came: the answer shows `"orders": "12"`, in quotes, and Check says orders must
+- Returning `profile["orders"]` as it came: the answer shows `"orders":"8"`, in quotes, and Check says orders must
   be a number, not text.
 - Leaving out the empty test: for customer 7, `profile["name"]` on an empty dict raises a `KeyError`, and FastAPI
   answers `500 Internal Server Error` instead of 404. A missing customer is not a crash; say so with 404.
@@ -173,25 +224,28 @@ Each call is a **round trip**: Python sends one command over the network, then *
 then sends the next. Remember chapter 1: Redis needs a microsecond or two to do the work, and the rest of the
 round trip is the network. So this loop spends almost all its time waiting.
 
-Here is what it cost in this lab, measured three times, next to what Redis itself counted (`INFO stats` has a field
-`total_reads_processed`: how many times Redis has read a message from the network since it started; we read it before
-and after each import):
+You can watch it happen. Redis counts how many times it has read something from the network since it started:
+`total_reads_processed`, in `INFO stats`. Look at that number before and after one import (your app must be running). The
+`curl` in the middle starts the import: `-sS` hides its progress table but not its errors, and `-w` prints how long the
+request took:
 
-| Run | Time for POST /import | Network reads Redis made |
-|---|---|---|
-| 1 | 67 ms | 2003 |
-| 2 | 75 ms | 2001 |
-| 3 | 54 ms | 2001 |
+```bash run
+redis-cli INFO stats | grep total_reads; curl -sS -w "  %{time_total} s\n" -X POST localhost:8000/import; redis-cli INFO stats | grep total_reads
+```
 
-(We measured again tonight: 68, 68 and 57 ms, and 2003, 2001 and 2001 reads.)
+```text
+total_reads_processed:2036
+{"imported":2000}  0.174189 s
+total_reads_processed:4038
+```
 
-Two thousand reads: one for every row. 60 milliseconds sounds harmless, but this lab's Redis sits on the same
-machine as your app, a few hundredths of a millisecond away. In a real data centre a round trip is about
+Subtract the first number from the last: about **two thousand reads**, one for every row. 174 milliseconds sounds
+harmless, but this lab's Redis sits on the same computer as your app. In a real data centre a round trip is about
 **0.5 ms** (chapter 1's ladder), and between cloud regions it can be 50 ms:
 
 | Where Redis is | One round trip | 2000 rows, one by one |
 |---|---|---|
-| This lab (same machine) | about 0.03 ms | about 60 ms |
+| This lab (same computer) | about 0.1 ms | about 174 ms |
 | Same data centre | about 0.5 ms | about **1 second** |
 | Another region | about 50 ms | about **100 seconds** |
 
@@ -223,44 +277,66 @@ print(pipe.execute())
 3. `pipe.execute()` sends all four commands in one go, waits once, and returns all the answers as a list, in the
    same order as the commands. `paneer` has no cached price, so its answer is `None`.
 
-To feel the difference, this lab ran 2000 plain `SET`s both ways, from Python:
+To feel the difference, run this. It stores 2000 values one by one, then 2000 in a pipeline, and times both. (The two
+`PY` lines tell the terminal where the small Python program begins and ends.)
 
-```text
-72.6 ms one by one, 10.1 ms pipelined
+```bash run
+python3 - <<'PY'
+import os, time, redis
+r = redis.Redis(host=os.environ["REDIS_HOST"], decode_responses=True)
+
+start = time.perf_counter()
+for i in range(2000):
+    r.set("demo:speed", i)
+one_by_one = (time.perf_counter() - start) * 1000
+
+start = time.perf_counter()
+pipe = r.pipeline(transaction=False)
+for i in range(2000):
+    pipe.set("demo:speed", i)
+pipe.execute()
+together = (time.perf_counter() - start) * 1000
+print(f"{one_by_one:.1f} ms one by one, {together:.1f} ms pipelined")
+PY
 ```
 
-Seven times faster here, on a network that is nearly free. (A second run tonight gave 39.2 ms and 8.3 ms, about five
-times: the exact gap moves with the machine's load, the direction never does.) On a real network the gap grows to hundreds of times,
-because the pipeline pays the round trip once.
+```text
+285.6 ms one by one, 15.5 ms pipelined
+```
+
+Many times faster, even here, where a trip costs almost nothing. (The exact gap moves from run to run; the direction never
+does.) On a real network it grows to hundreds of times, because the pipeline pays for the trip once.
 :::
 
 :::step{type=task task=bulk_import title="Your turn: a fast import"}
-Make `import_sales()` in `app.py` send its 2000 `hset` calls in **one** pipeline:
+Make `import_sales()` in `app.py` send its 2000 rows to Redis **together**, in one pipeline. What it stores stays exactly
+as it is: the hash `sales:import`, the same fields, the same values, and the same answer at the end. Only the waiting
+has to go.
 
-1. Before the loop, make a pipeline from `r` (no transaction needed).
-2. Inside the loop, call `hset` on the **pipeline** instead of on `r`.
-3. After the loop, execute the pipeline once.
+The worked example has the three moments you need: something before the loop, something inside it, and something once
+after it. No transaction is needed.
 
-Keep the same key and fields. Try it with `curl -X POST localhost:8000/import`, then press **Check**: it counts how
-many network reads Redis makes while your import runs. It should be a handful, not 2000. With the pipeline, our run
-answered `2000 rows in 7 round trip(s), 20 ms`. (Why 7, not 1? A big pipeline is sent in several network packets,
-and Redis reads them as they arrive; it is still one wait.)
+Save the file, and see the difference yourself: run the counting command from the step "Round trips: the hidden cost" once
+more. The import takes a fraction of the time now, and the two numbers are only about ten apart instead of two thousand.
 
-The usual slip, tried in this lab: calling `pipe.execute()` **inside** the loop. Each pass then sends a pipeline of
-one command and waits for it, which is the slow loop again: Check counted about 2000 round trips. `execute()` belongs
-after the loop, once.
+Then press **Check**. It counts in the same way. For the finished import it said:
+`2000 rows in 36 ms, and Redis read from the network 7 times instead of 2000.` (Why more than one? A big pipeline travels in
+several pieces, and Redis reads them as they arrive. Your program still waits only once.)
+
+The usual slip is to execute the pipeline **inside** the loop. Each pass then sends a pipeline of one command and waits
+for it, which is the slow loop again, and Check counts about 2000 reads.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Inside a pipeline loop you write `value = pipe.get("price:rice")` and then `print(value)`. What does it print?
 :::
-- [ ] The price
-- [x] The pipeline object itself: nothing has been sent yet
-- [ ] `None`
+- [ ] The price, because `get` returns it
+- [x] The pipeline: nothing was sent yet
+- [ ] `None`, because the key was not found
 :::explain
-Commands on a pipeline are only queued. The answers arrive all together from `pipe.execute()`, as a list in the
-order the commands were added.
+Commands on a pipeline are only queued, and each one gives back the pipeline object itself. The answers arrive all
+together from `pipe.execute()`, as a list in the order the commands were added.
 :::
 :::
 
@@ -269,12 +345,12 @@ order the commands were added.
 Your app runs in one data centre and Redis in another, 40 ms away. A page makes 25 Redis calls one by one. How
 long does the page spend waiting for Redis?
 :::
-- [ ] About 40 ms
-- [x] About a second: 25 round trips of 40 ms each
-- [ ] Almost nothing, because Redis is fast
+- [x] About a second: 25 trips of 40 ms, one after another
+- [ ] About 40 ms, because the 25 calls travel together
+- [ ] Almost nothing, because Redis answers in microseconds
 :::explain
-Redis being fast does not shorten the network. 25 trips of 40 ms is a full second. Pipelining them, or keeping
-Redis close to the app, turns that into one trip.
+Redis being fast does not shorten the network. One by one means 25 trips of 40 ms, and that is a full second. A pipeline
+turns them into one trip, and a Redis close to the app makes every trip short.
 :::
 :::
 
@@ -292,10 +368,11 @@ not for every runtime error. For "check, then change, all or nothing" you will u
 **Batch size.** A pipeline of a million commands makes Redis build a million answers in memory before sending
 them. Teams send big imports in chunks, say 1,000 to 10,000 commands per `execute()`.
 
-**Connections.** Each `redis.Redis` object keeps a pool of connections, by default growing as needed. In a web
-app with many threads, one shared client is right; creating a client per request opens and closes a connection
-every time, which costs a round trip (or several, with TLS) on its own. For asyncio apps there is
-`redis.asyncio.Redis`, with the same methods behind `await`.
+**Connections.** Each `redis.Redis` object keeps a pool of connections, which grows as needed. In redis-py 8 it stops at
+100 by default; a program that needs more at the same moment gets a `Too many connections` error, and you can raise the
+number with `max_connections`. In a web app with many threads, one shared client is right. Creating a client per request
+opens and closes a connection every time, which costs a round trip (or several, with TLS) on its own. For asyncio apps
+there is `redis.asyncio.Redis`, with the same methods behind `await`.
 :::
 
 :::step{type=recap}

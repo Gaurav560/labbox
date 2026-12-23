@@ -5,11 +5,13 @@ comes from the catalogue service: always right, always slow, and billed per call
 The catalogue does not change its prices every second. Rice cost Rs 60 a moment ago, and it almost certainly
 costs Rs 60 now. Asking again is pure waste. What if the app **remembered** the answer for a little while?
 
-That is a **cache**: a fast place to keep copies of answers that are slow or expensive to get. Redis is the most
-common cache in the world, and this chapter builds the most common way of using it. You will see a price go from
-1.5 seconds to under a millisecond, measured on your own app.
+That is a **cache**: a fast place to keep copies of answers that are slow or expensive to get. Redis is one
+of the most widely used caches in the world, and this chapter builds the most common way of using it. You will see a
+price go from 1.5 seconds to about a millisecond, measured on your own app.
 
-The word comes from the French cacher, to hide. Trappers and explorers in the far north left caches of food along their routes, often raised on posts out of reach of animals, so they did not have to carry everything from home every time. A Redis cache does the same for answers.
+The word comes from the French cacher, to hide. Trappers and explorers in the far north left caches of food along their
+routes, often raised on posts out of reach of animals, so they did not have to carry everything from home every time. A
+Redis cache does the same for answers.
 
 :::photo{src="/lesson-images/redis/alaska-cache.webp" alt="A small log storehouse raised high on wooden posts with a ladder, next to a log cabin in a forest in Alaska" credit="NPS Photo" license="Public domain" source="https://commons.wikimedia.org/wiki/File:Gidding's_Cabin_at_Onion_Portage_(c54f6f71-1dd8-b71c-074c-75eb35032212).jpg"}
 A log cache on posts beside a cabin at Onion Portage, Alaska.
@@ -24,23 +26,28 @@ Cache prices in Redis for 60 seconds, and make sure a price change shows up on t
 Look at `price()` in `07-caching/app.py`, on the right. On every request it calls `lookup_price(item)`, the slow
 catalogue (it lives in `catalogue.py` next to it: a 1.5 second wait, counted in the Redis key `catalogue:calls`).
 
-Stop the chapter 6 app if it is still running (**Ctrl+C**), and start this chapter's app:
+If another chapter's app is still running in a terminal, stop it there with **Ctrl+C**: only one program can use port
+8000. Then start this chapter's app:
 
 ```bash run
 cd /workspace/07-caching && uvicorn app:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-In a second terminal, ask for the price of rice three times. The `-w` option makes curl print how long each
-request took:
+The app keeps this terminal busy, so open a **second terminal** (the + button) for everything else in this chapter.
+(If a command ever waits and nothing comes back, the app could not load your file. The last lines in the app's terminal
+say which line stops it: chapter 6 shows how to read them.)
+
+Ask for the price of rice three times. Two options of `curl` help here: `-sS` hides its progress table but not its errors, and
+`-w` prints how long each request took:
 
 ```bash run
-for i in 1 2 3; do curl -s -w "  %{time_total} s\n" localhost:8000/price/rice; done
+for i in 1 2 3; do curl -sS -w "  %{time_total} s\n" localhost:8000/price/rice; done
 ```
 
 ```text
-{"item":"rice","price":60}  1.509738 s
-{"item":"rice","price":60}  1.501050 s
-{"item":"rice","price":60}  1.509181 s
+{"item":"rice","price":60}  1.513988 s
+{"item":"rice","price":60}  1.521993 s
+{"item":"rice","price":60}  1.502858 s
 ```
 
 The same answer, the same 1.5 second wait, three times. Now count the bill:
@@ -49,9 +56,13 @@ The same answer, the same 1.5 second wait, three times. Now count the bill:
 redis-cli GET catalogue:calls
 ```
 
-It answered `3` in this lab: every request was a paid call. (The counter keeps growing across runs, so on your
-machine it may be higher; what matters is that it went up by one per request.) Ten customers opening the rice page
-means ten calls, fifteen seconds of waiting and Rs 1. A million means Rs 100,000 (chapter 1's table).
+```text
+"3"
+```
+
+Every request was a paid call. (The counter keeps growing across chapters and runs, so on your machine it may be
+higher; what matters is that it goes up by one per request.) Ten customers opening the rice page means ten calls,
+fifteen seconds of waiting and Rs 1. A million means Rs 100,000 (chapter 1's table).
 :::
 
 :::step{type=concept title="Cache-aside: look in Redis first"}
@@ -111,12 +122,12 @@ Read it line by line:
 5. `r.set(key, minutes, ex=300)`: keep the answer for five minutes.
 6. `return minutes`: answer the caller.
 
-Calling it three times in a row in this lab printed:
+Calling it three times in a row in this lab, with a maps service that takes one second, printed:
 
 ```text
-14 minutes, answered in 1008.86 ms
-14 minutes, answered in 0.17 ms
-14 minutes, answered in 0.08 ms
+14 minutes, answered in 1009.17 ms
+14 minutes, answered in 0.23 ms
+14 minutes, answered in 0.18 ms
 ```
 
 The first call paid for the maps service; the next two were hits, thousands of times faster.
@@ -127,12 +138,13 @@ The first call paid for the maps service; the next two were hits, thousands of t
 An item's cached value is an empty string, `""`. Your code checks `if cached:` instead of
 `if cached is not None:`. What happens on every request for that item?
 :::
-- [ ] A hit, as it should be
-- [x] A miss every time: `""` is falsy, so the slow system is asked on every request
-- [ ] It crashes
+- [ ] It is a hit, because the key exists in Redis
+- [x] It is a miss, and the slow catalogue is asked again
+- [ ] It is a miss once, and a hit after the value was stored again
 :::explain
-In Python an empty string counts as false, so `if cached:` treats a real cached value as a miss, forever.
-`is not None` says exactly what you mean: "Redis had a value".
+In Python an empty string counts as false, so `if cached:` treats a real cached value as a miss, on every request. Storing
+it again does not help, because the next request reads the same `""`. `is not None` says exactly what you mean: "Redis had
+a value".
 :::
 :::
 
@@ -144,15 +156,13 @@ Make `price()` in `07-caching/app.py` use cache-aside, following the worked exam
 3. On a miss, ask `lookup_price(item)` as now (keep the 404 for unknown items), store the price under
    `price:<item>` with a lifetime of **60 seconds**, and return it.
 
-Run the three-curl loop again: the first request should take 1.5 s, the next two a millisecond or so. Press
-**Check**: it empties the cache, times a cold and a warm request, and looks at the lifetime you set. Ours answered
-`First call 1.52 s, second 1 ms: about 1,100 times faster.`
+Save the file, and uvicorn restarts the app by itself. Run the three-curl loop again: the first request should take
+1.5 s, the next two a millisecond or so. Press **Check**: it empties the cache, times a cold and a warm request, and
+looks at the lifetime you set. For the finished app it said: `First call 1.51 s, second 3 ms: about 563 times faster.`
 
-In redis-py, the lifetime is the keyword `ex`: `r.set(key, value, ex=60)` is `SET key value EX 60`.
+The usual slips:
 
-The usual slips, each one tried in this lab:
-
-- Storing without `ex=60`: everything is fast, but `TTL price:atta` answers `-1`, and Check says the price must
+- Storing without a lifetime: everything is fast, but `TTL price:atta` answers `-1`, and Check says the price must
   expire within 60 seconds. A price cached for ever never shows a change that bypasses your code.
 - Returning the cached text as it is: a hit answers `"price": "60"` in quotes, while a miss answers `60`. Check
   compares the whole answer, so both must be an `int`.
@@ -162,68 +172,87 @@ The usual slips, each one tried in this lab:
 Now look at `set_price()` on the right. The pricing team calls `PUT /price/<item>` to change a price, and line 38
 updates the catalogue. But the cached copy in Redis does not know that.
 
-Here is what this lab's app did with cache-aside working but nothing else changed. Bread was cached at Rs 45, then
-its price was changed to Rs 50:
+Try it on your app, now that cache-aside works. Read the price of bread, change it to Rs 50, and read it again:
+
+```bash run
+curl localhost:8000/price/bread; echo
+curl -X PUT localhost:8000/price/bread -H "content-type: application/json" -d '{"price": 50}'; echo
+curl localhost:8000/price/bread; echo
+```
 
 ```text
-$ curl localhost:8000/price/bread
 {"item":"bread","price":45}
-$ curl -X PUT localhost:8000/price/bread -H "content-type: application/json" -d '{"price": 50}'
 {"item":"bread","price":50}
-$ curl localhost:8000/price/bread
 {"item":"bread","price":45}
 ```
 
-The catalogue says 50; customers still see 45, for up to a minute (`TTL price:bread` answered 60). For a price,
-that is a real problem: a customer sees one price on the product page and another at checkout.
+(`echo` only adds a line break after each answer.) The catalogue says 50, and customers still see 45, for up to a
+minute: until the copy's lifetime is over. For a price, that is a real problem: a customer sees one price on the product
+page and another at checkout.
 
 The fix is called **invalidation**: when the source of truth changes, **delete the cached copy**. The next read
 misses, asks the catalogue, and caches the new price. You could also write the new price straight into Redis,
 but deleting is safer: the copy is always rebuilt from the source of truth, so a bug in your update code can never
 leave a wrong value cached.
 
+In Python, the command `DEL` has another name: `r.delete(...)`, because `del` is already a word of the language itself. Take
+the delivery estimates from the worked example. A bridge is closed, and every estimate for pincode 411038 is wrong from now
+on. `r.delete("eta:411038")` throws the copy away, and the next question goes to the maps service again. If there is no copy,
+nothing happens, and that is fine too.
+
 There is a famous line in programming, often credited to Phil Karlton: "There are only two hard things in
 computer science: cache invalidation and naming things." Now you know why the first one is on the list.
 :::
 
 :::step{type=task task=price_invalidate title="Your turn: when a price changes"}
-In `set_price()`, after the catalogue is updated, make sure the next read of that item sees the new price.
+In `set_price()`, after the catalogue is updated, make sure that the very next read of that item sees the new price. One
+line is enough, right after line 38. Think of the key name: it must be the same one that `price()` uses.
 
-Your steps, in words: one line after line 38, deleting the item's cached copy (the same key name `price()` uses).
+Then run the bread commands above again: the second read should now answer 50, after a 1.5 second miss, and a read after
+that should be fast again. (When you save `app.py`, the app restarts and bread costs 45 again: the catalogue of this lab
+keeps its prices in memory.) Press **Check**.
 
-Try the bread sequence above: GET, PUT 50, GET. The second GET should answer 50 (after a 1.5 second miss), and the
-GET after that should be fast again. Press **Check**.
-
-A tempting shortcut, tried in this lab: writing the new price straight into the cache, `r.set(f"price:{item}",
-body.price)`. Check passes, because the next read does show 50. But `TTL price:dal` then answered `-1`: the plain
-`SET` removed the lifetime (chapter 3), so that copy now lives for ever. Deleting is simpler and keeps the safety net.
+A tempting shortcut is to write the new price straight into the cache with a plain `SET`. The next read does show 50. But
+a plain `SET` also removes the lifetime (chapter 3), so `TTL price:bread` would answer `-1`, and this copy would live for
+ever. Check looks at that too. Deleting is simpler and keeps the safety net.
 :::
 
 :::step{type=try title="Measure what you built"}
-With both tasks done, run the measurement once more on your own app. In this lab it printed:
+With both tasks done, run the measurement once more on your own app. `DEL` first makes sure that no copy is left from
+before:
 
-```text
-{"item":"rice","price":60}  1.530646 s
-{"item":"rice","price":60}  0.000999 s
-{"item":"rice","price":60}  0.000678 s
+```bash run
+redis-cli DEL price:rice; for i in 1 2 3; do curl -sS -w "  %{time_total} s\n" localhost:8000/price/rice; done
 ```
 
-Under one millisecond, from 1.5 seconds: about **two thousand times faster** for every request after the first
-(tonight's run gave 1.526 s, then 0.0007 s and 0.0011 s), and the catalogue was asked **once** instead of three times:
-`GET catalogue:calls` went up by one, from 3 to 4. Then change a price and watch:
+```text
+(integer) 0
+{"item":"rice","price":60}  1.521371 s
+{"item":"rice","price":60}  0.001012 s
+{"item":"rice","price":60}  0.001165 s
+```
+
+From 1.5 seconds to **about a thousandth of a second** for every request after the first, and the catalogue was asked
+**once** instead of three times. Now change the price of rice, and look at what is left in Redis:
+
+```bash run
+curl -X PUT localhost:8000/price/rice -H "content-type: application/json" -d '{"price": 62}'; echo; redis-cli GET price:rice
+```
 
 ```text
-$ curl -X PUT localhost:8000/price/rice -H "content-type: application/json" -d '{"price": 62}'
 {"item":"rice","price":62}
-$ redis-cli GET price:rice
 (nil)
 ```
 
 The copy is gone, so the next read pays once more and caches the new price:
 
+```bash run
+for i in 1 2; do curl -sS -w "  %{time_total} s\n" localhost:8000/price/rice; done
+```
+
 ```text
-{"item":"rice","price":62}  1.509527 s
-{"item":"rice","price":62}  0.000823 s
+{"item":"rice","price":62}  1.530745 s
+{"item":"rice","price":62}  0.000978 s
 ```
 
 Correct and fast. Chapter 8 measures how much this saves over a whole day.
@@ -233,12 +262,13 @@ Correct and fast. Chapter 8 measures how much this saves over a whole day.
 :::question
 Why does the cached price get a lifetime, even though `set_price()` already deletes it on every change?
 :::
-- [ ] Redis requires every key to have a TTL
-- [x] As a safety net: if a change ever bypasses `set_price()` (another system, a bug, a manual fix), the stale copy still dies within a minute
-- [ ] To save memory only
+- [ ] Because Redis wants a lifetime on every key of a cache
+- [ ] To make the reads after a price change faster
+- [x] As a safety net: a change made directly in the catalogue never calls `set_price()`
 :::explain
-Invalidation handles the changes you know about; the lifetime limits the damage from the ones you do not. Real
-systems use both. (It also lets Redis drop copies nobody reads any more, which chapter 14 uses.)
+Invalidation handles the changes you know about. The lifetime limits the damage from the ones you do not: another system,
+a bug, a manual fix in the catalogue. Even then the old copy dies within a minute. Real systems use both. (It also lets
+Redis drop copies nobody reads any more, which chapter 14 uses.)
 :::
 :::
 
@@ -246,9 +276,9 @@ systems use both. (It also lets Redis drop copies nobody reads any more, which c
 :::question
 A price changes. Which is the safest way to update the cache?
 :::
-- [x] Delete `price:<item>`; the next read rebuilds it from the catalogue
-- [ ] Write the new price into `price:<item>` with a plain `SET`
-- [ ] Do nothing; the lifetime will handle it
+- [x] Delete `price:<item>`, so the next read asks the catalogue
+- [ ] Write the new price into `price:<item>` with a plain `SET`, so the next read is fast
+- [ ] Leave the copy alone, because its lifetime ends within a minute anyway
 :::explain
 Deleting means the cache is always rebuilt from the source of truth. A plain `SET` would also drop the lifetime
 (chapter 3), and doing nothing shows the old price for up to a minute.
@@ -265,10 +295,10 @@ fast, but a crash can lose writes the database never saw. Used for counters and 
 **Read-through.** The cache library itself calls the slow system on a miss; your code only ever talks to the
 cache. Cache-aside is the same idea, written in your own code, which is why it is the most common.
 
-**Negative caching.** `GET /price/caviar` misses, asks the catalogue for 1.5 seconds (we timed it: 1.50 s, then the
-404), and gets "no such item".
-Nothing is cached, so the next request for caviar pays again. An attacker who sends random item names can make
-every request slow. Teams cache the "not found" too, for a short time (`SET price:caviar none EX 30`).
+**Negative caching.** `GET /price/caviar` misses, asks the catalogue for 1.5 seconds, and gets "no such item". Nothing is
+cached, so the next request for caviar pays again. An attacker who sends random item names can make every request slow.
+Teams cache the "not found" too, for a short time: a marker such as `none` under `price:caviar` for 30 seconds. The code
+must then recognise the marker before it turns the value into a number.
 
 **Keep cached values small, and versioned.** Cache what the page needs, not a whole database row. And put a
 version in the key (`price:v2:rice`): when the format changes, new code reads new keys and the old ones simply

@@ -3,7 +3,7 @@ It is 11 pm. Basket's dashboard shows response times jumping: most requests are 
 burst of them takes ten or twenty times longer than usual. Customers are noticing. The team chat has already
 started guessing: "Is it the network?" "Is Redis overloaded?" "Should we restart it?"
 
-The first people to do this for a living were NASA's flight controllers, here in Mission Control during Apollo 9 in 1969: watch the numbers, find the cause, fix it calmly. Production incidents are still run the same way.
+NASA's flight controllers made another way of working famous, here in Mission Control during Apollo 9 in 1969: watch the numbers, find the cause, fix it calmly. Production incidents are still run the same way.
 
 :::photo{src="/lesson-images/redis/apollo-mission-control.webp" alt="Rows of flight controllers at consoles with small screens, facing a wall of large displays, in NASA's Mission Control room" credit="NASA" license="Public domain" source="https://commons.wikimedia.org/wiki/File:Mission_Operations_Control_Room_during_Apollo_9.jpg"}
 Mission Control during Apollo 9, 1969.
@@ -14,113 +14,113 @@ You have everything you need to answer properly, from this whole course. Redis r
 and dangerous to delete (chapters 13 and 14). This capstone puts them together, the way a real incident does:
 gather the facts, find the cause, fix it without making things worse, and say what should change.
 
-Three things are waiting in this Redis: 30,000 customer sessions, a huge analytics key, and an ops dashboard that
-calls `GET /sessions/active` every few seconds.
+This is what the team can tell you. Redis holds 30,000 customer sessions. An operations dashboard asks it every few
+seconds how many customers are signed in. And "there used to be some report at night". What exactly is slow, nobody knows.
+You will find out.
 
 :::mission
-Make the dashboard count sessions without blocking Redis, and remove the slow key the safe way.
+Find the two commands that make everybody wait, then repair both, without making anything worse.
 :::
 :::
 
-:::step{type=try title="Gather the facts: the slow log" file="17-capstone/app.py" line="16-21"}
-Start the dashboard's app and ask it a few times, the way the dashboard does:
+:::step{type=try title="Gather the facts" file="17-capstone/app.py" line="16-21"}
+Start the dashboard's app. It is the file on the right, and it has just one endpoint:
 
 ```bash run
 cd /workspace/17-capstone && uvicorn app:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-```bash run
-curl -s -w "  %{time_total} s\n" localhost:8000/sessions/active
-```
-
-```text
-{"active":30000}  0.031811 s
-```
-
-It answers, and not even slowly. But "it is fast for me" is not the question; the question is what it does to
-**everybody else**. The slow log knows. This Redis logs every command slower than 2 ms:
+Leave it running, open a second terminal, and ask it the way the dashboard does:
 
 ```bash run
-redis-cli SLOWLOG GET 5
+curl -sS -w "  %{time_total} s\n" localhost:8000/sessions/active
 ```
-
-In this lab it showed (shortened to the important fields: the id, the duration in microseconds, and the command):
 
 ```text
-1) 1) (integer) 6
-   3) (integer) 2591
-   4) 1) "KEYS"
-      2) "session:*"
-2) 1) (integer) 5
-   3) (integer) 2399
-   4) 1) "KEYS"
-      2) "session:*"
-3) 1) (integer) 4
-   3) (integer) 8708
-   4) 1) "ZRANGE"
-      2) "analytics:raw"
-      3) "0"
-      4) "-1"
-      5) "WITHSCORES"
-4) 1) (integer) 3
-   3) (integer) 13316
-   4) 1) "ZRANGE"
-      2) "analytics:raw"
-      3) "0"
-      4) "-1"
+{"active":30000}  0.045624 s
 ```
 
-Two culprits:
+It answers, and not even slowly. But "it is fast for me" is not the question. The question is what it does to
+**everybody else** while it runs, and the slow log knows that. In this Redis it catches every command that takes longer
+than 1 ms (1,000 microseconds). Ask for up to 50 entries, the newest first:
 
-1. **`KEYS session:*`**, about 2.5 ms each time, sent by the dashboard (look at line 21 on the right). Every few
-   seconds, every other client waits 2.5 ms. And it grows with the number of keys.
-2. **`ZRANGE analytics:raw 0 -1`**, 9 to 13 ms each time: a nightly report reading a huge sorted set in one go.
-
-Check the second one's size:
-
-```text
-> ZCARD analytics:raw
-(integer) 150000
-> MEMORY USAGE analytics:raw
-(integer) 18026528
+```bash run
+redis-cli SLOWLOG GET 50
 ```
 
-150,000 members, 18 MB, in one key. And `INFO commandstats` confirms the first: `cmdstat_keys:calls=2,usec=4990,
-usec_per_call=2495.00`.
+Read it like in chapter 13: the third number of each entry is the duration in microseconds, and the fourth part is the
+command with its key. **Two different commands** are in there. Find both, and note for each: its name, its key, and how
+long it takes.
 
-We recreated the incident tonight from the chapter's own setup, and the facts held: `KEYS session:*` took 2,457 and
-2,628 microseconds, the two `ZRANGE`s 5,727 and 9,128, `MEMORY USAGE analytics:raw` answered 17,546,528 (about
-17.5 MB), and `cmdstat_keys` showed 2 calls at 2,542.5 microseconds each. The ids in the slow log are numbered from
-when it was last reset, so yours will not match ours.
+Then look closer. These questions help, and none of the commands changes anything:
+
+| What you want to know | How to ask |
+|---|---|
+| What type is the key? | `TYPE key` |
+| How many elements does it have? | `HLEN key` for a hash, `LLEN` for a list, `SCARD` for a set, `ZCARD` for a sorted set |
+| How many bytes does it take? | `MEMORY USAGE key` |
+| How often did a command run, and how long does it take on average? | `INFO commandstats` |
+| Who sends it? | the code of the app on the right |
+
+**Check yourself:** one of the two is sent by the dashboard. The other one reads one single, very large key from beginning
+to end. When you know both, go on.
+
+(Is the slow log empty, or is only one command in it? It lives in memory, and the lab's servers stop when you have been away
+for a while. Play the evening again with `basket-data 17` in the terminal, then ask the dashboard once more.)
 :::
 
 :::step{type=concept title="SCAN: walk the keys in small steps"}
-`KEYS session:*` has to look at **every key in the database** to find the matching ones, and it does it as one
-command. Here that is 30,002 keys in 2.5 ms. The time grows in step with the number of keys: by the same rate, a
-Redis with 10 million keys would take most of a second, every few seconds, with nobody else served meanwhile. That
-is why `KEYS` is banned on production servers at many companies.
+The dashboard's command is `KEYS session:*`, in line 21 on the right. It has to look at **every key in the database** to
+find the matching ones, and it does it as one command. Here that is 30,000 keys, in a few milliseconds. The time grows in
+step with the number of keys: by the same rate, a Redis with 10 million keys would need about a second, every few seconds,
+with nobody else served meanwhile. That is why the official documentation warns against `KEYS` in production, and why many
+companies forbid it.
 
-**SCAN** finds the same keys in **small pieces**. Each call looks at a small batch of keys and returns two things:
-the matching keys from that batch, and a **cursor**, a number that says where to continue. You call it again with
-that cursor, and again, until the cursor comes back as `0`:
+**SCAN** finds the same keys in **small pieces**. Each call looks at a small batch of keys and returns two things: a
+**cursor**, a number that says where to continue, and the matching keys from that batch. Start with cursor `0`, and look at
+about five keys:
 
-Here are the first three steps in this lab, starting from cursor `0`:
+```bash run
+redis-cli SCAN 0 MATCH 'session:*' COUNT 5
+```
 
-| Call | Cursor it returned | Keys it returned |
-|---|---|---|
-| `SCAN 0 MATCH session:* COUNT 1000` | 10512 | 1000 |
-| `SCAN 10512 MATCH session:* COUNT 1000` | 19208 | 1000 |
-| `SCAN 19208 MATCH session:* COUNT 1000` | 17816 | 1001 |
+```text
+1) "24576"
+2) 1) "session:s23180"
+   2) "session:s17041"
+   3) "session:s4904"
+   4) "session:s1514"
+   5) "session:s15122"
+```
 
-The cursors jump around (they are positions in Redis's internal table, not counts), and the walk is done when a
-call returns cursor `0`. Your cursors will differ: tonight's first three were 18960, 19720 and 152, with 1000, 999
-and 1000 keys.
+The first line is the cursor. Call again with **your** cursor, and the walk goes on where it stopped:
 
-`COUNT 1000` is a hint for how much work to do per call, not how many keys come back. Between two calls, Redis
-serves everybody else, so no client ever waits long.
+```bash run
+redis-cli SCAN 24576 MATCH 'session:*' COUNT 5
+```
 
-You do not have to handle the cursor yourself in Python: `r.scan_iter(match="session:*", count=1000)` makes all
-the calls for you and gives you the keys one by one, ready for a loop or a `sum(1 for _ in ...)`.
+```text
+1) "28672"
+2) 1) "session:s27345"
+   2) "session:s19464"
+   3) "session:s3961"
+   4) "session:s8484"
+   5) "session:s22906"
+   6) "session:s2123"
+```
+
+And so on, until a call returns the cursor `0`: then every key has been visited. (The cursors jump around. They are
+positions in Redis's internal table, not counts.) `COUNT` is a hint for how much work to do per call, not how many keys come
+back. With `COUNT 1000`, a walk over 30,000 keys takes about 30 calls, and between two calls Redis serves everybody else, so
+no client ever waits long.
+
+In Python you do not have to handle the cursor yourself. `scan_iter` makes all the calls and gives you the keys one by one,
+ready for a loop. This would print the name of every cached price, about 500 keys at a time:
+
+```python
+for key in r.scan_iter(match="price:*", count=500):
+    print(key)
+```
 
 Two honest small print points. SCAN does more work in total than KEYS (many small calls instead of one), and if
 keys are added or removed while it walks, it may return a key twice or miss a brand-new one. For a dashboard
@@ -131,86 +131,174 @@ One big command has Redis to itself; with SCAN, other clients' commands run betw
 :::
 :::
 
-:::step{type=task task=scan_not_keys title="Your turn: count sessions without KEYS"}
-Change `active_sessions()` in `17-capstone/app.py` to count the `session:*` keys with SCAN, in steps of about
-1000, instead of `KEYS`. The answer must stay the same: `{"active": 30000}`.
+:::step{type=task task=scan_not_keys title="Your turn: count sessions without KEYS" file="17-capstone/app.py" line="16-21"}
+Change `active_sessions()` in `17-capstone/app.py`, so that it counts the `session:*` keys without `KEYS`: in small steps of
+about 1000 keys, with other clients served in between. The answer must stay the same: `{"active":30000}`.
 
-Press **Check**: it watches `INFO commandstats` while your endpoint runs, and fails if `KEYS` was called.
+Save the file (the app restarts by itself) and ask the endpoint once more with `curl localhost:8000/sessions/active`. (No
+answer at all? Then the app could not load your file, and the last lines in its terminal say which line stops it.) Then press
+**Check**. It reads Redis's own statistics while your endpoint runs, so it sees which commands were used, and in how many
+steps.
 
-Your steps, in words: replace the `len(r.keys(...))` with a count of what `r.scan_iter(match="session:*", count=1000)`
-gives you; `sum(1 for _ in ...)` counts the items of anything you can loop over.
+Three slips are common here:
 
-The usual slip, tried against the check: calling `r.scan(...)` **once**. That is a single step of the walk: it
-returned 1,000 keys and a cursor, and Check reported `1000` instead of `30000`. Either loop until the cursor is 0, or
-let `scan_iter` do the loop for you.
+- `len()` around `scan_iter(...)` fails with `object of type 'generator' has no len()`. A generator hands out one item at a
+  time and does not know how many will come. So count them as they arrive.
+- Calling `r.scan(...)` **once** is a single step of the walk. The endpoint then answers about `1000` instead of `30000`.
+- A giant step, like `count=1000000`, walks all keys in one go, and everybody waits as long as with `KEYS`.
 :::
 
 :::step{type=concept title="Removing a big key: DEL or UNLINK"}
-Now the analytics key. It is a leftover: raw events that a report reads every night in one huge `ZRANGE`, and
-nobody needs it any more. Deleting it is the fix. But **how** you delete it matters, because freeing 150,000
-members is real work.
+Now the other command in your slow log, the one that reads a huge key in one go. You asked around, and the answer is: that
+was the old nightly report. Nobody needs the key any more. So the best repair is to remove it. But **how** you remove it
+matters, because freeing that much is real work.
 
-`DEL` frees the key **and all its members** right away, inside the command. Here is a test in this lab, on an
-exact copy of the key (made with `COPY analytics:raw analytics:copy`):
+Never find that out on the server that is in trouble. Take one that nobody uses: a small Redis on your own machine, as in
+chapter 15. This one listens on port 7003, stores nothing on disk, and logs everything slower than 1 ms:
 
-```text
-> DEL analytics:copy
-(integer) 1
+```bash run
+cd /tmp && redis-server --port 7003 --bind 127.0.0.1 --save "" --slowlog-log-slower-than 1000 --daemonize yes --logfile test.log
 ```
 
-and the slow log caught it:
+Give it two hashes with 150,000 fields each, one for every way of removing it:
+
+```bash run
+python3 - <<'PY'
+import redis
+
+r = redis.Redis(port=7003)
+pipe = r.pipeline(transaction=False)
+for i in range(150_000):
+    pipe.hset("test:first", f"field:{i}", "some value")
+    pipe.hset("test:second", f"field:{i}", "some value")
+pipe.execute()
+print("test:first has", r.hlen("test:first"), "fields, test:second has", r.hlen("test:second"))
+PY
+```
 
 ```text
-1) 1) (integer) 8
-   3) (integer) 13331
+test:first has 150000 fields, test:second has 150000
+```
+
+Remove the first one with `DEL`, and see whether the slow log noticed:
+
+```bash run
+redis-cli -h localhost -p 7003 DEL test:first
+redis-cli -h localhost -p 7003 SLOWLOG GET 1
+```
+
+```text
+(integer) 1
+1) 1) (integer) 1
+   2) (integer) 1798063131
+   3) (integer) 31076
    4) 1) "DEL"
-      2) "analytics:copy"
+      2) "test:first"
+   5) "127.0.0.1:51440"
+   6) ""
+   7) (integer) 2
+   8) (integer) 16619
 ```
 
-13 ms of freezing to delete one key (12,460 microseconds tonight). `UNLINK` does the same job in two halves: it removes the **key** from the
-database at once (so nobody can see it any more), and hands the freeing of its memory to a background thread.
+It did. `DEL` frees the key **and all its fields** inside the command, one after the other: 31 milliseconds in this
+run, and nobody else would have been served meanwhile. That is the same freeze you are here to end.
+
+Now the second one, the other way:
+
+```bash run
+redis-cli -h localhost -p 7003 UNLINK test:second
+redis-cli -h localhost -p 7003 SLOWLOG GET 1
+```
 
 ```text
-> UNLINK analytics:raw
 (integer) 1
+1) 1) (integer) 1
+   2) (integer) 1798063131
+   3) (integer) 31076
+   4) 1) "DEL"
+      2) "test:first"
+   5) "127.0.0.1:51440"
+   6) ""
+   7) (integer) 2
+   8) (integer) 16619
 ```
 
-That one did not appear in the slow log at all. Same result for every client, none of the waiting. (Redis can
-also be told to make `DEL` behave like `UNLINK` with `lazyfree-lazy-user-del yes`, but typing `UNLINK` says what
-you mean.)
+This key is gone as well, and the newest entry in the slow log is still the old `DEL`: `UNLINK` was too quick to be caught.
+It does the job in two halves. It removes the **key** from the database at once, so nobody can see it any more, and hands the
+freeing of its memory to a background thread. The same result for every client, and none of the waiting.
 
-**Check yourself:** right after `UNLINK analytics:raw`, what does `EXISTS analytics:raw` answer? (`0`: the key is
-gone at once; only the memory is freed later.)
+One more way to get this wrong: `EXPIRE` with one second looks elegant, but an expired key is freed the way `DEL` does it,
+all at once. (Redis can be told to free expired and deleted keys in the background as well, with the settings
+`lazyfree-lazy-expire` and `lazyfree-lazy-user-del`. By default both are off.)
+
+**Check yourself:** right after an `UNLINK`, what does `EXISTS` answer for that key? (`0`: the key is gone at once. Only the
+memory is freed later.) Stop the test server, you do not need it any more:
+
+```bash run
+redis-cli -h localhost -p 7003 SHUTDOWN NOSAVE
+```
 :::
 
 :::step{type=task task=unlink_culprit title="Your turn: remove the slow key"}
-Remove the key behind the slow `ZRANGE` entries, **without blocking Redis** while its memory is freed. Leave the
-30,000 sessions alone.
+Back to Basket's Redis (plain `redis-cli`). Remove the key behind the other slow entries in its slow log, **without blocking
+Redis** while the memory is freed. Leave the 30,000 sessions alone.
 
-Press **Check**: it looks in the slow log for a `DEL` of that key, so a blocking delete fails the task (Reset lab
-lets you try again). We tried `DEL analytics:raw` against it: the key was gone, and Check answered that DEL froze
-Redis while it freed the key, because the slow log had caught it.
+Press **Check**: it looks in the slow log and in Redis's statistics for a removal that made everybody wait.
+
+Was it the wrong command, or the wrong key? This loads the chapter's data again. Your files stay as they are:
+
+```bash
+basket-data 17
+```
 :::
 
 :::step{type=try title="After the fix"}
-With both tasks done, this lab's dashboard endpoint answered the same number:
+Prove it. Empty the slow log and the statistics, then let the dashboard ask five times:
 
-```text
-{"active":30000}  0.032775 s
+```bash run
+redis-cli SLOWLOG RESET
+redis-cli CONFIG RESETSTAT
+for i in 1 2 3 4 5; do curl -sS localhost:8000/sessions/active; echo; done
 ```
 
-and `INFO commandstats` showed how it got there:
-
 ```text
-cmdstat_scan:calls=30,usec=4658,usec_per_call=155.27,rejected_calls=0,failed_calls=0
+OK
+OK
+{"active":30000}
+{"active":30000}
+{"active":30000}
+{"active":30000}
+{"active":30000}
 ```
 
-(Tonight: 30 calls at 142.5 microseconds each.) Thirty small `SCAN` calls of about 0.15 ms each instead of one
-`KEYS` of 2.5 ms: a little more work in total, but
-no client ever waited more than a fraction of a millisecond for the dashboard. And `KEYS` does not appear at all.
+The same answers as before. And what did they cost everybody else?
 
-`EXISTS analytics:raw` answered `(integer) 0`, `DBSIZE` showed the 30,000 sessions still there, and the slow log
-stayed quiet. Incident over.
+```bash run
+redis-cli SLOWLOG LEN
+redis-cli INFO commandstats | grep -E "^cmdstat_(keys|scan):"
+```
+
+```text
+(integer) 0
+cmdstat_scan:calls=150,usec=43671,usec_per_call=291.14,rejected_calls=0,failed_calls=0
+```
+
+The slow log stayed empty, and `KEYS` does not appear at all. Instead there are 150 small `SCAN` calls, 30 for each
+question of the dashboard, and each took 0.3 milliseconds on average. (Yours may be a few more: the walk passes every key
+in this Redis, also what earlier chapters left there.) That is a little more work in total, but no client ever waited
+longer than one small step. The other culprit is gone, and the sessions are all there:
+
+```bash run
+redis-cli EXISTS analytics:raw
+redis-cli EXISTS session:s1 session:s15000 session:s30000
+```
+
+```text
+(integer) 0
+(integer) 3
+```
+
+Incident over.
 :::
 
 :::step{type=concept title="Writing it up"}
@@ -221,38 +309,70 @@ what. Here is this one, as you would write it:
 | | |
 |---|---|
 | **What happened** | Every few seconds, requests to Redis took several milliseconds longer than usual. |
-| **Cause** | Two O(N) commands on the single Redis thread: the dashboard's `KEYS session:*` every few seconds, and a nightly report's `ZRANGE` over a 150,000 member key. |
-| **How it was found** | `SLOWLOG GET`, confirmed with `INFO commandstats`, `ZCARD` and `MEMORY USAGE`. |
+| **Cause** | Two O(N) commands on the single Redis thread: the dashboard's `KEYS session:*` every few seconds, and a nightly report's `HGETALL` over `analytics:raw`, a hash with 150,000 fields. |
+| **How it was found** | `SLOWLOG GET`, confirmed with `HLEN`, `MEMORY USAGE` and `INFO commandstats`. |
 | **Fix** | The dashboard counts with `SCAN`; the unused key was removed with `UNLINK`. |
-| **So it does not happen again** | Ban `KEYS` in code review (or rename it with `rename-command` on servers); keep collections bounded (trim, TTLs, one key per day); keep the slow log on (chapter 13) and alert on it. |
+| **So it does not happen again** | Take `KEYS` away from the app: with a user of its own and the access rule `ACL SETUSER app -keys`, Redis refuses the command. Keep collections bounded (trim, TTLs, one key per day). Keep the slow log on (chapter 13) and alert on it. |
+
+(ACL is short for access control list: which user may run which command, on which keys.)
 
 Notice what the fix did **not** need: a bigger server, a restart, or a guess. Measure, find, fix, prevent.
 :::
 
+:::step{type=try title="Before you go home: look around once more"}
+An incident is the moment when somebody finally looks at a server closely. Use it. Three questions from earlier chapters,
+asked of this same Redis:
+
+```bash run
+redis-cli TTL session:s1
+redis-cli CONFIG GET maxmemory-policy
+redis-cli CONFIG GET appendonly
+```
+
+```text
+(integer) -1
+1) "maxmemory-policy"
+2) "noeviction"
+1) "appendonly"
+2) "yes"
+```
+
+1. **Do the sessions ever end?** (Chapter 3.) `-1` means no timer: these 30,000 sessions stay for ever, and new ones are added
+   every day. This is the next incident, already on its way.
+2. **What happens when memory is full?** (Chapter 14.) With `noeviction`, Redis refuses every write. (Yours may say
+   `volatile-lru` if you have just come from chapter 14. But that policy only removes keys with a timer, and the sessions have
+   none.)
+3. **Would the sessions survive a crash?** (Chapter 15.) `yes`: the append-only file is on. That one is fine.
+
+What would you tell the team in the morning? Try the repair for the first one on a single session: give `session:s1` a
+lifetime of 30 minutes, and look at its timer again. (Nothing checks this. You know how.)
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Your dashboard must count keys matching `session:*` every minute. What should it use?
+A dashboard must count the keys matching `session:*` every minute, on a Redis that other apps use too. What should it use?
 :::
-- [ ] `KEYS session:*`
-- [x] `SCAN` with `MATCH session:*`, in small steps
-- [ ] `DBSIZE`
+- [ ] `KEYS session:*`, because once a minute is rare enough
+- [ ] `DBSIZE`, because it answers at once, however many keys there are
+- [x] `SCAN` with `MATCH session:*`, about 1,000 keys at a time
 :::explain
-`SCAN` walks the keyspace a little at a time, so other clients are served in between. `DBSIZE` counts every key,
-not only sessions. (Better still: keep a counter or a set of active sessions, so nothing has to be counted at
-all.)
+`SCAN` walks the keys a little at a time, so other clients are served in between. `KEYS` makes everybody wait, once a
+minute just as much as once a second. `DBSIZE` is instant, but it counts every key, not only the sessions. (Better still:
+keep a counter or a set of active sessions, so nothing has to be counted at all.)
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-A key holds 5 million list items and must go. Which is safest?
+A hash with 5 million fields must go, on a live server. Which is safest?
 :::
-- [ ] `DEL` it during quiet hours
-- [x] `UNLINK` it: removed at once, memory freed in the background
-- [ ] `FLUSHALL`
+- [x] `UNLINK` it
+- [ ] `DEL` it at night, when few customers are awake
+- [ ] `EXPIRE` it in one second, so that Redis removes it by itself
 :::explain
-`DEL` would freeze Redis while it frees 5 million items, quiet hours or not. `FLUSHALL` would delete everything
-else too.
+`UNLINK` takes the key away at once and frees the memory in the background. `DEL` would hold everybody up while it frees
+5 million fields, at night as well. And a key that expires is freed the same way, unless somebody has changed Redis's
+default.
 :::
 :::
 
@@ -275,14 +395,13 @@ Name a kind of data you would not keep only in Redis, and explain why.
 :::step{type=deep-dive title="Go deeper: where to go from here"}
 You have covered what most teams use Redis for every day. Some directions for later:
 
-**Redis Stack and modules.** Extra data types and features: JSON documents you can update field by field, full-text
-search and secondary indexes, time series, and probabilistic structures such as Bloom filters. Since Redis 8 many
-of them ship with Redis itself.
+**More types and features.** JSON documents you can update field by field, full-text search and secondary indexes, time
+series, and probabilistic structures such as Bloom filters. They used to be a separate download called Redis Stack. Since
+version 8 they are part of Redis itself, so the server in this lab has them too.
 
 **Vector search.** Redis can store embeddings (lists of numbers that describe text or images) and find the most
-similar ones fast, which is how many AI apps add "search by meaning" and caching of model answers. LabBox's AI
-track uses ideas you now know: a cache in front of a slow, paid model is chapter 7 and 8 all over again, with
-bigger savings.
+similar ones fast, which is how many AI apps add "search by meaning" and caching of model answers. A cache in front of a
+slow, paid AI model is chapters 7 and 8 all over again, with bigger savings.
 
 **Client-side caching.** Redis 6 added a protocol (RESP3 with tracking) that lets apps keep a copy of hot keys in
 their own memory, and Redis tells them when a key changes, removing even the round trip.
@@ -296,7 +415,7 @@ what happens when it is full, and what happens when it dies.
 :::step{type=recap}
 You can now:
 
-- investigate a slow Redis from facts: `SLOWLOG GET`, `INFO commandstats`, `ZCARD`, `MEMORY USAGE`;
+- investigate a slow Redis from facts: `SLOWLOG GET`, `INFO commandstats`, `HLEN` and its relatives, `MEMORY USAGE`;
 - replace `KEYS` with `SCAN` (`scan_iter` in Python), and explain the trade-off;
 - remove a big key without freezing Redis, with `UNLINK`;
 - write a blameless post-mortem: what happened, cause, how it was found, fix, and prevention.

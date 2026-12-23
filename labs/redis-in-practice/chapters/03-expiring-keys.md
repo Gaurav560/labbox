@@ -18,7 +18,8 @@ about to vanish.
 
 :::step{type=concept title="A key with a timer"}
 Every key in Redis can have a **time to live**, a **TTL**: a number of seconds after which Redis deletes the key
-on its own. You give it one when you store the key, with the `EX` option of `SET`:
+on its own. You give it one when you store the key, with the `EX` option of `SET`. Open `redis-cli` in the terminal and type
+along (`>` is its prompt, shortened):
 
 ```text
 > SET otp:9999900000 7310 EX 120
@@ -26,10 +27,12 @@ OK
 ```
 
 Read it as: store `7310` under `otp:9999900000`, and **expire** it in 120 seconds. (OTP means one-time password,
-the code sent by text message; the key names the phone number it was sent to, so each phone has its own code.) Until then the key behaves like
-any other key; `GET` reads it normally. Afterwards, it is simply gone, as if someone had run `DEL`.
+the code sent by text message. The key names the phone number it was sent to, so each phone has its own code.) Until
+then the key behaves like any other key; `GET` reads it normally. Afterwards, it is simply gone, as if someone had run
+`DEL`.
 
-Like the sand in an hourglass, a time to live only runs one way, and when it is out, the key is gone. Nobody has to come back and turn anything over.
+Like the sand in an hourglass, a time to live only runs one way, and when it is out, the key is gone. Nobody has to
+come back and turn anything over.
 
 :::photo{src="/lesson-images/redis/hourglass.webp" alt="A wooden hourglass with sand running from the top glass bulb into the bottom one" credit="S Sepp" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File:Wooden_hourglass_3.jpg"}
 An hourglass: a timer that empties by itself.
@@ -42,8 +45,8 @@ To see how much time a key has left, ask `TTL`:
 (integer) 117
 ```
 
-117 seconds left: the clock started at 120 and has been running for three seconds. `TTL` has two special answers
-you need to know by heart:
+117 seconds left: the clock started at 120 and had been running for three seconds. (Yours depends on how fast you
+type.) `TTL` has two special answers you need to know by heart:
 
 | TTL answers | It means |
 |---|---|
@@ -51,30 +54,28 @@ you need to know by heart:
 | `-1` | the key exists and has **no** timer: it stays until someone deletes it |
 | `-2` | there is **no such key** (it never existed, or it already expired) |
 
-`PTTL` is the same, in milliseconds: `(integer) 116785`.
+`PTTL` is the same, in milliseconds. It answered `(integer) 116785` a moment later.
 
 **Check yourself:** `TTL shop:name` answers `-1`. Will `shop:name` disappear on its own? (No: `-1` means no timer.)
 :::
 
 :::step{type=example title="Worked example: a code that expires while you watch"}
-Let's watch a key die. This stores a code with a two second life, waits, and looks again:
+Let's watch a key die. This line stores a code with a two second life, reads it, waits three seconds (`sleep 3`), and
+looks again:
 
-```text
-> SET code 1111 EX 2
-OK
+```bash run
+redis-cli SET code 1111 EX 2; redis-cli GET code; sleep 3; redis-cli GET code; redis-cli TTL code
 ```
 
-(two and a half seconds later)
-
 ```text
-> GET code
+OK
+"1111"
 (nil)
-> TTL code
 (integer) -2
 ```
 
-1. `SET ... EX 2` stores the code with a 2 second timer.
-2. After the timer runs out, `GET` finds nothing: `(nil)`.
+1. `SET ... EX 2` stores the code with a 2 second timer, and `GET` reads it like any other key.
+2. Three seconds later the timer has run out, and the same `GET` finds nothing: `(nil)`.
 3. `TTL` answers `-2`: there is no such key any more. Nobody ran `DEL`; Redis did it.
 
 That is the whole trick behind login codes, sessions and caches. Your code never has to remember to clean up.
@@ -88,9 +89,9 @@ One small rule while we are here: the time must be positive. `SET x 1 EX 0` answ
 `cart:9` was stored with `EX 600`, so its TTL is 600. Then someone runs `SET cart:9 dal`, with no `EX`. What does
 `TTL cart:9` answer now?
 :::
-- [ ] 600 or a little less: the timer keeps running
-- [x] `-1`: a plain SET replaces the key, timer included
-- [ ] `-2`: the key was deleted
+- [x] `-1`: the new value has no timer
+- [ ] 600 or a little less: the timer goes on counting
+- [ ] `-2`: the old key was deleted together with its timer
 :::explain
 `SET` replaces the **whole** key: the new value, and no timer, because none was given. This catches out real
 teams: code that updates a cached value with a plain `SET` quietly makes it live forever. Add `EX` again, or use
@@ -141,7 +142,7 @@ TTL: it should be counting down from 300.
 Your steps, in words: one `SET` with the key, the code, and the `EX` option with the number of **seconds** in five
 minutes (5 times 60).
 
-If you take a long time and it expires before you press **Check**, just store it again.
+If you take a long time before you press **Check**, store the code again first, so that its timer is fresh.
 
 The usual slips:
 
@@ -203,11 +204,15 @@ That `-1` is a bug: the session never expires, so Asha stays signed in forever, 
 (The backslashes are how `redis-cli` shows the double quotes stored **inside** the value: the session is a small piece
 of JSON text.)
 
-Give the session a lifetime of **30 minutes**, without changing its value (do not `SET` it again). Check the TTL,
-then press **Check**.
+Give the session a lifetime of **30 minutes**, without changing its value (do not `SET` it again). Look at the TTL
+yourself, then press **Check**.
 
-The usual slip, tried in this lab: `EXPIRE session:7f3a 30`, thinking in minutes. The session would end in 30
-**seconds**, and Check says it should live for 30 minutes, with `30 seconds` as what it found.
+The usual slip is to think in minutes and give it a `30`. The session then ends in 30 **seconds**, and Check says how
+many seconds it found.
+
+If that happens, or if you were away for longer than half an hour, the session is gone. Type `basket-data 3` in the
+terminal: it puts this chapter's starting data into Redis again (the session here, and the promotion in the next task).
+It never touches your files.
 :::
 
 :::step{type=task task=keep_forever title="Your turn: rescue the promo"}
@@ -221,11 +226,15 @@ with a one hour timer:
 (integer) 3596
 ```
 
+(Your number is lower: the hour began when you opened this chapter. If the promotion is already gone, `basket-data 3`
+brings it back.)
+
 Make `promo:diwali` permanent, keeping its value. `TTL promo:diwali` should answer `-1` afterwards. Press
 **Check**.
 
-(Here, unusually, the "plain `SET` wipes the timer" bug from earlier would also work, if you typed the value exactly.
-`PERSIST` is the clear way: it says what you mean, and it cannot change the value by a typing mistake.)
+(Storing the same text again with a plain `SET` would also wipe the timer, as you saw, and Check accepts it. But one
+typing mistake would change the offer. The table in the step "Timers on keys that already exist" has a command that does
+only what you want.)
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -233,10 +242,11 @@ Make `promo:diwali` permanent, keeping its value. `TTL promo:diwali` should answ
 `TTL otp:9876543210` answers `-2`. What does that tell you?
 :::
 - [ ] The code expires in 2 seconds
-- [x] There is no such key: it expired, or it was never stored
-- [ ] The key has no timer
+- [ ] The key exists, but it has no timer
+- [x] There is no such key: it has expired, or it never existed
 :::explain
-`-2` means "no such key". `-1` would mean "exists, no timer". A positive number is the seconds left.
+`-2` means "no such key": the code expired, or it was never stored. `-1` would mean "exists, no timer". A positive
+number is the seconds left.
 :::
 :::
 
@@ -245,12 +255,12 @@ Make `promo:diwali` permanent, keeping its value. `TTL promo:diwali` should answ
 Your code refreshes a cached price every time it changes, with `SET price:rice 62`. The price was first cached
 with `EX 60`. What happens?
 :::
-- [ ] The price expires 60 seconds after the first SET
+- [ ] The price expires 60 seconds after the first `SET`
+- [x] The price never expires
 - [ ] The price expires 60 seconds after the refresh
-- [x] The price never expires: the plain SET removed its timer
 :::explain
-A plain `SET` replaces the timer with none. Always give `EX` again (or use `KEEPTTL`) when you update a key that
-must expire.
+A plain `SET` replaces the timer with none, so the price stays until somebody deletes it. Always give `EX` again (or use
+`KEEPTTL`) when you update a key that must expire.
 :::
 :::
 
@@ -264,24 +274,30 @@ exactly on time.
 
 **Active expiry.** Keys that nobody touches would otherwise stay in memory forever. So about ten times a second
 (the setting `hz`, which is `10` in this lab's Redis: `CONFIG GET hz`), Redis picks a small random sample of keys that
-have a TTL and deletes the expired ones. If many in the sample
-were expired, it samples again straight away. This keeps memory clean without ever doing one big, slow sweep
-(remember: one command at a time, so no long pauses).
+have a TTL and deletes the expired ones. If many in the sample were expired, it samples again straight away. This keeps
+memory clean without ever doing one big, slow sweep (remember: one command at a time, so no long pauses).
 
-**What the numbers mean.** `INFO keyspace` shows how many keys there are and how many have a timer. In this lab,
-after this chapter's commands, it showed:
+**What the numbers mean.** `INFO keyspace` shows how many keys there are and how many have a timer. Here is what it
+showed after this chapter's commands in a fresh lab:
+
+```bash run
+redis-cli INFO keyspace
+```
 
 ```text
 # Keyspace
-db0:keys=5,expires=2,avg_ttl=1818813,subexpiry=0
+db0:keys=5,expires=3,avg_ttl=2838007,subexpiry=0
 ```
 
-Five keys, two of them with a timer, and an average time left of about 1.8 million milliseconds (half an hour).
-(`subexpiry` counts hashes whose separate fields have timers, a Redis 7.4 feature this course does not use.)
-A cache whose keys mostly have no timer is a memory leak waiting to happen.
+Five keys, three of them with a timer. `avg_ttl` is an estimate of the average time left, in milliseconds. Redis takes it
+from those random samples and corrects it bit by bit, so it lags behind: here it still says 47 minutes, although by now
+no timer in this lab is longer than 30. (`subexpiry` counts hashes whose single fields have timers of their own, which is
+possible since Redis 7.4. Chapter 4 shows one.) A cache whose keys mostly have no timer is a memory leak waiting to
+happen.
 
-**Expiry and replicas.** Replicas (chapter 16) never expire keys on their own; they wait for the main Redis to
-send them a `DEL`. That keeps every copy consistent.
+**Expiry and replicas.** Replicas (chapter 16) never delete an expired key on their own; they wait for the main Redis to
+send them a `DEL`. That keeps every copy consistent. If you ask a replica for a key whose time is over, it already
+answers as if the key were gone.
 :::
 
 :::step{type=recap}

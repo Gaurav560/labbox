@@ -26,8 +26,9 @@ Look at `redeem()` in `10-atomic-operations/app.py`, lines 23 to 34. It reads li
 
 Run one request at a time and it is perfect. Run twenty at once, and all twenty do step 1 before any of them
 reaches step 4. All twenty read 500, all twenty pass the check, all twenty spend. This pattern is called
-**check-then-act**, and it is the most common concurrency bug in web apps: booking systems, wallets, coupons,
-stock counts, "only one free trial per customer".
+**check-then-act**, and it is behind one of the most common concurrency bugs in web apps (bugs that show only when
+several requests run at the same time): booking systems, wallets, coupons, stock counts, "only one free trial per
+customer".
 
 :::trace{title='twenty redemptions of 100 coins, check-then-act'}
 | moment | request 1 | request 2 | ... requests 3 to 20 | coins:42 | note |
@@ -40,52 +41,59 @@ stock counts, "only one free trial per customer".
 :::
 
 The cure is to make the check and the change **one single step** that nothing can come between. Redis gives you
-two ways: commands that already check and change in one go (like `INCR`, which returns the new count), and
+two ways: commands that already do several things in one go (like `INCR`, which adds and returns the new count), and
 **scripts**, which you will meet below.
 :::
 
-:::step{type=try title="Make it race" file="10-atomic-operations/race.py" line="13-26"}
-Let's see it on your own app. Stop the previous app and start this chapter's:
+:::step{type=try title="Make it race" file="10-atomic-operations/race.py" line="19-32"}
+Let's see it on your own app. Stop another chapter's app if one is still running (**Ctrl+C** in its terminal), and start
+this chapter's:
 
 ```bash run
 cd /workspace/10-atomic-operations && uvicorn app:app --host 0.0.0.0 --port 8000 --reload
 ```
 
+Do everything else in a **second terminal** (the + button).
+(If a command ever waits and nothing comes back, the app could not load your file. The last lines in the app's terminal
+say which line stops it: chapter 6 shows how to read them.)
+
 First, one redemption at a time. Give customer 7 three hundred coins and redeem four times:
 
 ```bash run
 redis-cli SET coins:7 300
-```
-
-```bash run
-for i in 1 2 3 4; do curl -s -X POST "localhost:8000/redeem/7?coins=100"; echo; done
+for i in 1 2 3 4; do curl -sS -X POST "localhost:8000/redeem/7?coins=100"; echo; done
 ```
 
 ```text
+OK
 {"redeemed":100,"left":200}
 {"redeemed":100,"left":100}
 {"redeemed":100,"left":0}
 {"detail":"Not enough coins"}
 ```
 
-Correct. Now `race.py` gives Asha (customer 42) 500 coins and sends twenty redemptions **at once**:
+Correct. Now `race.py` gives Asha (customer 42) 500 coins and sends twenty redemptions **at once**. Run it three times:
 
 ```bash run
-python3 race.py
+cd /workspace/10-atomic-operations && for i in 1 2 3; do python3 race.py; done
 ```
 
 ```text
 200: 20, 409: 0, coins left: -1500
+200: 20, 409: 0, coins left: -1500
+200: 20, 409: 0, coins left: -1500
 ```
 
-All twenty went through. Asha got 2,000 coins' worth of discounts from 500 coins. Run it a few times: we got
-`200: 18, 409: 2, coins left: -1300` on one run and all twenty on the next. The exact number moves with timing, but
-far more than five get through every time, because the 100 ms payments check leaves a wide gap.
+`200` is the number of redemptions that went through, `409` the number that was refused. Asha's coins were enough for
+**five**, and all twenty went through, every time. The balance shows it: far below zero. On a busy computer the requests
+arrive less evenly, and then only some of them slip through: in another run of ours it was 8, 9 and 7. But the bug never goes
+away, because the 100 ms payments check leaves a wide gap.
 
-And the login codes: four in a row, all sent.
+And the login codes: four in a row, all sent. (`-o /dev/null` throws the text of the answer away, and
+`-w "%{http_code} "` prints only its status code.)
 
 ```bash run
-for i in 1 2 3 4; do curl -s -X POST -o /dev/null -w "%{http_code} " localhost:8000/otp/9000000001; done
+for i in 1 2 3 4; do curl -sS -X POST -o /dev/null -w "%{http_code} " localhost:8000/otp/9000000001; done; echo
 ```
 
 ```text
@@ -95,7 +103,8 @@ for i in 1 2 3 4; do curl -s -X POST -o /dev/null -w "%{http_code} " localhost:8
 
 :::step{type=example title="Worked example: at most 5 wrong passwords a minute"}
 The login-code limit is a **rate limit**: at most N actions per time window. Here is the classic Redis way to do
-it, on a different problem: lock an account after 5 wrong passwords in a minute.
+it, on a different problem: lock an account after 5 wrong passwords in a minute. Open `redis-cli` in the second terminal and
+type along (`>` is its prompt, shortened):
 
 ```text
 > INCR login:fails:asha
@@ -130,7 +139,8 @@ if fails > 5:
 This is called a **fixed window** limit: one counter per minute window. It is simple and good enough for most
 limits; the deep dive mentions smarter ones.
 
-A metro turnstile is a rate limit you can touch: it counts people through, one at a time, and stops the next one when the rules say so.
+A metro turnstile is a rate limit you can touch: it counts people through, one at a time, and stops the next one when the
+rules say so.
 
 :::photo{src="/lesson-images/redis/turnstile.webp" alt="A stainless steel metro turnstile with a round blue card reader and an arrow sign, in a Stockholm station" credit="Leo Johannes" license="Public domain" source="https://commons.wikimedia.org/wiki/File:Turnstile_in_Stockholm_Metro_station_in_Slussen-1.jpg"}
 A turnstile in the Stockholm metro.
@@ -141,9 +151,9 @@ A turnstile in the Stockholm metro.
 :::question
 In the rate limit, what goes wrong if you call `EXPIRE key 60` after **every** `INCR`, not just the first?
 :::
-- [ ] Nothing, it just resets the same timer
-- [x] The window never ends while attempts keep coming: each one pushes the expiry 60 seconds further
-- [ ] The count goes back to zero every time
+- [ ] Nothing: it is the same timer, only set again
+- [ ] The count goes back to zero with every attempt
+- [x] The window never ends while attempts keep coming
 :::explain
 Each `EXPIRE` restarts the clock. Someone trying once every 50 seconds would keep the counter alive forever, and
 a real user who made five mistakes could stay locked out for as long as anyone keeps trying.
@@ -153,94 +163,131 @@ a real user who made five mistakes could stay locked out for as long as anyone k
 :::step{type=task task=otp_limit title="Your turn: stop the login code spam"}
 In `send_otp()` in `app.py`, allow at most **3** login codes per phone number per minute:
 
-1. Count the codes in Redis under `otp:count:<phone>`, with `INCR`.
-2. The first code of a window starts a 60 second lifetime on that key.
+1. Count the codes in Redis under `otp:count:<phone>`.
+2. The count ends one minute after the **first** code.
 3. When the count goes over 3, raise `HTTPException(status_code=429, ...)` instead of sending.
 
-Four calls in a row (the loop above) should now print `200 200 200 429`. Press **Check**.
+Four calls in a row (the loop from "Make it race") should now print `200 200 200 429`. To try again before the minute is
+over, `redis-cli DEL otp:count:9000000001`. Press **Check**.
 
-An honest note: Check sends four codes quickly and looks at the key's lifetime, so it cannot see the "`EXPIRE` after
-every `INCR`" mistake from the Guess first above: we tried that version, and it passed. It only shows up over
-minutes of steady attempts. Start the clock on the first code only.
+The usual slip is the one from the Guess first above: starting the minute again with every code. Check waits a moment
+between two codes and looks whether the clock went on or began again.
 :::
 
 :::step{type=concept title="Scripts: your own atomic command"}
 The coins need more than `INCR`. "Spend 100 coins, but **only if** there are at least 100" is a check **and**
-a change, and no single built-in command does exactly that. (`DECRBY` alone would happily go below zero.)
+a change. (`DECRBY` alone would happily go below zero.)
 
-So Redis lets you write your own command, as a small **script** in the Lua language, and run it **inside**
-Redis with `EVAL`. Redis runs a script like any other command: from start to finish, with nothing else running in
-between. Whatever the script reads cannot change before it writes.
+For rules like this, Redis lets you write your own command, as a small **script** in the Lua language, and run it
+**inside** Redis with `EVAL`. Redis runs a script like any other command: from start to finish, with nothing else running
+in between. Whatever the script reads cannot change before it writes.
 
-Here is the spending rule as a script, tried in `redis-cli` on a balance of 250:
-
-```text
-> SET coins:9 250
-OK
-> EVAL "local b = tonumber(redis.call('GET', KEYS[1]) or '0') if b < tonumber(ARGV[1]) then return -1 end return redis.call('DECRBY', KEYS[1], ARGV[1])" 1 coins:9 100
-(integer) 150
-```
-
-Run the same `EVAL` again and it answers `(integer) 50`; a third time, `(integer) -1`, and `GET coins:9` still
-says `"50"`. The script refused, and the balance never went below zero.
-
-Read the script piece by piece. Laid out on several lines it is:
+Here is a script for a different rule. The coupon `MANGO20` may be used **three times** in total, by whoever comes first.
+Laid out on several lines, it is:
 
 ```lua
-local b = tonumber(redis.call('GET', KEYS[1]) or '0')
-if b < tonumber(ARGV[1]) then return -1 end
-return redis.call('DECRBY', KEYS[1], ARGV[1])
+local used = tonumber(redis.call('GET', KEYS[1]) or '0')
+if used >= tonumber(ARGV[1]) then return -1 end
+return redis.call('INCR', KEYS[1])
 ```
 
 1. `redis.call('GET', KEYS[1])` runs a normal Redis command from inside the script. `KEYS[1]` is the first key
-   name passed in (`coins:9`); `or '0'` treats a missing key as zero; `tonumber` makes it a number.
-2. `ARGV[1]` is the first extra argument, the cost (`100`). If the balance is too small, the script returns `-1`,
-   our signal for "not enough", and changes nothing.
-3. Otherwise it spends with `DECRBY` and returns the new balance.
+   name passed in; `or '0'` treats a missing key as zero; `tonumber` turns the text into a number. `local used` keeps it in
+   a variable.
+2. `ARGV[1]` is the first extra argument, the limit. If the coupon is used up, the script returns `-1`, our own signal
+   for "no", and changes nothing.
+3. Otherwise it counts one more use with `INCR` and returns the new count. (A command with more words gets them one after the
+   other, with commas between them: `redis.call('EXPIRE', KEYS[1], 60)`.)
+
+Send it to Redis four times:
+
+```bash run
+redis-cli DEL coupon:MANGO20
+for i in 1 2 3 4; do redis-cli EVAL "local used = tonumber(redis.call('GET', KEYS[1]) or '0') if used >= tonumber(ARGV[1]) then return -1 end return redis.call('INCR', KEYS[1])" 1 coupon:MANGO20 3; done
+```
+
+```text
+(integer) 0
+(integer) 1
+(integer) 2
+(integer) 3
+(integer) -1
+```
+
+(The first line of the answer belongs to `DEL`.) Uses 1, 2 and 3 went through, and the fourth was refused.
 
 In the `EVAL` line, the `1` after the script says how many of the following words are **key names** (one:
-`coins:9`); the rest (`100`) are arguments. Keys are passed separately so that Redis Cluster (chapter 16) knows
+`coupon:MANGO20`); the rest (`3`) are arguments. Keys are passed separately so that Redis Cluster (chapter 16) knows
 which server must run the script.
 
-From Python, `r.register_script(...)` turns a script into a function you call with `keys=[...]` and `args=[...]`.
-It loads the script into Redis once and then runs it by its fingerprint, so the script text is not sent every
-time.
+From Python, `r.register_script(...)` turns a script into a function that you call with `keys=[...]` and `args=[...]`:
+
+```python
+USE_COUPON = r.register_script("""
+local used = tonumber(redis.call('GET', KEYS[1]) or '0')
+if used >= tonumber(ARGV[1]) then return -1 end
+return redis.call('INCR', KEYS[1])
+""")
+
+uses = USE_COUPON(keys=["coupon:MANGO20"], args=[3])
+```
+
+You register it once, near the top of the program. redis-py loads the script into Redis and then runs it by its
+fingerprint, so the text is not sent every time. `uses` is what the script returned, as an `int`.
 :::
 
 :::step{type=task task=redeem_points title="Your turn: no more free coins"}
-Make `redeem()` in `app.py` safe against twenty requests at once:
+Make `redeem()` in `app.py` safe against twenty requests at once. The check and the spend must become one step inside
+Redis, so write a script of your own:
 
-1. At the top of the file, after `r` is made, register a Lua script that reads the balance, returns `-1` when it is
-   less than the cost, and otherwise spends it with `DECRBY` and returns what is left (the one above works).
-2. In `redeem()`, replace the read, check and `decrby` with one call of that script (`keys=[key]`,
-   `args=[coins]`).
-3. If it returns a negative number, raise a 409; otherwise return `{"redeemed": coins, "left": ...}`.
+- It gets the key of the balance and the cost.
+- When the balance is lower than the cost (or there is no balance at all), it changes nothing and returns `-1`.
+- Otherwise it takes the cost off and returns what is left.
+
+Then let `redeem()` use it. The answers stay as they are: a 409 when there are not enough coins, otherwise
+`{"redeemed": coins, "left": ...}`.
 
 You may keep or drop the payments check: once the spend is one step, the gap no longer matters. Run
 `python3 race.py`: it should say `200: 5, 409: 15, coins left: 0`, every time. Press **Check**.
 
-A trap worth knowing, tried in this lab: deleting only the `time.sleep(0.1)` line and keeping the `GET`, check and
-`DECRBY`. The gap shrinks from 100 ms to a fraction of a millisecond, and on this lab's quiet machine Check passed
-three times out of three. The bug is still there: on a busy server, where requests wait for threads and the
-network, a fraction of a millisecond is plenty of room for two requests to read the same balance. Check cannot
-prove the gap is closed; only a single step can. Use the script.
+A trap worth knowing: deleting only the `time.sleep(0.1)` line and keeping the `GET`, the check and the `DECRBY`. The gap
+shrinks from 100 ms to a fraction of a millisecond, and on a quiet computer the race then often goes well. The bug is
+still there: on a busy server, a fraction of a millisecond is plenty of room for two requests to read the same balance.
+So Check also looks at the commands that your app sends, and a `GET` followed by a second command does not pass, even when
+the numbers were right this time.
 :::
 
 :::step{type=try title="Both fixed"}
-With both tasks done, this lab's app answered:
+With both tasks done, ask for four login codes again:
+
+```bash run
+redis-cli DEL otp:count:9000000001
+for i in 1 2 3 4; do curl -sS -X POST -o /dev/null -w "%{http_code} " localhost:8000/otp/9000000001; done; echo
+```
 
 ```text
+(integer) 0
 200 200 200 429
 ```
 
-and a fifth attempt said why:
+(The first line belongs to `DEL`.) A fifth attempt says why, in your own words from the code, and Redis shows the count
+and the time that is left:
+
+```bash run
+curl -sS -X POST localhost:8000/otp/9000000001; echo; redis-cli GET otp:count:9000000001; redis-cli TTL otp:count:9000000001
+```
 
 ```text
 {"detail":"Too many login codes. Try again in a minute."}
+"5"
+(integer) 60
 ```
 
-`GET otp:count:9000000001` showed `"5"` and `TTL` showed 60: the window started with the first code and will end
-on its own. The race, three runs in a row:
+The window started with the first code and will end on its own. And the race, three times in a row:
+
+```bash run
+cd /workspace/10-atomic-operations && for i in 1 2 3; do python3 race.py; done
+```
 
 ```text
 200: 5, 409: 15, coins left: 0
@@ -255,9 +302,9 @@ Exactly five through, every time, however the requests interleave.
 :::question
 Why is `INCR` followed by a check of the number it returns safe, while `GET`, check, `SET` is not?
 :::
-- [ ] `INCR` is faster than `GET`
-- [x] `INCR` changes the value and gives back the result in one step, so each request gets its own, different count
-- [ ] `INCR` locks the key
+- [x] Each request gets its own number, in one step
+- [ ] `INCR` is so fast that no other request can slip in between
+- [ ] `INCR` locks the key until the check is done
 :::explain
 With `INCR`, twenty requests get 1, 2, 3 and so on up to 20, and each decides on its own number. With `GET` they
 can all read the same number before any of them writes.
@@ -268,12 +315,12 @@ can all read the same number before any of them writes.
 :::question
 A Lua script running inside Redis takes 200 ms because it loops over a huge list. What happens meanwhile?
 :::
-- [ ] Other clients are served in parallel
-- [x] Every other client waits: a script runs as one command, and Redis runs one command at a time
-- [ ] Redis stops the script after 100 ms
+- [ ] Other clients are served in between, by other threads
+- [x] Every other client waits until it is done
+- [ ] Redis stops the script, because it takes too long
 :::explain
-The same property that makes a script atomic makes a slow script freeze everyone. Keep scripts small: a few reads
-and writes on a few keys.
+A script runs as one command, and Redis runs one command at a time. The same property that makes a script atomic makes a
+slow script freeze everyone, and Redis does not stop it for you. Keep scripts small: a few reads and writes on a few keys.
 :::
 :::
 
@@ -283,6 +330,30 @@ value and decide on it, because nothing runs until `EXEC`. So for check-then-act
 `WATCH coins:42`, read it, then `MULTI ... EXEC`. If anyone changed the key between your `WATCH` and your `EXEC`,
 the transaction is cancelled and you try again. That is **optimistic locking**. It works, but under heavy
 contention many requests retry, which is why a script is usually simpler and faster.
+
+**A command that knows the limit.** Since version 8.8, Redis has `INCREX`, an `INCR` with borders. The login-code limit is
+one command with it:
+
+```text
+> INCREX demo:codes UBOUND 3 EX 60 ENX
+1) (integer) 1
+2) (integer) 1
+> INCREX demo:codes UBOUND 3 EX 60 ENX
+1) (integer) 2
+2) (integer) 1
+> INCREX demo:codes UBOUND 3 EX 60 ENX
+1) (integer) 3
+2) (integer) 1
+> INCREX demo:codes UBOUND 3 EX 60 ENX
+1) (integer) 3
+2) (integer) 0
+```
+
+`UBOUND 3` says "never above 3", and `EX 60 ENX` sets a timer of 60 seconds only when the key has none yet. It answers two
+numbers: the value now, and how much was really added. The fourth call added 0, so the limit is reached. This also closes
+a small gap that `INCR` and `EXPIRE` leave: if the app crashes exactly between the two, the counter has no timer, and the
+phone is blocked for ever. Coins work the same way with a lower border: `BYINT -100 LBOUND 0`. Older servers do not have
+`INCREX`, and a script can express any rule you can think of, so it is worth knowing both.
 
 **Functions.** Since Redis 7 you can also load scripts permanently as **functions** (`FUNCTION LOAD`), named and
 versioned, instead of sending them with each deploy.

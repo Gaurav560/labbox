@@ -16,9 +16,9 @@ If you have used a Python `dict`, you already understand the heart of Redis. It 
 **value**, and you ask for a value by its key:
 
 ```text
-shop:name     ->  "Basket"
-orders:today  ->  "128"
-stock:eggs    ->  "120"
+shop:name    ->  "Basket"
+orders:demo  ->  "128"
+stock:eggs   ->  "120"
 ```
 
 A **key** is a name you choose, like `shop:name`. A **value** is what is stored under it. The simplest kind of
@@ -71,8 +71,8 @@ redis-cli GET greeting
 ```
 
 The quotes around `Hello from Basket` were needed only because of the spaces. Without them, the terminal sends three
-separate words, and `SET` reads the extra words as options it does not know: we tried `SET greeting Hello from Basket`
-and Redis answered `(error) ERR syntax error`.
+separate words, and `SET` reads the extra words as options it does not know: `SET greeting Hello from Basket` is
+answered with `(error) ERR syntax error`.
 
 Now ask for a key that was never stored:
 
@@ -143,7 +143,7 @@ The obvious way to add one to a counter is three steps: **read** the number, **a
 the new number back. Watch what happens when two stores do that at the same time:
 
 :::trace{title="two stores count an order at the same moment, the obvious way"}
-| moment | Kothrud | Baner | orders:today | note |
+| moment | Kothrud | Baner | orders:demo | note |
 |---|---|---|---|---|
 | start |  |  | 128 | One order is about to be recorded in each store. |
 | Kothrud reads | GET: 128 |  | 128 | Step one of the obvious way: read the number. |
@@ -158,13 +158,16 @@ programs, and a bad timing quietly gives a wrong answer. In a shop, wrong counts
 Redis has a command that does the read, the add and the write as **one** step:
 
 ```text
-> INCR orders:today
+> SET orders:demo 128
+OK
+> INCR orders:demo
 (integer) 129
 ```
 
 Nothing can slip in between the read and the write, because of the most important fact about Redis: **it runs one
 command at a time, from start to finish.** Commands from every client wait in a single line, and each one runs
 completely before the next one starts. Two `INCR`s from two stores simply run one after the other: 129, then 130.
+Both orders are counted.
 
 :::diagram{name="one-at-a-time"}
 Every command runs alone, start to finish; the next one waits its turn.
@@ -178,9 +181,9 @@ client wait a whole second. You will meet that problem for real in chapters 13 a
 :::question
 The key `visits` does not exist yet. What does `INCR visits` do?
 :::
-- [ ] It fails with an error: there is nothing to add to
-- [x] It creates `visits` with the value 1
+- [ ] It fails with an error, because there is nothing to add to
 - [ ] It answers `(nil)` and changes nothing
+- [x] It creates `visits`, counts from 0, and answers 1
 :::explain
 A missing key counts as 0, so `INCR` creates it and answers 1. That is why counters in Redis need no setup:
 the first `INCR` makes them.
@@ -206,6 +209,8 @@ Try the counter family yourself, in the interactive prompt. Here is what each on
 - `INCR` adds one; `DECR` takes one away.
 - `INCRBY` and `DECRBY` add or take away any whole number.
 - Each answers the **new** value, so you never need a separate `GET` to know where the count stands.
+
+(If you type them a second time, the counter goes on from where it was. `DEL visits` lets it start again.)
 
 Notice the last line: `GET` shows `"10"` in quotes. Redis stores the counter as a string; `INCR` just knows how
 to treat a string of digits as a number. So what happens with a string that is not a number?
@@ -233,8 +238,18 @@ there are.
 `GET` both keys afterwards to see the result: `orders:today` should be `"3"`, and the eggs 12 fewer than you started
 with. Press **Check**.
 
+Did a number go wrong, and you want to begin again? Type this in the terminal (not at the `>` prompt of `redis-cli`):
+
+```bash
+basket-data 2
+```
+
+It puts the data that chapter 2 starts with into Redis again: 120 eggs, and some leftovers you will meet in the next
+task. It never touches your files. Several later chapters start with data of their own too, and `basket-data` with the
+chapter's number brings it back.
+
 An honest note: Check only sees the final numbers, so it cannot tell `DECRBY` from someone typing the new number with
-`SET`. The point of the task is the habit. On a real server, where another client may change the stock between your
+`SET`. The point of the task is the habit: on a real server, where another client may change the stock between your
 `GET` and your `SET`, only the one-step command is safe.
 :::
 
@@ -271,25 +286,25 @@ of them. Leave everything else alone (the egg stock must survive).
 
 Start by listing them:
 
-```bash
+```bash run
 redis-cli --scan --pattern 'tmp:*'
 ```
 
-Then delete them; `DEL` takes several names at once. Scan again to make sure none are left. Press **Check**.
+Then delete what you found. One `DEL` can take all the names at once, with spaces between them. Scan again to make sure
+that none are left. Press **Check**.
 
-The usual slip, tried in this lab: `DEL 'tmp:import:*'`. `DEL` does not understand patterns: it looks for a key whose
-name is literally `tmp:import:*`, finds none, answers `(integer) 0`, and all five keys are still there. Give it the
-real names, as `--scan` printed them. (On the command line, `redis-cli --scan --pattern 'tmp:*' | xargs redis-cli DEL`
-pipes the names straight into `DEL`; we tried it, and it answered `5`.)
+The usual slip: `DEL 'tmp:import:*'`. `DEL` does not understand patterns. It looks for a key whose name is literally
+`tmp:import:*`, finds none, answers `(integer) 0`, and all the leftovers are still there. Give it the real names, as
+`--scan` printed them.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 `EXISTS shop:email` answers `(integer) 0`. What does `GET shop:email` answer?
 :::
-- [ ] An error
 - [x] `(nil)`
 - [ ] `""`, an empty string
+- [ ] An error that says the key does not exist
 :::explain
 A missing key reads as `(nil)`: not an error, not an empty string. Code that reads Redis must always be ready for
 "not there"; in Python it arrives as `None` (chapter 6).
@@ -300,22 +315,23 @@ A missing key reads as `(nil)`: not an error, not an empty string. Code that rea
 :::question
 Why does `INCR` never lose a count, even when both stores use it at the same moment?
 :::
-- [ ] It locks the key for a second
-- [x] Redis runs one command at a time, and `INCR` reads, adds and writes inside that one command
-- [ ] It retries when two stores clash
+- [ ] It locks the key, and the other store waits for a moment
+- [x] Reading, adding and writing are one single command, and Redis runs one at a time
+- [ ] It notices the clash and tries again until it works
 :::explain
-There is no gap between the read and the write for another client to slip into. The same one-at-a-time rule is
-why one slow command delays everyone, so keep commands small.
+Redis runs one command at a time, so there is no gap between the read and the write for another client to slip into.
+Nothing has to be locked, and nothing has to be tried again. The same one-at-a-time rule is why one slow command delays
+everyone, so keep commands small.
 :::
 :::
 
 :::step{type=deep-dive title="Go deeper: what a string really is, and SET's options"}
 **Strings are bytes.** A Redis string can hold any bytes at all: text in any language, a number, JSON, even a small
-image. The limit is 512 MB per value, though values over a few kilobytes are a warning sign in practice (chapter
-14 shows why big values hurt).
+image. The limit is 512 MB per value, though in practice big values are a warning sign (chapters 13 and 14 show what
+they cost).
 
 **Numbers are stored cleverly.** When a string holds a whole number, Redis stores it as a real integer inside
-(we asked: `OBJECT ENCODING stock:eggs` answered `"int"`), which saves memory and makes `INCR` fast.
+(ask it: `OBJECT ENCODING stock:eggs` answers `"int"`), which saves memory and makes `INCR` fast.
 
 **SET has options** that teams use every day:
 
@@ -323,11 +339,16 @@ image. The limit is 512 MB per value, though values over a few kilobytes are a w
   chapter 11.
 - `SET key value XX` writes only if the key **already** exists.
 - `SET key value EX 60` gives the key a lifetime of 60 seconds. That is the whole of chapter 3.
-- `SET key value GET` replaces the value and answers the old one, in one step (we set `visits` to 99 this way, and
-  it answered the old `"10"`).
+- `SET key value GET` replaces the value and answers the old one, in one step. When `visits` holds 10,
+  `SET visits 99 GET` answers `"10"`.
 
 **Several keys at once.** `MSET x 1 y 2` sets several keys in one command, and `MGET x y z` reads several,
 answering `(nil)` for the ones that are missing. One command means one round trip, an idea chapter 6 builds on.
+
+**Many keys to delete.** Typing five names is fine; typing five hundred is not. On the command line you can send the
+names that `--scan` finds straight into `DEL`: `redis-cli --scan --pattern 'old:*' | xargs redis-cli DEL`. The `|` hands
+the output of the first program to the second, and `xargs` turns the lines into arguments. Look at the list first,
+without the second half: a deleted key does not come back.
 :::
 
 :::step{type=recap}

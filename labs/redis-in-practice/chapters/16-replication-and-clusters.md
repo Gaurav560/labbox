@@ -38,7 +38,7 @@ What a replica gives you:
   to be the new primary, in seconds instead of hours.
 - **More reads.** Read-heavy work (dashboards, product pages) can be spread over several replicas, so the primary
   does less.
-- **Backups without load.** Snapshots can be taken on a replica, so the primary never has to fork.
+- **Backups without load.** Snapshots can be taken on a replica, so the primary does not have to fork for them.
 
 What it does not give you: more room for writes, or more memory. Every replica holds **all** the data, and every
 write still goes through the one primary.
@@ -49,100 +49,152 @@ its last few writes may never have reached the replica. Remember chapter 11's de
 lost in a failover: this is why.
 :::
 
-:::step{type=example title="Worked example: reading a server's replication status"}
-`INFO replication` tells you which role a server plays and how healthy its link is. The lab has two Redis
-servers: `redis`, and a second one named `replica`, which so far is on its own. Asked directly (`-h replica`
-points `redis-cli` at the second server), it said:
+:::step{type=example title="Worked example: two servers that do not know each other yet"}
+The lab has two Redis servers: `redis`, the one you have used so far, and a second one named `replica`. The name is a
+promise for later: so far it is an ordinary, empty Redis. `-h replica` points `redis-cli` at it. Store the shop's name on
+the first server, and ask both for it:
+
+```bash run
+redis-cli SET shop:name Basket
+redis-cli GET shop:name
+redis-cli -h replica GET shop:name
+```
 
 ```text
-# Replication
+OK
+"Basket"
+(nil)
+```
+
+The second server has never heard of Basket. `INFO replication` tells which role a server plays:
+
+```bash run
+redis-cli -h replica INFO replication | grep -E "^(role|connected_slaves):"
+```
+
+```text
 role:master
 connected_slaves:0
 ```
 
-`role:master` here only means "standalone": it is not copying anybody, and nobody is copying it. Once it becomes a
-replica, the same command shows the link:
+`role:master` here only means "on its own": it is not copying anybody, and nobody is copying it.
+
+**One command changes that**, `REPLICAOF`, followed by a host and a port. You send it to the server that shall become the
+copy, and name the server it shall copy. Suppose a company has a server called `paris` with the data, and an empty one
+called `berlin`. Then this makes `berlin` a copy of `paris`:
+
+```text
+redis-cli -h berlin REPLICAOF paris 6379
+```
+
+(6379 is Redis's usual port.) On that command, `berlin` connects to `paris`, throws away whatever it holds itself, receives
+a full copy of the data, and from then on gets every new write as it happens. So the direction matters: sent the wrong way
+round, it would empty the server with the data.
+:::
+
+:::step{type=predict title="Guess first"}
+:::question
+A replica is connected and up to date. An app sends `SET shop:name x` to the **replica** by mistake. What happens?
+:::
+- [x] It is refused: a replica is read-only
+- [ ] It works, and the replica sends the new value back to the primary
+- [ ] It works on the replica only, until the primary's next write replaces it
+:::explain
+Replicas refuse writes by default (the setting `replica-read-only`, which is `yes`), so the copy can never drift away from
+the primary. Data flows in one direction only: from the primary to its replicas.
+:::
+:::
+
+:::step{type=task task=replica_sync title="Your turn: a live replica"}
+Make the lab's second server, `replica`, a live copy of `redis` (port 6379).
+
+Then ask the second server for its `INFO replication` again. It should say `role:slave` now, and
+`master_link_status:up`: the link to the primary works. (Right after your command it may say `down` for a moment, while the
+first full copy is on its way.)
+
+Press **Check**: it writes a key of its own on the primary and waits for it to appear on the replica.
+
+There is one slip here, and it is a dangerous one: sending the command to the main Redis, with plain `redis-cli` and no
+`-h`. Redis does **not** refuse it. It answers `OK`, becomes a replica of itself, can never finish copying itself, and
+refuses every write with `READONLY You can't write against a read only replica.` In a real shop that is an outage. If it
+happens to you, make it a primary again:
+
+```bash
+redis-cli REPLICAOF NO ONE
+```
+
+(The lab's servers stop when you have been away for a while, and the second one starts on its own and empty again. Then
+simply repeat your command.)
+:::
+
+:::step{type=try title="Watch the copy follow"}
+You never sent `shop:name` to the second server. Ask it now:
+
+```bash run
+redis-cli -h replica GET shop:name
+redis-cli -h replica SET shop:name x
+```
+
+```text
+"Basket"
+(error) READONLY You can't write against a read only replica.
+```
+
+Reading from the copy works, writing to it is refused. Now write on the primary, and read on the replica right after it:
+
+```bash run
+redis-cli SET shop:motto "groceries in ten minutes"
+redis-cli -h replica GET shop:motto
+```
+
+```text
+OK
+"groceries in ten minutes"
+```
+
+Two commands, one after the other, and the write was already there. Here is how healthy the link is, seen from the replica:
+
+```bash run
+redis-cli -h replica INFO replication | grep -E "^(role|master_host|master_port|master_link_status|master_last_io_seconds_ago):"
+```
 
 ```text
 role:slave
 master_host:redis
 master_port:6379
 master_link_status:up
-master_last_io_seconds_ago:2
+master_last_io_seconds_ago:0
 ```
 
 1. `role:slave`: it is a replica.
 2. `master_host` and `master_port`: whom it copies.
 3. `master_link_status:up`: the link is working. `down` means it has lost contact and its data is getting older.
-4. `master_last_io_seconds_ago`: seconds since it last heard from the primary; the primary pings regularly, so
-   this stays small on a healthy link.
+4. `master_last_io_seconds_ago`: seconds since it last heard from the primary. The primary pings regularly, so this stays
+   small on a healthy link.
 
-On the **primary**, the same command lists its replicas, with how far behind each one is:
+And seen from the **primary**, which lists its replicas and how far each one has come. A replica reports that once a second,
+so give it two seconds after your last write:
+
+```bash run
+sleep 2
+redis-cli INFO replication | grep -E "^(role|connected_slaves|slave0|master_repl_offset):"
+```
 
 ```text
 role:master
 connected_slaves:1
-slave0:ip=10.77.3.3,port=6379,state=online,offset=1,lag=1
+slave0:ip=10.88.123.3,port=6379,state=online,offset=113,lag=0,io-thread=0
+master_repl_offset:113
 ```
 
-(Tonight's run showed `offset=15`: a few more bytes had been sent by the time we looked. The address is the
-replica's place on the lab's private network, and changes from lab to lab.)
+(The address is the replica's place on your lab's private network.) `master_repl_offset` counts the bytes of changes that
+the primary has produced so far, and the replica's own `offset` says how many of them have arrived there. The same number:
+nothing is missing. `lag` is the seconds since the replica last reported. Watching the gap between the two offsets is how
+teams measure **replication lag**.
 
-`offset` counts the bytes of replication data sent, and `lag` is the seconds since that replica last
-acknowledged. Watching the gap between the primary's offset and each replica's is how teams measure
-**replication lag**.
-:::
-
-:::step{type=predict title="Guess first"}
-:::question
-The replica is connected and up to date. An app accidentally sends `SET shop:name x` to the **replica**. What
-happens?
-:::
-- [ ] The write succeeds on the replica and is copied back to the primary
-- [x] It is refused: a replica is read-only
-- [ ] It succeeds on the replica only, and the two drift apart
-:::explain
-Replicas refuse writes by default (`replica-read-only yes`), so the copy can never drift from the primary.
-:::
-:::
-
-:::step{type=try title="Make a copy, and watch it follow"}
-`REPLICAOF host port` tells a server to become a replica of another one. Sent to the second server:
-
-```text
-$ redis-cli -h replica REPLICAOF redis 6379
-OK
-```
-
-On that command, the replica connects to the primary, receives a full copy of its data, and from then on gets
-every new write as it happens. In this lab, `shop:name` had been set on the primary before; a moment later the
-replica had it too:
-
-```text
-$ redis-cli -h replica GET shop:name
-"Basket"
-$ redis-cli -h replica SET shop:name x
-(error) READONLY You can't write against a read only replica.
-```
-
-Read from the copy: yes. Write to it: refused. (To turn a replica back into a standalone server, the command is
-`REPLICAOF NO ONE`, which is also how a replica is promoted when its primary dies.)
-:::
-
-:::step{type=task task=replica_sync title="Your turn: a live replica"}
-Make the lab's second server, `replica`, a live copy of `redis`:
-
-1. Send it the command that makes it a replica of `redis` on port 6379 (use `redis-cli -h replica ...`).
-2. Check its `INFO replication`: it should say `role:slave` and `master_link_status:up`.
-3. Write any key on `redis`, and read it on `replica`.
-
-Press **Check**: it writes a key of its own on the primary and waits for it to appear on the replica.
-
-The usual slip, and a dangerous one, tried in this lab: sending `REPLICAOF redis 6379` to the main Redis (plain
-`redis-cli`, without `-h replica`). Redis does **not** refuse it: it answered `OK` and made itself a replica of
-itself. Its link stayed `down` (it can never finish copying itself), and every write was refused with `READONLY You
-can't write against a read only replica.` In a real shop that is an outage. If it happens, send `REPLICAOF NO ONE`
-to `redis` (plain `redis-cli`) to make it a primary again, then send the right command with `-h replica`.
+And if the primary dies? Then somebody sends the replica `REPLICAOF NO ONE`: "you copy nobody any more". It keeps its data,
+accepts writes from then on, and the apps are pointed at it. That is all a **promotion** is. (Do not send it now: Check wants
+to see a working replica.)
 :::
 
 :::step{type=concept title="Clusters: splitting the data"}
@@ -151,63 +203,124 @@ you **split** the data across several primaries. That is **Redis Cluster**.
 
 A cluster divides all possible keys into **16,384 slots**. Each primary owns a range of slots (say three
 primaries with about 5,461 slots each), and each primary has its own replicas. The slot of a key is computed
-from its **name**, with a checksum (CRC16) of the name, modulo 16384. In this lab, redis-py's own function
-computed these:
+from its **name**: a checksum of the name (CRC16, a formula that turns any text into a number), divided by 16384, and the
+remainder is the slot. redis-py has the formula built in:
 
-```text
-price:rice               slot 5072
-price:dal                slot 12556
-customer:42:cart         slot 10688
-customer:42:wishlist     slot 6132
+```bash run
+python3 -c "
+from redis.crc import key_slot
+for name in ['price:rice', 'price:dal', 'customer:42:cart', 'customer:42:wishlist']:
+    print(f'{name:22} slot {key_slot(name.encode())}')
+"
 ```
 
-(`python3 -c "from redis.crc import key_slot; print(key_slot(b'price:rice'))"` prints one of them.)
+```text
+price:rice             slot 5072
+price:dal              slot 12556
+customer:42:cart       slot 10688
+customer:42:wishlist   slot 6132
+```
 
 Different names land in different slots, often on different servers. For most keys that is exactly the point:
 the data spreads evenly. But it has a cost: **a command that touches several keys only works if they are all in
 the same slot**. `MGET`, `SINTER`, a transaction or a Lua script over customer 42's cart **and** wishlist would
-fail in a cluster, because slots 10688 and 6132 may live on different servers.
+be refused by a cluster, because slots 10688 and 6132 may live on different servers.
 
 The fix is a **hash tag**. If a key name contains `{...}`, only the part **inside the braces** is used to compute
-the slot:
+the slot. Here are the stock and the open orders of the store in Baner, first without a tag, then with one:
+
+```bash run
+python3 -c "
+from redis.crc import key_slot
+for name in ['store:baner:stock', 'store:baner:orders', '{store:baner}:stock', '{store:baner}:orders']:
+    print(f'{name:22} slot {key_slot(name.encode())}')
+"
+```
 
 ```text
-{customer:42}:cart       slot 4672
-{customer:42}:wishlist   slot 4672
+store:baner:stock      slot 14755
+store:baner:orders     slot 824
+{store:baner}:stock    slot 5485
+{store:baner}:orders   slot 5485
 ```
 
 Same tag, same slot, same server, so commands across both keys work. Use tags for things that must be used
-together (one customer's keys), and never one tag for everything: that would put all the data in one slot, on one
-server, defeating the cluster.
+together (one store's keys, one customer's keys), and never one tag for everything: that would put all the data in one
+slot, on one server, and the cluster would be for nothing.
+:::
+
+:::step{type=try title="See a cluster refuse"}
+A cluster may start with a single server, and you can run one on your own machine: on port 7002, with cluster mode
+switched on, and all 16,384 slots given to it.
+
+```bash run
+cd /tmp && redis-server --port 7002 --bind 127.0.0.1 --cluster-enabled yes --cluster-bus-port-protected-mode no --daemonize yes --logfile cluster.log
+sleep 1
+redis-cli -h localhost -p 7002 CLUSTER ADDSLOTSRANGE 0 16383
+sleep 3
+redis-cli -h localhost -p 7002 CLUSTER INFO | head -1
+```
+
+```text
+OK
+cluster_state:ok
+```
+
+`cluster_state:ok` means that it is ready (a new cluster needs about two seconds for that; until then it answers
+`CLUSTERDOWN`). `--daemonize yes` runs it in the background. The option with the long name is there because the servers of
+a cluster talk to each other on a second port, without a password: since version 8.12 Redis wants to hear that nobody else
+can reach it. With `--bind 127.0.0.1`, nobody outside your machine can.
+
+Now ask for two keys at once, first with plain names, then with a hash tag. In the terminal, names with braces go in
+quotes:
+
+```bash run
+redis-cli -h localhost -p 7002 MGET store:baner:stock store:baner:orders
+redis-cli -h localhost -p 7002 MGET '{store:baner}:stock' '{store:baner}:orders'
+```
+
+```text
+(error) CROSSSLOT Keys in request don't hash to the same slot
+1) (nil)
+2) (nil)
+```
+
+`CROSSSLOT` is the error that teams meet on the day they move to a cluster: these keys are not in the same slot. The second
+command is accepted. (It answers `(nil)` twice because nobody has stored anything there.) All slots are on the same server
+here, and still Redis refuses: it looks at the slots, not at the servers, because a slot may move to another server at any
+time.
+
+Stop this server again:
+
+```bash run
+redis-cli -h localhost -p 7002 SHUTDOWN NOSAVE
+```
 :::
 
 :::step{type=task task=hash_tags title="Your turn: keep customer 42 together"}
-Customer 42 needs two keys that a cluster will always place together:
+Customer 42 needs two keys that a cluster will always place together. Store them on Basket's Redis (plain `redis-cli`):
 
 1. A **cart**, as a hash, with `rice` set to `2`. Its name must end in `:cart`.
 2. A **wishlist**, as a set, containing `mangoes`. Its name must end in `:wishlist`.
 
-Both names must contain `customer:42`, and they must land in the **same slot**. You can test a name with the
-`key_slot` one-liner above. Press **Check**.
+Both names must contain `customer:42`, and they must land in the **same slot**. Test your names with the small Python
+program from two steps ago before you use them. Press **Check**.
 
-Your steps, in words: one `HSET` and one `SADD`, each on a name that starts with the same hash tag, the braces around
-`customer:42`, followed by `:cart` or `:wishlist`. In `redis-cli`, put such a name in quotes, as in
-`'{customer:42}:cart'`, so the terminal passes the braces on unchanged.
-
-If you first made `customer:42:cart` and `customer:42:wishlist` without braces (we did, to see Check's answer: slots
-10688 and 6132), you do not need to delete them: Check looks for a pair that shares a slot.
+If you first made `customer:42:cart` and `customer:42:wishlist` with plain names, you do not need to delete them: Check
+looks for a pair that shares a slot.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Basket's Redis must survive the loss of one machine with almost no downtime. Which helps most?
 :::
-- [ ] A bigger server
-- [x] A replica (with automatic failover), ready to be promoted
-- [ ] A cluster with hash tags
+- [ ] A snapshot every minute, copied to another computer
+- [ ] A bigger server, with a second power supply
+- [x] A replica, which already holds the data and can be promoted
 :::explain
-A replica already holds the data, so promoting it takes seconds. A cluster spreads data for size and write load;
-its availability also comes from each primary having replicas.
+A replica already holds the data and is already running, so promoting it takes seconds. A copied snapshot saves the data
+too, but first somebody must build a new server and load it, and everything after the last snapshot is missing. Better
+hardware only makes the failure rarer. When it comes, there is still just one machine.
 :::
 :::
 
@@ -215,12 +328,13 @@ its availability also comes from each primary having replicas.
 :::question
 In a cluster, which two keys are guaranteed to be in the same slot?
 :::
-- [ ] `order:1` and `order:2`
 - [ ] `customer:42:cart` and `customer:42:wishlist`
 - [x] `{order:1}:items` and `{order:1}:status`
+- [ ] `{order:1}:items` and `{order:2}:items`
 :::explain
-Only the part inside the braces counts, and both use `order:1`. Without a tag, the whole name is hashed, so
-similar names usually land in different slots.
+Only the part inside the braces counts, and here both names have `order:1` there. Without a tag the whole name is used, so
+similar names usually land in different slots. And two different tags are two different texts: braces alone do not bring
+keys together, the same text inside them does.
 :::
 :::
 
@@ -239,8 +353,9 @@ page from a replica might, for a millisecond or so, see the old one. Pages that 
 usually read from the primary.
 
 **Managed Redis.** Most teams do not run any of this by hand. Cloud services such as Amazon ElastiCache, Google
-Memorystore and Redis Cloud run primaries, replicas, failover and backups for you. The ideas in this chapter are
-still what you configure: how many replicas, cluster or not, and where.
+Memorystore and Redis Cloud run primaries, replicas, failover and backups for you. (The first two also offer Valkey,
+the open branch of Redis from chapter 1.) The ideas in this chapter are still what you configure: how many replicas, cluster
+or not, and where.
 :::
 
 :::step{type=recap}
@@ -248,7 +363,7 @@ You can now:
 
 - explain replicas, primaries and asynchronous replication, and what replicas do and do not give you;
 - make a server a replica with `REPLICAOF`, and read its health in `INFO replication`;
-- explain how a cluster splits keys into 16,384 slots by name;
+- explain how a cluster splits keys into 16,384 slots by name, and what a `CROSSSLOT` error means;
 - keep related keys together with hash tags, and know why one tag for everything is wrong.
 
 Next, chapter 17, the capstone: production is slow, and you have the tools.

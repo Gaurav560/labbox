@@ -8,7 +8,8 @@ stores (small warehouses that only pack orders), one in Kothrud and one in Baner
 measure today: every price comes from a **catalogue service** that is always right but takes 1.5 seconds to
 answer, and the partner who runs it bills Basket Rs 0.10 for every question.
 
-A home page that shows ten prices waits fifteen seconds. Nobody waits fifteen seconds for groceries.
+A home page that asks for ten prices, one after another, waits fifteen seconds. Nobody waits fifteen seconds for
+groceries.
 
 This chapter is about **why** a tool called **Redis** exists at all: where the time goes inside a computer, what
 people did before Redis, and what a millisecond is worth in money. By the end you will have measured your own
@@ -23,54 +24,52 @@ Measure one round trip to Redis, and how many requests a second it can serve.
 Let's start with something you can see. Look at `compare.py`, on the right. It asks for the price of rice in two
 ways:
 
-1. Three times from the slow catalogue service (lines 12 to 15), timing each answer.
-2. A thousand times from **Redis** (lines 18 to 21), after storing the price there once.
+1. Three times from the slow catalogue service (lines 12 to 16).
+2. A thousand times from **Redis** (lines 18 to 23), after storing the price there once.
 
 You do not need to read every line yet. Open a terminal, go into the chapter's folder, and run it:
 
 ```bash run
-cd 01-why-redis && python3 compare.py
+cd /workspace/01-why-redis && python3 compare.py
 ```
 
-(`cd 01-why-redis` moves the terminal into this chapter's folder; `&&` means "then, if that worked"; `python3
+(`cd /workspace/01-why-redis` moves the terminal into this chapter's folder; `&&` means "then, if that worked"; `python3
 compare.py` runs the program.) It takes about five seconds, almost all of it spent waiting for the catalogue. Here
-is what it printed in this lab when we ran it:
+is what it printed in this lab:
 
 ```text
-catalogue service:   1506.3 ms per answer
-redis:                0.017 ms per answer
-Redis answered about 89,156 times faster.
+catalogue service:   1501.6 ms per answer
+redis:                0.069 ms per answer
+Redis answered about 21,750 times faster.
 ```
 
-We ran it again tonight and got `0.019 ms` and `77,882 times`: the catalogue's 1.5 seconds never changes, but the
-Redis time moves a little from run to run with whatever else the machine is doing.
-
-Your numbers will be a little different, and that is fine. The shape is the point: one way takes a second and a
-half; the other takes **seventeen millionths of a second**. Same question, same answer, a difference of about a
-hundred thousand times.
+Your numbers will be different, and that is fine. The catalogue's 1.5 seconds never change, but the Redis time moves
+from run to run with whatever else the computer is doing: another run gave `0.049 ms` and `30,748 times`. The shape is the
+point. One way takes a second and a half, the other **about 69 millionths of a second**. Same question, same
+answer, and a difference of tens of thousands of times.
 
 How did the program time them? `time.perf_counter()` reads a precise clock. The program reads it before and after
 each batch, takes the difference, and divides by the number of questions (3 for the catalogue, 1,000 for Redis) to
 get the time of **one** answer. Asking Redis a thousand times makes the measurement steadier, because one answer
 alone is too quick to time well.
 
-How can two answers to the same question be so far apart? The catalogue in this lab is slow on purpose (line 22 of
-`catalogue.py` simply sleeps for 1.5 seconds), a stand-in for a real slow system. But real systems are slow for real reasons, and the next step shows where the
-time goes.
+How can two answers to the same question be so far apart? The catalogue in this lab is slow on purpose: line 22 of
+`catalogue.py` simply sleeps for 1.5 seconds. It stands in for a real slow system. But real systems are slow for real
+reasons, and the next step shows where the time goes.
 :::
 
 :::step{type=concept title="Where the time goes: the latency ladder"}
 **Latency** is the time between asking and getting an answer. A computer can fetch data from many places, and
 each place is much slower than the one before it, like rungs on a ladder.
 
-Here are the classic numbers, from a list Google engineer **Jeff Dean** shared in 2009 and programmers have
-passed around ever since (rounded; today's hardware is a little faster, but the gaps between the rungs are what
-matter). The last column makes them human: pretend that reading memory took one second, and scale everything
-else by the same amount.
+Here are the classic numbers. Most of them come from a list that Google engineer **Jeff Dean** showed in a talk in
+2009, and programmers have passed it around ever since; the SSD line was added a few years later. They are rounded,
+and today's hardware is faster on some rungs, but the gaps between the rungs are what matters. The last column makes
+them human: pretend that reading memory took one second, and scale everything else by the same amount.
 
 | Where the data is | Real time | If a memory read took 1 second |
 |---|---|---|
-| The CPU's own cache | 0.5 ns | a blink: 5 milliseconds |
+| The CPU's own cache | 0.5 ns | 5 milliseconds, too short to notice |
 | Main memory (RAM) | 100 ns | 1 second |
 | A random read from an SSD | 150 µs | 25 minutes |
 | A round trip to another server in the same data centre | 500 µs | 1 hour and 23 minutes |
@@ -87,11 +86,13 @@ Grace Hopper's nanosecond wires, now in the US Navy's collection.
 :::
 
 Read the middle of the table again. Data in **memory** comes back in 1 "second". The same data on a **disk** takes
-anything from 25 minutes to more than a day. That is why a database, which keeps its data safe on disk, can never
-be as quick as something that keeps its data in memory.
+anything from 25 minutes to more than a day. That is why a database that has to go to its disk is so much slower than
+a program that keeps everything in memory. (A good database keeps the data it uses most in memory too. It still has
+more work to do for every question, as you will see later in this chapter.)
 
 :::diagram{name="latency-ladder"}
-Each rung down the ladder is roughly a thousand times slower than the one above it.
+The biggest jump on the ladder is the one from memory to a disk: about 1,500 times for an SSD, 100,000 times for a
+spinning disk.
 :::
 
 A real request also climbs this ladder more than once. Basket's home page asks a database, which reads from disk,
@@ -109,8 +110,9 @@ of the internet.
 In the 2000s a web app kept almost everything in a **relational database** such as MySQL, on disk. Every page view
 meant queries, and busy sites drowned their databases. The common fix was **memcached**, written by Brad
 Fitzpatrick in 2003 for his website LiveJournal: a big shared dictionary in memory, placed in front of the
-database. It was fast, but it stored only plain text values, forgot everything when it restarted, and could not
-count, queue, rank or sort anything for you. Anything smarter meant another trip to the database.
+database. It was fast, but it stored only plain values and forgot everything when it restarted. It could add to a
+number, but it could not keep a queue, rank or sort anything for you. Anything smarter meant another trip to the
+database.
 :::
 
 This is Brad Fitzpatrick, who wrote memcached for LiveJournal. It went on to run in front of the databases of Facebook, Wikipedia and many other big sites, and it is still widely used today.
@@ -119,11 +121,11 @@ This is Brad Fitzpatrick, who wrote memcached for LiveJournal. It went on to run
 Brad Fitzpatrick, the creator of memcached.
 :::
 
-In 2009 **Salvatore Sanfilippo**, an Italian programmer known online as **antirez**, was building **LLOOGG**, a
-real-time web log analyser for his startup in Sicily. It had to record every page view of every website it
+A few years later **Salvatore Sanfilippo**, an Italian programmer known online as **antirez**, was building **LLOOGG**,
+a real-time web log analyser for his startup in Sicily. It had to record every page view of every website it
 watched, and show the latest ones instantly. MySQL could not keep up with that many small writes. So he wrote his
 own server that kept the data in memory, first as a small prototype in the Tcl language, then in C. He called it
-**Redis**, short for **RE**mote **DI**ctionary **S**erver, and released it as open source on 26 February 2009.
+**Redis**, short for **RE**mote **DI**ctionary **S**erver, and released it as open source in February 2009.
 
 :::photo{src="/lesson-images/redis/salvatore-sanfilippo.webp" alt="Salvatore Sanfilippo, with curly hair, glasses and a checked shirt, speaking on a stage" credit="dotconferences" license="CC BY 3.0" source="https://commons.wikimedia.org/wiki/File:Salvatore_Sanfilippo.png"}
 Salvatore Sanfilippo, known as antirez, the creator of Redis.
@@ -142,11 +144,13 @@ leaderboard or a login session became one command each, with no database trip at
 - **2018** Redis 5 adds streams, the log-shaped type you will use in chapter 12.
 - **2020** Sanfilippo steps down as maintainer. **2024**: a licence change, the Linux Foundation forks the last open version as **Valkey**, and in December Sanfilippo returns.
 - **2025** Redis 8 adds an open-source licence option again (the AGPL).
+- **2026** Redis 8.12, the version in this lab, comes out in November.
 :::
 
 Today Redis is developed by **Redis Ltd** together with a large open-source community. Valkey, the Linux
-Foundation's fork, began from Redis 7.2 and speaks the same commands for everything this course uses, so what you
-learn here works on both. (This lab runs Redis 7.4.)
+Foundation's fork, began from Redis 7.2 and speaks the same commands for almost everything in this course, so what you
+learn here works on both. Where a lesson mentions a command that only newer versions of Redis have, it says so. (This
+lab runs Redis 8.12.)
 
 :::usedby{title="Used for"}
 - Caching
@@ -178,9 +182,13 @@ Is it worth all this effort to save a second here and a millisecond there? The c
 yes, loudly.
 
 **Google, 2006.** Google tried showing 30 search results instead of 10. The bigger page took 0.9 seconds to build
-instead of 0.4. In the group that saw it, searches dropped by **20%**. Marissa Mayer, then a Google vice president,
-summed it up: half a second of delay caused a 20% drop. People did not decide to search less; they just did,
-because waiting is unpleasant.
+instead of 0.4. In the group that saw it, traffic and revenue dropped by **20%**. Marissa Mayer, then a Google vice
+president, blamed the extra half second.
+
+You may object: the slow page was also a different page, so was it really the waiting? Google asked the same question
+and tested the delay **alone**, with nothing else changed. It published the result in 2009: with 0.4 seconds of extra
+delay people searched about **0.6% less**, and even 0.1 seconds cost 0.2%. That sounds small, but Google answers billions
+of searches a day.
 
 **Amazon.** Greg Linden, who built Amazon's early recommendation system, wrote that Amazon tested slowing pages
 down in steps of 100 milliseconds and found that "even very small delays would result in substantial and costly
@@ -194,8 +202,11 @@ drops in revenue."
 | SQL database queries | 504,816,843 | 168 hours |
 
 Read that slowly. Redis answered **eleven times more questions** than the database, in **sixty times less time**.
-The whole site ran on **two** Redis servers (one main, one copy), and each used **under 2% of its CPU**. Every one
-of those 5.8 billion answers was a question the database did not have to answer.
+All of its sites shared **two** Redis servers (one main, one copy), and each used **under 2% of its CPU**. Every
+cached answer among those 5.8 billion was a question the database did not have to answer.
+
+That is the main job of Redis in this course. A **cache** is a fast place for copies of answers that are slow to get.
+The app asks the cache first, and goes to the slow place only when the answer is not there.
 
 Now Basket. Suppose the app shows **a million prices a day**. Without Redis, every one is a catalogue call:
 1.5 seconds of waiting and Rs 0.10 each. With Redis in front, only the **misses** (the first time a price is asked,
@@ -207,7 +218,7 @@ or after it expires) reach the catalogue. The share of reads that Redis answers 
 | 90% | 100,000 | Rs 10,000 | 42 hours |
 | 99% | 10,000 | Rs 1,000 | 4 hours |
 
-Over a month, that is the difference between **Rs 30 lakh** (3 million) and **Rs 30,000**. Basket's catalogue
+Over a month of 30 days, no cache costs **Rs 30 lakh** (3 million) and a 99% cache **Rs 30,000**. Basket's catalogue
 price is made up for this course, but the shape is real everywhere: a database or a paid API costs money for every
 question, servers cost money for every extra question per second they must handle, and a cache turns most
 questions into almost free ones. In chapter 8 your own app will count its hits and report what it saved.
@@ -222,9 +233,9 @@ Every hit is a slow, paid call that never happens.
 Basket's cache answers 90% of price reads. A teammate tunes it until it answers 99%. How many catalogue calls
 does that save, compared with before?
 :::
-- [ ] About 9% fewer: 99 is only 9 more than 90
-- [x] About ten times fewer: misses drop from 10 in 100 to 1 in 100
-- [ ] None: both are "almost all"
+- [x] Ten times fewer than before
+- [ ] About 9% fewer, because 99 is only 9 more than 90
+- [ ] Hardly any, because almost everything came from the cache already
 :::explain
 What reaches the catalogue are the **misses**. At 90%, 10 reads in 100 miss; at 99%, only 1 does. The hit rate
 moved by 9 points, but the load on the slow system fell by **ten times**. That is why teams fight for the last
@@ -247,35 +258,36 @@ The line updates as it counts. After a few seconds, press **Ctrl+C** to stop it.
 in this lab:
 
 ```text
-min: 0, max: 1, avg: 0.08 (493 samples)
+min: 0.087, max: 1.720, avg: 0.190 (578 samples)
 ```
 
-- **samples**: how many pings it sent, 493 here.
-- **min** and **max**: the fastest and slowest answers, in **whole milliseconds** (so 0 means under one, and 1
-  means one slow answer took about a millisecond).
-- **avg**: the average, in milliseconds with decimals: **0.08 ms**, eighty microseconds.
+- **samples**: how many pings it sent, 578 here.
+- **min** and **max**: the fastest and the slowest answer, in milliseconds.
+- **avg**: the average, in milliseconds: **0.19 ms**, or 190 microseconds.
 
 That avg is a full **round trip**: the question travels from your terminal to the Redis server over the lab's
-network, Redis answers, and the answer travels back. Most of those 80 microseconds are the trip, not the work:
-Redis spends only a microsecond or two on a `PING`.
+network, Redis answers, and the answer travels back. Almost all of it is the trip, not the work: Redis spends only a
+microsecond or two on a `PING`.
 
-Compare it with the catalogue's 1,506 ms. Your round trip to Redis is roughly **twenty thousand** times shorter.
+Why is this number bigger than the one `compare.py` printed? `redis-cli --latency` rests 10 milliseconds after every
+ping. In that pause both programs go to sleep, and waking them up again takes time too. `compare.py` asked its
+thousand questions without a pause, so nobody fell asleep. Both numbers are honest; they measure a quiet moment and a
+busy one.
+
+Compare the avg with the catalogue's 1.5 seconds. Your round trip to Redis is roughly **8,000** times shorter.
 :::
 
 :::step{type=task task=measure_latency title="Your turn: record your round trip"}
 Record your own measurement in Redis, so you can compare it later in the course:
 
 1. Run `redis-cli --latency` for a few seconds and stop it with **Ctrl+C**.
-2. Store the **avg** it printed under the key `bench:latency_ms`, as just the number:
+2. Store the **avg** it printed under the key `bench:latency_ms`, as just the number. If your line ended in
+   `avg: 0.21`, the command is `redis-cli SET bench:latency_ms 0.21`.
 
-```text
-redis-cli SET bench:latency_ms 0.08
-```
+`SET` stores a value under a name; chapter 2 explains it properly. Press **Check**. It measures the trip itself, in the
+same way, and compares.
 
-(Use your own number, not ours.) `SET` stores a value under a name; chapter 2 explains it properly. Press
-**Check**.
-
-The usual slip: typing the unit too, `SET bench:latency_ms "0.08 ms"`. Redis stores it happily (to Redis it is just
+The usual slip: typing the unit too, `SET bench:latency_ms "0.21 ms"`. Redis stores it happily (to Redis it is just
 text), but it is no longer a number, and Check asks for the number alone.
 :::
 
@@ -292,29 +304,41 @@ redis-benchmark -t get,set -n 100000 -q
 ```
 
 ```text
-SET: 195312.48 requests per second, p50=0.135 msec
-GET: 203665.98 requests per second, p50=0.127 msec
+SET: 35473.57 requests per second, p50=0.751 msec
+GET: 62774.64 requests per second, p50=0.391 msec
 ```
 
 Read it piece by piece:
 
-1. **SET: 195312.48 requests per second**: about **195,000 writes a second**, from one Redis using one CPU core.
-2. **GET: 203665.98**: about **204,000 reads a second**.
-3. **p50=0.127 msec**: the **median** latency. Half of the requests were answered within 0.127 ms, half took
+1. **SET: 35473.57 requests per second**: about **35,000 writes a second**, from one Redis using one CPU core.
+2. **GET: 62774.64**: about **63,000 reads a second**.
+3. **p50=0.391 msec**: the **median** latency. Half of the requests were answered within 0.391 ms, half took
    longer. (p50 means "50th percentile". Teams also watch p99, the time that 99% of requests beat, because the
    slow few are what customers complain about.)
 
-We ran it again tonight and got 175,746 SETs and 204,498 GETs a second: the same picture. With `--csv` instead of
-`-q`, `redis-benchmark` prints more columns, and one run showed what p99 means: for SET, p50 was 0.135 ms, p99 was
-0.311 ms, and the single slowest request (max) took 12.247 ms, about ninety times the median. A few slow requests
-hide behind every fast average.
+With `--csv` instead of `-q`, `redis-benchmark` prints more columns, and there you can see p99 and the slowest
+request of all:
 
-So one Redis served about 200,000 requests a second, each in about a tenth of a millisecond, on a single CPU
-core. A database answering the same small lookups has far more work to do for each one: parse the SQL, plan the
-query, take locks, and read pages that may be on disk. That is why it serves far fewer of them per core, and why
-teams put Redis in front of it for the questions that are asked again and again.
+```bash run
+redis-benchmark -t get,set -n 100000 --csv
+```
 
-One warning that every benchmark deserves: these numbers are for tiny values on a quiet lab machine. They show
+```text
+"test","rps","avg_latency_ms","min_latency_ms","p50_latency_ms","p95_latency_ms","p99_latency_ms","max_latency_ms"
+"SET","37979.49","0.992","0.128","0.839","1.743","3.575","29.007"
+"GET","39793.07","0.771","0.048","0.679","1.327","2.335","4.455"
+```
+
+For `SET`, the median here was 0.839 ms, 99% of the requests were done within 3.575 ms, and the single slowest one
+took 29.007 ms, about 35 times the median. A few slow requests hide behind every fast average.
+
+So one Redis serves tens of thousands of requests a second or more on a single CPU core. A database answering the same
+small lookups has far more work to do for each one: parse the SQL, plan the query, take locks, and read pages that may
+be on disk. It sits behind a network just like Redis, so it pays for the trip **and** for this work. That is why it
+serves far fewer of them per core, and why teams put Redis in front of it for the questions that are asked again and
+again.
+
+One warning that every benchmark deserves: these numbers are for tiny values on a lab machine. They show
 what Redis **can** do, not what your app will see with big values, slow networks and busy neighbours. Measure
 your own system before you promise anything.
 :::
@@ -323,14 +347,20 @@ your own system before you promise anything.
 Run the benchmark yourself and keep the result:
 
 1. Run `redis-benchmark -t get,set -n 100000 -q` (it takes a few seconds).
-2. Store the two numbers it printed, as whole numbers, under `bench:get_per_sec` and `bench:set_per_sec`. For our
-   run that would be `redis-cli SET bench:get_per_sec 203665`, then the same for SET.
+2. Store the two numbers it printed under `bench:get_per_sec` and `bench:set_per_sec`. For the run in the step before,
+   the first one would be `redis-cli SET bench:get_per_sec 62774`. Use your own numbers: Check knows ours.
 
-Press **Check**. The check tells you how many requests a day your number adds up to (a day has 86,400 seconds, so
-200,000 a second is over 17 billion a day).
+Press **Check**. It tells you how many requests a day your number adds up to. (A day has 86,400 seconds, so 100,000 a
+second is already 8.6 billion a day.)
 
-The usual slip: copying the number with a thousands separator, `203,665`. To Redis that is text with a comma in it,
+The usual slip: copying the number with a thousands separator, `62,774`. To Redis that is text with a comma in it,
 and Check asks for a plain number. Leave out the comma; the decimals may stay or go.
+
+The benchmark leaves one small test key behind. Tidy up after it:
+
+```bash run
+redis-cli DEL key:__rand_int__
+```
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -338,12 +368,12 @@ and Check asks for a plain number. Leave out the comma; the decimals may stay or
 A database keeps its data on disk; Redis keeps its data in memory. Using the latency ladder, why does that make
 such a big difference?
 :::
-- [ ] Memory is cheaper than disk
-- [x] Reading memory takes around 100 ns; a disk read takes from about 150 µs (SSD) to 10 ms (spinning disk)
-- [ ] Disks can only be read by one program at a time
+- [ ] Memory is cheaper than disk, so a server can hold far more of it
+- [ ] A disk can only be read by one program at a time, and the others must wait
+- [x] A memory read takes about 100 ns, a disk read from 150 µs up to 10 ms: more than a thousand times longer
 :::explain
-Each rung of the ladder is roughly a thousand times slower than the one above. Data in memory skips the slow
-rungs entirely. (Memory is actually **more** expensive than disk per gigabyte, which is why chapter 14 is about
+A disk read costs between 1,500 and 100,000 memory reads. Data in memory skips those slow rungs of the ladder
+entirely. (Memory is actually **more** expensive than disk per gigabyte, which is why chapter 14 is about
 fitting Redis into a memory budget.)
 :::
 :::
@@ -352,12 +382,13 @@ fitting Redis into a memory budget.)
 :::question
 `redis-cli --latency` shows `avg: 0.08`. What does that number measure?
 :::
-- [ ] How long Redis spends working on one command
-- [x] One full round trip in milliseconds: the question there, the answer back, network included
-- [ ] How many commands Redis runs per millisecond
+- [ ] How long Redis itself works on one command
+- [x] The whole round trip: question, work and answer, with the network in between
+- [ ] How many commands Redis can run in a millisecond
 :::explain
-The average is for the whole trip. Redis itself needs only a microsecond or two for a `PING`; most of the 80
-microseconds are the network. That is why chapter 6 is about sending many commands in **one** trip.
+The average, 0.08 milliseconds, is for the whole trip: the question there and the answer back. Redis itself needs only
+a microsecond or two for a `PING`. The rest of those 80 microseconds goes into the trip, and into waking up the programs
+that wait at both ends. That is why chapter 6 is about sending many commands in **one** trip.
 :::
 :::
 
@@ -374,7 +405,7 @@ An open hard disk: the platter, and the arm that must move to every read.
 :::
 
 **One command at a time.** Redis runs commands on a single main thread, one after another. There are no locks to
-take and no threads to coordinate, so each command is short and predictable. The flip side: one slow command
+take and no threads to coordinate, so there is very little work besides the command itself. The flip side: one slow command
 delays everyone behind it, which is the whole story of chapter 17.
 
 **Efficient waiting.** One thread can serve thousands of connections because Redis asks the operating system
@@ -389,16 +420,18 @@ grows with the number of items, like reading a whole list, is written O(N). Smal
 encodings, so memory goes further.
 
 **When Redis is the wrong tool.** Redis is not a replacement for your main database. Memory is expensive, so huge
-datasets cost a lot to keep in Redis. It has no SQL, no joins and no ad-hoc queries over your data. And although it
-can save to disk, its default settings can lose the last second or so of writes in a crash (chapter 15 shows the
-trade-off). The usual design: the database is the **source of truth**, and Redis sits in front of it for
+datasets cost a lot to keep in Redis. It has no SQL and no joins. (Since version 8 it can search inside your hashes and
+JSON documents, once you have created an index for them, but all of it must still fit in memory.) And although it can
+save to disk, its default settings only take a snapshot now and then: a crash can cost the last minutes of writes, on a
+quiet server up to an hour. With the append-only file switched on, as in this lab, it is about one second (chapter 15
+shows the trade-off). The usual design: the database is the **source of truth**, and Redis sits in front of it for
 everything that must be fast, temporary or counted.
 :::
 
 :::step{type=recap}
 You can now:
 
-- explain the latency ladder, and why memory answers about a thousand times faster than an SSD;
+- explain the latency ladder, and why memory answers more than a thousand times faster than an SSD;
 - tell the story of Redis: memcached before it, antirez and LLOOGG, a data structure server;
 - work out what a cache saves from its hit rate, in calls, time and money;
 - measure a round trip with `redis-cli --latency`, and throughput with `redis-benchmark`.
