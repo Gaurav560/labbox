@@ -25,7 +25,7 @@ before_you_start:
     why: Every task is a Python function that loops over data and returns a result.
     lab: python-basics
     where: chapters 1 to 9
-image: labbox/python-collections:v1
+image: labbox/python-collections:v2
 resources:
   cpus: 0.5
   memory: 512m

@@ -26,7 +26,7 @@ before_you_start:
     why: The lab starts from code you can already read and shows what happens underneath.
     lab: javascript-basics
     where: chapters 1 to 12
-image: labbox/javascript-inside-out:v1
+image: labbox/javascript-inside-out:v2
 resources:
   cpus: 0.5
   memory: 512m

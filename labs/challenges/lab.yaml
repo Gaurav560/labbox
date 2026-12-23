@@ -23,7 +23,7 @@ before_you_start:
     why: every challenge is a function or a small class
     lab: python-basics
     where: Python from zero, chapters 1 to 8
-image: labbox/challenges:v1
+image: labbox/challenges:v2
 resources:
   cpus: 0.5
   memory: 512m

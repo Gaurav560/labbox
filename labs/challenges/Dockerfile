@@ -1,1 +1,1 @@
-FROM labbox/python:v1
+FROM labbox/python:v2

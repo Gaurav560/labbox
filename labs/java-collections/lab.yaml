@@ -25,7 +25,7 @@ before_you_start:
     why: Every task is a Java method that loops over payments and returns a result.
     lab: java-basics
     where: chapters 1 to 10
-image: labbox/java-collections:v1
+image: labbox/java-collections:v2
 resources:
   cpus: 0.5
   memory: 768m
