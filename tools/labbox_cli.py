@@ -667,6 +667,12 @@ def cmd_test_lab(args: argparse.Namespace) -> int:
         _print_report(rep)
         return 1
     lab = load_lab(folder)
+    if args.chapters:
+        wanted = args.chapters.split(",")
+        if unknown := set(wanted) - {c.id for c in lab.chapters}:
+            print(f"No such chapter in {lab.id}: {', '.join(sorted(unknown))}")
+            return 1
+        lab = lab.model_copy(update={"chapters": [c for c in lab.chapters if c.id in wanted]})
     if not args.no_build and not _build(lab):
         print("Image build failed")
         return 1
@@ -1448,6 +1454,7 @@ def main(argv: list[str] | None = None) -> int:
     t = sub.add_parser("test-lab", help="build the image; starter must fail every task, solution must pass")
     t.add_argument("lab_id")
     t.add_argument("--no-build", action="store_true", help="use the image that is already built")
+    t.add_argument("--chapters", help="test only these chapter ids, comma-separated (default: every chapter)")
     t.set_defaults(fn=cmd_test_lab)
 
     pv = sub.add_parser("preview", help="open a lab locally as a dev user")
