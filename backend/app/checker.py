@@ -6,7 +6,7 @@ import os
 import shutil
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -27,7 +27,7 @@ RESULT_PREFIX = "@@RESULT "
 METRIC_PREFIX = "@@METRIC "
 MAX_METRICS = 20
 OUTPUT_TAIL_CHARS = 4000
-MAX_COPY_BYTES = 20 * 1024 * 1024
+MAX_COPY_BYTES = 50 * 1024 * 1024  # a few programs built with `go build` fit too
 CHECK_PIDS_LIMIT = 1024  # upper bound; a check gets min(this, the lab's own pids_limit)
 NO_RESULT = "No result reported (did your code crash?)"
 
@@ -94,21 +94,41 @@ async def check_slot(user_id: int) -> AsyncIterator[None]:
 # ---------- preparing the throwaway copy ----------
 
 
+# What a build tool makes again from the source: never copied for a check. The jar of one Spring Boot chapter can be
+# over 100 MB, and after the lesson's own `mvn package` every Check was refused (24 December).
+BUILD_FOLDERS = {"target": {"pom.xml", "Cargo.toml"}, "build": {"build.gradle", "build.gradle.kts"}}
+
+
+def _walk_for_check(src: Path) -> Iterator[tuple[Path, list[str], list[str]]]:
+    """os.walk over what a check gets: without ignored files and build folders, never through symlinks."""
+    for dirpath, dirnames, filenames in os.walk(src, followlinks=False):
+        names = set(dirnames) | set(filenames)
+        built = {folder for folder, marks in BUILD_FOLDERS.items() if marks & names}
+        dirnames[:] = [d for d in dirnames if d not in built and not workspace_files.is_ignored(d)]
+        yield Path(dirpath), dirnames, [f for f in filenames if not workspace_files.is_ignored(f)]
+
+
+def _too_big(src: Path) -> str:
+    """Says which files to look at, so the learner can do something about it."""
+    files = [(p.stat().st_size, p.relative_to(src)) for here, _, names in _walk_for_check(src) for n in names
+             if (p := here / n).is_file() and not p.is_symlink()]
+    largest = sorted(files, key=lambda f: f[0], reverse=True)[:3]
+    listed = ", ".join(f"{path} ({size / 1024 / 1024:.0f} MB)" for size, path in largest)
+    return (f"Your files are larger than {MAX_COPY_BYTES // 1024 // 1024} MB together, so Check cannot copy them. The largest: {listed}. "
+            f"Delete what you do not need, for example with `rm {largest[0][1]}`, and press Check again.")
+
+
 def copy_workspace(src: Path, dst: Path) -> None:
-    """Copy the user's files, skipping ignored folders and never following symlinks. Caps total size."""
+    """Copy the user's files, skipping ignored and build folders and never following symlinks. Caps total size."""
     total = 0
     src = src.resolve()
-    for dirpath, dirnames, filenames in os.walk(src, followlinks=False):
-        dirnames[:] = [d for d in dirnames if not workspace_files.is_ignored(d)]
-        here = Path(dirpath)
+    for here, dirnames, filenames in _walk_for_check(src):
         out_dir = dst / here.relative_to(src)
         out_dir.mkdir(parents=True, exist_ok=True)
         for d in dirnames:
             if (here / d).is_symlink():
                 os.symlink(os.readlink(here / d), out_dir / d)
         for name in filenames:
-            if workspace_files.is_ignored(name):
-                continue
             p = here / name
             if p.is_symlink():
                 # Copy the link itself. Inside the check container it can only point at that container's files.
@@ -118,7 +138,7 @@ def copy_workspace(src: Path, dst: Path) -> None:
                 continue
             total += p.stat().st_size
             if total > MAX_COPY_BYTES:
-                raise HTTPException(413, "Your workspace is larger than 20 MB, delete some files and try again")
+                raise HTTPException(413, _too_big(src))
             shutil.copyfile(p, out_dir / name, follow_symlinks=False)
 
 
