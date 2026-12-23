@@ -747,16 +747,19 @@ A folder per chapter (`NN-id/`, Maven), checks are JUnit with a fake model serve
 
 | Course | Checks | Notes |
 |---|---|---|
-| Python from zero | `tests/checks.py` (rewritten chapters) and `tests/check.py` (older ones) | a folder per chapter |
-| Java from zero | `tests/run_checks.sh` table, a check class per chapter in `tests/pkg/` | `Self...` classes compile the learner's files; chapters 16 and 17 are Maven projects (offline `/opt/m2`, `warm/`) |
+| Python from zero | `tests/checks.py` (chapters 1 to 6, 11, 12, 16 to 18) and `tests/check.py` (the others); advice for beginners' slips in `tests/tips.py` | a folder per chapter |
+| Java from zero | `tests/run_checks.sh` table; one program per check in `tests/java/`, which compiles the learner's file for each task by itself (`L.java` is the shared part) | planted bugs of the testing chapter in `tests/fines/`; chapters 16 and 17 are Maven projects (offline `/opt/m2`, `warm/`) |
 | JavaScript from zero | `tests/check.js` | chapter 17's planted bugs in `tests/testing/` |
 | Go from zero | `tests/run_checks.sh`; `tests/driver/` runs one task at a time, `tests/chapters/` has the cases, `tests/kit/` the messages | demos carry `//go:build ignore`; chapter 17's planted bugs in `tests/eta/` |
 | Spring Boot | JUnit (MockMvc) per chapter folder in `tests/` | chapters 17 and 18 run the learner's tests on a planted bug (`own.env`) |
 | Spring AI | JUnit per chapter with a fake OpenAI server (`tests/common/FakeOpenAi.java`) | the `CHAPTERS` table in `tests/run_checks.sh` |
-| Redis in practice | live: `tests/check.py` reads Redis and calls the learner's app | `solution/apply.sh` serves every chapter's solution |
-| SQL from zero | live: runs the learner's `.sql` files read-only | Postgres 16 service |
+| Redis in practice | live: `tests/check.py` reads Redis and calls the learner's app; when the app does not answer it reads `app.py` to name the line that stops it | each chapter has its own `solution/<folder>/apply.sh`; `setup/basket-data` |
+| SQL from zero | live: runs the learner's `.sql` files read-only | Postgres 19 service |
 | Git without fear | live: plain git on the learner's repos | `mount_workspace: ro`; setups build each repo (`setup_user: learner`) |
-| Linux on call | live: scripts run in scratch copies | setups build each chapter folder |
+| Linux on call | live: scripts run in scratch copies, the check under a process name of its own (`labcheck`) | setups build each chapter folder |
+| Express, a real API | live: `tests/check.js` loads the learner's app itself, against the lab's Postgres | reference apps of chapters 17 and 21 in `tests/ref17`, `tests/ref21` |
+| The rate limiter | live: `tests/check.py` calls the running app and runs k6; it reads the files only to tell old running code from wrong code | Part 1 on `workspace:8001`, Parts 2 and 3 through the load balancer `lb:8080` |
+| Agent from scratch, RAG, Forward Deployed Engineer | pytest files per chapter in `tests/<chapter>/` with a scripted fake OpenAI server (`tests/common/`) | the `CHAPTERS` table in `tests/run_checks.sh`; no network, no cost |
 
 ## Ideas the owner liked, not built
 
