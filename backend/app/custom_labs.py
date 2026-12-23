@@ -2,7 +2,7 @@
 model writes a private lab just for them, checked on a real machine like every other lab.
 
 Who and how much: Pro learners (and admins), CUSTOM_LAB_MONTHLY (2) a calendar month in India time; failed builds do not
-count. Spend: the model is CUSTOM_LAB_MODEL (gpt-4.1, about $0.70 a lab, owner's choice), every call is recorded in
+count. Spend: the model is CUSTOM_LAB_MODEL (gpt-6.1-terra, about 3 cents a lab), every call is recorded in
 llm_request (endpoint custom_lab, the Admin OpenAI tab shows it as "Custom labs"), and no new build starts once today's
 custom-lab spend reaches CUSTOM_LAB_DAILY_USD.
 
@@ -36,6 +36,7 @@ from sqlmodel import Session, col, func, select
 
 from .config import get_settings
 from .db import engine
+from .llm_gateway import NEW_OPENAI, fit_model
 from .models import CustomLab, LlmRequest, User, utcnow
 
 log = logging.getLogger("labbox.custom_labs")
@@ -203,12 +204,17 @@ def call_model(user_id: int, lab_id: str, system: str, user_text: str, max_token
             if system is FOLLOWUP_SYSTEM else fake_spec(user_text)
     if not s.OPENAI_API_KEY:
         raise RuntimeError("OPENAI_API_KEY is not set")
+    body = {"model": s.CUSTOM_LAB_MODEL, "response_format": {"type": "json_object"}, "max_tokens": max_tokens,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user_text}]}
+    if NEW_OPENAI.match(s.CUSTOM_LAB_MODEL) and s.CUSTOM_LAB_REASONING != "none":
+        # The model thinks before it writes (expected values come out right more often); its thinking counts as output.
+        body |= {"reasoning_effort": s.CUSTOM_LAB_REASONING, "max_tokens": max_tokens * 3}
+    else:
+        body["temperature"] = 0.4
     started = time.monotonic()
     try:
-        r = httpx.post("https://api.openai.com/v1/chat/completions", timeout=300,
-                       headers={"Authorization": f"Bearer {s.OPENAI_API_KEY}"},
-                       json={"model": s.CUSTOM_LAB_MODEL, "response_format": {"type": "json_object"}, "max_tokens": max_tokens,
-                             "temperature": 0.4, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user_text}]})
+        r = httpx.post("https://api.openai.com/v1/chat/completions", timeout=600,
+                       headers={"Authorization": f"Bearer {s.OPENAI_API_KEY}"}, json=fit_model("openai", s.CUSTOM_LAB_MODEL, body))
     except httpx.HTTPError as e:
         _record(user_id, lab_id, Usage(), int((time.monotonic() - started) * 1000), 502, type(e).__name__)
         raise RuntimeError(f"The model could not be reached ({type(e).__name__})") from e
@@ -257,7 +263,7 @@ def _id(s: str) -> str:
 
 
 PY_CHECK = '''"""Check for {task}. Prints one @@RESULT line; never prints the solution."""
-import importlib.util, json, sys, traceback
+import importlib.util, json, math, sys, traceback
 sys.dont_write_bytecode = True
 
 def report(passed, message, expected=None, actual=None):
@@ -265,6 +271,15 @@ def report(passed, message, expected=None, actual=None):
     if expected is not None:
         r["expected"], r["actual"] = expected, actual
     print("@@RESULT " + json.dumps(r), flush=True)
+
+def same(a, b):
+    if isinstance(a, float) or isinstance(b, float):
+        return isinstance(a, (int, float)) and isinstance(b, (int, float)) and math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)
+    if isinstance(a, (list, tuple)) and type(a) is type(b):
+        return len(a) == len(b) and all(map(same, a, b))
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+    return a == b
 
 def main():
     spec = importlib.util.spec_from_file_location({mod!r}, "/check/workspace/{folder}/{file}")
@@ -277,7 +292,7 @@ def main():
     for args, want_src in {cases!r}:
         want = eval(want_src)
         got = eval(f"{func}({{args}})", env)
-        if got != want:
+        if not same(got, want):
             return report(False, f"`{func}({{args}})` returned something else.", repr(want), repr(got))
     report(True, "Every case passes.")
 
@@ -298,7 +313,13 @@ try {{
   const mod = await import("/check/workspace/{folder}/{file}");
   const fn = mod[{func_js}];
   if (typeof fn !== "function") {{ report(false, "{file} has no exported function {func}."); process.exit(0); }}
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const near = (a, b) => a === b || Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+  const same = (a, b) => {{
+    if (typeof a === "number" && typeof b === "number") return near(a, b) || (Number.isNaN(a) && Number.isNaN(b));
+    if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return a === b;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every((k) => k in b && same(a[k], b[k]));
+  }};
   for (const [args, wantSrc] of {cases_js}) {{
     const want = eval("(" + wantSrc + ")");
     const got = eval("fn(" + args + ")");
