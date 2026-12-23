@@ -16,17 +16,18 @@ fi
 if [ -z "$labs" ]; then echo "No lab changed."; exit 0; fi
 # Every base a lab image can start from (as scripts/build_lab_images.sh builds them; ai-python shares images/base/lab).
 for base in base python java node go rust checker ai-python; do
-  if [ "$base" = ai-python ]; then docker build -q -t "labbox/$base:v1" -f "images/$base/Dockerfile" images >/dev/null
-  else docker build -q -t "labbox/$base:v1" "images/$base" >/dev/null; fi
+  tag="$(awk -v b="$base" '$1 == b {print $2}' images/tags)"
+  if [ "$base" = ai-python ]; then docker build -q -t "labbox/$base:$tag" -f "images/$base/Dockerfile" images >/dev/null
+  else docker build -q -t "labbox/$base:$tag" "images/$base" >/dev/null; fi
 done
-# Some lab images start from another lab's image (FROM labbox/<lab>:v1), and a lab without a Dockerfile uses another
+# Some lab images start from another lab's image (FROM labbox/<lab>:<tag>), and a lab without a Dockerfile uses another
 # lab's image: build those first, once, parents before children.
 lab_of_image() { grep -lE "^image: $1\$" labs/*/lab.yaml 2>/dev/null | grep -v "^labs/$2/" | head -1 | cut -d/ -f2; }
 built=" "
 ensure_image_of() { # lab: build the images this lab's image depends on (not the lab's own; test-lab builds that)
   local lab="$1" from parent image
   if [ -f "labs/$lab/Dockerfile" ]; then
-    from="$(grep -m1 -oE '^FROM labbox/[a-z0-9-]+:v1' "labs/$lab/Dockerfile" | cut -d' ' -f2 || true)"
+    from="$(grep -m1 -oE '^FROM labbox/[a-z0-9-]+:v[0-9]+' "labs/$lab/Dockerfile" | cut -d' ' -f2 || true)"
     parent="${from:+$(lab_of_image "$from" "$lab")}"
   else
     image="$(grep -E '^image:' "labs/$lab/lab.yaml" | awk '{print $2}')"

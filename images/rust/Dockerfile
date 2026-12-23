@@ -1,7 +1,7 @@
 # labbox/rust: the Rust toolchain (rustup, a pinned stable release, rustfmt and clippy), and a C linker.
 FROM labbox/base:v1
 USER root
-ARG RUST_VERSION=1.100.0
+ARG RUST_VERSION=1.100.1
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev python3 \
     && rm -rf /var/lib/apt/lists/*
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH

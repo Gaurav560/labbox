@@ -1,7 +1,7 @@
 # labbox/go: the Go toolchain (official binaries from go.dev).
 FROM labbox/base:v1
 USER root
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 RUN curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" | tar -xz -C /opt \
     && mkdir -p /opt/gocache && chown 1000:1000 /opt/gocache
 # A shared, pre-warmed build cache: without it every check rebuilds the standard library (about 30 s).

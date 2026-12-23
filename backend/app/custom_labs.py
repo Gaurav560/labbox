@@ -43,8 +43,8 @@ IST = ZoneInfo("Asia/Kolkata")
 PREFIX = "custom-"
 
 LANGS = {
-    "python": {"label": "Python", "image": "labbox/python:v1", "ext": ".py", "packages": ["pypi"]},
-    "javascript": {"label": "JavaScript (Node.js)", "image": "labbox/node:v1", "ext": ".js", "packages": ["npm"]},
+    "python": {"label": "Python", "image": "labbox/python:v2", "ext": ".py", "packages": ["pypi"]},
+    "javascript": {"label": "JavaScript (Node.js)", "image": "labbox/node:v2", "ext": ".js", "packages": ["npm"]},
 }
 LEVELS = {"new": "new to this topic", "some": "has tried it a little", "comfortable": "comfortable, wants depth"}
 GOALS = {"job": "preparing for a job or interviews", "work": "needs it for work now", "project": "building a project",

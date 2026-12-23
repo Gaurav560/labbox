@@ -1,0 +1,13 @@
+# The tag of every base image. Raise a base's tag when it changes: labs move to the new one when their Dockerfile says so,
+# and a machine that still has the old image keeps working. Read by scripts/build_lab_images.sh and scripts/ci_changed_labs.sh.
+base v1
+python v2
+java v2
+node v2
+go v2
+rust v2
+checker v2
+ai-python v2
+egress v1
+docker v2
+kube v2

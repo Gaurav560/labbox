@@ -1,4 +1,4 @@
-FROM labbox/python:v1
+FROM labbox/python:v2
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client \
     && rm -rf /var/lib/apt/lists/*
