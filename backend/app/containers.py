@@ -387,6 +387,14 @@ def llm_env(lab: LabConfig, ws: Workspace) -> dict[str, str]:
     }
 
 
+def machine_env(lab: LabConfig, ws: Workspace | None) -> dict[str, str]:
+    """What a lab machine's programs find in their environment. PAGER: psql, git and others send long output to `less`,
+    which fills the small terminal panel, waits at ":" and swallows what the learner types next (24 December). A lab that
+    teaches the pager sets PAGER: less in its workspace.env."""
+    return {"PAGER": "cat", **lab.workspace.env, **(llm_env(lab, ws) if ws else {}), **services.proxy_env(lab),
+            "HOME": "/home/learner", "TERM": "xterm-256color"}
+
+
 def _create(lab: LabConfig, ws: Workspace) -> Container:
     mount = lab.workspace.mount_path
     c = client().containers.run(
@@ -403,8 +411,7 @@ def _create(lab: LabConfig, ws: Workspace) -> Container:
         stdin_open=True,
         command=None if sysbox(lab) else ["sleep", "infinity"],  # a Sysbox image starts its own Docker first
         init=True,  # tini as PID 1: stops in milliseconds (sleep ignores SIGTERM as PID 1) and reaps zombies
-        environment={**lab.workspace.env, **llm_env(lab, ws), **services.proxy_env(lab), "HOME": "/home/learner",
-                     "TERM": "xterm-256color"},
+        environment=machine_env(lab, ws),
         **{**security_options(lab), **_ide_memory(lab)},
     )
     if lab.uses_lab_network and lab.workspace.network == "bridge":
