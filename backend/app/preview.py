@@ -136,20 +136,28 @@ def _framable(headers: dict[str, str]) -> dict[str, str]:
 
 async def proxy_http(request: Request, lab_id: str, port: int, path: str, full_path: bool = False) -> Response:
     """full_path: forward the whole request path (VS Code knows its base path), not just the tail."""
-    user, lab, target = await asyncio.to_thread(_authorize, request.cookies.get(COOKIE), lab_id, port, full_path)
+    ide_window = full_path and request.method == "GET" and ide.is_start_page(lab_id, request.url.path)
+    try:
+        user, lab, target = await asyncio.to_thread(_authorize, request.cookies.get(COOKIE), lab_id, port, full_path)
+    except HTTPException as e:
+        if ide_window and e.status_code in (403, 503):
+            return _ide_gone(e.status_code)
+        raise
     prefix = f"/ide/{lab_id}" if full_path else f"/preview/{lab_id}/{port}"
     url = f"http://{target}{quote(request.url.path)}" if full_path else f"http://{target}/{quote(path)}"
     if request.url.query:
         url += "?" + request.url.query
     client = http_client()
     headers_out = _forward_headers(request.headers, prefix)
-    start_page = full_path and request.method == "GET" and ide.is_start_page(lab_id, request.url.path)
+    start_page = ide_window
     if start_page:
         headers_out["accept-encoding"] = "identity"  # we edit this page (see ide.inject_defaults)
     upstream = client.build_request(request.method, url, headers=headers_out, content=request.stream())
     try:
         resp = await client.send(upstream, stream=True)
     except httpx.ConnectError:
+        if ide_window:
+            return _ide_gone(502)
         return _waiting_page(
             port,
             f"Nothing is answering on port {port} yet. Start your app in the terminal "
@@ -218,6 +226,19 @@ def auth_upstream(uri: str, preview_cookie: str | None, cookie_header: str) -> d
     if cookies := _their_cookies(cookie_header):
         out[COOKIE_HEADER] = cookies
     return out
+
+
+def _ide_gone(status: int) -> Response:
+    """VS Code's window when nothing is behind it any more: its machine was started again, or its pass has run out. "Reload
+    Window" ended on a page about "your app on port 3333". It tells the lab page around it now, which starts VS Code and loads
+    it anew (IdePane.tsx); opened alone, it says where to go."""
+    html = (
+        "<!doctype html><meta charset='utf-8'><title>VS Code</title>"
+        "<body style='font:15px/1.6 system-ui,sans-serif;margin:24px;color:#c9d1d9;background:#0d1117'>"
+        "<p>VS Code is not running behind this window any more. Open it again from the lab page.</p>"
+        "<script>if (parent !== window) parent.postMessage({ lb: 'vscode', kind: 'gone' }, '*')</script></body>"
+    )
+    return Response(html, status_code=status, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 def _waiting_page(port: int, message: str) -> Response:

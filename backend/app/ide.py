@@ -138,7 +138,7 @@ def _command(ws: Workspace) -> list[str]:
         f"mkdir -p \"$(dirname '{wsf}')\" && printf '%s' '{workspace_json}' > '{wsf}'; "
         # Already running with the current setup: nothing to do. ([s]: the pattern must not match this
         # shell itself.) Running with an older setup (new extensions or theme): restart it.
-        f"[ \"$(cat /tmp/openvscode.stamp 2>/dev/null)\" = '{stamp}' ] && pgrep -u 1000 -f '[s]erver-main.js' >/dev/null && exit 0; "
+        f"[ \"$(cat /tmp/openvscode.stamp 2>/dev/null)\" = '{stamp}' ] && pgrep -u 1000 -f '[s]erver-main.js' >/dev/null && echo 'runs already' && exit 0; "
         "pkill -u 1000 -f '[s]erver-main.js'; sleep 0.3; "
         f"echo '{stamp}' > /tmp/openvscode.stamp; "
         # User settings (workspace trust, layout) and Machine settings (editor) both get the same file.
@@ -200,15 +200,17 @@ def setup_stamp() -> str:
     return hashlib.sha256(f"{mtime}:{json.dumps(machine_settings(), sort_keys=True)}".encode()).hexdigest()[:16]
 
 
-def start(lab: LabConfig, ws: Workspace) -> None:
+def start(lab: LabConfig, ws: Workspace) -> bool:
     """Start VS Code in the running machine if it is not running yet (cheap when it is). Called when
-    the lab page opens VS Code, so learners on the classic editor never pay for it."""
+    the lab page opens VS Code, so learners on the classic editor never pay for it. True when it had to be started: a
+    window that was open before talks to a server that is gone, and must load anew."""
     if not for_lab(lab):
-        return
+        return False
     c = containers.client().containers.get(ws.container_name)
     r = c.exec_run(_command(ws), user=containers.exec_user(lab), environment={"HOME": "/home/learner", **containers.PLAIN_BANG})
     if r.exit_code != 0:
         log.warning("VS Code did not start in %s: %s", ws.container_name, r.output.decode(errors="replace")[-300:])
+    return b"runs already" not in r.output
 
 
 def wait_ready(lab: LabConfig, ws: Workspace) -> bool:

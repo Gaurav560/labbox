@@ -123,7 +123,11 @@ def test_a_learner_only_ever_reaches_their_own_vscode(client: TestClient):
     r = client.get("/ide/fastapi-first-api/")
     assert r.status_code == 503 and "not running" in r.text
     client.cookies.clear()
-    assert client.get("/ide/fastapi-first-api/").status_code == 403  # and no cookie at all: refused
+    gone = client.get("/ide/fastapi-first-api/")
+    assert gone.status_code == 403  # and no cookie at all: refused
+    # The refusal is a page that tells the lab page around it to open VS Code again (25 December): "Reload Window" ended on
+    # a page about "your app on port 3333", or on an error in JSON.
+    assert gone.headers["content-type"].startswith("text/html") and "kind: 'gone'" in gone.text and "3333" not in gone.text
 
 
 def test_labs_without_network_get_a_private_one(client: TestClient):
@@ -181,7 +185,7 @@ def test_language_labs_have_no_vscode_and_old_machines_lose_it(client: TestClien
     assert box["HostConfig"]["Memory"] == 512 * 1024 * 1024  # no extra room for VS Code
     assert sh("docker", "exec", "-u", "1000", name, "cat", "/home/learner/.notes").stdout.strip() == "kept"
 
-    assert client.post("/api/labs/python-basics/ide", headers=h).json() == {"available": False, "ready": False, "url": "", "login": ""}
+    assert client.post("/api/labs/python-basics/ide", headers=h).json() == {"available": False, "ready": False, "url": "", "login": "", "started": False}
     assert client.get("/ide/python-basics/").status_code == 404
     assert client.get("/api/labs/python-basics", headers=h).json()["ide"] is False
     assert client.get("/api/labs/fastapi-first-api", headers=h).json()["ide"] is True

@@ -86,6 +86,7 @@ class IdeInfo(BaseModel):
     ready: bool = False
     url: str = ""
     login: str = ""  # with an IDE address: open <login>&next=<the path of url> first (it signs that address in)
+    started: bool = False  # it did not run in the machine: a window that was open before must load anew
 
 
 @router.post("/api/labs/{lab_id}/ide", response_model=IdeInfo, dependencies=[Depends(lab_open)])
@@ -98,13 +99,13 @@ async def open_ide(lab_id: str, response: Response, user: User = Depends(get_cur
     give_back(session)
     await asyncio.to_thread(containers.upgrade_for_ide, session, user, lab)
     ws = await asyncio.to_thread(containers.ensure_workspace, session, user, lab)
-    await asyncio.to_thread(ide.start, lab, ws)
+    started = bool(await asyncio.to_thread(ide.start, lab, ws))
     ready = await asyncio.to_thread(ide.wait_ready, lab, ws)
     path = f"{ide.base_path(lab.id)}/?tkn={ide.token(user.id, lab.id)}&workspace={ide.workspace_file(lab.id)}"
     if ide_origin.host():
-        return IdeInfo(available=True, ready=ready, url=ide_origin.origin() + path, login=ide_origin.login_url(user))
+        return IdeInfo(available=True, ready=ready, url=ide_origin.origin() + path, login=ide_origin.login_url(user), started=started)
     response.set_cookie(preview.COOKIE, preview.ticket(user), max_age=preview.TICKET_MINUTES * 60, httponly=True, samesite="strict", path="/ide")
-    return IdeInfo(available=True, ready=ready, url=path)
+    return IdeInfo(available=True, ready=ready, url=path, started=started)
 
 
 _USED = ("<!doctype html><meta charset='utf-8'><title>Open it from the lab page</title>"
