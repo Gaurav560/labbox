@@ -13,6 +13,7 @@ type App = {
   ends?: boolean;        // the command comes back to the prompt (it is not the server itself)
   tab?: string;          // the app's name in the tab's list, where the lab has more than one
   path?: string;         // typed into the tab's address
+  before?: (app: FrameLocator) => Promise<void>;  // what the untouched starter shows, when the lesson lets the learner see it
   sees: (app: FrameLocator, page: Page) => Promise<void>;
 };
 
@@ -48,6 +49,10 @@ const APPS: App[] = [
   { lab: "spring-ai", chapter: "live", folder: "20-live", name: "the lobby screen", tab: "Lobby screen (8080)",
     start: "cd /workspace/20-live && mvn -q -o spring-boot:run",
     sees: async (app) => { await expect(app.locator("input, textarea").first()).toBeVisible({ timeout: 180_000 }); } },
+  { lab: "agent-security", chapter: "output-handling", folder: "04-output-handling", name: "the dashboard, before and after the fix",
+    start: "cd /workspace/04-output-handling && python3 serve_page.py",
+    before: async (app) => { await expect(app.locator("h1")).toContainText(/runs here. It can read: login=canary-\w{8}/, { timeout: 60_000 }); },
+    sees: async (app) => { await expect(app.locator("h1")).toContainText(/Morning briefing/, { timeout: 60_000 }); } },
   { lab: "docker-start-to-ship", chapter: "why-containers", folder: "00-why-containers", name: "Busboard in a container",
     start: "cd /workspace/00-why-containers && bash run.sh", ends: true,
     sees: async (app) => { await expect(app.getByText("Railway Station").first()).toBeVisible({ timeout: 60_000 }); } },
@@ -63,7 +68,7 @@ for (const a of APPS.filter((x) => !only.length || only.includes(x.lab))) {
     const me = await newLearner(page);
     try {
       await openChapter(page, a.lab, a.chapter);
-      await saveSolution(page, me, a.lab, a.folder);
+      if (!a.before) await saveSolution(page, me, a.lab, a.folder);
       if (a.ends) expect(await inTerminal(page, `${a.start} >/tmp/start.log 2>&1`, 600)).toBe("0");
       else await startInTerminal(page, a.start);
       await page.getByRole("tab", { name: "Preview" }).click();
@@ -76,6 +81,11 @@ for (const a of APPS.filter((x) => !only.length || only.includes(x.lab))) {
         await page.waitForTimeout(4_000);
         return (await app.locator("body").innerText().catch(() => "")).trim().slice(0, 200);
       }, { timeout: 300_000 }).not.toMatch(/^$|not answering|nothing is|could not|starting/i);
+      if (a.before) {
+        await a.before(app);
+        await saveSolution(page, me, a.lab, a.folder);
+        await page.locator(".preview-bar").getByRole("button", { name: "Go" }).click();
+      }
       await a.sees(app, page);
     } finally {
       await page.screenshot({ path: `test-results/preview-${a.lab}.png` });
