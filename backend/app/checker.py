@@ -32,6 +32,7 @@ RESULT_PREFIX = "@@RESULT "
 METRIC_PREFIX = "@@METRIC "
 MAX_METRICS = 20
 OUTPUT_TAIL_CHARS = 4000
+MESSAGE_LIMIT, VALUE_LIMIT = 2000, 1000  # characters of a task's message, and of its expected and actual value
 MAX_COPY_BYTES = 50 * 1024 * 1024  # a few programs built with `go build` fit too
 CHECK_PIDS_LIMIT = 1024  # upper bound; a check gets min(this, the lab's own pids_limit)
 NO_RESULT = "Check could not finish this task: the program stopped before it was done. The reason is in Output."
@@ -229,9 +230,9 @@ def parse_results(logs: str, lab: LabConfig, chapter_id: str) -> list[TaskResult
                     task=task.id,
                     title=task.title,
                     passed=r.passed,
-                    message=r.message[:500],
-                    expected=None if r.expected is None else str(r.expected)[:500],
-                    actual=None if r.actual is None else str(r.actual)[:500],
+                    message=r.message[:MESSAGE_LIMIT],
+                    expected=None if r.expected is None else str(r.expected)[:VALUE_LIMIT],
+                    actual=None if r.actual is None else str(r.actual)[:VALUE_LIMIT],
                 )
             )
     return results

@@ -203,6 +203,23 @@ def test_a_result_is_found_behind_text_the_learner_left_open():
     assert not parse_results(logs, lab, CH)[0].passed
 
 
+def test_a_long_message_reaches_the_learner_whole():
+    """Messages were cut after 500 characters, in the middle of the sentence that said what to do (24 December). A limit
+    stays, for a check that prints a whole file."""
+    lab = load_lab(LABS_DIR / LAB)
+    task = lab.chapter(CH).tasks[0].id
+
+    def one(size: int):
+        long = "x" * (size - 5) + " end."
+        line = json.dumps({"task": task, "passed": False, "message": long, "expected": long, "actual": long})
+        return parse_results(f"@@RESULT {line}\n", lab, CH)[0]
+
+    r = one(900)
+    assert all(text.endswith(" end.") for text in (r.message, r.expected, r.actual))
+    r = one(9000)
+    assert (len(r.message), len(r.expected), len(r.actual)) == (2000, 1000, 1000)
+
+
 # ---------- routes ----------
 
 
