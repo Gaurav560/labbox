@@ -1,0 +1,26 @@
+# How much of Busboard may be taken down on purpose (chapter 19): drains, upgrades and evictions respect these.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: api
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: db
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+spec:
+  maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: db

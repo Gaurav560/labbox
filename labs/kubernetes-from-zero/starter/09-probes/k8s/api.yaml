@@ -31,8 +31,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: busboard-config
-          # TODO (task api_probes): a startup probe on /health (every 2 s, up to 30 tries), a readiness probe on
-          # /health/ready (every 5 s, 2 failures), and a liveness probe that checks only the process, never the database
+          # TODO (task api_probes): three probes instead of the copied one below: has it started, can this copy serve
+          # right now, and is the process alive (which must never depend on the database)
           livenessProbe:
             httpGet:
               path: /health/ready

@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-settings
+  labels:
+    {{- include "library.labels" . | nindent 4 }}
+data:
+  NAME: {{ .Values.name | quote }}
+  LOAN_DAYS: {{ .Values.loanDays | quote }}
+  {{- if .Values.fines.enabled }}
+  FINE_PER_DAY: {{ .Values.fines.perDay | quote }}
+  {{- end }}
+  {{- range .Values.branches }}
+  BRANCH_{{ . | upper }}: open
+  {{- end }}

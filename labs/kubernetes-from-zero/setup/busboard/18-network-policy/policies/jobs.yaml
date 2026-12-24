@@ -1,0 +1,20 @@
+# The migrations, backup and restore jobs: may reach Postgres.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: jobs
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app.kubernetes.io/component, operator: In, values: [migrate, backup]}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: db
+      ports:
+        - {protocol: TCP, port: 5432}

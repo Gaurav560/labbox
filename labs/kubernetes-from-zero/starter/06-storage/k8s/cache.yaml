@@ -22,7 +22,7 @@ spec:
     spec:
       containers:
         - name: redis
-          image: redis:8.6-alpine
+          image: redis:8.12-alpine
           # TODO (task persistent_cache): write every change to the append-only file in /data
           ports:
             - containerPort: 6379

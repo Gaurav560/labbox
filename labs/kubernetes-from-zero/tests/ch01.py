@@ -33,7 +33,8 @@ def namespace_and_pod(here: str) -> str:
     if pod["status"].get("phase") != "Running":
         raise Fail(f"api-solo in busboard is not running: {pod_problem(pod)}.", expected="Running", actual=pod["status"].get("phase"))
     if get("pod", "api-solo", ns="default") is not None:
-        raise Fail("The old api-solo still runs in the default namespace. Delete it: the busboard one replaces it.",
+        raise Fail("The old api-solo still runs in the default namespace. Delete it (`kubectl delete pod api-solo -n "
+                   "default`): the busboard one replaces it.",
                    expected="no api-solo in default", actual="default/api-solo")
     return "Busboard has its own namespace, and its API pod carries labels that every later chapter selects by."
 
@@ -44,15 +45,18 @@ def cluster_facts(here: str) -> str:
     dns = json.loads(kubectl("get", "svc", "kube-dns", "-n", "kube-system", "-o", "json", check=True).stdout)
     conf = json.loads(kubectl("get", "--raw", "/api/v1/nodes/lab/proxy/configz", check=True).stdout)
     real = {
-        "pod_cidr": (node["spec"].get("podCIDR", ""), "`kubectl get node lab -o jsonpath='{.spec.podCIDR}'`"),
-        "dns_ip": (dns["spec"].get("clusterIP", ""), "the clusterIP of the Service kube-dns in kube-system"),
-        "deployment_api": ("apps/v1", "the APIVERSION column of `kubectl api-resources` for deployments"),
-        "cgroup_driver": (conf["kubeletconfig"].get("cgroupDriver", ""), "cgroupDriver in the kubelet's /configz"),
+        "pod_cidr": (node["spec"].get("podCIDR", ""), "the spec of the node (`kubectl get node lab -o yaml`)"),
+        "dns_ip": (dns["spec"].get("clusterIP", ""), "the cluster IP of the Service kube-dns (`kubectl get service -n kube-system`)"),
+        "deployment_api": ("apps/v1", "the APIVERSION column of `kubectl api-resources`, in the line of deployments"),
+        "cgroup_driver": (conf["kubeletconfig"].get("cgroupDriver", ""),
+                          "the kubelet's settings (`kubectl get --raw /api/v1/nodes/lab/proxy/configz | jq .kubeletconfig`)"),
     }
     for key, (want, where) in real.items():
         got = a.get(key, "")
         if not got:
-            raise Fail(f"answers.txt has no value after {key}: yet. Find it in {where}.", expected=want)
+            raise Fail(f"answers.txt has no value after {key}: yet. Look at {where}.", expected="the value on this cluster",
+                       actual="empty")
         if got != want:
-            raise Fail(f"{key} is not what this cluster says. Look again at {where}.", expected=want, actual=got)
+            raise Fail(f"{key} is not what this cluster says. Look again at {where}. Write only the value, with nothing "
+                       "around it.", expected="the value on this cluster", actual=got)
     return "Four facts read straight from the API: kubectl, jsonpath and /configz are how you ask a cluster anything."

@@ -1,0 +1,511 @@
+{
+ "lab": "kubernetes-from-zero",
+ "chapters": [
+  {
+   "id": "api-objects",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Kubernetes in Action, 2nd edition, the chapter on the Kubernetes API and its objects. As clear as the book, and better at showing the plain HTTP request behind kubectl and the difference between create and apply (dry run and diff included). Thinner on API versions (alpha, beta, stable) and on ways to work comfortably in one namespace.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/01-api-objects.md:505-507",
+     "quote": "Borg had grown many ways for its parts to reach shared state. Omega put all state in one store that every part read and wrote, which was flexible but let any part corrupt it.",
+     "what_happens": "The paper that this step names says the opposite about Borg. Page 71: Omega broke the Borgmaster into parts 'rather than funneling every change through a monolithic, centralized master'. Page 87: 'The Borgmaster is a monolithic component that knows the semantics of every API operation.' So in Borg every change went through one program. 'Let any part corrupt it' is not in the paper either: Omega's store enforced optimistic concurrency control, and every part used the same client library. The learner takes away a wrong reason for the very thing this chapter is about, why everything goes through one API server.",
+     "fix": "Tell it the paper's way: In Borg every change went through one big program, the Borgmaster, which knew all the rules. Omega took that program apart: its parts read and wrote one shared store directly, and each had to bring the rules along in a library. Kubernetes took the middle way: small separate parts, as in Omega, and one API server in front of the store that checks every write."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/01-api-objects.md:32-33",
+     "quote": "Switchboard operators of the Women's Army Corps in France, 1944: every call went through the board.",
+     "what_happens": "The page that the photo's own source link opens says: PFC Gladys Bellon and Sgt. Robert Scott test lines in the frame room of the Victory switchboard at the U.S. headquarters in Babelsberg, Germany, 15 July 1945, for the Potsdam Conference. So the country, the year and the 'two women' of the alt text are wrong (one is a man), and it shows the cable frame behind the board, not the operators' places. Anyone who follows the source link sees it.",
+     "fix": "Caption: 'Testing the lines behind the Victory switchboard at the U.S. headquarters in Babelsberg, Germany, July 1945: every call went through it.' Alt: 'A woman and a man in uniform kneeling beside a tall frame of telephone cables, both with a handset at the ear; she touches a contact, and a test set stands on the floor in front of them.'"
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-api-objects.md:431-432",
+     "quote": "(or your kubectl has another default namespace)",
+     "what_happens": "Tried: with a kubeconfig whose default namespace is kube-public, the apply works without any error. kubectl compares the file's namespace only with one that is given with -n. The cause named beside the bracket is the right one, so little time is lost.",
+     "fix": "Drop the bracket."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-api-objects.md:402 (Check of namespace_and_pod)",
+     "quote": "api-solo in busboard lacks Busboard's labels.",
+     "what_happens": "The pod had both labels, once with a typing mistake in a key (compnent) and once with the value API in capitals. The message names neither the label nor what it found, so the learner has to compare the file with the table letter by letter. The message about the namespace's label names the label.",
+     "fix": "Name the label and what is there: 'api-solo has app.kubernetes.io/component=API; it should be api.' And for a missing key: 'api-solo has no label app.kubernetes.io/component (is its name spelled right?).'"
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "setup/busboard.sh:209",
+     "quote": "Look at it with: kubectl get pods -n busboard",
+     "what_happens": "The first box of this chapter offers `bash /lab/setup/busboard.sh 1`. Its last line then suggests a command that prints 'No resources found in busboard namespace.', because the pod of chapter 1 lives in the namespace default. It looks as if the reset had failed.",
+     "fix": "For chapter 1 print `kubectl get pods`."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/01-api-objects.md:124-125",
+     "quote": "metrics.k8s.io/v1beta1",
+     "what_happens": "v1beta1 stands in two outputs (line 65 too), and the table below explains only v1 and apps/v1. What beta means, and that such versions go away, is said only in chapter 24.",
+     "fix": "One sentence under the table of columns: a version with alpha or beta in its name may still change, and is removed one day; kubectl explain shows the version to use."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/01-api-objects.md:342-343",
+     "quote": "`default`, or the one you name with `-n`.",
+     "what_happens": "From here on almost every command carries -n busboard, through 23 chapters, and the course never says that a default namespace can be set. That is one of the first tips an experienced user gives. (`set-context` appears once, in chapter 16, inside a script.)",
+     "fix": "One tip: `kubectl config set-context --current --namespace=busboard` does that on a cluster of your own, and this course goes on writing -n, so that every command works as it stands."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/01-api-objects.md:489",
+     "quote": "what you write after `apiVersion:` for a Deployment",
+     "what_happens": "The task asks for 'four other facts', but this one is printed twice above it (lines 123 and 133: apps/v1), so it can be copied without asking the cluster.",
+     "fix": "Ask for a kind whose version is not on the page, for example a HorizontalPodAutoscaler or an Ingress."
+    }
+   ],
+   "commands": {
+    "ran": 20,
+    "worked": 20,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "namespace_and_pod",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "cluster_facts",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "namespace_and_pod",
+    "what": "YAML in flow style with more labels than asked, applied with `kubectl apply --server-side`. Also accepted for cluster_facts: values in quotes, and comments behind them.",
+    "accepted": true,
+    "message": "Busboard has its own namespace, and its API pod carries labels that every later chapter selects by."
+   },
+   "wrong_answer": {
+    "task": "namespace_and_pod",
+    "what": "`kubectl create` instead of `kubectl apply`. Also tried, all refused: the old pod left in default, the labels under spec, no label on the namespace, a wrong label (its message is a finding above), and four wrong facts in answers.txt.",
+    "refused": true,
+    "message": "api-solo was made with `kubectl create`, not `kubectl apply`. Delete it and apply the file, so later changes to the file can be applied too.",
+    "helps": true
+   }
+  },
+  {
+   "id": "config-secrets",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Kubernetes in Action, 2nd edition, the chapter on ConfigMaps and Secrets, and the Secrets page of the Kubernetes documentation. The measured refresh (the file follows after about a minute, the environment never) and the table of what a Secret protects are better than both. Missing: the limit of 1 MiB, the other types of Secret (TLS, image registry), optional keys.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/05-config-secrets.md:399-400",
+     "quote": "replace the first TODO with a volume that is filled from this Secret, its file readable by the owner only (`0400`)",
+     "what_happens": "Two right answers are refused. (a) A Secret volume with `items: [{key: feed_token, path: feed_token, mode: 0400}]`: in the container the file is `-r-------- root root`, exactly what the task asks for, and Check says 'The token file should be readable by its owner only: defaultMode 0400.' (b) A `projected` volume with this Secret as its source and defaultMode 0400: the same file, and Check says 'feed has no volume made from the Secret feed-token.' Neither sentence is true of that file. The way out stands in the first message, so nobody is stuck for long.",
+     "fix": "Judge the file in the running container (owner only, read-only mount, the Secret's value) and that it comes from the Secret, or accept items[].mode and projected volumes. The smallest repair: write 'with `defaultMode: 0400`' into the task."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/05-config-secrets.md:372",
+     "quote": "feed-875f6d8f4-6scgw   0/1     CrashLoopBackOff   1 (9s ago)   12s",
+     "what_happens": "On a busy computer the pod was still '1/1 Running 0' after the 12 seconds, beside the error line of its log, and 'Error' a little later. A learner may think that it runs.",
+     "fix": "One sentence below the output: if it still says Running or Error, ask again a few seconds later."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/05-config-secrets.md:489-490",
+     "quote": "standard in tools like Helm and Kustomize (chapters 21 and 22)",
+     "what_happens": "Kustomize is chapter 21 and Helm is chapter 22; in this order the numbers are the wrong way round.",
+     "fix": "Write 'Kustomize and Helm (chapters 21 and 22)'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-config-secrets.md:355-356",
+     "quote": "`0400` would let only the owner read.",
+     "what_happens": "It does not say who the owner is. It is root, so a program under another user cannot read a 0400 file at all, which is the usual surprise with this setting. The learner meets it only in chapter 17.",
+     "fix": "Add: 'The owner of these files is root. The feed runs as root today; chapter 17 changes that, and then the mode as well.'"
+    }
+   ],
+   "commands": {
+    "ran": 17,
+    "worked": 17,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "api_config",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "feed_secret",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "feed_secret",
+    "what": "The permission given to the one file (`items` with `mode: 0400`) instead of `defaultMode`; `ls` in the container shows -r-------- root root. Refused, and so was a projected volume. Accepted: defaultMode written as 256 and as 0o400, and for api_config an envFrom beside a variable of my own.",
+    "accepted": false,
+    "message": "The token file should be readable by its owner only: defaultMode 0400."
+   },
+   "wrong_answer": {
+    "task": "feed_secret",
+    "what": "`defaultMode: 400` without the zero. Also tried, all refused: the Secret's key named feed_token.txt, no defaultMode, a mount that is not read-only, the token in the environment, and for api_config values written into the Deployment.",
+    "refused": true,
+    "message": "defaultMode: 400 has lost its leading zero, so it was read as an ordinary number, and that number means the permission 0620. Write it with the zero, so that it is read as octal.",
+    "helps": true
+   }
+  },
+  {
+   "id": "probes",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Kubernetes in Action, 2nd edition, the chapters on liveness, startup and readiness probes, and the Kubernetes documentation. The cascade that one causes oneself, and the outage drill, are better than anything in either. Thinner in places: no example of an exec, tcpSocket or grpc probe, probes only for one of five programs, no word on when a liveness probe is not needed.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/09-probes.md:206-207",
+     "quote": "The rollout now waits for each new pod to be **ready** (`/health/ready` passing) before it removes an old one, which is the end of chapter 8's lost request.",
+     "what_happens": "False in two ways. (1) The request in chapter 8 (08-whole-board.md:312-314) was lost by web, and web gets no probe, neither here nor in any later chapter. After this chapter I restarted web three times while asking it all the time: 1 of 425, 2 of 417 and 1 of 375 requests got no answer (the same script without a restart: 0 of 1,054). (2) The API loses requests as well, with the right probes in place: 5 of 375 and 4 of 375 in two restarts (502, or no answer at all); with the untouched starter it was 7 of 399 and 2 of 402. Chapter 12 says so itself, with these same probes: 'one, two or three failures are usual here' (12-rolling-updates.md:153), and 3, 3 and 2 of 150 in its table (line 163). A learner who believes this sentence ships with probes only and expects no errors.",
+     "fix": "Write: 'The rollout now waits for each new pod to be ready before it removes an old one, so no request goes to an API that is still starting. That is half of the gap. The other half is the moment when an old pod stops; chapter 12 measures it and closes it.' Do not promise instead that a readiness probe would cure web: with one on /healthz I still lost 4 of 354 and 4 of 361 requests; with a preStop pause of 5 seconds as well, 1 of 407 and 0 of 507."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/09-probes.md:2-10 and chapters/07-postgres.md:135-136",
+     "quote": "nothing tells Kubernetes how to ask Postgres itself (chapter 9 does)",
+     "what_happens": "Chapter 7 promises it, and the story of chapter 9 names three places where 'Ready' was a lie (the API, Postgres, web) and calls probes the answer. Then only the API gets probes. Postgres, web, Redis and the feed have none to the end of the course (in all starter files only the API, its canary, the operator and Prometheus have one). The learner looks for the Postgres probe, does not find it, and cannot write it from the lesson: exec, tcpSocket and grpc get one sentence (lines 43-44) and no example. Chapter 8 even gave web a /healthz 'for health checks' (line 258), and no probe asks it.",
+     "fix": "Give db a readiness probe with `exec` and `command: [\"pg_isready\", \"-U\", \"postgres\"]`, and web one on /healthz; best as the second task, which has no work of its own today. Tried in the machine: the probe on db becomes ready within seconds, and both checks of this chapter still pass with it."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/09-probes.md:281-282",
+     "quote": "With the probes in place, press **Check**. It runs the drill itself:",
+     "what_happens": "The second task has nothing to do. It was already green at the first Check of the first task.",
+     "fix": "Let it be the probe for Postgres or web, with the drill as its proof."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-probes.md:173 (Check of api_probes)",
+     "quote": "The path of the readiness probe waits up to 3 seconds for Postgres before it answers. With a shorter timeoutSeconds, a slow answer counts as a failure.",
+     "what_happens": "Check reads the cluster, not the file. With the right file saved but not applied it repeated the old fault, and the learner searches a file that has no mistake.",
+     "fix": "When the file and the cluster differ, say so: 'Your file has it, the cluster does not yet: apply it.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-probes.md:281 (Check of outage_drill)",
+     "quote": "The drill tests the API's probes, and it has none yet",
+     "what_happens": "Said for the untouched starter, which does have a probe, the copied one that causes the cascade.",
+     "fix": "'... and it does not have the three probes of the first task yet.'"
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "lab.yaml:311",
+     "quote": "Liveness: http-get http://:8080/health ... Readiness: .../health/ready",
+     "what_happens": "The example under the task's title gives away which path belongs to which probe, which line 183 asks the learner to work out.",
+     "fix": "Show the other half of that line: `delay=0s timeout=2s period=10s`."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-probes.md:33",
+     "quote": "is this program **broken beyond repair** without a restart?",
+     "what_happens": "The chapter lets one think that every container needs all three probes. The Kubernetes documentation says that a program which ends by itself when it breaks needs no liveness probe, because the container is restarted anyway.",
+     "fix": "One sentence after the rule in lines 86-89."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "api_probes",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "outage_drill",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "api_probes",
+    "what": "The port given by a name (`port: http`), failureThreshold: 3 left out because it is the default, and other defaults written out.",
+    "accepted": true,
+    "message": "Started, ready and alive are three questions now, and liveness asks only about the process."
+   },
+   "wrong_answer": {
+    "task": "api_probes",
+    "what": "The liveness probe on /health/ready, as in the starter's blog post. Also tried, all refused: readiness on /health, a startup probe that gives up after 6 s and one after 120 s, readiness without timeoutSeconds.",
+    "refused": true,
+    "message": "The liveness probe must not depend on the database: when Postgres is down, every API pod would be restarted in a loop, though restarting cannot fix Postgres. One of the API's paths asks only about the process itself.",
+    "helps": true
+   }
+  },
+  {
+   "id": "rbac",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Kubernetes in Action, 1st edition, chapter 12, 'Securing the Kubernetes API server'. The four objects are explained as clearly and more briefly, and asking the API for the Secrets with a pod's own token is more convincing than the book. Missing: resourceNames, non-resource URLs, and how to find out who may do a certain thing.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/16-rbac.md:201-205",
+     "quote": "give the Role `deployer` the rights for that work, and no others",
+     "what_happens": "A Role that may also `create` on `pods/exec` passes with the words 'and nothing else', although line 256 names this right as one that opens a shell in running containers. `watch` on pods passes, too. (Extra rights on Deployments, StatefulSets, pods and ConfigMaps are refused, with good messages.)",
+     "fix": "Compare the whole list of the deployer's rights (`kubectl auth can-i --list`) with the six that are allowed, or add pods/exec to the questions."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/16-rbac.md:197 (Check of deployer_role)",
+     "quote": "get, list, watch, patch is missing. They are in the group apps.",
+     "what_happens": "For `resources: [\"deployment\"]`, in the singular as one may type it after kubectl get, Check gives the same message as for a wrong group. The learner has written apps already and is sent to the wrong place.",
+     "fix": "Name what the Role says: 'Your rule names deployment. Resources are written in the plural, as in the first column of kubectl api-resources.'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/16-rbac.md:279 (Check of dispatcher_no_tokens)",
+     "quote": "These running pods still carry an API token: they were started before the change.",
+     "what_happens": "It says 'these' and names no pod.",
+     "fix": "Name them."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "starter/16-rbac/k8s/deployer.yaml:18",
+     "quote": "get, list, watch and patch Deployments (group apps); get and list pods (core group)",
+     "what_happens": "The TODO gives away the group that line 205 of the lesson asks the learner to look up. In the same way starter/16-rbac/k8s/dispatcher.yaml:9 names the ClusterRole view, which line 281 asks the learner to choose.",
+     "fix": "'# TODO (task deployer_role): the rules' and '# TODO (task dispatcher_no_tokens): the RoleBinding dispatcher-view'."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/16-rbac.md:231",
+     "quote": "Resource Names",
+     "what_happens": "The column is always [] here, and neither it nor the field behind it (resourceNames) is explained. It is the next step of least privilege: this robot could be held to the Deployments that it ships.",
+     "fix": "One sentence below the output."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/16-rbac.md:198-199",
+     "quote": "it changes the Deployments with `kubectl set image`, follows them with `kubectl rollout status`",
+     "what_happens": "I tried the job with exactly the rights of the task. `set image`, `set env` and `rollout status` work, but `kubectl rollout undo` of chapter 12 is refused, because it has to read the ReplicaSets. Someone who builds such a robot finds that out on the day of a bad release.",
+     "fix": "One sentence: to go back, the robot ships the old version again; `rollout undo` would need the right to read ReplicaSets."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "deployer_role",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "dispatcher_no_tokens",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "deployer_role",
+    "what": "The rules split into three, with lists in block style, and the binding made with `kubectl create rolebinding`; another time the subject without its namespace. (The subject written as the user system:serviceaccount:busboard:deployer is refused. That is fair, the task asks for the ServiceAccount.)",
+    "accepted": true,
+    "message": "The deployer can roll out Deployments and read pods, and nothing else: no Secrets, no deleting."
+   },
+   "wrong_answer": {
+    "task": "deployer_role",
+    "what": "Deployments looked for in the core group. Also tried, all refused: `*`, an extra update, rights on StatefulSets, ConfigMaps and new pods, singular names, rules under spec; for the dispatcher roleRef kind Role, a ClusterRoleBinding, the role edit, a forgotten restart, no kubeconfig and an old token.",
+    "refused": true,
+    "message": "The deployer may not do everything it needs with deployments: get, list, watch, patch is missing. They are in the group apps.",
+    "helps": true
+   }
+  },
+  {
+   "id": "observability",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Prometheus: Up and Running, 2nd edition, its first chapters and those on alerting, and the monitoring chapter of Google's Site Reliability Engineering. For one chapter it goes far: a histogram read line by line, the case that no target is left, and an alert that one watches until it fires. Missing: a drawn graph, Grafana, how alerts reach a person.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/20-observability.md:353-354",
+     "quote": "Every API pod reports the age; take the largest. Put the age into the summary.",
+     "what_happens": "Neither of the two is tested. A FeedStale without max passes, though it makes two alerts for one fault (one for each API pod), and a summary without the age passes as well. Both times Check says 'Both rules do what they should', so the learner is told that a rule is right which does not do what the task asks.",
+     "fix": "Give the rule two pods with different ages, and expect exactly one alert, with the larger number in its summary. Say which of the two is missing."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/20-observability.md:149-151",
+     "quote": "at the TODO, let Prometheus in, too. Its pods carry the label `app.kubernetes.io/name: prometheus`.",
+     "what_happens": "A rule without `from` passes, and it opens the API to every pod in the cluster. The classic slip passes, too: a second dash before podSelector, which means 'any pod of monitoring, or any pod with this label' instead of 'this pod in that namespace'. Hint 3 warns of that dash and chapter 18 taught it, but Check is content, and Busboard's API stays open to more than the task allows.",
+     "fix": "Ask from a pod of monitoring without the label, and from one in another namespace; both must be refused. Message: 'Your rule lets in more than Prometheus. Is there a dash too many before podSelector, or no from at all?'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/20-observability.md:113",
+     "quote": "The words in braces, like `path` and `status`, are **labels**.",
+     "what_happens": "No braces have been on the page yet: in the Python lines above, path and status stand in square brackets. The braces come at line 218.",
+     "fix": "Write 'The words in square brackets', or move the sentence below the page of metrics."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/20-observability.md:393",
+     "quote": "**The age jumps in steps of 15 seconds.**",
+     "what_happens": "Mine were 10.1, 13.6, 28.6, 40.1, 43.6, 58.6, 70.1 and 73.6: steps of 3.5, 15 and 11.5 seconds. The two pods are scraped at different moments, and max takes the larger number.",
+     "fix": "'The age jumps, by up to 15 seconds', and one sentence about the two pods."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/20-observability.md:374",
+     "quote": "kubectl scale deployment/feed -n busboard --replicas=0; s=$(date +%s); for i in $(seq 14); do sleep 10;",
+     "what_happens": "One line of 767 characters with two questions to Prometheus, jq and printf. It works, but nobody can read it, and nothing explains it.",
+     "fix": "Put it into a small script with comments, like chapter 12's measure.sh, and run that."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/20-observability.md:239-240",
+     "quote": "Now some steady traffic through the Gateway: 600 requests, one after the other",
+     "what_happens": "The chapter is about numbers over time, and the learner never sees one drawn; every answer is a single number in the terminal. Prometheus' own page with its graph is not mentioned, and Grafana is named for the first time in chapter 24.",
+     "fix": "Show the same query as a graph (a picture is enough), and say in one sentence what Grafana is for."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "lab.yaml:609",
+     "quote": "all in quotes that are no words",
+     "what_happens": "I could not work out what this part of hint 3 means.",
+     "fix": "'with the values in quotes, because true and 8080 alone are not text'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/20-observability.md:414",
+     "quote": "It tries your two rules with made-up numbers first, then stops the feed for a moment itself, and starts it again.",
+     "what_happens": "With right rules but no scraped pod, Check needed 4 min 0 s and stopped the feed for three of them, only to say that FeedStale stayed inactive. It knew from the first task that Prometheus gets no numbers.",
+     "fix": "Skip the drill when the first task fails, and say why. And name the time in the text: up to four minutes."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/20-observability.md:295-296",
+     "quote": "because the whole burst fell between two scrapes",
+     "what_happens": "One can read it as: a burst between two scrapes is lost. It is not, a counter keeps it. Measured: 0 right after the burst, and 6.67 a second 16 seconds later, after the next scrape.",
+     "fix": "'because Prometheus had not come by since the burst; after the next scrape it was in the rate. A counter loses nothing between two scrapes, a gauge does.'"
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "prometheus_scraping",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "alert_rules",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "alert_rules",
+    "what": "`absent(up{job=\"busboard-api\"} == 1)` alone for the first alert, `60s` for the minute, `max by (job)`, printf in the summary, and the rules in two groups; another time `(sum(up{job=\"busboard-api\"}) or vector(0)) == 0`, and a FeedStale that also fires at -1. For the first task a NetworkPolicy of its own for Prometheus was accepted, too.",
+    "accepted": true,
+    "message": "Both rules do what they should, also when no target is left. Then Check stopped the feed: FeedStale became firing by itself, and the feed is back."
+   },
+   "wrong_answer": {
+    "task": "alert_rules",
+    "what": "`sum(up{job=\"busboard-api\"}) == 0` alone, the trap of the lesson. Also tried, all refused (some already by promtool or the API server, with the errors that the lesson lists): absent alone, severity critical, `for: 30`, a summary with {{ outside of quotes, the annotations at the Deployment instead of its pod template, and the port without quotes.",
+    "refused": true,
+    "message": "Check took every target of the job busboard-api away, as if the Deployment were deleted, and BusboardApiDown stayed silent. With no targets there is nothing to add up. Which function gives 1 when a series is missing?",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "Check tests what the cluster does, not how the file looks: made-up numbers for the alert rules, a real database outage for the probes, a real sign-in for the dispatcher. Its messages explain the mistake instead of only naming it. All 67 commands of the five chapters worked, and what they printed matched the lesson.",
+ "weakest_thing": "The probes chapter. It opens with three programs whose 'Ready' was a lie and repairs one of them, says that a lost request is history while requests are still lost, and its second task has no work. After that, Check in the observability chapter: it passes four answers that do not do what the task asks.",
+ "world_class": "almost",
+ "why": "The explanations and the drills on a real cluster are at the level of the best books, and I solved all ten tasks at the first try without a hint. Two statements are false, one about the chapter's own subject (what a readiness probe does for a rollout) and one about why Kubernetes has a single API server. In two chapters Check judges wrongly: it refuses two right answers in one and passes four wrong ones in the other."
+}

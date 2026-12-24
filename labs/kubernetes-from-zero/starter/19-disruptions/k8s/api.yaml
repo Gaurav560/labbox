@@ -29,8 +29,8 @@ spec:
         app.kubernetes.io/part-of: busboard
         app.kubernetes.io/component: api
     spec:
-      # TODO (task disruption_budgets): give each pod 20 seconds to stop cleanly (terminationGracePeriodSeconds)
-      # TODO (task scheduling): prefer (weight 100) not to put two API pods on the same node (topologyKey kubernetes.io/hostname)
+      # TODO (task disruption_budgets): each pod gets 20 seconds to stop cleanly
+      # TODO (task scheduling): rather no two API pods on the same node, but never a pod that waits because of that
       containers:
         - name: api
           image: busboard-api:1.2.0

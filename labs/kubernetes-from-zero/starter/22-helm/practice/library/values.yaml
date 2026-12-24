@@ -1,0 +1,7 @@
+# The library's settings. Whoever installs the chart may override any of them.
+name: City Library
+loanDays: 21
+fines:
+  enabled: true
+  perDay: 2
+branches: [main, east, river]

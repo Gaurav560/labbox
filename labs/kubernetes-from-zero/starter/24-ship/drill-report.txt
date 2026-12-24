@@ -1,0 +1,13 @@
+# The report of the drill (chapter 24). Run the drill first, then look at the cluster. One answer behind each colon.
+
+# The drill deleted the pod db-0, and a new one came. Which kind of object made it?
+pod_made_by:
+
+# The new pod had all six stops. In which PersistentVolumeClaim were they all the time? Its name.
+rows_kept_by:
+
+# A drain asked for db-0 and was refused. Which PodDisruptionBudget did that? Its name.
+drain_refused_by:
+
+# Which file did the backup of your drill write? The drill names it.
+backup_file:

@@ -1,0 +1,11 @@
+# An experiment (chapter 18): the API and its canary may not send anything to anybody. Nobody else is touched.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: lock-api
+  namespace: busboard
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app.kubernetes.io/component, operator: In, values: [api, api-canary]}
+  policyTypes: ["Egress"]           # the way out, and no rule that allows anything

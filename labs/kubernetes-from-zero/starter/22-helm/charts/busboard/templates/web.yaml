@@ -89,5 +89,5 @@ spec:
     - name: http
       port: 8080
       targetPort: 8080
-      nodePort: 30080
+      nodePort: {{ .Values.web.nodePort }}
 

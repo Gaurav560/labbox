@@ -6,9 +6,9 @@ metadata:
 spec:
   containers:
     - name: api
-      # TODO (task api_pod): the API image you built with ../busboard/build.sh: its name and its tag
+      # The image build.sh made: its name and its tag.
       image: busboard-api:1.1.0
-      # TODO (task api_pod): the image exists only on this machine; Kubernetes must never try to download it
+      # It exists only on this machine: never look for it in a registry.
       imagePullPolicy: Never
       ports:
         - containerPort: 8080

@@ -16,8 +16,8 @@ metadata:
   namespace: busboard
   labels:
     app.kubernetes.io/part-of: busboard
-# TODO (task route_operator): rules: get, list, watch and patch busroutes (group busboard.io); get, patch and update
-# busroutes/status; get, list, watch, create and update configmaps; create and patch events (groups "" and events.k8s.io)
+# TODO (task route_operator): the rules for busroutes, busroutes/status, configmaps and events: the table in the lesson
+# says what the program does with each
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -34,8 +34,8 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: busroute-operator
-# TODO (task route_operator): when the operator's log says it cannot list two cluster-wide kinds, add a ClusterRole
-# busroute-operator-discovery for them (get, list, watch) and a ClusterRoleBinding to this ServiceAccount
+# TODO (task route_operator): the operator also reads two lists of the whole cluster. Its log names them. They need a
+# ClusterRole busroute-operator-discovery, only for reading, and a binding of the same name
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

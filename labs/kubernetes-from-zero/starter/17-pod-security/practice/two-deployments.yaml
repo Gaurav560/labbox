@@ -1,0 +1,36 @@
+# Two Deployments to try the rules of copies-policy.yaml on (chapter 17). Nothing of this is meant to run.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: few                         # two copies, and it says who owns it
+  namespace: default
+  labels:
+    team: depot
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: few}
+  template:
+    metadata:
+      labels: {app: few}
+    spec:
+      containers:
+        - name: main
+          image: busybox:1.37
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crowd                       # five copies, and nobody owns it
+  namespace: default
+spec:
+  replicas: 5
+  selector:
+    matchLabels: {app: crowd}
+  template:
+    metadata:
+      labels: {app: crowd}
+    spec:
+      containers:
+        - name: main
+          image: busybox:1.37

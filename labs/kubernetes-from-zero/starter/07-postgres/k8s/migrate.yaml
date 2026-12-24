@@ -9,7 +9,7 @@ metadata:
     app.kubernetes.io/part-of: busboard
     app.kubernetes.io/component: migrate
 spec:
-  # TODO (task migrate_job): try at most four times, and delete the finished job after a day (86400 seconds)
+  # TODO (task migrate_job): after a first failure try four more times, and delete the finished job after a day (86400 seconds)
   template:
     metadata:
       labels:

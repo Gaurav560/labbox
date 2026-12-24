@@ -1,0 +1,17 @@
+# A pod that asks to reserve more memory than Busboard's quota has left (chapter 11). It is never meant to run.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: greedy
+  namespace: busboard
+spec:
+  containers:
+    - name: greedy
+      image: busybox:1.37
+      command: ["sleep", "3600"]
+      resources:
+        requests:
+          cpu: 50m
+          memory: 600Mi
+        limits:
+          memory: 600Mi

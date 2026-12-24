@@ -32,8 +32,8 @@ spec:
               type: object
               required: [number, name, stops, everyMinutes]
               properties:
-                # TODO (task busroute_crd): number is a string of one to three digits (a pattern); name a string of at
-                # least 3 characters; stops an array of at least 2 strings; everyMinutes a whole number from 3 to 60
+                # TODO (task busroute_crd): number: a text of one to three digits. name: a text of at least 3 characters.
+                # stops: a list of at least 2 texts. everyMinutes: a whole number from 3 to 60.
                 offsetMinutes:
                   type: integer
                   minimum: 0

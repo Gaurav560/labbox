@@ -1,3 +1,2 @@
 # Which pods matter most (chapter 19): a priority above ordinary pods, below the cluster's own system classes.
-# TODO (task scheduling): a PriorityClass busboard-critical with the value 1000000, not the global default, preempting
-# lower-priority pods when there is no room (preemptionPolicy PreemptLowerPriority)
+# TODO (task scheduling): a PriorityClass busboard-critical, one million high. No pod gets it without asking for it.

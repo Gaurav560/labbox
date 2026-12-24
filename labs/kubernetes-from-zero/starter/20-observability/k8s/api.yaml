@@ -28,8 +28,7 @@ spec:
       labels:
         app.kubernetes.io/part-of: busboard
         app.kubernetes.io/component: api
-      # TODO (task prometheus_scraping): annotations that tell Prometheus to scrape this pod: prometheus.io/scrape "true",
-      # prometheus.io/port "8080", prometheus.io/path /metrics
+      # TODO (task prometheus_scraping): this pod asks to be scraped: on which port, and at which path?
     spec:
       containers:
         - name: api

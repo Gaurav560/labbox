@@ -1,0 +1,20 @@
+# Redis: reached by the API and the feed, on 6379 only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cache
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: cache
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/component, operator: In, values: [api, api-canary, feed]}
+      ports:
+        - {protocol: TCP, port: 6379}

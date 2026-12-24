@@ -8,7 +8,9 @@ metadata:
   annotations:
     kubernetes.io/change-cause: managed with Helm
 spec:
+  {{- if not .Values.api.autoscaling }}
   replicas: {{ .Values.api.replicas }}
+  {{- end }}
   revisionHistoryLimit: 5
   minReadySeconds: 5
   progressDeadlineSeconds: 60

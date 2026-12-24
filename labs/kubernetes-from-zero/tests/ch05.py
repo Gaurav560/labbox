@@ -4,7 +4,7 @@ import hashlib
 import os
 import time
 
-from common import Fail, get, is_ready, kubectl, need, pods_of
+from common import Fail, get, is_ready, kubectl, need, pod_problem, pods_of
 
 
 def api_config(here: str) -> str:
@@ -17,9 +17,11 @@ def api_config(here: str) -> str:
     if "busboard-config" not in refs:
         raise Fail("The api container does not take its environment from busboard-config. Add an envFrom entry with a "
                    "configMapRef to it.", expected="envFrom: configMapRef busboard-config", actual=c.get("envFrom", "none"))
-    pods = [p for p in pods_of("app.kubernetes.io/component=api") if is_ready(p)]
+    everyone = pods_of("app.kubernetes.io/component=api")
+    pods = [p for p in everyone if is_ready(p)]
     if not pods:
-        raise Fail("api has no ready pods. `kubectl rollout status deployment/api -n busboard` waits for the new ones.")
+        raise Fail("api has no ready pods" + (f" ({pod_problem(everyone[-1])})" if everyone else "") + ". `kubectl rollout "
+                   "status deployment/api -n busboard` waits for the new ones.", expected="a ready api pod", actual="none")
     r = kubectl("exec", "-n", "busboard", pods[0]["metadata"]["name"], "--", "printenv", "LOG_FORMAT")
     if r.stdout.strip() != "json":
         raise Fail("A running api pod does not see LOG_FORMAT=json yet: it was started before the change.",
@@ -41,8 +43,11 @@ def feed_secret(here: str) -> str:
     vol = next((v for v in spec.get("volumes", []) if v.get("secret", {}).get("secretName") == "feed-token"), None)
     if vol is None:
         raise Fail("feed has no volume made from the Secret feed-token.", expected="volumes: secret feed-token", actual=spec.get("volumes"))
+    if vol["secret"].get("defaultMode") == 400:
+        raise Fail("defaultMode: 400 has lost its leading zero, so it was read as an ordinary number, and that number means "
+                   "the permission 0620. Write it with the zero, so that it is read as octal.", expected="0400", actual="400, which is 0620")
     if vol["secret"].get("defaultMode") != 0o400:
-        raise Fail("The token file should be readable by its owner only: defaultMode 0400.", expected="0400 (256)",
+        raise Fail("The token file should be readable by its owner only: defaultMode 0400.", expected="0400",
                    actual=oct(vol["secret"]["defaultMode"]) if vol["secret"].get("defaultMode") is not None else "the default, 0644")
     c = spec["containers"][0]
     mount = next((m for m in c.get("volumeMounts", []) if m.get("name") == vol["name"]), None)
@@ -51,9 +56,11 @@ def feed_secret(here: str) -> str:
     if get("pod", "feed-proto") is not None:
         raise Fail("The chapter 2 prototype feed-proto still runs. Delete it: it has the feed's labels, so "
                    "`kubectl logs deploy/feed` may even pick it instead of the real feed.", expected="no feed-proto")
-    pods = [p for p in pods_of("app.kubernetes.io/component=feed") if is_ready(p)]
+    everyone = pods_of("app.kubernetes.io/component=feed")
+    pods = [p for p in everyone if is_ready(p)]
     if not pods:
-        raise Fail("feed has no ready pod. `kubectl logs -n busboard deploy/feed` shows why.")
+        raise Fail("feed has no ready pod" + (f" ({pod_problem(everyone[-1])})" if everyone else "") + ". `kubectl logs -n "
+                   "busboard deploy/feed` and `kubectl describe pod` show why.", expected="a ready feed pod", actual="none")
     name = pods[0]["metadata"]["name"]
     r = kubectl("exec", "-n", "busboard", name, "--", "sha256sum", "/etc/feed/feed_token")
     if r.stdout.split()[:1] != [hashlib.sha256(token).hexdigest()]:

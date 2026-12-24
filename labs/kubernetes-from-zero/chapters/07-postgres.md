@@ -8,6 +8,13 @@ needs a **stable name** (other programs and replicas must find *that* database),
 whatever happens, and a careful **order** when there are several copies (start the primary first, stop it last).
 Kubernetes has an object made for exactly that: the **StatefulSet**.
 
+:::tip
+**This chapter starts** with the API, the feed and a Redis that remembers, and with the class `busboard-retain`, as chapter
+6 left them. On a machine without them (after Reset lab, or when you open this chapter first) the page makes them for you,
+in a minute or two. To put the cluster back to this start at any time: `bash /lab/setup/busboard.sh 7`. Your files in
+`/workspace` stay.
+:::
+
 :::mission
 Run Postgres 19 as a StatefulSet with a headless Service and a disk of its own on the Retain class, load Busboard's
 schema with a Job, and delete the database's pod to see what a StatefulSet promises.
@@ -32,22 +39,32 @@ virtual address that spreads connections over its pods (chapter 4). A headless o
 name resolves straight to the pods' addresses, and each pod gets a name of its own. A database client wants exactly
 that: to talk to *the* primary, not to "any copy".
 
-The claim per pod comes from `volumeClaimTemplates`: a claim written inside the StatefulSet, copied for each pod and
-named `<template>-<pod>`:
+The claim per pod comes from `volumeClaimTemplates`: a claim written inside the StatefulSet, copied for each pod and named
+`<template>-<pod>`. Here is what a StatefulSet has and a Deployment has not, in the catalogue database of the public
+library. Its headless Service is named `catalog-pods`:
 
 ```yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: catalog
+  namespace: library
 spec:
-  serviceName: db                     # the headless Service that names the pods
-  volumeClaimTemplates:
+  serviceName: catalog-pods           # the headless Service that gives each pod its DNS name
+  replicas: 2
+  # selector and template come here, exactly as in a Deployment
+  volumeClaimTemplates:               # a list, at the same indent as template
     - metadata:
-        name: data                    # db-0 gets the claim data-db-0
-      spec:
+        name: files                   # catalog-0 gets the claim files-catalog-0, catalog-1 gets files-catalog-1
+      spec:                           # from here on, an ordinary claim
         accessModes: ["ReadWriteOnce"]
-        storageClassName: busboard-retain
+        storageClassName: fast-disks
         resources:
           requests:
-            storage: 512Mi
+            storage: 20Gi
 ```
+
+A container mounts the disk by the **template's** name (`name: files`), as if it were a volume of the pod.
 :::
 
 :::step{type=try title="Credentials, and a StatefulSet that will not start"}
@@ -79,15 +96,17 @@ service/db created
 The StatefulSet "db" is invalid: spec.template.spec.containers[0].volumeMounts[1].name: Not found: "data"
 ```
 
-The Service was made; the StatefulSet was refused. Its container mounts a volume named `data` at
-`/var/lib/postgresql`, and nothing defines `data` yet. The claim template will: in a StatefulSet, a template's name
-is a volume name every pod can mount.
+The Service was made; the StatefulSet was refused, and this time that is intended. Its container mounts a volume named
+`data` at `/var/lib/postgresql`, and nothing defines `data` yet. The claim template of the next task will.
 :::
 
 :::step{type=task task=db_statefulset title="Your turn: Postgres as a StatefulSet" file="07-postgres/k8s/db.yaml" line="29-62"}
-1. In `07-postgres/k8s/db.yaml`, replace the first TODO with `serviceName: db`, and the second with a
-   `volumeClaimTemplates` list holding one claim named `data` (with Busboard's labels, component `db`),
-   `ReadWriteOnce`, on `busboard-retain`, requesting `512Mi`.
+1. In `07-postgres/k8s/db.yaml`, fill the two TODOs:
+
+   - name the headless Service that gives this set's pods their DNS names. It stands at the top of the same file;
+   - give every pod a claim of its own from a template: named `data`, with Busboard's two labels (component `db`), 512 MiB
+     (`512Mi`) that one node may read and write, on chapter 6's class `busboard-retain`.
+
 2. Apply and wait (the first start takes about 20 seconds: Postgres creates its database files):
 
 ```bash run
@@ -97,44 +116,51 @@ cd /workspace/07-postgres && kubectl apply -f k8s/db.yaml && kubectl rollout sta
 ```text
 service/db unchanged
 statefulset.apps/db created
+Waiting for statefulset spec update to be observed...
+Waiting for 1 pods to be ready...
 Waiting for 1 pods to be ready...
 partitioned roll out complete: 1 new pods have been updated...
 NAME                  READY   AGE
-statefulset.apps/db   1/1     19s
+statefulset.apps/db   1/1     13s
 
 NAME       READY   STATUS    RESTARTS   AGE
-pod/db-0   1/1     Running   0          19s
+pod/db-0   1/1     Running   0          13s
 
 NAME                              STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS      VOLUMEATTRIBUTESCLASS   AGE
-persistentvolumeclaim/data-db-0   Bound    pvc-82977fec-b326-4f4a-b19a-99cd875b90b1   512Mi      RWO            busboard-retain   <unset>                 19s
+persistentvolumeclaim/data-db-0   Bound    pvc-14231a79-dbb6-4156-9e2c-4842a7221ce4   512Mi      RWO            busboard-retain   <unset>                 13s
 ```
 
 `db-0`, and its claim `data-db-0`, on the class from chapter 6.
 
-3. Is Postgres really up? Ready does not prove it. When this page was written, `psql` right after the rollout failed
-   with `connection to server on socket "/run/postgresql/.s.PGSQL.5432" failed: No such file or directory`: the pod
-   was Ready while Postgres was still creating its files, because nothing tells Kubernetes how to ask Postgres
-   (chapter 9 does). Ten seconds later:
+3. Is Postgres really up? `Running` and `1/1` say only that its program was started, because nothing tells Kubernetes how
+   to ask Postgres itself (chapter 9 does). Ask it with its own tool, `pg_isready`, until it answers, then ask for its
+   version:
 
 ```bash run
-kubectl logs db-0 -n busboard | tail -1; kubectl exec db-0 -n busboard -- psql -U postgres -tAc "select version()" | cut -c1-40
+until kubectl exec db-0 -n busboard -- pg_isready -h 127.0.0.1; do sleep 2; done
+kubectl exec db-0 -n busboard -- psql -U postgres -tAc "select version()" | cut -c1-40
 ```
 
 ```text
-2026-12-09 17:19:35.062 UTC [1] LOG:  database system is ready to accept connections
+127.0.0.1:5432 - no response
+command terminated with exit code 2
+127.0.0.1:5432 - accepting connections
 PostgreSQL 19.0 on x86_64-pc-linux-musl,
 ```
+
+The first lines are Postgres still creating its files, in a pod that was already called ready. (If you read this page
+slowly, it is done by now, and you see `accepting connections` at once.)
 
 4. The names, from a pod in `busboard`:
 
 ```bash run
-kubectl run dns-test -n busboard --image=busybox:1.37 --restart=Never -- sh -c 'for n in db db-0.db api; do echo "$n -> $(nslookup $n.busboard.svc.cluster.local | grep ^Address: | tail -1)"; done' >/dev/null; sleep 4; kubectl logs dns-test -n busboard; kubectl delete pod dns-test -n busboard >/dev/null
+kubectl run dns-test -n busboard --image=busybox:1.37 --restart=Never --rm -i --quiet -- sh -c 'sleep 2; for n in db db-0.db api; do echo "$n -> $(nslookup $n.busboard.svc.cluster.local | grep ^Address: | tail -1)"; done'
 ```
 
 ```text
-db -> Address: 10.252.0.68
-db-0.db -> Address: 10.252.0.68
-api -> Address: 10.253.254.127
+db -> Address: 10.252.0.179
+db-0.db -> Address: 10.252.0.179
+api -> Address: 10.253.221.107
 ```
 
 `db` and `db-0.db` resolve to the pod itself; `api`, a normal Service, to its virtual address. And the API, which has
@@ -155,7 +181,7 @@ The usual slips:
 - **`CreateContainerConfigError`**: the Secret `db-credentials` is missing.
 - **A StatefulSet's claim templates cannot be changed** after creation (`Forbidden: updates to statefulset spec for
   fields other than ...`). Delete the StatefulSet with `kubectl delete statefulset db -n busboard` and apply again;
-  the claim `data-db-0` stays, with its data.
+  the claim `data-db-0` stays, with its data. If that claim itself has a wrong size or class, delete it as well.
 
 Press **Check**.
 :::
@@ -164,9 +190,9 @@ Press **Check**.
 :::question
 You delete the pod `db-0`. What comes back?
 :::
-- [ ] A pod with a new random name and an empty disk, like a Deployment's
-- [x] A pod named db-0 again, with the same claim data-db-0 and the same data
-- [ ] Nothing: StatefulSet pods are not replaced automatically
+- [ ] A pod with a new random ending in its name, on the same disk
+- [ ] A pod named `db-1`, the next number, on a disk of its own
+- [x] A pod named `db-0` again, on the same disk as before
 :::explain
 The StatefulSet replaces db-0 with db-0, and the claim data-db-0 belongs to that name, so the new pod mounts the same
 disk.
@@ -181,18 +207,39 @@ one succeeds or it gives up.
 
 | Field | Means |
 |---|---|
-| `backoffLimit` | how many failed tries before the Job is marked failed (default 6), with a growing wait between tries |
+| `backoffLimit` | how many more times to try after the first failure, before the Job is marked failed (default 6). The wait between the tries grows |
 | `ttlSecondsAfterFinished` | delete the Job (and its pod and log) this long after it finishes; without it, finished Jobs pile up |
 | `template.spec.restartPolicy` | `OnFailure` (retry in the same pod) or `Never` (a new pod for each try); never `Always` |
 | `activeDeadlineSeconds` | give up after this long, however many tries are left |
 
-The SQL files reach the Job as a **ConfigMap made from a folder**, one key per file, mounted as files in
-`/migrations`. `k8s/migrate.yaml` runs `psql` from the Postgres image on each of them, with the password from the
-`pgpass` key of `db-credentials`.
+The first two and the last stand in the **Job's** `spec`, beside `template`; `restartPolicy` stands inside the template, with
+the pod. The library imports its new books this way, with two more tries after a failure, and the Job goes away an hour
+after it is done:
+
+```yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: import-books
+  namespace: library
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: import
+          image: library-import:1.3
+```
+
+The SQL files reach Busboard's Job as a **ConfigMap made from a folder**, one key per file, mounted as files in
+`/migrations`: a `configMap` volume, like the one in chapter 5's `config-watch.yaml`. `k8s/migrate.yaml` runs `psql` from
+the Postgres image on each of them, with the password from the `pgpass` key of `db-credentials`.
 :::
 
 :::step{type=task task=migrate_job title="Your turn: the schema by a Job" file="07-postgres/k8s/migrate.yaml" line="12-43"}
-1. Make the ConfigMap from the folder:
+1. Make the ConfigMap from the folder (`--from-file` with a folder makes one key per file):
 
 ```bash run
 cd /workspace/07-postgres && kubectl create configmap migrations -n busboard --from-file=../busboard/migrations && kubectl describe configmap migrations -n busboard | grep -E "^[0-9].*sql"
@@ -204,9 +251,12 @@ configmap/migrations created
 002_route_7.sql:
 ```
 
-2. In `07-postgres/k8s/migrate.yaml`, replace the first TODO with `backoffLimit: 4` and
-   `ttlSecondsAfterFinished: 86400` (a day), and the second with a volume named `migrations` of type `configMap`
-   naming the ConfigMap `migrations`.
+2. In `07-postgres/k8s/migrate.yaml`, fill the two TODOs:
+
+   - after a first failure the Job tries **four more times**, then it gives up. It is deleted **one day** (86400 seconds) after it has
+     finished;
+   - the pod has a volume named `migrations`, filled from the ConfigMap of the same name. The container already mounts it.
+
 3. Apply, wait, and read what it did:
 
 ```bash run
@@ -217,7 +267,7 @@ cd /workspace/07-postgres && kubectl apply -f k8s/migrate.yaml && kubectl wait -
 job.batch/migrate created
 job.batch/migrate condition met
 NAME      STATUS     COMPLETIONS   DURATION   AGE
-migrate   Complete   1/1           3s         3s
+migrate   Complete   1/1           9s         9s
 applying /migrations/001_stops.sql
 applying /migrations/002_route_7.sql
 ```
@@ -235,13 +285,14 @@ kubectl exec db-0 -n busboard -- psql -U postgres -tAc "select route, name from 
 7|Lake Road
 7|Fish Market
 7|Textile Market
-[{"route":"1","name":"Railway Station"},{"route":"1","name":"Clock Tower"},{"route":"1","name":"Old Fort"},{"route
+[{"route":"1","name":"Railway Station"},{"route":"1","name":"Clock Tower"},{"route":"1","name":"Old Fort"},{"route":"7",
 ```
 
 The usual slips:
 
 - **`The Job "migrate" is invalid: ... volumeMounts[1].name: Not found: "migrations"`**: the volume is not defined yet
   (that is the starter as it is).
+- **`error: failed to create configmap: configmaps "migrations" already exists`**: you made it before. That is fine; go on.
 - **`field is immutable`** when applying a changed Job: a Job's template cannot change. Delete the job and apply again;
   the migrations are safe to repeat.
 - **The Job keeps failing** with `psql: error: connection to server at "db" ... failed`: Postgres was not ready yet.
@@ -251,16 +302,25 @@ Press **Check**.
 :::
 
 :::step{type=try title="Delete the database's pod"}
-Delete `db-0` and look at what replaced it:
+Look at `db-0`'s unique id, delete the pod, wait for the next one, and look again. Then ask for the claim it uses, and for
+the rows:
 
 ```bash run
-old=$(kubectl get pod db-0 -n busboard -o jsonpath={.metadata.uid}); kubectl delete pod db-0 -n busboard; kubectl wait --for=condition=Ready pod/db-0 -n busboard --timeout=120s; sleep 3; kubectl get pod db-0 -n busboard -o jsonpath="name={.metadata.name} claim={.spec.volumes[?(@.name==\"data\")].persistentVolumeClaim.claimName} uid={.metadata.uid}{'\n'}" | sed "s/uid=$old/same pod/; s/uid=[0-9a-f-]*/a new pod/"; kubectl exec db-0 -n busboard -- psql -U postgres -tAc "select count(*) from stops"
+kubectl get pod db-0 -n busboard -o custom-columns=NAME:.metadata.name,UID:.metadata.uid
+kubectl delete pod db-0 -n busboard && kubectl wait --for=condition=Ready pod/db-0 -n busboard --timeout=120s && sleep 5
+kubectl get pod db-0 -n busboard -o custom-columns=NAME:.metadata.name,UID:.metadata.uid
+kubectl describe pod db-0 -n busboard | grep ClaimName
+kubectl exec db-0 -n busboard -- psql -U postgres -tAc "select count(*) from stops"
 ```
 
 ```text
+NAME   UID
+db-0   5cb91bd3-d400-4406-b3ff-fab3dfb9fc9c
 pod "db-0" deleted from busboard namespace
 pod/db-0 condition met
-name=db-0 claim=data-db-0 a new pod
+NAME   UID
+db-0   8b544490-e6d3-4b61-9982-972e4b9cbee8
+    ClaimName:  data-db-0
 6
 ```
 
@@ -291,20 +351,19 @@ For years, running databases on Kubernetes was considered unwise: storage was im
 CSI drivers (2018), operators that encode a database expert's knowledge in a controller (the idea was named by CoreOS
 in 2016), and features such as `ttlSecondsAfterFinished` for Jobs (stable in 1.23, 2021) and the automatic deletion of a
 StatefulSet's claims on request (`persistentVolumeClaimRetentionPolicy`, stable in 1.32, 2024) changed that. Today
-the CNCF's surveys show databases among the most common workloads in Kubernetes, though most production teams still
-start with a managed database.
+databases on Kubernetes are common, and still most teams are well served by a managed database.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why does Postgres use a headless Service (`clusterIP: None`) rather than a normal one?
 :::
-- [ ] Headless Services are faster
-- [x] Its name resolves straight to the pod, and each pod gets its own name (db-0.db), so clients reach that database, not "any copy"
-- [ ] Postgres cannot work behind a virtual address
+- [ ] A normal Service gives its pods no DNS name, so nobody would find the database
+- [x] A client needs one certain copy, and here every pod gets a name of its own
+- [ ] Postgres cannot answer connections that come through a virtual address
 :::explain
-A normal Service spreads connections over its pods. A database client must reach a specific copy; a headless Service
-gives each pod a stable DNS name.
+A normal Service has a name too, but it spreads connections over all its pods. Whoever writes to a database must reach
+**that** copy. A headless Service's name leads straight to the pods, and each one also has its own name (`db-0.db`).
 :::
 :::
 
@@ -312,12 +371,13 @@ gives each pod a stable DNS name.
 :::question
 You scale the StatefulSet `db` to 3. What do you get?
 :::
-- [ ] A Postgres cluster with one primary and two replicas
-- [x] Three separate Postgres servers (db-0, db-1, db-2), each with its own empty disk; replication is the database's job, not Kubernetes'
-- [ ] An error: StatefulSets run one copy only
+- [x] Three separate Postgres servers, each with an empty disk of its own
+- [ ] One Postgres cluster, with a primary and two copies of its data
+- [ ] An error, because the claim `data-db-0` can only be used once
 :::explain
-A StatefulSet gives stable names, ordered start and a disk per pod. Making three copies one database takes the
-database's own replication, usually set up by an operator.
+A StatefulSet gives stable names, an ordered start and a disk per pod (`data-db-1` and `data-db-2` for the new ones). It
+knows nothing about Postgres. Making three copies one database takes the database's own replication, usually set up by an
+operator.
 :::
 :::
 

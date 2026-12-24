@@ -1,0 +1,27 @@
+# Two pods that knock at a node with a taint (chapter 19). Only the second one tolerates it.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: visitor
+  namespace: default
+spec:
+  containers:
+    - name: main
+      image: busybox:1.37
+      command: ["sleep", "3600"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cleaner
+  namespace: default
+spec:
+  tolerations:
+    - key: maintenance
+      operator: Equal
+      value: planned
+      effect: NoSchedule
+  containers:
+    - name: main
+      image: busybox:1.37
+      command: ["sleep", "3600"]

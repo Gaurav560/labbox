@@ -1,0 +1,11 @@
+# A route that nobody should be able to store (chapter 23). Everything in its spec is wrong, each in its own way.
+apiVersion: busboard.io/v1
+kind: BusRoute
+metadata:
+  name: route-bad
+  namespace: busboard
+spec:
+  number: "A7"
+  name: X
+  everyMinutes: 1
+  stops: ["Railway Station"]

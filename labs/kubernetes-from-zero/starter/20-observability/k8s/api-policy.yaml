@@ -22,7 +22,7 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: traefik
-        # TODO (task prometheus_scraping): also the Prometheus pods (app.kubernetes.io/name=prometheus) in the namespace monitoring
+        # TODO (task prometheus_scraping): also the Prometheus pods in the namespace monitoring
       ports:
         - {protocol: TCP, port: 8080}
   egress:

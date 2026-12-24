@@ -1,0 +1,24 @@
+# Two Gateways that differ in one number, the port of their listener (chapter 15). Traefik can serve only one of them.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: try-80
+  namespace: busboard
+spec:
+  gatewayClassName: traefik
+  listeners:
+    - name: door
+      protocol: HTTP
+      port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: try-8000
+  namespace: busboard
+spec:
+  gatewayClassName: traefik
+  listeners:
+    - name: door
+      protocol: HTTP
+      port: 8000

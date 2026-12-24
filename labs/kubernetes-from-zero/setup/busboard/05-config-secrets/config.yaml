@@ -1,0 +1,12 @@
+# Busboard's settings (chapter 5): plain values every component may read. Nothing secret goes here.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: busboard-config
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+data:
+  BOARD_CITY: Varunpur
+  BOARD_REFRESH_S: "5"
+  LOG_FORMAT: json

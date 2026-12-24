@@ -6,6 +6,13 @@ the web front, the nginx that serves the board page to the screens at the bus st
 With it, Busboard runs whole on Kubernetes, and you can open it in the Preview tab, the way a passenger at Railway
 Station would see it.
 
+:::tip
+**This chapter starts** with the API, the feed, Redis and Postgres (its schema loaded) in the namespace `busboard`, as
+chapter 7 left them. On a machine without them (after Reset lab, or when you open this chapter first) the page makes them
+for you, in a minute or two. To put the cluster back to this start at any time: `bash /lab/setup/busboard.sh 8`. Your files
+in `/workspace` stay.
+:::
+
 :::mission
 Map everything Compose did onto what Kubernetes does, add the web front with a port for the Preview tab, watch the
 board freeze when the feed stops, and move nginx's config out of its image into a ConfigMap.
@@ -13,7 +20,8 @@ board freeze when the feed stops, and move nginx's config out of its image into 
 :::
 
 :::step{type=concept title="From compose.yaml to Kubernetes"}
-This is what all of it is for: a display at a stop, showing the next buses on each route, minute by minute. Every object in this chapter's table exists so that a screen like this one is never wrong and never dark.
+This is what all of it is for: a display at a stop, showing the next buses on each route, minute by minute. Every object
+in this chapter's table exists so that a screen like this one is never wrong and never dark.
 
 :::photo{src="/lesson-images/kubernetes/arrivals-display.webp" alt="An electronic passenger information display at a stop on a pole, showing route numbers, destinations and departure times in amber letters" credit="Unknown author" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3APassenger_information_system_display_at_a_bus_stop_in_%C5%81%C3%B3d%C5%BA%2C_Poland.jpg"}
 A passenger information display at a stop in Łódź, Poland: the job Busboard does for Varunpur.
@@ -44,14 +52,14 @@ honest price: each object does one job well, can be changed on its own, and is w
 Chapters 21 and 22 show how teams keep that many files under control.
 :::
 
-:::step{type=predict title="Guess first" file="08-whole-board/k8s/web.yaml" line="1-30"}
+:::step{type=predict title="Guess first"}
 :::question
 The web front's image has nginx's config inside it, with `proxy_pass http://api;`. Inside the cluster, where does
 nginx send `/api/arrivals`?
 :::
-- [ ] To a container named api, as in Compose
-- [x] To the Service api (by its DNS name in the namespace busboard), which spreads it over the API's pods
-- [ ] Nowhere: nginx needs the API's pod address
+- [x] To the Service `api`, which passes it to one of the API's pods
+- [ ] To a container named `api` on the same node, as in Compose
+- [ ] Nowhere, because nginx would need the address of an API pod
 :::explain
 The name `api` resolves through the pod's DNS search list to `api.busboard.svc.cluster.local`, the Service from
 chapter 4. The same config worked in Compose for the same reason: a name, not an address.
@@ -62,37 +70,39 @@ chapter 4. The same config worked in Compose for the same reason: a name, not an
 `08-whole-board/k8s/web.yaml` holds the web Deployment (one copy of `busboard-web:1.1.0`, which the build in chapter
 0 made). It has no Services yet.
 
-1. Replace the `whole_board` TODO at the end of the file with two Services, each starting with a `---` line:
-   - `web`: Busboard's two labels (component `web`) on the Service and as its selector, one port named `http`,
-     `port: 8080`, `targetPort: 8080`;
-   - `web-preview`: the same, with `type: NodePort` and `nodePort: 30080`. LabBox's Preview tab for this course looks
-     at port 30080 of your machine.
+1. Replace the `whole_board` TODO at the end of the file with two Services for the web front's pods, each starting with a
+   `---` line. nginx listens on port 8080, and both Services take that port too (name it `http`):
+   - `web`, for callers inside the cluster;
+   - `web-preview`, which also opens port **30080** on the node: the Preview tab of this course looks at that port of your
+     machine.
+
+   Give both of them Busboard's two labels, with the component `web`. You wrote such a pair for the API in chapter 4.
 2. Apply it and look at everything in the namespace:
 
 ```bash run
-cd /workspace/08-whole-board && kubectl apply -f k8s/web.yaml && sleep 2 && kubectl get deploy,svc -n busboard
+cd /workspace/08-whole-board && kubectl apply -f k8s/web.yaml && kubectl rollout status deployment/web -n busboard --timeout=60s && kubectl get deploy,svc -n busboard
 ```
 
 ```text
-deployment.apps/web unchanged
+deployment.apps/web created
 service/web created
 service/web-preview created
+Waiting for deployment "web" rollout to finish: 0 of 1 updated replicas are available...
+deployment "web" successfully rolled out
 NAME                    READY   UP-TO-DATE   AVAILABLE   AGE
-deployment.apps/api     2/2     2            2           20m
-deployment.apps/cache   1/1     1            1           17m
-deployment.apps/feed    1/1     1            1           13m
-deployment.apps/web     1/1     1            1           3s
+deployment.apps/api     2/2     2            2           51s
+deployment.apps/cache   1/1     1            1           52s
+deployment.apps/feed    1/1     1            1           51s
+deployment.apps/web     1/1     1            1           4s
 
 NAME                  TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)          AGE
-service/api           ClusterIP   10.253.254.127   <none>        80/TCP           17m
-service/api-preview   NodePort    10.253.14.210    <none>        80:30081/TCP     17m
-service/cache         ClusterIP   10.253.213.181   <none>        6379/TCP         17m
-service/db            ClusterIP   None             <none>        5432/TCP         3m59s
-service/web           ClusterIP   10.253.195.134   <none>        8080/TCP         2s
-service/web-preview   NodePort    10.253.69.23     <none>        8080:30080/TCP   2s
+service/api           ClusterIP   10.253.187.227   <none>        80/TCP           52s
+service/api-preview   NodePort    10.253.132.230   <none>        80:30081/TCP     53s
+service/cache         ClusterIP   10.253.140.17    <none>        6379/TCP         52s
+service/db            ClusterIP   None             <none>        5432/TCP         51s
+service/web           ClusterIP   10.253.108.255   <none>        8080/TCP         4s
+service/web-preview   NodePort    10.253.243.218   <none>        8080:30080/TCP   4s
 ```
-
-(Your first apply says `deployment.apps/web created`; this page's had made the Deployment a moment before.)
 
 3. Ask for the board through nginx, then open the **Preview** tab:
 
@@ -102,12 +112,19 @@ curl -s -o /dev/null -w "/ -> %{http_code}\n" 127.0.0.1:30080/; curl -s 127.0.0.
 
 ```text
 / -> 200
-{"city":"Varunpur","updated":"17:23:07","served_by":"api-96bbb87d7-pnnkn","source":"live","age_s":0.1,"routes":[{"route":"1","name":"Railway Station t
+{"city":"Varunpur","updated":"22:05:59","served_by":"api-6dbd9db7b8-q6ndv","source":"live","age_s":1.8,"routes":[{"route":"1","name":"Railway Station
 ```
 
-The amber board, six routes, and under them a line such as `live, 0.3 s old, by api-96bbb87d7-pnnkn`: the page asks
-every 3 seconds, and the API pod that answered changes from time to time, because the Service spreads requests over
-both. A screen at a bus stop, a passenger's phone and the Preview tab all see the same thing.
+In the Preview tab: the amber board, six routes, and under them a line with the age of the data and the name of the API pod
+that answered. The page asks every 3 seconds, and that name changes from time to time, because the Service spreads
+requests over both pods. A screen at a bus stop, a passenger's phone and the Preview tab all see the same thing.
+
+The usual slips:
+
+- **The Preview tab stays empty, and `curl` says nothing**: `web-preview` finds no pod. `kubectl get endpointslices -n
+  busboard -l kubernetes.io/service-name=web-preview` shows `<unset>` when its selector does not match the labels of the
+  web pod.
+- **`provided port is already allocated`**: another Service already has node port 30080.
 
 Press **Check**.
 :::
@@ -116,23 +133,23 @@ Press **Check**.
 The whole of Busboard, as pods:
 
 ```bash run
-kubectl get pods -n busboard -o wide | cut -c1-75
+kubectl get pods -n busboard -o custom-columns=NAME:.metadata.name,STATUS:.status.phase,IP:.status.podIP
 ```
 
 ```text
-NAME                     READY   STATUS      RESTARTS   AGE     IP         
-api-96bbb87d7-nfzs8      1/1     Running     0          11m     10.252.0.51
-api-96bbb87d7-pnnkn      1/1     Running     0          11m     10.252.0.52
-cache-6bb74ffc5d-xbpzz   1/1     Running     0          6m17s   10.252.0.66
-db-0                     1/1     Running     0          63s     10.252.0.74
-feed-59cc49546-rv84r     1/1     Running     0          12m     10.252.0.47
-migrate-4dl2v            0/1     Completed   0          2m57s   10.252.0.72
-web-b8cfcf67b-rgbqj      1/1     Running     0          10s     10.252.0.75
+NAME                    STATUS      IP
+api-6dbd9db7b8-f9dhf    Running     10.252.0.192
+api-6dbd9db7b8-q6ndv    Running     10.252.0.193
+cache-664f9d989-c9qdb   Running     10.252.0.195
+db-0                    Running     10.252.0.196
+feed-59cc49546-zxtmc    Running     10.252.0.199
+migrate-w66bn           Succeeded   10.252.0.197
+web-66d597cf6f-c7glb    Running     10.252.0.200
 ```
 
 Follow one request from a bus stop's screen, by name:
 
-1. The screen's browser asks `http://<node>:30080/api/arrivals`. kube-proxy's rules turn the node port into the
+1. The screen's browser asks the node, on port 30080, for `/api/arrivals`. kube-proxy's rules turn the node port into the
    `web` pod's address, port 8080.
 2. nginx matches `location /api/` and asks `http://api`, which DNS resolves to the Service `api`.
 3. kube-proxy's rules pick one of the two API pods.
@@ -147,9 +164,9 @@ request takes the new one.
 :::question
 You scale the feed to zero copies. The board keeps asking the API every 3 seconds. What does a passenger see?
 :::
-- [ ] An error page at once
-- [ ] Nothing changes: the API makes its own arrivals
-- [x] The last arrivals, getting older, and after 10 seconds the board says the arrivals are frozen
+- [ ] An error page, as soon as the API finds no feed to ask
+- [ ] Fresh arrivals as before, because the API works them out itself
+- [x] The last arrivals, getting older, and soon a line that they are frozen
 :::explain
 The API serves what is in Redis. The feed stopped refreshing it, so the data's age grows, and the page turns red after
 10 seconds. Each bus's own position key expires after 90 seconds.
@@ -157,66 +174,86 @@ The API serves what is in Redis. The feed stopped refreshing it, so the data's a
 :::
 
 :::step{type=try title="The feed stops"}
-Scale the feed to zero, and sample the board's data and Redis over 95 seconds:
+Scale the feed to zero, and look every 15 seconds at how old the board's data is, and how many keys Redis holds:
 
 ```bash run
-kubectl scale deployment/feed -n busboard --replicas=0; for t in 15 60 95; do sleep $(( t - ${last:-0} )); last=$t; echo "after ${t}s: age_s=$(curl -s 127.0.0.1:30080/api/arrivals | jq .age_s), keys=$(kubectl exec -n busboard deploy/cache -- redis-cli dbsize)"; done
+kubectl scale deployment/feed -n busboard --replicas=0
+for i in 1 2 3 4 5 6 7; do sleep 15; echo "after $(( i * 15 )) s: age_s=$(curl -s 127.0.0.1:30080/api/arrivals | jq .age_s), keys=$(kubectl exec -n busboard deploy/cache -- redis-cli dbsize)"; done
 ```
 
 ```text
 deployment.apps/feed scaled
-after 15s: age_s=16.5, keys=42
-after 60s: age_s=61.6, keys=42
-after 95s: age_s=96.7, keys=2
+after 15 s: age_s=15.7, keys=41
+after 30 s: age_s=31.1, keys=41
+after 45 s: age_s=46.3, keys=41
+after 60 s: age_s=61.5, keys=41
+after 75 s: age_s=76.8, keys=41
+after 90 s: age_s=92.0, keys=1
+after 105 s: age_s=107.2, keys=1
 ```
 
-While this runs, look at the Preview tab: after ten seconds the status line turns red, "arrivals frozen (live, 16.5 s
-old): is the feed running?". The board itself still shows times: the API serves the last arrivals it has, and says how
-old they are, which is the honest thing to do. After 90 seconds the 40 buses' position keys expire (they were written
-with a time to live), and only `board:arrivals` and chapter 6's notice remain.
+While this runs, look at the Preview tab: after ten seconds the status line turns red and says that the arrivals are frozen,
+how old they are, and asks whether the feed is running. The board itself still shows times: the API serves the last arrivals
+it has, and says how old they are, which is the honest thing to do. After 90 seconds the 40 buses' position keys expire
+(they were written with a time to live), and only `board:arrivals` remains, plus chapter 6's notice if you wrote it on this
+machine.
 
 Bring the feed back:
 
 ```bash run
-kubectl scale deployment/feed -n busboard --replicas=1; kubectl rollout status deployment/feed -n busboard >/dev/null; sleep 3; echo "feed back: age_s=$(curl -s 127.0.0.1:30080/api/arrivals | jq .age_s), keys=$(kubectl exec -n busboard deploy/cache -- redis-cli dbsize)"
+kubectl scale deployment/feed -n busboard --replicas=1 && kubectl rollout status deployment/feed -n busboard --timeout=60s && sleep 4
+echo "feed back: age_s=$(curl -s 127.0.0.1:30080/api/arrivals | jq .age_s), keys=$(kubectl exec -n busboard deploy/cache -- redis-cli dbsize)"
 ```
 
 ```text
 deployment.apps/feed scaled
-feed back: age_s=0.9, keys=42
+Waiting for deployment "feed" rollout to finish: 0 of 1 updated replicas are available...
+deployment "feed" successfully rolled out
+feed back: age_s=1.6, keys=41
 ```
 
-Fresh within a second. Scaling to zero is a normal tool, not a failure: it is how you stop a worker during a
+Fresh within a few seconds. Scaling to zero is a normal tool, not a failure: it is how you stop a worker during a
 maintenance without deleting anything.
 :::
 
 :::step{type=concept title="Config that should change without a new image"}
 nginx's config is baked into `busboard-web:1.1.0`. Adding one line to it means building and shipping a new image,
 though no code changed: exactly what chapter 5 moved the API's settings away from. A whole config file belongs in a
-ConfigMap made **from the file**, mounted where nginx reads it:
+ConfigMap made **from the file**, mounted where the program reads it.
+
+The library's website does that with its search service. The program reads every file in `/etc/search`, and there is one,
+`search.conf`. This command puts the file into a ConfigMap (the key is the file's name):
 
 ```bash
-kubectl create configmap web-config -n busboard --from-file=default.conf
+kubectl create configmap search-config -n library --from-file=search.conf
 ```
+
+And this gives it to the container. The ConfigMap's files **replace** whatever the image had in that folder:
 
 ```yaml
           volumeMounts:
-            - name: config
-              mountPath: /etc/nginx/conf.d     # the ConfigMap's files replace the folder's contents
+            - name: settings
+              mountPath: /etc/search
+              readOnly: true
       volumes:
-        - name: config
+        - name: settings
           configMap:
-            name: web-config
+            name: search-config
 ```
 
-Two facts to remember from chapter 5 and from nginx itself:
+Two facts to remember:
 
-- The mounted file follows a change of the ConfigMap after about a minute, but **nginx reads its config only at
-  start** (or on a reload signal). So after changing the ConfigMap, restart the Deployment: `kubectl rollout restart
-  deployment/web -n busboard`.
-- `kubectl create configmap` makes it once. To update it from the changed file, the usual idiom is
-  `kubectl create configmap web-config -n busboard --from-file=default.conf --dry-run=client -o yaml | kubectl apply -f -`:
-  build the object without sending it, then apply it.
+- The mounted file follows a change of the ConfigMap after about a minute (chapter 5), but many programs read their config
+  **only at the start**. nginx is one of them. So after changing the ConfigMap, restart the pods: `kubectl rollout restart`.
+- `kubectl create configmap` makes it once, and refuses the second time. To update it from the changed file, build the
+  object without sending it, and hand it to `apply`:
+
+```bash
+kubectl create configmap search-config -n library --from-file=search.conf --dry-run=client -o yaml | kubectl apply -f -
+```
+
+(The first time, kubectl warns that an annotation is missing, and adds it: `create` had not left the note that `apply`
+compares with later. That is harmless.)
 
 The change itself: Busboard wants `/healthz`, a path that answers `ok` with no work, for health checks and load
 balancers (chapter 15's Gateway uses one). Notice what the board answers on that path today:
@@ -230,34 +267,43 @@ curl -s -o /dev/null -w "/healthz before -> %{http_code}\n" 127.0.0.1:30080/heal
 ```
 
 200, for a path nobody wrote. The config's last rule, `try_files $uri /index.html`, answers **any** unknown path with
-the board page, which single-page sites do on purpose. A health check pointed at `/healthz` today would pass even if
-the path did not exist, and would keep passing if nginx could serve nothing but that fallback. A health check must hit
-a path that answers on purpose, which the task adds.
-:::
+the board page, which single-page sites do on purpose. A health check pointed at `/healthz` today would get its 200, and
+learn nothing from it. A health check must ask a path that answers on purpose, which the task adds.
 
-:::step{type=task task=web_config title="Your turn: nginx's config from a ConfigMap" file="08-whole-board/default.conf" line="12"}
-1. In `08-whole-board/default.conf` (a copy of the image's config), replace the TODO with an exact-match location:
+nginx can answer a path by itself, without any file. This is how a site tells search engines to keep out:
 
 ```nginx
-    location = /healthz {
+    location = /robots.txt {
         default_type text/plain;
-        return 200 "ok\n";
+        return 200 "User-agent: *\nDisallow: /\n";
     }
 ```
 
-2. In `08-whole-board/k8s/web.yaml`, replace the two `web_config` TODOs with the `volumeMounts` and `volumes` shown in
-   the concept step.
-3. Make the ConfigMap, apply, and ask:
+`location =` matches exactly this path and nothing longer, `default_type` says what kind of text it is, and `return` gives
+the status and the text (`\n` is a line break).
+:::
+
+:::step{type=task task=web_config title="Your turn: nginx's config from a ConfigMap" file="08-whole-board/default.conf" line="12"}
+1. In `08-whole-board/default.conf` (a copy of the image's config), replace the TODO with a location for exactly `/healthz`
+   that answers 200 with the plain text `ok`.
+2. Make a ConfigMap `web-config` in `busboard` from this file.
+3. In `08-whole-board/k8s/web.yaml`, replace the two `web_config` TODOs: a volume named `config` from that ConfigMap, and
+   its mount in the container at `/etc/nginx/conf.d`, the folder where nginx looks for its config.
+4. Apply, and ask:
 
 ```bash run
-cd /workspace/08-whole-board && kubectl create configmap web-config -n busboard --from-file=default.conf && kubectl apply -f k8s/web.yaml && kubectl rollout status deployment/web -n busboard >/dev/null; sleep 2; curl -s -w "/healthz -> %{http_code}\n" 127.0.0.1:30080/healthz; kubectl exec -n busboard deploy/web -- ls /etc/nginx/conf.d/
+cd /workspace/08-whole-board && kubectl apply -f k8s/web.yaml && kubectl rollout status deployment/web -n busboard --timeout=60s && sleep 2
+curl -s -w "/healthz -> %{http_code}\n" 127.0.0.1:30080/healthz
+kubectl exec -n busboard deploy/web -- ls /etc/nginx/conf.d/
 ```
 
 ```text
-configmap/web-config created
 deployment.apps/web configured
 service/web unchanged
 service/web-preview unchanged
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+deployment "web" successfully rolled out
 ok
 /healthz -> 200
 default.conf
@@ -269,12 +315,13 @@ was listening. One copy, no probes: chapter 9 is next for a reason.
 
 The usual slips:
 
-- **`/healthz` still returns the board page**: web did not restart after the ConfigMap was made (apply only restarts
-  pods when the Deployment changed), or the mount is not at `/etc/nginx/conf.d`. `kubectl rollout restart
-  deployment/web -n busboard`.
+- **`/healthz` still returns the board page**: the ConfigMap was made before you changed the file, or web did not restart
+  after it changed (apply restarts pods only when the Deployment changed), or the mount is not at `/etc/nginx/conf.d`.
+  Update the ConfigMap, then `kubectl rollout restart deployment/web -n busboard`.
 - **`CrashLoopBackOff` with `nginx: [emerg] ...` in the log**: a typo in `default.conf`, maybe a missing `;`. Fix the
-  file, update the ConfigMap with the `--dry-run=client -o yaml | kubectl apply -f -` idiom, restart.
-- **`configmaps "web-config" already exists`**: use the same idiom to update it.
+  file, update the ConfigMap, restart.
+- **`configmaps "web-config" already exists`**: use the second command of the library's example to update it.
+- **The pod waits in `ContainerCreating`** with `configmap "web-config" not found` in its events: step 2 is missing.
 
 Press **Check**.
 :::
@@ -295,12 +342,12 @@ read and corrected by someone who knows what each object does, which you now do.
 :::question
 Which Compose feature has no direct counterpart in Kubernetes?
 :::
-- [ ] ports
-- [x] depends_on
-- [ ] secrets
+- [ ] `healthcheck`, which asks a container whether it is well
+- [x] `depends_on`, which starts one service after another
+- [ ] `mem_limit`, which gives a service a fixed share of memory
 :::explain
-Ports become Services, secrets become Secrets. There is no start order between pods: each program must cope with its
-dependencies, and readiness probes (chapter 9) report when a pod can serve.
+Health checks become probes (chapter 9), and memory limits become `resources` (chapter 11). There is no start order between
+pods: each program must cope when a part it needs is not there yet, and probes report when a pod can serve.
 :::
 :::
 
@@ -308,11 +355,12 @@ dependencies, and readiness probes (chapter 9) report when a pod can serve.
 :::question
 You change nginx's config in the ConfigMap web-config. What else must happen before nginx uses it?
 :::
-- [ ] Nothing: Kubernetes reloads nginx
-- [ ] Build a new busboard-web image
-- [x] Restart the web pods (kubectl rollout restart), because nginx reads its config only at start
+- [x] The web pods must restart, for example with `kubectl rollout restart`
+- [ ] The image must be built again, because it holds nginx's config too
+- [ ] Nothing: after about a minute nginx sees the new file and uses it
 :::explain
-The mounted file changes after about a minute, but nginx does not watch it. New pods read the new file at start.
+The mounted file does change after about a minute, but nginx reads its config only when it starts, and nobody tells it to
+look again. New pods read the new file. The config inside the image no longer matters: the mount covers it.
 :::
 :::
 

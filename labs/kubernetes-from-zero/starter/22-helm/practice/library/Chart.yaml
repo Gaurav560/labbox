@@ -1,0 +1,6 @@
+apiVersion: v2
+name: library
+description: A small chart to try things with (chapter 22). It makes one ConfigMap and starts no pod.
+type: application
+version: 0.3.0
+appVersion: "4.1.0"

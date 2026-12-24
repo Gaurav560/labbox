@@ -22,7 +22,7 @@ spec:
       volumeMounts:
         - name: secrets
           mountPath: /secrets
-    # TODO (task feed_pod): Redis 8.6 (redis:8.6-alpine) as a sidecar named cache: it must start before the feed and
+    # TODO (task feed_pod): Redis 8.12 (redis:8.12-alpine) as a sidecar named cache: it must start before the feed and
     # keep running next to it
   containers:
     - name: feed

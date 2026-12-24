@@ -17,7 +17,7 @@ metadata:
     {{- include "busboard.labels" . | nindent 4 }}
 data:
   default.conf: |
-    # Busboard's web front, from a ConfigMap Kustomize generates (chapter 21): change it without building a new image.
+    # Busboard's web front, from the chart's ConfigMap web-config: change it without building a new image.
     server {
         listen 8080;
         root /usr/share/nginx/html;

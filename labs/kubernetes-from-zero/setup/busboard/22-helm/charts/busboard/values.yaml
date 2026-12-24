@@ -1,0 +1,19 @@
+# Busboard's settings for this chart (chapter 22). Override any of them with --set, or with a file of your own: -f my-values.yaml
+board:
+  city: Varunpur
+  refreshSeconds: 3
+api:
+  image:
+    tag: 1.3.0
+  autoscaling: true     # an autoscaler decides how many copies there are (chapter 13), so the chart does not say a number
+  replicas: 2           # the number of copies when autoscaling is false
+  resources:
+    requests: {cpu: 50m, memory: 96Mi}
+    limits: {memory: 192Mi}
+feed:
+  image:
+    tag: "2.2"
+web:
+  image:
+    tag: 1.1.0
+  nodePort: 30080       # the board's port on every node

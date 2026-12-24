@@ -1,7 +1,7 @@
 """Chapter 2: an init container and a native sidecar in the feed prototype, and a Job that finishes with a sidecar."""
 import time
 
-from common import Fail, get, is_ready, kubectl, pod_problem
+from common import Fail, get, is_ready, kubectl, pod_problem, pods_of
 
 
 def _sidecar(spec: dict, name: str) -> dict | None:
@@ -16,15 +16,16 @@ def feed_pod(here: str) -> str:
     names = [c["name"] for c in spec.get("initContainers", [])]
     cache = _sidecar(spec, "cache")
     if cache is None:
-        where = "under containers" if any(c["name"] == "cache" for c in spec["containers"]) else "anywhere"
-        raise Fail(f"feed-proto has no sidecar named cache (found it {where}). A native sidecar is listed under "
-                   "initContainers, after render-config.", expected="initContainers: render-config, cache", actual=names)
+        beside = any(c["name"] == "cache" for c in spec["containers"])
+        raise Fail(("cache stands under containers, next to the feed: nothing makes it start first." if beside else "feed-proto has no container named cache yet.")
+                   + " A native sidecar is listed under initContainers, after render-config.", expected="initContainers: render-config, cache", actual=names)
     if cache.get("restartPolicy") != "Always":
         raise Fail("cache is an init container, but an ordinary one: it would have to finish before the feed starts, "
                    "and Redis never finishes. A sidecar is an init container with restartPolicy: Always.",
                    expected="restartPolicy: Always", actual=cache.get("restartPolicy"))
-    if not cache.get("image", "").startswith("redis:8.6"):
-        raise Fail("The cache sidecar should run Redis 8.6.", expected="redis:8.6-alpine", actual=cache.get("image"))
+    if not cache.get("image", "").startswith("redis:8."):  # 8.6 in files from before the image moved to 8.12
+        raise Fail("The cache sidecar should run Redis 8, from the image the task names.", expected="redis:8.12-alpine",
+                   actual=cache.get("image"))
     if "render-config" in names and names.index("cache") < names.index("render-config"):
         raise Fail("cache comes before render-config. Init containers start in order; keep render-config first.",
                    expected=["render-config", "cache"], actual=names)
@@ -52,8 +53,13 @@ def sidecar_job(here: str) -> str:
                    "the job, then apply it again.", expected="cache as a native sidecar", actual="cache in containers")
     for _ in range(60):
         job = get("job", "seed-once") or job
-        if job.get("status", {}).get("succeeded", 0) >= 1:
+        st = job.get("status", {})
+        if st.get("succeeded", 0) >= 1:
             return "The job finished: Kubernetes stopped the sidecar once the main container was done."
+        if any(c["type"] == "Failed" and c["status"] == "True" for c in st.get("conditions", [])):
+            break
         time.sleep(1)
-    raise Fail("seed-once has not completed. `kubectl get pods -n busboard -l batch.kubernetes.io/job-name=seed-once` and "
-               "`kubectl logs` on its pod show why.", expected="succeeded 1", actual=job.get("status"))
+    pods = pods_of("batch.kubernetes.io/job-name=seed-once")
+    raise Fail("seed-once has not completed: " + (pod_problem(pods[-1]) if pods else "it has no pod") + ". Look at `kubectl "
+               "get pods -n busboard -l batch.kubernetes.io/job-name=seed-once` and `kubectl describe` its pod.",
+               expected="Complete, 1/1", actual=f"{st.get('succeeded', 0)} of 1 done, {st.get('failed', 0)} failed")

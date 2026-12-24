@@ -8,6 +8,16 @@ objects from the API server, does its job, and writes what it saw back. If you u
 how you ask it things, how you change things through it) you understand how every part of Kubernetes works, including
 the ones you will meet only later.
 
+:::tip
+**Where each chapter starts.** From here on, every chapter builds on the cluster as the chapter before left it. This one
+starts with `api-solo`, chapter 0's pod. When you open a chapter on a machine that has nothing of Busboard (a new
+machine, or after **Reset lab**), the page builds what is missing first; that takes one to five minutes.
+
+You can also ask for it yourself: `bash /lab/setup/busboard.sh 1` puts the cluster back to the start of chapter 1, and
+the same with another number to the start of that chapter. It deletes what Busboard has in the cluster and builds it
+again. Your files in `/workspace` stay as they are.
+:::
+
 :::mission
 Watch kubectl make plain HTTP requests, list every kind of object this cluster knows, see spec and status side by side,
 choose between `create` and `apply`, and give Busboard its own namespace with labels.
@@ -15,7 +25,9 @@ choose between `create` and `apply`, and give Busboard its own namespace with la
 :::
 
 :::step{type=concept title="kubectl is an HTTP client"}
-A manual telephone exchange worked the same way: no telephone was wired to another, every call went through the switchboard, and the operator connected it. The API server is the cluster's switchboard.
+The API server is an ordinary web service, and `kubectl` is a client that sends it HTTPS requests. An old telephone
+exchange had the same shape: no telephone was wired to another, every call went through the switchboard, and an operator
+connected it.
 
 :::photo{src="/lesson-images/kubernetes/switchboard-operators.webp" alt="Two women in uniform at a large telephone switchboard, one kneeling to connect a cable, both holding telephone handsets, rows of jacks and cords above them" credit="U.S. Army Signal Corps (National Archives)" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3APFC_Gladys_Bellon%2C_Basile%2C_Louisiana%2C_one_of_the_27_WAC_switchboard_operators_flown_from_Paris_for_the_Potsdam..._-_NARA_-_199010.jpg"}
 Switchboard operators of the Women's Army Corps in France, 1944: every call went through the board.
@@ -28,11 +40,14 @@ kubectl get pod api-solo -v=6 2>&1 | grep Response
 ```
 
 ```text
-I1209 16:49:42.597383    9943 round_trippers.go:632] "Response" verb="GET" url="https://127.0.0.1:6443/api/v1/namespaces/default/pods/api-solo" status="200 OK" milliseconds=3
+I1223 21:13:39.419728   24708 round_trippers.go:632] "Response" verb="GET" url="https://127.0.0.1:6443/api/v1/namespaces/default/pods/api-solo" status="200 OK" milliseconds=3
 ```
 
 That is all `kubectl get pod` is: an HTTPS `GET` to the API server on port **6443**, for the address
-`/api/v1/namespaces/default/pods/api-solo`, answered in 3 milliseconds. Every object has an address like that:
+`/api/v1/namespaces/default/pods/api-solo`, answered in a few milliseconds. (The first part of the line is a log header:
+the date, the time and the source file. You may see two more lines before it, for `/api` and `/apis`: the first time,
+kubectl asks which kinds of objects there are, and it remembers the answer for a while.) Every object has an address
+like that:
 
 | Part of the address | Means |
 |---|---|
@@ -48,7 +63,7 @@ kubectl get pod api-solo -v=8 2>&1 | grep -E "Accept:|User-Agent"
 
 ```text
 	Accept: application/json;as=Table;v=v1;g=meta.k8s.io,application/json;as=Table;v=v1beta1;g=meta.k8s.io,application/json
-	User-Agent: kubectl/v1.37.3 (linux/amd64) kubernetes/f81a9c5
+	User-Agent: kubectl/v1.37.4 (linux/amd64) kubernetes/f1f5c45
 ```
 
 So any program that speaks HTTPS can drive Kubernetes, and many do: CI systems, dashboards, operators (chapter 23).
@@ -83,7 +98,7 @@ kubectl get --raw /api/v1/namespaces/default/pods/api-solo | jq "{kind, name: .m
   "kind": "Pod",
   "name": "api-solo",
   "phase": "Running",
-  "podIP": "10.252.0.7"
+  "podIP": "10.252.0.21"
 }
 ```
 :::
@@ -158,22 +173,23 @@ Every object you have met has two halves:
 Look at where they sit in the pod you applied:
 
 ```bash run
-kubectl get pod api-solo -n busboard -o yaml | grep -n -E "^(apiVersion|kind|metadata|spec|status):"
+kubectl get pod api-solo -o yaml | grep -n -E "^(apiVersion|kind|metadata|spec|status):"
 ```
 
 ```text
 1:apiVersion: v1
 2:kind: Pod
 3:metadata:
-16:spec:
-70:status:
+13:spec:
+67:status:
 ```
 
-Your manifest's `spec` was 7 lines. The stored one is 54. The API server filled in a **default** for every field you
-left out:
+Your manifest's `spec` was 7 lines. The stored one is 54. The API server filled in a **default** for every field
+you left out. `-o jsonpath=...` prints single fields instead of the whole object: `{.spec.restartPolicy}` is the field
+`restartPolicy` inside `spec`.
 
 ```bash run
-kubectl get pod api-solo -n busboard -o jsonpath="restartPolicy={.spec.restartPolicy} dnsPolicy={.spec.dnsPolicy} grace={.spec.terminationGracePeriodSeconds} scheduler={.spec.schedulerName} serviceAccount={.spec.serviceAccountName} node={.spec.nodeName}{'\n'}"
+kubectl get pod api-solo -o jsonpath="restartPolicy={.spec.restartPolicy} dnsPolicy={.spec.dnsPolicy} grace={.spec.terminationGracePeriodSeconds} scheduler={.spec.schedulerName} serviceAccount={.spec.serviceAccountName} node={.spec.nodeName}{'\n'}"
 ```
 
 ```text
@@ -187,7 +203,7 @@ writing that field.
 The status is what the kubelet reports. Its **conditions** are a checklist:
 
 ```bash run
-kubectl get pod api-solo -n busboard -o jsonpath="{range .status.conditions[*]}{.type}={.status} {end}{'\n'}"
+kubectl get pod api-solo -o jsonpath="{range .status.conditions[*]}{.type}={.status} {end}{'\n'}"
 ```
 
 ```text
@@ -197,14 +213,15 @@ PodReadyToStartContainers=True Initialized=True Ready=True ContainersReady=True 
 The spec says the image is `busboard-api:1.1.0`; the status says exactly which image that turned out to be:
 
 ```bash run
-kubectl get pod api-solo -n busboard -o jsonpath="{.spec.containers[0].image}  {.status.containerStatuses[0].imageID}{'\n'}"
+kubectl get pod api-solo -o jsonpath="{.spec.containers[0].image}  {.status.containerStatuses[0].imageID}{'\n'}"
 ```
 
 ```text
-busboard-api:1.1.0  docker://sha256:118e6cc4a4aa3097a1ba2219385550a043716000384abc0144961eb13cc944c5
+busboard-api:1.1.0  docker://sha256:cccd578409f94d2f60ac187bed046b18796d3c3c90ee0335693ab30e21a0086b
 ```
 
-A thermostat is the oldest controller in most homes. You set a temperature (the spec); it measures the room (the status); when they differ, it switches the heating on or off, and then it measures again, for ever.
+A thermostat is the oldest controller in most homes. You set a temperature (the spec); it measures the room (the
+status); when they differ, it switches the heating on or off, and then it measures again, for ever.
 
 :::photo{src="/lesson-images/kubernetes/thermostat-dial.webp" alt="A simple white wall thermostat with a round dial marked from 5 to 30 degrees Celsius" credit="M.Minderhoud" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File%3AThermostaat1.jpg"}
 A thermostat: a setting, a measurement, and a loop between them.
@@ -212,131 +229,150 @@ A thermostat: a setting, a measurement, and a loop between them.
 
 That is the whole design of Kubernetes: **you write spec, controllers write status, and each controller loops for
 ever**: read the spec, look at the world, act to make the world match, write status, repeat. Engineers call it a
-**reconcile loop** (or a control loop, like a thermostat: the setting is the spec, the room's temperature is the
-status, and the heater acts on the difference).
+**reconcile loop**, or a control loop.
 
-Every change bumps the object's **resourceVersion**, which is how watchers notice changes without asking again and
-again:
+Every change gives the object a new **resourceVersion**, which is how a controller that watches notices changes
+without asking again and again. Print it, change something small (add a label, then take it off again), and print it once
+more:
 
 ```bash run
-kubectl get pod api-solo -n busboard -o jsonpath="rv={.metadata.resourceVersion}{'\n'}"; kubectl label pod api-solo -n busboard demo=yes >/dev/null; kubectl get pod api-solo -n busboard -o jsonpath="rv={.metadata.resourceVersion}{'\n'}"; kubectl label pod api-solo -n busboard demo- >/dev/null
+kubectl get pod api-solo -o jsonpath="resourceVersion={.metadata.resourceVersion}{'\n'}"
+kubectl label pod api-solo demo=yes
+kubectl label pod api-solo demo-
+kubectl get pod api-solo -o jsonpath="resourceVersion={.metadata.resourceVersion}{'\n'}"
 ```
 
 ```text
-rv=1032
-rv=1046
+resourceVersion=1211
+pod/api-solo labeled
+pod/api-solo unlabeled
+resourceVersion=1225
 ```
 :::
 
-:::step{type=predict title="Guess first" file="01-api-objects/k8s/namespace.yaml" line="1-6"}
+:::step{type=predict title="Guess first" file="01-api-objects/practice/namespace.yaml" line="1-7"}
 :::question
-You run `kubectl create -f k8s/namespace.yaml`, then the same command again. What does the second one do?
+You run `kubectl create -f practice/namespace.yaml`, then the same command again. What does the second one do?
 :::
-- [ ] Nothing: it sees the namespace exists and is happy
-- [x] It fails with AlreadyExists: create means "make a new one"
-- [ ] It makes a second namespace with the same name
+- [ ] Nothing: it sees that the namespace exists and prints `unchanged`
+- [ ] It replaces the namespace with a new, empty one of the same name
+- [x] It fails with `AlreadyExists`: create means "make a new one"
 :::explain
 `create` is imperative: "make this object". The second time, there is one already, so the API server refuses.
 `apply` is declarative: "make it look like this file", which works whether the object exists or not.
 :::
 :::
 
-:::step{type=try title="create, apply, dry runs and diff"}
-See both, on a namespace:
+:::step{type=try title="create, apply, dry runs and diff" file="01-api-objects/practice/clock.yaml" line="1-15"}
+A **namespace** is a named group of objects inside a cluster; the next step says more about it. The folder `practice/`
+holds two small, complete manifests: a namespace named `practice`, and a pod named `clock` that lives in it. Open both
+files and look at their `metadata` before you go on.
+
+See `create` and `apply` on the namespace:
 
 ```bash run
-cd /workspace/01-api-objects && kubectl create -f k8s/namespace.yaml; kubectl create -f k8s/namespace.yaml; kubectl apply -f k8s/namespace.yaml
+cd /workspace/01-api-objects && kubectl create -f practice/namespace.yaml; kubectl create -f practice/namespace.yaml; kubectl apply -f practice/namespace.yaml
 ```
 
 ```text
-namespace/busboard created
-Error from server (AlreadyExists): error when creating "k8s/namespace.yaml": namespaces "busboard" already exists
-Warning: resource namespaces/busboard is missing the kubectl.kubernetes.io/last-applied-configuration annotation which is required by kubectl apply. kubectl apply should only be used on resources created declaratively by either kubectl create --save-config or kubectl apply. The missing annotation will be patched automatically.
-namespace/busboard configured
+namespace/practice created
+Error from server (AlreadyExists): error when creating "practice/namespace.yaml": namespaces "practice" already exists
+Warning: resource namespaces/practice is missing the kubectl.kubernetes.io/last-applied-configuration annotation which is required by kubectl apply. kubectl apply should only be used on resources created declaratively by either kubectl create --save-config or kubectl apply. The missing annotation will be patched automatically.
+namespace/practice configured
 ```
 
-The warning explains how `apply` works. It keeps a copy of the file you last applied (in an annotation on the
-object), and on the next apply it compares three things: that copy, your new file, and the live object. Fields you
+The warning explains how `apply` works. It keeps a copy of the file you last applied (in an **annotation**, a note on
+the object), and on the next apply it compares three things: that copy, your new file, and the live object. Fields you
 removed from the file are removed from the object; fields someone else set are left alone. `create` keeps no such
 copy, so mixing them confuses it. **Use `apply` for anything kept in files.** Use `create` (and `run`, `expose`) for
 one-off experiments.
 
 Before changing a real cluster, ask what would happen. `--dry-run=server` sends the request through every check the
-API server makes (validation, defaults, admission rules from chapter 17), then stores nothing:
+API server makes (validation, defaults, the admission rules of chapter 17), then stores nothing. Here: a dry run, then
+the real thing, then the real thing once more:
 
 ```bash run
-kubectl apply -f k8s/api-pod.yaml --dry-run=server; kubectl apply -f k8s/api-pod.yaml; kubectl apply -f k8s/api-pod.yaml
+cd /workspace/01-api-objects && kubectl apply -f practice/clock.yaml --dry-run=server; kubectl apply -f practice/clock.yaml; kubectl apply -f practice/clock.yaml
 ```
 
 ```text
-pod/api-solo created (server dry run)
-pod/api-solo created
-pod/api-solo unchanged
+pod/clock created (server dry run)
+pod/clock created
+pod/clock unchanged
 ```
 
 `unchanged` is apply's way of saying "it already looks like that". And `kubectl diff` shows what an apply *would*
 change, as a diff against the live object. Here, a copy of the file with one label changed:
 
 ```bash run
-sed "s/component: api/component: api-v2/" k8s/api-pod.yaml > /tmp/changed.yaml; kubectl diff -f /tmp/changed.yaml | tail -6
+cd /workspace/01-api-objects && sed "s/component: clock/component: watch/" practice/clock.yaml > /tmp/changed.yaml; kubectl diff -f /tmp/changed.yaml | tail -6
 ```
 
 ```text
    labels:
--    app.kubernetes.io/component: api
-+    app.kubernetes.io/component: api-v2
-     app.kubernetes.io/part-of: busboard
-   name: api-solo
-   namespace: busboard
+-    app.kubernetes.io/component: clock
++    app.kubernetes.io/component: watch
+     app.kubernetes.io/part-of: practice
+   name: clock
+   namespace: practice
 ```
 
 `kubectl diff` exits with 1 when there are differences and 0 when there are none, so a script (or a CI pipeline) can
 ask "is the cluster what the files say?". Chapter 21 builds on that.
 :::
 
-:::step{type=concept title="Namespaces and labels"}
-A **namespace** is a named group of objects inside one cluster. Names only have to be unique inside a namespace, so
-right now the cluster holds two pods called `api-solo`:
+:::step{type=concept title="Namespaces and labels" file="01-api-objects/practice/clock.yaml" line="4-9"}
+A **namespace** is a named group of objects inside one cluster. A new cluster has four of them, and you just made a
+fifth:
 
 ```bash run
-kubectl get pods -A --field-selector metadata.name=api-solo
-```
-
-```text
-NAMESPACE   NAME       READY   STATUS    RESTARTS        AGE
-busboard    api-solo   1/1     Running   0               7s
-default     api-solo   1/1     Running   1 (2m44s ago)   3m19s
-```
-
-(`-A` means all namespaces.) A new cluster has four:
-
-```bash run
-kubectl get ns
+kubectl get namespaces
 ```
 
 ```text
 NAME              STATUS   AGE
-default           Active   5m25s
-kube-node-lease   Active   5m25s
-kube-public       Active   5m25s
-kube-system       Active   5m25s
+default           Active   6m3s
+kube-node-lease   Active   6m3s
+kube-public       Active   6m3s
+kube-system       Active   6m3s
+practice          Active   6s
 ```
 
 `kube-system` holds the cluster's own parts (DNS, metrics-server, storage). `default` is where objects go when no
-namespace is given, which is why chapter 0's pod landed there. Teams give each application (and often each
-environment) its own namespace, because so much hangs on it: access rules (chapter 16), security levels (17), network
-rules (18) and resource quotas all work per namespace. And deleting a namespace deletes everything in it.
-
-A **label** is a `key: value` pair on any object. Labels mean nothing to Kubernetes by themselves; they exist so you
-(and controllers) can **select** objects:
+namespace is given, which is why chapter 0's pod landed there. `kubectl get` looks into one namespace at a time:
+`default`, or the one you name with `-n`. `-A` means all of them:
 
 ```bash run
-kubectl get pods -A -l app.kubernetes.io/part-of=busboard --show-labels
+kubectl get pods; kubectl get pods -n practice; kubectl get pods -A
 ```
 
 ```text
-NAMESPACE   NAME       READY   STATUS    RESTARTS   AGE   LABELS
-busboard    api-solo   1/1     Running   0          1s    app.kubernetes.io/component=api,app.kubernetes.io/part-of=busboard
+NAME       READY   STATUS    RESTARTS   AGE
+api-solo   1/1     Running   0          43s
+NAME    READY   STATUS    RESTARTS   AGE
+clock   1/1     Running   0          6s
+NAMESPACE     NAME                                     READY   STATUS    RESTARTS   AGE
+default       api-solo                                 1/1     Running   0          43s
+kube-system   coredns-b665f9f77-b4blr                  1/1     Running   0          5m53s
+kube-system   local-path-provisioner-6bdf7ff66-db5nz   1/1     Running   0          5m53s
+kube-system   metrics-server-7ff696777f-28262          1/1     Running   0          5m53s
+practice      clock                                    1/1     Running   0          6s
+```
+
+Names only have to be unique inside a namespace: a pod called `clock` could live in `default` as well. Teams give each
+application (and often each environment) its own namespace, because so much hangs on it: access rules (chapter 16),
+security levels (17), network rules (18) and resource quotas (11) all work per namespace.
+
+A **label** is a `key: value` pair under an object's `metadata`. Labels mean nothing to Kubernetes by themselves; they
+exist so that you (and controllers) can **select** objects. `-l` selects, `--show-labels` prints them:
+
+```bash run
+kubectl get pods -A -l app.kubernetes.io/part-of=practice --show-labels
+```
+
+```text
+NAMESPACE   NAME    READY   STATUS    RESTARTS   AGE   LABELS
+practice    clock   1/1     Running   0          7s    app.kubernetes.io/component=clock,app.kubernetes.io/part-of=practice
 ```
 
 A selector can also ask for a set of values: `-l "app.kubernetes.io/component in (api,web)"`. Kubernetes recommends a
@@ -349,19 +385,46 @@ small set of label names that every tool understands; Busboard uses two of them 
 
 Selecting by label is how a Service finds its pods (chapter 4), how a Deployment counts its copies (chapter 3) and how
 a network rule says who may talk to whom (chapter 18). A label typo there is a classic outage, so get the habit now.
+
+One more thing about namespaces: deleting one deletes **everything in it**, without asking. That is how you clean up
+after the practice:
+
+```bash run
+kubectl delete namespace practice; kubectl get pods -A -l app.kubernetes.io/part-of=practice
+```
+
+```text
+namespace "practice" deleted
+No resources found
+```
 :::
 
 :::step{type=task task=namespace_and_pod title="Your turn: Busboard's namespace" file="01-api-objects/k8s/api-pod.yaml" line="4-6"}
-1. In `01-api-objects/k8s/namespace.yaml`, replace the TODO with a `labels:` block holding
-   `app.kubernetes.io/part-of: busboard`.
-2. In `01-api-objects/k8s/api-pod.yaml`, replace the TODO with the namespace `busboard` and a `labels:` block with
-   both of Busboard's labels (part of busboard, component api).
-3. Apply the namespace first, then the whole folder (`-f k8s/` applies every file in it), wait for the pod, and
-   delete chapter 0's pod from the `default` namespace:
+Give Busboard a home of its own, and move its API into it. The two files are in `01-api-objects/k8s/`; the files in
+`practice/` show the shape with other names.
+
+1. `k8s/namespace.yaml`: give the namespace `busboard` the label that says it is part of Busboard.
+2. `k8s/api-pod.yaml`: put the pod into the namespace `busboard`, and give it both of Busboard's labels (it is part of
+   busboard, and its component is the api).
+3. Apply the namespace first, then the whole folder (`-f k8s/` applies every file in it), and wait for the pod:
 
 ```bash run
-cd /workspace/01-api-objects && kubectl apply -f k8s/namespace.yaml && kubectl apply -f k8s/ && kubectl wait --for=condition=Ready pod/api-solo -n busboard --timeout=60s && kubectl delete pod api-solo -n default
+cd /workspace/01-api-objects && kubectl apply -f k8s/namespace.yaml && kubectl apply -f k8s/ && kubectl wait --for=condition=Ready pod/api-solo -n busboard --timeout=60s; kubectl get pods -A --field-selector metadata.name=api-solo
 ```
+
+```text
+namespace/busboard created
+pod/api-solo created
+namespace/busboard unchanged
+pod/api-solo condition met
+NAMESPACE   NAME       READY   STATUS    RESTARTS   AGE
+busboard    api-solo   1/1     Running   0          2s
+default     api-solo   1/1     Running   0          62s
+```
+
+Two pods with the same name, each in its own namespace.
+
+4. Delete the old one, chapter 0's pod in the namespace `default`. The new one stays.
 
 The usual slips:
 
@@ -370,55 +433,68 @@ The usual slips:
 - **`namespaces "busboard" not found`**: the pod was applied before its namespace existed. A folder is applied in
   file-name order, and `api-pod.yaml` comes before `namespace.yaml`, so applying only the folder fails for the pod the
   first time and works the second. That is why step 3 applies the namespace on its own first.
-- **Labels written under `spec`**: they belong under `metadata`. The API server rejects an unknown field under
-  `spec` with `strict decoding error: unknown field "spec.labels"`.
+- **`strict decoding error: unknown field "spec.labels"`**: the labels are written under `spec`. They belong under
+  `metadata`, two spaces further in than the word `labels:`.
+- **The new pod is in `default` too**: the line `namespace: busboard` is missing under `metadata`.
 
 Press **Check**. It also checks the pod was applied rather than created (the API server records which tool last
 changed each field: `kubectl get pod api-solo -n busboard -o yaml --show-managed-fields`).
 :::
 
 :::step{type=concept title="Asking the cluster anything"}
-Any value in any object can be pulled out with **jsonpath**, a small query language: `{.spec.podCIDR}` means "the
-field podCIDR inside spec". Four facts about this cluster, each from a different place:
+Every value in every object can be asked for by its path. Three ways, from the simplest to the rawest, each with a fact
+about this cluster:
 
 ```bash run
-kubectl get node lab -o jsonpath="{.spec.podCIDR}{'\n'}"
-kubectl get svc -n kube-system kube-dns -o jsonpath="{.spec.clusterIP}{'\n'}"
-kubectl get --raw /api/v1/nodes/lab/proxy/configz | jq -c "{cgroupDriver: .kubeletconfig.cgroupDriver, maxPods: .kubeletconfig.maxPods, systemReserved: .kubeletconfig.systemReserved}"
+kubectl get node lab -o jsonpath="{.status.nodeInfo.kernelVersion}{'\n'}"
+kubectl get service kubernetes -o jsonpath="{.spec.clusterIP}:{.spec.ports[0].port}{'\n'}"
+kubectl api-resources | grep -E "^(NAME|cronjobs) "
+kubectl get --raw /api/v1/nodes/lab/proxy/configz | jq -c "{maxPods: .kubeletconfig.maxPods, systemReserved: .kubeletconfig.systemReserved}"
 ```
 
 ```text
-10.252.0.0/24
-10.253.0.10
-{"cgroupDriver":"cgroupfs","maxPods":110,"systemReserved":{"cpu":"14000m","memory":"13707Mi"}}
+7.0.0-48-generic
+10.253.0.1:443
+NAME                                SHORTNAMES   APIVERSION                        NAMESPACED   KIND
+cronjobs                            cj           batch/v1                          true         CronJob
+{"maxPods":110,"systemReserved":{"cpu":"14000m","memory":"29299Mi"}}
 ```
 
-| Fact | Where | Means |
+| Fact | Where it is | Means |
 |---|---|---|
-| `10.252.0.0/24` | the node's `spec.podCIDR` | the 256 addresses this node gives its pods (`api-solo` got `10.252.0.7`) |
-| `10.253.0.10` | the Service `kube-dns` | the cluster's DNS server: every pod asks it to turn names into addresses (chapter 4) |
-| `cgroupfs` | the kubelet's live configuration, `/configz` | how the kubelet creates the cgroups that hold each pod's limits (chapter 11) |
-| `maxPods 110` | the same | the most pods one node will run, the usual default |
+| the kernel | the node's `status.nodeInfo` | what the node's kubelet reported about its machine |
+| `10.253.0.1:443` | the Service `kubernetes`, in `default` | the API server's own address inside the cluster (chapter 4 explains Services) |
+| `batch/v1` | the APIVERSION column | what you write after `apiVersion:` in a CronJob's manifest |
+| `maxPods` 110 | the kubelet's live configuration, `/configz` | the most pods one node will run, the usual default |
+| `systemReserved` | the same | what the scheduler must not count on |
 
 The last value is this machine's own: the kubelet reads the whole server's memory and CPUs, and LabBox reserves
 everything above your machine's 2 CPUs and 2 GB, so the scheduler plans with what you really have.
+
+How do you find a path you do not know? Print the whole object and read it (`-o yaml`), or ask for the documentation
+(`kubectl explain node.spec`). For `/configz`, `jq .kubeletconfig` prints everything the kubelet is set to.
 
 `/api/v1/nodes/lab/proxy/configz` is the API server passing your request on to the kubelet on node `lab`: one more
 door that goes through the one door.
 :::
 
 :::step{type=task task=cluster_facts title="Your turn: four facts from the live cluster" file="01-api-objects/answers.txt" line="2-5"}
-Fill `01-api-objects/answers.txt` with four values, each read from this cluster with the commands above (or your
-own):
+Find four other facts about this cluster, and write them into `01-api-objects/answers.txt`. The commands of the step
+before this one show every technique you need; only the paths are new.
 
-1. `pod_cidr`: the pod address range of the node `lab`.
-2. `dns_ip`: the address of the cluster's DNS Service.
-3. `deployment_api`: the API group and version of the kind `Deployment`, as `kubectl api-resources` shows it.
-4. `cgroup_driver`: the kubelet's cgroup driver.
+| Line in the file | What it asks for | Where to look |
+|---|---|---|
+| `pod_cidr` | the range of addresses this node gives its pods | the **spec** of the node `lab` |
+| `dns_ip` | the address of the cluster's DNS server, which every pod asks to turn names into addresses | the Service `kube-dns`, in the namespace `kube-system` |
+| `deployment_api` | what you write after `apiVersion:` for a Deployment | the list of all kinds |
+| `cgroup_driver` | how the kubelet creates the **cgroups** that hold each pod's limits (chapter 11): `cgroupfs` or `systemd` | the kubelet's live configuration |
 
-Check compares each value with what the cluster says at that moment.
+Each answer is one short value on its line. A pod range looks like `10.1.2.0/24`, an address like `10.1.2.3`.
 
-Press **Check**.
+(Newer kubelets ask the container runtime for the cgroup driver. The setting of its own that a kubelet falls back to is
+planned to go in Kubernetes 1.39.)
+
+Press **Check**. It compares each value with what the cluster says at that moment.
 :::
 
 :::step{type=history title="Why everything is an object"}
@@ -448,12 +524,12 @@ Language". Kubernetes reads JSON as well; YAML won because people can write comm
 :::question
 What is the difference between an object's spec and its status?
 :::
-- [x] The spec is what you asked for; the status is what the cluster observed, written by controllers and the kubelet
-- [ ] The spec is the YAML file; the status is the same data stored in the cluster
-- [ ] The spec is for pods only; other objects have only a status
+- [x] You write the spec, what you want; the cluster writes the status, what it sees
+- [ ] The spec is the YAML file on your disk; the status is the copy that the API server stores
+- [ ] The spec holds what can still be changed; the status holds what is fixed for the object's whole life
 :::explain
 You write spec (through kubectl); the cluster writes status. Controllers loop for ever to make the world match the
-spec, and report what they see in the status.
+spec, and report what they see in the status. Both halves are stored by the API server.
 :::
 :::
 
@@ -461,12 +537,12 @@ spec, and report what they see in the status.
 :::question
 Why use `kubectl apply -f` rather than `kubectl create -f` for Busboard's files?
 :::
-- [ ] apply is faster
-- [x] apply works whether the object exists or not, and changes it to match the file, so the same files can be applied again after every edit
-- [ ] create cannot read YAML files
+- [ ] `create` skips the API server's validation, so a mistake in the file goes unnoticed
+- [x] `apply` works again after every edit: it changes the object to match the file
+- [ ] `create` makes the object in the namespace `default`, whatever the file says
 :::explain
 create says "make a new one" and fails if it exists. apply says "make it look like this", compares with what it last
-applied, and changes only what differs.
+applied, and changes only what differs. Both go through the same validation, and both use the file's namespace.
 :::
 :::
 

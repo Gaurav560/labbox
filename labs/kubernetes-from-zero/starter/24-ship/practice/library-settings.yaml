@@ -1,0 +1,9 @@
+# The public library's settings (chapter 24): an example of an object that hands have changed since its file was applied.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: library-settings
+  namespace: default
+data:
+  LANGUAGE: en
+  RESULTS_PER_PAGE: "20"

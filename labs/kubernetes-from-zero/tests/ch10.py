@@ -1,5 +1,6 @@
 """Chapter 10: Busboard's broken staging copy (namespace ch10-staging), its four faults found and fixed."""
 import os
+import time
 
 from common import Fail, answers, get, items, probe
 
@@ -17,9 +18,13 @@ def fix_two(here: str) -> str:
         raise Fail("There is no namespace ch10-staging. The chapter's setup plants it; run it again with "
                    "`sh /lab/setup/10-debugging.sh` (as the lesson shows).")
     for name in ("api", "feed"):
-        if not _ready(name):
+        for _ in range(20):  # a rollout that was started a moment ago
+            if _ready(name):
+                break
+            time.sleep(1)
+        else:
             raise Fail(f"The Deployment {name} in ch10-staging is not ready yet. Triage it: get, describe, events, logs.",
-                       expected=f"{name} ready")
+                       expected=f"{name} ready", actual="no ready pod")
     a = answers(os.path.join(here, "answers.txt"))
     for key, want in (("api_fault", "image-tag"), ("feed_fault", "wrong-secret-key")):
         got = a.get(key, "")
@@ -27,18 +32,23 @@ def fix_two(here: str) -> str:
             raise Fail(f"answers.txt: {key} should be one of the words listed in the file.", expected=sorted(CAUSES), actual=got or "empty")
         if got != want:
             raise Fail(f"answers.txt: {key} names another cause than the one that broke it. Look again at what the events "
-                       "and the logs said.", actual=got)
+                       "and the logs said.", expected="the cause that the evidence shows", actual=got)
     return "Two faults found from their evidence: a :latest tag that pulls from Docker Hub, and a Secret with the wrong key."
 
 
 def fix_other_two(here: str) -> str:
-    pending = [p["metadata"]["name"] for p in items("pods", NS) if p["status"].get("phase") == "Pending"
-               and not p["metadata"].get("deletionTimestamp")]
+    for _ in range(20):
+        pending = [p["metadata"]["name"] for p in items("pods", NS) if p["status"].get("phase") == "Pending"
+                   and not p["metadata"].get("deletionTimestamp")]
+        if not pending and _ready("report"):
+            break
+        time.sleep(1)
     if pending:
         raise Fail("A pod in ch10-staging is still Pending: the scheduler finds no node with room for it. "
                    "`kubectl describe` it and read the last lines.", expected="no Pending pods", actual=pending)
     if not _ready("report"):
-        raise Fail("The Deployment report is not ready yet.", expected="report ready")
+        raise Fail("The Deployment report is not ready yet. `kubectl get pods -n ch10-staging` shows its state.",
+                   expected="report ready", actual="no ready pod")
     ports = [p for es in items("endpointslices", NS, "kubernetes.io/service-name=api") for p in (es.get("ports") or [])]
     if not any(p.get("port") == 8080 for p in ports):
         raise Fail("The Service api in ch10-staging still has no port in its EndpointSlice: its targetPort names a port "

@@ -8,6 +8,13 @@ So nobody runs a production program as a bare pod. You describe **how many copie
 looks like**, and a controller makes new pods whenever there are too few. For programs like Busboard's API, which can
 run as many identical copies, that object is a **Deployment**.
 
+:::tip
+**This chapter starts** with the pods `api-solo` and `feed-proto` and the finished job `seed-once` in the namespace
+`busboard`, as chapter 2 left them. On a machine without them (after Reset lab, or when you open this chapter first) the
+page makes them for you, in a minute or two. To put the cluster back to this start at any time:
+`bash /lab/setup/busboard.sh 3`. Your files in `/workspace` stay.
+:::
+
 :::mission
 Turn the API into a Deployment of three copies, follow the chain from Deployment to pod, delete pods and watch them
 come back, take a pod out of service without killing it, and change the number of copies the right way.
@@ -23,20 +30,22 @@ A Deployment manages pods through a middle object, a **ReplicaSet**:
 | **ReplicaSet** | keeps exactly N pods matching its selector alive: too few, it makes more; too many, it deletes some |
 | **Pod** | one copy, made from the template |
 
-The manifest has three parts that must agree with each other:
+A Deployment's `spec` says how many copies, which pods count as its own, and what each copy looks like. This one is for
+the search program of a public library's website:
 
 ```yaml
 spec:
-  replicas: 3                     # how many copies
+  replicas: 4                       # how many copies
+  revisionHistoryLimit: 3           # how many old versions to keep (10 if you say nothing)
   selector:
-    matchLabels:                  # which pods count as mine
-      app.kubernetes.io/part-of: busboard
-      app.kubernetes.io/component: api
-  template:                       # what each copy looks like: a pod, without apiVersion and kind
+    matchLabels:                    # which pods count as mine
+      app.kubernetes.io/part-of: library
+      app.kubernetes.io/component: search
+  template:                         # what each copy looks like: a pod, without apiVersion and kind
     metadata:
-      labels:                     # every copy gets these labels...
-        app.kubernetes.io/part-of: busboard
-        app.kubernetes.io/component: api
+      labels:                       # every copy gets these labels...
+        app.kubernetes.io/part-of: library
+        app.kubernetes.io/component: search
     spec:
       containers: [...]
 ```
@@ -69,9 +78,9 @@ end; they usually say exactly what to change.
 :::question
 The Deployment runs three copies of the API. You delete one of the pods with `kubectl delete pod`. What happens?
 :::
-- [ ] The Deployment now runs two copies, until you apply it again
-- [x] Within a second or two the ReplicaSet makes a new pod, with a new name, because it counts two and wants three
-- [ ] The deleted pod restarts with the same name
+- [ ] Two copies run from now on, until somebody applies the file again
+- [ ] The deleted pod starts again a moment later, with the same name and address
+- [x] A new pod with a new name starts at once: two are counted, three are wanted
 :::explain
 The ReplicaSet does not remember pods; it counts them. Two is not three, so it makes one more from the template. The new
 pod is a new object with a new name and a new address.
@@ -79,9 +88,9 @@ pod is a new object with a new name and a new address.
 :::
 
 :::step{type=task task=api_deployment title="Your turn: the API as a Deployment" file="03-deployments/k8s/api.yaml" line="11-15"}
-1. In `03-deployments/k8s/api.yaml`, fill the two `api_deployment` TODOs under `spec`: `replicas: 3` and
-   `revisionHistoryLimit: 5` (keep the last five versions, for rollbacks in chapter 12), and a `matchLabels` with
-   the same two labels as the pod template below it.
+1. In `03-deployments/k8s/api.yaml`, fill the two `api_deployment` TODOs under `spec`: three copies, a history of five
+   old versions (chapter 12 rolls back to one of them), and the selector: the same two labels that the pod template below
+   it gives every copy. The library's Deployment in the first step shows the names of the fields.
 2. The bare `api-solo` pod from chapter 1 has the same labels. Delete it first, so only the Deployment's pods carry
    them. Then apply and wait:
 
@@ -106,15 +115,15 @@ kubectl get deploy,rs,pods -n busboard -l app.kubernetes.io/component=api
 
 ```text
 NAME                  READY   UP-TO-DATE   AVAILABLE   AGE
-deployment.apps/api   3/3     3            3           0s
+deployment.apps/api   3/3     3            3           2s
 
 NAME                             DESIRED   CURRENT   READY   AGE
-replicaset.apps/api-7887c9bf6d   3         3         3       1s
+replicaset.apps/api-7887c9bf6d   3         3         3       2s
 
 NAME                       READY   STATUS    RESTARTS   AGE
-pod/api-7887c9bf6d-hn2ng   1/1     Running   0          1s
-pod/api-7887c9bf6d-mf77w   1/1     Running   0          1s
-pod/api-7887c9bf6d-mqwx7   1/1     Running   0          1s
+pod/api-7887c9bf6d-gb2dw   1/1     Running   0          2s
+pod/api-7887c9bf6d-ncbtg   1/1     Running   0          2s
+pod/api-7887c9bf6d-r9nz2   1/1     Running   0          2s
 ```
 
 The names tell the story: the ReplicaSet is `api-` plus a hash of the pod template (`7887c9bf6d`), and each pod is
@@ -125,7 +134,7 @@ p=$(kubectl get pods -n busboard -l app.kubernetes.io/component=api -o name | he
 ```
 
 ```text
-api-7887c9bf6d-hn2ng is owned by ReplicaSet api-7887c9bf6d
+api-7887c9bf6d-gb2dw is owned by ReplicaSet api-7887c9bf6d
 api-7887c9bf6d is owned by Deployment api
 ```
 
@@ -148,20 +157,20 @@ Press **Check**.
 Delete one of the three and look a moment later:
 
 ```bash run
-p=$(kubectl get pods -n busboard -l app.kubernetes.io/component=api -o name | head -1); kubectl delete $p -n busboard --wait=false; sleep 2; kubectl get pods -n busboard -l app.kubernetes.io/component=api
+p=$(kubectl get pods -n busboard -l app.kubernetes.io/component=api -o name | head -1); kubectl delete $p -n busboard --wait=false; sleep 1; kubectl get pods -n busboard -l app.kubernetes.io/component=api
 ```
 
 ```text
-pod "api-7887c9bf6d-hn2ng" deleted from busboard namespace
-NAME                   READY   STATUS        RESTARTS   AGE
-api-7887c9bf6d-hn2ng   1/1     Terminating   0          3s
-api-7887c9bf6d-lcbqp   1/1     Running       0          2s
-api-7887c9bf6d-mf77w   1/1     Running       0          3s
-api-7887c9bf6d-mqwx7   1/1     Running       0          3s
+pod "api-7887c9bf6d-gb2dw" deleted from busboard namespace
+NAME                   READY   STATUS              RESTARTS   AGE
+api-7887c9bf6d-gb2dw   1/1     Terminating         0          10s
+api-7887c9bf6d-k6gt5   0/1     ContainerCreating   0          1s
+api-7887c9bf6d-ncbtg   1/1     Running             0          10s
+api-7887c9bf6d-r9nz2   1/1     Running             0          10s
 ```
 
-The replacement (`lcbqp`) was running **before the old pod had finished stopping**. The ReplicaSet does not wait:
-a pod being deleted no longer counts, so it acts at once. If a node died, its pods would be replaced the same way on
+The replacement (`k6gt5`) was made **while the old pod was still stopping**. The ReplicaSet does not wait: a pod being
+deleted no longer counts, so it acts at once. If a node died, its pods would be replaced the same way on
 other nodes, after the control plane decides the node is gone (by default about five minutes after it stops
 answering, to avoid moving everything because of a short network blip).
 :::
@@ -175,8 +184,9 @@ kubectl get pods -n busboard -l app.kubernetes.io/component=api --show-labels
 
 ```text
 NAME                   READY   STATUS    RESTARTS   AGE   LABELS
-api-7887c9bf6d-mqwx7   1/1     Running   0          55s   app.kubernetes.io/component=api,app.kubernetes.io/part-of=busboard,pod-template-hash=7887c9bf6d
-api-7887c9bf6d-tp7tp   1/1     Running   0          12s   app.kubernetes.io/component=api,app.kubernetes.io/part-of=busboard,pod-template-hash=7887c9bf6d
+api-7887c9bf6d-k6gt5   1/1     Running   0          6s    app.kubernetes.io/component=api,app.kubernetes.io/part-of=busboard,pod-template-hash=7887c9bf6d
+api-7887c9bf6d-ncbtg   1/1     Running   0          15s   app.kubernetes.io/component=api,app.kubernetes.io/part-of=busboard,pod-template-hash=7887c9bf6d
+api-7887c9bf6d-r9nz2   1/1     Running   0          15s   app.kubernetes.io/component=api,app.kubernetes.io/part-of=busboard,pod-template-hash=7887c9bf6d
 ```
 
 `pod-template-hash` keeps the ReplicaSets of different versions apart during an update (chapter 12). Since membership
@@ -187,15 +197,16 @@ p=$(kubectl get pods -n busboard -l app.kubernetes.io/component=api --field-sele
 ```
 
 ```text
-pod/api-7887c9bf6d-mqwx7 labeled
-NAME                   READY   STATUS      RESTARTS   AGE     COMPONENT
-api-7887c9bf6d-dpdlx   1/1     Running     0          3s      api
-api-7887c9bf6d-mqwx7   1/1     Running     0          58s     quarantine
-api-7887c9bf6d-tp7tp   1/1     Running     0          15s     api
+pod/api-7887c9bf6d-k6gt5 labeled
+NAME                   READY   STATUS      RESTARTS   AGE   COMPONENT
+api-7887c9bf6d-k6gt5   1/1     Running     0          10s   quarantine
+api-7887c9bf6d-ncbtg   1/1     Running     0          19s   api
+api-7887c9bf6d-r9nz2   1/1     Running     0          19s   api
+api-7887c9bf6d-wpv49   1/1     Running     0          3s    api
 owner: []
 ```
 
-`mqwx7` no longer matches the selector, so the ReplicaSet let it go (it has no owner now) and made `dpdlx` to get back
+`k6gt5` no longer matches the selector, so the ReplicaSet let it go (it has no owner now) and made `wpv49` to get back
 to its count. The relabelled pod keeps running, with its memory and its state as they were when it misbehaved, so you
 can look inside it at leisure while the real copies serve traffic. It is a classic way to debug a production problem
 without destroying the evidence. Clean up when done:
@@ -234,7 +245,7 @@ kubectl scale deployment/api -n busboard --replicas=5; kubectl get deploy api -n
 ```text
 deployment.apps/api scaled
 NAME   READY   UP-TO-DATE   AVAILABLE   AGE
-api    3/5     5            3           11s
+api    3/5     3            3           30s
 ```
 
 Now apply the file again, as anyone on the team would after their next change:
@@ -246,7 +257,7 @@ cd /workspace/03-deployments && kubectl apply -f k8s/api.yaml; sleep 2; kubectl 
 ```text
 deployment.apps/api configured
 NAME   READY   UP-TO-DATE   AVAILABLE   AGE
-api    3/3     3            3           13s
+api    3/3     3            3           32s
 ```
 
 Back to three. The file says three, and apply makes the cluster match the file. `kubectl scale` (like `kubectl edit`
@@ -254,29 +265,37 @@ and `kubectl set`) changes the cluster without changing the file, and the differ
 **drift**. It is fine in an emergency at night; the next morning, put the number in the file, or the next apply undoes
 the fix. The file in version control should always be the truth.
 
-There is one more habit worth having: say **why**. The annotation `kubernetes.io/change-cause` is shown by `kubectl
-rollout history`, next to each version. (kubectl once filled it in with a `--record` flag; that flag is deprecated, so
-you write the reason yourself.)
+There is one more habit worth having: say **why**. An **annotation** is written like a label, but it is a note for
+people and tools, not something to select by, and its value may be any text. `kubectl rollout history` shows the
+annotation `kubernetes.io/change-cause` next to each version:
+
+```yaml
+metadata:
+  annotations:
+    kubernetes.io/change-cause: "four copies for the school holidays"
+```
+
+(kubectl once filled it in by itself, with a `--record` flag; that flag is deprecated, so you write the reason yourself.)
 :::
 
 :::step{type=task task=scale_declarative title="Your turn: two copies, and why" file="03-deployments/k8s/api.yaml" line="10-12"}
 Three copies of an API without a database is more than Busboard needs today.
 
-1. In `03-deployments/k8s/api.yaml`, change `replicas` to `2`.
-2. Replace the `scale_declarative` TODO with an `annotations:` block under `metadata` holding
-   `kubernetes.io/change-cause` and a short reason, in quotes (for example, "two copies are enough until the database
-   arrives").
+1. In `03-deployments/k8s/api.yaml`, change the number of copies to two.
+2. Replace the `scale_declarative` TODO with the annotation that `kubectl rollout history` shows, holding a short reason
+   in quotes: say in your own words why there are fewer copies now.
 3. Apply and look at the history:
 
 ```bash run
-cd /workspace/03-deployments && kubectl apply -f k8s/api.yaml && kubectl rollout status deployment/api -n busboard >/dev/null; kubectl get deploy api -n busboard; kubectl rollout history deployment/api -n busboard
+cd /workspace/03-deployments && kubectl apply -f k8s/api.yaml && kubectl rollout status deployment/api -n busboard; kubectl get deploy api -n busboard; kubectl rollout history deployment/api -n busboard
 ```
 
 ```text
 deployment.apps/api configured
+deployment "api" successfully rolled out
 NAME   READY   UP-TO-DATE   AVAILABLE   AGE
-api    2/2     2            2           15s
-deployment.apps/api 
+api    2/2     2            2           38s
+deployment.apps/api
 REVISION  CHANGE-CAUSE
 1         two copies are enough until the database arrives
 ```
@@ -284,9 +303,7 @@ REVISION  CHANGE-CAUSE
 Still revision 1: changing the number of copies is not a new version of the pod template, so no new ReplicaSet was
 made. The next change to the template (chapter 5) makes revision 2.
 
-Check deletes one of your pods, and expects two ready pods again within 45 seconds.
-
-Press **Check**.
+Press **Check**. It deletes one of your pods, and expects two ready pods again within 45 seconds.
 :::
 
 :::step{type=history title="From ReplicationController to Deployment"}
@@ -310,12 +327,12 @@ owns pods, a Deployment owns ReplicaSets. Chapter 23 shows you how to write such
 Someone ran `kubectl scale deployment/api --replicas=6` during an incident. Next morning you apply the unchanged
 `api.yaml`, which says 2. How many copies run after the apply?
 :::
-- [ ] 6: kubectl scale wins until someone undoes it
 - [x] 2: apply makes the cluster match the file
-- [ ] 8: the numbers are added
+- [ ] 6: the file did not change, so apply has nothing to do
+- [ ] 6: a number set by `kubectl scale` stays until the next `kubectl scale`
 :::explain
-`kubectl scale` changed the cluster but not the file. Apply compares and sets the file's value. That is drift; put the
-incident's number in the file, or it will be undone.
+`kubectl scale` changed the cluster but not the file. Apply compares the file with the cluster, and sets the file's
+value. That difference is drift; put the incident's number in the file, or it will be undone.
 :::
 :::
 
@@ -323,9 +340,9 @@ incident's number in the file, or it will be undone.
 :::question
 You change the label `app.kubernetes.io/component` of one of api's pods to `quarantine`. What happens?
 :::
-- [ ] The pod is deleted, because it no longer matches
-- [x] The ReplicaSet releases it (it keeps running, without an owner) and makes a new pod to get back to its count
-- [ ] Nothing: a ReplicaSet remembers its pods by name
+- [ ] The ReplicaSet deletes the pod, because a pod that does not match has no place in it
+- [x] The pod runs on, without an owner, and the ReplicaSet makes a new one beside it
+- [ ] The ReplicaSet puts the old label back, because it keeps its pods as the template says
 :::explain
 Membership is decided by labels, every time the ReplicaSet counts. The released pod keeps running for you to inspect;
 delete it yourself when you are done.

@@ -11,6 +11,13 @@ Kubernetes separates the two from the image with two kinds of object: a **Config
 things like tokens and passwords. This chapter moves Busboard's settings and the feed's token into them, and turns the
 feed into a real Deployment that writes to the shared Redis.
 
+:::tip
+**This chapter starts** with the API (two copies), Redis, their Services and chapter 2's prototypes in the namespace
+`busboard`, as chapter 4 left them. On a machine without them (after Reset lab, or when you open this chapter first) the
+page makes them for you, in a minute or two. To put the cluster back to this start at any time:
+`bash /lab/setup/busboard.sh 5`. Your files in `/workspace` stay.
+:::
+
 :::mission
 Give the API its settings from a ConfigMap, watch what does and does not change when a setting changes, make a Secret
 from the token file and look at how (un)secret it really is, and run the feed as a Deployment that reads its token
@@ -34,14 +41,36 @@ data:
   LOG_FORMAT: json
 ```
 
-Values are always text: `"5"` needs its quotes, or YAML reads a number and the API server refuses it. A pod can use a
-ConfigMap in three ways:
+Values are always text: `"5"` needs its quotes, or YAML reads a number and the API server refuses it. A ConfigMap does
+nothing by itself; a pod has to ask for it. There are three ways to ask:
 
-| Way | In the container | Gets |
+| Way | In the container | A pod with `busboard-config` would get |
 |---|---|---|
-| `envFrom: [{configMapRef: {name: ...}}]` | every key becomes an environment variable | `BOARD_CITY=Varunpur`, ... |
-| `env: [{name: X, valueFrom: {configMapKeyRef: {name: ..., key: ...}}}]` | one key, under a name you choose | one variable |
+| `envFrom` | every key becomes an environment variable | `BOARD_CITY=Varunpur`, `BOARD_REFRESH_S=5`, `LOG_FORMAT=json` |
+| `env` with `valueFrom` | one key, under a name you choose | for example `CITY=Varunpur` |
 | a `configMap` **volume** | every key becomes a **file** in a folder | `/config/BOARD_CITY` containing `Varunpur` |
+
+Here are the first two in the pod of the public library's search service. Its settings are in two ConfigMaps,
+`search-settings` and `branch`:
+
+```yaml
+spec:
+  containers:
+    - name: search
+      image: library-search:4.0
+      envFrom:                      # every key of search-settings becomes a variable
+        - configMapRef:
+            name: search-settings
+      env:                          # one more variable, taken from one key of branch
+        - name: CITY
+          valueFrom:
+            configMapKeyRef:
+              name: branch
+              key: city
+```
+
+Both are **lists**: `envFrom` may name several ConfigMaps, and `env` holds one entry per variable. The third way, the
+volume, comes later in this chapter.
 
 Environment variables suit short settings that a program reads at start; files suit whole configuration files (an
 nginx config, a `routes.json`) and anything that should change while the program runs. The difference matters more
@@ -53,9 +82,9 @@ settings. A ConfigMap is how Kubernetes delivers that environment.
 :::
 
 :::step{type=task task=api_config title="Your turn: the API's settings from a ConfigMap" file="05-config-secrets/k8s/api.yaml" line="31"}
-1. In `05-config-secrets/k8s/api.yaml` (chapter 3's Deployment, with a new change-cause), replace the TODO with an
-   `envFrom` list holding one `configMapRef` with the name `busboard-config`. It sits in the container, at the same
-   indent as `ports`.
+1. `05-config-secrets/k8s/api.yaml` is chapter 3's Deployment with a new change-cause. Replace the TODO so that **every**
+   key of `busboard-config` becomes an environment variable of the `api` container. You need the first of the two ways
+   above; it belongs to the container, at the same indent as `ports`.
 2. Apply the ConfigMap and the Deployment, and watch the API roll over to new pods:
 
 ```bash run
@@ -67,7 +96,9 @@ configmap/busboard-config created
 deployment.apps/api configured
 Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
 Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
-Waiting for deployment "api" rollout to finish: 2 old replicas are pending termination...
+Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
 Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
 deployment "api" successfully rolled out
 ```
@@ -80,14 +111,14 @@ kubectl rollout history deployment/api -n busboard; kubectl get rs -n busboard -
 ```
 
 ```text
-deployment.apps/api 
+deployment.apps/api
 REVISION  CHANGE-CAUSE
 1         two copies are enough until the database arrives
 2         settings from the ConfigMap busboard-config
 
 NAME             DESIRED   CURRENT   READY   AGE
-api-6dbd9db7b8   2         2         2       2s
-api-7887c9bf6d   0         0         0       7m17s
+api-6dbd9db7b8   2         2         2       5s
+api-7887c9bf6d   0         0         0       18s
 ```
 
 3. The new pods see the settings, and the API now logs JSON (`LOG_FORMAT`):
@@ -99,68 +130,100 @@ kubectl exec -n busboard deploy/api -- printenv BOARD_CITY LOG_FORMAT; kubectl l
 ```text
 Varunpur
 json
-{"time": "2026-12-09T17:09:24", "level": "info", "msg": "Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)"}
+Found 2 pods, using pod/api-6dbd9db7b8-s89zj
+{"time": "2026-12-24T04:06:59", "level": "info", "msg": "Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)"}
 ```
 
-(`deploy/api` picks one of the Deployment's pods for you. If kubectl says "Found 3 pods, using ..." right after a
-rollout, it may have picked an old pod on its way out; run it again a few seconds later.)
+(`deploy/api` picks one of the Deployment's pods for you, and says which. If it says "Found 3 pods" right after a rollout,
+it may have picked an old pod on its way out; run it again a few seconds later.)
+
+The usual slips:
+
+- **`unknown field "spec.template.spec.envFrom"`**: the lines stand under the pod's `spec`, not in the container. Indent
+  them like `ports`.
+- **`configmap "busboard-config" not found`** in the pod's events (status `CreateContainerConfigError`): the ConfigMap is
+  missing, or its name is spelled differently.
 
 Press **Check**.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
-You change `BOARD_REFRESH_S` in the ConfigMap from 5 to 3, and apply. The API's pods are not restarted. What do they
-see?
+You change `BOARD_REFRESH_S` in the ConfigMap from 5 to 3, and nothing restarts the API's pods. What does the API's
+program find in its environment a few minutes later?
 :::
-- [ ] 3, within a second: Kubernetes pushes the change into the pods
-- [x] Still 5 in their environment, for as long as they run; a file mounted from the ConfigMap would change, about a minute later
-- [ ] Nothing: the pods crash, because their configuration changed under them
+- [ ] 3, because Kubernetes passes a changed ConfigMap on to the pods that use it
+- [ ] No `BOARD_REFRESH_S` at all, because the ConfigMap it came from was replaced
+- [x] Still 5, because a program's environment is fixed at the moment it starts
 :::explain
-A process's environment is fixed when it starts; no one can change it from outside. Mounted ConfigMap files are
-refreshed by the kubelet on its own schedule. The next step measures both.
+Nobody can change the environment of a running process from outside. A **file** that comes from a ConfigMap is another
+matter: the kubelet can write it again while the program runs. The next step measures both.
 :::
 :::
 
 :::step{type=try title="What changes, and when"}
 `05-config-secrets/config-watch.yaml` is a small pod that uses the ConfigMap both ways: as environment variables and
-as files in `/config`:
+as files in `/config`. Open it and look at the last lines: `volumes` gives the pod a volume named `config`, filled from the
+ConfigMap, and `volumeMounts` puts that volume at `/config` in the container. Start the pod and look inside:
 
 ```bash run
-cd /workspace/05-config-secrets && kubectl apply -f config-watch.yaml; kubectl wait --for=condition=Ready pod/config-watch -n busboard >/dev/null; kubectl exec -n busboard config-watch -- sh -c 'ls /config; echo env=$BOARD_REFRESH_S file=$(cat /config/BOARD_REFRESH_S)'
+cd /workspace/05-config-secrets && kubectl apply -f config-watch.yaml && kubectl wait --for=condition=Ready pod/config-watch -n busboard --timeout=60s
+kubectl exec -n busboard config-watch -- sh -c 'ls /config; echo env=$BOARD_REFRESH_S file=$(cat /config/BOARD_REFRESH_S)'
 ```
 
 ```text
+pod/config-watch created
+pod/config-watch condition met
 BOARD_CITY
 BOARD_REFRESH_S
 LOG_FORMAT
 env=5 file=5
 ```
 
-Change the setting, and time how long the file takes to follow:
+Change the setting, and look at the file every ten seconds until it follows:
 
 ```bash run
-kubectl patch configmap busboard-config -n busboard -p '{"data":{"BOARD_REFRESH_S":"3"}}'; s=$(date +%s); until [ "$(kubectl exec -n busboard config-watch -- cat /config/BOARD_REFRESH_S)" = 3 ]; do sleep 2; done; echo "file changed after $(( $(date +%s) - s )) s"; kubectl exec -n busboard config-watch -- sh -c 'echo env=$BOARD_REFRESH_S file=$(cat /config/BOARD_REFRESH_S)'
+kubectl patch configmap busboard-config -n busboard -p '{"data":{"BOARD_REFRESH_S":"3"}}'
+start=$(date +%s)
+until [ "$(kubectl exec -n busboard config-watch -- cat /config/BOARD_REFRESH_S)" = 3 ]; do echo "after $(( $(date +%s) - start )) s: the file still says 5"; sleep 10; done
+echo "after $(( $(date +%s) - start )) s: the file says 3"
+kubectl exec -n busboard config-watch -- sh -c 'echo env=$BOARD_REFRESH_S file=$(cat /config/BOARD_REFRESH_S)'
 ```
 
 ```text
 configmap/busboard-config patched
-file changed after 70 s
+after 0 s: the file still says 5
+after 11 s: the file still says 5
+after 21 s: the file still says 5
+after 31 s: the file still says 5
+after 41 s: the file still says 5
+after 51 s: the file still says 5
+after 61 s: the file still says 5
+after 71 s: the file says 3
 env=5 file=3
 ```
 
-The file changed after 70 seconds (the kubelet refreshes mounted ConfigMaps on its own sync, usually within a minute
-or two); the environment never will. So a program that reads its settings from the environment, like Busboard's API,
-needs **new pods** to see a change. `kubectl rollout restart` makes them, with the same rolling replacement as any
-update:
+The file followed after about a minute: the kubelet looks at each pod's ConfigMaps about once a minute, so it can take
+a little less or up to two minutes on your machine. The environment never follows. So a program that reads its settings
+from the environment, like Busboard's API, needs **new pods** to see a change. `kubectl rollout restart` makes them,
+with the same rolling replacement as any update:
 
 ```bash run
-kubectl exec -n busboard deploy/api -- printenv BOARD_REFRESH_S; kubectl rollout restart deployment/api -n busboard; kubectl rollout status deployment/api -n busboard >/dev/null; kubectl exec -n busboard deploy/api -- printenv BOARD_REFRESH_S
+kubectl exec -n busboard deploy/api -- printenv BOARD_REFRESH_S
+kubectl rollout restart deployment/api -n busboard && kubectl rollout status deployment/api -n busboard && sleep 3
+kubectl exec -n busboard deploy/api -- printenv BOARD_REFRESH_S
 ```
 
 ```text
 5
 deployment.apps/api restarted
+Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+deployment "api" successfully rolled out
 3
 ```
 
@@ -172,14 +235,17 @@ kubectl get deploy api -n busboard -o jsonpath="{.spec.template.metadata.annotat
 ```
 
 ```text
-{"kubectl.kubernetes.io/restartedAt":"2026-12-09T17:11:44Z"}
+{"kubectl.kubernetes.io/restartedAt":"2026-12-23T21:40:17Z"}
 ```
 
 Put the setting back from the file, restart again, and remove the watcher:
 
 ```bash run
-cd /workspace/05-config-secrets && kubectl apply -f k8s/config.yaml && kubectl rollout restart deployment/api -n busboard && kubectl delete pod config-watch -n busboard
+cd /workspace/05-config-secrets && kubectl apply -f k8s/config.yaml && kubectl rollout restart deployment/api -n busboard && kubectl delete pod config-watch -n busboard --grace-period=1
 ```
+
+(`--grace-period=1`: the watcher's program is a plain `sleep`, which ignores the polite request to stop. Without this,
+Kubernetes would wait its usual 30 seconds before ending it.)
 
 One trap to know about: a ConfigMap file mounted with `subPath` (a single file placed inside an existing folder,
 instead of the whole folder) is **never** refreshed. And a program that read a file once at start-up will not notice a
@@ -187,34 +253,50 @@ new one either, unless it watches the file.
 :::
 
 :::step{type=concept title="Secrets: what they protect, and what they do not"}
-A **Secret** looks like a ConfigMap with a different `kind`, and its values are stored **base64-encoded**. Make one
-from the token file (never from a manifest you would commit):
+A **Secret** looks like a ConfigMap with a different `kind`, and its values are stored **base64-encoded**. Practise on
+something small: the code of the bus depot's north gate. Put it into a file, and make a Secret from that file (never from
+a manifest you would commit):
 
 ```bash run
-cd /workspace/05-config-secrets && kubectl create secret generic feed-token -n busboard --from-file=feed_token=../busboard/secrets/feed_token.txt && kubectl get secret feed-token -n busboard
+echo north-gate-7719 > /tmp/gate.txt
+kubectl create secret generic gate-code -n busboard --from-file=code=/tmp/gate.txt
+kubectl get secret gate-code -n busboard
 ```
 
 ```text
-secret/feed-token created
-NAME         TYPE     DATA   AGE
-feed-token   Opaque   1      0s
+secret/gate-code created
+NAME        TYPE     DATA   AGE
+gate-code   Opaque   1      0s
 ```
 
-`generic` makes the type `Opaque` (any data); `--from-file=KEY=PATH` stores the file's contents under `KEY`. Now look
-at what is stored:
+`generic` makes the type `Opaque` (any data). `--from-file=KEY=PATH` stores the contents of the file at `PATH` under the
+name `KEY`: here the key is `code`. Now look at what is stored, and turn it back:
 
 ```bash run
-kubectl get secret feed-token -n busboard -o yaml | grep -E "^(data|  feed_token|type):"; kubectl get secret feed-token -n busboard -o jsonpath="{.data.feed_token}" | base64 -d
+kubectl get secret gate-code -n busboard -o yaml
+kubectl get secret gate-code -n busboard -o jsonpath="{.data.code}" | base64 -d
 ```
 
 ```text
+apiVersion: v1
 data:
-  feed_token: dmNiLWxpdmUtZmVlZC0zZjlhNzFjMgo=
+  code: bm9ydGgtZ2F0ZS03NzE5Cg==
+kind: Secret
+metadata:
+  creationTimestamp: "2026-12-23T21:40:32Z"
+  name: gate-code
+  namespace: busboard
+  resourceVersion: "4878"
+  uid: 02780c19-1be2-4795-9b8e-d36be967fa36
 type: Opaque
-vcb-live-feed-3f9a71c2
+north-gate-7719
 ```
 
-An encoding is just another way of writing the same thing. The Rosetta Stone carries one decree in three scripts, and once one of them could be read, the others could be worked out; nothing on it was secret. base64 is the same kind of thing, and no key is needed to read it.
+The last line is the gate's code, in plain text.
+
+An encoding is just another way of writing the same thing. The Rosetta Stone carries one decree in three scripts, and
+once one of them could be read, the others could be worked out; nothing on it was secret. base64 is the same kind of
+thing, and no key is needed to read it.
 
 :::photo{src="/lesson-images/kubernetes/rosetta-stone.webp" alt="The dark grey Rosetta Stone in a glass case at the British Museum, its face covered in rows of carved writing" credit="APK" license="CC BY 4.0" source="https://commons.wikimedia.org/wiki/File%3ARosetta_Stone%2C_British_Museum.jpg"}
 The Rosetta Stone, British Museum: the same text in three scripts.
@@ -236,7 +318,12 @@ Secrets Manager, Google Secret Manager), with a controller such as the External 
 Kubernetes Secrets, or commit only encrypted versions with a tool like Sealed Secrets. The pod side, which you write
 next, stays exactly the same.
 
-The token decodes with a newline at its end, because the file had one; the feed strips it when it reads the file.
+The gate's code came back with a line break at its end, because the file had one. A program that reads a Secret's file
+has to remove it, as Busboard's feed does. Clean up the practice Secret and its file:
+
+```bash run
+kubectl delete secret gate-code -n busboard; rm /tmp/gate.txt
+```
 :::
 
 :::step{type=concept title="A Secret as a file, never an environment variable"}
@@ -245,47 +332,35 @@ An environment variable is copied into every child process, printed by any crash
 environment, and readable in `/proc/<pid>/environ` by anyone who can inspect the process. A file is read when needed,
 can have strict permissions, and is updated in place when the Secret changes.
 
-A Secret volume in the pod, and its mount in the container:
+It takes two entries. The **pod** gets a volume that is filled from the Secret, and the **container** says where it wants
+to see that volume. Here is the library's search service again, with the password of its index in a Secret named
+`index-login` under the key `password`:
 
 ```yaml
 spec:
-  volumes:
-    - name: token
+  volumes:                          # the pod's volumes: a name of your choice, and what fills it
+    - name: login
       secret:
-        secretName: feed-token
-        defaultMode: 0400          # the owner may read; nobody else may do anything
+        secretName: index-login
+        defaultMode: 0440           # the files' permissions: owner and group may read, nobody may write
   containers:
-    - name: feed
-      volumeMounts:
-        - name: token
-          mountPath: /etc/feed     # the key feed_token becomes /etc/feed/feed_token
+    - name: search
+      image: library-search:4.0
+      volumeMounts:                 # what this container sees, and where
+        - name: login               # the volume's name, from above
+          mountPath: /run/index     # the key `password` becomes the file /run/index/password
           readOnly: true
 ```
 
-`defaultMode: 0400` is octal, as in `chmod 400`. Without it, Secret files get `0644`: readable by every user in the
-container. (YAML reads `0400` as octal; JSON cannot, so in JSON you would write `256`.)
-
-The folder has a curious shape, worth seeing once. After the next task, `kubectl exec -n busboard deploy/feed -- ls -la
-/etc/feed/` shows:
-
-```text
-drwxrwxrwt 3 root root  100 Dec  9 17:09 .
-drwxr-xr-x 1 root root 4096 Dec  9 17:09 ..
-drwxr-xr-x 2 root root   60 Dec  9 17:09 ..2026_12_09_17_09_49.2014979410
-lrwxrwxrwx 1 root root   32 Dec  9 17:09 ..data -> ..2026_12_09_17_09_49.2014979410
-lrwxrwxrwx 1 root root   17 Dec  9 17:09 feed_token -> ..data/feed_token
-```
-
-`feed_token` is a link to `..data/feed_token`, and `..data` is a link to a folder named after the time it was written.
-When the Secret (or a ConfigMap) changes, the kubelet writes a new timestamped folder and then swaps `..data` in one
-step, so a program never reads half an old file and half a new one. This is how the 70-second refresh of the previous
-step happened.
+The program finds its password in `/run/index/password`. `defaultMode: 0440` is octal, as in `chmod 440`; `0400` would let
+only the owner read. Without a `defaultMode`, Secret files get `0644`: readable by every user in the container. (YAML
+reads `0440` as octal because of the leading zero. JSON has no octal numbers, so there you would write `288`.)
 :::
 
 :::step{type=try title="The feed without its Secret"}
 `05-config-secrets/k8s/feed.yaml` is the feed as a Deployment: one copy, writing to the `cache` Service
-(`redis://cache:6379/0`), reading its token from `/etc/feed/feed_token`. Its Secret volume is still a TODO. Apply it
-as it is:
+(`redis://cache:6379/0`), reading its token from `/etc/feed/feed_token`. Nothing puts a file there yet: that is the
+TODO of the next task. Apply it as it is, and look at the newest of the feed's pods:
 
 ```bash run
 cd /workspace/05-config-secrets && kubectl apply -f k8s/feed.yaml; sleep 12; p=$(kubectl get pods -n busboard -l app.kubernetes.io/component=feed --sort-by=.metadata.creationTimestamp -o name | tail -1); kubectl get $p -n busboard; kubectl logs $p -n busboard | tail -1
@@ -293,29 +368,51 @@ cd /workspace/05-config-secrets && kubectl apply -f k8s/feed.yaml; sleep 12; p=$
 
 ```text
 deployment.apps/feed created
-NAME                   READY   STATUS   RESTARTS      AGE
-feed-875f6d8f4-v89qb   0/1     Error    1 (12s ago)   13s
+NAME                   READY   STATUS             RESTARTS     AGE
+feed-875f6d8f4-6scgw   0/1     CrashLoopBackOff   1 (9s ago)   12s
 feed: no GPS provider token at /etc/feed/feed_token: give the container the feed_token secret
 ```
 
 The feed refuses to run without its token: the crash loop of chapter 2, as intended.
 
-Notice how this step found the right pod: the newest pod with the feed's label. `kubectl logs deploy/feed` would not
-be safe here. A Deployment's logs come from any pod its selector matches, and chapter 2's `feed-proto` carries the
-same two labels, so when this page was written kubectl answered `Found 2 pods, using pod/feed-proto` and showed the
-prototype's happy log instead of the crash. Two things with the same labels is a trap; the task removes the prototype.
+The command found the right pod by asking for the **newest** pod with the feed's labels. Here is why it did not simply use
+`deploy/feed`:
+
+```bash run
+kubectl logs deploy/feed -n busboard --tail=1
+```
+
+```text
+Found 2 pods, using pod/feed-proto
+Defaulted container "feed" out of: feed, render-config (init), cache (init)
+round 61: 40 buses, arrivals published
+```
+
+A Deployment's logs come from any pod its selector matches, and chapter 2's `feed-proto` carries the same two labels. So
+kubectl picked the prototype and showed its happy log instead of the crash. Two things with the same labels is a trap; the
+next task removes the prototype.
 :::
 
 :::step{type=task task=feed_secret title="Your turn: the feed's token from the Secret" file="05-config-secrets/k8s/feed.yaml" line="22-32"}
-1. If you have not yet, create the Secret `feed-token` from `../busboard/secrets/feed_token.txt` with the key
-   `feed_token`, as in the step above.
-2. In `05-config-secrets/k8s/feed.yaml`, replace the first TODO with a `volumes` list holding a `secret` volume for
-   `feed-token` with `defaultMode: 0400`, and the second with a `volumeMounts` list mounting it read-only at
-   `/etc/feed`.
+1. Create the Secret **`feed-token`** in `busboard` from the file `/workspace/busboard/secrets/feed_token.txt`, with the
+   token under the key **`feed_token`**. It is one command, like the one for the gate's code.
+2. In `05-config-secrets/k8s/feed.yaml`, replace the first TODO with a volume that is filled from this Secret, its file
+   readable by the owner only (`0400`), and the second with the mount: read-only, at `/etc/feed`. The feed then finds its
+   token where `FEED_TOKEN_FILE` says, in `/etc/feed/feed_token`.
 3. Apply it, wait, and remove chapter 2's prototypes (the pod and the finished job):
 
 ```bash run
-cd /workspace/05-config-secrets && kubectl apply -f k8s/feed.yaml && kubectl rollout status deployment/feed -n busboard --timeout=90s && kubectl delete pod feed-proto -n busboard && kubectl delete job seed-once -n busboard
+cd /workspace/05-config-secrets && kubectl apply -f k8s/feed.yaml && kubectl rollout status deployment/feed -n busboard --timeout=90s && kubectl delete pod/feed-proto job/seed-once -n busboard --ignore-not-found
+```
+
+```text
+deployment.apps/feed configured
+Waiting for deployment "feed" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "feed" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "feed" rollout to finish: 1 old replicas are pending termination...
+deployment "feed" successfully rolled out
+pod "feed-proto" deleted from busboard namespace
+job.batch "seed-once" deleted from busboard namespace
 ```
 
 4. Look inside, and at the board through the API:
@@ -327,42 +424,64 @@ kubectl logs -n busboard deploy/feed | head -2; kubectl exec -n busboard deploy/
 ```text
 feed worker started, publishing to redis://cache:6379/0
 round 1: 40 buses, arrivals published
--r-------- 1 root root 23 Dec  9 17:09 /etc/feed/feed_token
-{"city":"Varunpur","updated":"17:09:56","served_by":"api-6dbd9db7b8-b8p8v","source":"live","age_s":0.0,"routes":[{"route
+-r-------- 1 root root 23 Dec 23 21:41 /etc/feed/feed_token
+{"city":"Varunpur","updated":"21:41:08","served_by":"api-88bcc856b-8rb5p","source":"live","age_s":0.3,"routes":[{"route"
 ```
 
 `"source":"live"`: for the first time in this course, the board shows live arrivals. The feed writes them into the
 `cache` Redis, and the API reads them from the same Redis, both by its Service name. And the token is nowhere in the
-feed's environment:
+feed's environment, only the path of its file:
 
 ```bash run
-kubectl exec -n busboard deploy/feed -- sh -c 'env | grep -c 3f9a71c2'
+kubectl exec -n busboard deploy/feed -- sh -c 'env | grep FEED; env | grep 3f9a71c2 || echo "no variable holds the token"'
 ```
 
 ```text
-0
-command terminated with exit code 1
+FEED_TOKEN_FILE=/etc/feed/feed_token
+no variable holds the token
 ```
-
-(`grep -c` exits with 1 when it counts nothing, and kubectl reports that; here it is the good news.)
 
 The usual slips:
 
 - **`secret "feed-token" not found`** in the pod's events (status `ContainerCreating`): the Secret is missing or in
   another namespace. A pod can only use Secrets of its own namespace.
+- **The feed still says that there is no token**: the key has another name, so the file has too. `kubectl describe secret
+  feed-token -n busboard` lists the keys. Delete the Secret and create it again.
 - **`defaultMode: 400`** (no leading zero): YAML reads decimal 400, which is octal 0620, a different permission. Write
   `0400`.
-- **The token still in the feed's env**: a `env` entry with `valueFrom: secretKeyRef` would work, and is exactly what
+- **The token still in the feed's environment**: an `env` entry with `valueFrom: secretKeyRef` would work, and is exactly what
   this task avoids.
 
 Press **Check**.
+:::
+
+:::step{type=try title="How a new value arrives without half a file"}
+The folder with the token has a curious shape, worth seeing once:
+
+```bash run
+kubectl exec -n busboard deploy/feed -- ls -la /etc/feed/
+```
+
+```text
+total 4
+drwxrwxrwt 3 root root  100 Dec 23 21:41 .
+drwxr-xr-x 1 root root 4096 Dec 23 21:41 ..
+drwxr-xr-x 2 root root   60 Dec 23 21:41 ..2026_12_23_21_41_01.3515675393
+lrwxrwxrwx 1 root root   32 Dec 23 21:41 ..data -> ..2026_12_23_21_41_01.3515675393
+lrwxrwxrwx 1 root root   17 Dec 23 21:41 feed_token -> ..data/feed_token
+```
+
+`feed_token` is a link to `..data/feed_token`, and `..data` is a link to a folder named after the time it was written.
+When the Secret (or a ConfigMap) changes, the kubelet writes a new folder with a new time and then moves the link
+`..data` to it in one step. A program therefore never reads half an old file and half a new one. This is how the setting
+in `/config` changed earlier in this chapter.
 :::
 
 :::step{type=history title="Secrets, ConfigMaps and their caveats"}
 Secrets were in Kubernetes 1.0 (2015). ConfigMaps came later, in **1.2** (March 2016): before them, people abused
 Secrets for plain settings, or baked settings into images. From the start, the documentation warned that Secrets were
 "only" base64 and protected by access control; **encryption at rest** for the cluster's data store arrived as an
-option in **1.7** (2017), and the major clouds later turned it on by default with keys held in their own key services.
+option in **1.7** (2017), and the big clouds' managed clusters now encrypt that store by themselves.
 
 Two smaller additions are worth knowing. **Immutable** ConfigMaps and Secrets (`immutable: true`, stable in 1.21,
 2021) can never be changed, only replaced; the kubelet stops watching them, which saves the API server a great deal
@@ -374,28 +493,28 @@ reason.
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-`kubectl get secret feed-token -o yaml` shows `feed_token: dmNiLWxpdmUt...`. Is the token safe from someone who can
-run that command?
+`kubectl get secret feed-token -n busboard -o yaml` shows `feed_token: dmNiLWxpdmUt...`. Who can turn that text back into
+the token?
 :::
-- [ ] Yes: it is encrypted
-- [x] No: base64 is an encoding anyone can reverse; access to Secrets must be limited with RBAC
-- [ ] Yes, as long as they do not know the encryption key
+- [x] Anyone who may read the Secret, because base64 needs no key
+- [ ] Only the pods that mount it, because the kubelet decodes it for them
+- [ ] Only someone who holds the key that the cluster encrypts Secrets with
 :::explain
-`base64 -d` reverses it. What protects a Secret is who may read it (RBAC), encryption at rest for the data store,
-and keeping it out of git.
+`base64 -d` reverses it, on any computer. What protects a Secret is who may read it (access rules, chapter 16),
+encryption at rest for the cluster's own files, and keeping it out of git.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-You change a value in a ConfigMap that the API reads with `envFrom`. How do running API pods pick it up?
+The API takes a ConfigMap with `envFrom`, and you have changed a value in it. What makes the API use the new value?
 :::
-- [ ] Automatically, within a minute
-- [x] Only when new pods start, for example with `kubectl rollout restart deployment/api`
-- [ ] Never: a ConfigMap cannot be changed once used
+- [ ] A minute or two of patience, until the kubelet has refreshed the pods
+- [x] New pods, for example from `kubectl rollout restart deployment/api`
+- [ ] Applying `api.yaml` once more, so that it reads the ConfigMap again
 :::explain
-A process's environment is fixed at start. Mounted files are refreshed (after about a minute here); environment
-variables never are.
+A process gets its environment when it starts, so only new pods see the new value. The kubelet refreshes mounted files,
+not environments. And applying an `api.yaml` that has not changed does nothing: kubectl answers `unchanged`.
 :::
 :::
 
@@ -407,7 +526,7 @@ You can now:
   variables, `subPath` files), and roll out new pods with `kubectl rollout restart`;
 - create a Secret from a file, read it back, and explain what base64, RBAC and encryption at rest each protect;
 - mount a Secret as a read-only file with `defaultMode: 0400`, and keep secrets out of environment variables;
-- read the `..data` folder that makes Secret and ConfigMap updates atomic;
+- explain how the `..data` link lets a Secret or ConfigMap file change in one step;
 - spot two objects sharing one Deployment's labels, and why `kubectl logs deploy/...` may then show the wrong pod.
 
 Next, chapter 6: storage. Redis forgets everything when its pod restarts; you give it a disk that outlives the pod,

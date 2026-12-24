@@ -1,0 +1,11 @@
+# A new route for Varunpur (chapter 23).
+apiVersion: busboard.io/v1
+kind: BusRoute
+metadata:
+  name: route-21
+  namespace: busboard
+spec:
+  number: "21"
+  name: Old Fort to Lake Road
+  everyMinutes: 15
+  stops: ["Old Fort", "Clock Tower", "Lake Road"]

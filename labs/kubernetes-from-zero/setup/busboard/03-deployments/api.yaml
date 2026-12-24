@@ -1,0 +1,30 @@
+# Busboard's API as a Deployment (chapter 3): Kubernetes keeps the copies running, whatever happens to them.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: api
+  annotations:
+    kubernetes.io/change-cause: "two copies are enough until the database arrives"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: busboard
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: busboard
+        app.kubernetes.io/component: api
+    spec:
+      containers:
+        - name: api
+          image: busboard-api:1.1.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080

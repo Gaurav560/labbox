@@ -1,0 +1,29 @@
+# A program that never rests, in a pod that may use a tenth of a CPU core (chapter 11). Every 5 seconds it prints how
+# many rounds of its loop it managed, so you can read its speed in its log.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: spin
+  namespace: ch11
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: spin
+      image: python:3.15-slim
+      command:
+        - python
+        - -c
+        - |
+          import time
+          while True:
+              rounds, end = 0, time.monotonic() + 5
+              while time.monotonic() < end:
+                  rounds += 1
+              print(f"{rounds:,} rounds in 5 seconds", flush=True)
+      resources:
+        requests:
+          cpu: 100m
+          memory: 32Mi
+        limits:
+          cpu: 100m
+          memory: 32Mi

@@ -9,6 +9,13 @@ objects. For years the standard object for it was the **Ingress**, and the most 
 **Ingress NGINX**. In 2026 that program was retired, and the Ingress API has been frozen. Its successor is the
 **Gateway API**, which this chapter uses, with Traefik as the program behind it.
 
+:::tip
+**This chapter starts** with the whole board, and with the Gateway API and Traefik freshly installed: the page does that when
+you open the chapter, in about a minute. (`sh /lab/setup/15-gateway.sh` does it again by hand.) On a machine without Busboard
+the page builds it first. To start this chapter again at any time: `bash /lab/setup/busboard.sh 15`. Your files in
+`/workspace` stay.
+:::
+
 :::mission
 Give Busboard a Gateway on port 80 and a route by host name, read a route's status when it breaks, compare it with an
 Ingress, and split the API's traffic 90/10 with a canary, using nothing but two numbers.
@@ -16,7 +23,8 @@ Ingress, and split the API's traffic 90/10 with a canary, using nothing but two 
 :::
 
 :::step{type=concept title="Three objects, three owners"}
-For a century, people arriving in Bombay by sea came ashore through one arch, the Gateway of India, and went on into the city from there. A cluster's gateway is that arch: one front door, through which every outside request enters and is sent on its way.
+Since 1924, visitors who arrive in Mumbai by boat come ashore at one arch, the Gateway of India, and go on into the city from
+there. A cluster's gateway is that arch: one front door, through which every outside request enters and is sent on its way.
 
 :::photo{src="/lesson-images/kubernetes/gateway-of-india.webp" alt="The Gateway of India in Mumbai, a large basalt arch with four turrets, with a crowd of visitors on the plaza in front of it under a blue sky" credit="A.Savin" license="Free Art License" source="https://commons.wikimedia.org/wiki/File%3AMumbai_03-2016_30_Gateway_of_India.jpg"}
 The Gateway of India, Mumbai: one front door for everyone arriving.
@@ -27,16 +35,30 @@ The Gateway API splits the old Ingress into three kinds of object, because three
 | Object | Owned by | Says |
 |---|---|---|
 | **GatewayClass** | the cluster's provider | "this kind of gateway is run by this controller" (here: `traefik`, served by Traefik) |
-| **Gateway** | the platform team | "open these **listeners**: this port, this protocol, these host names, maybe a TLS certificate" |
+| **Gateway** | the platform team | "open these **listeners**: this port, this protocol, maybe these host names and a TLS certificate" |
 | **HTTPRoute** | the application team | "for these host names and paths, send traffic to these Services, in these proportions" |
 
 An Ingress mixed all three into one object, and everything beyond host and path (timeouts, rewrites, canaries, header
-matching) had to be written as **annotations**, a different, unchecked dialect for every controller. The Gateway API
-puts those features into typed fields that the API server validates, and the same route works with any conformant
-controller: Traefik, Envoy Gateway, Istio, Cilium, the clouds' load balancers.
+matching) had to be written as **annotations**: free text that nobody checks, with other words for every controller. The
+Gateway API has real fields for those features, which the API server validates, and the same route works with every
+controller that passes the Gateway API's tests: Traefik, Envoy Gateway, Istio, Cilium, the clouds' load balancers.
 
-This chapter's setup installed the Gateway API's CRDs (the new kinds) and **Traefik 3.7**, from charts that k3s
-carries, with Helm (chapter 22 explains Helm):
+This is one request on its way through all of them:
+
+:::trace{title="GET http://board.varunpur.local/api/arrivals"}
+| moment | who | does what |
+|---|---|---|
+| 1 | the browser | connects to the node, port 80, and says which host name it wants |
+| 2 | the Service `traefik` | passes the connection to Traefik's pod, port 8000 |
+| 3 | Traefik, by the **Gateway** | has a listener on this port, so it reads the request |
+| 4 | Traefik, by the **HTTPRoute** | finds the route for this host name, and in it the rule for `/api` |
+| 5 | Traefik | sends the request on to a ready pod of the Service `api`, the backend of that rule |
+| 6 | the API | answers, and the answer goes back the same way |
+:::
+
+Kubernetes itself knows none of these kinds. This chapter's setup taught them to the API server (as CRDs, "custom resource
+definitions": chapter 23 makes one) and installed **Traefik 3.7**, both from charts that k3s carries, with Helm (chapter 22
+explains Helm):
 
 ```bash run
 kubectl get gatewayclass; kubectl get svc -n kube-system traefik
@@ -44,98 +66,123 @@ kubectl get gatewayclass; kubectl get svc -n kube-system traefik
 
 ```text
 NAME      CONTROLLER                      ACCEPTED   AGE
-traefik   traefik.io/gateway-controller   True       21s
-NAME      TYPE           CLUSTER-IP    EXTERNAL-IP   PORT(S)                      AGE
-traefik   LoadBalancer   10.253.94.4   172.25.0.4    80:32678/TCP,443:30274/TCP   21s
+traefik   traefik.io/gateway-controller   True       32s
+NAME      TYPE           CLUSTER-IP      EXTERNAL-IP   PORT(S)                      AGE
+traefik   LoadBalancer   10.253.55.134   10.88.41.68   80:31077/TCP,443:31546/TCP   32s
 ```
 
-Traefik's Service is a `LoadBalancer`. On a cloud, that type creates a real load balancer with a public address. On
+Traefik's Service is a `LoadBalancer`. On a cloud, that type orders a real load balancer with a public address. On
 k3s, **ServiceLB** answers it by opening ports 80 and 443 on the node itself, and the node's address becomes the
 `EXTERNAL-IP`: the honest local equivalent.
 :::
 
-:::step{type=predict title="Guess first" file="15-gateway/k8s/gateway.yaml" line="1-10"}
+:::step{type=predict title="Guess first" file="15-gateway/k8s/gateway.yaml" line="1-11"}
 :::question
-Traefik's Service listens on port 80 of the node. Which port should Busboard's Gateway listener declare?
+Passengers reach Traefik on port 80 of the node. Which port should the listener of Busboard's Gateway name?
 :::
-- [ ] 80, the port the outside world uses
-- [x] It depends on the controller; for Traefik it is 8000, the port of its "web" entry point behind port 80
-- [ ] Any port: the GatewayClass picks one
+- [ ] Port 80, because that is where the passengers' requests arrive
+- [ ] Any free port, because the GatewayClass picks the real one
+- [x] The port on which Traefik's program itself listens
 :::explain
-A Gateway describes ports of the gateway program itself. Traefik serves listeners on its entry points, and the one
-behind the Service's port 80 listens on 8000. The next step shows what 80 does.
+A Gateway describes ports of the gateway program. The passengers' port 80 belongs to the Service in front of it, which passes
+the connection on to another port. The next step shows which one that is.
 :::
 :::
 
-:::step{type=try title="A listener Traefik cannot serve"}
-Two test Gateways, one with a listener on port 80 and one on 8000, looked at six seconds after each was applied:
+:::step{type=try title="Two listeners, one that works" file="15-gateway/practice/two-gateways.yaml" line="1-24"}
+`15-gateway/practice/two-gateways.yaml` has two Gateways that differ in one number: the port of their listener. Apply both,
+give Traefik a few seconds, and ask each what became of it:
+
+```bash run
+cd /workspace/15-gateway && kubectl apply -f practice/two-gateways.yaml && sleep 6; for g in try-80 try-8000; do echo "$g"; kubectl get gateway $g -n busboard -o jsonpath="{range .status.conditions[*]}  {.type}={.status} {.reason}: {.message}{'\n'}{end}"; done; kubectl delete -f practice/two-gateways.yaml
+```
 
 ```text
-listener port 80:
+gateway.gateway.networking.k8s.io/try-80 created
+gateway.gateway.networking.k8s.io/try-8000 created
+try-80
   Accepted=False ListenersNotValid: At least one Listener must be valid
   Programmed=False Invalid: No Listener is valid
-listener port 8000:
+try-8000
   Accepted=True Accepted: Gateway successfully scheduled
   Programmed=True Programmed: Gateway successfully programmed
+gateway.gateway.networking.k8s.io "try-80" deleted from busboard namespace
+gateway.gateway.networking.k8s.io "try-8000" deleted from busboard namespace
 ```
 
-A Gateway's ports are the **gateway program's** ports, and each controller maps them to what it really listens on.
-Traefik serves a listener on an entry point with the same port number; its `web` entry point is 8000, which the
-Service exposes as 80. Other controllers make other choices (Envoy Gateway creates a new Service per Gateway with your
-ports), so read the controller's guide once. The good news is in the status: the Gateway API reports such problems in
-plain words, on the object itself.
+A Gateway's ports are the **gateway program's** ports, and each controller has its own rule for them. Traefik serves a
+listener only when one of its **entry points** (the ports on which it listens) has the same number. Its entry point for plain
+HTTP is 8000, and the Service passes port 80 on to it. Other controllers make other choices (Envoy Gateway makes a new Service
+for each Gateway, with your ports), so read the guide of your controller once.
 
-Traefik could also have made a default Gateway for every namespace to share, but the default it offers accepts routes
-only from its own namespace (`kube-system`), and Busboard's route lives in `busboard`. Giving Busboard a Gateway of its
-own, in its own namespace, is clearer, and is what platform teams usually do per application or per team.
+The good news is in the output: the Gateway API reports such problems in plain words, on the object itself.
+
+(Traefik could also have made one Gateway for all to share. The one it offers takes routes only from its own namespace,
+`kube-system`, and Busboard's route lives in `busboard`. A Gateway of its own is clearer, and is what platform teams usually
+give each application or team.)
 :::
 
-:::step{type=task task=gateway_route title="Your turn: a Gateway and a route" file="15-gateway/k8s/route.yaml" line="13-15"}
-1. In `15-gateway/k8s/gateway.yaml`, replace the TODO with one listener:
+:::step{type=concept title="A route, rule by rule"}
+Here is the route of the public library's website. Two programs stand behind one host name: `search` answers everything below
+`/search`, and `website` the rest:
 
 ```yaml
-  listeners:
-    - name: http
-      protocol: HTTP
-      port: 8000
-```
-
-2. In `15-gateway/k8s/route.yaml`, replace the first TODO with two rules (leave the canary TODO for later):
-
-```yaml
-    - matches:
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: website
+  namespace: library
+spec:
+  parentRefs:
+    - name: library                  # the Gateway it belongs to
+  hostnames:
+    - books.library.example
+  rules:
+    - matches:                       # rule 1: which requests...
         - path:
             type: PathPrefix
-            value: /api
-      backendRefs:
-        - name: api
-          port: 80
-    - matches:
+            value: /search
+      backendRefs:                   # ...go to which Service
+        - name: search
+          port: 9200
+    - matches:                       # rule 2
         - path:
             type: PathPrefix
             value: /
       backendRefs:
-        - name: web
-          port: 8080
+        - name: website
+          port: 8000
 ```
 
-   The longest matching path wins, so `/api/arrivals` goes straight to the API (skipping nginx) and everything else
-   to the web front. The route already names its Gateway (`parentRefs`) and its host name.
-3. Apply, check the statuses, and ask by host name (curl's `-H "Host: ..."` stands in for a DNS record):
+- `PathPrefix` compares whole parts of the path: `/search` matches `/search` and `/search/new`, and not `/searching`.
+- When two rules match, the **longest** path wins. Every path begins with `/`, so rule 2 gets what no other rule wants. The
+  order in the file does not matter.
+- `port` in a `backendRef` is the port of the **Service**, not of the container.
+:::
+
+:::step{type=task task=gateway_route title="Your turn: a Gateway and a route" file="15-gateway/k8s/route.yaml" line="13-16"}
+1. `15-gateway/k8s/gateway.yaml` is Busboard's Gateway without a listener. Give it one, for plain HTTP, on the port that
+   Traefik can serve.
+2. `15-gateway/k8s/route.yaml` names its Gateway and its host name already. Give it two rules: everything below `/api` goes
+   straight to the Service `api` (skipping nginx), and everything else to the Service `web`. `kubectl get svc -n busboard`
+   shows their ports. Leave the TODO about the canary for later.
+3. Apply both, and read what the Gateway and the route say about themselves:
 
 ```bash run
-cd /workspace/15-gateway && kubectl apply -f k8s/gateway.yaml && kubectl wait --for=condition=Programmed gateway/busboard -n busboard --timeout=60s && kubectl get gateway busboard -n busboard && kubectl apply -f k8s/route.yaml && sleep 3 && kubectl get httproute board -n busboard -o jsonpath="{range .status.parents[0].conditions[*]}{.type}={.status} {.reason}{'\n'}{end}"
+cd /workspace/15-gateway && kubectl apply -f k8s/gateway.yaml && kubectl wait --for=condition=Programmed gateway/busboard -n busboard --timeout=25s && kubectl get gateway busboard -n busboard && kubectl apply -f k8s/route.yaml && sleep 3 && kubectl get httproute board -n busboard -o jsonpath="{range .status.parents[0].conditions[*]}{.type}={.status} {.reason}{'\n'}{end}"
 ```
 
 ```text
 gateway.gateway.networking.k8s.io/busboard created
 gateway.gateway.networking.k8s.io/busboard condition met
-NAME       CLASS     ADDRESS      PROGRAMMED   AGE
-busboard   traefik   172.25.0.4   True         0s
+NAME       CLASS     ADDRESS       PROGRAMMED   AGE
+busboard   traefik   10.88.41.68   True         0s
 httproute.gateway.networking.k8s.io/board created
 Accepted=True Accepted
 ResolvedRefs=True ResolvedRefs
 ```
+
+4. Ask by host name. No DNS server knows `board.varunpur.local`, so curl says the name itself with `-H "Host: ..."`:
 
 ```bash run
 curl -s -o /dev/null -w "/ -> %{http_code}\n" -H "Host: board.varunpur.local" 127.0.0.1/; curl -s -H "Host: board.varunpur.local" 127.0.0.1/api/arrivals | head -c 100; echo; curl -s -w " -> %{http_code}\n" -H "Host: other.varunpur.local" 127.0.0.1/
@@ -143,55 +190,76 @@ curl -s -o /dev/null -w "/ -> %{http_code}\n" -H "Host: board.varunpur.local" 12
 
 ```text
 / -> 200
-{"city":"Varunpur","updated":"18:24:37","served_by":"api-7b7b9c879c-sxsxp","source":"live","age_s":1
+{"city":"Varunpur","updated":"23:26:53","served_by":"api-666b566ddb-5tkcv","source":"live","age_s":0
 404 page not found
  -> 404
 ```
 
-Port 80, by name. Another host name gets Traefik's 404: one Gateway can serve many applications, each route claiming
+Port 80, by name. Another host name gets Traefik's own 404: one front door can serve many applications, and each route claims
 its own names.
+
+The usual slips:
+
+- **`Accepted=False` or `Programmed=False`** on the Gateway: the listener names a port that is none of Traefik's entry points.
+- **`ResolvedRefs=False`** on the route: a backend's name or port is not one that the Services have. The message says which.
+- **`/` answers and `/api/arrivals` is a page**, not JSON: the rule for `/api` is missing or misspelt, so the request went to
+  `web`.
 
 Press **Check**.
 :::
 
 :::step{type=try title="When a route goes wrong"}
-Every route reports, per Gateway it is attached to, two conditions: **Accepted** (the Gateway took the route) and
-**ResolvedRefs** (every backend exists). A route with the web Service's name misspelt as `webb`:
+Every route reports two conditions for each Gateway it belongs to: **Accepted** (the Gateway took the route) and
+**ResolvedRefs** (every backend exists). Break yours on purpose. This sends the route to a Service `webb`, which does not
+exist, and leaves your file alone:
 
-```text
-Accepted=True Accepted: 
-ResolvedRefs=False BackendNotFound: Cannot load HTTPBackendRef busboard/webb: getting service: service "webb" not found
- -> 500
+```bash run
+cd /workspace/15-gateway && sed "s/name: web$/name: webb/" k8s/route.yaml | kubectl apply -f - && sleep 3; kubectl get httproute board -n busboard -o jsonpath="{range .status.parents[0].conditions[*]}{.type}={.status} {.reason}: {.message}{'\n'}{end}"; curl -s -o /dev/null -w "/ -> %{http_code}\n" -H "Host: board.varunpur.local" 127.0.0.1/; curl -s -o /dev/null -w "/api/arrivals -> %{http_code}\n" -H "Host: board.varunpur.local" 127.0.0.1/api/arrivals
 ```
 
-The route is accepted, the reference is not resolved, the message names the missing Service, and requests for `/` get
-a 500. An Ingress has no such conditions: for the same typo you would search the controller's logs. "Look at the
-route's status" is the first step of every Gateway API debugging session.
+```text
+httproute.gateway.networking.k8s.io/board configured
+Accepted=True Accepted:
+ResolvedRefs=False BackendNotFound: Cannot load HTTPBackendRef busboard/webb: getting service: service "webb" not found
+/ -> 500
+/api/arrivals -> 200
+```
 
-For comparison, the same idea as an Ingress (Traefik serves both):
+The route is accepted, one reference is not resolved, and the message names the missing Service. Requests for `/` get a 500,
+while `/api` goes on working: only the broken rule is broken. "Look at the route's status" is the first step of every Gateway
+API debugging session. Put your own file back:
 
-```yaml
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata: {name: board-ingress, namespace: busboard}
-spec:
-  rules:
-    - host: old.varunpur.local
-      http:
-        paths:
-          - {path: /, pathType: Prefix, backend: {service: {name: web, port: {number: 8080}}}}
+```bash run
+kubectl apply -f /workspace/15-gateway/k8s/route.yaml && sleep 3; curl -s -o /dev/null -w "/ -> %{http_code}\n" -H "Host: board.varunpur.local" 127.0.0.1/
+```
+
+```text
+httproute.gateway.networking.k8s.io/board configured
+/ -> 200
+```
+:::
+
+:::step{type=try title="The same door as an Ingress" file="15-gateway/practice/ingress.yaml" line="1-18"}
+For comparison, `15-gateway/practice/ingress.yaml` describes the board as an **Ingress**, the older kind of object. Traefik
+serves both kinds:
+
+```bash run
+kubectl apply -f /workspace/15-gateway/practice/ingress.yaml && sleep 4; curl -s -o /dev/null -w "old.varunpur.local -> %{http_code}\n" -H "Host: old.varunpur.local" 127.0.0.1/; kubectl get ingress -n busboard; kubectl delete -f /workspace/15-gateway/practice/ingress.yaml
 ```
 
 ```text
 ingress.networking.k8s.io/board-ingress created
-Ingress host -> 200
-NAME            CLASS     HOSTS                ADDRESS      PORTS   AGE
-board-ingress   traefik   old.varunpur.local   172.25.0.4   80      3s
+old.varunpur.local -> 200
+NAME            CLASS     HOSTS                ADDRESS       PORTS   AGE
+board-ingress   traefik   old.varunpur.local   10.88.41.68   80      4s
+ingress.networking.k8s.io "board-ingress" deleted from busboard namespace
 ```
 
-It works, and for host and path routing it is shorter. Everything beyond that is annotations. Existing clusters are
-full of Ingress objects, and the Kubernetes project's `ingress2gateway` tool converts them to Gateway API objects. New
-work goes to the Gateway API.
+It works, and for a host name and a path it is even shorter: one object. It has no conditions that tell you about a misspelt
+Service, though; for that you would search the controller's log. And everything beyond host and path is annotations.
+
+Existing clusters are full of Ingress objects, and they go on working. The Kubernetes project's tool `ingress2gateway`
+translates them. New work goes to the Gateway API.
 :::
 
 :::step{type=history title="The end of Ingress NGINX"}
@@ -199,9 +267,9 @@ The Ingress API arrived in Kubernetes 1.1 (2015) and became stable only in 1.19 
 clear. The Gateway API was designed from 2019 by a Kubernetes working group and reached **v1.0 in October 2023**; the
 version this cluster runs is 1.7.
 
-Ingress NGINX, the controller that served most Ingress objects, ran on an estimated four in ten internet-facing
-clusters. In March 2025 researchers at Wiz disclosed **IngressNightmare** (CVE-2025-1974, scored 9.8 of 10): its
-admission webhook could be made to run attacker-supplied configuration, giving anyone who could reach it the
+Ingress NGINX was one of the most popular controllers for Ingress objects. The security company Wiz found it in more than 41% of the
+clusters that face the internet. In March 2025 its researchers disclosed **IngressNightmare** (CVE-2025-1974, scored 9.8 of 10): the
+controller's admission webhook could be made to run attacker-supplied configuration, giving anyone who could reach it the
 controller's access to every Secret in the cluster. Wiz counted more than 6,500 clusters exposing that webhook to the
 internet. The flaw was fixed, but it showed how much a small, overstretched team was carrying. On **11 November 2025**
 the Kubernetes project announced that Ingress NGINX would be retired; its last releases came on **19 March 2026**, and
@@ -211,35 +279,47 @@ Clusters still running it get no security fixes at all.
 
 :::step{type=concept title="A canary with two numbers"}
 Chapter 12 named canary releases: send a small share of traffic to a new version, watch it, then grow the share.
-With the Gateway API, the split is two numbers on a route's backends:
+With the Gateway API, the split is two numbers on a route's backends. The library tries its next search service on a few
+readers first:
 
 ```yaml
       backendRefs:
-        - name: api
-          port: 80
-          weight: 90
-        - name: api-canary
-          port: 80
-          weight: 10
+        - name: search
+          port: 9200
+          weight: 95
+        - name: search-next
+          port: 9200
+          weight: 5
 ```
 
-Requests are shared in proportion to the weights: nine in ten to `api`, one in ten to `api-canary`.
-`15-gateway/k8s/api-canary.yaml` is a canary Deployment of the API with its own Service: one copy, the same image,
-reporting itself as `1.2.0-canary`. Its pods carry the component `api-canary`, not `api`, so the `api` Service does not
-pick them up; only the route sends them traffic. Growing the canary is editing the numbers (50/50, then 0/100); a
-rollback is setting the canary's weight to 0. No pods restart either way.
+Requests are shared in proportion to the weights: here nineteen in twenty go to `search`, and one in twenty to the new
+version. A `backendRef` without a `weight` has the weight 1.
+
+Growing the canary is editing the numbers (50 and 50, then 0 and 100). Taking it back is setting its weight to 0. No pod
+restarts either way.
+
+Busboard's canary is ready in `15-gateway/k8s/api-canary.yaml`: a Deployment with a Service of its own. It is one copy of the
+same image, which reports itself as `1.2.0-canary`. Its pods carry the component `api-canary`, not `api`, so the Service `api`
+does not pick them up; only the route sends them traffic.
 :::
 
-:::step{type=task task=canary_split title="Your turn: a 90/10 canary" file="15-gateway/k8s/route.yaml" line="14-15"}
-1. Apply the canary and wait for it:
+:::step{type=task task=canary_split title="Your turn: a 90/10 canary" file="15-gateway/k8s/route.yaml" line="14-16"}
+1. Start the canary and wait for it:
 
 ```bash run
 cd /workspace/15-gateway && kubectl apply -f k8s/api-canary.yaml && kubectl rollout status deployment/api-canary -n busboard
 ```
 
-2. In `15-gateway/k8s/route.yaml`, replace the `canary_split` TODO by giving the `/api` rule two weighted
-   `backendRefs`: `api` with weight 90 and `api-canary` with weight 10, as in the concept step.
-3. Apply, then send 200 requests and count who answered:
+```text
+deployment.apps/api-canary created
+service/api-canary created
+Waiting for deployment "api-canary" rollout to finish: 0 of 1 updated replicas are available...
+deployment "api-canary" successfully rolled out
+```
+
+2. In `15-gateway/k8s/route.yaml`, change the rule for `/api`: of a hundred requests, ninety go to `api` as before, and ten to
+   `api-canary`. The rule for `/` stays as it is.
+3. Apply it, send 200 requests, and count who answered:
 
 ```bash run
 cd /workspace/15-gateway && kubectl apply -f k8s/route.yaml && sleep 3 && for i in $(seq 200); do curl -s -H "Host: board.varunpur.local" 127.0.0.1/api/arrivals | grep -q 'served_by":"api-canary' && echo canary || echo api; done | sort | uniq -c
@@ -251,8 +331,8 @@ httproute.gateway.networking.k8s.io/board configured
      20 canary
 ```
 
-Exactly one in ten. Traefik shares requests by weighted round robin, so its counts come out even; other controllers
-pick at random, and 200 random picks usually land between 6% and 14%.
+Twenty of 200: one in ten, exactly. Traefik does not throw dice for each request. It hands them out in turn, nine to `api` and one to
+`api-canary`. (A gateway that chooses by chance would show 17 one time and 24 the next.)
 
 Press **Check**. It sends its own 200 requests and accepts a share between 3% and 20%.
 :::
@@ -261,12 +341,12 @@ Press **Check**. It sends its own 200 requests and accepts a share between 3% an
 :::question
 A route shows `Accepted=True` and `ResolvedRefs=False`. Where is the problem?
 :::
-- [ ] The Gateway refused the route
-- [x] A backend the route names does not exist (or is not allowed), and the condition's message says which
-- [ ] The host name has no DNS record
+- [x] A Service that the route names does not exist, or not with this port
+- [ ] The Gateway refused the route, so no request will ever reach it
+- [ ] The host name of the route has no entry in any DNS server so far
 :::explain
-Accepted is about the Gateway taking the route; ResolvedRefs is about the route's backends. Read the message: it names
-the missing Service.
+Accepted is about the Gateway taking the route, and it did. ResolvedRefs is about the route's backends. Read the message: it
+names the missing Service. DNS plays no part in either condition.
 :::
 :::
 
@@ -274,12 +354,12 @@ the missing Service.
 :::question
 Why does a new cluster in 2026 use the Gateway API rather than Ingress with Ingress NGINX?
 :::
-- [ ] Ingress objects no longer work in Kubernetes 1.37
-- [x] Ingress NGINX is retired and gets no security fixes, the Ingress API is frozen, and the Gateway API types the features Ingress needed annotations for
-- [ ] The Gateway API is faster
+- [ ] Because Kubernetes 1.37 does not serve Ingress objects any more
+- [x] Because that controller gets no fixes now, and Ingress is frozen
+- [ ] Because the Gateway API answers requests faster than an Ingress
 :::explain
-Ingress still works (as the comparison showed), but it will not grow, and its most used controller is unmaintained
-since March 2026. The Gateway API is where routing in Kubernetes is going.
+Ingress still works, as the comparison showed, but it will not grow, and its most used controller has been without
+maintenance since March 2026. The Gateway API also has real fields for what an Ingress needed annotations for.
 :::
 :::
 
@@ -289,7 +369,8 @@ You can now:
 - explain GatewayClass, Gateway and HTTPRoute, and who owns each;
 - give an application a Gateway (with a listener on the controller's real port) and an HTTPRoute by host and path;
 - read a route's `Accepted` and `ResolvedRefs` conditions to find what is wrong;
-- compare an Ingress with the Gateway API, and know why Ingress NGINX was retired (IngressNightmare, March 2026);
+- compare an Ingress with the Gateway API, and say what happened to Ingress NGINX (IngressNightmare in March 2025, the last
+  releases in March 2026);
 - split traffic for a canary with weighted `backendRefs`, and measure the split;
 - explain how a `LoadBalancer` Service gets an address on a cloud and on k3s (ServiceLB).
 

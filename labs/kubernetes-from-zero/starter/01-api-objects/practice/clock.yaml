@@ -1,0 +1,15 @@
+# A pod in the namespace practice, with two labels (chapter 1). It is complete: it prints the time every five seconds.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: clock
+  namespace: practice
+  labels:
+    app.kubernetes.io/part-of: practice
+    app.kubernetes.io/component: clock
+spec:
+  terminationGracePeriodSeconds: 1   # when it is deleted, it gets one second to stop by itself (30 if you say nothing)
+  containers:
+    - name: ticker
+      image: busybox:1.37
+      command: ["sh", "-c", "while true; do date; sleep 5; done"]

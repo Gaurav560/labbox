@@ -11,8 +11,10 @@ import os
 import sys
 import traceback
 
+if os.geteuid() == 0:          # the machine's HOME is the learner's, also for root: helm, kubectl and docker must leave no files of root's in there
+    os.environ["HOME"] = "/root"
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import Fail  # noqa: E402
+from common import Fail, cluster_problem, missing_base  # noqa: E402
 
 # chapter id -> (module, the chapter's folder, its tasks)
 CHAPTERS = {
@@ -55,10 +57,15 @@ def emit(task: str, passed: bool, message: str, expected=None, actual=None) -> N
 
 def main() -> None:
     only = os.environ.get("LABBOX_CHAPTER") or None
-    for chapter, (module, folder, tasks) in CHAPTERS.items():
+    for number, (chapter, (module, folder, tasks)) in enumerate(CHAPTERS.items()):
         if only and chapter != only:
             continue
         here = os.path.join(os.getcwd(), folder)
+        first = cluster_problem() or missing_base(number)   # nothing below can be right without these: say so, once each
+        if first:
+            for t in tasks:
+                emit(t, False, first)
+            continue
         try:
             mod = importlib.import_module(module)
         except Exception as e:  # a broken check file is our bug, not the learner's

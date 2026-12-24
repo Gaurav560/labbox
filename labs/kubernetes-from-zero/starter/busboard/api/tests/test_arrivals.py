@@ -1,4 +1,4 @@
-"""Busboard's first tests: run inside the build, in the test stage (chapter 9)."""
+"""Busboard's first tests. They run in the Dockerfile's test stage: docker build --target test ."""
 from fastapi.testclient import TestClient
 
 from app.main import app

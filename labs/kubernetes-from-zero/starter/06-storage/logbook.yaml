@@ -1,0 +1,44 @@
+# Two pods on one disk (chapter 6): a claim, and a Deployment whose program writes a line into /data/log on that claim
+# three times a second: the time, and the name of its pod. Delete both when done: kubectl delete -f logbook.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: logbook
+  namespace: busboard
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 16Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logbook
+  namespace: busboard
+spec:
+  replicas: 1
+  # RollingUpdate is what a Deployment does when you say nothing: start the new pod first, then stop the old one.
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: logbook
+  template:
+    metadata:
+      labels:
+        app: logbook
+    spec:
+      terminationGracePeriodSeconds: 3
+      containers:
+        - name: writer
+          image: busybox:1.37
+          args: ["sh", "-c", "while true; do echo \"$(date +%T) $HOSTNAME\" >> /data/log; sleep 0.3; done"]
+          volumeMounts:
+            - name: disk
+              mountPath: /data
+      volumes:
+        - name: disk
+          persistentVolumeClaim:
+            claimName: logbook

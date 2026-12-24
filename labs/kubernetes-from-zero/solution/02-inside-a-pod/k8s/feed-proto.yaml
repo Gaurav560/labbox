@@ -23,7 +23,7 @@ spec:
         - name: secrets
           mountPath: /secrets
     - name: cache
-      image: redis:8.6-alpine
+      image: redis:8.12-alpine
       restartPolicy: Always
   containers:
     - name: feed

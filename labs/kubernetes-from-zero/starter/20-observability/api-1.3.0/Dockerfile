@@ -7,7 +7,8 @@ ENV PATH=/opt/venv/bin:$PATH
 COPY requirements.txt .
 RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 
-# 2. test: the builder plus the test tools and the code; the build fails if a test fails.
+# 2. test: the builder plus the test tools and the code. A normal build skips this stage, because the last one takes
+#    nothing from it. To run the tests: docker build --target test . (it fails when a test fails)
 FROM builder AS test
 WORKDIR /app
 COPY requirements-dev.txt .

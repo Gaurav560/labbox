@@ -1,0 +1,9 @@
+# Busboard for another city (chapter 22): only what is different there. Everything else comes from the chart.
+board:
+  city: Pune
+  refreshSeconds: 5
+api:
+  autoscaling: false
+  replicas: 3
+web:
+  nodePort: 31080

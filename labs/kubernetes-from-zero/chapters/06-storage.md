@@ -8,9 +8,15 @@ A container's files live in its own writable layer and die with it, as in the Do
 exactly as long as the pod. For data that must outlive pods, Kubernetes has **persistent volumes**: storage that
 exists on its own, which a pod borrows while it runs.
 
+:::tip
+**This chapter starts** with the API, the feed and Redis in the namespace `busboard`, as chapter 5 left them. On a machine
+without them (after Reset lab, or when you open this chapter first) the page makes them for you, in a minute or two. To put
+the cluster back to this start at any time: `bash /lab/setup/busboard.sh 6`. Your files in `/workspace` stay.
+:::
+
 :::mission
-Lose a notice the hard way, give Redis a disk that survives its pod, see why Redis must never be updated "rolling",
-watch a deleted claim take its data with it, and make a storage class that keeps data instead.
+Lose a notice the hard way, see two pods write to one disk at once, give Redis a disk that survives its pod, watch a
+deleted claim take its data with it, and make a storage class that keeps data instead.
 :::
 :::
 
@@ -18,18 +24,24 @@ watch a deleted claim take its data with it, and make a storage class that keeps
 Write the notice, delete the Redis pod, and ask again:
 
 ```bash run
-kubectl exec -n busboard deploy/cache -- redis-cli set board:notice "Route 7 diverted at Lake Road"; kubectl delete pod -n busboard -l app.kubernetes.io/component=cache; kubectl rollout status deployment/cache -n busboard >/dev/null; sleep 1; kubectl exec -n busboard deploy/cache -- redis-cli get board:notice; kubectl exec -n busboard deploy/cache -- redis-cli dbsize
+kubectl exec -n busboard deploy/cache -- redis-cli set board:notice "Route 7 diverted at Lake Road"
+kubectl delete pod -n busboard -l app.kubernetes.io/component=cache
+kubectl rollout status deployment/cache -n busboard && sleep 10
+echo "the notice: $(kubectl exec -n busboard deploy/cache -- redis-cli get board:notice)"
+echo "keys in Redis: $(kubectl exec -n busboard deploy/cache -- redis-cli dbsize)"
 ```
 
 ```text
 OK
-pod "cache-7b97f9795-msrv2" deleted from busboard namespace
-
-41
+pod "cache-585c5bc698-w78sh" deleted from busboard namespace
+Waiting for deployment "cache" rollout to finish: 0 of 1 updated replicas are available...
+deployment "cache" successfully rolled out
+the notice:
+keys in Redis: 41
 ```
 
-An empty answer for the notice: it is gone. Yet Redis holds 41 keys: within two seconds the feed wrote its 40 buses and
-the board again. Data that some program rebuilds by itself does not need a disk. Data a person entered does.
+The notice is empty: it is gone. Yet Redis holds 41 keys: within a few seconds the feed wrote its 40 buses and the board
+again. Data that some program rebuilds by itself does not need a disk. Data a person entered does.
 :::
 
 :::step{type=concept title="Claims, volumes and classes"}
@@ -53,7 +65,7 @@ kubectl get storageclass
 
 ```text
 NAME                   PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE
-local-path (default)   rancher.io/local-path   Delete          WaitForFirstConsumer   false                  29m
+local-path (default)   rancher.io/local-path   Delete          WaitForFirstConsumer   false                  37m
 ```
 
 | Column | `local-path`'s value | Means |
@@ -73,64 +85,204 @@ local-path (default)   rancher.io/local-path   Delete          WaitForFirstConsu
 | `ReadWriteMany` | `RWX` | read and write from many nodes (network file systems such as NFS or EFS) |
 
 Note the first row carefully: `ReadWriteOnce` is about nodes, not pods. It will matter in a moment.
+
+This is a claim, for the index of the public library's search service. It asks for 5 GiB from a class named `fast-disks`:
+
+```yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: search-index
+  namespace: library
+spec:
+  accessModes: ["ReadWriteOnce"]    # a list: one node may read and write
+  storageClassName: fast-disks      # who makes the volume, and with which rules
+  resources:
+    requests:
+      storage: 5Gi                  # how much
+```
+
+And this is how a pod uses it, with the pair you know from chapter 5: a volume in the pod, a mount in the container. Only
+the kind of volume is new:
+
+```yaml
+    spec:
+      containers:
+        - name: search
+          image: library-search:4.0
+          args: ["search-server", "--index", "/var/index"]
+          volumeMounts:
+            - name: index
+              mountPath: /var/index
+      volumes:
+        - name: index
+          persistentVolumeClaim:
+            claimName: search-index
+```
+
+`args` replaces the command that the image would start by itself (its `CMD`). It is a list with **one word per item**.
 :::
 
-:::step{type=predict title="Guess first" file="06-storage/k8s/cache-data.yaml" line="1-2"}
+:::step{type=predict title="Guess first"}
 :::question
 You apply a claim on `local-path`, and no pod uses it yet. What does `kubectl get pvc` show?
 :::
-- [ ] Bound: the provisioner makes the volume at once
-- [x] Pending, waiting for a pod: the class waits for the first consumer before making the volume
-- [ ] An error: a claim must be created together with its pod
+- [ ] `Bound`, because the provisioner makes the volume as soon as it sees the claim
+- [x] `Pending`, because the volume is made only when a first pod needs it
+- [ ] An error, because a claim can only be created together with its pod
 :::explain
 `WaitForFirstConsumer` delays the volume until a pod needs it, so the volume is made on the node where that pod runs.
 On a cloud, that keeps a disk in the same zone as its pod.
 :::
 :::
 
-:::step{type=task task=persistent_cache title="Your turn: a Redis that remembers" file="06-storage/k8s/cache.yaml" line="12-30"}
-1. Fill `06-storage/k8s/cache-data.yaml` with a PersistentVolumeClaim named `cache-data` in `busboard`, with Busboard's
-   two labels (component `cache`), `accessModes: ["ReadWriteOnce"]`, `storageClassName: local-path` and
-   `resources.requests.storage: 256Mi`. Apply it and look:
+:::step{type=try title="Two pods, one disk"}
+A Deployment normally updates **rolling**: it starts a new pod, waits until it is ready, and only then stops the old one.
+For the API that is perfect. With a disk it means that, for a moment, two pods use the same disk. Try what that does with
+something that nobody will miss: `06-storage/logbook.yaml` holds a small claim and a Deployment. Its program writes a line
+into `/data/log` on the claim three times a second: the time, and the name of its pod.
+
+Start it, restart it, and ask who wrote the lines. `uniq -c -f 1` counts how many lines in a row came from the same pod:
 
 ```bash run
-cd /workspace/06-storage && kubectl apply -f k8s/cache-data.yaml; sleep 3; kubectl get pvc -n busboard; kubectl describe pvc cache-data -n busboard | sed -n "/^Events:/,\$p" | tail -1
+cd /workspace/06-storage && kubectl apply -f logbook.yaml && kubectl rollout status deployment/logbook -n busboard --timeout=60s && sleep 3
+kubectl rollout restart deployment/logbook -n busboard && kubectl rollout status deployment/logbook -n busboard --timeout=60s && sleep 5
+kubectl exec -n busboard deploy/logbook -- uniq -c -f 1 /data/log
+```
+
+```text
+persistentvolumeclaim/logbook created
+deployment.apps/logbook created
+Waiting for deployment "logbook" rollout to finish: 0 of 1 updated replicas are available...
+deployment "logbook" successfully rolled out
+deployment.apps/logbook restarted
+Waiting for deployment "logbook" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "logbook" rollout to finish: 1 old replicas are pending termination...
+deployment "logbook" successfully rolled out
+     17 21:46:22 logbook-75b8dbc9b5-wwmd2
+      1 21:46:27 logbook-785b75f6b8-pgzsc
+      1 21:46:27 logbook-75b8dbc9b5-wwmd2
+      1 21:46:27 logbook-785b75f6b8-pgzsc
+      1 21:46:28 logbook-75b8dbc9b5-wwmd2
+      1 21:46:28 logbook-785b75f6b8-pgzsc
+      1 21:46:28 logbook-75b8dbc9b5-wwmd2
+      1 21:46:28 logbook-785b75f6b8-pgzsc
+      1 21:46:28 logbook-75b8dbc9b5-wwmd2
+      1 21:46:28 logbook-785b75f6b8-pgzsc
+      1 21:46:29 logbook-75b8dbc9b5-wwmd2
+      1 21:46:29 logbook-785b75f6b8-pgzsc
+      1 21:46:29 logbook-75b8dbc9b5-wwmd2
+      1 21:46:29 logbook-785b75f6b8-pgzsc
+      1 21:46:29 logbook-75b8dbc9b5-wwmd2
+      1 21:46:29 logbook-785b75f6b8-pgzsc
+      1 21:46:29 logbook-75b8dbc9b5-wwmd2
+      1 21:46:30 logbook-785b75f6b8-pgzsc
+      1 21:46:30 logbook-75b8dbc9b5-wwmd2
+      1 21:46:30 logbook-785b75f6b8-pgzsc
+      1 21:46:30 logbook-75b8dbc9b5-wwmd2
+      1 21:46:30 logbook-785b75f6b8-pgzsc
+      1 21:46:30 logbook-75b8dbc9b5-wwmd2
+      7 21:46:30 logbook-785b75f6b8-pgzsc
+```
+
+First one pod wrote alone, at the end the other one. In between, for about three seconds, they took turns: **both had the
+same file open and wrote into it**. Nothing stopped them. Both pods were on the same node, and `ReadWriteOnce` allows any
+number of pods on one node.
+
+For a logbook that is only untidy. For Redis it is dangerous. It keeps its data in one append-only file, and a second Redis
+reads that file while the first still writes to it. With luck, it reads a complete file. Without luck, the old one's last
+writes come after the new one has loaded, and are lost, or both write at once and the file is broken.
+
+The Deployment's **strategy** removes the luck. `Recreate` stops **all** old pods first, and only then starts the new one.
+Change the one word in `logbook.yaml`, empty the log, and restart again:
+
+```bash run
+cd /workspace/06-storage && sed -i 's/type: RollingUpdate/type: Recreate/' logbook.yaml && kubectl apply -f logbook.yaml
+kubectl exec -n busboard deploy/logbook -- sh -c ': > /data/log'
+kubectl rollout restart deployment/logbook -n busboard && kubectl rollout status deployment/logbook -n busboard --timeout=60s && sleep 3
+kubectl exec -n busboard deploy/logbook -- uniq -c -f 1 /data/log
+```
+
+```text
+persistentvolumeclaim/logbook unchanged
+deployment.apps/logbook configured
+deployment.apps/logbook restarted
+Waiting for deployment "logbook" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "logbook" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "logbook" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "logbook" rollout to finish: 0 of 1 updated replicas are available...
+deployment "logbook" successfully rolled out
+     11 21:46:33 logbook-785b75f6b8-pgzsc
+     11 21:46:39 logbook-5588995b69-x8q4r
+```
+
+Two lines: the old pod wrote its last line, and then the new one began. The price is the gap between them, a few seconds
+without any pod on every update. For a single-copy database that price is right; chapter 7 shows the object made for
+databases, which goes further. (`ReadWriteOncePod` would also refuse the second mount, where the storage driver supports
+that mode.)
+
+Remove the logbook, and its claim with it:
+
+```bash run
+cd /workspace/06-storage && kubectl delete -f logbook.yaml
+```
+:::
+
+:::step{type=task task=persistent_cache title="Your turn: a Redis that remembers" file="06-storage/k8s/cache.yaml" line="12-30"}
+1. In `06-storage/k8s/cache-data.yaml`, write the claim for Redis: name `cache-data`, namespace `busboard`, Busboard's two
+   labels (component `cache`), 256 MiB (`256Mi`) that one node may read and write, from the class `local-path`. Apply it
+   and look:
+
+```bash run
+cd /workspace/06-storage && kubectl apply -f k8s/cache-data.yaml && sleep 3 && kubectl get pvc -n busboard && kubectl describe pvc cache-data -n busboard | tail -4
 ```
 
 ```text
 persistentvolumeclaim/cache-data created
 NAME         STATUS    VOLUME   CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
 cache-data   Pending                                      local-path     <unset>                 3s
-  Normal  WaitForFirstConsumer  3s    persistentvolume-controller  waiting for first consumer to be created before binding
+Events:
+  Type    Reason                Age              From                         Message
+  ----    ------                ----             ----                         -------
+  Normal  WaitForFirstConsumer  0s (x2 over 3s)  persistentvolume-controller  waiting for first consumer to be created before binding
 ```
 
-2. In `06-storage/k8s/cache.yaml`, fill the four TODOs: `strategy:` with `type: Recreate` (the next steps explain
-   it), `args: ["redis-server", "--appendonly", "yes"]` (every write goes to Redis' append-only file, as in the Docker
-   course), a `volumeMounts` entry mounting a volume named `data` at `/data`, and a `volumes` list where `data` is a
-   `persistentVolumeClaim` with `claimName: cache-data`.
+2. In `06-storage/k8s/cache.yaml`, fill the four TODOs:
+
+   - an update stops the old Redis before it starts the new one;
+   - Redis writes every change to its append-only file: the server is `redis-server`, and its option is `--appendonly yes`,
+     as in the Docker course;
+   - the pod has a volume from the claim `cache-data`;
+   - the container sees that volume at `/data`, where Redis keeps its files.
+
 3. Apply, and watch the claim bind to a freshly made volume:
 
 ```bash run
-cd /workspace/06-storage && kubectl apply -f k8s/cache.yaml && kubectl rollout status deployment/cache -n busboard >/dev/null; kubectl get pvc -n busboard; kubectl get pv
+cd /workspace/06-storage && kubectl apply -f k8s/cache.yaml && kubectl rollout status deployment/cache -n busboard --timeout=90s && kubectl get pvc -n busboard && kubectl get pv
 ```
 
 ```text
 deployment.apps/cache configured
 service/cache unchanged
+Waiting for deployment "cache" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "cache" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "cache" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "cache" rollout to finish: 0 of 1 updated replicas are available...
+deployment "cache" successfully rolled out
 NAME         STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
-cache-data   Bound    pvc-2233d286-61f2-45cc-8132-5cf4f6da33d2   256Mi      RWO            local-path     <unset>                 10s
+cache-data   Bound    pvc-4479ef36-5885-4c78-a23b-f1afb05629b5   256Mi      RWO            local-path     <unset>                 10s
 NAME                                       CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM                 STORAGECLASS   VOLUMEATTRIBUTESCLASS   REASON   AGE
-pvc-2233d286-61f2-45cc-8132-5cf4f6da33d2   256Mi      RWO            Delete           Bound    busboard/cache-data   local-path     <unset>                          1s
+pvc-4479ef36-5885-4c78-a23b-f1afb05629b5   256Mi      RWO            Delete           Bound    busboard/cache-data   local-path     <unset>                          3s
 ```
 
 The volume is named after the claim's unique id. On this node it is a plain folder:
 
 ```bash run
-kubectl get pv $(kubectl get pvc cache-data -n busboard -o jsonpath={.spec.volumeName}) -o jsonpath="{.spec.hostPath.path}{'\n'}"
+kubectl get pv $(kubectl get pvc cache-data -n busboard -o jsonpath={.spec.volumeName}) -o yaml | grep path:
 ```
 
 ```text
-/var/lib/rancher/k3s/storage/pvc-2233d286-61f2-45cc-8132-5cf4f6da33d2_busboard_cache-data
+    path: /var/lib/rancher/k3s/storage/pvc-4479ef36-5885-4c78-a23b-f1afb05629b5_busboard_cache-data
 ```
 
 (Only root may look inside `/var/lib/rancher/k3s/storage`; your terminal gets `Permission denied`, as it should.)
@@ -138,13 +290,17 @@ kubectl get pv $(kubectl get pvc cache-data -n busboard -o jsonpath={.spec.volum
 4. Now the notice again, and the same delete as before:
 
 ```bash run
-kubectl exec -n busboard deploy/cache -- redis-cli set board:notice "Route 7 diverted at Lake Road"; kubectl delete pod -n busboard -l app.kubernetes.io/component=cache; kubectl rollout status deployment/cache -n busboard >/dev/null; kubectl exec -n busboard deploy/cache -- redis-cli get board:notice
+kubectl exec -n busboard deploy/cache -- redis-cli set board:notice "Route 7 diverted at Lake Road"
+kubectl delete pod -n busboard -l app.kubernetes.io/component=cache
+kubectl rollout status deployment/cache -n busboard && sleep 3
+echo "the notice: $(kubectl exec -n busboard deploy/cache -- redis-cli get board:notice)"
 ```
 
 ```text
 OK
-pod "cache-85dcf997c4-8mm2j" deleted from busboard namespace
-Route 7 diverted at Lake Road
+pod "cache-664f9d989-5t6tn" deleted from busboard namespace
+deployment "cache" successfully rolled out
+the notice: Route 7 diverted at Lake Road
 ```
 
 It survived. The new pod mounted the same claim, Redis read its append-only file, and the notice was there.
@@ -154,37 +310,16 @@ The usual slips:
 - **`error: no objects passed to apply`**: `cache-data.yaml` still holds only its comments.
 - **Pod stuck in `Pending`** with `persistentvolumeclaim "cache-data" not found`: the claim is missing or in another
   namespace.
-- **`args` written as one string** (`"redis-server --appendonly yes"`): it becomes one word, a program that does not
-  exist. Each word is its own list item.
+- **All of `args` in one item** (`["redis-server --appendonly yes"]`): it becomes one long word, and no program has that
+  name. Each word is its own list item.
+- **A field of the claim was wrong, and applying again is refused** (`spec is immutable after creation`, or `field can not
+  be less than status.capacity`): a claim cannot be changed later. Delete it (`kubectl delete pvc cache-data -n busboard`)
+  and apply the corrected file. If the deletion waits, a Redis pod still uses the claim: delete the Deployment `cache` too,
+  then apply both files.
 
 Check writes a key of its own, deletes your Redis pod and reads the key back from the new one.
 
 Press **Check**.
-:::
-
-:::step{type=concept title="Why Redis is replaced, not rolled"}
-A Deployment normally updates **rolling**: it starts a new pod, waits until it is ready, then stops an old one. Here
-is what that does to Redis on a `ReadWriteOnce` claim, sampled every 0.3 seconds while this page was written (with
-the strategy switched to rolling for the test):
-
-```text
-cache-6565b9bb5d-6p6dw   1/1   Running             0     11s
-cache-6bb74ffc5d-tpfgb   0/1   ContainerCreating   0     0s
-...
-cache-6565b9bb5d-6p6dw   0/1   Completed   0     12s
-cache-6bb74ffc5d-tpfgb   1/1   Running     0     1s
-```
-
-The new pod was mounting **the same disk** while the old Redis was still running and writing to it, and nothing
-stopped it: both pods were on the same node, and `ReadWriteOnce` allows any number of pods on one node. For about a
-second two Redis servers owned one append-only file. With luck, the new one read a complete file. Without luck, the
-old one's last writes land after the new one has loaded, and are lost, or both write at once and the file is
-corrupt.
-
-`strategy: Recreate` removes the luck: the Deployment stops **all** old pods first and only then starts the new one.
-The price is a few seconds with no Redis at all on every update. For a single-copy database, that price is right;
-chapter 7 shows the object made for databases, which goes further. (`ReadWriteOncePod` would also refuse the second
-mount, where the storage driver supports that mode.)
 :::
 
 :::step{type=try title="Sizes, and what Delete means"}
@@ -195,7 +330,7 @@ kubectl exec -n busboard deploy/cache -- sh -c "dd if=/dev/zero of=/data/big bs=
 ```
 
 ```text
-314572800 bytes (300.0MB) copied, 0.164995 seconds, 1.8GB/s
+314572800 bytes (300.0MB) copied, 0.132651 seconds, 2.2GB/s
 300.0M	/data/big
 ```
 
@@ -206,35 +341,74 @@ left on device". So treat the size as a promise you keep, and watch the disk (ch
 Now the reclaim policy. `06-storage/scratch-claim.yaml` is a throwaway claim and a pod that writes a file into it:
 
 ```bash run
-cd /workspace/06-storage && kubectl apply -f scratch-claim.yaml && kubectl wait --for=condition=Ready pod/scratch-writer -n busboard >/dev/null && kubectl get pv | grep -E "NAME|scratch" && kubectl delete pod scratch-writer -n busboard && kubectl delete pvc scratch -n busboard && sleep 3 && kubectl get pv | grep -c scratch
+cd /workspace/06-storage && kubectl apply -f scratch-claim.yaml && kubectl wait --for=condition=Ready pod/scratch-writer -n busboard --timeout=60s && kubectl get pv | grep -E "NAME|scratch"
 ```
 
 ```text
 persistentvolumeclaim/scratch created
 pod/scratch-writer created
+pod/scratch-writer condition met
 NAME                                       CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM                 STORAGECLASS   VOLUMEATTRIBUTESCLASS   REASON   AGE
-pvc-f633e8d1-9054-4073-97ca-06cb0c2b5020   16Mi       RWO            Delete           Bound    busboard/scratch      local-path     <unset>                          2s
-pod "scratch-writer" deleted from busboard namespace
-persistentvolumeclaim "scratch" deleted from busboard namespace
-0
+pvc-bffebada-02bf-4725-b66c-d7dae2c34a27   16Mi       RWO            Delete           Bound    busboard/scratch      local-path     <unset>                          2s
 ```
 
-The claim was deleted, and three seconds later the volume and its folder (with the file in it) were gone. With
+Delete the pod, then the claim, and look for the volume again:
+
+```bash run
+kubectl delete pod scratch-writer -n busboard --grace-period=1 && kubectl delete pvc scratch -n busboard && sleep 5
+kubectl get pv | grep scratch || echo "the volume of scratch is gone"
+```
+
+```text
+pod "scratch-writer" deleted from busboard namespace
+persistentvolumeclaim "scratch" deleted from busboard namespace
+the volume of scratch is gone
+```
+
+The claim was deleted, and a few seconds later the volume and its folder (with the file in it) were gone. With
 `Delete`, **deleting a claim is deleting the data**. One `kubectl delete -f k8s/` too many, or a deleted namespace,
 and a database is gone. For data you cannot rebuild, use a class whose policy is **`Retain`**: the volume stays
 (status `Released`) after its claim is deleted, and an admin decides what happens to it.
 
-A claim also cannot be deleted while a pod uses it: the deletion waits, protected by a finalizer, until the pod is
-gone. That is why the pod was deleted first.
+A claim also cannot be deleted while a pod uses it: the deletion waits until the pod is gone. That is why the pod was
+deleted first.
+
+Where is the policy written? In the class. Here is the whole of `local-path` (without the notes that k3s keeps in it for
+itself):
+
+```bash run
+kubectl get storageclass local-path -o yaml | grep -v -e objectset -e labels:
+```
+
+```text
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  annotations:
+    defaultVolumeType: local
+    storageclass.kubernetes.io/is-default-class: "true"
+  creationTimestamp: "2026-12-23T21:08:13Z"
+  name: local-path
+  resourceVersion: "304"
+  uid: 2c2f8cfe-bc9e-450f-a03b-ed78917845d1
+provisioner: rancher.io/local-path
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+```
+
+A class has no `spec` and no namespace: the provisioner and its rules stand at the top level, next to `metadata`. The
+annotation `is-default-class` is what makes it the class of every claim that names none; the other annotation is a setting
+of this provisioner.
 :::
 
 :::step{type=task task=retain_class title="Your turn: a class that keeps data" file="06-storage/storageclass.yaml" line="1-4"}
 Busboard's database (chapter 7) gets a class of its own.
 
-1. Fill `06-storage/storageclass.yaml` with a StorageClass named `busboard-retain`: `apiVersion: storage.k8s.io/v1`,
-   `kind: StorageClass`, Busboard's `part-of` label, `provisioner: rancher.io/local-path`, `reclaimPolicy: Retain`,
-   `volumeBindingMode: WaitForFirstConsumer`. A StorageClass has no `spec` and no namespace: those three fields sit at
-   the top level, next to `metadata`.
+1. In `06-storage/storageclass.yaml`, write a StorageClass named `busboard-retain` with Busboard's `part-of` label. It
+   uses the same provisioner as `local-path` and, like it, makes the volume only when a first pod needs it. In one thing it
+   differs: when a claim is deleted, its volume and its data **stay**. The output above shows where each of these rules
+   stands. Leave out what the cluster fills in by itself (`creationTimestamp`, `resourceVersion`, `uid`), and leave out the
+   annotation too: `local-path` stays the default class.
 2. Apply it:
 
 ```bash run
@@ -244,11 +418,11 @@ cd /workspace/06-storage && kubectl apply -f storageclass.yaml && kubectl get st
 ```text
 storageclass.storage.k8s.io/busboard-retain created
 NAME              PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE
-busboard-retain   rancher.io/local-path   Retain          WaitForFirstConsumer   false                  13s
+busboard-retain   rancher.io/local-path   Retain          WaitForFirstConsumer   false                  0s
 ```
 
-A StorageClass cannot be changed after it is made (most of its fields are immutable). If you got a field wrong,
-delete it and apply again.
+A StorageClass cannot be changed after it is made (most of its fields are immutable). If you got a field wrong, delete
+it (`kubectl delete storageclass busboard-retain`) and apply again.
 
 Press **Check**.
 :::
@@ -270,26 +444,27 @@ policy of most dynamic classes is `Delete`. Databases go on `Retain`, and have b
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Redis runs on a `ReadWriteOnce` claim with a rolling update strategy. During an update on one node, what can happen?
+Redis runs on a `ReadWriteOnce` claim, and its Deployment updates rolling. What can happen during an update on one node?
 :::
-- [ ] Nothing: ReadWriteOnce allows only one pod to mount the volume
-- [x] Two Redis pods mount the same volume for a moment, because ReadWriteOnce means one node, not one pod
-- [ ] The update fails, because the volume is busy
+- [x] Two Redis pods have the same volume mounted for a moment
+- [ ] The new pod stays in Pending, because only one pod may mount the volume
+- [ ] The update is refused, because the volume is still in use by the old pod
 :::explain
-ReadWriteOnce limits nodes. On one node, the new pod mounts the disk while the old one still writes. `strategy:
-Recreate` stops the old pod first.
+ReadWriteOnce limits nodes, not pods. On one node, the new pod mounts the disk while the old one still writes to it, as the
+two pods of the logbook did. With the strategy `Recreate`, the old pod is stopped first.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-A claim on `local-path` (reclaim policy Delete) is deleted after its pod is gone. What happens to the data?
+A claim on `local-path` is deleted after its pod is gone. What happens to the data?
 :::
-- [ ] It stays on the node until an admin removes it
-- [x] The volume and its folder are deleted, with the data
-- [ ] It moves to the next claim with the same name
+- [ ] It stays in the volume's folder on the node until an admin removes it
+- [ ] It waits for the next claim that is created with the same name
+- [x] It is deleted, together with the volume and its folder
 :::explain
-Delete means the volume's life ends with its claim. Retain keeps the volume (Released) for an admin to deal with.
+The class `local-path` has the reclaim policy Delete, so the volume's life ends with its claim. With Retain, the volume
+stays (status `Released`) until an admin deals with it. No claim picks it up again by itself.
 :::
 :::
 

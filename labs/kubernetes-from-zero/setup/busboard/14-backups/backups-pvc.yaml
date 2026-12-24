@@ -1,0 +1,15 @@
+# Where Busboard's backups live (chapter 14): a claim of its own on the Retain class, apart from the database's disk.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backups
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    app.kubernetes.io/component: backup
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: busboard-retain
+  resources:
+    requests:
+      storage: 256Mi

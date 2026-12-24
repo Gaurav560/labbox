@@ -1,0 +1,27 @@
+# Rules for the whole namespace busboard (chapter 11): defaults for containers that state no resources, and a cap on
+# what all of Busboard's pods may reserve together.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: busboard-defaults
+  namespace: busboard
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 50m
+        memory: 64Mi
+      default:
+        memory: 128Mi
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: busboard-quota
+  namespace: busboard
+spec:
+  hard:
+    requests.cpu: "1"
+    requests.memory: 1Gi
+    limits.memory: 1500Mi
+    pods: "20"

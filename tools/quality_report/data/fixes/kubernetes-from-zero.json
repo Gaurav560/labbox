@@ -1,0 +1,472 @@
+{
+ "lab": "kubernetes-from-zero",
+ "image": "labbox/kubernetes-from-zero:v2",
+ "built": true,
+ "line_numbers": "Line numbers of chapters are those before the repairs, as in the learner report.",
+ "versions": [
+  {
+   "what": "machine image",
+   "from": "labbox/kubernetes-from-zero:v1 on labbox/kube:v1",
+   "to": "labbox/kubernetes-from-zero:v2 on labbox/kube:v2"
+  },
+  {
+   "what": "Kubernetes (k3s) and kubectl",
+   "from": "v1.37.3+k3s1",
+   "to": "v1.37.4+k3s1"
+  },
+  {
+   "what": "Redis image",
+   "from": "8.6-alpine",
+   "to": "8.12-alpine"
+  },
+  {
+   "what": "Prometheus (chapter 20)",
+   "from": "v3.16.0",
+   "to": "v3.17.0"
+  },
+  {
+   "what": "fastapi / uvicorn / psycopg / redis (Python)",
+   "from": "0.166.0 / 0.56.0 / 3.3.10 / 8.2.0",
+   "to": "0.168.4 / 0.58.0 / 3.3.11 / 8.2.1"
+  },
+  {
+   "what": "prometheus-client",
+   "from": "0.26.0",
+   "to": "0.27.0"
+  },
+  {
+   "what": "Helm, Postgres 19, nginx 1.30, Python 3.15, kopf 1.45.2, kubernetes 37.0.3",
+   "from": "current",
+   "to": "unchanged"
+  }
+ ],
+ "by_chapter": {
+  "every chapter": "A setup that builds the board as the chapter needs it, and a box that says so. Tasks give the goal and the names, no finished manifest. Every output captured again. Quiz options of equal length, right ones in every place. Checks name the object, the file and the reason.",
+  "00 first-pod": "The word pod is explained at its first use. New step with a practice pod: a killed container comes back, a deleted pod does not. The learner finds and kills the API's container himself; Check notices the wrong one. Kubernetes 1.37 and 1.38 as they are today.",
+  "01 api-objects": "The shape of a file is shown with other names (practice/). The four facts ask for new paths, their commands are no longer printed. cgroupDriver: planned to go in 1.39.",
+  "02 inside-a-pod": "The two sidecars are described by what they must do. Check says when the sidecar is missing.",
+  "03 deployments": "Copies, history and selector are asked for in words; the reason for the change is the learner's own sentence.",
+  "04 services-dns": "Both Services by their goal; the second is made from the first. DNS answers that were sometimes cut short print in full.",
+  "05 config-secrets": "The Secret, its volume and the settings are the learner's work. New step: how a new value arrives without half a file.",
+  "06 storage": "New step with a practice volume: two pods on one disk, and why Redis is replaced and not rolled. Claim and class by their goal.",
+  "07 postgres": "StatefulSet and Job by their goal. backoffLimit is told right: how many more times to try after the first failure (24 December).",
+  "08 whole-board": "The two Services, the nginx rule and its ConfigMap are the learner's work.",
+  "09 probes": "A table says what each probe asks and how patient it is; Check compares path, port and time. What to do when a waiting loop does not end.",
+  "10 debugging": "The setup plants the four faults. The first is worked out together, the others by the learner. New step: a container that dies too fast to look inside.",
+  "11 resources": "LimitRange and ResourceQuota are explained and seen at work before the task (High). All demonstrations have their commands. Check reads each object, not only the result. Sources and years of the cost numbers.",
+  "12 rolling-updates": "A script measures what loses requests: the missing pause at the end, not minReadySeconds. The hotfix is a step of its own, the way back is the learner's. apply and replace compared. Three seconds between two changes (24 December).",
+  "13 autoscaling": "The autoscaler is described in words. The crowd and its events come from one run. The learner says first what will happen when Check sends its own crowd.",
+  "14 backups": "A job that fires every minute can be watched first. What the backup does is explained; the restore script is asked for by its four results.",
+  "15 gateway": "A route rule by rule, a listener that works next to one that does not, and the same door as an Ingress. Ports and weights are the learner's work. The Ingress NGINX numbers name their source.",
+  "16 rbac": "A Role and its binding line by line; the rights are asked for in words. The long restart shows its steps. Who may read the certificates is told right (24 December).",
+  "17 pod-security": "Two practice policies before the task; both rules are asked for in words. The long restart shows its steps.",
+  "18 network-policy": "The starter lets everybody in, so closing a door can be seen. Check tries 14 connections. The half second in which a new pod is not guarded yet was measured and is told.",
+  "19 disruptions": "New running steps: a node that pushes pods away, and who goes first. Budgets by their goal. When drain and budgets came is told right (24 December).",
+  "20 observability": "What Prometheus reads, line by line. Check tries the learner's rules with made-up numbers. All 20 requests are accounted for. 15 seconds is this lab's setting, one minute the default (24 December).",
+  "21 kustomize": "The generated ConfigMaps and the production overlay are asked for in words. Why everything says configured, and what is left behind.",
+  "22 helm": "The template signs on a small chart, a release with its history, a rollback that really brings something back (High), a misspelt name refused, no quarrel with the autoscaler, a second city with its own values, a stranger's chart read before it is trusted. What to do when a takeover was cut off in the middle (24 December).",
+  "23 operator": "The kind is described in words, the rights in a table of what the program does. Watch the loop at work. Check offers 15 routes as dry runs and refuses rights that are too wide.",
+  "24 ship": "The checklist names symptoms only; the learner finds the three changes and writes a report of the drill, which Check compares with the cluster. What the course does not cover for the exam is named."
+ },
+ "fixed": [
+  {
+   "where": "chapters/11-resources.md:167-171, starter/11-resources/k8s/limits.yaml",
+   "was": "High in the report. The learner had to write a LimitRange and a ResourceQuota that no lesson, starter or hint showed. From the words of the lesson kubectl refuses both (unknown field \"spec.default\").",
+   "now": "Both kinds are shown and explained line by line on another example (the library's namespace, other names and numbers), with a table of the fields and a reminder of kubectl explain. The slips with their real messages stand below the task.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/22-helm.md:138-157, lab.yaml (hints of release_lifecycle), tests/ch22.py",
+   "was": "High in the report. 'helm rollback busboard 2' went to the revision that already ran: the board stayed at 10 s, Helm said success, and Check passed.",
+   "now": "The learner sees the life of a release with a small practice chart first, then upgrades and rolls Busboard back by himself (no number is given, the history shows it). Check compares the settings of the revisions before and after each rollback: one that restored nothing is refused, and the message says why.",
+   "kind": "stuck"
+  },
+  {
+   "where": "setup/busboard.sh (new), setup/busboard/ (new), setup/traefik.sh (new), lab.yaml (setup of every chapter), first step of every chapter",
+   "was": "After Reset lab, or when a chapter was opened first, there was no Busboard, and nothing said how to build it. The old version passed only chapter 0 of 25 in the jump run (jump/kubernetes-from-zero.json).",
+   "now": "Every chapter has a setup: busboard.sh N builds the state in which chapter N starts, from finished manifests in the image, and prints what it does. With --if-missing (what the setup uses) it leaves a Busboard that is there alone; without it, a learner can start any chapter again. A box at the top of every chapter says so. Every chapter was run on a machine of its own.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/ch11.py (resources_everywhere)",
+   "was": "Passed with four of the five manifests never edited: the LimitRange filled in defaults. A rollout that was stuck passed on its old pod.",
+   "now": "Reads the template of each Deployment and of the StatefulSet, compares it with the table (other units are fine), names the object and its file, recognises a block that stands one level too high, waits for the rollouts, and checks the LimitRange and the quota number by number.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch22.py (chart_quality)",
+   "was": "Accepted labels typed in as fixed text, a schema without a maximum or with type number, and a misspelt value name.",
+   "now": "Renders the chart under another release name and version and compares the labels, tries 0, 5, 2.5 and 'two' copies and a misspelt name, and quotes the error line of helm lint.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch24.py (release_drill)",
+   "was": "Passed before the drill had run, with the release still wrong.",
+   "now": "The learner writes a report of the drill (who made the new pod, which claim kept the rows, which budget refused the drain, which file the backup wrote; Check compares it with the cluster), and Check runs the drill once more. It asks for the first task first.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch00.py (api_pod)",
+   "was": "Refused IfNotPresent with a false reason ('Kubernetes asks Docker Hub').",
+   "now": "Says that this pod starts with IfNotPresent too, and why the task asks for the policy that never downloads. Always gets its own, true reason.",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/ch00.py (kill_and_pause)",
+   "was": "Killing the pause container by mistake passed, with 'the pause container held the network the whole time'.",
+   "now": "Reads the attempt number in the container's name and says that the wrong one was killed. A machine that was restarted in between is recognised.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "starter/18-network-policy/k8s/db.yaml and cache.yaml, chapters/18-network-policy.md (second task), tests/ch18.py (connection_matrix), try-edge.sh",
+   "was": "Found while repairing. The second task passed when it was not done: the senders' own egress rules blocked everything already, so the receivers' rules had no effect, and the page's demonstration proved something else than it said.",
+   "now": "The two starter policies let everybody in, a pod from another namespace shows it, and the learner names the components that may come in. Check tries 14 connections (8 that the board needs, 6 that it does not) with the way out opened for its own test pods, so that the learner's way in decides.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch12.py, chapters/12-rolling-updates.md",
+   "was": "The page named minReadySeconds as what saves the requests. Measured here, that is not so.",
+   "now": "Measured with a script the learner has too (measure.sh): without the pause at the end (preStop) an update loses requests, with it none. The task, the table and Check are about that pause.",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/ch09.py (api_probes)",
+   "was": "Asked for less than the task (any startup probe, any budget over 20 s), and printed the answer in 'expected'.",
+   "now": "Checks path, port and budget of each of the three probes against the task's words and says what the wrong one would do to the API.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch03.py, ch04.py, ch05.py, ch06.py, ch07.py, ch08.py, ch10.py, ch13.py to ch17.py, ch19.py to ch21.py, ch23.py",
+   "was": "Many messages printed the finished answer as 'expected', did not say which object or file was wrong, or judged a cluster that was still changing.",
+   "now": "Each waits a little for what is under way, names the object and the file, says why it matters, and gives the goal and not the solution. Right answers written in another way are accepted (other units, matchExpressions, 00 for 0, sts for StatefulSet). More than 200 wrong and right answers were tried by hand.",
+   "kind": "other"
+  },
+  {
+   "where": "tests/ch20.py (alert_rules)",
+   "was": "Read the expression as a text.",
+   "now": "Tries the learner's rules with made-up numbers (promtool test rules): both copies down, no target at all, one copy down, old and fresh arrivals. Then it stops the feed for a moment.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "tests/ch23.py (busroute_crd, route_operator)",
+   "was": "Looked at three rules of the schema, and at the operator only from the outside.",
+   "now": "Offers 15 good and bad routes as dry runs, deletes a ConfigMap, adds and removes a route, and refuses rights that are wider than the table.",
+   "kind": "check too loose"
+  },
+  {
+   "where": "starter|solution/22-helm and 24-ship/charts/busboard/templates/api.yaml:11, values.yaml, values.schema.json",
+   "was": "The chart set replicas, which chapter 13's autoscaler owns: helm upgrade failed with a conflict when it had scaled.",
+   "now": "replicas is written only when api.autoscaling is off (the lesson uses it to explain 'if'); the upgrade was tried with four copies running.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/22-helm.md:87-89, values.schema.json",
+   "was": "The page implied that the schema catches a misspelt name. It did not.",
+   "now": "additionalProperties: false in every object of the schema, and the learner tries api.replcas=3 himself.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/22-helm.md:35-48",
+   "was": "Template signs, if, range, define, the dot, the dash and values files were used or needed, and not explained.",
+   "now": "A step with a small chart of the library: the template next to its result, and a table of every sign. A values file is used for the second city, helm get values and helm get manifest are shown, and so is what an upgrade forgets.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/22-helm.md:4-5 and 106-119",
+   "was": "The promised second city never came. The failed install was shown without its command.",
+   "now": "Pune is rendered from the same chart with its own values file (another node port), and compared; a step finds out what the chart expects to be there. (This machine has room for one Busboard, and the page says so.) Both failing installs are run blocks, followed by helm list.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/22-helm.md:166-169",
+   "was": "'Lab machines cannot reach either' was wrong: Docker Hub is an OCI registry.",
+   "now": "The learner reads a real chart from there (Envoy Gateway v1.10.1) before trusting it.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/24-ship.md:58-73, setup/24-ship.sh",
+   "was": "All three repairs were printed; the learner diagnosed nothing.",
+   "now": "The checklist names the symptom only, a small example shows the three questions (is it there, does it differ from its file, has somebody set a field that no file names), and the learner finds the three changes. The commands are gone from the page.",
+   "kind": "task"
+  },
+  {
+   "where": "chapters/24-ship.md:163 and 166",
+   "was": "'every topic ... this course is its syllabus' (CKAD).",
+   "now": "'Most of it', and the four things that need more practice are named, with a short explanation of API versions that go away.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/18-network-policy.md:182-183 and chapter 1 (cgroupDriver)",
+   "was": "Named in syllabus/kubernetes-from-zero.json as wrong facts.",
+   "now": "18: corrected with what was measured on this cluster. cgroupDriver: see report_was_wrong.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/00-first-pod.md:24, 52, 79, 117",
+   "was": "'Pod' was used six steps before it was explained.",
+   "now": "Explained in the story, at its first use.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/00-first-pod.md:48-57 and others",
+   "was": "No diagram in 25 chapters.",
+   "now": "Animated traces (tables) in 14 places: a pod's way from kubectl to the node, a rolling update, a request through the Gateway, a drain with a budget, the life of an alert, a generated ConfigMap, the operator's loop, and others. No images were made.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/00-first-pod.md:76 and all chapters",
+   "was": "'Kubernetes 1.37 (the current version)'.",
+   "now": "This machine runs 1.37 (k3s v1.37.4, the newest stable k3s); 1.38 came out on 16 December 2026; both exams are on 1.37, supported until October 2027.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/11-resources.md:128-142, 217-222, 247-255",
+   "was": "The demonstrations of throttling, of its resize and of the refused pod had output and no command.",
+   "now": "Run blocks with spin.yaml and greedy.yaml (new starter files); all numbers captured again.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/11-resources.md:49-50",
+   "was": "'Chapter 0 found the kubelet setting exactly those numbers.' It did not.",
+   "now": "The numbers are shown here, with their command.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/11-resources.md:174-176, 226-232",
+   "was": "A block one level too high ended in a rollout that never finishes, watched by a command that threw its output away.",
+   "now": "Every rollout status prints; the slip is described with its real message, and Check recognises it.",
+   "kind": "stuck"
+  },
+  {
+   "where": "all chapters",
+   "was": "Commands hid their errors with 2>/dev/null or >/dev/null, or cut the part that explains.",
+   "now": "Errors are visible; where one is hidden on purpose, the page says so.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/16-rbac.md, chapters/17-pod-security.md (first apply of the task)",
+   "was": "Everything was restarted and waited for through '| tail -1': more than half a minute without a sign of life, as if the terminal hung.",
+   "now": "The commands print each step of the rollout. Found by the command runner, as were a DNS answer and a list of autoscaler events that were sometimes cut short (chapters 4 and 13).",
+   "kind": "stuck"
+  },
+  {
+   "where": "all 25 chapters, lab.yaml (examples and hints)",
+   "was": "Many tasks printed the finished manifest or command (first-pod to ship).",
+   "now": "Each task gives the goal, the names and the cases that must work. The technique is shown before on another example, the public library. Hints climb and hold no solution line.",
+   "kind": "task"
+  },
+  {
+   "where": "all 25 chapters",
+   "was": "Quiz: the right option was the longest in 69 of 71 questions and stood in second place 62 times.",
+   "now": "New options, equally long and plausible, right ones spread over the places; explanations name no place.",
+   "kind": "quiz"
+  },
+  {
+   "where": "all chapters",
+   "was": "Outputs were from 9 December and older images.",
+   "now": "Every block was run again on this machine, in the order of the lesson, and its output taken over.",
+   "kind": "version"
+  },
+  {
+   "where": "chapters/11-resources.md:285-287",
+   "was": "'up to five minutes for its next try' after a resize.",
+   "now": "Measured with a hog in its back-off: the resize starts it at once.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/00-first-pod.md:43-45, 98-111, 106-107",
+   "was": "Controllers 'every few seconds'; a silent first build; old image sizes.",
+   "now": "Controllers react when something changes; build.sh says what it is doing; sizes measured again.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/24-ship.md:62 and 177, tests/ch24.py",
+   "was": "apply does not bring a suspended CronJob back, which was not said; '0 of 9 items passed' when eight were right.",
+   "now": "It is the third question of the drift step, and a quiz question; the message counts every item that passes.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/18-network-policy.md",
+   "was": "Not said: on this cluster a new pod can send anywhere for about its first half second.",
+   "now": "Measured and said, with what it means for a real cluster.",
+   "kind": "untrue"
+  },
+  {
+   "where": "tests/common.py (probe)",
+   "was": "Check's own test pods could fail on a full quota, and one that carried a component's label became an endpoint of the real Service for a moment.",
+   "now": "They are small, wait for room in the quota, say it when there is none, and never count as ready.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/22-helm.md:116-117 and 203-209 (quiz)",
+   "was": "Said that helm uninstall of the failed first install deletes all of Busboard. Tried: Helm 4.3.3 leaves alone everything that the release does not own yet, and the board stays.",
+   "now": "The claim is gone. The step explains the two flags, and why helm upgrade --install is the next command: a second install answers 'cannot reuse a name that is still in use', a rollback 'release has no 0 version' (both tried). The quiz asks for that.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/20-observability.md:22-53",
+   "was": "The step should show 20 requests in the logs. With the last ten lines of each pod most of them are lost behind health checks, and two had gone to the canary of chapter 15, which nobody mentioned.",
+   "now": "All lines are read, 18 of 20 are found, and the page asks where the other two are: a second selector finds them.",
+   "kind": "untrue"
+  },
+  {
+   "where": "setup/*.sh, tests/check.py",
+   "was": "Found while repairing. HOME is /home/learner for root too, so helm, docker and kubectl in a setup or in Check left folders of root's in the learner's home. The learner's own helm show chart then ended with 'permission denied'.",
+   "now": "HOME=/root for everything that runs as root.",
+   "kind": "stuck"
+  },
+  {
+   "where": "tests/ch24.py, 24-ship/release_check.py (monitoring)",
+   "was": "Right after a release the drill failed at 'monitoring': Prometheus needs up to half a minute to find new pods.",
+   "now": "The item waits up to a minute.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/ch22.py (messages)",
+   "was": "'helm lint finds errors in the chart', without where or why. A release that was stopped halfway got advice that does not work for it.",
+   "now": "Six kinds of mistakes in the chart have a message of their own (left edge, unknown name, braces, broken JSON, unknown rule, a label that comes out empty), and pending releases theirs. Each was made on purpose and tried.",
+   "kind": "other"
+  },
+  {
+   "where": "tests/common.py (from_file)",
+   "was": "Found while repairing. An empty `annotations:` or `labels:` line in a learner's file made Check stop with a Python error.",
+   "now": "Empty blocks are read as absent, and the learner gets the ordinary message.",
+   "kind": "check too strict"
+  },
+  {
+   "where": "tests/ch02.py, ch03.py, ch04.py, ch13.py, ch14.py, ch15.py (messages)",
+   "was": "Found while trying wrong answers by hand. A few messages pointed to the wrong place: a missing sidecar, a Job whose program fails, a Service that selects nothing, a reason written into the pod template, a misspelt gateway class, a wrong password in the backup.",
+   "now": "Each says what is there and what it should be, and quotes the program's own error where there is one.",
+   "kind": "other"
+  },
+  {
+   "where": "chapters/12-rolling-updates.md",
+   "was": "The way back from a hotfix with kubectl apply was said to remove a variable that no file names.",
+   "now": "Tried: apply leaves it, kubectl replace removes it. The page explains why.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/22-helm.md:354-355, tests/ch22.py (release_lifecycle)",
+   "was": "A takeover that is cut off in the middle (a closed terminal) leaves a release that is pending with no good revision behind it. The page and Check said 'roll back to the last good one', which does not exist then, and Helm refuses every further command: the learner was stuck.",
+   "now": "Check looks into the history. With a good revision it says 'roll back'; without one it gives the command that removes Helm's note of the unfinished revision (a Secret, chosen by its status label), and then step 1 again. The page says the same, for pending-upgrade and pending-install. Tried on a machine, both kinds, up to the green Check.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/07-postgres.md:210 and 256, starter/07-postgres/k8s/migrate.yaml:12, tests/ch07.py, lab.yaml (first hint of migrate_job), starter/14-backups/k8s/db-backup.yaml:14, tests/ch14.py",
+   "was": "backoffLimit was explained as the number of failed tries. With 4 the Job gives up at the fifth failure: a learner who takes the words as they stand writes 3, and Check refuses it.",
+   "now": "'How many more times to try after the first failure', in the lesson, the task, the hint, both starter comments and the messages. Measured on the cluster with a limit of 2: three tries, with OnFailure and with Never, then BackoffLimitExceeded.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/19-disruptions.md:396-398",
+   "was": "'Draining existed from the first releases of Kubernetes.'",
+   "now": "kubectl drain and cordon came with 1.2 (March 2016) and deleted the pods; since 1.5 (December 2016) drain asks for evictions, so that budgets count. Sources: CHANGELOG-1.2 and CHANGELOG-1.5, and the source of the command in 1.2, 1.4 and 1.5.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/16-rbac.md:242-243",
+   "was": "Said that every signed-in identity may read the cluster's public certificates.",
+   "now": "Every ServiceAccount may (group system:serviceaccounts); every signed-in identity may ask who it is and what it may do. Read from the two ClusterRoleBindings on the cluster.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/20-observability.md:86-87, 296 and 301",
+   "was": "'Every 15 seconds' sounded like a rule of Prometheus.",
+   "now": "The default is one minute, for scraping and for the rules; 15 seconds is what this chapter's own configuration says, and the page names the setting.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/15-gateway.md:270, chapters/11-resources.md:147-149",
+   "was": "'An estimated four in ten clusters' without a source; 'a later report' without a year.",
+   "now": "Wiz counted more than 41% of the clusters that face the internet; Cast AI's reports are of 2025 (CPU 10%, memory 23%) and 2026 (8% and 20%), and the page says that the company sells tools against the gap; Datadog's number is of 2025. All read on the companies' own pages. The 851 lines and 21 CRDs in chapter 22 were measured again: right.",
+   "kind": "untrue"
+  },
+  {
+   "where": "chapters/12-rolling-updates.md:304 (A bad hotfix)",
+   "was": "The block changed the Deployment twice in the same moment (set env, then annotate). On a busy computer the controller then loses its note that an update has begun: every line says NewReplicaSetAvailable, the update is never called failed, and 'kubectl rollout status' waits for ever. Seen in the coordinator's full run of 24 December.",
+   "now": "Three seconds between the two commands, with the reason in one sentence. Tried 30 times with a test Deployment: 0 to 5 ms apart, 4 of 9 lost the note; 10 ms to 3 s apart, 0 of 21. The whole chapter was run again on a machine, and the step prints what the page shows.",
+   "kind": "stuck"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "syllabus/kubernetes-from-zero.json",
+   "what": "Gaps that need chapters of their own: a pipeline with GitOps and a private registry, TLS at the Gateway, building and upgrading a cluster, many nodes",
+   "why": "The brief allows no new chapters. Chapter 24 names them honestly as the next things to practise."
+  },
+  {
+   "where": "chapters/22-helm.md (second city)",
+   "what": "Pune is rendered and compared, not installed",
+   "why": "The machine has 2 GB, and two Busboards need about 2.5 GB. The page says so."
+  },
+  {
+   "where": "chapters 15, 19 and 22 (second round, ideas of the coordinator's topic check: 23 covered, 10 partly, 2 missing of 35)",
+   "what": "A running step for nodeSelector (label the node, then a pod that asks for the label), an Ingress with two paths that the learner changes himself, and a stranger's chart rendered with the learner's own values",
+   "why": "Left for round 2, after the second learner's report, as the coordinator asked."
+  },
+  {
+   "where": "first box of the chapters 1 to 24",
+   "what": "A learner who skips chapters on the same machine (7, then 11) keeps the board of chapter 7: chapter 11 then waits for web-config, which chapter 8 makes. The box names the command that builds the chapter's start, but not that it is also for this case",
+   "why": "Found on 24 December by a test run that skipped chapters, after the coordinator had asked me to finish. A few words in each box would do ('also when you skipped chapters')."
+  }
+ ],
+ "report_was_wrong": [
+  {
+   "what": "cgroupDriver is refused by Kubernetes 1.38 (syllabus file)",
+   "evidence": "CHANGELOG-1.38: the fallback to the kubelet's cgroupDriver is planned to go in 1.39 (PR 144484); the kubelet of v1.38.0 still reads it. The lesson was right, and now says what is planned."
+  },
+  {
+   "what": "A JSON merge patch works for chapter 11's hog",
+   "evidence": "The lesson's patch names one resource of the container and leaves the image out. With --type merge the list is replaced and the API server refuses it. A patch that repeats the whole container works; the page says this now."
+  }
+ ],
+ "outside": [
+  {
+   "file": "nothing is open",
+   "change": "Everything that I had asked for outside the lab is done already: the banner while a setup runs (e566a55c), Reset lab waits for a machine that is still ending (35015c9b, 2a65e2a3), and the test tool takes the shared mirror off a lab's network and removes the network (quality/machine.py)."
+  },
+  {
+   "file": "Docker networks on this computer (no code)",
+   "change": "Test runs from before that repair left their empty networks behind (66 with this lab's name, from all test runs together, not only mine). I did not touch them. The app's own networks_job (app/jobs.py) detaches the mirror and removes them."
+  }
+ ],
+ "tests": {
+  "validate": "After the last change (24 December, 20:30): '✓ kubernetes-from-zero', '1 of 1 labs valid'. No em dash in the lab.",
+  "test_lab": "Whole lab, 25 chapters and 50 tasks, one machine, 1132 s (10:34): '✓ kubernetes-from-zero: starter fails every task, solution passes every task'. The coordinator's own full run after that was green, too. Again for the eight chapters changed since 11:00, in five blocks on fresh machines (12:53 to 13:20): helm / backups, gateway, rbac / postgres / resources / disruptions, observability: starter 0/2 and solution 2/2 in each chapter, the same line each time.",
+  "cmds": "25 chapters, each on a fresh machine: 265 commands and 25 times Check, 'all 2 tasks pass' each time. 250 commands end with 0; 15 end with an error: 13 are errors that the lesson shows on purpose, 2 come from the runner, which puts the whole solution in place at the first task (chapter 7 'already exists', chapter 12 kubectl diff). The commands in the lessons are still exactly those that ran, except the changed block in chapter 12: all 12 commands of that chapter were run again afterwards (20:20 to 20:29), and both tasks pass.",
+  "answers_tried_by_hand": "More than 200 right and wrong answers in all 25 chapters. On 24 December also: a takeover cut off in the middle, as pending-upgrade and as pending-install, each followed by the advice of Check up to the green result; an upgrade cut off with a good revision behind it; two failing Jobs with a limit of 2 (three tries each)."
+ },
+ "quiz": {
+  "questions": 72,
+  "longest_right_before": 69,
+  "longest_right_after": 24,
+  "places_after": [
+   25,
+   23,
+   24
+  ]
+ },
+ "model_spend_note": "No model was called: this is not an AI lab.",
+ "decisions": [
+  "Every chapter's setup calls one builder, /lab/setup/busboard.sh N --if-missing. It builds Busboard as chapter N finds it, from finished manifests that are in the image (setup/busboard/). It never removes a Busboard that is there; only the learner's own call without --if-missing does that, and each chapter says so.",
+  "The builder runs inside the chapter's setup, not as a first command of the lesson: a learner who opens a chapter directly sees a working board before the first line is read. Late chapters need one to three minutes on a new machine; the first box of each chapter says it.",
+  "Chapters 10 and 11 plant their faults from their own copies of the manifests, so that a repaired board can be broken again with one command.",
+  "The manifests of chapters 14 to 21 keep `replicas: 2`, and the page explains why the autoscaler and the file do not fight there. The Helm chart leaves the field out while `api.autoscaling` is on.",
+  "Chapter 12: what saves the requests is the pause before a pod stops (preStop). It was measured with a script that the learner has too. minReadySeconds stayed in the text only with what it really does.",
+  "Chapter 12: `kubectl apply` does not take back a variable that no file names. The step uses `kubectl replace`, and chapter 24 comes back to the same point.",
+  "Chapter 18: the two starter policies let everybody in, and the second task is about closing them. Before, nothing could be seen, because the senders' own rules blocked the traffic already.",
+  "Chapter 20: Check runs unit tests of the alert rules (promtool) with made-up numbers, and does not read the expressions as text.",
+  "Chapter 22: a small practice chart (the library) carries the explanations. The second city is rendered and compared, not installed: the machine has no room for two Busboards.",
+  "Chapter 23: Check offers 15 routes as dry runs and does not compare the schema with the solution's.",
+  "Chapter 24: the checklist names symptoms only. The learner writes a report of the drill, and Check compares it with the cluster.",
+  "Check's own test pods never become ready, carry a mark, and wait for room in the quota, so that they do not disturb the board that they look at.",
+  "Animated traces and tables instead of new images, because no new images are allowed.",
+  "DaemonSets, API versions that go away and imagePullSecrets are explained in one or two sentences each, because new chapters are not allowed.",
+  "minAvailable: 1 is accepted for the database's budget: with one copy it means the same as maxUnavailable: 0."
+ ],
+ "own_mistakes": [
+  "While testing chapter 21 by hand, a wrong variable in my own test script (try21.sh) ran a clean-up about ten times on this computer, in the folder /tmp, instead of inside the lab machine: rm -rf with the names base, overlays, '&&', cp, /tmp/k/base, /tmp/k/overlays, run and the text of the command. I found no sign that anything with these names existed in /tmp, and no other script of the night uses them, but I cannot prove it. It never ran anywhere else. The variable was renamed and is read-only now, and the tests run in an empty folder of their own.",
+  "At about 10:38 I removed a machine that was not mine: labtest-521bdb-kubernetes-from-zero with its -packages, the machine of the second learner's test (chapter api-objects), while it was in use. I had taken it for a leftover of my own run because of its start time, and had not compared the ids. The cluster in it was lost; the files in its workspace were not touched. I told the coordinator at once, and the tester began the chapter again. Since then I removed only machines whose ids stood in my own logs.",
+  "At 12:41 I started test-lab for eight chapters that are not neighbours on one machine. The builder leaves an existing Busboard alone, so chapter 11 got the board of chapter 7 and waited for things from chapters 8 and 12. I stopped my own run after eleven minutes and ran the chapters in blocks of neighbours instead, each on a fresh machine. It cost time and memory, nothing else."
+ ]
+}

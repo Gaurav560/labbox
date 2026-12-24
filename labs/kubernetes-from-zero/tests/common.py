@@ -2,6 +2,7 @@
 answer files, and kind failures that say what to look at."""
 import json
 import os
+import re
 import subprocess
 import time
 import urllib.error
@@ -36,6 +37,16 @@ def items(kind: str, ns: str | None = NS, selector: str | None = None) -> list[d
     return json.loads(r.stdout)["items"] if r.returncode == 0 else []
 
 
+def endpoints(service: str, ns: str = NS) -> list[str]:
+    """The ready pods behind a Service, as address:port."""
+    out = []
+    for s in items("endpointslices", ns, f"kubernetes.io/service-name={service}"):
+        for e in s.get("endpoints") or []:
+            if e.get("conditions", {}).get("ready"):
+                out += [f"{a}:{p.get('port')}" for a in e.get("addresses", []) for p in s.get("ports") or []]
+    return out
+
+
 def need(kind: str, name: str, ns: str | None = NS, how: str = "") -> dict:
     obj = get(kind, name, ns)
     if obj is None:
@@ -55,24 +66,62 @@ def is_ready(pod: dict) -> bool:
 def wait_rollout(kind: str, name: str, ns: str = NS, timeout: int = 120) -> None:
     r = kubectl("rollout", "status", f"{kind}/{name}", "-n", ns, f"--timeout={timeout}s", timeout=timeout + 15)
     if r.returncode != 0:
-        raise Fail(f"{kind} {name} did not finish rolling out within {timeout} s: {(r.stderr or r.stdout).strip()[-250:]} "
-                   f"Look at `kubectl get pods -n {ns}` and `kubectl describe` the pod that is not Ready.")
+        labels = (get(kind, name, ns) or {}).get("spec", {}).get("selector", {}).get("matchLabels", {})
+        pods = pods_of(",".join(f"{k}={v}" for k, v in labels.items()), ns) if labels else []
+        stuck = sorted((p for p in pods if not is_ready(p)), key=lambda p: p["metadata"]["creationTimestamp"])
+        why = f"its pod {stuck[-1]['metadata']['name']} is not ready ({pod_problem(stuck[-1])})" if stuck else (r.stderr or r.stdout).strip()[-250:]
+        raise Fail(f"{kind} {name} did not finish rolling out within {timeout} s: {why}. "
+                   f"Look at `kubectl get pods -n {ns}` and `kubectl describe` the pod that is not Ready.",
+                   expected="every pod ready", actual=f"{len(pods) - len(stuck)} of {len(pods)} pods ready")
+
+
+def last_words(pod: dict, container: str) -> str:
+    """The last line that a container printed before it stopped, as ` Its last line: ...`, or nothing."""
+    m = pod.get("metadata", {})
+    for extra in (["--previous"], []):
+        r = kubectl("logs", m.get("name", ""), "-n", m.get("namespace", NS), "-c", container, "--tail=1", *extra)
+        if r.returncode == 0 and r.stdout.strip():
+            return f". Its last line: {r.stdout.strip()[-200:]}"
+    return ""
 
 
 def pod_problem(pod: dict) -> str:
     """One line on why a pod is not ready: the waiting reason, the last exit, or its phase."""
     st = pod.get("status", {})
     for c in st.get("initContainerStatuses", []) + st.get("containerStatuses", []):
-        w = c.get("state", {}).get("waiting")
+        w, t = c.get("state", {}).get("waiting"), c.get("lastState", {}).get("terminated")
+        if w and w.get("reason") == "CrashLoopBackOff" and t:
+            return (f"container {c['name']} starts and stops again and again, exit code {t.get('exitCode')} ({t.get('reason')})"
+                    + last_words(pod, c["name"]))
         if w:
             return f"container {c['name']} is waiting: {w.get('reason')} {(w.get('message') or '')[:160]}".strip()
-        t = c.get("lastState", {}).get("terminated")
-        if t and c.get("restartCount"):
-            return f"container {c['name']} restarted {c['restartCount']} times, last exit code {t.get('exitCode')} ({t.get('reason')})"
+        ended = c.get("state", {}).get("terminated") or {}
+        if ended.get("exitCode"):
+            return f"container {c['name']} ended with exit code {ended['exitCode']} ({ended.get('reason')})" + last_words(pod, c["name"])
+        if t and c.get("restartCount") and not c.get("ready"):
+            return (f"container {c['name']} restarted {c['restartCount']} times, last exit code {t.get('exitCode')} ({t.get('reason')})"
+                    + last_words(pod, c["name"]))
     for cond in st.get("conditions", []):
         if cond.get("status") == "False" and cond.get("message"):
             return f"{cond['type']}: {cond['message'][:160]}"
     return f"phase {st.get('phase')}"
+
+
+def _create_probe(pod: dict, ns: str, wait: float = 45) -> None:
+    """Create the pod. When the namespace's quota is full it waits: finished pods give their memory back after some seconds."""
+    deadline = time.time() + wait
+    while True:
+        r = kubectl("create", "-f", "-", stdin=json.dumps(pod))
+        said = (r.stderr or r.stdout).strip()
+        if r.returncode == 0:
+            return
+        if "exceeded quota" not in said:
+            raise Fail(f"Check could not start its small test pod in {ns}: {said[-300:]}")
+        if time.time() >= deadline:
+            raise Fail(f"The quota of the namespace {ns} is full, so Check cannot start its small test pod (32 MiB). `kubectl describe resourcequota -n {ns}` "
+                       "shows what is used. Delete pods that you started for a try, or wait until the autoscaler has taken its extra copies away, and press "
+                       "Check again.", expected="room for one small pod", actual=said[-200:])
+        time.sleep(2)
 
 
 def probe(cmd: list[str], ns: str = NS, labels: dict | None = None, timeout: int = 60, image: str = "busybox:1.37") -> tuple[int, str]:
@@ -83,11 +132,13 @@ def probe(cmd: list[str], ns: str = NS, labels: dict | None = None, timeout: int
            "metadata": {"name": name, "namespace": ns, "labels": {"labbox.check": "1", **(labels or {})}},
            "spec": {"restartPolicy": "Never", "automountServiceAccountToken": False,
                     "securityContext": {"runAsNonRoot": True, "runAsUser": 65534, "seccompProfile": {"type": "RuntimeDefault"}},
+                    # Never ready: it wears a component's label, and must not get real requests from that component's Service.
                     "containers": [{"name": "probe", "image": image, "command": cmd,
+                                    "readinessProbe": {"exec": {"command": ["false"]}, "periodSeconds": 600},
                                     "securityContext": {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}},
                                     "resources": {"requests": {"cpu": "10m", "memory": "16Mi"},
-                                                  "limits": {"cpu": "200m", "memory": "64Mi"}}}]}}
-    kubectl("apply", "-f", "-", stdin=json.dumps(pod), check=True)
+                                                  "limits": {"cpu": "200m", "memory": "32Mi" if image.startswith("busybox") else "64Mi"}}}]}}
+    _create_probe(pod, ns)
     try:
         deadline = time.time() + timeout
         while time.time() < deadline:
@@ -134,5 +185,81 @@ def answers(path: str) -> dict:
     return out
 
 
+def without_empty(x):
+    """The same object without its empty fields: a line `annotations:` with nothing below it means the same as no such line."""
+    if isinstance(x, dict):
+        return {k: without_empty(v) for k, v in x.items() if v is not None}
+    return [without_empty(v) for v in x] if isinstance(x, list) else x
+
+
+def from_file(path: str) -> list[dict]:
+    """The objects a manifest describes, read by kubectl itself (nothing is sent to the cluster to be stored)."""
+    name = os.path.relpath(path)
+    if not os.path.isfile(path):
+        raise Fail(f"{name} is missing.", expected=name, actual="no such file")
+    r = kubectl("create", "--dry-run=client", "-o", "json", "-f", path)
+    if r.returncode != 0:
+        raise Fail(f"kubectl cannot read {name}: {(r.stderr or r.stdout).strip()[-300:]}", expected="a valid manifest")
+    out, text, dec = [], r.stdout.strip(), json.JSONDecoder()
+    while text:
+        obj, end = dec.raw_decode(text)
+        out += without_empty(obj["items"] if obj.get("kind") == "List" else [obj])
+        text = text[end:].strip()
+    return out
+
+
+UNITS = {"n": 1e-9, "u": 1e-6, "m": 1e-3, "": 1, "k": 1e3, "M": 1e6, "G": 1e9, "T": 1e12, "Ki": 2**10, "Mi": 2**20, "Gi": 2**30, "Ti": 2**40}
+
+
+def quantity(text) -> float | None:
+    """A Kubernetes quantity as a number of cores or bytes (0.5 and 500m are equal, so are 256Mi and 268435456)."""
+    m = re.fullmatch(r"([0-9.]+(?:[eE][+-]?[0-9]+)?)([A-Za-z]*)", str(text if text is not None else "").strip())
+    return float(m.group(1)) * UNITS[m.group(2)] if m and m.group(2) in UNITS else None
+
+
 def image_exists(ref: str) -> bool:
     return subprocess.run(["docker", "image", "inspect", ref], capture_output=True).returncode == 0
+
+
+# ---------- what a chapter builds on ----------
+# (the chapter that makes it, the object as `kubectl get -o name` prints it). Objects that a later chapter takes away on
+# purpose are not here.
+BASE = [(3, "deployment.apps/api"), (4, "service/api"), (4, "deployment.apps/cache"), (4, "service/cache"),
+        (5, "deployment.apps/feed"), (5, "secret/feed-token"), (6, "persistentvolumeclaim/cache-data"),
+        (7, "statefulset.apps/db"), (7, "secret/db-credentials"), (8, "deployment.apps/web"), (8, "service/web"),
+        (14, "cronjob.batch/db-backup"), (15, "gateway.gateway.networking.k8s.io/busboard"),
+        (15, "httproute.gateway.networking.k8s.io/board")]
+BUILDER = "/lab/setup/busboard.sh"
+
+
+def cluster_problem() -> str:
+    """A message when the cluster itself does not answer, or nothing."""
+    r = kubectl("get", "--raw", "/readyz", timeout=60)
+    if r.returncode == 0:
+        return ""
+    return ("The cluster's API server does not answer, so nothing can be checked. It starts together with this machine: "
+            "wait half a minute, run `kubectl get nodes` until it says Ready, then press Check again. "
+            f"(kubectl said: {(r.stderr or r.stdout).strip()[-200:]})")
+
+
+def missing_base(number: int) -> str:
+    """A message when chapter `number` builds on parts of Busboard that this cluster does not have, or nothing."""
+    if number < 2:
+        return ""
+    rebuild = (f"`bash {BUILDER} {number}` builds Busboard as this chapter starts with it, in a few minutes"
+               if os.path.isfile(BUILDER) else "Press Reset lab and open this chapter again: the page then builds it for you")
+    there = set()
+    kinds = "pods,deployments,statefulsets,services,secrets,persistentvolumeclaims,cronjobs"
+    for k in [kinds] + (["gateways,httproutes"] if number > 15 else []):
+        there |= set(kubectl("get", k, "-n", NS, "-o", "name").stdout.split())
+    if not any(n.startswith(("pod/", "deployment.apps/", "statefulset.apps/")) for n in there):
+        return (f"There is no Busboard on this cluster: nothing runs in the namespace {NS}, and this chapter builds on it. "
+                f"{rebuild}. Your files stay as they are.")
+    gone = [(c, n) for c, n in BASE if c < number and n not in there]
+    if not gone:
+        return ""
+    names = ", ".join(f"{n.split('.')[0].split('/')[0]}/{n.split('/')[1]} (chapter {c})" for c, n in gone[:4])
+    more = f" and {len(gone) - 4} more" if len(gone) > 4 else ""
+    return (f"This chapter builds on Busboard as the chapter before it left it, and the cluster has no {names}{more}. "
+            "If you deleted it, apply that chapter's file again. If you skipped chapters: "
+            f"{rebuild}. That replaces what runs in the cluster; your files stay as they are.")

@@ -11,6 +11,13 @@ The answer to both is **probes**: small checks the kubelet runs against each con
 different questions. Asking the wrong question is one of the most common ways teams turn a small outage into a big one,
 and you will do exactly that first, on purpose.
 
+:::tip
+**This chapter starts** with the whole of Busboard in the namespace `busboard`: web, API, feed, Redis and Postgres, as
+chapter 8 left them. On a machine without it (after Reset lab, or when you open this chapter first) the page makes it for
+you, in a minute or two. To put the cluster back to this start at any time: `bash /lab/setup/busboard.sh 9`. Your files in
+`/workspace` stay.
+:::
+
 :::mission
 Learn the three probes and what each does on failure, watch a liveness probe that checks the database restart healthy
 API pods in a loop during a database outage, then give the API the right probes and survive the same outage without a
@@ -25,7 +32,9 @@ single restart.
 | **readiness** | can this copy serve requests **right now**? | removes the pod from its Services' endpoints (no traffic), **does not restart** it; adds it back when the probe passes again | `/health/ready`: are Postgres and Redis reachable? |
 | **liveness** | is this program **broken beyond repair** without a restart? | **restarts** the container | `/health`: does the process answer at all? |
 
-Railways once checked trains the same way. A wheel tapper walked the length of a train and struck each wheel with a long hammer: a sound wheel rang clear, a cracked one sounded dull. A small question, asked again and again, that tells healthy from broken without taking anything apart. That is a probe.
+Railways once checked trains the same way. A wheel tapper walked the length of a train and struck each wheel with a long
+hammer: a sound wheel rang clear, a cracked one sounded dull. A small question, asked again and again, that tells healthy
+from broken without taking anything apart. That is a probe.
 
 :::photo{src="/lesson-images/kubernetes/wheel-tapper.webp" alt="A railway worker in blue overalls walking beside a long passenger train at a station, checking along the wheels" credit="Monkeypuzzle" license="CC BY-SA 3.0" source="https://commons.wikimedia.org/wiki/File%3AWheel_tapper.jpg"}
 A wheel tapper at work beside a train in Bulgaria.
@@ -46,10 +55,38 @@ timing fields:
 So a liveness probe acts after about `periodSeconds x failureThreshold` seconds of failures, and a startup probe
 allows up to `periodSeconds x failureThreshold` seconds for the program to start.
 
+Here are all three on the public library's search service. It listens on port 9200, answers `/ping` as long as its process
+runs, and `/ready` when its index is loaded, which can take two minutes:
+
+```yaml
+      containers:
+        - name: search
+          image: library-search:4.0
+          startupProbe:                 # has it started? every 5 s, for up to 24 x 5 s = 2 minutes
+            httpGet:
+              path: /ping
+              port: 9200
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:               # can it serve now? out of the Service after 3 x 10 s
+            httpGet:
+              path: /ready
+              port: 9200
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:                # is the process itself alive? a restart after 3 x 20 s without an answer
+            httpGet:
+              path: /ping
+              port: 9200
+            periodSeconds: 20
+            failureThreshold: 3
+```
+
 The rule that matters most: **liveness asks only about the process itself**. A restart fixes a stuck process; it
 cannot fix a database that is down, a full disk or a slow network. If liveness depends on anything outside the
 container, an outage of that thing makes Kubernetes restart every healthy copy at once, again and again: a **cascading
-failure**, which the Kubernetes documentation itself warns about.
+failure**, which the Kubernetes documentation warns about.
 
 One more thing the API image carries: the Docker course gave it a `HEALTHCHECK`. Kubernetes ignores image
 healthchecks, and on this cluster they are even switched off when the container is made:
@@ -65,14 +102,14 @@ docker inspect -f "{{json .Config.Healthcheck.Test}}" $(docker ps -q --filter na
 Probes replace it.
 :::
 
-:::step{type=predict title="Guess first" file="09-probes/k8s/api.yaml" line="34-41"}
+:::step{type=predict title="Guess first" file="09-probes/k8s/api.yaml" line="36-41"}
 :::question
 `09-probes/k8s/api.yaml` has a liveness probe on `/health/ready`, which answers 503 when Postgres is down. You stop
 Postgres for 90 seconds. What happens to the two API pods?
 :::
-- [ ] Nothing: they keep running and report not ready
-- [x] Each is restarted every 15 seconds or so, and soon waits in CrashLoopBackOff, though nothing is wrong with them
-- [ ] They are deleted and replaced by new pods
+- [ ] They keep running, and only report that they are not ready
+- [x] They are restarted again and again, though nothing is wrong with them
+- [ ] They are deleted, and new pods wait until Postgres is back
 :::explain
 Three failures 5 seconds apart, and the kubelet restarts the container. The restarted API also cannot reach Postgres,
 so it fails again. Restarting cannot fix Postgres.
@@ -81,27 +118,38 @@ so it fails again. Restarting cannot fix Postgres.
 
 :::step{type=try title="The cascade, on purpose"}
 Apply the starter's Deployment, with its liveness probe copied from a blog post, then stop Postgres (scale its
-StatefulSet to zero) and watch for 90 seconds:
+StatefulSet to zero) and look at the API's pods every 25 seconds:
 
 ```bash run
-cd /workspace/09-probes && kubectl apply -f k8s/api.yaml && kubectl rollout status deployment/api -n busboard >/dev/null && kubectl scale statefulset/db -n busboard --replicas=0 && for t in 30 60 90; do sleep 30; echo "--- after ${t}s"; kubectl get pods -n busboard -l app.kubernetes.io/component=api --no-headers; done
+cd /workspace/09-probes && kubectl apply -f k8s/api.yaml && kubectl rollout status deployment/api -n busboard --timeout=90s && kubectl scale statefulset/db -n busboard --replicas=0
+for t in 25 50 75 100; do sleep 25; echo "--- after ${t} s"; kubectl get pods -n busboard -l app.kubernetes.io/component=api --no-headers; done
 ```
 
 ```text
 deployment.apps/api configured
+Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+deployment "api" successfully rolled out
 statefulset.apps/db scaled
---- after 30s
-api-65c9d4dbd4-5kkpb   1/1   Running   2 (2s ago)   32s
-api-65c9d4dbd4-rzvr4   1/1   Running   2 (1s ago)   31s
---- after 60s
-api-65c9d4dbd4-5kkpb   0/1   CrashLoopBackOff   3 (2s ago)   62s
-api-65c9d4dbd4-rzvr4   0/1   CrashLoopBackOff   3 (1s ago)   61s
---- after 90s
-api-65c9d4dbd4-5kkpb   1/1   Running   4 (32s ago)   92s
-api-65c9d4dbd4-rzvr4   1/1   Running   4 (31s ago)   91s
+--- after 25 s
+api-5cb47c86d5-frp42   1/1   Running   1 (11s ago)   32s
+api-5cb47c86d5-ldjt6   1/1   Running   1 (13s ago)   29s
+--- after 50 s
+api-5cb47c86d5-frp42   1/1   Running   3 (3s ago)   57s
+api-5cb47c86d5-ldjt6   1/1   Running   3 (8s ago)   54s
+--- after 75 s
+api-5cb47c86d5-frp42   0/1   CrashLoopBackOff   3 (16s ago)   82s
+api-5cb47c86d5-ldjt6   0/1   CrashLoopBackOff   3 (18s ago)   79s
+--- after 100 s
+api-5cb47c86d5-frp42   1/1   Running   4 (41s ago)   107s
+api-5cb47c86d5-ldjt6   1/1   Running   5 (3s ago)    104s
 ```
 
-Four restarts each in 90 seconds, and a spell of CrashLoopBackOff in the middle, for API pods with nothing wrong. The
+Four and five restarts in 100 seconds, and a spell of `CrashLoopBackOff` in between, for API pods with nothing wrong. The
 events say why:
 
 ```bash run
@@ -118,18 +166,22 @@ and when the database comes back, all the restarted copies connect at the same m
 going on:
 
 ```bash run
-kubectl scale statefulset/db -n busboard --replicas=1 && kubectl rollout status statefulset/db -n busboard
+kubectl scale statefulset/db -n busboard --replicas=1 && kubectl rollout status statefulset/db -n busboard --timeout=120s
 ```
 :::
 
 :::step{type=task task=api_probes title="Your turn: started, ready, alive" file="09-probes/k8s/api.yaml" line="34-41"}
-1. In `09-probes/k8s/api.yaml`, replace the TODO and the copied `livenessProbe` with three probes, each an `httpGet`
-   on port 8080:
-   - `startupProbe` on `/health`, `periodSeconds: 2`, `failureThreshold: 30` (up to a minute to start);
-   - `readinessProbe` on `/health/ready`, `periodSeconds: 5`, `timeoutSeconds: 4`, `failureThreshold: 2` (the check
-     itself waits up to 3 seconds for Postgres, so 1 second would be too short);
-   - `livenessProbe` on `/health`, `periodSeconds: 10`, `timeoutSeconds: 2`, `failureThreshold: 3` (restart only after
-     30 seconds of no answer at all).
+1. In `09-probes/k8s/api.yaml`, replace the TODO and the copied `livenessProbe` with three probes. All of them ask over
+   HTTP on port 8080. What each has to do:
+
+   | Probe | Asks | How often, and how patient |
+   |---|---|---|
+   | startup | has uvicorn started? | every 2 seconds, for up to one minute |
+   | readiness | can this copy serve right now, with Postgres and Redis? | every 5 seconds; out of the Service after 2 failures in a row. The route itself waits up to 3 seconds for Postgres, so give it 4 seconds to answer |
+   | liveness | does the process answer at all? | every 10 seconds, with 2 seconds to answer; a restart only after about 30 seconds without any answer |
+
+   Which of the API's two paths, `/health` or `/health/ready`, belongs to which question? The table in the first step says
+   what each of them tests. The number of tries follows from the times.
 2. Apply and wait:
 
 ```bash run
@@ -139,16 +191,20 @@ cd /workspace/09-probes && kubectl apply -f k8s/api.yaml && kubectl rollout stat
 ```text
 deployment.apps/api configured
 Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
 Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
 deployment "api" successfully rolled out
 NAME                   READY   STATUS        RESTARTS      AGE
-api-65c9d4dbd4-rzvr4   1/1     Terminating   4 (45s ago)   105s
-api-75c87d8fd4-bgqjr   1/1     Running       0             3s
-api-75c87d8fd4-qrqsl   1/1     Running       0             6s
+api-5cb47c86d5-frp42   1/1     Terminating   5 (18s ago)   2m4s
+api-699bdc4dfc-ppnqz   1/1     Running       0             10s
+api-699bdc4dfc-sjg99   1/1     Running       0             5s
 ```
 
-(Shortened: the rollout printed each waiting line several times.) The rollout now waits for each new pod to be
-**ready** (`/health/ready` passing) before removing an old one, which is the end of chapter 8's lost request.
+The rollout now waits for each new pod to be **ready** (`/health/ready` passing) before it removes an old one, which is
+the end of chapter 8's lost request.
 
 The usual slips:
 
@@ -162,51 +218,61 @@ Press **Check**.
 :::
 
 :::step{type=try title="The same outage, with the right probes"}
-Stop Postgres again, look after 25 seconds, and ask the board:
+Stop Postgres again, and look at the API's pods and at the addresses behind its Service after 25 seconds:
 
 ```bash run
-kubectl scale statefulset/db -n busboard --replicas=0; sleep 25; kubectl get pods -n busboard -l app.kubernetes.io/component=api --no-headers; kubectl get endpointslices -n busboard -l kubernetes.io/service-name=api -o jsonpath="{range .items[*].endpoints[*]}{.addresses[0]} ready={.conditions.ready}{'\n'}{end}"
+kubectl scale statefulset/db -n busboard --replicas=0; sleep 25
+kubectl get pods -n busboard -l app.kubernetes.io/component=api --no-headers
+kubectl get endpointslices -n busboard -l kubernetes.io/service-name=api -o jsonpath="{range .items[*].endpoints[*]}{.addresses[0]} ready={.conditions.ready}{'\n'}{end}"
 ```
 
 ```text
 statefulset.apps/db scaled
-api-75c87d8fd4-bgqjr   0/1   Running   0     40s
-api-75c87d8fd4-qrqsl   0/1   Running   0     43s
-10.252.0.83 ready=false
-10.252.0.84 ready=false
+api-699bdc4dfc-ppnqz   0/1   Running   0     75s
+api-699bdc4dfc-sjg99   0/1   Running   0     70s
+10.252.0.220 ready=false
+10.252.0.221 ready=false
 ```
 
 Both pods **`0/1 Running`, zero restarts**: alive, not ready, and out of the Service (their endpoints say
-`ready=false`). Now start Postgres and time the recovery:
+`ready=false`). Postgres is still down. Ask the board now, as a passenger's phone would, and read what nginx wrote down:
 
 ```bash run
-s=$(date +%s); kubectl scale statefulset/db -n busboard --replicas=1; until [ "$(kubectl get deploy api -n busboard -o jsonpath={.status.readyReplicas})" = 2 ]; do sleep 1; done; echo "api ready again $(( $(date +%s) - s )) s after db was scaled back"; kubectl get pods -n busboard -l app.kubernetes.io/component=api --no-headers
+curl -s -w "-> %{http_code} after %{time_total} s\n" 127.0.0.1:30080/api/arrivals | grep -e "<title>" -e "->"
+kubectl logs -n busboard deploy/web --tail=20 | grep -o "connect() failed.*upstream," | tail -1
+```
+
+```text
+<head><title>502 Bad Gateway</title></head>
+-> 502 after 3.053105 s
+connect() failed (113: Host is unreachable) while connecting to upstream,
+```
+
+Nobody was served. nginx tried the Service, found no pod behind it, and gave up after three seconds with **502 Bad
+Gateway**, which means "the server behind me does not answer". (The three seconds, and `Host is unreachable`, are this
+cluster's way of saying that a Service is empty; chapter 4 has the table.)
+
+Now start Postgres and time the recovery. (The loop is silent until both copies are ready. If that takes more than two minutes, stop it
+with **Ctrl+C** and look at the pods: do they have the three new probes?)
+
+```bash run
+start=$(date +%s); kubectl scale statefulset/db -n busboard --replicas=1
+until [ "$(kubectl get deploy api -n busboard -o jsonpath={.status.readyReplicas})" = 2 ]; do sleep 1; done
+echo "the api is ready again $(( $(date +%s) - start )) s after db was scaled back"
+kubectl get pods -n busboard -l app.kubernetes.io/component=api --no-headers
 ```
 
 ```text
 statefulset.apps/db scaled
-api ready again 9 s after db was scaled back
-api-75c87d8fd4-bgqjr   1/1   Running   0     2m9s
-api-75c87d8fd4-qrqsl   1/1   Running   0     2m12s
+the api is ready again 12 s after db was scaled back
+api-699bdc4dfc-ppnqz   1/1   Running   0     90s
+api-699bdc4dfc-sjg99   1/1   Running   0     85s
 ```
 
-Nine seconds, no restarts, nothing to do by hand. That is the drill Check runs.
+A few seconds, no restarts, nothing to do by hand. That is the drill Check runs.
 
-But look at what a passenger saw during the outage. While both API pods were out of the Service, the board's request
-through nginx waited a full minute, and nginx gave up:
-
-```text
-<center><h1>504 Gateway Time-out</h1></center>
-```
-
-nginx's own log: `upstream timed out (110: Operation timed out) while connecting to upstream ... upstream:
-"http://10.253.254.127:80/api/arrivals"`. With no ready endpoint behind a Service, kube-proxy rejects new connections;
-how a client experiences that varies. When this page was written, `redis-cli` reported `Connection refused` at once,
-while busybox `wget` and nginx waited for their own timeouts (8 and 60 seconds). Either way: nobody was served.
-
-And here is the uncomfortable part. Most of the board did not need Postgres at all: arrivals come from Redis. The
-readiness probe asked "are **all** my dependencies up?", so a database outage took the **whole board** down, arrivals
-included. Readiness that depends on a shared dependency has the same shape as the liveness mistake, milder: every
+But one thing should bother you. Most of the board did not need Postgres at all: arrivals come from Redis. The readiness
+probe asked "are **all** my dependencies up?", so a database outage took the **whole board** down, arrivals included. Readiness that depends on a shared dependency has the same shape as the liveness mistake, milder: every
 copy fails together. The better question for readiness is narrower, "can I serve **my main traffic**?", and a
 feature that needs the database should fail on its own (`/api/stops` with an error) while the rest keeps working.
 That needs a change in the API's code; chapter 12 ships it, as API 1.2.0, in a rolling update.
@@ -236,20 +302,21 @@ Probes over **gRPC** became stable in 1.27 (2023), so gRPC services no longer ne
 helper program just to be probed.
 
 The warning about cascading failures is old wisdom from large systems: Google's site reliability engineering book
-(2016) devotes a chapter to cascading failures, and the Kubernetes documentation on probes says plainly that
-liveness probes "should be used with caution" and must not depend on external services. It is still one of the most
-common causes of outages in clusters, because the wrong probe works perfectly every day until the database blinks.
+(2016) devotes a chapter to them. The Kubernetes documentation says that liveness probes "should be used with caution",
+and that they must "truly indicate unrecoverable application failure, for example a deadlock"; what a program needs from
+other services belongs in the readiness probe. The mistake is easy to miss, because the wrong probe works perfectly every
+day, until the database blinks.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 What does the kubelet do when a pod's **readiness** probe fails?
 :::
-- [ ] Restarts the container
-- [x] Takes the pod out of its Services' endpoints, without restarting it, and puts it back when the probe passes
-- [ ] Deletes the pod so the ReplicaSet makes a new one
+- [ ] It restarts the container, and sends traffic to it again after the start
+- [ ] It deletes the pod, so that the ReplicaSet makes a new one in its place
+- [x] It takes the pod out of its Services until the probe passes again
 :::explain
-Readiness controls traffic, liveness controls restarts. A not-ready pod keeps running, receives nothing through
+Readiness controls traffic, liveness controls restarts. A pod that is not ready keeps running, receives nothing through
 Services, and returns by itself when it passes again.
 :::
 :::
@@ -258,11 +325,12 @@ Services, and returns by itself when it passes again.
 :::question
 Why must a liveness probe never check the database?
 :::
-- [ ] Database checks are too slow for probes
-- [x] When the database is down, every copy fails at once and is restarted in a loop; restarting cannot fix the database, and the restarts make the outage worse
-- [ ] The kubelet cannot reach the database
+- [x] When it is down, every copy is restarted, and no restart repairs it
+- [ ] A question to a database takes longer than a probe is allowed to wait
+- [ ] The kubelet asks from the node, and from there it cannot reach the database
 :::explain
-Liveness answers "would a restart help?". For a missing dependency, it never does.
+Liveness answers one question: "would a restart help?". For a missing dependency it never does, and the restarts make the
+outage worse. (The kubelet only asks the program; the program asks the database. And `timeoutSeconds` can be raised.)
 :::
 :::
 
@@ -278,6 +346,6 @@ You can now:
 - run an outage drill and read its result: NotReady with zero restarts, recovery by itself;
 - see the limit of readiness on a shared dependency (the whole board went dark), which chapter 12 fixes in code.
 
-Next, chapter 10: debugging. A copy of Busboard arrives broken in six different ways, and you find each fault with
+Next, chapter 10: debugging. A copy of Busboard arrives broken in four different ways, and you find each fault with
 `describe`, events, logs, `exec`, ephemeral containers and port-forward.
 :::

@@ -1,3 +1,18 @@
 # Redis: reached by the API and the feed, on 6379 only.
-# TODO (task connection_matrix): a NetworkPolicy cache for the pods with component cache: ingress on TCP 6379 only from pods whose
-# TODO (task connection_matrix): component is api, api-canary or feed
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cache
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: cache
+  policyTypes: ["Ingress"]
+  ingress:
+    # TODO (task connection_matrix): this rule has no `from`, so everyone may come in, from every namespace. Let in only the
+    # API, its canary and the feed.
+    - ports:
+        - {protocol: TCP, port: 6379}

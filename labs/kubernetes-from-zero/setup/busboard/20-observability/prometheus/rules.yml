@@ -1,0 +1,18 @@
+# Busboard's alerts (chapter 20). Prometheus evaluates them every 15 seconds.
+groups:
+  - name: busboard
+    rules:
+      - alert: BusboardApiDown
+        expr: sum(up{job="busboard-api"}) == 0 or absent(up{job="busboard-api"})
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "No copy of Busboard's API answers Prometheus"
+      - alert: FeedStale
+        expr: max(busboard_arrivals_age_seconds) > 30
+        for: 30s
+        labels:
+          severity: page
+        annotations:
+          summary: "The board's arrivals are {{ $value }} s old: is the feed running?"

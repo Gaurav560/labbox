@@ -32,7 +32,7 @@ before_you_start:
     where: chapters 1 to 4
 cover: cover.svg
 cover_credit: { by: "Logos: kubernetes", source: "devicon (MIT)" }
-image: labbox/kubernetes-from-zero:v1
+image: labbox/kubernetes-from-zero:v2
 runtime: sysbox
 resources: { cpus: 2, memory: 2g, pids_limit: 2048 }
 workspace:
@@ -79,14 +79,15 @@ chapters:
     file: chapters/01-api-objects.md
     minutes: 45
     folder: 01-api-objects
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 1 --if-missing"]
     tasks:
       - id: namespace_and_pod
         title: Busboard's namespace, and the API pod in it
         xp: 15
         hints:
-          - "Check looks for a namespace busboard with Busboard's label, and a labelled api-solo inside it, applied with kubectl apply."
-          - "Labels go under metadata.labels as key: value lines; the namespace of an object goes under metadata.namespace."
-          - "The namespace gets the part-of label with the value busboard; the pod gets that one plus the component label with the value api. Apply both files, then delete the pod api-solo in the default namespace."
+          - "Two things are missing: Busboard has no namespace with its label, and the pod api-solo still lives in the namespace default, without any label."
+          - "Both files have a TODO under metadata. A label is a line with a key and a value under labels; the namespace of a pod is a field of its own, beside name."
+          - "The namespace gets the part-of label with the value busboard. The pod gets the namespace busboard, that same label, and the component label with the value api. Apply both files (apply, not create), then delete the pod api-solo in default."
         examples:
           - call: kubectl get pods -A -l app.kubernetes.io/part-of=busboard
             gives: "busboard   api-solo   1/1   Running   0   1m"
@@ -94,25 +95,27 @@ chapters:
         title: four facts from the live cluster
         xp: 15
         hints:
-          - "Each value in answers.txt must match what this cluster says right now."
-          - "The pod range is in the node's spec, the DNS address is a Service's clusterIP in kube-system, the API version is in api-resources, the cgroup driver is in the kubelet's configz."
-          - "kubectl get node lab -o jsonpath='{.spec.podCIDR}', kubectl get svc -n kube-system kube-dns, kubectl api-resources | grep deployments, kubectl get --raw /api/v1/nodes/lab/proxy/configz | jq .kubeletconfig.cgroupDriver."
+          - "answers.txt is still empty, or a value in it comes from an example and not from your cluster. Each of the four can be read from the running cluster in one command."
+          - "Look in four places: the spec of the node, the Service of the cluster's DNS in kube-system, the list of kinds that the API server knows, and the settings of the kubelet."
+          - "Ask for the node lab as YAML and find podCIDR. Ask for the Service kube-dns in kube-system and take its cluster IP. In kubectl api-resources, read the line of deployments, column APIVERSION. The kubelet's settings come from the raw address that ends in configz: look for cgroupDriver there. Write only the values."
         examples:
-          - call: kubectl get svc -n kube-system kube-dns -o jsonpath='{.spec.clusterIP}'
-            gives: "10.253.0.10"
+          - call: kubectl get svc -n default kubernetes -o jsonpath='{.spec.clusterIP}'
+            gives: "10.253.0.1"
+            note: another Service, the one of the API server
   - id: inside-a-pod
     title: "Inside a pod: init containers, sidecars and restarts"
     file: chapters/02-inside-a-pod.md
     minutes: 45
     folder: 02-inside-a-pod
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 2 --if-missing"]
     tasks:
       - id: feed_pod
         title: the feed with its own Redis sidecar
         xp: 15
         hints:
-          - "feed-proto needs a container named cache that starts before the feed and keeps running beside it."
-          - "Containers listed under initContainers start one by one, in order; one whose own restart policy is Always is a sidecar and stays up."
-          - "Add a second entry to the initContainers list (name cache, image redis:8.6-alpine, restartPolicy Always). Delete the old pod first (most of a pod cannot be changed), then apply."
+          - "The feed wants to write to a Redis at 127.0.0.1, and there is none in its pod. It needs a second container there, named cache, that is up before the feed and stays up beside it."
+          - "The place is the list initContainers, below render-config: its containers start in order. One line makes an init container stay: its own restart policy."
+          - "The new entry has the name cache, the image redis:8.12-alpine, and Always as its restart policy. Most of a pod cannot be changed later, so delete feed-proto first, then apply the file."
         examples:
           - call: kubectl get pod feed-proto -n busboard
             gives: "feed-proto   2/2   Running   0   20s"
@@ -120,9 +123,9 @@ chapters:
         title: a job that finishes
         xp: 15
         hints:
-          - "seed-once never completes: its Redis is an ordinary container, and a job waits for all of them."
-          - "Move Redis to initContainers and mark it as a sidecar; Kubernetes then stops it when seed is done."
-          - "Delete the job (its template cannot change), move the cache entry under a new initContainers list with restartPolicy Always, apply, and wait for the job to complete."
+          - "seed-once never completes: its Redis is an ordinary container that never ends, and a Job waits for all of them."
+          - "Redis has to become a sidecar, as in the first task: then Kubernetes stops it by itself when seed is done."
+          - "Make a list initContainers and move the entry cache there, with Always as its restart policy; seed stays alone under containers. The pod template of a Job cannot be changed, so delete the job, apply the file, and wait until it is complete."
         examples:
           - call: kubectl get job seed-once -n busboard
             gives: "seed-once   Complete   1/1   4s   4s"
@@ -131,14 +134,15 @@ chapters:
     file: chapters/03-deployments.md
     minutes: 45
     folder: 03-deployments
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 3 --if-missing"]
     tasks:
       - id: api_deployment
         title: the API as a Deployment
         xp: 15
         hints:
-          - "Check wants a Deployment api in busboard whose pods are all ready, and no bare api-solo pod left beside it."
-          - "The selector's matchLabels must list exactly the labels the pod template carries; replicas and revisionHistoryLimit sit directly under spec."
-          - "Fill the TODOs under spec: three replicas, a history limit of 5, and matchLabels with the part-of and component labels from the template. Delete the bare pod api-solo, then apply."
+          - "The manifest does not say yet how many copies there should be, how many old versions to keep, or which pods belong to the Deployment. Without a selector the API server refuses it."
+          - "Two of the three are fields directly under spec; kubectl explain deployment.spec lists them. The third is under matchLabels, and has to repeat the labels that the pod template carries."
+          - "Under spec come replicas 3 and revisionHistoryLimit 5. Under matchLabels come the part-of label and the component label, as in the template further down. Delete the bare pod api-solo, then apply the file."
         examples:
           - call: kubectl get deploy api -n busboard
             gives: "api   3/3   3   3   20s"
@@ -146,9 +150,9 @@ chapters:
         title: two copies, and why
         xp: 15
         hints:
-          - "Check wants two copies set in the file, with an annotation saying why."
-          - "kubectl scale changes the cluster, not the file; the next apply puts the file's number back."
-          - "Set replicas to 2 in k8s/api.yaml, add an annotations block under metadata with kubernetes.io/change-cause and a short reason, and apply."
+          - "The cluster may run two copies already, and the file still asks for three: the next apply would bring the third one back. The file also has no reason in it."
+          - "Both changes are in k8s/api.yaml: the number under spec, and a new block annotations under metadata, as deep as labels."
+          - "Make the number 2. The annotation's key is kubernetes.io/change-cause, and its value is a short sentence of your own that says why. Then apply the file."
         examples:
           - call: kubectl rollout history deployment/api -n busboard
             gives: "1   two copies are enough until the database arrives"
@@ -157,14 +161,15 @@ chapters:
     file: chapters/04-services-dns.md
     minutes: 50
     folder: 04-services-dns
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 4 --if-missing"]
     tasks:
       - id: api_service
         title: one name for the API
         xp: 15
         hints:
-          - "Check wants a Service api in busboard whose selector finds both API pods, answering on port 80."
-          - "A Service's spec has a selector (labels, like a Deployment's matchLabels but without the matchLabels level) and a list of ports, each with port and targetPort."
-          - "Under spec: a selector with the part-of and component labels of the API's pods, and one port entry named http with port 80 and targetPort 8080."
+          - "The API's pods have addresses that change, and no name leads to them yet. In k8s/api-service.yaml, the spec of the Service is empty: it says neither which pods it stands for, nor which port goes where."
+          - "Two parts are missing under spec: selector, with labels like those under matchLabels in chapter 3 (but one level higher), and ports, a list. The library's Service in the lesson has both."
+          - "The selector has the part-of label and the component label of the API's pods. The one entry under ports has port 80 and targetPort 8080. Apply the file, then ask for the endpoint slices of api."
         examples:
           - call: kubectl get endpointslices -n busboard -l kubernetes.io/service-name=api
             gives: "api-dn7gc   IPv4   8080   10.252.0.29,10.252.0.31"
@@ -172,7 +177,7 @@ chapters:
         title: fix the cache's Service, open a node port
         xp: 15
         hints:
-          - "redis-cli -h cache ping is refused: the Service cache has no endpoints. Compare its selector with the labels of the cache pod."
+          - "Nobody answers behind the name cache: the Service has no endpoints. Compare its selector with the labels of the cache pod."
           - "kubectl describe svc cache shows the selector; kubectl get pods --show-labels shows the labels. One letter differs. api-preview is a Service of type NodePort."
           - "Correct the misspelt component value in the cache Service's selector. In api-preview.yaml write a Service named api-preview, type NodePort, the API's two labels as its selector, port 80, targetPort 8080 and nodePort 30081."
         examples:
@@ -184,14 +189,15 @@ chapters:
     minutes: 50
     folder: 05-config-secrets
     part: Busboard on Kubernetes
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 5 --if-missing"]
     tasks:
       - id: api_config
         title: the API's settings from a ConfigMap
         xp: 15
         hints:
-          - "Check wants the api container to take its environment from busboard-config, and a running api pod that sees LOG_FORMAT=json."
-          - "envFrom sits in the container, next to image and ports; each entry names a configMapRef."
-          - "Under the api container add envFrom with one configMapRef whose name is busboard-config, apply config.yaml and api.yaml, and wait for the rollout."
+          - "The API's pods still take their settings from the image: nothing in k8s/api.yaml names the ConfigMap busboard-config, so no pod sees LOG_FORMAT=json."
+          - "The TODO stands inside the container, next to image and ports. In the library's example, one of the two lists takes every key of a ConfigMap at once."
+          - "Under the api container: envFrom, a list with one configMapRef whose name is busboard-config. Then apply config.yaml and api.yaml, and wait for the rollout."
         examples:
           - call: kubectl exec -n busboard deploy/api -- printenv LOG_FORMAT
             gives: json
@@ -199,9 +205,9 @@ chapters:
         title: the feed's token from a Secret
         xp: 15
         hints:
-          - "Check wants a Secret feed-token made from busboard/secrets/feed_token.txt, and the feed Deployment reading it as a file at /etc/feed."
-          - "kubectl create secret generic takes --from-file=KEY=PATH. In the pod, a volume of type secret names the Secret; the container mounts the volume."
-          - "Create the Secret with the key feed_token from ../busboard/secrets/feed_token.txt; in feed.yaml add a secret volume for feed-token with defaultMode 0400 and mount it read-only at /etc/feed; apply, then delete the pod feed-proto."
+          - "The feed stops at once because there is no file /etc/feed/feed_token in its container: no Secret feed-token exists, and the pod mounts none."
+          - "Two things are missing: the Secret, made with kubectl create secret generic and --from-file=KEY=PATH, and in k8s/feed.yaml the pair from the library's example: a volume in the pod, a mount in the container."
+          - "Secret feed-token, key feed_token, from /workspace/busboard/secrets/feed_token.txt. In feed.yaml a volume of type secret with secretName feed-token and defaultMode 0400, and under the container a mount of that volume with mountPath /etc/feed and readOnly true. Apply, then delete the pod feed-proto."
         examples:
           - call: kubectl exec -n busboard deploy/feed -- ls -lL /etc/feed/feed_token
             gives: "-r-------- 1 root root 23 ... /etc/feed/feed_token"
@@ -210,14 +216,15 @@ chapters:
     file: chapters/06-storage.md
     minutes: 50
     folder: 06-storage
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 6 --if-missing"]
     tasks:
       - id: persistent_cache
         title: a Redis that survives its pod
         xp: 15
         hints:
-          - "Check wants a claim cache-data on local-path, and the cache Deployment using it at /data, with append-only on and the Recreate strategy."
-          - "A PersistentVolumeClaim names access modes, a storage class and a size under resources.requests.storage. In the pod, a volume of type persistentVolumeClaim names the claim."
-          - "Write the claim (ReadWriteOnce, local-path, 256Mi); in cache.yaml set strategy type Recreate, args redis-server --appendonly yes, a persistentVolumeClaim volume for cache-data and its mount at /data; apply both."
+          - "Redis still keeps its data inside its own container: there is no claim cache-data, and nothing in k8s/cache.yaml points at one."
+          - "Two files. The library's claim in the step about claims has every line that k8s/cache-data.yaml needs, with other values. In k8s/cache.yaml, logbook.yaml shows where strategy, args, the mount and the volume stand."
+          - "The claim: ReadWriteOnce, class local-path, 256Mi. In cache.yaml: a strategy of type Recreate next to replicas; args with the three words redis-server, --appendonly and yes; a volume of type persistentVolumeClaim with claimName cache-data, and its mount at /data. Apply both files."
         examples:
           - call: kubectl get pvc -n busboard
             gives: "cache-data   Bound   pvc-...   256Mi   RWO   local-path"
@@ -225,9 +232,9 @@ chapters:
         title: a storage class that keeps data
         xp: 15
         hints:
-          - "Check wants a StorageClass busboard-retain like local-path, except that a deleted claim keeps its data."
-          - "A StorageClass has no spec: provisioner, reclaimPolicy and volumeBindingMode sit at the top level, next to metadata."
-          - "apiVersion storage.k8s.io/v1, kind StorageClass, name busboard-retain, provisioner rancher.io/local-path, reclaimPolicy Retain, volumeBindingMode WaitForFirstConsumer."
+          - "The cluster has only local-path so far, and that class deletes the data together with the claim. busboard-retain should be like it in everything but that."
+          - "Print the class that is there: kubectl get storageclass local-path -o yaml. Its fields have no spec around them; the policy for deleted claims is one of them."
+          - "Copy apiVersion, kind, provisioner and volumeBindingMode from local-path, give it the name busboard-retain and the part-of label, and set reclaimPolicy to Retain. No annotation, no uid, no creationTimestamp."
         examples:
           - call: kubectl get storageclass busboard-retain
             gives: "busboard-retain   rancher.io/local-path   Retain   WaitForFirstConsumer   false"
@@ -236,14 +243,15 @@ chapters:
     file: chapters/07-postgres.md
     minutes: 50
     folder: 07-postgres
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 7 --if-missing"]
     tasks:
       - id: db_statefulset
         title: Postgres as a StatefulSet
         xp: 15
         hints:
-          - "Check wants the StatefulSet db naming its headless Service, with a claim template data on busboard-retain, and Postgres answering in db-0."
-          - "serviceName sits directly under the StatefulSet's spec; volumeClaimTemplates is a list of claims, each with metadata.name and a claim spec, also directly under spec."
-          - "Add serviceName db, and a volumeClaimTemplates entry named data with accessModes ReadWriteOnce, storageClassName busboard-retain and a 512Mi request. Create the Secret db-credentials first (see the lesson), then apply."
+          - "The StatefulSet is refused as long as no volume named data exists, and it does not say yet which Service names its pods."
+          - "Both answers stand directly under the StatefulSet's spec, at the same indent as template. The library's catalogue in the first step has both, with other names and values."
+          - "serviceName is db. volumeClaimTemplates is a list with one claim named data: ReadWriteOnce, storageClassName busboard-retain, a request of 512Mi. The Secret db-credentials has to exist (see the step before), then apply."
         examples:
           - call: kubectl get pvc -n busboard data-db-0
             gives: "data-db-0   Bound   pvc-...   512Mi   RWO   busboard-retain"
@@ -251,9 +259,9 @@ chapters:
         title: the schema by a Job
         xp: 15
         hints:
-          - "Check wants a ConfigMap migrations with the two SQL files, and a Job migrate that completed, with its retry limit and clean-up time set."
-          - "backoffLimit and ttlSecondsAfterFinished are fields of the Job's spec, beside template. The migrations volume is a configMap volume, like Secret volumes in chapter 5."
-          - "Create the ConfigMap from the folder ../busboard/migrations, set backoffLimit 4 and ttlSecondsAfterFinished 86400, add a volume named migrations from the ConfigMap migrations, apply, and wait for the job to complete."
+          - "The Job is refused as long as no volume named migrations exists. It also says nothing yet about how often to try again after a failure, or when to go away."
+          - "The two numbers are fields of the Job's own spec, beside template; the table in the step before names them. The volume is a configMap volume: 05-config-secrets/config-watch.yaml has one."
+          - "backoffLimit 4 and ttlSecondsAfterFinished 86400 beside template; under volumes, next to credentials, a volume named migrations of type configMap with the name migrations. Then apply and wait for the job to complete."
         examples:
           - call: kubectl logs job/migrate -n busboard
             gives: "applying /migrations/001_stops.sql ... applying /migrations/002_route_7.sql"
@@ -262,14 +270,15 @@ chapters:
     file: chapters/08-whole-board.md
     minutes: 45
     folder: 08-whole-board
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 8 --if-missing"]
     tasks:
       - id: whole_board
         title: Busboard whole, in the Preview tab
         xp: 15
         hints:
-          - "Check wants every part of Busboard ready and the board answering on this machine's port 30080."
-          - "web.yaml has the Deployment; add two Services after it, separated by --- lines: one plain, one of type NodePort."
-          - "Service web: the web pods' two labels, port and targetPort 8080. Service web-preview: the same, type NodePort, nodePort 30080. Apply the file."
+          - "The web front runs, but nobody can reach it: no Service leads to it, inside the cluster or from this machine."
+          - "Add two Services at the end of k8s/web.yaml, each after a line with ---. Your two files from chapter 4, api-service.yaml and api-preview.yaml, are the pattern: one plain, one of type NodePort."
+          - "Service web: the web pods' two labels as selector, port and targetPort 8080. Service web-preview: the same, with type NodePort and nodePort 30080. Apply the file."
         examples:
           - call: curl -s 127.0.0.1:30080/api/arrivals
             gives: '{"city": "Varunpur", ..., "source": "live", ...}'
@@ -277,9 +286,9 @@ chapters:
         title: nginx's config from a ConfigMap
         xp: 15
         hints:
-          - "Check wants a ConfigMap web-config whose default.conf has a /healthz location, mounted into web, and /healthz answering just ok."
-          - "An exact-match location (location = /healthz) can answer by itself with return 200 and a text. The ConfigMap is made from the file; the Deployment mounts it like the Secret volumes of chapter 5."
-          - "Add a location = /healthz to default.conf that returns 200 with ok, create web-config from default.conf, mount a configMap volume of web-config at /etc/nginx/conf.d, apply, and restart web."
+          - "The path /healthz still gets the board page: nginx has no rule for it, and it still reads the config that came with its image."
+          - "Three places: a location in default.conf, like the one for robots.txt; the ConfigMap web-config, made from that file; and the pair of volume and mount in k8s/web.yaml, as in the library's example."
+          - "The location matches exactly /healthz and returns 200 with the text ok. Create web-config from default.conf, add a configMap volume named config and mount it at /etc/nginx/conf.d. Apply, and if the pods are older than the ConfigMap, restart web."
         examples:
           - call: curl -s 127.0.0.1:30080/healthz
             gives: ok
@@ -288,14 +297,15 @@ chapters:
     file: chapters/09-probes.md
     minutes: 50
     folder: 09-probes
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 9 --if-missing"]
     tasks:
       - id: api_probes
         title: started, ready, alive
         xp: 15
         hints:
-          - "Check wants three probes on the api container: startup, readiness on /health/ready, and a liveness probe that never touches the database."
-          - "Each probe is an httpGet with a path and port 8080, plus periodSeconds and failureThreshold. The API has a /health path that answers as long as the process runs."
-          - "Replace the copied liveness probe: startup on /health (period 2, 30 tries), readiness on /health/ready (period 5, timeout 4, 2 failures), liveness on /health (period 10, timeout 2, 3 failures). Apply and wait."
+          - "The api container has one probe, and it asks the wrong question: its path tests the database, and a failure restarts the API."
+          - "Three blocks at the same indent as image and ports, each an httpGet on port 8080. Two of the questions are about the process alone; one is about Postgres and Redis as well. Tries times period gives the patience: one minute, asked every 2 seconds, is 30 tries."
+          - "Startup on /health: period 2, 30 tries. Readiness on /health/ready: period 5, timeout 4, 2 failures. Liveness on /health: period 10, timeout 2, 3 failures. Remove the copied probe, apply and wait."
         examples:
           - call: kubectl describe deploy api -n busboard | grep -E "Liveness|Readiness"
             gives: "Liveness: http-get http://:8080/health ... Readiness: .../health/ready"
@@ -303,8 +313,8 @@ chapters:
         title: survive a database outage
         xp: 15
         hints:
-          - "Press Check when the probes are in place: it stops Postgres for a while, then starts it again, and counts API restarts."
-          - "If API pods restart while Postgres is down, the liveness probe still depends on the database."
+          - "Check stops Postgres for a while, starts it again, and counts how often the API's pods were restarted. Your probes decide the result, so finish the first task before this one."
+          - "If API pods restart while Postgres is down, a probe that restarts still depends on the database: look at the paths of the liveness and the startup probe in the cluster with kubectl describe deploy api -n busboard."
           - "Liveness on /health (the process), readiness on /health/ready (the dependencies): then the API goes NotReady during the outage and back to Ready after it, with zero restarts."
         examples:
           - call: kubectl get pods -n busboard -l app.kubernetes.io/component=api
@@ -321,9 +331,9 @@ chapters:
         title: the API and the feed
         xp: 15
         hints:
-          - "Check wants api and feed in ch10-staging ready, and answers.txt naming each cause with one of the listed words."
-          - "kubectl events -n ch10-staging --types=Warning, then describe the pod and read its logs. A tag of latest changes the pull policy; a Secret's keys become file names."
-          - "The API's image tag does not exist here: use the tag build.sh made and the pull policy Never. The feed's Secret stores the token under the key token; recreate it with the key feed_token, then restart feed."
+          - "The API's pod waits for an image that does not exist anywhere, and the feed's program ends because a file is not where it looks for it."
+          - "For the API, compare the image in staging.yaml with docker images busboard-api. For the feed, read its log, then kubectl describe secret feed-token -n ch10-staging: a Secret's keys become file names in the volume."
+          - "API: the tag 1.1.0 and the policy Never. Feed: the token is stored under the key token, and the program reads a file named feed_token. Create the Secret again from ../busboard/secrets/feed_token.txt with the key feed_token (create with --dry-run=client -o yaml, piped into kubectl apply), then restart feed."
         examples:
           - call: kubectl get pods -n ch10-staging
             gives: "api-...   1/1   Running ...   feed-...   1/1   Running ..."
@@ -331,9 +341,9 @@ chapters:
         title: the report and the Service
         xp: 15
         hints:
-          - "Check wants no Pending pod in ch10-staging, and the Service api reaching its pod."
-          - "describe on the Pending pod ends with the scheduler's reason; describe on the Service shows its TargetPort, to compare with the container's port name."
-          - "Lower the report's memory request well under the node's 1.5 GiB (16Mi is plenty), and set the Service's targetPort to the container port's real name, http. Apply staging.yaml."
+          - "The report's pod asks for more memory than the node has to give, and the Service api has addresses but no port to send to."
+          - "Both are in staging.yaml: the report's request stands at the end of the file, the Service's targetPort under its port 80. The container's port has a name too; compare the two."
+          - "Request 16Mi of memory for the report, and give the Service the name that the container's port really has, http. Then apply staging.yaml."
         examples:
           - call: kubectl get endpointslices -n ch10-staging
             gives: "api-...   IPv4   8080   10.252.0.95"
@@ -348,9 +358,9 @@ chapters:
         title: resources for every container
         xp: 15
         hints:
-          - "Check wants CPU and memory requests and a memory limit on every running container in busboard, db-0 Guaranteed, and the namespace's LimitRange and ResourceQuota."
-          - "resources sits in each container, next to image and ports, with requests and limits inside. Guaranteed means requests equal to limits for both CPU and memory."
-          - "Fill the TODO in each of the five manifests with the values it names, write limits.yaml (a LimitRange and a ResourceQuota, separated by ---), apply the folder and wait for every rollout."
+          - "Until now no container in busboard says what it needs, and nothing in the namespace says it for them. Six files change: the five manifests, one container in each, and limits.yaml."
+          - "In a manifest, the block belongs inside the container, at the same depth as image; the library's search service in the first concept step shows it. For limits.yaml, take the library's two objects as your pattern, with other names, another namespace and other numbers."
+          - "Each block has requests with cpu and memory, and limits with memory (db has cpu there, too, with the same numbers in both). The LimitRange has one entry of type Container with defaultRequest and default; the ResourceQuota has four keys under hard, among them pods."
         examples:
           - call: kubectl describe resourcequota busboard-quota -n busboard
             gives: "requests.memory   544Mi   1Gi"
@@ -358,9 +368,9 @@ chapters:
         title: resize the hog in place
         xp: 15
         hints:
-          - "Check wants the same hog pod the setup made, with a memory limit of 256Mi applied, and OOMKilled as its last end."
-          - "A running pod's resources change through its resize subresource: kubectl patch pod ... --subresource resize, with a patch naming the container."
-          - "kubectl patch pod hog -n ch11 --subresource resize --patch with containers, name hog, resources requests and limits memory 256Mi. Do not delete the pod."
+          - "The hog dies because its limit is lower than what it needs, so the limit has to grow, on the pod that is there. The concept step before this task changed another pod's numbers while it ran."
+          - "Take the command that resized spin. Three things are different: the pod, the name of the container inside the patch, and which resource changes."
+          - "kubectl patch pod, then the pod and its namespace, --subresource resize, and a patch with spec, containers, name hog and its resources, with memory under requests and memory under limits, both 256Mi."
         examples:
           - call: kubectl exec hog -n ch11 -- cat /sys/fs/cgroup/memory.max
             gives: "268435456"
@@ -375,9 +385,9 @@ chapters:
         title: 1.2.0 with no request lost
         xp: 15
         hints:
-          - "Check wants api on busboard-api:1.2.0 with the rollout settings and the preStop pause, then restarts it while asking it 5 times a second: no request may fail."
-          - "minReadySeconds and progressDeadlineSeconds sit directly under the Deployment's spec; strategy.rollingUpdate holds maxSurge and maxUnavailable; lifecycle.preStop sits in the container."
-          - "Build busboard-api:1.2.0 from api-1.2.0, then set maxSurge 1, maxUnavailable 0, minReadySeconds 5, progressDeadlineSeconds 60, a preStop sleep of 5 seconds, the 1.2.0 image and a change-cause mentioning 1.2. Apply."
+          - "The file still describes version 1.1.0 with Kubernetes' default way of updating. Four places change: the reason at the top, the rules for the update, the image, and what a pod does before it stops."
+          - "The library's Deployment in the step How a rolling update moves shows where the rules for the update stand, and the step How a pod stops shows the pause. Take their shape and the task's numbers."
+          - "Under spec, next to replicas: minReadySeconds, progressDeadlineSeconds and a strategy with its rollingUpdate block (maxSurge for one extra pod, maxUnavailable for none missing). In the container, next to image: lifecycle with a preStop sleep. The image must be built before you apply."
         examples:
           - call: curl -s 127.0.0.1:30081/version
             gives: '{"version":"1.2.0"}'
@@ -385,9 +395,9 @@ chapters:
         title: a bad hotfix, stalled and rolled back
         xp: 15
         hints:
-          - "Check looks for a ReplicaSet of api that pointed at cache-v2 (the bad hotfix was tried), with no pods left, and api Available again on 1.2.0."
-          - "Try the hotfix with kubectl set env as the lesson shows, wait for rollout status to report the progress deadline, then roll back."
-          - "Run the two hotfix commands from the step A bad hotfix (set env, then annotate), wait about a minute for the progress deadline, then undo the rollout of api in busboard."
+          - "One API pod is not ready and never will be: it looks for Redis at a name that does not exist. The version before it is still there, in an older ReplicaSet."
+          - "The step The way back shows three commands for the library's search service. One of them is for exactly this case, and nothing in a file has to change."
+          - "It is a kubectl rollout command for deployment/api in the namespace busboard, and its last word means take it back. If Check says there is no trace of the hotfix, run the first block of A bad hotfix before it."
         examples:
           - call: kubectl rollout history deployment/api -n busboard
             gives: "... hotfix: cache moved to cache-v2 ... 1.2.0: readiness needs only the cache"
@@ -396,14 +406,15 @@ chapters:
     file: chapters/13-autoscaling.md
     minutes: 45
     folder: 13-autoscaling
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 13 --if-missing"]
     tasks:
       - id: api_hpa
         title: an autoscaler for the API
         xp: 15
         hints:
-          - "Check wants a HorizontalPodAutoscaler api for the Deployment api, 2 to 4 copies, 60% CPU, a 30-second scale-down window, and a CPU reading in its status."
-          - "autoscaling/v2: spec has scaleTargetRef, minReplicas, maxReplicas, a metrics list (type Resource, resource cpu, target Utilization) and behavior.scaleDown."
-          - "scaleTargetRef apps/v1 Deployment api; minReplicas 2; maxReplicas 4; one Resource metric for cpu with averageUtilization 60; behavior.scaleDown.stabilizationWindowSeconds 30. Apply and wait a minute for metrics."
+          - "k8s/hpa.yaml holds only comments so far. The library's autoscaler in the first concept step is a complete example of the object that is missing."
+          - "Copy its shape: apiVersion and kind stay, the names, the namespace and four numbers change, and Busboard's two labels come under metadata. scaleTargetRef must name Busboard's Deployment."
+          - "The four numbers: minReplicas 2, maxReplicas 4, averageUtilization 60, stabilizationWindowSeconds 30. The labels are the same two that the Deployment api has. After you apply it, give the first reading half a minute."
         examples:
           - call: kubectl get hpa api -n busboard
             gives: "api   Deployment/api   cpu: 4%/60%   2   4   2"
@@ -411,9 +422,9 @@ chapters:
         title: more copies under a crowd
         xp: 15
         hints:
-          - "Press Check when the autoscaler reads CPU: the check makes its own crowd and watches the autoscaler ask for more copies."
-          - "If it never scales, look at kubectl describe hpa api -n busboard: the events say what it could not read."
-          - "The autoscaler needs CPU requests on the API's container (chapter 11) and metrics flowing; then a crowd pushes the average far above 60%."
+          - "There is nothing to write here. Check brings a crowd of its own; your part is an autoscaler that sees it, and to watch."
+          - "Look at TARGETS in kubectl get hpa api -n busboard before you press Check: it should show a percentage, not unknown."
+          - "If the percentage grows and the copies do not, compare maxReplicas with the number of copies. If it stays unknown, kubectl describe hpa api -n busboard says what the autoscaler cannot read; without a CPU request on the API's container (chapter 11) there is no percentage."
         examples:
           - call: kubectl get hpa api -n busboard
             gives: "api   Deployment/api   cpu: 758%/60%   2   4   4"
@@ -422,14 +433,15 @@ chapters:
     file: chapters/14-backups.md
     minutes: 50
     folder: 14-backups
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 14 --if-missing"]
     tasks:
       - id: cron_backup
         title: a nightly backup
         xp: 15
         hints:
-          - "Check wants the CronJob db-backup with the schedule, time zone and limits asked for; it then runs it once and looks for a new, non-empty dump."
-          - "schedule, timeZone, concurrencyPolicy and the two history limits sit in the CronJob's spec; backoffLimit and activeDeadlineSeconds in jobTemplate.spec."
-          - "schedule 0 2 * * * (quoted), timeZone Asia/Kolkata, concurrencyPolicy Forbid, history limits 3 and 1, backoffLimit 2, activeDeadlineSeconds 300. Apply with the claim."
+          - "The script of the backup is ready; the file does not say yet when it runs and when to give up. Without a schedule, kubectl refuses the CronJob."
+          - "The library's CronJob has all seven fields. Five of them stand under the CronJob's own spec, and two under jobTemplate.spec: those two belong to the Job."
+          - "In the schedule the minute comes first and the hour second, and the three stars mean every day. The time zone is named after the continent and the city Kolkata. Skipping the new run is one of the three words in the table; five minutes are 300 seconds."
         examples:
           - call: kubectl get cronjob db-backup -n busboard
             gives: "db-backup   0 2 * * *   Asia/Kolkata   False   0   <none>"
@@ -437,9 +449,9 @@ chapters:
         title: the restore drill
         xp: 15
         hints:
-          - "Check wants the Job restore completed, and the same number of stops in busboard_restore as in the live database."
-          - "In the job's shell script: pick the newest file with ls -1t and head -1, then dropdb --if-exists, createdb, pg_restore -d into the new database, and psql to count."
-          - "Replace the TODO command with a sh -c script that finds the newest dump, recreates busboard_restore, restores into it with pg_restore --no-owner, and prints the stops count. Delete any old restore job, then apply."
+          - "The Job has the image, the password and the backups; only its script is missing. Write it as four small steps, one after the other, in the order of the task."
+          - "Give command the shape of the library's import Job: sh, -c, and a literal block. Its first line puts the name of the newest dump into a variable; the table of tools has a line for every step after it."
+          - "In order: f=$( ... ) with ls and head, an echo with that name, dropdb and createdb for busboard_restore, pg_restore with the variable as its file, and psql with a select count on stops. An old Job restore must be deleted before you apply again."
         examples:
           - call: kubectl logs job/restore -n busboard
             gives: "restoring /backups/busboard-...dump ... stops in busboard_restore: 6"
@@ -455,9 +467,9 @@ chapters:
         title: a Gateway and a route
         xp: 15
         hints:
-          - "Check wants the Gateway busboard Programmed, the route board Accepted with its references resolved, and board.varunpur.local answering through port 80."
-          - "A Gateway lists listeners (name, protocol, port); Traefik serves them on its entry points, and its web entry point is port 8000. An HTTPRoute lists rules, each with matches and backend references."
-          - "Gateway: one listener named http, protocol HTTP, port 8000. Route: a rule matching the path prefix /api that sends to api port 80, and a rule for / that sends to web port 8080."
+          - "Two files are unfinished: the Gateway has no listener, so nobody opens its door, and the route has no rules, so nobody knows where to send a request."
+          - "One of the two practice Gateways was Programmed: its listener is the pattern for gateway.yaml. The library's route in the step A route, rule by rule is the pattern for route.yaml: two rules, each with matches and backendRefs."
+          - "The listener needs a name, the protocol HTTP and the port of Traefik's own entry point. In the route, the rule for the path /api names the Service api and its port, and the rule for the path / names web and its port; kubectl get svc -n busboard lists both ports."
         examples:
           - call: 'curl -s -H "Host: board.varunpur.local" 127.0.0.1/api/arrivals'
             gives: '{"city": "Varunpur", ...}'
@@ -465,9 +477,9 @@ chapters:
         title: a 90/10 canary
         xp: 15
         hints:
-          - "Check wants the /api rule split by weight between api (90) and api-canary (10), the canary running, and about one request in ten reaching it."
-          - "A backend reference takes a weight; two references in one rule share its traffic in proportion."
-          - "Apply api-canary.yaml, then give the /api rule two backend references: api port 80 weight 90, and api-canary port 80 weight 10. Apply the route."
+          - "The rule for /api has one backend so far, and it gets everything. The canary runs next to it, and nobody sends it anything."
+          - "The library's split in the step before shows one rule with two backends, each with a weight. Yours is the same, with Busboard's two Services and other numbers."
+          - "In the rule for /api, the list backendRefs gets a second entry: name api-canary, with the same port as api. Then both entries get a weight, ninety for the old one and ten for the new one."
         examples:
           - call: kubectl get httproute board -n busboard
             gives: "board   [\"board.varunpur.local\"]"
@@ -476,14 +488,15 @@ chapters:
     file: chapters/16-rbac.md
     minutes: 50
     folder: 16-rbac
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 16 --if-missing"]
     tasks:
       - id: deployer_role
         title: a deployment robot, least privilege
         xp: 15
         hints:
-          - "Check asks the API server what the ServiceAccount deployer may do: patch Deployments and read pods, and nothing more."
-          - "A Role is a list of rules (apiGroups, resources, verbs); a RoleBinding names subjects and a roleRef. Deployments are in the group apps, pods in the core group (an empty string)."
-          - "Rules: apps deployments with get, list, watch, patch; core pods with get, list. Then a RoleBinding deployer with the subject ServiceAccount deployer in busboard and a roleRef to the Role deployer."
+          - "The Role has no rules, and nobody is bound to it: two things are missing in the file. Until both are there, the API server answers no to everything."
+          - "The library's importer in the step A Role and its binding has the same three objects. Take its rules and its binding as the pattern; the groups, resources and verbs are Busboard's."
+          - "Two rules: one for deployments in the group apps with four verbs, one for pods in the group with the empty name with two verbs. Then a line with three dashes, and a RoleBinding whose subject is the ServiceAccount and whose roleRef is the Role, both named deployer."
         examples:
           - call: kubectl auth can-i get secrets -n busboard --as=$D
             gives: "no"
@@ -492,9 +505,9 @@ chapters:
         title: a read-only dispatcher, and no tokens in pods
         xp: 15
         hints:
-          - "Check wants the dispatcher's kubeconfig to list pods but not Secrets, and no running Busboard pod to carry an API token."
-          - "The built-in ClusterRole view reads everything but Secrets; a RoleBinding can grant a ClusterRole in one namespace. A ServiceAccount can switch off token mounting for every pod that uses it."
-          - "RoleBinding dispatcher-view: subject the ServiceAccount dispatcher, roleRef ClusterRole view. Default ServiceAccount: automountServiceAccountToken false. Apply, restart every Deployment and the StatefulSet, run make-kubeconfig.sh."
+          - "Two separate jobs: the dispatcher has an identity and no rights, and every pod has a token and no use for it. Each has its own file with a TODO."
+          - "For the first, look at how the library gives its librarians a built-in ClusterRole in one namespace; for reading only, there is a smaller one. For the second, the field belongs to the ServiceAccount itself, at the left edge."
+          - "dispatcher.yaml: a RoleBinding with the ServiceAccount dispatcher as its subject and a roleRef of the kind ClusterRole named view. default-sa.yaml: the automount field with the value false. Then apply, restart the Deployments and the StatefulSet, and run make-kubeconfig.sh."
         examples:
           - call: kubectl --kubeconfig dispatcher.kubeconfig get secrets
             gives: "Error from server (Forbidden): secrets is forbidden: ..."
@@ -503,14 +516,15 @@ chapters:
     file: chapters/17-pod-security.md
     minutes: 55
     folder: 17-pod-security
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 17 --if-missing"]
     tasks:
       - id: restricted_namespace
         title: a restricted namespace
         xp: 15
         hints:
-          - "Check wants the namespace busboard enforcing restricted, no pod there that restricted would refuse (finished Jobs too), and every workload ready."
-          - "A pod's securityContext holds the user and the seccomp profile; a container's holds privilege escalation, the read-only root file system and capabilities. The other manifests in k8s/ show the shape."
-          - "Fill api.yaml and feed.yaml like web.yaml (uid 10001), label the namespace via namespace.yaml, delete the Jobs migrate and restore, then apply the folder and wait for every rollout."
+          - "Two manifests in k8s/ have TODOs where all others have two blocks called securityContext, and the namespace has a TODO of its own. After every change the folder must be applied: the cluster decides, not the file."
+          - "Put web.yaml next to api.yaml: the same two blocks go to the same two places, one as deep as the container's image, one as deep as the word containers. Only the user is another one. For the namespace, the warning of the dry run already contains the label that you need."
+          - "In both files: no privilege escalation, a read-only root and ALL capabilities dropped for the container; for the pod runAsNonRoot, the number 10001 three times (user, group, fsGroup) and the seccomp type RuntimeDefault. In namespace.yaml the label that ends in /enforce, with the value restricted. Then delete the old Jobs and apply the folder."
         examples:
           - call: kubectl get ns busboard --show-labels
             gives: "... pod-security.kubernetes.io/enforce=restricted"
@@ -518,9 +532,9 @@ chapters:
         title: Busboard's own rules
         xp: 15
         hints:
-          - "Check sends server dry runs: a Deployment with an image tagged latest and one with no memory limit must be denied by busboard-guardrails; a good one must pass."
-          - "A ValidatingAdmissionPolicy has matchConstraints and a list of validations, each a CEL expression with a message; a binding names the policy, the actions and the namespaces."
-          - "Validations: containers.all(c, the image contains a colon and does not end with :latest) and containers.all(c, has(c.resources.limits) and memory in it). Binding: validationActions Deny, namespaceSelector on part-of=busboard."
+          - "Two objects belong into the file: a policy (what is looked at, and what must be true) and a binding (where it counts, and what happens). If the mistakes still pass, one of the two is missing, or the binding looks for another label than the namespace has."
+          - "Start from practice/copies-policy.yaml and change it piece by piece: two resources and two operations in the rules, two conditions that begin with object.spec.template.spec.containers.all(c, ...), and Busboard's label in the namespaceSelector."
+          - "For the image, two things joined with &&: its text contains a colon, and it does not end with the latest tag (an exclamation mark turns a condition around). For the memory, two again: has(...) asks for the limits of c, then 'memory' in those limits. The action is Deny."
         examples:
           - call: kubectl create deployment t -n busboard --image=busybox:latest --dry-run=server
             gives: "... denied request: every image needs a fixed version tag ..."
@@ -529,14 +543,15 @@ chapters:
     file: chapters/18-network-policy.md
     minutes: 55
     folder: 18-network-policy
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 18 --if-missing"]
     tasks:
       - id: policies_in_place
         title: deny by default, and still work
         xp: 15
         hints:
-          - "Check wants a policy that denies everything in busboard, a policy that allows DNS, and the board still live through the Gateway."
-          - "An empty podSelector selects every pod; policyTypes with no rules allows nothing. DNS is egress to the kube-dns pods in kube-system on port 53."
-          - "Fill 00-default-deny.yaml (podSelector {} and both policy types) and 01-dns.yaml (egress to namespace kube-system, pods k8s-app=kube-dns, UDP and TCP 53), then apply the whole folder."
+          - "Two short files. One closes everything and names nothing; the other opens a single door for everybody. If the board is dead after you applied them, look at the second one: without names, nothing works."
+          - "Take web.yaml as the pattern and leave things out. For the first file: an empty selector instead of labels, both directions in policyTypes, and no rules below. For the second, look at how api.yaml describes Traefik, a pod in another namespace, and turn from into to."
+          - "00-default-deny.yaml ends after policyTypes with the two words in one list. 01-dns.yaml has podSelector {} and policyTypes with Egress alone; its one egress rule has a to with one dash (a namespaceSelector on kubernetes.io/metadata.name and, below it, a podSelector on k8s-app), and beside it ports with two entries: UDP 53 and TCP 53."
         examples:
           - call: kubectl get networkpolicy -n busboard
             gives: "default-deny   <none> ... allow-dns   <none> ..."
@@ -544,25 +559,26 @@ chapters:
         title: the connection matrix
         xp: 15
         hints:
-          - "Check opens eight connections from pods wearing component labels: the board's four must work, four others must be blocked."
-          - "The database and Redis policies are ingress rules: from pods whose component is one of a list, on one port. matchExpressions with the operator In takes a list."
-          - "db: podSelector component db, ingress from components api, api-canary, migrate, backup on TCP 5432. cache: podSelector component cache, ingress from api, api-canary, feed on TCP 6379."
+          - "Both files say which pods they protect and on which port. What is missing is from whom: a rule without from lets everyone in, from every namespace."
+          - "The rule needs a from with one podSelector for several values of the same label. api.yaml has such a selector at its top: matchExpressions with the operator In and a list in brackets."
+          - "In db.yaml, write from into the same item as ports, and under it a podSelector whose matchExpressions has the key app.kubernetes.io/component, the operator In and the four names of the task as its list. In cache.yaml the same with three names."
         examples:
-          - call: bash try-edge.sh web db 5432
-            gives: "web    -> db     5432  blocked"
+          - call: bash try-edge.sh outside cache 6379
+            gives: "outside -> cache 6379  blocked"
   - id: disruptions
     title: Disruptions, shutdown and scheduling
     file: chapters/19-disruptions.md
     minutes: 50
     folder: 19-disruptions
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 19 --if-missing"]
     tasks:
       - id: disruption_budgets
         title: budgets for planned disruptions
         xp: 15
         hints:
-          - "Check wants a budget keeping at least one API pod and allowing no database eviction, a dry-run eviction of db-0 refused, and the API's 20-second grace period."
-          - "A PodDisruptionBudget has a selector and either minAvailable or maxUnavailable. terminationGracePeriodSeconds sits in the pod spec, beside containers."
-          - "pdb.yaml: api with minAvailable 1 on component api; db with maxUnavailable 0 on component db. api.yaml: terminationGracePeriodSeconds 20. Apply both."
+          - "Two objects of the same kind go into pdb.yaml, with three dashes between them, and one line goes into api.yaml. The budgets differ in one word and one number: the first counts what stays, the second what may be missing."
+          - "The library's budget for search is the pattern: change the name, the namespace and the label. For the database, take the other of the two fields in the table. The grace period stands beside the word containers in api.yaml."
+          - "The budget api has minAvailable with the number 1 and selects the component api; the budget db has maxUnavailable with the number 0 and selects the component db. In api.yaml, terminationGracePeriodSeconds is as deep as containers, and its value is 20."
         examples:
           - call: kubectl get pdb -n busboard
             gives: "api   1   N/A   1 ... db   N/A   0   0"
@@ -570,9 +586,9 @@ chapters:
         title: spread, priority, and a message read
         xp: 15
         hints:
-          - "Check wants preferred (not required) anti-affinity on the API with two ready pods, db-0 running with the PriorityClass busboard-critical, and the scheduler's message in answers.txt."
-          - "affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution is a list of weighted terms; priorityClassName sits in the pod spec. A pod's priority is fixed when it is created."
-          - "Weight 100, a labelSelector on component api, topologyKey kubernetes.io/hostname; a PriorityClass busboard-critical with value 1000000; priorityClassName in db.yaml; paste the FailedScheduling line you saw."
+          - "Four small jobs: a line in answers.txt, a wish in api.yaml, a class in priority.yaml, and a name in db.yaml. If an API pod hangs in Pending, the experiment is still in the cluster: take it back first."
+          - "The library's website has the same wish the other way round: it wants to be near other pods. You want the word with Anti in it, your own labels, and a node as the place. The library's class library-night shows the four fields of a PriorityClass."
+          - "In api.yaml: affinity, podAntiAffinity, then the long name that starts with preferred, with one entry: weight 100 and a podAffinityTerm for the component api with the topologyKey kubernetes.io/hostname. In priority.yaml the value 1000000, no default, PreemptLowerPriority. In db.yaml, priorityClassName beside containers."
         examples:
           - call: kubectl get pod db-0 -n busboard -o jsonpath='{.spec.priority}'
             gives: "1000000"
@@ -582,14 +598,15 @@ chapters:
     minutes: 55
     folder: 20-observability
     part: Observe, package and ship
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 20 --if-missing"]
     tasks:
       - id: prometheus_scraping
         title: Prometheus scraping the API
         xp: 15
         hints:
-          - "Check wants API 1.3.0 with scrape annotations on its pods, and Prometheus in monitoring seeing two API targets up."
-          - "Pod annotations go under the pod template's metadata, next to its labels. The API's NetworkPolicy must also admit Prometheus, from the namespace monitoring."
-          - "Build busboard-api:1.3.0 from api-1.3.0; add the three prometheus.io annotations; add a from entry for namespace monitoring, pods app.kubernetes.io/name=prometheus; apply everything, then create prometheus-config from prometheus/."
+          - "Prometheus needs two things from Busboard: the pods must ask to be scraped, and the network policy must let it in. The list of targets tells you which of the two is missing: no target at all, or a target that is down."
+          - "For the first, look at the three lines of the library's search service; they stand in the pod template, as deep as its labels. For the second, copy the shape of Traefik's entry in api-policy.yaml: one dash, a namespace and a pod."
+          - "In api.yaml: annotations beside labels, with scrape \"true\", port \"8080\" and path /metrics, all in quotes that are no words. In api-policy.yaml: a namespaceSelector for monitoring by its metadata name, and below it, without a new dash, a podSelector for the name prometheus."
         examples:
           - call: kubectl get pods -n monitoring
             gives: "prometheus-...   1/1   Running   0   1m"
@@ -597,9 +614,9 @@ chapters:
         title: two alerts, one proven
         xp: 15
         hints:
-          - "Check wants rules.yml accepted by promtool with both alerts loaded, then stops the feed and expects FeedStale to become pending."
-          - "Each rule has alert, expr, for, labels and annotations. FeedStale compares the largest busboard_arrivals_age_seconds with 30."
-          - "BusboardApiDown: sum of up for job busboard-api equals 0, or absent, for 1m. FeedStale: max of busboard_arrivals_age_seconds above 30, for 30s. Update the ConfigMap and restart Prometheus."
+          - "Each of the two rules has the five parts of the library's rule: alert, expr, for, labels, annotations. promtool tells you about the form, and Check about the meaning: it gives your rules made-up numbers."
+          - "BusboardApiDown is two questions joined by or: do zero targets work, and is there no such target? Both pieces stand in the table of the step before. FeedStale compares one number, the largest age, with 30."
+          - "For the first, sum over up with the label job=\"busboard-api\", compared with 0, then or, then absent over the same up; for is 1m. For the second, max over busboard_arrivals_age_seconds, a > and the limit; for is 30s. Then update the ConfigMap and restart Prometheus."
         examples:
           - call: kubectl exec -n monitoring deploy/prometheus -- promtool check rules /etc/...
             gives: "SUCCESS: 2 rules found"
@@ -609,14 +626,15 @@ chapters:
     file: chapters/21-kustomize.md
     minutes: 50
     folder: 21-kustomize
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 21 --if-missing"]
     tasks:
       - id: overlays_build
         title: one base, two overlays
         xp: 15
         hints:
-          - "Check renders both overlays: production must give five workloads with pinned images, two API copies and busboard-config with a hash suffix."
-          - "configMapGenerator lists ConfigMaps by name, each from literals or files; an overlay's images list sets a newTag per image name, and replicas a count per Deployment."
-          - "In base/kustomization.yaml generate busboard-config from three literals and web-config from default.conf; in overlays/prod pin busboard-api 1.3.0, busboard-feed 2.2 (quoted), busboard-web 1.1.0, and replicas 2 for api."
+          - "Two files have a TODO, and each needs only names and values: what the base makes itself, and what production decides. If staging fails and production works, look at the base first."
+          - "The library's two files show every field that you need. configMapGenerator is a list: each entry has a name and either literals or files. images and replicas are lists, too: each entry has a name and one value."
+          - "In the base: an entry busboard-config with three literals written as NAME=value, and an entry web-config whose files list has default.conf. In overlays/prod: three images, each with a name (busboard-api, busboard-feed, busboard-web) and a newTag, the feed's in quotes, and under replicas the name api with a count of 2."
         examples:
           - call: 'kubectl kustomize overlays/prod | grep -E "image:|busboard-config"'
             gives: "name: busboard-config-g97g2bb497 ... image: busboard-api:1.3.0"
@@ -624,9 +642,9 @@ chapters:
         title: a setting that rolls out by itself
         xp: 15
         hints:
-          - "Check wants the running API to use a generated busboard-config-<hash> holding BOARD_REFRESH_S 3, and the API answering with it."
-          - "kubectl apply -k applies an overlay. A changed literal gives the ConfigMap a new name, which changes the Deployment, which rolls out."
-          - "Apply overlays/prod, change BOARD_REFRESH_S to 3 in the base's generator, apply overlays/prod again, and wait for the API's rollout."
+          - "There are two applies in this task, one before the change and one after it. Check looks at the cluster: what counts is what the API's pods read, and not only what the file says."
+          - "The setting stands in one place only, in the base's generator. The overlay takes it from there, and gives the ConfigMap a new name by itself."
+          - "Change the 5 behind BOARD_REFRESH_S to a 3 in base/kustomization.yaml, apply the folder overlays/prod with kubectl and its flag -k, and wait until kubectl rollout status says that the API is done."
         examples:
           - call: 'curl -s -H "Host: board.varunpur.local" 127.0.0.1/api/config'
             gives: '{"city":"Varunpur","refresh_s":3}'
@@ -635,14 +653,15 @@ chapters:
     file: chapters/22-helm.md
     minutes: 55
     folder: 22-helm
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 22 --if-missing"]
     tasks:
       - id: chart_quality
         title: a chart that lints, labels and refuses
         xp: 15
         hints:
-          - "Check runs helm lint and helm template: five workloads with the chart's labels, and --set api.replicas=two refused by the schema."
-          - "A define block in _helpers.tpl writes the labels, one per line, using .Release and .Chart. In values.schema.json, a property's type and its minimum and maximum."
-          - "In busboard.labels: part-of busboard, managed-by from .Release.Service, instance from .Release.Name, helm.sh/chart from .Chart.Name and .Chart.Version. Schema: replicas of type integer, minimum 1, maximum 4."
+          - "Two files have a TODO. In the first, one label is a fixed text and three come from Helm. If Check says that a label did not follow, you typed a value where Helm should work it out."
+          - "practice/library/templates/_helpers.tpl writes a label with the name of the release: the sign for the others is in the table of the step How a template is written. In the schema, the rule for refreshSeconds has the same three parts that you need."
+          - "The four lines start at the left edge, between define and end. The values are: the word busboard, the Service of the Release, the Name of the Release, and the Name and the Version of the Chart with a dash between two pairs of braces. For replicas: type integer, minimum 1, maximum 4."
         examples:
           - call: helm template busboard charts/busboard --set api.replicas=two
             gives: "- at '/api/replicas': got string, want integer"
@@ -650,35 +669,36 @@ chapters:
         title: install, upgrade, roll back, test
         xp: 15
         hints:
-          - "Check wants a deployed release busboard at revision 3 or more, a rollback in its history, and helm test passing."
-          - "Taking over objects made by kubectl needs two install flags; Helm 4 explains which in its error messages."
-          - "helm upgrade --install busboard charts/busboard -n busboard with --take-ownership and --force-conflicts; then an upgrade with --set board.refreshSeconds=10; helm rollback busboard 1; helm test busboard."
+          - "Three moments must be in the release's history: the install, an upgrade that changed something, and a rollback that brought the old state back. helm history busboard -n busboard shows what is there."
+          - "The small chart went through the same: helm upgrade with a --set, and helm rollback. For Busboard, give the chart's folder charts/busboard, the namespace busboard, and the name of the setting as values.yaml has it, with a dot between the two words."
+          - "The upgrade sets board.refreshSeconds to 10. The rollback needs only the name of the release and the namespace: without a number it goes to the revision before. Run it once: a second time it would go back to the upgrade."
         examples:
           - call: helm history busboard -n busboard
-            gives: "... 3   deployed   busboard-0.9.0   1.3.0   Rollback to 1"
+            gives: "... 4   deployed   busboard-0.9.0   1.3.0   Rollback to 2"
   - id: operator
     title: "Extending Kubernetes: a CRD and a small operator"
     file: chapters/23-operator.md
     minutes: 55
     folder: 23-operator
+    setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 23 --if-missing"]
     tasks:
       - id: busroute_crd
         title: a new kind, BusRoute
         xp: 15
         hints:
-          - "Check wants the CRD established, the six routes stored, and two malformed routes refused by its schema: a number with a letter, and a single stop."
-          - "Each property of an openAPIV3Schema has a type, and can have pattern, minLength, minItems, minimum and maximum."
-          - "number is a string with the pattern ^[0-9]{1,3}$; name a string with minLength 3; stops an array of strings with minItems 2; everyMinutes an integer with minimum 3 and maximum 60."
+          - "A field without a rule accepts everything, and a field that is not described at all is not kept. Four fields are missing in crd.yaml, under properties, as deep as offsetMinutes."
+          - "The library's Book in the step before uses every rule that you need: a text with a pattern, a text with a smallest length, a list with a smallest size and the type of its items, and a whole number with two limits."
+          - "number is a string whose pattern is a start sign, a digit, the counts 1 and 3 with a comma between braces, and an end sign. name has a minLength, stops has minItems and items of type string, everyMinutes is an integer with a minimum and a maximum."
         examples:
           - call: kubectl get busroutes -n busboard
-            gives: "route-1   1   Railway Station to Old Fort   8   Synced"
+            gives: "route-1   1   Railway Station to Old Fort   8"
       - id: route_operator
         title: the operator, with the rights it needs
         xp: 15
         hints:
-          - "Check wants every BusRoute Synced, then deletes busroute-7 and adds a route, and expects the operator to keep up within 30 s."
-          - "The operator's log names each right it lacks: Forbidden, the verb, the resource and the group. A Role holds namespaced rights; a ClusterRole holds cluster-wide ones."
-          - "Build busroute-operator:1.0.0, write the Role's rules from the TODO, add a ClusterRole for customresourcedefinitions (apiextensions.k8s.io) and namespaces with get, list, watch, bind it, and apply."
+          - "Two TODOs, two kinds of rights. The first are rights inside busboard, for the Role. The second are for two lists that belong to no namespace, for a ClusterRole with a binding of its own."
+          - "Each row of the table is one rule with apiGroups, resources and verbs: your CRD's group for the first two, the empty group for configmaps, both groups together for events. For the second TODO, the step before has a complete pair to follow."
+          - "The ClusterRole has two rules, one for customresourcedefinitions in the group apiextensions.k8s.io and one for namespaces in the empty group, each with get, list and watch. In the binding, the subject is the ServiceAccount in busboard and the roleRef names a ClusterRole. After applying, restart the Deployment."
         examples:
           - call: kubectl get configmaps -n busboard -l app.kubernetes.io/managed-by=busroute-operator
             gives: "busroute-1 ... busroute-15 ... busroute-7"
@@ -693,9 +713,9 @@ chapters:
         title: the release checklist
         xp: 20
         hints:
-          - "Run the release checklist script in 24-ship with python3: every FAIL line says what drifted and which chapter set it up."
-          - "Three things changed during the week (a namespace label, a disruption budget, a suspended CronJob), and the chart is not yet version 1.0.0."
-          - "Label busboard with the restricted enforce level again, apply 19-disruptions/k8s/pdb.yaml, patch db-backup's suspend to false, set version 1.0.0 in charts/busboard/Chart.yaml, and helm upgrade busboard from this folder's chart."
+          - "Four items fail. One of them is only the version of the chart. The other three are changes that somebody made by hand this week. Take them one at a time, and run the list again after each."
+          - "Ask the three questions of the step before. What labels does the namespace busboard have? Which budgets are there, and which should be there? What does kubectl get cronjob say about the backup, in each of its columns?"
+          - "The namespace has lost the label that enforces the level restricted: chapter 17 has it. The budget for the database is gone: it stands in the file of chapter 19. The CronJob has suspend set to true in its spec, a field that its file never names, so patch it back. Then give Chart.yaml the new version, and upgrade the release with the chart in 24-ship."
         examples:
           - call: python3 release_check.py
             gives: "9 of 9 pass; add --drill for the drill"
@@ -703,9 +723,9 @@ chapters:
         title: the drill
         xp: 20
         hints:
-          - "Check runs the drill: the board through the Gateway, Prometheus, a deleted db-0, a refused eviction, a backup run, the board again."
-          - "The checklist script with --drill runs the same drill and says which step failed."
-          - "If the release checklist passes, the drill usually does too; a failure names the item, such as a route not accepted or Prometheus seeing too few API pods."
+          - "First the drill has to run on the new release: release_check.py with --drill. Then the report asks four things. Only the last one stands in what the drill printed."
+          - "A pod names its owner in its metadata and its volumes in its spec: kubectl get pod db-0 -n busboard -o yaml shows both. The budgets have a kind of their own: kubectl get pdb -n busboard."
+          - "The first answer is the kind of controller that chapter 7 was about. The second is a name that begins with data and ends with the name of the pod. The third is the name of the component that has only one copy. The fourth is the whole path, up to .dump."
         examples:
           - call: python3 release_check.py --drill
             gives: "15 of 15 pass"

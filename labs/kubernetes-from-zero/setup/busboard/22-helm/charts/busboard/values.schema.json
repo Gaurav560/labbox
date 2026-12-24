@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "Busboard chart values",
+  "type": "object",
+  "required": ["board", "api", "feed", "web"],
+  "additionalProperties": false,
+  "properties": {
+    "board": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "city": {"type": "string", "minLength": 1},
+        "refreshSeconds": {"type": "integer", "minimum": 1, "maximum": 60}
+      }
+    },
+    "api": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {"$ref": "#/definitions/image"},
+        "autoscaling": {"type": "boolean"},
+        "replicas": {"type": "integer", "minimum": 1, "maximum": 4},
+        "resources": {"type": "object"}
+      }
+    },
+    "feed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"image": {"$ref": "#/definitions/image"}}
+    },
+    "web": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {"$ref": "#/definitions/image"},
+        "nodePort": {"type": "integer", "minimum": 30000, "maximum": 32767}
+      }
+    }
+  },
+  "definitions": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"tag": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"}}
+    }
+  }
+}

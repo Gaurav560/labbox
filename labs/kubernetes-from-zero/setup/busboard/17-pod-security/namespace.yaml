@@ -1,0 +1,8 @@
+# Busboard's namespace (chapter 17): every pod in it must meet the restricted Pod Security level.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+    pod-security.kubernetes.io/enforce: restricted

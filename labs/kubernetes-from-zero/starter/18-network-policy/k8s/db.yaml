@@ -1,3 +1,18 @@
 # Postgres: reached by the API, the migrations and the backup and restore jobs, on 5432 only.
-# TODO (task connection_matrix): a NetworkPolicy db for the pods with component db: ingress on TCP 5432 only from pods whose
-# TODO (task connection_matrix): component is api, api-canary, migrate or backup
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: db
+  policyTypes: ["Ingress"]
+  ingress:
+    # TODO (task connection_matrix): this rule has no `from`, so everyone may come in, from every namespace. Let in only the
+    # API, its canary, the migrations and the backup.
+    - ports:
+        - {protocol: TCP, port: 5432}

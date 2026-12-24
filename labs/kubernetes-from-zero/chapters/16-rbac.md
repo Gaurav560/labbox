@@ -9,7 +9,7 @@ kubectl auth whoami
 ATTRIBUTE                                           VALUE
 Username                                            system:admin
 Groups                                              [system:masters system:authenticated]
-Extra: authentication.kubernetes.io/credential-id   [X509SHA256=38dc52a378fb3c15c089cdcdba13870168e69977af6bfca935f9920a20c1b225]
+Extra: authentication.kubernetes.io/credential-id   [X509SHA256=039a3c7188ed4bdde4f4037582dbf1144c8cca391e818f650436776161799e36]
 ```
 
 `system:masters`: the group that may do anything, with no rule able to stop it. That is right for the person who owns
@@ -18,6 +18,12 @@ ships new versions, the control room that wants to see what runs, a monitoring t
 needs an identity of its own, allowed exactly what its job needs. That principle has a name, **least privilege**, and
 Kubernetes enforces it with **RBAC**: role-based access control.
 
+:::tip
+**This chapter starts** with the whole board behind its Gateway, with the canary of chapter 15. On a machine without Busboard
+the page builds it first, in two or three minutes. To start this chapter again at any time:
+`bash /lab/setup/busboard.sh 16`. Your files in `/workspace` stay.
+:::
+
 :::mission
 See the API token every pod carries, give the CI job an identity that can roll out Deployments and nothing else, give
 the control room a read-only kubeconfig, and take the unused tokens away from Busboard's pods.
@@ -25,7 +31,8 @@ the control room a read-only kubeconfig, and take the unused tokens away from Bu
 :::
 
 :::step{type=concept title="Who, then what"}
-A building's keys are handed out by job: the cleaner's ring opens the corridors and the store room, not the safe. RBAC hands out rights to the API the same way, and the rule is the same as for keys: nobody gets one they do not need.
+A building's keys are handed out by job: the cleaner's ring opens the corridors and the store room, not the safe. RBAC hands
+out rights to the API the same way, and the rule is the same as for keys: nobody gets one they do not need.
 
 :::photo{src="/lesson-images/kubernetes/key-ring.webp" alt="A ring of several metal keys of different shapes, with a small red pocket knife hanging from it" credit="Basile Morin" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File%3AKey_ring.jpg"}
 A ring of keys: each one opens some doors, and no others.
@@ -56,9 +63,69 @@ Verbs are the API's actions: `get`, `list`, `watch`, `create`, `update`, `patch`
 names from `kubectl api-resources` (chapter 1), each in its group: `deployments` in `apps`, `pods` and `secrets` in the
 core group (written `""`).
 
-Kubernetes ships four ClusterRoles meant to be granted per namespace: **`view`** (read everything except Secrets),
-**`edit`** (change most things), **`admin`** (everything in the namespace, including its RBAC), and
-**`cluster-admin`** (everything, everywhere).
+Kubernetes ships four ClusterRoles for people: **`view`** (read nearly everything, but no Secrets), **`edit`** (change most
+things), **`admin`** (everything in a namespace, including its RBAC), and **`cluster-admin`** (everything, everywhere). The
+first three are meant to be given in one namespace, with a RoleBinding.
+:::
+
+:::step{type=concept title="A Role and its binding, line by line"}
+The public library imports its new books with a program that runs outside the cluster. It has to start an import Job, see how
+it ends, and read its log. This is its identity with its rights:
+
+```yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: book-importer
+  namespace: library
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role                          # what may be done
+metadata:
+  name: import-books
+  namespace: library
+rules:
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create", "get", "watch"]
+  - apiGroups: [""]                 # the core group has an empty name
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding                   # who may do it
+metadata:
+  name: importer-may-import
+  namespace: library
+subjects:
+  - kind: ServiceAccount
+    name: book-importer
+    namespace: library
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: import-books
+```
+
+- A rule is read as one sentence: "these verbs, on these resources, of these groups". Rules add up, and there is no rule that
+  takes something away.
+- `rules` stands at the left edge, beside `metadata`: a Role has no `spec`. The same goes for `subjects` and `roleRef`.
+- The log of a pod is a **subresource**, `pods/log`, with rights of its own.
+- `roleRef` can also name a ClusterRole. The librarians may read and change most things in their namespace, and only there:
+
+```yaml
+subjects:
+  - kind: Group
+    name: librarians                # a group from the library's login service
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+```
+
+A ClusterRole is a list of rules that every namespace can use. The binding decides where it counts: a RoleBinding, in its own
+namespace; a ClusterRoleBinding, everywhere.
 :::
 
 :::step{type=try title="The token in every pod"}
@@ -86,17 +153,27 @@ print(json.dumps({k: d[k] for k in ('sub', 'exp', 'iat')})); print('valid for', 
 ```
 
 ```text
-{"sub": "system:serviceaccount:busboard:default", "exp": 1828375116, "iat": 1796839116}
+{"sub": "system:serviceaccount:busboard:default", "exp": 1829604602, "iat": 1798068602}
 valid for 8760 hours
 ```
 
-A year, on this cluster (the kubelet renews it long before). With it, any code running in the API pod can call the
-cluster's API, at `https://kubernetes.default.svc`, as `busboard:default`. That account has no rights, so the API
-refuses:
+A year, on this cluster (the kubelet puts a fresh one there long before that). With it, any code in the API pod can talk to the
+cluster's API, at `https://kubernetes.default.svc`. Try what an intruder would try first, and ask for the Secrets:
+
+```bash run
+kubectl exec -n busboard deploy/api -- python -c "
+import ssl, urllib.error, urllib.request
+d = '/var/run/secrets/kubernetes.io/serviceaccount/'
+ask = urllib.request.Request('https://kubernetes.default.svc/api/v1/namespaces/busboard/secrets', headers={'Authorization': 'Bearer ' + open(d + 'token').read()})
+try: print(urllib.request.urlopen(ask, context=ssl.create_default_context(cafile=d + 'ca.crt')).read()[:300])
+except urllib.error.HTTPError as e: print(e.code, e.read().decode()[:260])"
+```
 
 ```text
-403 {"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"secrets is forbidden: User \"system:serviceaccount:busboard:default\" cannot list resource \"secrets\" in API group \"\" in the namespace \"b
+403 {"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"secrets is forbidden: User \"system:serviceaccount:busboard:default\" cannot list resource \"secrets\" in API group \"\" in the namespace \"busboard\"","reason":"Forbidden","details
 ```
+
+The API server knows the caller by name, `system:serviceaccount:busboard:default`, and refuses: that account has no rights.
 
 Safe today. But it is a working credential in every container, and the day someone grants the default account a role
 "to make a tool work", every pod in the namespace inherits it, including one an attacker got into through a bug in
@@ -105,47 +182,38 @@ Busboard. A credential nobody needs should not exist.
 
 :::step{type=predict title="Guess first" file="16-rbac/k8s/deployer.yaml" line="1-19"}
 :::question
-`16-rbac/k8s/deployer.yaml` makes the ServiceAccount `deployer` and a Role with no rules yet. What may the deployer do
+`16-rbac/k8s/deployer.yaml` makes the ServiceAccount `deployer` and a Role that has no rules yet. What may the deployer do
 after you apply it?
 :::
-- [ ] Everything in busboard: a Role with no rules has no limits
-- [x] Nothing: RBAC only allows what a rule grants, and without a RoleBinding even a full Role reaches nobody
-- [ ] Read everything, write nothing
+- [ ] Everything in `busboard`: a Role without rules sets no limits
+- [ ] Read everything in `busboard`: only changes need a rule
+- [x] Nothing: what no rule allows is refused, and nobody has the Role
 :::explain
-Everything not granted is denied. An empty Role grants nothing, and a Role that is never bound grants nothing to
+Everything that is not granted is denied. An empty Role grants nothing, and a Role without a binding grants nothing to
 anyone.
 :::
 :::
 
 :::step{type=task task=deployer_role title="Your turn: a deployment robot" file="16-rbac/k8s/deployer.yaml" line="18-19"}
-The CI job that ships Busboard needs to roll out new versions (patch the Deployments), and to look at the pods to see
-whether the rollout worked. Nothing else: no Secrets, no deleting.
+The CI job that ships Busboard rolls out new versions: it changes the Deployments with `kubectl set image`, follows them with
+`kubectl rollout status`, and looks at the pods to see whether all went well.
 
-1. In `16-rbac/k8s/deployer.yaml`, replace the first TODO with the Role's rules:
+1. In `16-rbac/k8s/deployer.yaml`, give the Role `deployer` the rights for that work, and no others:
+   - Deployments: get, list, watch and patch;
+   - pods: get and list.
 
-```yaml
-rules:
-  - apiGroups: ["apps"]
-    resources: ["deployments"]
-    verbs: ["get", "list", "watch", "patch"]
-  - apiGroups: [""]
-    resources: ["pods"]
-    verbs: ["get", "list"]
-```
-
-2. Replace the second TODO with a RoleBinding named `deployer` (a new object after a `---` line), whose `subjects`
-   list the ServiceAccount `deployer` in `busboard` and whose `roleRef` is the Role `deployer` (`apiGroup:
-   rbac.authorization.k8s.io`).
-3. Apply, and ask the API server what the deployer may do. `--as` **impersonates** another identity, which your
-   administrator account is allowed to do:
+   So: no Secrets, no deleting, no new pods. `kubectl api-resources` tells you the group of each kind.
+2. Below it, as an object of its own, bind the Role to the ServiceAccount `deployer`. Call the binding `deployer`, too.
+3. Apply, and ask the API server what the deployer may do now. `--as` puts on another identity (to **impersonate**, in the
+   API's words), which an administrator may do:
 
 ```bash run
-cd /workspace/16-rbac && kubectl apply -f k8s/deployer.yaml && D=system:serviceaccount:busboard:deployer && for v in "patch deployments" "get pods" "get secrets" "delete deployments"; do printf "%-20s %s\n" "$v" "$(kubectl auth can-i $v -n busboard --as=$D)"; done
+D=system:serviceaccount:busboard:deployer; cd /workspace/16-rbac && kubectl apply -f k8s/deployer.yaml && for v in "patch deployments" "get pods" "get secrets" "delete deployments"; do printf "%-20s %s\n" "$v" "$(kubectl auth can-i $v -n busboard --as=$D)"; done
 ```
 
 ```text
-serviceaccount/deployer unchanged
-role.rbac.authorization.k8s.io/deployer configured
+serviceaccount/deployer created
+role.rbac.authorization.k8s.io/deployer created
 rolebinding.rbac.authorization.k8s.io/deployer created
 patch deployments    yes
 get pods             yes
@@ -156,11 +224,14 @@ delete deployments   no
 The whole list, and the deployer at work:
 
 ```bash run
-kubectl auth can-i --list -n busboard --as=$D | head -4; kubectl annotate deployment api -n busboard --as=$D --overwrite busboard.example/last-deploy-by=deployer; kubectl get secret feed-token -n busboard --as=$D
+D=system:serviceaccount:busboard:deployer; kubectl auth can-i --list -n busboard --as=$D | head -7; kubectl annotate deployment api -n busboard --as=$D --overwrite busboard.example/last-deploy-by=deployer; kubectl get secret feed-token -n busboard --as=$D
 ```
 
 ```text
 Resources                                       Non-Resource URLs                      Resource Names   Verbs
+selfsubjectreviews.authentication.k8s.io        []                                     []               [create]
+selfsubjectaccessreviews.authorization.k8s.io   []                                     []               [create]
+selfsubjectrulesreviews.authorization.k8s.io    []                                     []               [create]
 deployments.apps                                []                                     []               [get list watch patch]
 clustertrustbundles.certificates.k8s.io         []                                     []               [get list watch]
 pods                                            []                                     []               [get list]
@@ -168,9 +239,18 @@ deployment.apps/api annotated
 Error from server (Forbidden): secrets "feed-token" is forbidden: User "system:serviceaccount:busboard:deployer" cannot get resource "secrets" in API group "" in the namespace "busboard"
 ```
 
-(The `clustertrustbundles` line, and a few URLs further down, are granted to every signed-in identity by built-in
-roles.) A Forbidden error says exactly who, which verb, which resource, which group and which namespace: everything you
+Your two rules are there, `deployments.apps` and `pods`. The other lines come from two built-in roles. Every signed-in identity may ask who
+it is and what it may do (`selfsubject...`), and every ServiceAccount may read the cluster's public certificates (`clustertrustbundles`).
+
+A Forbidden error says exactly who, which verb, which resource, which group and which namespace: everything you
 need to write the missing rule, or to see that it should stay missing.
+
+The usual slips:
+
+- **`unknown field "spec"`**: `rules`, `subjects` and `roleRef` stand at the left edge. These kinds have no `spec`.
+- **`patch deployments  no`**, although the rule is there: Deployments are in the group `apps`, not in the core group. Or the
+  binding is missing, or it names another account.
+- **`roleRef: Invalid value ... field is immutable`**: a binding cannot be pointed at another role later. Delete it, then apply again.
 
 Some rights are worth more than they look. `create pods` lets an identity start a pod that mounts any Secret of the
 namespace, so it is as good as `get secrets`. `pods/exec` opens a shell in running containers. `escalate`, `bind` and
@@ -192,29 +272,64 @@ trust it), who you are (here, a token), and a **context** that pairs the two wit
 `16-rbac/make-kubeconfig.sh` builds one for the dispatcher from your own kubeconfig's cluster entry and a 24-hour
 token, with `kubectl config set-cluster`, `set-credentials` and `set-context`.
 
-The control room needs to **see** everything Busboard runs, and change nothing. That is the built-in ClusterRole
-`view`, granted only in `busboard` by a RoleBinding: a ClusterRole is a reusable list of rules, and a RoleBinding
-decides where it applies.
+The control room needs to **see** what Busboard runs, and to change nothing. No rules have to be written for that: one of the
+built-in ClusterRoles is made for it, and a RoleBinding gives it in `busboard` only.
 :::
 
-:::step{type=task task=dispatcher_no_tokens title="Your turn: a dispatcher, and no tokens in pods" file="16-rbac/k8s/default-sa.yaml" line="1-7"}
-1. In `16-rbac/k8s/dispatcher.yaml`, replace the TODO with a RoleBinding `dispatcher-view` in `busboard`: subject the
-   ServiceAccount `dispatcher`, and a `roleRef` to the **ClusterRole** `view`.
-2. In `16-rbac/k8s/default-sa.yaml`, replace the TODO with `automountServiceAccountToken: false`: no pod that runs as
-   the namespace's default account gets a token any more.
-3. Apply the folder, restart every Busboard workload (a pod keeps the volumes it started with), and look:
+:::step{type=task task=dispatcher_no_tokens title="Your turn: a dispatcher, and no tokens in pods" file="16-rbac/k8s/default-sa.yaml" line="1-8"}
+1. `16-rbac/k8s/dispatcher.yaml` has the control room's ServiceAccount, `dispatcher`. Give it a RoleBinding named
+   `dispatcher-view`, with the built-in ClusterRole that can read nearly everything and no Secrets.
+2. `16-rbac/k8s/default-sa.yaml` is the namespace's default account, as which every Busboard pod runs. Its field
+   `automountServiceAccountToken` says whether such pods get a token. Set it so that they do not.
+3. Apply the folder and restart everything (a pod keeps the volumes it was made with):
 
 ```bash run
-cd /workspace/16-rbac && kubectl apply -f k8s/ && kubectl rollout restart deployment -n busboard && kubectl rollout restart statefulset/db -n busboard && for d in $(kubectl get deploy -n busboard -o name); do kubectl rollout status "$d" -n busboard --timeout=180s >/dev/null; done; kubectl rollout status statefulset/db -n busboard >/dev/null; kubectl exec -n busboard deploy/api -- ls /var/run/secrets/kubernetes.io/serviceaccount
+cd /workspace/16-rbac && kubectl apply -f k8s/ && kubectl rollout restart deployment,statefulset -n busboard && for d in $(kubectl get deployments,statefulsets -n busboard -o name); do kubectl rollout status "$d" -n busboard --timeout=120s; done
 ```
 
 ```text
-...
+Warning: resource serviceaccounts/default is missing the kubectl.kubernetes.io/last-applied-configuration annotation which is required by kubectl apply. kubectl apply should only be used on resources created declaratively by either kubectl create --save-config or kubectl apply. The missing annotation will be patched automatically.
+serviceaccount/default configured
+serviceaccount/deployer unchanged
+role.rbac.authorization.k8s.io/deployer unchanged
+rolebinding.rbac.authorization.k8s.io/deployer unchanged
+serviceaccount/dispatcher created
+rolebinding.rbac.authorization.k8s.io/dispatcher-view created
+deployment.apps/api restarted
+deployment.apps/api-canary restarted
+deployment.apps/cache restarted
+deployment.apps/feed restarted
+deployment.apps/web restarted
+statefulset.apps/db restarted
+Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 2 old replicas are pending termination...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+deployment "api" successfully rolled out
+deployment "api-canary" successfully rolled out
+deployment "cache" successfully rolled out
+deployment "feed" successfully rolled out
+deployment "web" successfully rolled out
+partitioned roll out complete: 1 new pods have been updated...
+```
+
+(The warning is about the default account: the cluster made it, not `kubectl apply`, and from now on your file looks after it.) Then look
+for the token in the API's container:
+
+```bash run
+kubectl exec -n busboard deploy/api -- ls /var/run/secrets/kubernetes.io/serviceaccount
+```
+
+```text
 ls: cannot access '/var/run/secrets/kubernetes.io/serviceaccount': No such file or directory
 command terminated with exit code 2
 ```
 
-(Shortened at the start: one line per object applied or restarted.) No token, no folder.
+No token, no folder.
 
 4. Make the dispatcher's kubeconfig and use it:
 
@@ -226,18 +341,25 @@ cd /workspace/16-rbac && bash make-kubeconfig.sh && kubectl --kubeconfig dispatc
 wrote /workspace/16-rbac/dispatcher.kubeconfig (a 24-hour token for system:serviceaccount:busboard:dispatcher)
 ATTRIBUTE                                           VALUE
 Username                                            system:serviceaccount:busboard:dispatcher
-NAME                         READY   STATUS        RESTARTS   AGE
-api-7b7b9c879c-sxsxp         1/1     Terminating   0          29m
-api-85568df69f-hgx7q         1/1     Running       0          18s
+NAME                         READY   STATUS        RESTARTS      AGE
+api-666b566ddb-tk77f         1/1     Terminating   0             76s
+api-b5b997c64-fxfq5          1/1     Running       0             10s
 Error from server (Forbidden): secrets is forbidden: User "system:serviceaccount:busboard:dispatcher" cannot list resource "secrets" in API group "" in the namespace "busboard"
 Error from server (Forbidden): deployments.apps "feed" is forbidden: User "system:serviceaccount:busboard:dispatcher" cannot patch resource "deployments/scale" in API group "apps" in the namespace "busboard"
 Error from server (Forbidden): pods is forbidden: User "system:serviceaccount:busboard:dispatcher" cannot list resource "pods" in API group "" in the namespace "kube-system"
 ```
 
-Sees Busboard's pods; cannot read its Secrets, cannot scale, cannot look outside `busboard`. The token expires in a
-day; run the script again for a new one (Check signs in with it, so an expired file fails).
+It sees Busboard's pods. It cannot read its Secrets, cannot scale, and cannot look outside of `busboard`. The token expires in a
+day. Run the script again for a new one (Check signs in with it, so an expired file fails).
 
-`dispatcher.kubeconfig` is a credential: in a real team it goes to the control room's machine, never into git.
+`dispatcher.kubeconfig` is a credential: in a real team it goes to the control room's machine, and never into git.
+
+The usual slips:
+
+- **`no resources found` or `Forbidden` for the pods**: the RoleBinding is missing, or its `roleRef` says `kind: Role`. `view` is
+  a ClusterRole.
+- **The API pod still has its token** (the `ls` lists `ca.crt`, `namespace` and `token`): right after a rollout, you may have asked an
+  old pod on its way out. Ask again ten seconds later. If it is still there, that pod was made before the change: restart the Deployment.
 
 Press **Check**.
 :::
@@ -261,25 +383,24 @@ read Secrets. **Bound tokens**, requested for one pod, with an audience and an e
 :::question
 Why is `create pods` in a namespace almost as powerful as `get secrets` there?
 :::
-- [ ] Pods can list Secrets by themselves
-- [x] Whoever can create a pod can mount any Secret of the namespace into it and print it
-- [ ] Creating a pod gives cluster-admin
+- [x] A new pod can mount any Secret of the namespace, and print it
+- [ ] A new pod can list the namespace's Secrets with its own token
+- [ ] A new pod runs with the rights of the person who created it
 :::explain
-A pod's spec may name any Secret in its namespace as a volume or an env source. Grant pod creation as carefully as
-Secret access.
+A pod's spec may name any Secret in its namespace, as a volume or as a variable. So grant the creation of pods as carefully as
+the reading of Secrets. The pod's token is no help here: it belongs to a ServiceAccount, and only has that account's rights.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-You set `automountServiceAccountToken: false` on the default ServiceAccount. Why does a running API pod still have its
-token?
+You set `automountServiceAccountToken: false` on the default ServiceAccount. Why does a running API pod still have its token?
 :::
-- [ ] The setting needs a node restart
-- [x] Volumes are decided when a pod is created; existing pods keep theirs until they are replaced
-- [ ] The setting applies only to new ServiceAccounts
+- [ ] The setting works only for accounts that are made after it
+- [x] A pod gets its volumes when it is made, and keeps them
+- [ ] The node has to be started again before it takes effect
 :::explain
-Restart the workloads (`kubectl rollout restart`) and the new pods are made without the token.
+Restart the workloads (`kubectl rollout restart`), and the new pods are made without the token.
 :::
 :::
 

@@ -1,9 +1,10 @@
 """Chapter 12: API 1.2.0 rolled out with no request lost, and a bad hotfix that stalled at its deadline, rolled back."""
 import json
+import re
 import time
 import uuid
 
-from common import Fail, get, items, kubectl, need, probe, wait_rollout
+from common import Fail, get, image_exists, items, kubectl, need, probe, wait_rollout
 
 
 def _redis_url(tmpl: dict) -> str:
@@ -13,22 +14,62 @@ def _redis_url(tmpl: dict) -> str:
     return ""
 
 
+def _pause(c: dict) -> int | None:
+    """How long the container waits before it is told to stop: the seconds of a sleep, 0 for no hook, None for another hook."""
+    hook = (c.get("lifecycle") or {}).get("preStop")
+    if not hook:
+        return 0
+    if hook.get("sleep"):
+        return hook["sleep"].get("seconds", 0)
+    m = re.search(r"\bsleep\s+(\d+)", " ".join(hook.get("exec", {}).get("command", [])))
+    return int(m.group(1)) if m else None
+
+
+def _rollout_settings(d: dict) -> None:
+    spec = d["spec"]
+    if spec.get("strategy", {}).get("type", "RollingUpdate") != "RollingUpdate":
+        raise Fail("The strategy of the Deployment api stops every old pod before it starts a new one. The task asks for an update that moves "
+                   "one pod at a time.", expected="RollingUpdate", actual=spec["strategy"]["type"])
+    ru = spec.get("strategy", {}).get("rollingUpdate", {})
+    surge, down = str(ru.get("maxSurge", "25%")), str(ru.get("maxUnavailable", "25%"))
+    if "%" in surge or "%" in down:
+        raise Fail("The Deployment api still counts its extra and missing pods in percent (25% each when the file says nothing). That works out today, and "
+                   "changes its meaning when replicas does. The task asks for plain numbers.",
+                   expected="maxSurge and maxUnavailable as numbers", actual=f"maxSurge {surge}, maxUnavailable {down}")
+    if surge != "1":
+        raise Fail(f"During an update, {surge} extra pods may exist. One is asked for.", expected="maxSurge for one extra pod", actual=surge)
+    if down != "0":
+        raise Fail(f"During an update, {down} of the pods may be missing. The task asks that there are never fewer than two that serve.",
+                   expected="maxUnavailable for none missing", actual=down)
+    if spec.get("minReadySeconds", 0) != 5:
+        raise Fail(f"A new pod counts as available after it has been ready for {spec.get('minReadySeconds', 0)} seconds. The task asks for 5.",
+                   expected="5 seconds", actual=f"{spec.get('minReadySeconds', 0)} seconds")
+    if spec.get("progressDeadlineSeconds", 600) != 60:
+        raise Fail(f"An update without progress is called failed after {spec.get('progressDeadlineSeconds', 600)} seconds. The task asks for one minute.",
+                   expected="60 seconds", actual=f"{spec.get('progressDeadlineSeconds', 600)} seconds")
+
+
 def zero_downtime_update(here: str) -> str:
     d = need("deployment", "api")
-    spec, c = d["spec"], d["spec"]["template"]["spec"]["containers"][0]
+    c = d["spec"]["template"]["spec"]["containers"][0]
     if c.get("image") != "busboard-api:1.2.0":
-        raise Fail("api should run busboard-api:1.2.0 (build it from api-1.2.0 first).", expected="busboard-api:1.2.0", actual=c.get("image"))
-    ru = spec.get("strategy", {}).get("rollingUpdate", {})
-    got = {"maxSurge": str(ru.get("maxSurge")), "maxUnavailable": str(ru.get("maxUnavailable")),
-           "minReadySeconds": spec.get("minReadySeconds", 0), "progressDeadlineSeconds": spec.get("progressDeadlineSeconds")}
-    want = {"maxSurge": "1", "maxUnavailable": "0", "minReadySeconds": 5, "progressDeadlineSeconds": 60}
-    if got != want:
-        raise Fail("api's rollout settings are not the ones asked for.", expected=want, actual=got)
-    if not c.get("lifecycle", {}).get("preStop"):
-        raise Fail("api has no preStop pause.", expected="lifecycle.preStop.sleep.seconds: 5")
+        raise Fail("The Deployment api does not run version 1.2.0 of the API. Change the image in k8s/api.yaml and apply it.",
+                   expected="busboard-api:1.2.0", actual=c.get("image"))
+    if not image_exists("busboard-api:1.2.0"):
+        raise Fail("The image busboard-api:1.2.0 is not on this machine, so no pod can start from it. The first step of this chapter builds it.",
+                   expected="busboard-api:1.2.0", actual="no such image")
+    _rollout_settings(d)
+    pause = _pause(c)
+    if pause == 0:
+        raise Fail("The container api has no pause before it stops: nothing in it says what to do first (a preStop hook).",
+                   expected="a pause of 5 seconds", actual="none")
+    if pause != 5:
+        raise Fail("The container api has a preStop hook, but not one that waits 5 seconds.", expected="a pause of 5 seconds",
+                   actual=c["lifecycle"]["preStop"])
     cause = d["metadata"].get("annotations", {}).get("kubernetes.io/change-cause", "")
     if "1.2" not in cause:
-        raise Fail("The change-cause should say why this version (it mentions 1.2).", expected="a reason mentioning 1.2", actual=cause)
+        raise Fail("The change-cause of the Deployment api does not mention 1.2, so `kubectl rollout history` would not say why this version exists.",
+                   expected="a reason that mentions 1.2", actual=cause or "none")
     wait_rollout("deployment", "api", timeout=180)
     code, out = probe(["wget", "-qO-", "-T", "4", "http://api/version"])
     if '"1.2.0"' not in out:
@@ -53,8 +94,9 @@ def zero_downtime_update(here: str) -> str:
         kubectl("delete", "pod", name, "-n", "busboard", "--ignore-not-found", "--wait=false")
     line = result[0] if result else ""
     if not line.startswith("ok=") or not line.endswith("failed=0"):
-        raise Fail("Check restarted api while asking it 5 times a second, and some requests failed. minReadySeconds and "
-                   "the preStop pause are what close that gap.", expected="failed=0", actual=line or "no result")
+        raise Fail("Check restarted api while asking it 5 times a second, and some requests failed. The pause "
+                   "before an old pod stops is what closes that gap. `bash measure.sh` shows you the same measurement.",
+                   expected="failed=0", actual=line or "no result")
     return f"Check restarted api while asking it 5 times a second: {line}. Version 1.2.0, rolled out with no request lost."
 
 
@@ -62,12 +104,14 @@ def bad_release_survived(here: str) -> str:
     d = need("deployment", "api")
     tried = [rs for rs in items("replicasets", selector="app.kubernetes.io/component=api") if "cache-v2" in _redis_url(rs["spec"]["template"])]
     if not tried:
-        raise Fail("There is no trace of the bad hotfix: no ReplicaSet of api ever pointed at cache-v2. Try it as the lesson "
-                   "shows, watch it stall, then roll it back.", expected="a ReplicaSet with REDIS_URL redis://cache-v2:6379/0")
+        raise Fail("There is no trace of the bad hotfix: no ReplicaSet of api ever pointed at cache-v2. Push it as the step "
+                   "\"A bad hotfix\" shows, watch it stall, then take it back.", expected="a ReplicaSet for cache-v2", actual="none")
     if any(rs["spec"].get("replicas", 0) > 0 for rs in tried):
-        raise Fail("The bad hotfix's ReplicaSet still has pods: it has not been rolled back.", expected="0 replicas", actual=[rs["spec"]["replicas"] for rs in tried])
+        raise Fail("The hotfix is still there: its ReplicaSet has a pod, which will never be ready. Bring the version before it back.",
+                   expected="no pod for cache-v2", actual=f"{sum(rs['spec'].get('replicas', 0) for rs in tried)} pod(s)")
     if "cache-v2" in _redis_url(d["spec"]["template"]):
-        raise Fail("api still points at cache-v2. Roll back with kubectl rollout undo.", expected="no cache-v2")
+        raise Fail("The Deployment api still names cache-v2 in its template. Bring the version before the hotfix back.", expected="no cache-v2",
+                   actual=_redis_url(d["spec"]["template"]))
     cond = {c["type"]: c["status"] for c in d.get("status", {}).get("conditions", [])}
     if cond.get("Available") != "True" or d["spec"]["template"]["spec"]["containers"][0].get("image") != "busboard-api:1.2.0":
         raise Fail("After the rollback, api should be Available on version 1.2.0.", expected="Available, 1.2.0",

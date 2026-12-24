@@ -1,4 +1,5 @@
-# Only the Dockerfile and setup/ need the build context. Hidden tests and the solution never go near an image.
+# Only the Dockerfile and setup/ need the build context. The hidden tests and the solution folder never go near an
+# image; setup/busboard/ holds only the finished manifests that busboard.sh builds the earlier chapters' state from.
 solution/
 tests/
 starter/

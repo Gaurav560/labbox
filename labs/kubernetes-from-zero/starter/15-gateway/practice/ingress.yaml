@@ -1,0 +1,18 @@
+# The board as an Ingress, the older kind of object for the same job (chapter 15). For comparison only.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: board-ingress
+  namespace: busboard
+spec:
+  rules:
+    - host: old.varunpur.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 8080

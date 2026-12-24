@@ -1,0 +1,11 @@
+# A small pod that prints the time every five seconds (chapter 0, "A killed container comes back").
+apiVersion: v1
+kind: Pod
+metadata:
+  name: clock
+spec:
+  terminationGracePeriodSeconds: 1   # when you delete it, it gets one second to stop by itself (30 if you say nothing)
+  containers:
+    - name: ticker
+      image: busybox:1.37
+      command: ["sh", "-c", "while true; do date; sleep 5; done"]

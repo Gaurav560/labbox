@@ -9,15 +9,22 @@ drain can, and Kubernetes lets each application state how much planned disruptio
 API copy", "never take the database down on purpose". It also lets you say where pods should run, which pods matter
 most, and how long each gets to stop cleanly.
 
+:::tip
+**This chapter starts** with the board of chapter 18, with all of its doors closed but the needed ones. On a machine without
+Busboard the page builds it first, in two or three minutes. To start this chapter again at any time:
+`bash /lab/setup/busboard.sh 19`. Your files in `/workspace` stay.
+:::
+
 :::mission
-Protect Busboard against planned disruptions with budgets, watch a drain refuse to evict the database, give the API a
-clean-stop grace period, make it spread across nodes without breaking on this one-node cluster, and give the database
-the highest priority in Busboard.
+Protect Busboard against planned disruptions with budgets, watch a drain stop in front of the database, give the API time for a
+clean stop, make it spread across nodes without breaking on this one-node cluster, and give the database the highest priority
+in Busboard.
 :::
 :::
 
 :::step{type=concept title="Evictions and budgets"}
-Railways do their planned work at night, in blocks agreed in advance, and never on a line that has no other way round. A disruption budget is that agreement, written down for each application.
+Railways do their planned work at night, in blocks agreed in advance, and never on a line that has no other way round. A
+disruption budget is that agreement, written down for each application.
 
 :::photo{src="/lesson-images/kubernetes/night-track-maintenance.webp" alt="Railway workers in orange vests doing maintenance on tracks at night under floodlights at a station" credit="Tbatb" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File%3AMaintenance_of_Tracks_in_TRA_Hsinchu_Station.jpg"}
 Planned work at night on the tracks of Hsinchu station: disruption, by agreement.
@@ -30,97 +37,165 @@ Two kinds of disruption:
 | **involuntary** | a node's hardware fails, the kernel kills a process for memory, a node loses its network | no |
 | **voluntary** | `kubectl drain`, a node autoscaler removing a node, an upgrade replacing nodes | yes, through **evictions** |
 
-A voluntary disruption does not delete pods directly; it asks the API to **evict** them, one at a time, and an
-eviction can be refused. A **PodDisruptionBudget** (PDB) is how an application refuses:
+A voluntary disruption does not delete pods directly. It asks the API to **evict** them, one at a time, and the API may say no.
+A **PodDisruptionBudget** (PDB) is how an application says no in advance. The library runs four copies of its search service,
+and two of them carry the load on an ordinary day:
+
+```yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: search
+  namespace: library
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: search
+```
 
 | Field | Means |
 |---|---|
 | `selector` | which pods the budget protects |
-| `minAvailable` | at least this many must stay available (a number or a percentage) |
-| `maxUnavailable` | at most this many may be unavailable at once |
+| `minAvailable` | at least this many of them must stay available (a number or a percentage) |
+| `maxUnavailable` | the same from the other side: at most this many may be unavailable at once. A budget has one of the two |
 
-Busboard's two budgets: the API keeps `minAvailable: 1` (with two copies, one may be evicted at a time); the database
-gets `maxUnavailable: 0` (never evicted on purpose: a human decides when Postgres stops).
+This is how a drain and a budget get along. A small cluster has the nodes A and B, two API pods run on A, and their budget says
+"at least one":
 
-What a budget does **not** cover: involuntary failures, and plain deletes. `kubectl delete pod`, a Deployment's rolling
-update and a StatefulSet's update remove pods directly, without asking. When this page was written, the database rolled
-to a new version with its `maxUnavailable: 0` budget in place, because a StatefulSet update deletes and recreates; only
-evictions read budgets.
+:::trace{title="Node A is drained. The budget: at least one API pod"}
+| moment | what the drain does | API pods on A | API pods on B | may one more go? |
+|---|---|---|---|---|
+| 1 | closes node A for new pods | 2 ready | 0 | yes, 2 are ready |
+| 2 | asks to evict the first pod: allowed | 1 ready, 1 stopping | 1 starting | no, only 1 is ready |
+| 3 | asks to evict the second: refused. It asks again every 5 seconds | 1 ready | 1 starting | no |
+| 4 | asks again: allowed, because the new pod is ready by now | 1 ready | 1 ready | yes, 2 are ready |
+| 5 | waits until the second pod has stopped | 1 stopping | 1 ready, 1 starting | no |
+| 6 | is done: node A is empty and may restart | 0 | 2 ready | yes |
 :::
 
-:::step{type=try title="A drain that stops at the database"}
-With both budgets applied, ask for them, then try to evict `db-0` (a dry run: nothing is really evicted):
+Nobody planned these steps. The budget and the readiness probe made the order.
+
+What a budget does **not** cover: failures, and plain deletes. `kubectl delete pod`, a Deployment's rolling update and a
+StatefulSet's update remove pods without asking. Only evictions read budgets.
+:::
+
+:::step{type=concept title="Stopping cleanly"}
+When a pod is evicted or deleted, the sequence of chapter 12 runs: first the `preStop` hook, then `SIGTERM`, and whatever still
+runs after the **grace period** gets `SIGKILL`. The program has to do its part: uvicorn, the API's server, stops accepting
+connections at `SIGTERM`, finishes the requests in flight and exits.
+
+The grace period counts from the very beginning, so it has to be **long enough** for the `preStop` pause and the slowest request
+together, and **short enough** that a drain does not wait for ever for a stuck program. It belongs to the pod, not to a container:
+
+```yaml
+    spec:
+      terminationGracePeriodSeconds: 60     # the library's importer needs up to a minute to finish its book
+      containers:
+        - name: import
+```
+
+Without the field it is 30 seconds. The API needs 5 seconds of pause, and its requests take well under a second, so 20 seconds
+are plenty. Postgres is the opposite case: it may need longer, to write its memory to the disk. That is one reason why people, and
+not scripts, stop databases.
+:::
+
+:::step{type=task task=disruption_budgets title="Your turn: budgets and a grace period" file="19-disruptions/k8s/pdb.yaml" line="1-3"}
+1. Write `19-disruptions/k8s/pdb.yaml`: two PodDisruptionBudgets in `busboard`, with Busboard's label
+   `app.kubernetes.io/part-of: busboard`:
+   - `api`, for the pods with the component `api`: at least one of them stays available;
+   - `db`, for the pods with the component `db`: none may be unavailable because of an eviction. A human decides when Postgres stops.
+2. In `19-disruptions/k8s/api.yaml`, at the first TODO, give each API pod 20 seconds to stop.
+3. Apply both, and look at the budgets:
 
 ```bash run
-kubectl get pdb -n busboard; kubectl create --raw /api/v1/namespaces/busboard/pods/db-0/eviction -f - <<'EVICT'
-{"apiVersion":"policy/v1","kind":"Eviction","metadata":{"name":"db-0","namespace":"busboard"},"deleteOptions":{"dryRun":["All"]}}
-EVICT
+cd /workspace/19-disruptions && kubectl apply -f k8s/pdb.yaml -f k8s/api.yaml && kubectl rollout status deployment/api -n busboard --timeout=180s | tail -1 && kubectl get pdb -n busboard
 ```
 
 ```text
+poddisruptionbudget.policy/api created
+poddisruptionbudget.policy/db created
+deployment.apps/api configured
+deployment "api" successfully rolled out
 NAME   MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
-api    1               N/A               1                     3s
-db     N/A             0                 0                     3s
+api    1               N/A               1                     26s
+db     N/A             0                 0                     26s
+```
+
+`ALLOWED DISRUPTIONS` is the budget's answer at this moment: how many of its pods may be evicted now.
+
+The usual slips:
+
+- **`ALLOWED DISRUPTIONS` is 0 for the API**: has it fewer ready pods than it should (`kubectl get pods -n busboard`)? Or does the
+  selector match nothing? `api-canary` is a component of its own.
+- **`minAvailable and maxUnavailable cannot be both set`**: one budget, one of the two.
+- **A budget that can never be met**, like `minAvailable: 2` with two copies: a drain then waits for ever. For the database that is
+  what we want. For everything else it blocks each upgrade of a node.
+
+Press **Check**.
+:::
+
+:::step{type=try title="A drain that stops at the database"}
+Ask for an eviction yourself, first of an API pod, then of the database. An eviction is a small object that is sent to the pod's
+address `/eviction`. With `dryRun` the API server answers as always, and evicts nobody:
+
+```bash run
+for pod in $(kubectl get pods -n busboard -l app.kubernetes.io/component=api -o name | head -1 | cut -d/ -f2) db-0; do echo "== $pod"; echo '{"apiVersion": "policy/v1", "kind": "Eviction", "metadata": {"name": "'$pod'", "namespace": "busboard"}, "deleteOptions": {"dryRun": ["All"]}}' | kubectl create --raw /api/v1/namespaces/busboard/pods/$pod/eviction -f -; echo; done
+```
+
+```text
+== api-6f74675896-7jg7j
+{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Success","code":201}
+
+== db-0
 Error from server (TooManyRequests): Cannot evict pod as it would violate the pod's disruption budget.
 ```
 
-`ALLOWED DISRUPTIONS` is the budget's live answer: one API pod may go, no database pod may. The refusal is HTTP 429,
-"Too Many Requests", meaning "not now, try later". Now the whole drain, also as a server dry run (draining the only node
-for real would stop everything):
+The API's pod may go: `Success`. One of the two may be missing, and nothing else is missing now. For `db-0` the budget says no.
+`TooManyRequests` is the API's polite form of it: not now, ask again later.
+
+Now a whole drain, again as a dry run. (A real one would stop everything here, because there is no other node to go to.) It
+gives up after 12 seconds, so that you do not wait for ever:
 
 ```bash run
-kubectl drain lab --ignore-daemonsets --delete-emptydir-data --dry-run=server --timeout=20s 2>&1 | grep -E "cordoned|db-0|budget|timeout" | head -5
+kubectl drain lab --ignore-daemonsets --delete-emptydir-data --dry-run=server --timeout=12s 2>&1 | grep -E "cordoned|busboard|timeout" | grep -v throttling
 ```
 
 ```text
 node/lab cordoned (server dry run)
+evicting pod busboard/feed-75c4bf494f-5snld (server dry run)
+evicting pod busboard/api-canary-75784f7f66-6wjvf (server dry run)
+evicting pod busboard/api-6f74675896-7jg7j (server dry run)
+evicting pod busboard/web-84c45db44b-khxlg (server dry run)
+evicting pod busboard/api-6f74675896-thvkm (server dry run)
+evicting pod busboard/backup-now-f5846 (server dry run)
+evicting pod busboard/cache-6cdbd5d755-2992q (server dry run)
 evicting pod busboard/db-0 (server dry run)
+evicting pod busboard/restore-kjtjp (server dry run)
+evicting pod busboard/migrate-gqjff (server dry run)
 error when evicting pods/"db-0" -n "busboard" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.
 evicting pod busboard/db-0 (server dry run)
 error when evicting pods/"db-0" -n "busboard" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.
+evicting pod busboard/db-0 (server dry run)
+error when evicting pods/"db-0" -n "busboard" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.
+evicting pod busboard/db-0 (server dry run)
+There are pending pods in node "lab" when an error occurred: error when evicting pods/"db-0" -n "busboard": global timeout reached: 12s
+error: unable to drain node "lab" due to error: error when evicting pods/"db-0" -n "busboard": global timeout reached: 12s, continuing command...
+error when evicting pods/"db-0" -n "busboard": global timeout reached: 12s
 ```
 
-The drain **cordons** the node first (no new pods), evicts everything it may (the API one pod at a time, Traefik,
-CoreDNS...), and keeps retrying `db-0` every five seconds; after 20 seconds it gives up with `global timeout reached`. In real life that is the moment an operator
-stops the database on purpose, or moves it, and then lets the drain finish. That is the point: the database never
-disappears because a script ran.
+First the drain closes the node (`cordoned`), then it asks for the eviction of every pod, the finished Jobs included. All of them
+may go, except one. For `db-0` it asks again every 5 seconds, gets the same answer each time, and gives up when its time is over,
+with an error. In real life the maintenance stops here, and somebody has to decide: take a fresh backup, wait for a quiet hour, stop
+Postgres on purpose (`kubectl scale statefulset/db --replicas=0`), and start the drain again. That pause is what the budget is for.
 
-(On a real cluster, after the maintenance, `kubectl uncordon <node>` opens the node again. A dry run changes nothing, so
-`lab` was never cordoned.)
-:::
+A dry run evicts nobody, so every question finds two ready API pods, and both of them get a yes. In a real drain the second one
+would wait until there is a new pod on another node, as in the table above.
 
-:::step{type=concept title="Stopping cleanly"}
-When a pod is evicted or deleted, the sequence of chapter 12 runs: the `preStop` hook, then `SIGTERM`, then, after
-`terminationGracePeriodSeconds` (30 by default), `SIGKILL`. The Docker course's chapter on signals showed why the
-program must handle `SIGTERM` (uvicorn does: it stops accepting, finishes requests in flight, and exits).
-
-The grace period should be **long enough** for the `preStop` pause plus the slowest request to finish, and **short
-enough** that a drain does not wait for ever on a stuck process. For the API: 5 seconds of `preStop`, requests that
-take well under a second, so **20 seconds** is generous. Postgres is the opposite case: it may need longer to finish a
-checkpoint, which is one reason databases are stopped by people.
-:::
-
-:::step{type=task task=disruption_budgets title="Your turn: budgets and a grace period" file="19-disruptions/k8s/pdb.yaml" line="1-3"}
-1. Fill `19-disruptions/k8s/pdb.yaml` with two PodDisruptionBudgets in `busboard` (`apiVersion: policy/v1`, Busboard's
-   label): `api` with `minAvailable: 1` and a selector on `component: api`, and `db` with `maxUnavailable: 0` and a
-   selector on `component: db`.
-2. In `19-disruptions/k8s/api.yaml` (chapter 17's hardened API), replace the first TODO with
-   `terminationGracePeriodSeconds: 20`.
-3. Apply both, and try the eviction above:
-
-```bash run
-cd /workspace/19-disruptions && kubectl apply -f k8s/pdb.yaml -f k8s/api.yaml && kubectl rollout status deployment/api -n busboard --timeout=180s && kubectl get pdb -n busboard
-```
-
-The usual slips:
-
-- **`ALLOWED DISRUPTIONS` 0 for the API**: it has fewer ready pods than it should (look at `kubectl get pods`), or the
-  selector matches more pods than you think.
-- **A budget that can never be met** (`minAvailable: 2` with two replicas, or `maxUnavailable: 0` on a Deployment): a
-  drain then hangs for ever on that application. On the database it is a deliberate choice; on stateless pods it is a
-  mistake that blocks every node upgrade.
-
-Press **Check**.
+(Two words in the command: `--ignore-daemonsets` leaves the pods of **DaemonSets** alone. A DaemonSet is the controller for programs that every
+node needs once, like a log collector: it runs one pod on each node, so there is no other place for that pod. And `--delete-emptydir-data`
+agrees that the `emptyDir`s of evicted pods are lost. After the maintenance of a real node, `kubectl uncordon <node>` opens it again. A dry run
+changes nothing, so `lab` was never closed.)
 :::
 
 :::step{type=concept title="Where pods run"}
@@ -135,36 +210,88 @@ The scheduler places each pod on a node that fits its requests (chapter 11). You
 | **PriorityClass** | how important a pod is: schedule it first, and evict lower ones to make room (**preemption**) | databases, system components |
 | **topologySpreadConstraints** | spread pods evenly across zones or nodes | large services |
 
-Each affinity rule comes in two strengths: `requiredDuringScheduling...` (a hard rule: if no node fits, the pod waits)
-and `preferredDuringScheduling...` (a wish with a weight: honoured when possible). The `...IgnoredDuringExecution`
-part means a running pod is never moved when labels change later.
+Each affinity rule comes in two strengths. `requiredDuringScheduling...` is a hard rule: if no node fits, the pod waits.
+`preferredDuringScheduling...` is a wish, with a weight from 1 to 100: honoured when possible. The end of the name,
+`...IgnoredDuringExecution`, says that a running pod is never moved when labels change later.
 
-Busboard's API should spread its two copies over two nodes, so that losing a node loses one copy. Written as required,
-on this one-node cluster:
+The library's website asks its search service on every page, so its pods would rather run in the same data centre:
 
-```text
-NAME                   READY   STATUS    RESTARTS   AGE
-api-56f47b46bd-m52fk   0/1     Pending   0          15s
-api-86f878bdd4-n76f6   1/1     Running   0          13m
-api-86f878bdd4-wghrq   1/1     Running   0          13m
+```yaml
+    spec:
+      affinity:
+        podAffinity:                                          # near these pods. Away from them: podAntiAffinity
+          preferredDuringSchedulingIgnoredDuringExecution:    # a wish: a list, each with a weight
+            - weight: 50
+              podAffinityTerm:
+                labelSelector:                                # which pods
+                  matchLabels:
+                    app: search
+                topologyKey: topology.kubernetes.io/zone      # what counts as "the same place": here, the zone
 ```
 
-and the scheduler's reason:
+`topologyKey` is the name of a **node's** label. Two nodes with the same value there are one place. Every node has the label
+`kubernetes.io/hostname` with its own name, so with that key each node is a place of its own.
 
-```text
-0/1 nodes are available: 1 node(s) didn't match pod anti-affinity rules. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.
+A hard rule has the same term, without a weight around it:
+
+```yaml
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: search
+              topologyKey: topology.kubernetes.io/zone
+```
+:::
+
+:::step{type=try title="A node that pushes pods away" file="19-disruptions/practice/visitors.yaml" line="2-27"}
+A **taint** works the other way round: the node pushes pods away, except those with a matching **toleration**. The practice file has
+two pods. `visitor` is an ordinary pod; `cleaner` tolerates the taint of a node under maintenance. Taint your node, and let them
+knock:
+
+```bash run
+kubectl taint nodes lab maintenance=planned:NoSchedule && kubectl apply -f /workspace/19-disruptions/practice/visitors.yaml && sleep 8; kubectl get pods visitor cleaner -n default; kubectl get pod visitor -n default -o jsonpath="{.status.conditions[?(@.type=='PodScheduled')].message}{'\n'}"
 ```
 
-The first new pod cannot go anywhere (the only node already has API pods), so the rollout waits, and the old pods keep
-serving: rolling updates are safe even against your own mistakes. As **preferred** (weight 100), the same rule says
-"spread when you can"; on one node both copies run, and on a three-node cluster they would land on different nodes.
+```text
+node/lab tainted
+pod/visitor created
+pod/cleaner created
+NAME      READY   STATUS    RESTARTS   AGE
+visitor   0/1     Pending   0          8s
+cleaner   1/1     Running   0          8s
+0/1 nodes are available: 1 node(s) had untolerated taint(s). preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.
+```
 
-**Taints** work the other way round: the node pushes pods away. While this page was written, the node was tainted for
-a moment, `kubectl taint nodes lab maintenance=planned:NoSchedule`, and a new pod stayed Pending with "1 node(s) had
-untolerated taint(s)" until the taint was removed (`...NoSchedule-`, with a minus). Pods that must run anyway (log
-collectors, for example) carry a matching **toleration**.
+`visitor` waits, and the scheduler says why: `untolerated taint(s)`. `cleaner` runs. So does the whole of Busboard:
+`NoSchedule` keeps new pods away and leaves those alone that are there already. (Its stricter sister, `NoExecute`, sends running pods
+away, too.) A drain closes a node in the same way: it puts a taint on it.
 
-A cluster comes with two PriorityClasses, for its own components:
+Take the taint away again, with a minus at its end:
+
+```bash run
+kubectl taint nodes lab maintenance=planned:NoSchedule- && sleep 8; kubectl get pods visitor cleaner -n default; kubectl delete -f /workspace/19-disruptions/practice/visitors.yaml --grace-period=1
+```
+
+```text
+node/lab untainted
+NAME      READY   STATUS    RESTARTS   AGE
+visitor   1/1     Running   0          16s
+cleaner   1/1     Running   0          16s
+pod "visitor" deleted from default namespace
+pod "cleaner" deleted from default namespace
+```
+
+The visitor did not have to be started again. A Pending pod waits for a node that takes it, and the scheduler tries again whenever
+something changes.
+:::
+
+:::step{type=concept title="Who goes first"}
+When there is no room for everybody, the **priority** of a pod decides. A pod with a high priority is placed first, and if no node
+has room for it, the scheduler evicts pods with a lower priority to make some. That is called **preemption**.
+
+A priority is a number with a name, in an object called **PriorityClass**. It belongs to the whole cluster, so it has no namespace.
+A cluster comes with two, for its own components:
 
 ```bash run
 kubectl get priorityclass
@@ -172,63 +299,104 @@ kubectl get priorityclass
 
 ```text
 NAME                      VALUE        GLOBAL-DEFAULT   AGE    PREEMPTIONPOLICY
-system-cluster-critical   2000000000   false            120m   PreemptLowerPriority
-system-node-critical      2000001000   false            120m   PreemptLowerPriority
+system-cluster-critical   2000000000   false            3h7m   PreemptLowerPriority
+system-node-critical      2000001000   false            3h7m   PreemptLowerPriority
 ```
 
-Ordinary pods have priority 0. A class of 1,000,000 for Busboard's database puts it ahead of every ordinary pod, and
-below the cluster's own parts.
-:::
-
-:::step{type=task task=scheduling title="Your turn: spread, priority, and a message" file="19-disruptions/k8s/api.yaml" line="32-34"}
-1. Try required anti-affinity once, to see the message for yourself, with a patch:
-
-```bash run
-kubectl patch deployment api -n busboard -p '{"spec":{"template":{"spec":{"affinity":{"podAntiAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"app.kubernetes.io/component":"api"}},"topologyKey":"kubernetes.io/hostname"}]}}}}}}'; sleep 15; kubectl get events -n busboard --field-selector reason=FailedScheduling -o jsonpath='{range .items[*]}{.message}{"\n"}{end}' | tail -1
-```
-
-   Paste the message after `failed_scheduling:` in `19-disruptions/answers.txt`.
-2. In `19-disruptions/k8s/api.yaml`, replace the second TODO with **preferred** anti-affinity:
+Ordinary pods have priority 0. `GLOBAL-DEFAULT` would give a class to every pod that asks for none, and `PREEMPTIONPOLICY` says
+whether its pods may push others out. The library's class for its nightly jobs says no to both. They go before ordinary pods in the
+queue, and push nobody away:
 
 ```yaml
-      affinity:
-        podAntiAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 100
-              podAffinityTerm:
-                labelSelector:
-                  matchLabels:
-                    app.kubernetes.io/component: api
-                topologyKey: kubernetes.io/hostname
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: library-night
+value: 1000
+globalDefault: false
+preemptionPolicy: Never        # without this line: PreemptLowerPriority
+description: "Nightly imports: before ordinary pods, but they never push one out."
 ```
 
-   Applying the file replaces the patch's required rule (apply sets the whole `affinity` to what the file says).
-3. Fill `19-disruptions/k8s/priority.yaml`: a PriorityClass `busboard-critical` (`apiVersion: scheduling.k8s.io/v1`,
-   no namespace) with `value: 1000000`, `globalDefault: false` and `preemptionPolicy: PreemptLowerPriority`. In
-   `db.yaml`, replace the TODO with `priorityClassName: busboard-critical`.
-4. Apply and wait:
+A pod asks for a class in its `spec`, beside `containers`: `priorityClassName: library-night`.
+:::
+
+:::step{type=predict title="Guess first" file="19-disruptions/k8s/api.yaml" line="30-34"}
+:::question
+The API gets the hard rule "never two API pods on the same node", and this cluster has one node. What does the rolling update do?
+:::
+- [ ] It stops one old pod, and then has only one copy left
+- [ ] It ignores the rule, because no node can follow it
+- [x] It waits: the new pod stays Pending, the old ones serve
+:::explain
+The first new pod finds no node, because the only one has API pods already. Chapter 12's settings do the rest: no old pod goes
+before a new one is available.
+:::
+:::
+
+:::step{type=task task=scheduling title="Your turn: spread, priority, and a message" file="19-disruptions/k8s/api.yaml" line="30-34"}
+The two API pods should run on two nodes, so that one broken machine takes only one of them. First see what the hard rule does here:
 
 ```bash run
-cd /workspace/19-disruptions && kubectl apply -f k8s/priority.yaml && kubectl apply -f k8s/api.yaml -f k8s/db.yaml && kubectl rollout status deployment/api -n busboard --timeout=180s && kubectl rollout status statefulset/db -n busboard --timeout=180s && kubectl get pod db-0 -n busboard -o jsonpath="{.spec.priorityClassName} {.spec.priority}{'\n'}"
+kubectl patch deployment api -n busboard -p '{"spec":{"template":{"spec":{"affinity":{"podAntiAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"app.kubernetes.io/component":"api"}},"topologyKey":"kubernetes.io/hostname"}]}}}}}}'; sleep 15; kubectl get pods -n busboard -l app.kubernetes.io/component=api; kubectl get events -n busboard --field-selector reason=FailedScheduling -o jsonpath='{range .items[*]}{.message}{"\n"}{end}' | tail -1
+```
+
+1. The last line is the scheduler's reason. Copy it into `19-disruptions/answers.txt`, after `failed_scheduling:`. You will read
+   such lines often.
+2. Take the experiment back, as in chapter 12. The patch is not in any file, so `kubectl apply` would not remove it:
+
+```bash run
+kubectl rollout undo deployment/api -n busboard && kubectl rollout status deployment/api -n busboard --timeout=120s | tail -1
 ```
 
 ```text
-...
+Warning: resource deployments/api was previously managed with 'kubectl apply'. Rolling back will not update the kubectl.kubernetes.io/last-applied-configuration annotation, which may cause unexpected behavior on future 'kubectl apply' operations. Consider using 'kubectl apply' with your previous configuration file instead.
+deployment.apps/api rolled back
+deployment "api" successfully rolled out
+```
+
+   (The warning says what chapter 12 said: `undo` changes the cluster, and not your files.)
+
+3. In `19-disruptions/k8s/api.yaml`, at the second TODO, write the same rule as a **wish**: rather no two API pods (component `api`)
+   on one node, with the highest weight, 100.
+4. In `19-disruptions/k8s/priority.yaml`, write a PriorityClass `busboard-critical` with the value 1000000. It is nobody's default,
+   and its pods may push others out. In `db.yaml`, let the database ask for it.
+5. Apply and wait:
+
+```bash run
+cd /workspace/19-disruptions && kubectl apply -f k8s/priority.yaml && kubectl apply -f k8s/api.yaml -f k8s/db.yaml && kubectl rollout status deployment/api -n busboard --timeout=180s | tail -1 && kubectl rollout status statefulset/db -n busboard --timeout=180s | tail -1 && kubectl get pod db-0 -n busboard -o jsonpath="{.spec.priorityClassName} {.spec.priority}{'\n'}"
+```
+
+```text
+priorityclass.scheduling.k8s.io/busboard-critical created
+deployment.apps/api configured
+service/db unchanged
+statefulset.apps/db configured
+deployment "api" successfully rolled out
 partitioned roll out complete: 1 new pods have been updated...
 busboard-critical 1000000
 ```
 
-A pod's priority is copied into it when it is created, which is why the StatefulSet's rollout matters. And notice the
-rollout itself: the database restarted, budget or not, because an update is not an eviction.
+On this one node both API pods run side by side, because a wish does not block anything. On three nodes the scheduler would spread
+them. And look at what the database just did: it restarted, although its budget says "never". An update is not an eviction. A pod
+gets its priority when it is made, so the restart was needed.
+
+The usual slips:
+
+- **`no PriorityClass with name busboard-critical was found`**: the class has to exist before a pod asks for it. Apply
+  `priority.yaml` first.
+- **An API pod stays Pending**: the hard rule is still there. Run the `undo` of point 2.
+- **`unknown field "...preferredDuringSchedulingIgnoredDuringExecution[0].labelSelector"`**: in a wish, the selector and the
+  `topologyKey` stand one level deeper, in `podAffinityTerm`.
 
 Press **Check**.
 :::
 
 :::step{type=history title="From pets on servers to drains"}
-Draining existed from the first releases of Kubernetes (`kubectl drain` and `cordon`), but early drains simply deleted
-pods. **PodDisruptionBudgets** and the Eviction API arrived in 1.4 and 1.5 (2016) and became stable as `policy/v1` in
-**1.21** (2021). **Pod priority and preemption** became stable in **1.14** (2019); before them, a cluster full of
-low-value batch jobs could leave an important service with nowhere to start.
+`kubectl drain` and `cordon` came with Kubernetes **1.2** (March 2016). The first drains simply deleted the pods. The Eviction API and
+**PodDisruptionBudgets** followed in the same year, and since **1.5** (December 2016) `kubectl drain` asks for evictions, so that a budget
+counts. Budgets became stable as `policy/v1` in **1.21** (2021). **Pod priority and preemption** became stable in **1.14** (2019); before
+them, a cluster full of low-value batch jobs could leave an important service with nowhere to start.
 
 These pieces exist because of how large fleets are run. Google's Borg paper (2015) showed that a large share of task evictions
 were not failures at all but planned: machines taken out for upgrades, and higher-priority work preempting lower. A
@@ -238,27 +406,27 @@ can bear. That is exactly what a PDB is.
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-A node is drained. The API has two pods and a budget of `minAvailable: 1`. What happens to the API?
+A node is drained. The API has two pods there, and a budget with `minAvailable: 1`. What happens to them?
 :::
-- [ ] Both pods are evicted at once
-- [x] One pod is evicted; the second waits until the first's replacement is running elsewhere, then it may be evicted too
-- [ ] The drain fails: the API's pods cannot be evicted
+- [x] One goes; the other waits until a new one is ready elsewhere
+- [ ] Both go at once, because the drain has marked the node closed
+- [ ] Neither goes: a budget keeps its pods on the node they are on
 :::explain
-The budget allows one disruption at a time. As soon as a replacement is ready on another node, another eviction is
-allowed. On this one-node cluster the replacement would have nowhere to go, which is why the drain here was a dry run.
+The budget allows one disruption at a time. As soon as the replacement is ready on another node, the next eviction is allowed. On
+a cluster with one node, the replacement has nowhere to go. That is why the drain in this chapter was a dry run.
 :::
 :::
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Why is preferred anti-affinity the right choice for the API on a cluster that may shrink to one node?
+The database has a budget of `maxUnavailable: 0`. Which of these still restarts it?
 :::
-- [ ] Preferred rules are faster to evaluate
-- [x] Required rules leave pods Pending when they cannot be met; preferred rules spread when possible and still run when not
-- [ ] Required anti-affinity is not allowed for Deployments
+- [ ] An autoscaler that wants to remove its node, since it has few pods
+- [x] A new version of its StatefulSet: an update does not ask the budget
+- [ ] A drain of its node, as soon as its timeout is over
 :::explain
-"Required" is a hard constraint. On one node, the second copy can never be placed, and rollouts stall. "Preferred"
-expresses the wish without making it a failure.
+Budgets answer evictions, and nothing else. Autoscalers and drains evict, so they stop here. An update deletes the pod and makes
+a new one, and so does `kubectl delete pod`.
 :::
 :::
 

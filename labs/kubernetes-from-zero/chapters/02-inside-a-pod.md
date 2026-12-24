@@ -7,6 +7,12 @@ In Compose, the token was a secret file and Redis was another service that `depe
 there is no `depends_on` between pods. But inside one pod you can say exactly what runs first, what runs beside your
 program, and what happens when something fails. That is this chapter: the inside of a pod.
 
+:::tip
+**This chapter starts** with the namespace `busboard` and the pod `api-solo` in it, as chapter 1 left them. On a machine
+without them (after Reset lab, or when you open this chapter first) the page makes them for you, in a minute or two. To
+put the cluster back to this start at any time: `bash /lab/setup/busboard.sh 2`. Your files in `/workspace` stay.
+:::
+
 :::mission
 Watch a container crash in a loop and read why, give the feed a token through an init container and its own Redis
 as a sidecar, and fix a job that can never finish.
@@ -17,17 +23,17 @@ as a sidecar, and fix a job that can never finish.
 Run the feed as a bare pod, with no token, and watch:
 
 ```bash run
-kubectl run feed-bare -n busboard --image=busboard-feed:2.2 --image-pull-policy=Never; sleep 38; kubectl get pod feed-bare -n busboard
+kubectl run feed-bare -n busboard --image=busboard-feed:2.2 --image-pull-policy=Never; sleep 25; kubectl get pod feed-bare -n busboard
 ```
 
 ```text
 pod/feed-bare created
 NAME        READY   STATUS   RESTARTS      AGE
-feed-bare   0/1     Error    2 (36s ago)   38s
+feed-bare   0/1     Error    2 (20s ago)   25s
 ```
 
 (`kubectl run` makes a one-container pod from the command line: handy for experiments, never for anything you keep.)
-Two restarts in 38 seconds, and between attempts the status says `Error`, then `CrashLoopBackOff`. The program's own
+Two restarts in 25 seconds, and between attempts the status says `Error`, then `CrashLoopBackOff`. The program's own
 words are in its log:
 
 ```bash run
@@ -38,7 +44,7 @@ kubectl logs feed-bare -n busboard | tail -1
 feed: no GPS provider token at /run/secrets/feed_token: give the container the feed_token secret
 ```
 
-The kubelet keeps every attempt's exit code and its reasons:
+The kubelet says in the pod's events that it waits longer each time:
 
 ```bash run
 kubectl get events -n busboard --field-selector involvedObject.name=feed-bare,reason=BackOff -o custom-columns=COUNT:.count,MESSAGE:.message | cut -c1-90
@@ -46,7 +52,7 @@ kubectl get events -n busboard --field-selector involvedObject.name=feed-bare,re
 
 ```text
 COUNT   MESSAGE
-3       Back-off restarting failed container feed-bare in pod feed-bare_busboard(a71d54a8-
+2       Back-off restarting failed container feed-bare in pod feed-bare_busboard(2f5fe90f-
 ```
 
 **CrashLoopBackOff** is not an error of its own. It means "this container keeps exiting, so I wait longer before each
@@ -117,6 +123,21 @@ guaranteed the helper was up before the app, and a **Job** never finished, becau
 containers to exit and a helper never does. The fix, called **native sidecars**, arrived in Kubernetes 1.28 (2023)
 and became stable in **1.33** (April 2025): an init container with its own `restartPolicy: Always`.
 
+In a manifest it looks like this. Here a shop's web server gets a helper that sends its log files to another server:
+
+```yaml
+spec:
+  initContainers:
+    - name: log-shipper
+      image: example.com/log-shipper:3.1
+      restartPolicy: Always        # this one line makes the init container a sidecar
+  containers:
+    - name: shop
+      image: example.com/shop:2.0
+```
+
+`restartPolicy` stands inside the entry of `log-shipper`, so it is that container's own policy, not the pod's.
+
 Containers in one pod share what chapter 0 showed: one network (they reach each other on `127.0.0.1`) and, if you
 give them one, a **volume**. The simplest is an `emptyDir`: an empty folder made when the pod starts and deleted when
 it ends, which any of the pod's containers can mount:
@@ -143,12 +164,12 @@ The same folder can sit at a different path in each container.
 :::question
 `feed-proto.yaml` has the init container but no Redis yet. You apply it. What does the pod do?
 :::
-- [ ] It fails to start, because Redis is missing
-- [x] It runs: the token is written, the feed starts, and it retries Redis every two seconds without publishing anything
-- [ ] It crashes in a loop like feed-bare
+- [x] It runs: the feed starts with its token and tries to reach Redis again and again
+- [ ] It waits: Kubernetes sees that the feed needs Redis and holds the pod back until there is one
+- [ ] It crashes in a loop, as `feed-bare` did, with `CrashLoopBackOff` as its status
 :::explain
-Kubernetes knows nothing about the feed's need for Redis. The token is there, so the feed starts and keeps trying.
-`Running` only means the process is alive, not that it does its job.
+Kubernetes knows nothing about the feed's need for Redis. The token is there, so the feed starts and keeps trying,
+every two seconds, without publishing anything. `Running` only means the process is alive, not that it does its job.
 :::
 :::
 
@@ -194,8 +215,8 @@ So the feed reads its token wherever `FEED_TOKEN_FILE` says, and the manifest sa
 :::
 
 :::step{type=task task=feed_pod title="Your turn: Redis as a sidecar" file="02-inside-a-pod/k8s/feed-proto.yaml" line="25-26"}
-1. In `02-inside-a-pod/k8s/feed-proto.yaml`, replace the TODO with a second init container: named `cache`, image
-   `redis:8.6-alpine`, with `restartPolicy: Always` so it stays up as a sidecar.
+1. In `02-inside-a-pod/k8s/feed-proto.yaml`, replace the TODO with a second entry in the list `initContainers`: a
+   sidecar named `cache` that runs the image `redis:8.12-alpine`. It must start before the feed and stay up beside it.
 2. Most of a pod cannot change once it exists, so delete the old one, then apply and wait:
 
 ```bash run
@@ -207,14 +228,14 @@ pod "feed-proto" deleted from busboard namespace
 pod/feed-proto created
 pod/feed-proto condition met
 NAME         READY   STATUS    RESTARTS   AGE
-feed-proto   2/2     Running   0          1s
+feed-proto   2/2     Running   0          7s
 ```
 
 `2/2`: the sidecar counts as a running container of the pod. A few seconds later the feed publishes, and Redis holds
 the 40 buses plus the board:
 
 ```bash run
-kubectl logs feed-proto -n busboard -c feed | head -2; kubectl exec feed-proto -n busboard -c cache -- redis-cli dbsize
+sleep 3; kubectl logs feed-proto -n busboard -c feed | head -2; kubectl exec feed-proto -n busboard -c cache -- redis-cli dbsize
 ```
 
 ```text
@@ -230,8 +251,8 @@ kubectl get pod feed-proto -n busboard -o jsonpath="{range .status.initContainer
 ```
 
 ```text
-render-config: ready=true state={"terminated":{"containerID":"docker://bd698938e529247a3de2dcaa11eb005f61da833237816a223
-cache: ready=true state={"running":{"startedAt":"2026-12-09T16:59:08Z"}}
+render-config: ready=true state={"terminated":{"containerID":"docker://8d399f71a6fb1db94cab813a9ecd3ad004e12bfbe3de5425c
+cache: ready=true state={"running":{"startedAt":"2026-12-23T21:17:15Z"}}
 ```
 
 `render-config` is terminated (finished, exit code 0); `cache`, also an init container, is running for good.
@@ -239,7 +260,7 @@ cache: ready=true state={"running":{"startedAt":"2026-12-09T16:59:08Z"}}
 The usual slips:
 
 - **`cache` under `containers`**: it works by luck (both start at once and the feed retries), but nothing guarantees
-  the order. Check asks for a native sidecar.
+  the order. Check asks for a sidecar.
 - **`restartPolicy` missing on `cache`**: then it is an ordinary init container, and the pod waits for Redis to
   *finish* before starting the feed. It never does: the pod sits at `Init:1/2` for ever.
 - **`restartPolicy` at the wrong indent**: it must be a field of the `cache` entry, not of the pod.
@@ -260,7 +281,7 @@ job.batch/seed-once created
 NAME        STATUS    COMPLETIONS   DURATION   AGE
 seed-once   Running   0/1           25s        25s
 NAME              READY   STATUS     RESTARTS   AGE
-seed-once-8js84   1/2     NotReady   0          25s
+seed-once-w4mjx   1/2     NotReady   0          25s
 OK
 ```
 
@@ -270,9 +291,8 @@ people worked around this with scripts that killed the helper when the main prog
 :::
 
 :::step{type=task task=sidecar_job title="Your turn: a job that finishes" file="02-inside-a-pod/k8s/seed-once.yaml" line="15-21"}
-1. In `02-inside-a-pod/k8s/seed-once.yaml`, move the `cache` container out of `containers` into a new
-   `initContainers` list (at the same indent as `containers`, inside the template's spec), and give it
-   `restartPolicy: Always`.
+1. In `02-inside-a-pod/k8s/seed-once.yaml`, turn this Redis into a sidecar, as you did for the feed. The job's pod is
+   described under `spec.template.spec`, so the new list goes there, at the same indent as `containers`.
 2. A job's pod template cannot be changed, so delete the job, apply, and wait:
 
 ```bash run
@@ -280,15 +300,16 @@ cd /workspace/02-inside-a-pod && kubectl delete job seed-once -n busboard; kubec
 ```
 
 ```text
+job.batch "seed-once" deleted from busboard namespace
 job.batch/seed-once created
 job.batch/seed-once condition met
 NAME        STATUS     COMPLETIONS   DURATION   AGE
-seed-once   Complete   1/1           4s         4s
+seed-once   Complete   1/1           7s         7s
 NAME              READY   STATUS      RESTARTS   AGE
-seed-once-sqgzt   0/2     Completed   0          4s
+seed-once-h4dd9   0/2     Completed   0          7s
 ```
 
-Four seconds. When `seed` exited with 0, the kubelet stopped the sidecar (with `SIGTERM`, as `docker stop` does), and
+Seven seconds. When `seed` exited with 0, the kubelet stopped the sidecar (with `SIGTERM`, as `docker stop` does), and
 Redis exited cleanly:
 
 ```bash run
@@ -304,14 +325,15 @@ Press **Check**.
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-A pod shows `CrashLoopBackOff`. What does it mean, and where is the cause?
+A pod shows `CrashLoopBackOff`. What does it mean, and where do you look for the cause?
 :::
-- [ ] Kubernetes has a bug and stopped the pod; restart the node
-- [x] The container keeps exiting, so the kubelet waits longer before each restart; the cause is in the container's own log and exit code
-- [ ] The image could not be downloaded
+- [ ] The image could not be downloaded; the cause is in the pod's events
+- [ ] The node has too little memory for the pod; the cause is in the node's description
+- [x] The container keeps exiting, and the kubelet waits before each restart; the cause is in its log
 :::explain
 CrashLoopBackOff is the waiting between restarts. Read `kubectl logs` (or `--previous`) and the last exit code in
-`kubectl describe pod`; the program says why it stopped.
+`kubectl describe pod`; the program says why it stopped. An image that cannot be downloaded shows `ImagePullBackOff`, and
+a pod with no room on any node stays `Pending`.
 :::
 :::
 
@@ -319,12 +341,13 @@ CrashLoopBackOff is the waiting between restarts. Read `kubectl logs` (or `--pre
 :::question
 What makes an init container a sidecar?
 :::
-- [ ] Being listed under `sidecars:`
-- [x] `restartPolicy: Always` on that init container: it starts in order, keeps running beside the app, and stops after it
-- [ ] Being listed last under `containers`
+- [ ] Its place as the last entry of the list, right before the app
+- [x] Its own `restartPolicy: Always`
+- [ ] A volume that it shares with the app's container for as long as the pod lives
 :::explain
-There is no `sidecars:` field. A native sidecar is an init container with its own restart policy `Always`, stable since
-Kubernetes 1.33.
+A native sidecar is an init container with its own restart policy `Always`: it starts in its place in the order, keeps
+running beside the app, and is stopped after it. It has been stable since Kubernetes 1.33. Sharing a volume is common
+for sidecars, but ordinary containers do it too.
 :::
 :::
 

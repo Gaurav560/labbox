@@ -1,0 +1,28 @@
+# Busboard's routes (chapter 20: the canary is retired, 1.3.0 serves all of /api): requests for board.varunpur.local through the Gateway busboard.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: board
+  namespace: busboard
+  labels:
+    app.kubernetes.io/part-of: busboard
+spec:
+  parentRefs:
+    - name: busboard
+  hostnames:
+    - board.varunpur.local
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      backendRefs:
+        - name: api
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: web
+          port: 8080

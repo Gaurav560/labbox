@@ -7,6 +7,12 @@ The last part is the one teams skip. A backup that has never been restored is a 
 empty, the format unreadable, the password wrong, the job silently failing every night for months. This chapter makes
 Busboard's backup a nightly Kubernetes job, then proves it the only way that counts.
 
+:::tip
+**This chapter starts** with the whole board, the database with its six stops, and the autoscaler of chapter 13. On a machine
+without Busboard the page builds it first, in a minute or two. To start this chapter again at any time:
+`bash /lab/setup/busboard.sh 14`. Your files in `/workspace` stay.
+:::
+
 :::mission
 Schedule a nightly `pg_dump` as a CronJob, run it now instead of waiting for 2 am, and restore the dump into a scratch
 database whose row counts must match the live one.
@@ -14,21 +20,85 @@ database whose row counts must match the live one.
 :::
 
 :::step{type=concept title="CronJobs make Jobs"}
-A **CronJob** is a Job on a timetable: at each scheduled time it creates a Job from its `jobTemplate`, and the Job runs
-its pod to completion (chapter 7). The fields that matter:
+A **CronJob** is a Job on a timetable: at each scheduled time it makes a Job from its `jobTemplate`, and the Job runs its pod
+to completion (chapter 7). The public library sends its reminders for overdue books this way, every Monday at half past six:
 
-| Field | Busboard's value | Means |
-|---|---|---|
-| `schedule` | `"0 2 * * *"` | cron's five fields: minute, hour, day of month, month, day of week. Here: 02:00 every day |
-| `timeZone` | `Asia/Kolkata` | read the schedule in this time zone (without it, the controller's clock, usually UTC: 02:00 UTC is 07:30 in India) |
-| `concurrencyPolicy` | `Forbid` | if last night's backup is still running, skip tonight's (`Allow` would run both, `Replace` would kill the old) |
-| `successfulJobsHistoryLimit`, `failedJobsHistoryLimit` | 3, 1 | how many finished Jobs (and their logs) to keep |
-| `jobTemplate.spec.backoffLimit` | 2 | retries of a failing backup |
-| `jobTemplate.spec.activeDeadlineSeconds` | 300 | a backup still running after five minutes is stuck: stop it, mark it failed |
+```yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: overdue-letters
+  namespace: library
+spec:
+  schedule: "30 6 * * 1"
+  timeZone: Europe/Lisbon
+  concurrencyPolicy: Replace
+  successfulJobsHistoryLimit: 5
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:                          # from here on, a Job's own spec, as in chapter 7
+      backoffLimit: 4
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: letters
+              image: library-letters:2.0
+```
 
-The backup itself, in `14-backups/k8s/db-backup.yaml`, is the Postgres image's own tools: `pg_dump -Fc` writes a
-compressed "custom format" dump (the one `pg_restore` reads), to a claim of its own named `backups`, on the Retain
-class, separate from the database's disk. It prints the file it wrote, and keeps only the newest seven dumps.
+| Field | Means |
+|---|---|
+| `schedule` | cron's five fields: minute, hour, day of the month, month, day of the week (0 or 7 is Sunday). A `*` means "every" |
+| `timeZone` | read the schedule in this time zone. Without it, the controller's own clock counts, usually UTC, and 02:00 UTC is 07:30 in India |
+| `concurrencyPolicy` | what happens when the last run is not done yet: `Allow` runs both (the default), `Forbid` skips the new one, `Replace` stops the old one |
+| `successfulJobsHistoryLimit`, `failedJobsHistoryLimit` | how many finished Jobs, with their logs, to keep (3 and 1 when you say nothing) |
+| `backoffLimit` | how often a failing Job tries again |
+| `activeDeadlineSeconds` | a Job that still runs after this many seconds is stuck: stop it, and mark it failed |
+
+The last two belong to the Job, so they stand under `jobTemplate.spec`; the others stand under the CronJob's own `spec`.
+:::
+
+:::step{type=try title="See one fire"}
+A schedule of five stars means "every minute". Make a CronJob that only prints the date, and wait for it:
+
+```bash run
+kubectl create cronjob tick -n busboard --image=busybox:1.37 --schedule="* * * * *" -- date
+for i in $(seq 9); do sleep 10; echo "$((i * 10)) s: $(kubectl get cronjob tick -n busboard --no-headers)"; [ -z "$(kubectl get cronjob tick -n busboard -o jsonpath='{.status.lastSuccessfulTime}')" ] || break; done
+kubectl get jobs,pods -n busboard | grep -e NAME -e tick; kubectl logs -n busboard $(kubectl get jobs -n busboard -o name | grep tick | head -1)
+```
+
+```text
+cronjob.batch/tick created
+10 s: tick   * * * * *   <none>   False   1     1s    10s
+20 s: tick   * * * * *   <none>   False   0     12s   21s
+NAME                      STATUS     COMPLETIONS   DURATION   AGE
+job.batch/tick-29967798   Complete   1/1           7s         12s
+NAME                         READY   STATUS      RESTARTS      AGE
+pod/tick-29967798-2qmmv      0/1     Completed   0             12s
+Wed Dec 23 23:18:04 UTC 2026
+```
+
+Read the first lines from left to right: the schedule, no time zone, not suspended. After ten seconds one Job was at work; at the
+next look it had finished. The CronJob made a Job, the Job made a pod, and the pod printed the date, in UTC. (The number in the
+Job's name is the planned minute, counted from the start of 1970.)
+
+Take it away again, before it fills the namespace with Jobs:
+
+```bash run
+kubectl delete cronjob tick -n busboard
+```
+
+```text
+cronjob.batch "tick" deleted from busboard namespace
+```
+:::
+
+:::step{type=concept title="What the backup does"}
+The backup itself is ready in `14-backups/k8s/db-backup.yaml`. It uses the Postgres image's own tools: `pg_dump -Fc` writes
+a compressed dump in Postgres' "custom format" (the one that `pg_restore` reads). The file goes to a claim of its own, named
+`backups`, on the Retain class, apart from the database's disk. The script prints the file it wrote, and keeps only the
+newest seven dumps.
 
 A dump on the same machine as the database is still not "somewhere else". A real setup copies each dump off the
 cluster, to object storage in another region (S3, Google Cloud Storage), often with a second job. The restore drill
@@ -36,9 +106,16 @@ that follows works the same either way.
 :::
 
 :::step{type=task task=cron_backup title="Your turn: a nightly backup" file="14-backups/k8s/db-backup.yaml" line="10-15"}
-1. In `14-backups/k8s/db-backup.yaml`, fill the two TODOs with the values from the table: the schedule (in quotes, a good
-   habit: a schedule that starts with `*`, such as `*/5 * * * *`, is a YAML error without them), the time zone, the concurrency policy and
-   the two history limits under `spec`; `backoffLimit` and `activeDeadlineSeconds` under `jobTemplate.spec`.
+1. `14-backups/k8s/db-backup.yaml` has its script, and two TODOs where the timetable and the limits belong. Fill them so that
+   the backup
+   - runs every night at 02:00, India time;
+   - is skipped when the one before still runs: two dumps at once only add load;
+   - keeps its last 3 good Jobs and its last failed one;
+   - tries a failing dump again, two times at most;
+   - is stopped, and called failed, when it still runs after five minutes.
+
+   Put the schedule in quotes, as the library does. It is a good habit: a schedule that starts with a star, such as
+   `*/5 * * * *`, is a YAML error without them.
 2. Apply it with its claim:
 
 ```bash run
@@ -55,16 +132,17 @@ db-backup   0 2 * * *   Asia/Kolkata   False     0        <none>          0s
 3. Do not wait for 2 am. `kubectl create job --from=cronjob/...` makes a Job from the CronJob's template right now:
 
 ```bash run
-kubectl create job backup-now -n busboard --from=cronjob/db-backup && kubectl wait --for=condition=Complete job/backup-now -n busboard --timeout=180s && kubectl logs job/backup-now -n busboard
+kubectl delete job backup-now -n busboard --ignore-not-found; kubectl create job backup-now -n busboard --from=cronjob/db-backup && kubectl wait --for=condition=Complete job/backup-now -n busboard --timeout=180s && kubectl logs job/backup-now -n busboard
 ```
 
 ```text
 job.batch/backup-now created
 job.batch/backup-now condition met
--rw-r--r--    1 root     root          3271 Dec  9 18:12 /backups/busboard-20261209-181200.dump
+-rw-r--r--    1 root     root          3269 Dec 23 23:18 /backups/busboard-20261223-231834.dump
 ```
 
-A 3,271-byte dump: Busboard's database is small, six stops and a table. The Job remembers where it came from:
+A dump of about 3 KB: Busboard's database is small, one table with six stops. (The first command only makes room when you run
+this a second time: a Job's name can be used once.) The Job remembers where it came from:
 
 ```bash run
 kubectl get job backup-now -n busboard -o jsonpath="{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name} {.metadata.annotations}{'\n'}"
@@ -74,9 +152,8 @@ kubectl get job backup-now -n busboard -o jsonpath="{.metadata.ownerReferences[0
 CronJob/db-backup {"cronjob.kubernetes.io/instantiate":"manual"}
 ```
 
-Owned by the CronJob (so the history limits clean it up), and marked as started by hand. Running a CronJob now is
-also how you **test** one: a schedule you have never seen fire is as untrustworthy as a backup you have never
-restored.
+Owned by the CronJob (so the history limits clean it up), and marked as started by hand. Running a CronJob now is also how
+you **test** one: its first run should not be the one at 2 am.
 
 The usual slips:
 
@@ -85,6 +162,7 @@ The usual slips:
 - **The backup fails with `password authentication failed`** or `could not translate host name "db"`: the Secret
   `db-credentials` (chapter 7) or the database's Service is missing.
 - **`persistentvolumeclaim "backups" not found`**: apply `backups-pvc.yaml` too.
+- **`unknown field "spec.backoffLimit"`**: a CronJob has no such field. It belongs to the Job, under `jobTemplate.spec`.
 
 Check runs your CronJob once more, by itself, and looks for a new non-empty dump.
 
@@ -93,63 +171,92 @@ Press **Check**.
 
 :::step{type=predict title="Guess first"}
 :::question
-The backup Job completed and wrote a 3,271-byte file. What does that prove?
+The backup Job completed and wrote a file of 3 KB. What does that prove?
 :::
-- [ ] That the database can be restored from it
-- [x] Only that a file was written: whether it can be restored, and holds the data, is unknown until you restore it
-- [ ] Nothing at all
+- [ ] That the database can be restored from this file
+- [ ] That the file holds all six stops, as the Job succeeded
+- [x] That a file was written, and nothing about its contents
 :::explain
-A completed job proves the job ran. Whether the dump is complete, readable and usable is proved only by restoring it
-and comparing what comes back.
+A completed Job proves that its program ended without an error. Whether the dump is complete, readable and usable is proved
+only by restoring it, and by comparing what comes back.
 :::
 :::
 
 :::step{type=concept title="A restore drill"}
-The drill restores the newest dump into a **scratch database** next to the live one, `busboard_restore`, and compares
-them. Never into the live database: a drill must not be able to break what it protects. The steps, all from the
-Postgres image:
+The drill restores the newest dump into a **scratch database** next to the live one, `busboard_restore`, and compares the
+two. Never into the live database: a drill must not be able to break what it protects.
 
-| Step | Command |
+All the tools are in the Postgres image:
+
+| Tool | What it does |
 |---|---|
-| find the newest dump | `ls -1t /backups/*.dump \| head -1` (newest first, take one) |
-| start from empty | `dropdb --if-exists busboard_restore`, then `createdb busboard_restore` |
-| restore | `pg_restore --no-owner -d busboard_restore "$f"` (`--no-owner`: do not try to recreate the original owners) |
-| prove it | `psql -d busboard_restore -tAc 'select count(*) from stops'`, compared with the live count |
+| `ls -1t FOLDER/*.dump` | lists the dumps, one on a line, the newest first; `\| head -1` keeps the first line |
+| `dropdb --if-exists NAME` | removes a database, and does not complain when there is none |
+| `createdb NAME` | makes an empty one |
+| `pg_restore --no-owner -d NAME FILE` | loads a custom-format dump into the database NAME; `--no-owner` leaves out the owners of the old server |
+| `psql -d NAME -tAc 'SQL'` | runs one statement and prints only the values |
 
-A multi-line script in a manifest is easiest with YAML's literal block (`|`), which keeps every line as written:
+All of them connect to `db` as `postgres`, because the pod has the variables `PGHOST`, `PGUSER` and `PGPASSFILE`.
+
+You can look into a dump without restoring it. This throwaway pod lists what is in the newest one:
+
+```bash run
+kubectl run peek -n busboard --image=postgres:19-alpine --restart=Never --rm -i --quiet --overrides='{"spec":{"containers":[{"name":"peek","image":"postgres:19-alpine","command":["sh","-c","sleep 1; pg_restore --list $(ls -1t /backups/*.dump | head -1)"],"volumeMounts":[{"name":"b","mountPath":"/backups"}]}],"volumes":[{"name":"b","persistentVolumeClaim":{"claimName":"backups"}}]}}' | grep -v "^;"
+```
+
+```text
+226; 1259 16385 TABLE public stops postgres
+225; 1259 16384 SEQUENCE public stops_id_seq postgres
+3510; 0 0 SEQUENCE OWNED BY public stops_id_seq postgres
+3343; 2604 16388 DEFAULT public stops id postgres
+3502; 0 16385 TABLE DATA public stops postgres
+3511; 0 0 SEQUENCE SET public stops_id_seq postgres
+3345; 2606 16397 CONSTRAINT public stops stops_name_key postgres
+3347; 2606 16395 CONSTRAINT public stops stops_pkey postgres
+```
+
+The table `stops`, its data (`TABLE DATA`), its counter for new numbers and its two constraints: the dump is no empty shell.
+Whether everything comes back is another question, and only a restore answers it.
+
+A script of several lines is easiest to write with YAML's literal block, the sign `|`: every line below it stays as you wrote
+it. The library's import Job of chapter 7 could look like this:
 
 ```yaml
           command:
             - sh
             - -c
             - |
-              f=$(ls -1t /backups/*.dump | head -1)
-              echo "restoring $f"
-              ...
+              file=/import/books.csv
+              echo "importing $file"
+              wc -l < "$file"
 ```
 
-Real drills compare more than one count (every table, the newest row's time, a checksum of key data) and are
-themselves scheduled: a monthly restore job that pages someone when the counts differ.
+Real drills compare more than one count (every table, the newest row's time, a checksum of the important data), and they are
+on a timetable themselves: a restore every month, which calls someone when the counts differ.
 :::
 
 :::step{type=task task=restore_drill title="Your turn: the restore drill" file="14-backups/k8s/restore.yaml" line="21-24"}
-1. In `14-backups/k8s/restore.yaml`, replace the TODO and its placeholder `command` with a `sh -c` script that does
-   the four steps of the table, printing `restoring <file>` and then the number of stops in `busboard_restore`.
-2. Apply it, wait, and read it:
+1. `14-backups/k8s/restore.yaml` is a Job with everything it needs, except the work: its command only prints `TODO` and fails.
+   Give it a script that
+   - finds the newest dump in `/backups` and prints `restoring`, followed by its name;
+   - starts from an empty database `busboard_restore`, also when an earlier drill left one behind;
+   - restores the dump into it;
+   - prints how many rows the table `stops` has there.
+2. Apply it, wait, and read its log:
 
 ```bash run
-cd /workspace/14-backups && kubectl apply -f k8s/restore.yaml && kubectl wait --for=condition=Complete job/restore -n busboard --timeout=120s && kubectl logs job/restore -n busboard
+cd /workspace/14-backups && kubectl apply -f k8s/restore.yaml && kubectl wait --for=condition=Complete job/restore -n busboard --timeout=60s; kubectl logs job/restore -n busboard
 ```
 
 ```text
 job.batch/restore created
 job.batch/restore condition met
-restoring /backups/busboard-20261209-181200.dump
+restoring /backups/busboard-20261223-231843.dump
 NOTICE:  database "busboard_restore" does not exist, skipping
 stops in busboard_restore: 6
 ```
 
-(The NOTICE is `dropdb --if-exists` on the first run: nothing to drop.)
+(The NOTICE comes from `dropdb --if-exists` on the first run: there was nothing to remove.)
 
 3. Compare with the live database:
 
@@ -161,15 +268,17 @@ echo "stops: live $(kubectl exec db-0 -n busboard -- psql -U postgres -tAc 'sele
 stops: live 6, restored 6
 ```
 
-The backup is real. You could now rebuild Busboard's database from it on a new cluster, and you know how long it takes
-(three seconds, at this size).
+The backup is real. You could now rebuild Busboard's database from it on a new cluster, and you know that it takes a few
+seconds at this size.
 
 The usual slips:
 
-- **`field is immutable`**: a Job's template cannot change. `kubectl delete job restore -n busboard`, then apply.
-- **`pg_restore: error: input file appears to be a text format dump`**: the dump was written without `-Fc`; restore
-  a plain SQL dump with `psql -f` instead.
-- **The starter's placeholder ran**: it prints `TODO` and fails on purpose. Delete the job and apply your version.
+- **`field is immutable`**: the template of a Job cannot change. `kubectl delete job restore -n busboard`, then apply again.
+- **The log says `TODO`**: that was the starter's placeholder. Delete the Job in the same way, and apply your version.
+- **The Job is `Complete`, but a line of the log says `ERROR`**: a shell script goes on after a failed command, and its last
+  one decides. Read the whole log, or put `set -e` on the first line of the script: then it stops at the first error.
+- **`pg_restore: error: input file appears to be a text format dump`**: the dump was written without `-Fc`. A plain SQL dump
+  is restored with `psql -f`.
 
 Press **Check**.
 :::
@@ -182,7 +291,8 @@ mismatch, and the failure emails were being rejected. They recovered from a stag
 hours old, live-streamed the recovery, and published a frank account. "Test your restores" became an industry
 reflex largely because of that write-up.
 
-Schools run fire drills for the reason teams run restore drills: to find out that the exits work, and how long it takes, on a day when nothing is burning.
+Schools run fire drills for the reason teams run restore drills: to find out that the exits work, and how long it takes, on
+a day when nothing is burning.
 
 :::photo{src="/lesson-images/kubernetes/fire-drill.webp" alt="Children walking back in a long line to a red brick school building after a fire drill" credit="John H. White" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3AYOUNGSTERS_RETURNING_TO_CLASS_FOLLOWING_A_FIRE_DRILL_IN_A_CHICAGO_ELEMENTARY_SCHOOL._FIRE_DRILLS_ASSUME_A_GREATER..._-_NARA_-_556265.jpg"}
 Returning to class after a fire drill at a Chicago elementary school, 1973.
@@ -198,12 +308,12 @@ to UTC by hand.
 A CronJob with `schedule: "0 2 * * *"` and no `timeZone` runs on a cluster whose clock is in UTC. When does it run, in
 Indian time?
 :::
-- [ ] 02:00
-- [x] 07:30: 02:00 UTC is 07:30 India time (UTC+5:30)
-- [ ] It never runs without a time zone
+- [x] At 07:30, because the schedule is read in UTC
+- [ ] At 02:00, because the schedule is read where you are
+- [ ] Never, because a schedule needs a time zone
 :::explain
-Without timeZone the schedule is read in the controller's time zone, usually UTC. `timeZone: Asia/Kolkata` makes it
-02:00 local.
+Without `timeZone` the schedule is read in the controller's time zone, usually UTC, and India is five and a half hours
+ahead. `timeZone: Asia/Kolkata` makes it 02:00 local time.
 :::
 :::
 
@@ -211,12 +321,12 @@ Without timeZone the schedule is read in the controller's time zone, usually UTC
 :::question
 Last night's backup is still running at 2 am tonight. With `concurrencyPolicy: Forbid`, what happens?
 :::
-- [ ] Two backups run at once
-- [x] Tonight's run is skipped, and the running one continues (its activeDeadlineSeconds will stop it if it is stuck)
-- [ ] The old one is killed and a new one starts
+- [ ] Both backups run at once, and share the disk
+- [x] Tonight's run is skipped, and the old one goes on
+- [ ] The old one is stopped, and tonight's one starts
 :::explain
-Forbid skips; Replace would kill the old one; Allow would run both. For a database dump, two at once only add load and
-risk.
+`Forbid` skips, `Replace` stops the old one, `Allow` runs both. If the old one is stuck, its `activeDeadlineSeconds` ends
+it.
 :::
 :::
 

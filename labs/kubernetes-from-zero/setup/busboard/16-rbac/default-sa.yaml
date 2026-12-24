@@ -1,0 +1,8 @@
+# The namespace's default ServiceAccount (chapter 16): every Busboard pod runs as it. None of them calls the Kubernetes
+# API, so none of them needs the API token Kubernetes would otherwise mount into it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: default
+  namespace: busboard
+automountServiceAccountToken: false

@@ -1,0 +1,7 @@
+# A namespace to practise on (chapter 1, "create, apply, dry runs and diff"). It is complete.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: practice
+  labels:
+    app.kubernetes.io/part-of: practice

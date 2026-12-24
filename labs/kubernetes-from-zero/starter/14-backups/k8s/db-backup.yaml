@@ -11,7 +11,7 @@ spec:
   # TODO (task cron_backup): every night at 02:00 India time; never two at once; keep 3 finished and 1 failed job
   jobTemplate:
     spec:
-      # TODO (task cron_backup): give up after two failed tries, and after 300 seconds whatever happens
+      # TODO (task cron_backup): try a failing dump again two times at most, and stop after 300 seconds whatever happens
       template:
         metadata:
           labels:

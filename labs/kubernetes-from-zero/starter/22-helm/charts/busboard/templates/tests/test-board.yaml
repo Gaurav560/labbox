@@ -1,4 +1,5 @@
-# helm test busboard: a pod that asks the board for arrivals through the web front, as a passenger's screen would.
+# helm test busboard: a pod that asks the API for arrivals. It wears the label of the web front, because the network
+# policies of chapter 18 let nobody else in.
 apiVersion: v1
 kind: Pod
 metadata:

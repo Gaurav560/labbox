@@ -15,16 +15,31 @@ def api_hpa(here: str) -> str:
     spec = h["spec"]
     ref = spec.get("scaleTargetRef", {})
     if ref.get("kind") != "Deployment" or ref.get("name") != "api":
-        raise Fail("The autoscaler api should scale the Deployment api.", expected="Deployment/api", actual=f"{ref.get('kind')}/{ref.get('name')}")
-    if (spec.get("minReplicas"), spec.get("maxReplicas")) != (2, 4):
-        raise Fail("api should scale between 2 and 4 copies.", expected="2 to 4", actual=f"{spec.get('minReplicas')} to {spec.get('maxReplicas')}")
-    cpu = [m for m in spec.get("metrics", []) if m.get("type") == "Resource" and m["resource"].get("name") == "cpu"]
-    if not cpu or cpu[0]["resource"]["target"].get("averageUtilization") != 60:
-        raise Fail("The autoscaler should aim at 60% average CPU utilization.", expected=60,
-                   actual=cpu[0]["resource"]["target"] if cpu else "no CPU metric")
+        raise Fail("The autoscaler api should scale the Deployment api; its scaleTargetRef names something else.", expected="Deployment/api",
+                   actual=f"{ref.get('kind')}/{ref.get('name')}")
+    low, high = spec.get("minReplicas", 1), spec.get("maxReplicas")
+    if low != 2:
+        how = f"go down to {low} {'copy' if low == 1 else 'copies'}" if low < 2 else f"never go below {low} copies"
+        raise Fail(f"In a quiet hour the autoscaler would {how}. The task asks for 2 as the smallest number.", expected="smallest number 2", actual=low)
+    if high != 4:
+        raise Fail(f"Under a crowd the autoscaler may go up to {high} {'copy' if high == 1 else 'copies'}. The task asks for 4 as the largest number, which is what this machine "
+                   "has room for.", expected="largest number 4", actual=high)
+    cpu = [m["resource"]["target"] for m in spec.get("metrics", []) if m.get("type") == "Resource" and m["resource"].get("name") == "cpu"]
+    if not cpu:
+        raise Fail("The autoscaler does not look at the CPU: its list `metrics` has no entry for it.", expected="a Resource metric for cpu",
+                   actual=[m.get("type") for m in spec.get("metrics", [])] or "no metrics")
+    if cpu[0].get("averageUtilization") != 60:
+        raise Fail("The autoscaler should aim at 60% of the CPU that each copy requests (an average Utilization).", expected="60%",
+                   actual={k: v for k, v in cpu[0].items()})
     window = spec.get("behavior", {}).get("scaleDown", {}).get("stabilizationWindowSeconds")
     if window != 30:
-        raise Fail("Scale-down should wait a 30-second stabilization window.", expected=30, actual=window)
+        said = "nothing about it, so five minutes count" if window is None else f"{window} seconds"
+        raise Fail("Before it removes copies, the autoscaler should look back 30 seconds. The file says " + said + ".",
+                   expected="30 seconds", actual=window if window is not None else "none")
+    labels = h["metadata"].get("labels", {})
+    if labels.get("app.kubernetes.io/part-of") != "busboard" or not labels.get("app.kubernetes.io/component"):
+        raise Fail("The autoscaler has not got Busboard's two labels, so `kubectl get all -l app.kubernetes.io/part-of=busboard` would miss it.",
+                   expected="part-of and component", actual=labels or "no labels")
     for _ in range(45):
         cur = (get("hpa", "api") or {}).get("status", {}).get("currentMetrics") or []
         if cur and cur[0].get("resource", {}).get("current", {}).get("averageUtilization") is not None:
