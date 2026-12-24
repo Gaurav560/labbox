@@ -496,6 +496,34 @@
    "was": "'tonumber(nil) is nil' for a new key.",
    "now": "Redis hands the script false for a missing field; tonumber(false) is nil.",
    "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/03-sliding-window.md, a question",
+   "was": "\"3 times per number\" read like \"three times\"; three stored moments are meant.",
+   "now": "The sliding log: it is exact, and it stores only three moments for each number"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py keys_expire; 05-shared-limit.md, task 'counters that disappear'",
+   "was": "EXPIRE before INCR in the transaction passed ('Every counter disappears by itself'). In the machine, three partners with one lookup each left three counters with TTL -1, for ever. Check only looked after 8 lookups, when the second one had repaired it",
+   "now": "Check also reads the lifetime of a counter that was used once, and says why the count must come first; the task says that a single lookup counts too, and why the order matters",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py per_key_limit (new helper counted)",
+   "was": "whenever all 14 lookups went through: 'Each server counts on its own ... Count in Redis', also to somebody who does count in Redis (int() missing around time.time(); the wrong one of the two results of the transaction; _counts still used)",
+   "now": "Check reads its key's counters in Redis first: 14 counters with decimals in the name, a right count that allow() does not use, or a counter that does not grow each get their own sentence. Without a counter the old message stays (it is right for the starter)",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py per_key_limit; 05-shared-limit.md, task 'count in Redis'",
+   "was": "a right answer got '13.3 a second through' with a limit of 10, and the bar on the page said 'target at most 10, not yet' next to a passed task",
+   "now": "the bar's target is what a right limiter reaches (13.3: three seconds of load touch four seconds on the clock); the message says 40 lookups and why; the task explains it before Check is pressed",
+   "kind": "untrue"
   }
  ],
  "not_fixed": [
@@ -554,5 +582,13 @@
    9
   ]
  },
- "model_spend_note": "not an AI lab: no model used, no images made"
+ "model_spend_note": "not an AI lab: no model used, no images made",
+ "tests_round_3": {
+  "redis-rate": {
+   "validate": "✓ rate-limiter, 1 of 1 labs valid",
+   "test_lab": "✓ rate-limiter: starter fails every task, solution passes every task (01-shared-limit: 0/2 with the starter, 2/2 with the solution)",
+   "cmds": "17 commands; to look at 0; lost folder 0; shown output lines matched 37/40 = 92% (the rest: times, and a counter of the lesson's own try that has expired by then)",
+   "answers_tried_by_hand": "right: the lab's solution, my own (INCR and EXPIRE in MULTI), INCREX, a Lua script, SET 0 NX EX 2 and INCR in MULTI, Redis's own clock with INCRBY (task 1 only). wrong: no int() around the time, the wrong one of the two results, _counts still used, SET 1 every time, EXPIRE before INCR, EXPIRE as a second await: each refused with a message that names it"
+  }
+ }
 }

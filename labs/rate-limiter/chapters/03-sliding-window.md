@@ -368,7 +368,7 @@ hour per phone number?
 :::
 - [ ] The sliding window counter: it always uses less memory
 - [ ] A fixed window: the edge burst does not matter
-- [x] The sliding log: it is exact, and 3 times per number are little to keep
+- [x] The sliding log: it is exact, and it stores only three moments for each number
 :::explain
 With a limit of 3, the log stores at most 3 times per number, so its memory is no issue, and an exact answer matters
 when every request costs money. At their worst, both others let 6 codes through within one hour: a fixed window in a few

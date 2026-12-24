@@ -798,10 +798,25 @@ def machine_p95() -> float:
     return sorted(times)[37]
 
 
+def counted(key: str, lookups: int) -> str | None:
+    """Everything went through, and yet the app counts this key in Redis: what its counters there say about the mistake. None without a counter."""
+    counters = {k: v for k in R.scan_iter(f"*{key}*", count=1000) if R.type(k) == "string" and (v := R.get(k))}
+    if not counters:
+        return None
+    name, highest = max(counters.items(), key=lambda c: float(c[1]) if re.fullmatch(r"[0-9.]+", c[1]) else 0)
+    if len(counters) > 2:
+        return (f"Your app does count in Redis, but these {lookups} lookups left {len(counters)} counters there, such as {name}. All lookups of one second "
+                "must share one counter: the name ends with the Unix time as a whole number.")
+    if highest == str(lookups):
+        return (f"Redis counted right, {name} stands at {highest}. But allow() still says yes, so it does not decide by this number. (A transaction answers "
+                "with one result for each command, in their order. Only the count may be compared with LIMIT.)")
+    return f"There is a counter in Redis, but after {lookups} lookups {name} stands at {highest}. Every lookup must add 1 to it."
+
+
 def per_key_limit():
     for _ in range(4):
-        start = wait_until(0.05, 1)
-        got = codes(LB, fresh("alice"), 14)
+        key, start = fresh("alice"), wait_until(0.05, 1)
+        got = codes(LB, key, 14)
         if time.time() < math.floor(start) + 1:
             break
     else:
@@ -810,9 +825,10 @@ def per_key_limit():
         return crashed("per_key_limit", f"Some lookups were answered with {odd[0]}, not with 200 or 429.")
     ok = got.count(200)
     if ok > 11:
-        return report("per_key_limit", False, f"One key sent 14 lookups within one second and {ok} went through; the limit is 10. Each "
-                      "server counts on its own and saw only about half of them. Count in Redis, where both servers see the "
-                      "same number.", "10 of 14", f"{ok} of 14")
+        why = counted(key, 14) or ("Each server counts on its own and saw only about half of them. Count in Redis, where both servers see the "
+                                   "same number.")
+        return report("per_key_limit", False, f"One key sent 14 lookups within one second and {ok} went through; the limit is 10. {why}",
+                      "10 of 14", f"{ok} of 14")
     if ok != 10:
         hint = " Count first, then compare: count <= LIMIT." if ok in (9, 11) else ""
         return report("per_key_limit", False, f"One key sent 14 lookups within one second and {ok} went through; the limit is 10.{hint}",
@@ -836,7 +852,7 @@ def per_key_limit():
     m = labbox_k6.run(PER_KEY, env=script_env)
     c = m["counts"]
     alice = c.get("ok_alice", 0) / SECONDS
-    labbox_k6.report_metric("alice_per_second", round(alice, 1), target=10, better="lower")
+    labbox_k6.report_metric("alice_per_second", round(alice, 1), target=round(most_allowed(10), 1), better="lower")
     labbox_k6.report_metric("p95_ms", m["p95_ms"], target=50, better="lower")
     if c.get("other", 0):
         return crashed("per_key_limit", f"{c['other']} request(s) failed with something other than 200 or 429.")
@@ -863,8 +879,9 @@ def per_key_limit():
             return report("per_key_limit", False, f"The limit works, but 5 of 100 lookups took more than {p95:.0f} ms. A lookup needs about "
                           "20 ms for the database and well under 1 ms for Redis. What else happens in allow()?", "under 50 ms", f"{p95:.0f} ms")
         labbox_k6.report_metric("p95_ms", p95, target=50, better="lower")
-    report("per_key_limit", True, f"10 of 14 within one second, and 10 of 40 sent at one moment; under load alice got {alice:.1f} a second through, bob was untouched, "
-           f"p95 {p95:.0f} ms, on both servers.{note} One count in Redis, shared by every copy of the app.")
+    report("per_key_limit", True, f"10 of 14 within one second, and 10 of 40 sent at one moment. Under load, alice got {c.get('ok_alice', 0)} lookups through in {SECONDS} seconds: "
+           f"at most 10 in each second on the clock, and the test touched {SECONDS + 1} of those. Bob was untouched, p95 {p95:.0f} ms, on both servers.{note} "
+           "One count in Redis, shared by every copy of the app.")
 
 
 def keys_expire():
@@ -888,6 +905,10 @@ def keys_expire():
         return report("keys_expire", False, f"Every counter has a lifetime now, but it reaches Redis as a separate command: {apart}. If the app "
                       "stops between the two, that counter stays for ever. Send both in one transaction (a pipeline with "
                       "transaction=True), or use INCREX, which does both at once.", "one step", "two steps")
+    if once := [k for k in R.scan_iter(f"rl:{key}:*", count=1000) if R.ttl(k) == -1]:
+        return report("keys_expire", False, f"A partner who asks only once in a second leaves a counter that stays for ever: after one single lookup, {once[0]} has "
+                      "no lifetime. A counter that does not exist yet cannot get one, so the first step must be the count, and EXPIRE comes after it.",
+                      "a lifetime after the first lookup", "TTL -1, no lifetime")
     report("keys_expire", True, "Every counter disappears by itself within seconds, and gets its lifetime in the same step as the count: "
            "Redis keeps only the seconds that still matter.")
 

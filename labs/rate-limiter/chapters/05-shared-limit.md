@@ -231,6 +231,9 @@ Press **Check**. It sends 14 lookups from one key within one second, one after t
 40 at the same moment, and again only 10 may pass. That is the hard case: reading the count and writing it back as two commands
 passes the first part and fails this one. Last comes a real load test through the load balancer: one key at 30 a second for 3
 seconds (about 10 a second should get through), another at 4 a second (all should), and the 95th percentile must stay under 50 ms.
+
+Do not be surprised when Check reports 13 a second for the first key. Three seconds of load touch four seconds on the clock, the
+first and the last one only in part, and each of them allows 10. So up to 40 lookups get through a limiter that is right.
 :::
 
 :::step{type=concept title="Counters that clean up after themselves"}
@@ -317,7 +320,7 @@ Make every `rl:` counter disappear by itself a moment after its second ends.
 
 When you are done, all of this is true:
 
-- every new counter has a lifetime of 2 seconds;
+- every new counter has a lifetime of 2 seconds, also one that counts a single lookup and never another;
 - the count and its lifetime reach Redis in one step that cannot be cut in half: one transaction, or one command that does
   both;
 - `allow()` still answers from the count, exactly as before. Take care which part of Redis's answer is the count.
@@ -356,8 +359,12 @@ production you would delete them once by hand.
 The usual slip: `INCR` first, and then `EXPIRE` as a second command, perhaps only when the count is 1. It works until the day the
 app stops between the two.
 
-Press **Check**. It makes 8 lookups with a new key and reads how long each of its counters will live. Then it watches what reaches
-Redis during one more lookup: the count and the lifetime must arrive together.
+The order inside the transaction matters too. `EXPIRE` on a counter that does not exist yet does nothing. So a transaction that
+begins with it leaves the counter without a lifetime after the first lookup, and most partners never make a second one in the
+same second.
+
+Press **Check**. It makes 8 lookups with a new key and reads how long each of its counters will live. Then a key asks just once, and
+Check watches what reaches Redis: the count and the lifetime must arrive together, and the counter must have its lifetime afterwards.
 :::
 
 :::step{type=try title="Where should a limiter live?"}
