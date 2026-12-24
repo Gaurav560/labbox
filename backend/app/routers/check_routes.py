@@ -35,7 +35,8 @@ async def check(
     async with checker.check_slot(user.id):
         started = time.monotonic()
         try:
-            out = await asyncio.to_thread(checker.run_check, session, user, lab, body.chapter_id, only)
+            session.commit()  # its database connection goes back while the check waits in line
+            out = await checker.in_line(checker.run_check, session, user, lab, body.chapter_id, only)
         except Exception:
             metrics.count("labbox_checks_total", result="error")
             raise

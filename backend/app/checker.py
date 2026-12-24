@@ -1,15 +1,19 @@
 """Runs hidden tests in a throwaway container and tracks task progress."""
 import asyncio
+import contextvars
+import functools
 import json
 import logging
 import os
 import shutil
 import time
 import uuid
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, TypeVar
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ValidationError, field_validator
@@ -116,6 +120,24 @@ async def check_slot(user_id: int) -> AsyncIterator[None]:
         yield
     finally:
         await asyncio.to_thread(shared.release, key, token)
+
+
+# ---------- a few checks at a time, the others in line ----------
+
+T = TypeVar("T")
+
+
+@lru_cache
+def _pool() -> ThreadPoolExecutor:
+    return ThreadPoolExecutor(get_settings().CHECKS_AT_ONCE or max(2, os.cpu_count() or 2), thread_name_prefix="check")
+
+
+async def in_line(work: Callable[..., T], *args: object) -> T:
+    """Run a check in this worker's own few threads. When a whole class presses Check together, the later ones wait here
+    for their turn: started all at once, they would share the processors until every one of them ran out of time, and the
+    learner would read "Timed out (infinite loop?)" about code that is right."""
+    context = contextvars.copy_context()  # the log lines keep the request's id
+    return await asyncio.get_running_loop().run_in_executor(_pool(), functools.partial(context.run, work, *args))
 
 
 # ---------- preparing the throwaway copy ----------

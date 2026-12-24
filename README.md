@@ -162,9 +162,14 @@ PGPASSWORD=... docker run --rm -i --network host -e PGPASSWORD postgres:16 \
 | `SIGNUPS_PER_IP_HOUR` | 60 | New accounts per address (a classroom shares one). |
 | `LOGIN_FAILS_PER_IP_MINUTE`, `LOGIN_FAILS_PER_USER_MINUTE` | 30, 10 | Wrong passwords only; logging in often is never slowed down. |
 | `CHECKS_PER_IP_MINUTE` | 120 | Checks per address (one per learner at a time already). |
+| `CHECKS_AT_ONCE` | 0 | Checks that run at the same moment in one worker; the next ones wait in line. 0: one per processor, at least 2. |
+| `BLOCKING_THREADS` | 64 | Threads of one worker for short waiting work (Docker, files). |
 
 The reaper's round (every minute, one worker) checks running machines. A machine stopped by a limit
 keeps its files, and the lab page shows why it stopped, with a Start button.
+
+**Many learners at once:** `tools/loadtest/` opens many terminals and presses Check for many learners in the same moment,
+against a development server that believes it has 4 processors (its README has the commands and the numbers of 24 December).
 
 ### Operations: metrics, logs, errors (Phase H6)
 

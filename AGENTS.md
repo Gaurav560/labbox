@@ -239,6 +239,10 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   deploy, rollback, labbox, adduser). Lab images are shared with it: after building an image from unfinished work,
   rebuild it from the live release (`deploy/laptop/prod images <lab>`). Deploys go through GitHub (Actions, Deploy).
 
+- Never hold a thread or a database connection for as long as a browser stays connected (24 December: every open terminal
+  held one of its worker's threads, and on a 4-processor server the ninth froze the site for good). Long connections read
+  through the event loop (`loop.sock_recv`), threads are for short work, and checks go through `checker.in_line`. Our
+  laptops have too many processors to show such a fault: `tools/loadtest/` starts a backend that believes it has 4.
 - Caddy (the live front server) reorders directives inside a block by its own fixed order: `rewrite` runs before
   `forward_auth`, `request_header` after it. Rules whose order matters go in a `route { }` block (see
   `deploy/aws/machine_ws.caddy`). `forward_auth` keeps the original query string on its auth URI, and `import` takes one

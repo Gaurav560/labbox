@@ -17,7 +17,7 @@ from .auth import ALGORITHM, site_origins, user_from_token
 from .config import get_settings
 from .db import engine
 from .labs import get_lab
-from .models import User
+from .models import User, Workspace
 
 log = logging.getLogger(__name__)
 
@@ -80,63 +80,81 @@ async def run_terminal(ws: WebSocket, lab_id: str, token: str | None, ticket: st
         except HTTPException as e:
             await _fail(ws, CLOSE_NOT_FOUND if e.status_code == 404 else CLOSE_ERROR, str(e.detail))
             return
+        user_id, workspace_id, container = user.id, workspace.id, workspace.container_name
 
-        log.info("Terminal opened user=%s lab=%s exec=%s", user.id, lab.id, exec_id[:12])
-        await ws.send_json({"type": "status", "message": "connected"})
+    # From here on a terminal holds no thread and no database connection. It used to hold one of each for as long as it
+    # was open: a worker has only a few threads (processors + 4), so on a server with 4 processors the ninth terminal of
+    # a worker froze every terminal, Check and lab start of that worker, for good (found 24 December, before it happened).
+    loop = asyncio.get_running_loop()
+    raw.setblocking(False)
+    log.info("Terminal opened user=%s lab=%s exec=%s", user_id, lab.id, exec_id[:12])
+
+    async def container_to_browser() -> None:
+        while True:
+            try:
+                data = await loop.sock_recv(raw, RECV_BYTES)
+            except OSError:
+                data = b""
+            if not data:
+                await ws.send_json({"type": "exit"})
+                return
+            await ws.send_bytes(data)
+
+    async def browser_to_container() -> None:
         last_touch = time.monotonic()
-
-        async def container_to_browser() -> None:
-            while True:
+        while True:
+            text = await ws.receive_text()
+            try:
+                msg = json.loads(text)
+            except ValueError:
+                continue
+            if not isinstance(msg, dict):
+                continue
+            kind = msg.get("type")
+            if kind == "input" and isinstance(msg.get("data"), str):
+                await loop.sock_sendall(raw, msg["data"][:MAX_INPUT_CHARS].encode())
+            elif kind == "resize":
                 try:
-                    data = await asyncio.to_thread(raw.recv, RECV_BYTES)
-                except OSError:
-                    data = b""
-                if not data:
-                    await ws.send_json({"type": "exit"})
-                    return
-                await ws.send_bytes(data)
-
-        async def browser_to_container() -> None:
-            nonlocal last_touch
-            while True:
-                text = await ws.receive_text()
-                try:
-                    msg = json.loads(text)
-                except ValueError:
+                    cols = max(1, min(500, int(msg["cols"])))
+                    rows = max(1, min(200, int(msg["rows"])))
+                except (KeyError, TypeError, ValueError):
                     continue
-                if not isinstance(msg, dict):
-                    continue
-                kind = msg.get("type")
-                if kind == "input" and isinstance(msg.get("data"), str):
-                    await asyncio.to_thread(raw.sendall, msg["data"][:MAX_INPUT_CHARS].encode())
-                elif kind == "resize":
-                    try:
-                        cols = max(1, min(500, int(msg["cols"])))
-                        rows = max(1, min(200, int(msg["rows"])))
-                    except (KeyError, TypeError, ValueError):
-                        continue
-                    await asyncio.to_thread(containers.resize_shell, exec_id, cols, rows)
-                elif kind == "ping":
-                    await ws.send_json({"type": "pong"})
-                if time.monotonic() - last_touch >= containers.TOUCH_MIN_SECONDS:
-                    last_touch = time.monotonic()
-                    await asyncio.to_thread(containers.touch, session, workspace)
+                await asyncio.to_thread(containers.resize_shell, exec_id, cols, rows)
+            elif kind == "ping":
+                await ws.send_json({"type": "pong"})
+            if time.monotonic() - last_touch >= containers.TOUCH_MIN_SECONDS:
+                last_touch = time.monotonic()
+                await asyncio.to_thread(_touch, workspace_id)
 
+    tasks: list[asyncio.Task[None]] = []
+    try:
+        await ws.send_json({"type": "status", "message": "connected"})
         tasks = [asyncio.create_task(container_to_browser()), asyncio.create_task(browser_to_container())]
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+    except (WebSocketDisconnect, RuntimeError):
+        pass  # the page went away before the first message
+    finally:
+        for t in tasks:
+            t.cancel()
         try:
-            done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            for t in done:
-                exc = t.exception()
-                if exc and not isinstance(exc, (WebSocketDisconnect, RuntimeError)):
-                    log.warning("Terminal task ended with %r", exc)
+            if tasks:
+                await asyncio.wait(tasks)  # nobody listens on the socket any more: it can be closed
         finally:
-            for t in tasks:
-                t.cancel()
-            await asyncio.to_thread(containers.close_shell, workspace.container_name, raw, session_file)
-            await asyncio.gather(*tasks, return_exceptions=True)
-            if ws.client_state == WebSocketState.CONNECTED:
-                try:
-                    await ws.close()
-                except RuntimeError:
-                    pass
-            log.info("Terminal closed user=%s lab=%s", user.id, lab.id)
+            await asyncio.to_thread(containers.close_shell, container, raw, session_file)
+        for t in tasks:
+            exc = None if t.cancelled() else t.exception()
+            if exc and not isinstance(exc, (WebSocketDisconnect, RuntimeError)):
+                log.warning("Terminal task ended with %r", exc)
+        if ws.client_state == WebSocketState.CONNECTED:
+            try:
+                await ws.close()
+            except RuntimeError:
+                pass
+        log.info("Terminal closed user=%s lab=%s", user_id, lab.id)
+
+
+def _touch(workspace_id: int | None) -> None:
+    """The learner is typing: the machine is in use (its idle clock starts again)."""
+    with Session(engine) as session:
+        if workspace := session.get(Workspace, workspace_id):
+            containers.touch(session, workspace)

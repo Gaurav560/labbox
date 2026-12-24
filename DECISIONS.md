@@ -87,6 +87,20 @@ change files too (`git merge`, a formatter, `sed -i`). When the disk changed and
 when both did, the learner chooses. Considered: a live file watcher over a websocket (one more connection per learner,
 for the same result).
 
+**13. An open terminal holds no thread; checks have a few threads of their own.** A terminal waited for its shell in a
+thread of its worker, for as long as it was open. Python gives a worker processors + 4 threads for all waiting work, so on
+a server with 4 processors the ninth terminal froze the worker for good: no typing, no Check, no lab start. It never
+showed in tests, because our computers have many processors and tests open a few terminals. The terminal's socket is read
+by the event loop now, which is made for thousands of quiet connections (100 terminals on 2 workers: 0.03 s an answer).
+
+- Checks are different: they need the processor. They run in their own small pool, one per processor and worker, and the
+  others wait in line. All at once would be worse for everybody: each check has a time limit, and 30 of them sharing 4
+  processors would all run into it and call right code an endless loop.
+- Considered: only a bigger pool (the fault comes back with the next full classroom), and a line in Redis over all workers
+  (one more moving part; a line per worker is fair enough, since connections spread over the workers).
+- `backend/tests/test_many_at_once.py` keeps it so. `tools/loadtest/` opens many terminals and presses Check for many
+  learners at once, against a server that believes it has 4 processors.
+
 ## 10 December 2026: Caddy, not nginx, carries the VS Code and Preview websockets
 
 Decided by the owner ("go with caddy"), on this recommendation. Pre-launch item 3 (`ROADMAP.md`).
