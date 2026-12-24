@@ -590,6 +590,13 @@
    "was": "a pointer to the Spring Boot course",
    "now": "left out: every course stands alone",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/11-transactions.md, a question",
+   "was": "Other databases undo only the statement that failed.",
+   "now": "Inside a transaction in Postgres, the third of five statements fails."
   }
  ],
  "not_fixed": [

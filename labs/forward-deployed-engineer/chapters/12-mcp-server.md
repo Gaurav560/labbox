@@ -273,7 +273,7 @@ server. Write once, use everywhere, with the exact checks living in one place.
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Why does the SDK hide the message of an ordinary exception from the client?
+Why does the MCP SDK hide the message of an ordinary exception from the client?
 :::
 - [ ] The protocol allows only a few words for an error
 - [x] An unexpected error can hold file paths, SQL or somebody's data
@@ -286,7 +286,7 @@ the server, in its logs.
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-What does a client learn about a tool when it connects?
+What does an MCP client learn about a tool when it connects?
 :::
 - [x] Its name, its description and the shape of its input
 - [ ] Its name and its Python code, so that the model can run it by itself

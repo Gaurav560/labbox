@@ -297,7 +297,7 @@ Where can a lambda be used?
 :::
 - [ ] Only inside the brackets of methods that belong to streams
 - [ ] Anywhere a value is expected, even for an `int`
-- [x] Where an interface with one open method is expected
+- [x] Where an interface with one method to fill in is expected
 :::explain
 A lambda fills in that single method: `compare` for a `Comparator`, `test` for a `Predicate`. `titles.sort(...)` at the
 start of this chapter took one too, and that was no stream.

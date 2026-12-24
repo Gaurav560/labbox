@@ -307,7 +307,7 @@ Press **Check**.
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Inside a transaction, the third of five statements fails. What happens to the first two?
+Inside a transaction in Postgres, the third of five statements fails. What happens to the first two?
 :::
 - [ ] They stay, because only the statement that failed is undone
 - [ ] They stay, and the fourth and the fifth statement still run

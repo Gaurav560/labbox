@@ -659,6 +659,13 @@
    "was": "Live 'at the start of November' after 'a calm month', although the emails of chapter 15 were collected on 31 October and a review and a shadow week came after that.",
    "now": "'in November' and 'after a few calm weeks'.",
    "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/12-mcp-server.md, a question",
+   "was": "The questions did not say that MCP is meant.",
+   "now": "What does an MCP client learn about a tool when it connects?"
   }
  ],
  "not_fixed": [

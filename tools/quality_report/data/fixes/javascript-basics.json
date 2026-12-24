@@ -816,6 +816,13 @@
    "was": "A bare wrong number, or a message that did not see the cause: && for ||, NaN from a total without a value, the last line alone, the discount itself, a missing arrow in filter, area without ( ), \"not the text a function\", a test without assert, and others.",
    "now": "One sentence with the cause for each.",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/14-classes.md, a question",
+   "was": "Outside a class the answer would be another one.",
+   "now": "`play` is a method of the class `Song`. `const f = song.play; f();` What is `this` inside `play` now?"
   }
  ],
  "not_fixed": [

@@ -969,6 +969,13 @@
    "was": "One slip in the learner's own function left a data file half written, and every later run and Check failed. In chapter 13 json was imported only for the terminal, so Check said NameError. Chapter 22 still named the old daily limit of 50,000 tokens.",
    "now": "The whole text is made before the file is opened, json stands at the top, and the limit is 200,000.",
    "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/06-lethal-trifecta.md, a question",
+   "was": "It did not say that reading is all the profile can do.",
+   "now": "The briefing profile can only read: the inbox and the berth plan. An email says"
   }
  ],
  "not_fixed": [

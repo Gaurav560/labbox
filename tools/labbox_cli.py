@@ -588,7 +588,7 @@ def _throwaway(lab: LabConfig):
         yield ws, vol
     finally:
         for c in containers.client().containers.list(ignore_removed=True, all=True, filters={"name": ws.container_name}):
-            c.remove(force=True)
+            containers.remove_machine(c)  # patient: a machine with a Docker of its own can take longer to end than Docker waits
         services.remove_services(lab, ws, wipe_data=True)
         try:
             containers.client().networks.get(services.network_name(ws)).remove()

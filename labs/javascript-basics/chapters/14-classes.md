@@ -317,7 +317,7 @@ one).
 
 :::step{type=predict title="Quick check (2 of 3)"}
 :::question
-`const f = song.play; f();` What is `this` inside `play`?
+`play` is a method of the class `Song`. `const f = song.play; f();` What is `this` inside `play` now?
 :::
 - [ ] `song`
 - [x] `undefined`

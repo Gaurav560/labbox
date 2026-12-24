@@ -1,5 +1,7 @@
 """Live quiz battles (owner, 6 December). Questions are the "Quick check" and self-contained "Guess first" questions of
-the labs (about 1,500), by course, by track or mixed.
+the labs, by course, by track or mixed. Somebody who had not read the lessons judged each one (25 December): those that
+only make sense inside their lesson stand in labs/.quiz-not-alone.json and are left out (tools/authoring/quiz_alone.py
+prints the ones that nobody has judged yet), and so are those too long to read in the time.
 
 A room has ROUNDS questions. Every question's window follows from the room's start time (QUESTION_SECONDS to answer,
 then REVEAL_SECONDS showing the right answer), so every player sees the same question at the same moment, whichever
@@ -7,23 +9,27 @@ backend process answers their browser (it asks every second). A right answer sco
 Private rooms start when the host says so; quick matches start by themselves START_DELAY seconds after a second player
 joins. Playing a battle with others earns 10 XP once a day; winning one earns 10 more, once a day.
 """
+import hashlib
 import json
 import random
 import re
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from fastapi import HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session, col, select
 
 from . import engagement
+from .config import get_settings
 from .labs import LabConfig, all_labs, get_lab
-from .lessons import Step
+from .lessons import Predict, Step
 from .models import QuizAnswer, QuizPlayer, QuizRoom, User, UserProfile, utcnow
 
 ROUNDS = 10
-QUESTION_SECONDS = 15
-REVEAL_SECONDS = 5
+QUESTION_SECONDS = 20  # 15 and 5 until 25 December: a question with its options has 43 words, more than most people read in 15 seconds
+REVEAL_SECONDS = 8  # the answer and its explanation (about 30 words)
+MAX_WORDS = 60  # the question and its options together
 SLOT = QUESTION_SECONDS + REVEAL_SECONDS
 START_DELAY = 15
 MAX_PLAYERS = 20
@@ -32,12 +38,27 @@ CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 NICK = re.compile(r"^[\w .'-]{2,20}$", re.UNICODE)
 # Questions that lean on the lesson around them are left out.
 LEANS_ON_LESSON = re.compile(r"\b(above|below|this step|the code you|your code|this chapter|the last step)\b", re.I)
+NOT_ALONE_FILE = ".quiz-not-alone.json"  # in LABS_DIR: {"not_alone": [question marks], "judged": [question marks]}
 _pool: dict[str, list[tuple[str, Step]]] | None = None
 
 
-def _usable(step: Step) -> bool:
+def question_mark(p: Predict) -> str:
+    """A question's own mark: its words and its options. A reworded question is a new one, and is judged again."""
+    return hashlib.sha256(json.dumps([p.question, [o.text for o in p.options]], ensure_ascii=False).encode()).hexdigest()[:12]
+
+
+def judged(labs_dir: Path | None = None) -> dict[str, set[str]]:
+    """What the independent reader said: the questions that need their lesson, and all that were judged."""
+    f = (labs_dir or get_settings().LABS_DIR) / NOT_ALONE_FILE
+    d = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+    return {"not_alone": set(d.get("not_alone", [])), "judged": set(d.get("judged", []))}
+
+
+def usable(step: Step, not_alone: set[str]) -> bool:
     p = step.predict
     if p is None or not 2 <= len(p.options) <= 4 or len(p.question) > 400 or LEANS_ON_LESSON.search(p.question):
+        return False
+    if len(f"{p.question} {' '.join(o.text for o in p.options)}".split()) > MAX_WORDS or question_mark(p) in not_alone:
         return False
     title = (step.title or "").lower()
     return title.startswith("quick check") or not step.markdown.strip()
@@ -48,12 +69,13 @@ def pool() -> dict[str, list[tuple[str, Step]]]:
     global _pool
     if _pool is None:
         out: dict[str, list[tuple[str, Step]]] = {"mixed": []}
+        not_alone = judged()["not_alone"]
         for lab in all_labs():
             if not lab.listed:
                 continue
             for ch in lab.chapters:
                 for i, step in enumerate(lab.chapter_steps(ch.id)):
-                    if step.type == "predict" and _usable(step):
+                    if step.type == "predict" and usable(step, not_alone):
                         item = (f"{lab.id}:{ch.id}:{i}", step)
                         for key in (lab.id, lab.track, "mixed"):
                             out.setdefault(key, []).append(item)
@@ -205,6 +227,7 @@ class State(BaseModel):
     index: int = 0  # the current question, from 0
     total: int
     seconds_left: float = 0  # in the question or the reveal
+    question_seconds: int = QUESTION_SECONDS  # how long a question stays open (the bar that runs down)
     question: Question | None = None
     my_choice: int | None = None
     answer: int | None = None  # in the reveal and after

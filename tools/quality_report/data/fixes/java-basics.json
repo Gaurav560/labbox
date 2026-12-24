@@ -1036,6 +1036,20 @@
    "was": "static final and the name in capitals not explained; the error message showed line 21, a learner gets 24.",
    "now": "A constant, in one sentence; line 24, as the machine prints it with the first task done.",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/10-interfaces.md, a question",
+   "was": "Since Java 8 an interface can also hold finished default methods (the lesson says so).",
+   "now": "What does an interface normally contain?"
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/14-lambdas-and-streams.md, a question",
+   "was": "\"Open method\" is not a term that Java uses, and the lesson never explains it.",
+   "now": "Where an interface with one method to fill in is expected"
   }
  ],
  "not_fixed": [

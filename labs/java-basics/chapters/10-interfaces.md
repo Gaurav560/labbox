@@ -347,7 +347,7 @@ The last line becomes `a red umbrella`. You replaced a method of the parent, jus
 
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
-What does an interface contain?
+What does an interface normally contain?
 :::
 - [ ] Finished code that all its classes share
 - [x] Methods that each class must write itself

@@ -47,8 +47,22 @@ def test_the_pool_holds_self_contained_questions_by_course_track_and_mixed(clien
     for qid, step in p["mixed"]:
         assert step.type == "predict" and 2 <= len(step.predict.options) <= 4
         assert not quiz.LEANS_ON_LESSON.search(step.predict.question)
+        words = " ".join([step.predict.question, *(o.text for o in step.predict.options)]).split()
+        assert len(words) <= quiz.MAX_WORDS  # it can be read before the time is up
     ids = {t.id for t in quiz.topics()}
     assert {"mixed", "ai", "languages", "python-basics"} <= ids
+
+
+def test_questions_that_need_their_lesson_stay_out_of_battles(client):
+    """Somebody who had not read the lessons judged every question (labs/.quiz-not-alone.json); a new or reworded one counts as fit until
+    it is judged (tools/authoring/quiz_alone.py prints those)."""
+    said = quiz.judged()
+    assert len(said["not_alone"]) > 100 and said["not_alone"] <= said["judged"]
+    asked = {quiz.question_mark(step.predict) for _, step in quiz.pool()["mixed"]}
+    assert not asked & said["not_alone"]
+    assert len(asked - said["judged"]) < 60, "many questions are new: let somebody judge them (tools/authoring/quiz_alone.py)"
+    _, step = quiz.pool()["mixed"][0]
+    assert quiz.usable(step, set()) and not quiz.usable(step, {quiz.question_mark(step.predict)})
 
 
 def test_a_private_battle_from_lobby_to_the_end(client):
