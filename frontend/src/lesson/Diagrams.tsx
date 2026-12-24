@@ -3460,14 +3460,14 @@ function LgModelNode() {
   // Still (owner, 26 November): chapter 4's real run on the Hindi complaint; tokens from the gateway's log.
   const rows: [string, string, BoxTone][] = [
     ["pani nahi aaya aaj gandhi chowk mein", "the text", "plain"],
-    ["triage: the model, as Triage", "178 in, 18 out", "accent"],
-    ["no_water, high, Gandhi Chowk", "checked by Literal", "plain"],
-    ["Python: HOURS[\"high\"] = 24", "no model", "copy"],
-    ["draft_reply: the model writes", "88 in, 29 out", "accent"],
-    ["\"...within the next 24 hours.\"", "as Python set", "plain"],
+    ["triage: the model, as Triage", "151 in, 21 out", "accent"],
+    ["no_water, Gandhi Chowk", "checked by Literal", "plain"],
+    ["Python: high, 24 hours", "no model", "copy"],
+    ["draft_reply: the model writes", "87 in, 45 out", "accent"],
+    ["\"...24 ghante ke andar...\"", "as Python set", "plain"],
   ];
   return (
-    <Svg viewBox="0 0 440 372" label="The Hindi complaint: triage asks the model for a Triage object, 178 tokens in and 18 out, and gets no_water, high, Gandhi Chowk; Python looks up 24 hours; draft_reply asks the model to write the reply, 88 tokens in and 29 out, and it promises within the next 24 hours">
+    <Svg viewBox="0 0 440 372" label="The Hindi complaint: triage asks the model for a Triage object, 151 tokens in and 21 out, and gets no_water, Gandhi Chowk; Python looks up high and 24 hours; draft_reply asks the model to write the reply, 87 tokens in and 45 out, and it promises within 24 hours">
       {rows.map(([what, note, tone], i) => {
         const y = 4 + i * 60;
         return (
@@ -3560,13 +3560,13 @@ function LgThreads() {
 
 function LgSummary() {
   // Still (owner, 26 November): chapter 8's real run, input tokens per turn and messages kept in the state.
-  const trimmed = [84, 129, 108, 122, 125, 110];
-  const summed = [84, 129, 169, 219, 190, 234];
+  const trimmed = [90, 147, 127, 135, 143, 130];
+  const summed = [90, 147, 201, 262, 218, 275];
   const keptT = [2, 4, 6, 8, 10, 12];
   const keptS = [2, 4, 6, 2, 4, 6];
-  const scale = 0.62;
+  const scale = 0.52;
   return (
-    <Svg viewBox="0 0 440 362" label="Tokens sent per turn: trimmed 84, 129, 108, 122, 125, 110, while its state grows to 12 messages; summarised 84, 129, 169, 219, 190, 234, while its state drops back to 2 after the summary and ends at 6. Only the summarised one could read back the address">
+    <Svg viewBox="0 0 440 362" label="Tokens sent per turn: trimmed 90, 147, 127, 135, 143, 130, while its state grows to 12 messages; summarised 90, 147, 201, 262, 218, 275, while its state drops back to 2 after the summary and ends at 6. Only the summarised one could read back the address">
       <text className="dg-label" x={8} y={18}>tokens sent to the model, per turn</text>
       <Box x={250} y={6} w={14} h={14} label="" tone="plain" /><text className="dg-note" x={270} y={18}>trimmed</text>
       <Box x={340} y={6} w={14} h={14} label="" tone="accent" /><text className="dg-note" x={360} y={18}>summarised</text>
@@ -3586,7 +3586,7 @@ function LgSummary() {
       })}
       <text className="dg-note" x={8} y={280}>bottom row: messages kept in the state (trimmed / summarised)</text>
       <text className="dg-note" x={8} y={314}>Turn 6, "read back my address": trimmed asked for it again;</text>
-      <text className="dg-note" x={8} y={334}>summarised answered "14 Tilak Nagar, lane 3 ... after 6 PM".</text>
+      <text className="dg-note" x={8} y={334}>summarised answered "14 Tilak Nagar, lane 3 ... after 6 pm".</text>
     </Svg>
   );
 }
@@ -3711,7 +3711,7 @@ function LgStore() {
 }
 
 function LgAgentLoop() {
-  // Still (owner, 26 November): chapter 13's real runs for "98220", three of them.
+  // Still (owner, 26 November): chapter 13's real runs for "98220", five of them.
   const rows: [string, string, BoxTone][] = [
     ["agent", "asks for find_tickets(98220)", "accent"],
     ["tools", "T-4471 no_water, T-4475 dirty_water", "plain"],
@@ -3720,7 +3720,7 @@ function LgAgentLoop() {
     ["agent", "no tool_calls: the answer, then END", "copy"],
   ];
   return (
-    <Svg viewBox="0 0 440 352" label="One real run: the agent asks for find_tickets, the tool node returns two tickets, the agent asks for both statuses in one message, the tool node runs both, and the agent answers without tool calls, which ends the run. In two of three runs the agent stopped after find_tickets and asked whether to fetch the statuses">
+    <Svg viewBox="0 0 440 352" label="One real run: the agent asks for find_tickets, the tool node returns two tickets, the agent asks for both statuses in one message, the tool node runs both, and the agent answers without tool calls, which ends the run. All five runs took this way, but the way is the choice of the model">
       {rows.map(([node, what, tone], i) => {
         const y = 4 + i * 58;
         return (
@@ -3731,25 +3731,25 @@ function LgAgentLoop() {
           </g>
         );
       })}
-      <text className="dg-note" x={8} y={312}>That was 1 run of 3. In the other 2, the agent stopped after</text>
-      <text className="dg-note" x={8} y={332}>find_tickets and asked "Would you like to know the status?"</text>
+      <text className="dg-note" x={8} y={312}>All 5 runs took this way. But the way is the model's choice,</text>
+      <text className="dg-note" x={8} y={332}>and a small change in the system message can change it.</text>
     </Svg>
   );
 }
 
 function LgReflection() {
-  // Still (owner, 26 November): chapter 14's real run of "When will my water come back?", three drafts.
+  // Still (owner, 26 November): chapter 14's real run of "Will someone be here ...?", three drafts.
   const rows: [string, string, BoxTone][] = [
-    ["draft 1", "\"visit between 8:00 to 11:00 tomorrow\"", "plain"],
+    ["draft 1", "\"tomorrow morning, Wednesday, ...\"", "plain"],
     ["check", "new_claim: tomorrow (tool said Wednesday)", "highlight"],
-    ["draft 2", "\"...between 8:00 to 11:00 tomorrow\"", "plain"],
-    ["check", "new_claim again: round 2 of 2", "highlight"],
-    ["draft 3", "\"...between 8:00 to 11:00 tomorrow\"", "plain"],
-    ["check", "rounds over MAX_ROUNDS: hand_over", "accent"],
-    ["sent", "\"I have passed your question to a person\"", "copy"],
+    ["draft 2", "crew assigned, visit not confirmed", "plain"],
+    ["check", "a wrong alarm: round 2 of 2", "highlight"],
+    ["draft 3", "\"I can't confirm whether anyone...\"", "plain"],
+    ["check", "no problem found: the end", "accent"],
+    ["sent", "draft 3: no wrong day, and no right one", "copy"],
   ];
   return (
-    <Svg viewBox="0 0 440 384" label="A real run: draft 1 said the crew visits tomorrow, the checker labelled it a new claim because the tool said Wednesday; draft 2 and draft 3 said tomorrow again; after two rounds the graph handed the citizen to a person instead of sending a wrong day">
+    <Svg viewBox="0 0 440 384" label="A real run: draft 1 said the crew visits tomorrow, the checker labelled it a new claim because the tool said Wednesday; draft 2 gave no day, and the checker refused it by mistake; draft 3 passed and was sent, with no wrong day and with no right one">
       {rows.map(([who, what, tone], i) => {
         const y = 4 + i * 52;
         return (
@@ -3760,7 +3760,7 @@ function LgReflection() {
           </g>
         );
       })}
-      <text className="dg-note" x={8} y={376}>The ceiling ended it; a clearer instruction fixed the cause.</text>
+      <text className="dg-note" x={8} y={376}>Two rewrites; a clearer instruction fixed the cause.</text>
     </Svg>
   );
 }
@@ -3768,13 +3768,13 @@ function LgReflection() {
 function LgAgenticRag() {
   // Still (owner, 26 November): chapter 15's four real questions and the path each took.
   const rows: [string, string[], BoxTone][] = [
-    ["tanker", ["search", "grade: yes", "from the rule"], "copy"],
+    ["tanker", ["search", "grade: yes", "rule + person"], "copy"],
     ["roof", ["search", "grade: yes", "owner's tank"], "copy"],
     ["bottled water", ["grade: no", "rewrite, search", "ask a person"], "accent"],
     ["thank you", ["no search", "", "reply"], "plain"],
   ];
   return (
-    <Svg viewBox="0 0 440 292" label="Four real questions: the tanker and roof questions were searched once, graded relevant and answered from the rule; the bottled-water question was graded not relevant, rewritten and searched again, then answered that a person will be asked; the thank-you needed no search">
+    <Svg viewBox="0 0 440 292" label="Four real questions: the tanker and roof questions were searched once and answered from a rule, a point left open; the bottled-water question was graded not relevant, rewritten and searched again, then answered that a person will be asked; the thank-you needed no search">
       {rows.map(([q, steps, tone], r) => {
         const y = 8 + r * 66;
         return (
@@ -3821,16 +3821,16 @@ function LgSubgraph() {
 }
 
 function LgSupervisor() {
-  // Still (owner, 26 November): chapter 17's real runs, the solution and the task-only variant.
+  // Still (owner, 26 November): chapter 17's real runs, ten of them with the solution.
   const rows: [string, string, BoxTone][] = [
     ["supervisor", "billing: the bill is too high", "accent"],
-    ["billing", "held the bill for a meter inspector", "copy"],
+    ["billing", "held the August bill for inspection", "copy"],
     ["supervisor", "repairs: the meter is dripping", "accent"],
     ["repairs", "booked a visit, Thursday 9:00 to 12:00", "copy"],
     ["supervisor", "FINISH", "plain"],
   ];
   return (
-    <Svg viewBox="0 0 440 372" label="A real run: the supervisor sends the case to billing, which holds the bill; then to repairs, which books a Thursday visit; then says FINISH. In another run billing was sent twice. With the task-only variant, the supervisor's tasks invented a helpline number, and repairs booked the visit for that number">
+    <Svg viewBox="0 0 440 372" label="A real run: the supervisor sends the case to billing, which holds the bill; then to repairs, which books a Thursday visit; then says FINISH. Eight of ten runs went this way. In one billing was sent twice. In one both were sent twice, and a second visit was booked for the same meter">
       {rows.map(([who, what, tone], i) => {
         const y = 4 + i * 54;
         return (
@@ -3841,10 +3841,10 @@ function LgSupervisor() {
           </g>
         );
       })}
-      <text className="dg-label" x={8} y={296}>other runs</text>
-      <text className="dg-note" x={8} y={318}>Solution: once, billing was sent twice.</text>
-      <text className="dg-note" x={8} y={340}>Tasks only: the supervisor invented 1800-123-4567,</text>
-      <text className="dg-note" x={8} y={362}>and repairs booked the visit for that number.</text>
+      <text className="dg-label" x={8} y={296}>ten runs</text>
+      <text className="dg-note" x={8} y={318}>Eight went this way. In one,</text>
+      <text className="dg-note" x={8} y={340}>billing was sent twice. In one, both offices were,</text>
+      <text className="dg-note" x={8} y={362}>and a second visit was booked for one meter.</text>
     </Svg>
   );
 }
@@ -3854,14 +3854,14 @@ function LgStream() {
   const x0 = 20, scale = 120;
   const t = (sec: number) => x0 + sec * scale;
   const marks: [number, string, number][] = [
-    [0.0, "finding your tickets", 70], [0.5, "found 2, checking", 104], [2.27, "first token", 70], [3.09, "done", 104],
+    [0.0, "finding your tickets", 70], [0.5, "found 2, checking", 104], [2.35, "first token", 70], [2.71, "done", 104],
   ];
   return (
-    <Svg viewBox="0 0 440 236" label="One real run on a time line: progress at 0.00 and 0.50 seconds, the lookup ends at about 1 second, the first token arrives at 2.27 seconds and the reply ends at 3.09 seconds with 73 chunks">
+    <Svg viewBox="0 0 440 236" label="One real run on a time line: progress at 0.00 and 0.50 seconds, the lookup ends at about 1 second, the first token arrives at 2.35 seconds and the reply ends at 2.71 seconds with 57 chunks">
       <text className="dg-label" x={8} y={18}>what the screen shows, second by second</text>
       <Box x={t(0)} y={130} w={1.0 * scale} h={26} label="lookup" tone="plain" />
-      <Box x={t(1.0)} y={130} w={1.27 * scale} h={26} label="model starts" tone="highlight" />
-      <Box x={t(2.27)} y={130} w={0.82 * scale} h={26} label="tokens" tone="copy" />
+      <Box x={t(1.0)} y={130} w={1.35 * scale} h={26} label="model starts" tone="highlight" />
+      <Box x={t(2.35)} y={130} w={0.36 * scale} h={26} label="text" tone="copy" />
       {marks.map(([sec, text, y]) => (
         <g key={text}>
           <line className="dg-arrow" x1={t(sec)} y1={y + 6} x2={t(sec)} y2={128} strokeDasharray="3 4" />
@@ -3869,8 +3869,8 @@ function LgStream() {
         </g>
       ))}
       {[0, 1, 2, 3].map((sec) => <text key={sec} className="dg-note" x={t(sec) - 4} y={176}>{sec} s</text>)}
-      <text className="dg-note" x={8} y={208}>Without streaming: nothing for 3.09 s. With it: the longest</text>
-      <text className="dg-note" x={8} y={228}>silence is 1.77 s, before the first of 73 chunks.</text>
+      <text className="dg-note" x={8} y={208}>Without streaming: nothing for 2.71 s. With it: the longest</text>
+      <text className="dg-note" x={8} y={228}>silence is 1.85 s, before the first of 57 chunks.</text>
     </Svg>
   );
 }
@@ -3924,7 +3924,7 @@ function LgMutation() {
           </g>
         );
       })}
-      <text className="dg-note" x={8} y={262}>3 tests in 0.19 s, no model. Only one test notices this bug;</text>
+      <text className="dg-note" x={8} y={262}>3 tests in 0.52 s, no model. Only one test notices this bug;</text>
       <text className="dg-note" x={8} y={284}>the weak one passes on both desks, so it protects nothing.</text>
     </Svg>
   );
@@ -3933,14 +3933,14 @@ function LgMutation() {
 function LgServer() {
   // Still (owner, 26 November): chapter 21's real run against langgraph dev, and the restart.
   const rows: [string, string, BoxTone][] = [
-    ["client.py", "threads.create(): 01a214d7", "plain"],
+    ["client.py", "threads.create(): aa2740af", "plain"],
     ["client.py", "runs.wait(thread, \"harsh\", input=...)", "accent"],
     ["server", "load the thread, run the graph, save", "plain"],
     ["client.py", "state[\"messages\"][-1][\"content\"]", "copy"],
-    ["restart", "thread 01a214d7: still 6 messages", "highlight"],
+    ["restart", "thread aa2740af: still 9 messages", "highlight"],
   ];
   return (
-    <Svg viewBox="0 0 440 330" label="The client creates thread 01a214d7, starts a run with runs.wait, the server loads the thread, runs the graph and saves it, and the client reads the last message's content. After a restart of langgraph dev the thread was still there with 6 messages, kept in the .langgraph_api folder">
+    <Svg viewBox="0 0 440 330" label="The client creates thread aa2740af, starts a run with runs.wait, the server loads the thread, runs the graph and saves it, and the client reads the last message's content. After a restart of langgraph dev the thread was still there with 9 messages, kept in the .langgraph_api folder">
       {rows.map(([who, what, tone], i) => {
         const y = 4 + i * 58;
         return (
@@ -3951,7 +3951,7 @@ function LgServer() {
           </g>
         );
       })}
-      <text className="dg-note" x={8} y={312}>langgraph dev keeps threads in .langgraph_api/store.pckl.</text>
+      <text className="dg-note" x={8} y={312}>langgraph dev keeps threads in the folder .langgraph_api.</text>
     </Svg>
   );
 }
@@ -3960,16 +3960,16 @@ function LgDeepAgent() {
   // Still (owner, 26 November): chapter 22's real run and a check of the plan's numbers.
   const steps: [string, BoxTone][] = [
     ["planner: read pipes.csv, crews.md", "plain"], ["planner: task to data-analyst", "accent"],
-    ["analyst: count_complaints x 8", "copy"], ["planner: write /plan.md", "plain"],
+    ["analyst: count_complaints", "copy"], ["planner: write /plan.md", "plain"],
   ];
   const checks: [string, string, BoxTone][] = [
     ["Station Road complaints", "49: right", "copy"],
-    ["Gandhi Chowk pipe (1985)", "38: wrong, 41", "highlight"],
-    ["Old Market pipe (1972)", "51: wrong, 54", "highlight"],
-    ["1.2 km at 20 days per km", "20: wrong, 24", "highlight"],
+    ["Gandhi Chowk pipe (1985)", "41: right", "copy"],
+    ["North crew, 16+4 days", "18: wrong, 20", "highlight"],
+    ["Tilak Nagar complaints", "26: left out", "highlight"],
   ];
   return (
-    <Svg viewBox="0 0 440 380" label="The planner read two files, handed the counting to the analyst, who called count_complaints eight times, and wrote the plan. Checking the plan: the complaint counts from Python are right; the pipe ages and crew days the planner worked out itself are wrong">
+    <Svg viewBox="0 0 440 380" label="The planner read two files, handed the counting to the analyst, who called count_complaints once, and wrote the plan. Checking the plan: counts and ages are right; it fits 20 days of work into the North crew's 18; Tilak Nagar's 26 complaints are left out">
       <text className="dg-label" x={8} y={18}>the run</text>
       {steps.map(([t, tone], i) => (
         <g key={t}>
@@ -3992,27 +3992,25 @@ function LgDeepAgent() {
 }
 
 function LgResearch() {
-  // Still (owner, 26 November): chapter 23's real run: 6 questions, 6 researchers, 2 drafts, 85 seconds.
+  // Still (owner, 26 November): chapter 23's real run: 4 questions, 4 researchers, 1 draft, a clean review.
   return (
-    <Svg viewBox="0 0 440 360" label="The planner wrote six questions; six researchers ran in parallel, each returning a Finding; the writer wrote draft 1; the review found the recommendation paragraph had no source; draft 2 had the same problem, so the run ended with the problem kept for a person. 85 seconds and 8,068 tokens">
-      <Box x={8} y={4} w={424} h={38} label="plan: 6 questions" tone="plain" />
-      {[0, 1, 2, 3, 4, 5].map((i) => (
+    <Svg viewBox="0 0 440 296" label="The planner wrote four questions; four researchers ran in parallel, each returning a Finding; the writer wrote draft 1; the review found a real source in every paragraph, and the run ended. A review that finds a problem sends the draft back to the writer, once">
+      <Box x={8} y={4} w={424} h={38} label="plan: 4 questions" tone="plain" />
+      {[0, 1, 2, 3].map((i) => (
         <g key={i}>
-          <Arrow x1={220} y1={42} x2={38 + i * 72} y2={60} />
-          <Box x={8 + i * 72} y={60} w={62} h={36} label={`R${i + 1}`} tone="accent" />
-          <Arrow x1={38 + i * 72} y1={96} x2={220} y2={114} />
+          <Arrow x1={220} y1={42} x2={58 + i * 108} y2={60} />
+          <Box x={8 + i * 108} y={60} w={100} h={36} label={`R${i + 1}`} tone="accent" />
+          <Arrow x1={58 + i * 108} y1={96} x2={220} y2={114} />
         </g>
       ))}
-      <Box x={8} y={114} w={424} h={38} label="findings (operator.add): 6" tone="copy" />
+      <Box x={8} y={114} w={424} h={38} label="findings (operator.add): 4" tone="copy" />
+      <Arrow x1={111} y1={152} x2={111} y2={170} />
       <Box x={8} y={170} w={206} h={38} label="write: draft 1" tone="plain" />
-      <Box x={226} y={170} w={206} h={38} label="review: no source" tone="highlight" />
-      <Box x={8} y={226} w={206} h={38} label="write: draft 2" tone="plain" />
-      <Box x={226} y={226} w={206} h={38} label="review: no source" tone="highlight" />
       <Arrow x1={214} y1={189} x2={226} y2={189} />
-      <Arrow x1={226} y1={208} x2={214} y2={226} />
-      <Arrow x1={214} y1={245} x2={226} y2={245} />
-      <Box x={8} y={282} w={424} h={38} label="end: the problem kept in problems, for a person" tone="accent" />
-      <text className="dg-note" x={8} y={350}>One run: 85 seconds, 8,068 tokens.</text>
+      <Box x={226} y={170} w={206} h={38} label="review: all cited" tone="copy" />
+      <Arrow x1={329} y1={208} x2={329} y2={226} />
+      <Box x={8} y={226} w={424} h={38} label="end: the report, for the engineer" tone="accent" />
+      <text className="dg-note" x={8} y={286}>With a problem, the draft goes back to write, once.</text>
     </Svg>
   );
 }
