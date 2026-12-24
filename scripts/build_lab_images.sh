@@ -40,8 +40,10 @@ build_lab() { # lab id; a lab whose image starts from another lab's image comes 
   [ -z "${built[$lab]:-}" ] || return 0
   built[$lab]=1
   [ -f "$ROOT/labs/$lab/Dockerfile" ] || return 0
-  parent="$(awk 'toupper($1) == "FROM" {print $2}' "$ROOT/labs/$lab/Dockerfile" | sed -n 's#^labbox/\([a-z0-9-]*\):.*#\1#p' | head -1)"
-  if [ -n "$parent" ] && [ -d "$ROOT/labs/$parent" ]; then build_lab "$parent"; fi
+  # Every LabBox image it names: the first FROM may be a build stage (the MCP Inspector's Node), and the lab it starts from comes later.
+  for parent in $(awk 'toupper($1) == "FROM" {print $2}' "$ROOT/labs/$lab/Dockerfile" | sed -n 's#^labbox/\([a-z0-9-]*\):.*#\1#p'); do
+    if [ -d "$ROOT/labs/$parent" ]; then build_lab "$parent"; fi
+  done
   image="$(grep -E '^image:' "$ROOT/labs/$lab/lab.yaml" | awk '{print $2}')"
   if [ -z "$image" ]; then
     echo "No image in labs/$lab/lab.yaml" >&2; exit 1
