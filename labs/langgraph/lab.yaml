@@ -11,7 +11,7 @@ language: python
 track: ai
 tags: [python, ai, langgraph]
 level: intermediate
-estimated_minutes: 1035
+estimated_minutes: 1085
 cover_scene: "A calm control room of a small city water board at night, a map of pipes and a repair van outside."
 cover: cover.svg
 cover_credit: { by: "Logo: LangGraph", source: "Simple Icons (CC0)" }
@@ -134,7 +134,7 @@ chapters:
     hints:
     - triage returns fixed values without asking the model.
     - with_structured_output(Triage) gives a model that answers with a Triage object.
-    - Invoke it with the TRIAGE system message and the complaint, and return the object as a dict.
+    - Invoke it with the TRIAGE system message and the complaint. The object that comes back has a kind and a street. The table SEVERITY has the severity for that kind.
     examples:
     - call: 'triage({"text": "pani nahi aaya aaj gandhi chowk mein"})'
       gives: no_water, high, Gandhi Chowk
@@ -256,7 +256,7 @@ chapters:
 - id: durable
   title: Durable execution
   file: chapters/09-durable.md
-  minutes: 40
+  minutes: 50
   folder: 09-durable
   tasks:
   - id: retry_sms
@@ -360,7 +360,7 @@ chapters:
 - id: agent-graph
   title: An agent graph by hand
   file: chapters/13-agent-graph.md
-  minutes: 45
+  minutes: 55
   folder: 13-agent-graph
   part: Agents in graphs
   tasks:
@@ -441,7 +441,7 @@ chapters:
 - id: subgraphs
   title: Subgraphs
   file: chapters/16-subgraphs.md
-  minutes: 35
+  minutes: 40
   folder: 16-subgraphs
   tasks:
   - id: add_subgraph
@@ -467,7 +467,7 @@ chapters:
 - id: multi-agent
   title: Multi-agent systems
   file: chapters/17-multi-agent.md
-  minutes: 45
+  minutes: 50
   folder: 17-multi-agent
   tasks:
   - id: supervisor_route
@@ -578,7 +578,7 @@ chapters:
 - id: server
   title: A local server
   file: chapters/21-server.md
-  minutes: 40
+  minutes: 60
   folder: 21-server
   tasks:
   - id: server_graph

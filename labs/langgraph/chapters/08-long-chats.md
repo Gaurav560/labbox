@@ -158,7 +158,7 @@ Press **Check**.
 
 :::step{type=try title="The same six messages, two memories"}
 ```bash run
-python main.py
+cd /workspace/08-long-chats && python main.py
 ```
 
 One of our runs. Harsh's words will differ in yours, and the numbers a little too. The pattern was the same in all four of
@@ -195,7 +195,7 @@ summary: Sunita Pawar of 14 Tilak Nagar, lane 3, reports no water since Monday. 
 ```
 
 :::diagram{name="lg-summary"}
-The same six messages in an earlier recorded run: the tokens of every turn, and how many messages each state kept.
+The same run as a drawing: the tokens of every turn, and how many messages each state kept.
 :::
 
 **Trimmed:** the tokens sent stay flat, between 127 and 147 a turn after the first, however long the chat gets, while the

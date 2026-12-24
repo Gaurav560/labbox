@@ -3,9 +3,13 @@ import r
 BILL = {"ticket": "T-1", "phone": "98220", "text": "My bill is Rs 2,400."}
 
 
+def _inside(app, ticket):
+    """The steps that ran in a graph inside the desk's graph."""
+    return {step for space, update in app.stream(ticket, stream_mode="updates", subgraphs=True) if space for step in update}
+
+
 def test_add_subgraph():
     def check():
-        from langgraph.pregel import Pregel
         from desk import build_graph
         app = build_graph()
         for ticket, want, why in [
@@ -23,10 +27,10 @@ def test_add_subgraph():
                 return r.failed("add_subgraph", "A ticket about a bill came back without a verdict. The node billing has to be the billing office's graph.", f"{want} ...", "no verdict")
             if not str(verdict).startswith(want):
                 return r.failed("add_subgraph", why, f"{want} ...", verdict)
-        node = app.nodes.get("billing")
-        if not isinstance(getattr(node, "bound", None), Pregel):
-            return r.failed("add_subgraph", "The verdict is right, but a function stands between the two graphs. They share the keys phone and verdict, so the compiled graph itself can be the node.",
-                            "a compiled graph as the node billing", "a function")
+        inside = _inside(app, BILL)
+        if not {"load_readings", "check_jump"} <= inside:
+            return r.failed("add_subgraph", "The verdict looks right, but the billing office's graph did not run. The node billing has to be the graph that build_billing returns.",
+                            "steps load_readings and check_jump", sorted(inside) or "no inner step")
         r.passed("add_subgraph", "The billing office's graph runs inside the desk graph, sharing phone and verdict.")
     r.task("add_subgraph", check)
 
@@ -50,7 +54,7 @@ def test_map_state():
                 return r.failed("map_state", "The ticket's repair_log is one text. It should be the list, as the repair office wrote it.", "a list with two lines", repr(log))
             if log != want:
                 return r.failed("map_state", "The ticket's repair_log should be the log of the repair office's job for this ticket.", want, log)
-            inside = {step for space, update in app.stream(given, stream_mode="updates", subgraphs=True) if space for step in update}
+            inside = _inside(app, given)
             if not {"book_crew", "order_parts"} <= inside:
                 return r.failed("map_state", "The log looks right, but the repair office's graph did not run. The lines have to come from REPAIRS.", "steps book_crew and order_parts", sorted(inside) or "no inner step")
         r.passed("map_state", "A ticket went in as a job, and the job's log came back as the ticket's repair_log.")

@@ -6,11 +6,13 @@ keeps the thread of every conversation, streams progress back, and copes with ma
 You could write that server yourself, with FastAPI, threads, a database and a job queue. LangGraph brings one along. A file
 named `langgraph.json` says where the graph is. The command `langgraph dev` runs it on your machine, with an HTTP API for
 **threads** (conversations) and **runs** (one execution of the graph on a thread). And the package `langgraph_sdk` lets any
-Python program talk to it. Later the same app can go to a production server without a change.
+Python program talk to it. Later the same app can move to a production server. Your code stays as it is, but that server has
+conditions of its own. This chapter names them too, so that they do not surprise you on the day of the release.
 
 :::mission
 Start the server with `langgraph dev`, and find out which detail of your graph it refuses. Repair that. Then write the
-client function that sends a citizen's message and returns Harsh's answer.
+client function that sends a citizen's message and returns Harsh's answer. At the end you put a lock on the server, and decide
+what it does when two messages come at once.
 :::
 :::
 
@@ -50,7 +52,7 @@ A LangGraph app is a folder:
   client.py             a program that talks to the server
 ```
 
-The server reads `langgraph.json` first:
+(The other files that you see there come later in this chapter.) The server reads `langgraph.json` first:
 
 ```json
 {
@@ -87,8 +89,9 @@ It prints a long log. These are the two lines that matter, without their dates a
 ... Application startup failed. Exiting.
 ```
 
-"Persistence" means keeping the threads. Every graph in this course so far brought its own checkpointer for that, and the
-server refuses such a graph.
+"Persistence" means keeping the threads. Every graph of this course that kept threads brought its own checkpointer for that.
+The server refuses such a graph: two places that save the same thread could disagree about it. So there is only one, and it
+belongs to the server.
 
 Nothing answers at port 2024 yet, but the command has not ended. It watches your files, and tries again as soon as you save a
 change. So leave it running. From here on, this is **the server's terminal**, and everything else happens in the first one.
@@ -108,7 +111,8 @@ curl -sS --retry 15 --retry-connrefused --retry-delay 1 localhost:2024/ok
 ```
 
 You should see `{"ok":true,"services":{"database":"skipped","core_api":"healthy"}}`. (The options with `--retry` let `curl`
-wait while the server is still starting.)
+wait while the server is still starting. Until then it may print a line such as `curl: (7) Failed to connect to localhost port
+2024`. That is no mistake of yours: it tries again by itself.)
 
 The usual slip: removing the import, but not its use. The server's terminal then shows
 `NameError: name 'InMemorySaver' is not defined`.
@@ -153,8 +157,8 @@ ai | Good morning! How can I help with your water complaint today?
 {'content': 'Good morning!', 'additional_kwargs': {}, 'response_metadata': {}, 'type': 'human', 'name': None, 'id': '4a6c6218-bfa2-53f4-b7d9-2c74db081435'}
 ```
 
-Everything that travels over HTTP is **JSON**, so there are no message objects here. Going in, a message is a dictionary with a
-`role` and its `content`. Coming back, it is a dictionary too, and its text is again under `"content"`.
+This server speaks **JSON**, a plain text form for data, so there are no message objects here. Going in, a message is a
+dictionary with a `role` and its `content`. Coming back, it is a dictionary too, and its text is again under `"content"`.
 
 :::diagram{name="lg-server"}
 A real conversation: one thread, one run for each message, and a restart of the server.
@@ -185,6 +189,19 @@ You should see a question for the phone number, and then the two complaints. `Co
 running: look into its terminal.
 
 Press **Check**.
+:::
+
+:::step{type=predict title="Guess first"}
+:::question
+You stop `langgraph dev`, start it again, and look for a conversation from before. What do you find?
+:::
+- [x] The thread, with all its messages
+- [ ] Nothing, because a development server keeps its threads only in memory
+- [ ] The thread, but its messages are empty until somebody writes again
+:::explain
+You will see it in the next step. `langgraph dev` writes the threads into the folder `.langgraph_api`, and reads them again when it
+starts. For a clean start, stop the server and delete that folder. We tried that as well, and the list was empty.
+:::
 :::
 
 :::step{type=try title="Two messages, one thread, kept by the server"}
@@ -230,42 +247,215 @@ aa2740af | 9 messages | the first one: Any update on my complaints?
 ```
 
 The restarted server still knows every conversation, down to the "Good morning!" from the example.
-
-When you are done, stop the server with **Ctrl+C**. In chapter 24 you start another one on the same port. If this one is still
-running then, the new one quietly takes another port. We tried it: `Port 2024 is already in use, using port 41177 instead.` Your
-client would then talk to the old server.
-
-In production, the same `langgraph.json` is built into a container that runs with Postgres and Redis behind it. The client code
-stays as it is. Only the address changes.
 :::
 
-:::step{type=predict title="Guess first"}
-:::question
-You stop `langgraph dev`, start it again, and look for a conversation from before. What do you find?
-:::
-- [x] The thread, with all its messages
-- [ ] Nothing, because a development server keeps its threads only in memory
-- [ ] The thread, but its messages are empty until somebody writes again
-:::explain
-We tried it above: the restarted server listed all three threads. `langgraph dev` writes them into the folder `.langgraph_api`.
-For a clean start, stop the server and delete that folder. We tried that as well, and the list was empty. It is still a
-development server: one machine, one folder. A server in production keeps its threads in Postgres.
-:::
+:::step{type=try title="Who may read which conversation?" file="21-server/harsh/sign_in.py" line="8-23"}
+Look once more at what you just did. You asked for all threads, and the server handed them over. It never asked who you are.
+Everybody who can reach port 2024 can do the same, and read the complaints, the phone number and the street of every citizen.
+Chapter 7 told you to treat the id of a thread like the id of a session, as a secret. Here all these secrets are one call away. The
+server says so itself when it starts, in a line of its log that is easy to miss: `Using auth of type=noop`. It means that nobody is
+checked.
+
+`client.py` writes the phone number onto each new thread, and `client.threads.search(metadata={"phone": "98220"})` finds only the
+threads with that number. That is a filter, and not a lock: the caller chooses it, and the caller can leave it out.
+
+The lock belongs into the server. `harsh/sign_in.py` holds one, in two functions:
+
+```python
+@auth.authenticate
+async def who_is_it(authorization: str | None) -> str:
+    phone = TOKENS.get((authorization or "").removeprefix("Bearer "))
+    if phone is None:
+        raise Auth.exceptions.HTTPException(status_code=401, detail="Please sign in.")
+    return phone
+
+@auth.on
+async def only_your_own(ctx: Auth.types.AuthContext, value: dict) -> dict:
+    owner = {"owner": ctx.user.identity}
+    if value.get("metadata") is not None:
+        value["metadata"].update(owner)  # what is new gets the mark of its owner
+    return owner  # and a request finds only what carries this mark
+```
+
+- **Who is it?** `who_is_it` runs before every request. The citizen's app sends a **token** along: a long secret text that it was
+  given when the citizen signed in. The function answers with the phone number that belongs to this token, or with an error. A real
+  service asks its login service. Here a small table with two invented tokens is enough.
+- **What may they touch?** `only_your_own` runs before the server creates, reads or searches anything. It writes the citizen's
+  number onto every new thread. And what it returns is a condition: the server works only with threads that carry this mark.
+
+One setting switches the lock on, and `service.json` has it. The rest of that file you know from `langgraph.json`:
+
+```json
+"auth": {
+  "path": "./harsh/sign_in.py:auth",
+  "disable_studio_auth": true
+}
+```
+
+(The second line closes a side door. Without it, the development server also lets in LangSmith Studio, LangChain's web page for
+looking at graphs, which has no token of yours. We tried it, and a request that only called itself Studio came through.)
+
+Go to the server's terminal, press **Ctrl+C**, and start the server there with this file. (`pkill` stops an old server that you may
+have left running somewhere else.)
+
+```bash run
+cd /workspace/21-server && pkill -x langgraph; sleep 3; langgraph dev --config service.json --no-browser --port 2024
+```
+
+Wait until it shows `Application started up in ...`. Then, in your first terminal, the citizen with the number 98220 starts a
+conversation, and three callers try to read it: the citizen, another citizen, and somebody with a token that does not exist.
+
+```bash run
+cd /workspace/21-server && python - <<'EOF'
+from langgraph_sdk import get_sync_client
+
+def client_of(token):
+    return get_sync_client(url="http://127.0.0.1:2024", headers={"Authorization": f"Bearer {token}"})
+
+question = {"messages": [{"role": "user", "content": "Any update on my complaints?"}]}
+thread_id = client_of("token-of-98220").threads.create()["thread_id"]
+client_of("token-of-98220").runs.wait(thread_id, "harsh", input=question)
+
+for token in ["token-of-98220", "token-of-70300", "no-such-token"]:
+    client = client_of(token)
+    try:
+        print(token, "| finds", len(client.threads.search()), "conversation(s)")
+        print(token, "| reads:", client.threads.get_state(thread_id)["values"]["messages"][0]["content"])
+    except Exception as e:
+        print(token, "|", type(e).__name__, "|", e)
+EOF
+```
+
+```text
+token-of-98220 | finds 1 conversation(s)
+token-of-98220 | reads: Any update on my complaints?
+token-of-70300 | finds 0 conversation(s)
+token-of-70300 | NotFoundError | thread 01a2a5f2-48a2-744c-b17f-4d7f552d7937 not found
+no-such-token | AuthenticationError | Please sign in.
+```
+
+The second citizen even knew the thread's id, and it did not help: for them this thread does not exist. Two more things are worth
+knowing before you use this in a service of your own:
+
+- **Old threads have no owner.** The conversations from before the restart carry no mark, so nobody finds them any more, not even
+  their own citizen. A service that adds the lock later must first write the owner onto its old threads.
+- **The store is not covered.** We put a note about one citizen into the store of chapter 12, and with this file the other citizen
+  could read it. A store needs a rule of its own, `@auth.on.store`.
 :::
 
-:::step{type=predict title="Quick check (1 of 2)"}
-:::question
-Why does the server refuse a graph with its own checkpointer?
-:::
-- [ ] A checkpointer makes every answer slower, and a server has to be fast
-- [x] The server saves every thread itself
-- [ ] A server is not allowed to write to files or to a database of its own
-:::explain
-Two places that save the same thread could disagree about it. So there is only one, and it belongs to the server.
-:::
+:::step{type=try title="A second message before the first is answered" file="21-server/two_messages.py" line="21-24"}
+People write in pieces. "Any update on my complaints?", and a moment later: "My number is 98220." The second message arrives while
+Harsh is still working on the first one. This has a name, **double texting**, and the server must know what to do then.
+
+`two_messages.py` does exactly this. `runs.create` starts the first run and returns at once, without waiting for the answer. Half a
+second later comes the second message, and its call says what should happen:
+
+```python
+first = client.runs.create(thread_id, "harsh", input=human("Any update on my complaints?"))  # does not wait
+time.sleep(0.5)
+...
+    client.runs.wait(thread_id, "harsh", input=human("My number is 98220."), multitask_strategy=strategy)
+```
+
+If you leave `multitask_strategy` out, the server takes `enqueue`: one run after the other. See what that means for the citizen:
+
+```bash run
+cd /workspace/21-server && python two_messages.py enqueue
+```
+
+```text
+7.4 seconds. The thread:
+  human | Any update on my complaints?
+  ai | Please share the phone number linked to your complaints so I can check for updates.
+  human | My number is 98220.
+  ai | Your no-water complaint, T-4471, has East zone crew 2 assigned, with a visit scheduled Wednesday 8:00 to 11:00. For dirty water, T-4475, the health team took a sample, and the lab result is expected by Wednesday 18:00.
+```
+
+Nothing is lost. But Harsh asks for a number that is already on its way, and the citizen waits for two answers. Now the same two
+messages with `interrupt`:
+
+```bash run
+cd /workspace/21-server && python two_messages.py interrupt
+```
+
+```text
+4.3 seconds. The thread:
+  human | Any update on my complaints?
+  human | My number is 98220.
+  ai | You have two open complaints. T-4471, no water, has a crew assigned for Wednesday 8:00 to 11:00. T-4475, dirty water, a sample was taken and the lab result is expected by Wednesday 18:00.
+```
+
+The server stopped the first run. The first message stayed in the thread, the second one came after it, and one run answered both.
+We tried it five times, and it was the same each time. The two other strategies:
+
+```bash run
+cd /workspace/21-server && python two_messages.py rollback && python two_messages.py reject
+```
+
+```text
+3.5 seconds. The thread:
+  human | My number is 98220.
+  ai | I found two open complaints for your number: T-4471, no water, and T-4475, dirty water, both at Tilak Nagar, lane 3. Which ticket would you like an update on?
+the second message was refused: 409 Conflict
+1.7 seconds. The thread:
+  human | Any update on my complaints?
+  ai | Please share the phone number linked to your complaints so I can check for updates.
+```
+
+With `rollback` the first message is gone, so Harsh has to ask what the citizen wants. With `reject` the second one never arrives,
+and the client must send it again later.
+
+| `multitask_strategy` | The first run | The second message | Good for |
+|---|---|---|---|
+| `enqueue` (the default) | goes on to its end | waits for its turn | orders that must all be carried out |
+| `interrupt` | is stopped; its message stays | is answered together with the first one | a chat |
+| `rollback` | is stopped, and removed with its message | starts as if the first one was never sent | a corrected message that replaces the first |
+| `reject` | goes on to its end | is refused | work that must not run twice at the same time |
+
+So the bridge to WhatsApp takes `interrupt`. ("Go deeper" shows the one loose end that it can leave.)
 :::
 
-:::step{type=predict title="Quick check (2 of 2)"}
+:::step{type=concept title="From your computer to production"}
+`langgraph dev` is made for development: one process, and one folder with all the threads. A service for a whole town needs
+Postgres for its threads, several processes that share the work, and a queue between them. LangChain sells a server that does all
+this. It is the production version of the **Agent Server**, and it reads the same folder and the same `langgraph.json`. Your graph and
+`client.py` stay as they are. Only the address changes.
+
+This server is a product, and it has conditions. There are two ways to it, and a third way without it:
+
+| | LangChain's cloud | the Agent Server on your own machines | a server that you write |
+|---|---|---|---|
+| Who runs it | LangChain | you, best on Kubernetes | you |
+| What you hand over | the folder, with `langgraph deploy` or from GitHub | an image, made with `langgraph build` | a FastAPI app that calls the graph, with a Postgres checkpointer |
+| What it asks for | a paid plan, from "Plus" on | Postgres, Redis, a LangSmith API key and a **licence key**, which it checks when it starts | Postgres |
+| Threads, queue, streaming, double texting | come with it | come with it | you build them |
+| The lock (`"auth"`) | works | only with an enterprise licence | you build it |
+
+(These are the facts of LangChain's own pages in December 2026: [the server on your own machines](https://docs.langchain.com/langsmith/deploy-standalone-server),
+[the cloud](https://docs.langchain.com/langsmith/deploy-to-cloud-overview) and [sign-in](https://docs.langchain.com/langsmith/set-up-custom-auth).
+Such conditions change. So look there before you plan a release.)
+
+Without the lock, never put this server on the open internet. Then the board's own website stands in front of it: the website
+checks who the citizen is, knows which thread is theirs, and only it can reach the server, inside a private network.
+
+An **image** is a packed copy of an app with everything it needs, ready to run on another machine. You can look at the recipe for
+Harsh's image here:
+
+```bash run
+cd /workspace/21-server && langgraph dockerfile /tmp/Dockerfile > /dev/null && grep -E "^(FROM|COPY|ENV)" /tmp/Dockerfile
+```
+
+```text
+FROM langchain/langgraph-api:3.11
+COPY . /deps/outer-21-server/src
+ENV LANGSERVE_GRAPHS='{"harsh": "/deps/outer-21-server/src/harsh/graph.py:graph"}'
+```
+
+It starts from LangChain's image, copies your folder into it, and tells the server where the graph is. To build it, you need Docker
+and the internet, so do that on your own computer, in this folder: `langgraph build -t harsh`.
+:::
+
+:::step{type=predict title="Quick check"}
 :::question
 What is a run?
 :::
@@ -281,16 +471,58 @@ wait for it, stream it, or leave it to work in the background.
 :::step{type=deep-dive title="Go deeper: serving graphs"}
 **Studio.** The first lines of the server's log name a "Studio UI". LangSmith Studio is a web page that draws your graph, shows
 its threads, and goes back in time by clicking (chapter 11). You sign in to LangSmith for it, and your browser has to reach the
-server, so try it on your own computer. With `LANGSMITH_TRACING` set to `false`, as here, the conversations stay on your server.
+server, so try it on your own computer, with `langgraph.json`. With `LANGSMITH_TRACING` set to `false`, as here, the conversations
+stay on your server.
 
 **Background runs.** `client.runs.create(...)` starts a run and returns at once. `client.runs.join(thread_id, run_id)` waits for
 it later. Long research runs (chapter 23) work this way.
 
-**Double texting.** A citizen sends a second message while the first run is still working. The server puts the second run into a
-queue. With `multitask_strategy="reject"` or `"interrupt"` in the call it refuses the second one, or stops the first one.
+**The loose end of `interrupt`.** It may stop a run after the model has asked for a tool, and before the tool has answered. Then the
+thread holds a request without an answer. We built such a thread by hand. The next message failed, and every message after it would
+fail too, because the model refuses such a list: `An assistant message with 'tool_calls' must be followed by tool messages
+responding to each 'tool_call_id'`. The repair is a small node before `agent`. It takes the open request out of the thread, with the
+`RemoveMessage` of chapter 8. With it, Harsh answered again:
 
-**Your own server.** A FastAPI app that calls `graph.invoke` with a Postgres checkpointer works too. You then build the API for
-the threads, the queue and the streaming yourself.
+```python
+def drop_open_requests(state: MessagesState) -> dict:
+    answered = {m.tool_call_id for m in state["messages"] if m.type == "tool"}
+    left_open = [m for m in state["messages"] if m.type == "ai" and any(c["id"] not in answered for c in m.tool_calls)]
+    return {"messages": [RemoveMessage(id=m.id) for m in left_open]}
+```
+
+**One graph for several towns.** A second town wants a greeting desk like Harsh's, with its own name and its own language. That needs
+no second graph. The graph in `harsh/town.py` reads both from `runtime.context` (chapter 12), and `service.json` serves it under the
+name `town`. On the server you can save such settings under a name of their own. That is called an **assistant**. Try it while the
+server with `service.json` is running:
+
+```bash run
+cd /workspace/21-server && python - <<'EOF'
+from langgraph_sdk import get_sync_client
+
+client = get_sync_client(url="http://127.0.0.1:2024", headers={"Authorization": "Bearer token-of-98220"})
+question = {"messages": [{"role": "user", "content": "There is no water since morning."}]}
+
+def ask(desk):
+    state = client.runs.wait(None, desk["assistant_id"], input=question)
+    print(desk["name"], "| version", desk["version"], "|", state["messages"][-1]["content"])
+
+ask(client.assistants.create("town", name="Ujjwal Nagar", context={"name": "Ujjwal Nagar", "language": "English"}))
+desk = client.assistants.create("town", name="Devgaon", context={"name": "Devgaon", "language": "Hindi"})
+ask(desk)
+ask(client.assistants.update(desk["assistant_id"], context={"name": "Devgaon", "language": "Marathi"}))
+EOF
+```
+
+```text
+Ujjwal Nagar | version 1 | I’m sorry to hear that; which street are you on?
+Devgaon | version 1 | आपकी गली का नाम क्या है?
+Devgaon | version 2 | नमस्कार, कृपया आपला रस्ता सांगा.
+```
+
+A run names the assistant's id in the place of the graph's name. `update` does not overwrite the old settings, it adds version 2,
+and `client.assistants.set_latest(id, version=1)` goes back to the first one. So a town changes its language without a new release of
+the code. (`None` in the place of the thread means that this run keeps no thread.) Assistants exist only on the server. LangGraph
+itself does not know them.
 :::
 
 :::step{type=recap}
@@ -299,7 +531,13 @@ You can now:
 - lay out a LangGraph app with `langgraph.json` and a package;
 - run it with `langgraph dev`, stop it, start it again, and read in its log why it refuses a graph;
 - talk to it with the SDK: threads, runs and state;
-- tell development (`langgraph dev`) from production (a server with Postgres and Redis).
+- put a lock on it: who is asking, and which threads are theirs;
+- choose what happens with a second message that comes too early;
+- say what production asks for: Postgres, Redis and a licence for LangChain's server, or a server that you write.
+
+**Stop the server now**, with **Ctrl+C** in its terminal. In chapter 24 you start another one on the same port. If this one is still
+running then, the new one quietly takes another port. We tried it: `Port 2024 is already in use, using port 41177 instead.` Your
+client would then talk to the old server.
 
 Next, chapter 22: Deep Agents, for long tasks with files and helpers.
 

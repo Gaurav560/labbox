@@ -287,8 +287,59 @@ chapter the thread ids are `complaint-1` to `complaint-3`, one for each complain
 threads summarised) and rules learned for the job (procedural memory, like a prompt improved over time) can all live in
 a store, in different namespaces.
 
-**Writing memories in the background.** Extracting facts costs a model call per message. Many systems do it after the
-reply is sent, or once per conversation, so the citizen does not wait.
+**Notes that the model keeps itself.** Your graph remembers one fact, the language, and you chose it. A model can also keep a whole
+list of facts, and correct it when something changes. The trick is to hand it the old list together with the new message, and to
+ask for the **complete** list again:
+
+```bash run
+cd /workspace/12-stores && python - <<'PY'
+from chat import InMemoryStore, model
+from pydantic import BaseModel, Field
+
+class Facts(BaseModel):
+    """What the desk remembers about one citizen."""
+    facts: list[str] = Field(description="short facts, one per entry")
+
+KEEP = ("You keep the notes of a complaint desk about one citizen. Return the complete list again: keep what still holds, correct what "
+        "has changed, and add what will matter in later conversations. Leave out what matters only today.")
+store = InMemoryStore()
+place = ("citizens", "98220")
+
+def remember(message):
+    item = store.get(place, "facts")
+    known = item.value["facts"] if item else []
+    new = model().with_structured_output(Facts).invoke([("system", KEEP), ("user", f"Notes: {known}\nNew message: {message}")])
+    store.put(place, "facts", {"facts": new.facts})
+    print(">", message)
+    print(" ", new.facts)
+
+remember("Sunita Pawar here, 14 Tilak Nagar. No water since Monday. Please call after 6, I work during the day.")
+remember("Good morning! Any news about the crew?")
+remember("I have a new job and work at night now. Please call before noon.")
+PY
+```
+
+```text
+> Sunita Pawar here, 14 Tilak Nagar. No water since Monday. Please call after 6, I work during the day.
+  ["Citizen's name is Sunita Pawar.", "Citizen's address is 14 Tilak Nagar.", 'Citizen reports having no water since Monday.', 'Citizen prefers calls after 6 p.m. because she works during the day.']
+> Good morning! Any news about the crew?
+  ["Citizen's name is Sunita Pawar.", "Citizen's address is 14 Tilak Nagar.", 'Citizen prefers calls after 6 p.m. because she works during the day.']
+> I have a new job and work at night now. Please call before noon.
+  ["Citizen's name is Sunita Pawar.", "Citizen's address is 14 Tilak Nagar.", 'Citizen prefers calls before noon because she works at night.']
+```
+
+Look at what changes from list to list. "No water since Monday" belongs to this complaint, not to the person. The model noted it all the
+same, and threw it out with the next message. And the third message did not add a second time to call, it **corrected** the old one. We
+ran it fifteen times. In eight runs the outage was not noted at all, in seven it went as here. At the end, all fifteen lists had the
+same three facts, with the new time.
+
+This is a **profile**: one entry that is written anew every time. Its weak side is that every fact passes through the model again and
+again, so a long profile can lose one on the way. The other form is a **collection**: every fact gets an entry of its own, as the
+crew notes have, and `search` finds the ones that fit. There nothing gets lost, but an old fact and its correction can lie side by side,
+until somebody deletes the old one.
+
+**When to write them.** Keeping the notes costs one more model call for each message. Many systems do it after the reply is sent, or
+once for each conversation, so the citizen does not wait.
 
 **Privacy.** A store keeps personal data across conversations. Save only what you need, let people see and delete it,
 and keep phone numbers and addresses out of logs.
@@ -301,7 +352,8 @@ You can now:
 - give a graph a store and a context schema, and reach both through `runtime`;
 - save and read a person's facts by namespace and key;
 - search a store by meaning with an embedding index;
-- treat a saved preference as something the person can see and change.
+- treat a saved preference as something the person can see and change;
+- let a model keep a list of facts about a person, and correct it ("Go deeper").
 
 That ends Part 2. Next, chapter 13: an agent graph, built by hand.
 

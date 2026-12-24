@@ -146,8 +146,7 @@ An empty list means: no problem. A check like this is exact and never tired. But
 crew is the right one for the job.
 
 :::diagram{name="lg-research"}
-A run that was recorded with an earlier model: six questions, and a review that sent the report back. Today's model plans four
-questions, and its first draft passed in all seven of our runs.
+The whole team in one run: four questions, four researchers at once, one draft and its review.
 :::
 :::
 

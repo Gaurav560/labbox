@@ -1,0 +1,12 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "harsh": "./harsh/graph.py:graph",
+    "town": "./harsh/town.py:graph"
+  },
+  "auth": {
+    "path": "./harsh/sign_in.py:auth",
+    "disable_studio_auth": true
+  },
+  "env": {"LANGSMITH_TRACING": "false"}
+}

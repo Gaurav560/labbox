@@ -144,8 +144,7 @@ conversation as one more human message, because the model answers those. `HumanM
 a name, so that you can tell it from the citizen's own messages later.
 
 :::diagram{name="lg-reflection"}
-One run that ended with the hand-over: three drafts, three checks. It was recorded with an earlier model and another
-question.
+Three checks in a real run. After the next task you will read it word for word.
 :::
 :::
 

@@ -21,11 +21,23 @@ def _question(state):
     return asked[0].value if asked else None
 
 
-def test_pause_for_engineer(fake):
+def test_pause_for_engineer(fake, monkeypatch):
     def check():
+        import repair
         from langgraph.types import Command
+        asked, ask = [], getattr(repair, "interrupt", None)
+
+        def interrupt(*args, **kwargs):  # the real one, and a note that it was called
+            asked.append(args)
+            return ask(*args, **kwargs)
+        if ask:
+            monkeypatch.setattr(repair, "interrupt", interrupt)
         app = _app(fake)
         value = _question(app.invoke(BIG, _config("J-9")))
+        if value is None and asked:
+            return r.failed("pause_for_engineer", "approval calls interrupt, and still the repair of Rs 65,000 went ahead without the engineer. interrupt stops the node by "
+                            "raising an exception, and something caught it: a try with except Exception around it. Leave interrupt outside of the try.",
+                            "the run stops at approval", app.get_state(_config("J-9")).values.get("status"))
         if value is None:
             return r.failed("pause_for_engineer", "A repair of Rs 65,000 went ahead without the engineer. The node approval has to stop the run and hand her a question.",
                             "the run stops at approval", app.get_state(_config("J-9")).values.get("status"))
@@ -91,12 +103,16 @@ def test_resume_with_decision(fake, monkeypatch):
                     return r.failed("resume_with_decision", f"The answer went to a thread that is not waiting, so a new, empty run started ({type(e).__name__}: {e}). The job's number is the id of its thread.",
                                     f"thread {job}", "another thread")
                 raise
-            waiting = _question(app.get_state(_config(job)).values) or app.get_state(_config(job)).next
-            if not answers:
+            saved = app.get_state(_config(job))
+            if not answers and saved.next:
                 again = isinstance(state, dict) and "__interrupt__" in state
                 why = ("It ran again from the beginning and stopped at the same place: LangGraph took the answer for a new input." if again
                        else "The answer did not reach it.")
-                return r.failed("resume_with_decision", f"decide was called for job {job}, and the job is still waiting. {why}", status, "still waiting" if waiting else state)
+                return r.failed("resume_with_decision", f"decide was called for job {job}, and the job is still waiting. {why}", status, "still waiting")
+            if not answers:  # the decision was written into the state (update_state, chapter 11), and the run went on: right too
+                answers.append({"approve": approve, "note": note})
+                if saved.values.get("status") != status:
+                    return r.failed("resume_with_decision", f"Job {job} went on without her answer, and it did not end the way she decided.", status, saved.values.get("status"))
             if answers[-1] != {"approve": approve, "note": note}:
                 return r.failed("resume_with_decision", "The answer arrived, but not in the form that approval waits for: a dictionary with the keys approve and note.",
                                 {"approve": approve, "note": note}, answers[-1])

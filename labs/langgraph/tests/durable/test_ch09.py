@@ -9,6 +9,10 @@ class NoPhoneNumber(Exception):
     """An error that no retry can repair: this citizen left no phone number."""
 
 
+class SupplierDown(Exception):
+    """An error in the middle of a job, at a step without a retry policy."""
+
+
 def _gateway(monkeypatch, fails, error=None):
     """The board's systems, new: no record yet, and an SMS gateway that fails its first attempts. Returns board and the waits."""
     import board
@@ -31,8 +35,9 @@ def _gateway(monkeypatch, fails, error=None):
 def _run(job):
     from langgraph.checkpoint.memory import InMemorySaver
     from job import build_graph
+    app = build_graph(InMemorySaver())  # an error in here is not the job's: r.task names the line
     try:
-        return build_graph(InMemorySaver()).invoke({"job": job}, {"configurable": {"thread_id": job}}), None
+        return app.invoke({"job": job}, {"configurable": {"thread_id": job}}), None
     except Exception as e:  # noqa: BLE001
         return None, e
 
@@ -102,5 +107,26 @@ def test_resume_job(monkeypatch):
         if not isinstance(state, dict) or "log" not in state:
             return r.failed("resume_job", "The job was carried on, but run_job did not return the state: main.py prints its log. Return what invoke gives back.",
                             "the state, with its log", repr(state))
-        r.passed("resume_job", "The job carried on at the SMS: one crew, one parts order.")
+
+        board, _ = _gateway(monkeypatch, 0)  # another job, which stops at another step
+        order = board.order_parts
+
+        def supplier_down(job):
+            raise SupplierDown("the supplier's server is down")
+        monkeypatch.setattr(board, "order_parts", supplier_down)
+        app = build_graph(InMemorySaver())
+        try:
+            run_job(app, "J-3")
+        except SupplierDown:
+            pass
+        monkeypatch.setattr(board, "order_parts", order)
+        run_job(app, "J-3")
+        done = board.RECORD.read_text().splitlines() if board.RECORD.exists() else []
+        crews = sum("crew booked" in line for line in done)
+        if crews != 1:
+            return r.failed("resume_job", "A job that crashed at order_parts was run again, and it started over: the crew was booked a second time. A job can stop at "
+                            "any step, so do not ask for one step by its name. Ask only whether the saved run has a next step.", "1 crew", f"{crews} crews")
+        if "J-3: SMS sent to the citizen" not in done:
+            return r.failed("resume_job", "A job that crashed at order_parts was run again, and it did not go on to the end.", "parts ordered, then the SMS", done[-1])
+        r.passed("resume_job", "One job crashed at the SMS, another one at the parts. Each carried on where it had stopped: one crew, one parts order.")
     r.task("resume_job", check)

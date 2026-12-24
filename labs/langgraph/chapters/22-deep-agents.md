@@ -164,11 +164,6 @@ total: 149
 ```
 
 Keep these numbers in sight. You will need them to judge the plan.
-
-:::diagram{name="lg-deep-agent"}
-A run that was recorded with an earlier, smaller model, and a check of four of its numbers. The way of the work is the same
-today. Today's model makes other mistakes, as you will see.
-:::
 :::
 
 :::step{type=task task=analyst_subagent title="Your turn: the analyst's tool" file="22-deep-agents/planner.py" line="14-20"}
@@ -237,6 +232,10 @@ are easy sums, and the model did them well in all twelve plans. The mistakes are
 2. **A street that is missing.** Tilak Nagar had 26 complaints, 22 times no water at all. That is more than Old Market. The
    plan does not name it; it says that the other streets have "fewer or less directly relevant complaints".
 3. **A comparison that is false.** Station Road does not have the "oldest pipe". It was laid in 1978, Old Market's in 1972.
+
+:::diagram{name="lg-deep-agent"}
+The run, and four points of its plan: two are right, and two are not.
+:::
 
 | In our twelve plans | |
 |---|---|

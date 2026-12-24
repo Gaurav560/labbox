@@ -6,17 +6,17 @@ from langchain.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
-HOURS = {"urgent": 4, "high": 24, "normal": 72}
-TRIAGE = ("You triage complaints for the Ujjwal Nagar Water Board. dirty_water (any colour, smell or taste problem) is "
-          "always urgent; no_water and leak are high; billing and other are normal.")
+SEVERITY = {"dirty_water": "urgent", "no_water": "high", "leak": "high", "billing": "normal", "other": "normal"}
+HOURS = {"urgent": 4, "high": 24, "normal": 72}  # promised response time
+TRIAGE = ("You triage complaints for the Ujjwal Nagar Water Board: say what a complaint is about, and where. "
+          "dirty_water means any problem with the colour, the smell or the taste of the water.")
 REPLY = ("You are Harsh, the complaint desk of the Ujjwal Nagar Water Board. Write a short, kind first reply to the "
          "citizen: two sentences at most. Promise only the response time you are given, nothing else.")
 
 
 class Triage(BaseModel):
-    """What the complaint is about, how serious it is, and where."""
+    """What the complaint is about, and where."""
     kind: Literal["dirty_water", "no_water", "leak", "billing", "other"]
-    severity: Literal["urgent", "high", "normal"]
     street: str = Field(description="the street or area named in the complaint, or an empty string")
 
 
@@ -33,8 +33,8 @@ def model():
 
 
 def triage(state: Ticket) -> dict:
-    result = model().with_structured_output(Triage).invoke([SystemMessage(TRIAGE), HumanMessage(state["text"])])
-    return result.model_dump()
+    found = model().with_structured_output(Triage).invoke([SystemMessage(TRIAGE), HumanMessage(state["text"])])
+    return {"kind": found.kind, "severity": SEVERITY[found.kind], "street": found.street}
 
 
 def draft_reply(state: Ticket) -> dict:

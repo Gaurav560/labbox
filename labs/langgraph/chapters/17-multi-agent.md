@@ -146,7 +146,7 @@ Everything else stays inside the agent's run. The shared conversation gets one s
 it short, and the supervisor can see who said what.
 
 :::diagram{name="lg-supervisor"}
-A run that was recorded with an earlier model. The way of the boxes is the same today.
+One run of the finished team, and what we saw in ten.
 :::
 :::
 
@@ -238,6 +238,87 @@ A sentence in an instruction makes a second visit unlikely. Only code makes it i
 into its list first, and answer "already booked".
 :::
 
+:::step{type=try title="The same offices in two other shapes" file="17-multi-agent/shapes.py" line="24-55"}
+A supervisor is one way to let agents work together. Two others are just as common. `shapes.py` has both, with the same offices, the
+same tools and the same case.
+
+**Subagents: an agent as a tool.** One agent, the desk, talks to the citizen. For its model, an office is a tool like any other. But
+inside this tool a whole agent runs:
+
+```python
+@tool
+def ask_billing(task: str) -> str:
+    """The billing office: bills and meter readings. The task must name the citizen's phone number and the problem."""
+    return billing.invoke({"messages": [("user", task)]})["messages"][-1].content
+
+desk = create_agent(model(), tools=[ask_billing, ask_repairs], system_prompt=DESK)
+```
+
+```bash run
+cd /workspace/17-multi-agent && python shapes.py subagents
+```
+
+```text
+  asks:
+    ask_billing({'task': 'Citizen phone number 98220: Please investigate the August bill of Rs 2,400, which the citizen says should be about Rs 600.'})
+    ask_repairs({'task': 'Citizen phone number 98220: Please address the dripping meter outside.'})
+  [ask_billing] The August bill is Rs 2,400, compared with Rs 610 in June and Rs 590 in July; the latest meter reading also jumped to 2,410 litres/day from 605. I’ve held the August bill pending a meter inspection.
+  [ask_repairs] Booked repair visit V-701 for the dripping meter outside at phone 98220, Thursday 9:00–12:00.
+  [desk] The billing office found a sharp meter-reading jump and has held your August bill pending inspection. A repair visit for the dripping outside meter is booked for Thursday, 9:00–12:00 (V-701).
+  (7 calls to the model, 8.1 seconds)
+```
+
+The desk asked both offices at once, and made one answer out of two reports. The citizen hears one voice. But an office sees only the
+task that the desk wrote for it, never the citizen's own words, and it remembers nothing afterwards. So everything it needs must be in
+the task. That is why the description of the tool asks for the phone number.
+
+**Handoff: an agent passes the case on.** Here nobody sits in the middle. The office that has the case gives it to the next one, with
+a tool that returns a `Command`:
+
+```python
+@tool
+def hand_over_to_repairs(report: str) -> Command:
+    """Hand the case over to the repair office (leaks, broken parts, visits). In report, say what you found and did."""
+    return Command(goto="repairs", graph=Command.PARENT, update={"messages": [AIMessage(report, name="billing")]})
+```
+
+An agent from `create_agent` is a graph of its own, and here it stands as a node in a bigger graph (chapter 16). `goto="repairs"` alone
+would look for that node inside the agent. `graph=Command.PARENT` says: in the graph around me. With this step, billing's own run is
+over.
+
+```bash run
+cd /workspace/17-multi-agent && python shapes.py handoff
+```
+
+```text
+  [billing] Citizen reports the outside meter is dripping; billing review found August Rs 2,400 versus June Rs 610 and July Rs 590, with readings rising from 590–640 litres/day to 2,410 litres/day. Held the August bill pending meter inspection; please investigate the dripping meter.
+  asks:
+    book_visit({'phone': '98220', 'problem': 'The outside meter is dripping; August bill is Rs 2,400 instead of about Rs 600.'})
+  [book_visit] Visit V-701 booked for 98220: The outside meter is dripping; August bill is Rs 2,400 instead of about Rs 600., Thursday 9:00 to 12:00
+  [repairs] Booked repair visit V-701 for the dripping outside meter at 98220, Thursday 9:00–12:00.
+  (5 calls to the model, 7.4 seconds)
+```
+
+Only five calls, because no model sits in the middle and decides. But nobody checks either whether everything is done. At first we gave
+billing this tool and nothing more. In 3 of 10 runs it held the bill and stopped there. Nobody heard of the dripping meter, and one
+report even ended with "I can't arrange repairs because I handle billing only". Then we added one sentence to its instruction, `PASS_ON` in
+the file. After that, all 14 of our runs booked the visit.
+
+We ran every shape at least ten times, the supervisor with the sentence from the last step:
+
+| | Supervisor | Subagents | Handoff |
+|---|---|---|---|
+| Who decides what comes next | the supervisor, after every report | the desk | the office that has the case |
+| Who speaks to the citizen | every office | the desk, with one answer | every office |
+| Calls to the model | 8 | 7 or 8 | 5 |
+| Seconds | 11 to 13 | 7 to 10 | 7 to 11 |
+| Fits when | code must count the turns and end the run | the problems can be handled side by side | the citizen goes on talking to the office that has the case |
+
+For most cases LangChain's own pages advise something simpler than a handoff: one agent, whose instruction and tools change with a field in the
+state. And in older code you may meet the ready-made package `langgraph-supervisor`. LangChain does not look after it any more, and
+advises the subagents of this step in its place.
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 The supervisor's model keeps choosing "billing" and never says FINISH. What ends the run?
@@ -278,10 +359,8 @@ report means made 14 of 14 runs clean.
 :::
 
 :::step{type=deep-dive title="Go deeper: shapes of multi-agent systems"}
-**Supervisor** (this chapter): one agent decides who acts. Easy to follow and to limit.
-
-**Handoffs** (also called a swarm): each agent can pass control directly to another, without a supervisor. A tool does it: it
-returns `Command(goto=..., graph=Command.PARENT)`. Fewer calls, but harder to follow.
+**Handoffs between many agents** are also called a swarm. Every agent then needs a tool for every colleague, and only the messages show
+who had the case when. Keep the number of agents small, and count the turns in the state, as `MAX_TURNS` does.
 
 **Hierarchies:** a supervisor of supervisors, each a subgraph (chapter 16), for large teams.
 
@@ -295,6 +374,7 @@ You can now:
 - route between agents with a supervisor and `Command`;
 - wrap an agent as a node that reports back under its own name;
 - end a loop that a model controls with a turn limit;
+- use an agent as a tool of another agent, or let one agent hand the case over to the next, and say what each shape costs;
 - find work that was done twice, and stop it: first with a clear instruction, then with a check in the tool.
 
 Next, chapter 18: streaming progress and tokens to the citizen's screen.

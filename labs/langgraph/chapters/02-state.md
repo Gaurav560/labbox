@@ -146,7 +146,7 @@ stops with `ValueError: '' is not in list`.
 Run it again, and look at the complaint near the hospital:
 
 ```bash run
-python main.py
+cd /workspace/02-state && python main.py
 ```
 
 It should say `severity urgent` now. The other two stay as they were.
@@ -156,7 +156,7 @@ Press **Check**.
 
 :::step{type=try title="A log of every step, and an urgent complaint that stays urgent"}
 ```bash run
-python main.py
+cd /workspace/02-state && python main.py
 ```
 
 ```text
@@ -219,9 +219,71 @@ test it, but then every other node that sets severity would need the same test.
 it appends messages, and replaces a message that has the same id. It can also remove messages, which is how a summary
 can stand in for old ones (chapter 8).
 
-**Input and output schemas.** A graph can accept a smaller input (only `text`) and return a smaller output than its
-internal state, with `StateGraph(State, input_schema=..., output_schema=...)`, so callers never see working fields. We
-tried both in LangGraph 1.3.6: with an output schema that has only `severity`, a run returned `{'severity': 'urgent'}`.
+**What comes in, what goes out, and what stays between two nodes.** So far one class describes everything. A bigger desk keeps
+three things apart: what the caller hands in, what comes back to the caller, and what only two nodes need. Here is a small desk
+with a class for each:
+
+```bash run
+cd /workspace/02-state && python - <<'PY'
+from typing import TypedDict
+from pydantic import BaseModel, ValidationError
+from langgraph.graph import END, START, StateGraph
+
+class Complaint(BaseModel):    # what comes in, checked by Pydantic
+    text: str
+    estimate: int = 0
+
+class Note(TypedDict):         # private: one node writes it, the next one reads it
+    zone: str
+
+class Answer(TypedDict):       # what goes out
+    reply: str
+
+class Desk(TypedDict):         # the state inside
+    text: str
+    estimate: int
+    reply: str
+
+def find_zone(state: Complaint) -> Note:
+    return {"zone": "north" if "Gandhi Chowk" in state.text else "south"}
+
+def write_reply(state: Note) -> Answer:
+    return {"reply": f"The {state['zone']} zone has your complaint."}
+
+graph = StateGraph(Desk, input_schema=Complaint, output_schema=Answer)
+graph.add_node(find_zone)
+graph.add_node(write_reply)
+graph.add_edge(START, "find_zone")
+graph.add_edge("find_zone", "write_reply")
+graph.add_edge("write_reply", END)
+app = graph.compile()
+
+burst = {"text": "The main has burst at Gandhi Chowk", "estimate": 65000}
+print("back:  ", app.invoke(burst))
+print("inside:", list(app.stream(burst, stream_mode="values"))[-1])
+try:
+    app.invoke({"text": "The main has burst at Gandhi Chowk", "estimate": "65,000"})
+except ValidationError as error:
+    print("refused:", error.errors()[0]["loc"], error.errors()[0]["msg"])
+PY
+```
+
+```text
+back:   {'reply': 'The north zone has your complaint.'}
+inside: {'text': 'The main has burst at Gandhi Chowk', 'estimate': 65000, 'reply': 'The north zone has your complaint.', 'zone': 'north'}
+refused: ('estimate',) Input should be a valid integer, unable to parse string as an integer
+```
+
+- **Out:** with `output_schema`, the caller gets the reply and nothing else.
+- **Between:** `zone` is not in `Desk`. LangGraph knows it because `write_reply` asks for a `Note` in its type hint. We took that hint
+  away, and the run stopped with `KeyError: 'zone'`. Such a key is called private. That does not mean secret: whoever streams all
+  the values still sees it.
+- **In:** `Complaint` is a Pydantic model, a class that checks its fields. A form had sent the cost as the text `"65,000"`, and the
+  run stopped before the first node. A `TypedDict` checks nothing. The text would have gone on to the first node that compares
+  the cost with a number, and the run would have crashed there.
+
+Pydantic checks what a node gets, not what it returns. We let a last node return `"a lot"` as the estimate, and the graph handed it
+out without a word.
 
 **Keep state small.** The state is saved after every step (Part 2). Store ids and short values, not whole files or
 long documents.
@@ -233,7 +295,8 @@ You can now:
 - explain how updates join the state, and why the last one wins by default;
 - make a list grow with `Annotated[list, operator.add]`;
 - write a reducer of your own for a field with a rule;
-- put a field's rule in the state, where every node follows it.
+- put a field's rule in the state, where every node follows it;
+- check what comes in, and choose what goes out ("Go deeper").
 
 Next, chapter 3: branches and loops, so each complaint goes to the right team.
 

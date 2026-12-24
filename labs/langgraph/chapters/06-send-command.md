@@ -141,7 +141,7 @@ status nobody wrote. We tried it: `KeyError: 'status'`.
 Run it again. The repair for Rs 65,000 should now wait for the engineer:
 
 ```bash run
-python main.py
+cd /workspace/06-send-command && python main.py
 ```
 
 Press **Check**.
@@ -149,7 +149,7 @@ Press **Check**.
 
 :::step{type=try title="Five complaints at once, and a rule that forgot something"}
 ```bash run
-python main.py
+cd /workspace/06-send-command && python main.py
 ```
 
 ```text

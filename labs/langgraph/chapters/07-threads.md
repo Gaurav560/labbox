@@ -191,7 +191,7 @@ file from before, so that every thread starts empty. (Harsh's words differ a lit
 messages do not.)
 
 ```bash run
-rm -f harsh.db
+cd /workspace/07-threads && rm -f harsh.db
 python main.py 98220 "No water in Tilak Nagar, lane 3, since yesterday morning."
 ```
 

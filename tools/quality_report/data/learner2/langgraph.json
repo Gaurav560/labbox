@@ -1,0 +1,447 @@
+{
+ "lab": "langgraph",
+ "chapters": [
+  {
+   "id": "model-nodes",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "the official page Thinking in LangGraph (the email agent) and LangChain Academy, Introduction to LangGraph, modules 1 and 2",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/04-model-nodes.md:117",
+     "quote": "The model writes the sentence; Python decides the promise.",
+     "what_happens": "The hours come from HOURS[state['severity']], and the model returned that severity. So the model does decide the promise: a wrong severity gives a wrong number of hours. The TRIAGE prompt also fixes one severity for every kind, so a dictionary could do it, as SEVERITY in rules.py does in other chapters. The chapter breaks its own rule ('promises come from the rules', line 222) and does not say why. In three probes with a misleading tone the model kept to the rule, so this is a flaw in the teaching, not a failure I saw.",
+     "fix": "Let Triage return only kind and street, and look the severity up in Python. Or say in two sentences why the model may choose it here, and that the promise is then only as good as the triage."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-model-nodes.md:211",
+     "quote": "Chapter 9 shows how a node can be tried again after a failure.",
+     "what_happens": "The question is about a ValidationError. A learner will add the RetryPolicy(max_attempts=3) of line 245, and nothing is tried again: a ValidationError is a kind of ValueError, and the default policy leaves those out. I tried it: one attempt.",
+     "fix": "Add: with retry_on=ValidationError, because the default policy does not repeat this error (chapter 24 measures it)."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/04-model-nodes.md:153",
+     "quote": "Four messy complaints",
+     "what_happens": "This step runs the same command as the task just above, so the learner has already read the answers. A third run costs eight more paid model calls and shows nothing new.",
+     "fix": "Show the expected output in the task, and let this step try something new, for example a complaint of the learner's own in another language."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "model_calls": 15
+   },
+   "tasks": [
+    {
+     "id": "triage_node",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "It passed. I saw this task's hints by accident when I opened lab.yaml, before I wrote the code; the lesson's own example was enough.",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "reply_node",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "It passed. I saw this task's hints by accident when I opened lab.yaml, before I wrote the code; the lesson's own example was enough.",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "triage_node",
+    "what": "a ChatPromptTemplate piped into the structured model. Also accepted, 13 versions of the two tasks in all: tuples with method='function_calling', strict json_schema, include_raw, the Triage object returned as it is, create_agent with response_format, a model built once at the top of the file, ChatOpenAI built directly; for the reply .text, StrOutputParser and joined stream pieces",
+    "accepted": true,
+    "message": "PASS: A node that calls a model is still just a function: state in, an update out."
+   },
+   "wrong_answer": {
+    "task": "triage_node",
+    "what": "with_structured_output forgotten, the slip that the lesson names. 17 wrong versions of the two tasks were all refused",
+    "refused": true,
+    "message": "Not yet: The model was asked for plain text. Give it the shape of the answer: structured output with the class Triage.",
+    "helps": true
+   }
+  },
+  {
+   "id": "durable",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "the official pages Durable execution and Fault tolerance of LangGraph, and the beginner course Temporal 101",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/09-durable.md:127",
+     "quote": "Without `retry_on`, LangGraph decides itself: it tries again after connection errors and after most errors of your own",
+     "what_happens": "Not true for the errors people really meet in a chapter about timeouts. With the default policy of 1.3.6, Python's own TimeoutError, requests.exceptions.Timeout and requests.exceptions.ConnectionError got one attempt each: they are OSErrors, which the default leaves out. Only the built-in ConnectionError and httpx.ReadTimeout were tried again. A learner who leaves retry_on out has no second try after a timeout.",
+     "fix": "Add one sentence: TimeoutError and the Timeout and ConnectionError of the requests library are not repeated by default, so name your error in retry_on."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/09-durable.md:219",
+     "quote": "carries on with the saved run",
+     "what_happens": "Check passes `if app.get_state(config).next == ('notify_citizen',)`, and the lesson prints exactly this tuple twice, so a beginner may well write it. I let order_parts crash once with it: the second run started over and booked a second crew.",
+     "fix": "Let the check crash one more job at order_parts, run it again, and count the crews."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-durable.md:213",
+     "quote": "running the same job again never repeats a step that is already done.",
+     "what_happens": "The asked answer does repeat them: a third run of J-102 books the crew and the parts again. The lesson says so itself, but only in the last step (line 312).",
+     "fix": "Add a third row to the table: is finished, returns the saved state. Check accepts that already. Or say here that a finished job is left out."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-durable.md:11",
+     "quote": "LangGraph gives you both, because a graph with a checkpointer",
+     "what_happens": "The second try after a timeout has nothing to do with the checkpointer: a retry policy works without one.",
+     "fix": "Give each of the two its own reason."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/09-durable.md:125",
+     "quote": "Only the failing node is tried again, not the graph.",
+     "what_happens": "Two questions stay open. Chapter 5 taught parallel branches: what happens to the one that had finished when its neighbour crashed? I tried it: after the resume only the failed one ran again. And a call that hangs without an error is not covered; add_node(timeout=...) and error_handler are only named in chapter 4 and shown nowhere.",
+     "fix": "One sentence on parallel branches, and one short example of timeout, because a gateway that does not answer is the story of the chapter."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of retry_sms",
+     "quote": "Not yet: The SMS gateway timed out, and then the job stopped with a different error.",
+     "what_happens": "This also comes when the graph could not be built at all, for example RetryPolicy(attempts=3): nothing had timed out yet. The TypeError at the end of the message still shows the way.",
+     "fix": "When build_graph itself fails, say that first."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "retry_sms",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "resume_job",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "resume_job",
+    "what": "invoke(None, config) first, and a fresh start on EmptyInputError. Also accepted, 12 versions of the two tasks in all: values instead of next, a third branch for finished jobs, stream, the history; for the policy a tuple, a function, a list of policies, only retry_on with the defaults, and the old name retry",
+    "accepted": true,
+    "message": "PASS: The job carried on at the SMS: one crew, one parts order."
+   },
+   "wrong_answer": {
+    "task": "resume_job",
+    "what": "None every time, the slip that the lesson names. 14 of 15 wrong versions of the two tasks were refused; the one with the step's name written into it passed (see problems)",
+    "refused": true,
+    "message": "Not yet: A new job did not start: LangGraph got no input. None means \"carry on\", and a new job has nothing to carry on with. Only a job that stopped part-way gets None.",
+    "helps": true
+   }
+  },
+  {
+   "id": "interrupts",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "the official page Interrupts of LangGraph and LangChain Academy, module 3 (human in the loop)",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/10-interrupts.md:73",
+     "quote": "The run stops at `interrupt`.",
+     "what_happens": "The lesson never says how: interrupt raises an exception. Inside a try/except Exception, which many real nodes have, the pause is swallowed. I tried it: the except branch decided about the Rs 65,000 repair, and the engineer was never asked. No chapter of the course says it, and it is the first rule on the official page.",
+     "fix": "One sentence in this step: interrupt works by raising an exception, so never put it inside a try that catches Exception."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/10-interrupts.md:208",
+     "quote": "The small repair went straight to the schedule.",
+     "what_happens": "It did not. write_brief runs first for every repair (repair.py, lines 65 and 66), so the job of Rs 1,200 pays for a model call whose brief nobody reads. I counted one call.",
+     "fix": "Ask needs_approval before the brief is written, or say that this call is wasted and let the learner move it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-interrupts.md:148",
+     "quote": "the engineer's answer reaches the job that is waiting for it, and only that job.",
+     "what_happens": "A second answer to a job that is already decided is dropped without an error. After a yes I called decide with no: it returned 'scheduled (ok)' again. The person would believe that her no counted.",
+     "fix": "Say it, and show the guard: look at get_state(config).next before the resume."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "Check of resume_with_decision",
+     "quote": "decide was called for job J-11, and the job is still waiting. The answer did not reach it.",
+     "what_happens": "update_state(config, ..., as_node='approval') and then invoke(None, config) does schedule the job, I ran it, but Check refuses it with this sentence, which is not true. Chapter 11 is the first to teach update_state, so few learners will write it here.",
+     "fix": "Accept it, or say that Command(resume=...) is what the task asks for."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 5
+   },
+   "tasks": [
+    {
+     "id": "pause_for_engineer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "resume_with_decision",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "resume_with_decision",
+    "what": "the answer sent to the interrupt's id, taken from get_state. Also accepted, 10 versions of the two tasks in all: stream, a guard for jobs that do not wait, an empty note left out, the state read again after invoke; for the pause two more facts in the question, Command(update=...), the whole state returned",
+    "accepted": true,
+    "message": "PASS: Each answer reached the job that was waiting for it, and each job went its own way."
+   },
+   "wrong_answer": {
+    "task": "resume_with_decision",
+    "what": "a plain dictionary in place of the Command, the slip that the lesson names. 17 wrong versions of the two tasks were all refused",
+    "refused": true,
+    "message": "Not yet: decide was called for job J-11, and the job is still waiting. It ran again from the beginning and stopped at the same place: LangGraph took the answer for a new input.",
+    "helps": true
+   }
+  },
+  {
+   "id": "subgraphs",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 3,
+   "task": 4,
+   "compared_with": "the official page Subgraphs of LangGraph and LangChain Academy, module 4 (sub-graphs)",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/16-subgraphs.md:128",
+     "quote": "| What comes back | the keys with the same names |",
+     "what_happens": "A shared list with a reducer comes back doubled. I gave parent and subgraph the key `log: Annotated[list[str], operator.add]`, the pattern of chapters 2 and 9 and of this chapter's repairs.py, and got ['ticket opened', 'ticket opened', 'crew booked']: the subgraph returns its whole list, and the parent adds it once more. No chapter of the course says it, and a learner who lets two graphs share a log meets it at once.",
+     "fix": "Show it in a few lines after the table, with the way out: the translating function, which hands in no old log."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/16-subgraphs.md:191",
+     "quote": "`main.py` streams with one more argument, `subgraphs=True`.",
+     "what_happens": "With it every item of the stream is a pair: a namespace such as ('billing:8622...',) and the update. The lesson does not say so, the recap claims the skill (line 257), and chapter 18 (line 277) sends the learner back here for the word namespace. Only the dense line 10 of main.py shows it.",
+     "fix": "Print one raw pair and name its two halves."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/16-subgraphs.md:166",
+     "quote": "Three tickets, two offices, every inner step",
+     "what_happens": "The learner runs the same command for the third time, and for the second time with the same output.",
+     "fix": "Make it an experiment: rename verdict in billing.py and watch the desk lose it without an error. Now that is only told in a question."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "chapters/16-subgraphs.md:90",
+     "quote": "**It works when** the ticket about the bill of Rs 2,400 comes back with a `verdict` that begins with `held:`.",
+     "what_happens": "A function that calls build_billing().invoke(...) gives exactly that, and Check refuses it. The task does say to put the graph in the function's place, and the message explains the refusal well, so little time is lost.",
+     "fix": "Add: and the node is the graph itself, not a function that calls it."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/16-subgraphs.md:23",
+     "quote": "In **1951**, on Cambridge's EDSAC, David Wheeler wrote **subroutines**",
+     "what_happens": "1951 is the year of the book. The group's report on programming EDSAC is of 1950, and by 1951 the library already held 87 subroutines. The timeline has the same date.",
+     "fix": "Around 1950 for the subroutines, 1951 for the book."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/16-subgraphs.md:241",
+     "quote": "Compile only the parent with a checkpointer, its subgraphs then use the same one.",
+     "what_happens": "Two sentences joined by a comma.",
+     "fix": "Compile only the parent with a checkpointer. Its subgraphs then use the same one."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "add_subgraph",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "map_state",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "map_state",
+    "what": "the lines collected from stream(..., stream_mode='updates') instead of invoke. 5 versions of the two tasks were accepted in all; a function around the billing graph was refused in add_subgraph (see problems)",
+    "accepted": true,
+    "message": "PASS: A ticket went in as a job, and the job's log came back as the ticket's repair_log."
+   },
+   "wrong_answer": {
+    "task": "map_state",
+    "what": "what REPAIRS.invoke gives, returned as it is, the slip that the lesson names. 12 wrong versions of the two tasks were all refused",
+    "refused": true,
+    "message": "Not yet: The ticket came back without a repair_log. The repair office calls it log: hand it on under the desk's name.",
+    "helps": true
+   }
+  },
+  {
+   "id": "server",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "the official pages Run a local server, Deploy a standalone server and Authentication, and LangChain Academy, module 6 (deployment)",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/21-server.md:9",
+     "quote": "Later the same app can go to a production server without a change.",
+     "what_happens": "The official page for running this server yourself lists a licence key (LANGGRAPH_CLOUD_LICENSE_KEY) and a LangSmith API key among the settings it needs. This chapter (line 238) and the capstone (line 430) speak only of Postgres and Redis. A learner who picks this road for a company finds out on the day of the release.",
+     "fix": "One sentence: the server for production is a product of LangChain that needs a licence key; without one, serve the graph yourself, as in 'Your own server'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/21-server.md:220",
+     "quote": "for thread in client.threads.search():",
+     "what_happens": "These lines list every citizen's conversation to anyone who can reach the port: the server has no login (its log says 'Using auth of type=noop', and the official page says 'No default authentication' for a server of your own). Chapter 7 asks the learner to treat a thread id like a session id; here all ids are one call away. Nothing warns of it, in a chapter whose story connects a public website.",
+     "fix": "Say it beside this command, and name the auth setting of langgraph.json in 'Go deeper'."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "frontend/src/lesson/Diagrams.tsx:3954",
+     "quote": "langgraph dev keeps threads in .langgraph_api/store.pckl.",
+     "what_happens": "The diagram of the chapter names a file that does not exist: the folder holds core.sqlite. Its thread also has 6 messages, the lesson's has 9.",
+     "fix": "Name only the folder, and use the lesson's numbers."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/21-server.md:156",
+     "quote": "Everything that travels over HTTP is **JSON**",
+     "what_happens": "HTTP also carries web pages, pictures and files. It is this server that speaks JSON.",
+     "fix": "This server speaks JSON, so there are no message objects here."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/21-server.md:90",
+     "quote": "Every graph in this course so far brought its own checkpointer for that",
+     "what_happens": "Many did not: those of chapters 4 and 16, for example, end with graph.compile().",
+     "fix": "Every graph of this course that kept threads brought its own checkpointer for that."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of server_graph",
+     "quote": "line 26 of harsh/graph.py stops the whole file, so the check cannot start: `graph = build_graph()`. NameError: name 'InMemorySaver' is not defined (the error came from line 23 of harsh/graph.py). Fix this line, or remove it if you only tried something there.",
+     "what_happens": "This is the answer to the slip that the lesson itself calls usual (import removed, use left). It points at line 26, which is right, and offers to remove it; without that line the server finds no graph. The fault is in line 23.",
+     "fix": "Name the line the error came from first, and do not offer to remove a line that the server needs."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/21-server.md:110",
+     "quote": "You should see `{\"ok\":true,\"services\":{\"database\":\"skipped\",\"core_api\":\"healthy\"}}`.",
+     "what_happens": "Right after a save, a line comes first: 'curl: (7) Failed to connect to localhost port 2024 after 0 ms: Couldn't connect to server'. It looks like a failure, and the lesson does not mention it.",
+     "fix": "Say that such a line may come first while the server is still starting."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 9
+   },
+   "tasks": [
+    {
+     "id": "server_graph",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "sdk_client",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "sdk_client",
+    "what": "runs.create and then runs.join. Also accepted, 13 versions of the two tasks in all: runs.stream with values and with updates, get_state after the wait, type human instead of role user, a HumanMessage object, one message without a list; for the graph checkpointer=None and an unused import left in place",
+    "accepted": true,
+    "message": "PASS: Two messages on one thread of the server, and Harsh knew the first one at the second."
+   },
+   "wrong_answer": {
+    "task": "sdk_client",
+    "what": ".content on the last message, the slip that the lesson names. 14 wrong versions of the two tasks were all refused",
+    "refused": true,
+    "message": "Not yet: your code stopped in client.py, line 9: `return state[\"messages\"][-1].content`. AttributeError: 'dict' object has no attribute 'content'",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "Lesson, command and Check agree. All ten tasks passed at the first try from the lesson alone, all 28 commands did what the text says, 53 other right answers were accepted (two arguable ones were not), and 74 of 75 wrong ones were refused, nearly always with a message that names the mistake. The lessons also test their own claims: ten briefs in ten invented a reason, and one added sentence stopped it.",
+ "weakest_thing": "The lessons stop just before the traps of a first real project: a shared list that its reducer doubles, an interrupt swallowed by try/except, timeouts that the default policy does not repeat, and a server that has no login and needs a licence key in production.",
+ "world_class": "almost",
+ "why": "For a learner it is safer and clearer than the official course: every step runs, every claim I tested but a few small ones is true, and the feedback is kind and exact. It is not yet deeper than the official pages, because the best known traps of subgraphs, interrupts and the server are missing. One or two sentences for each of the seven medium problems would close most of that gap."
+}

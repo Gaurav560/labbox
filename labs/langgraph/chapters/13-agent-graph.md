@@ -140,7 +140,7 @@ can ask for one tool, read the result, ask for another, and so on, until it answ
 needs a different one.)
 
 :::diagram{name="lg-agent-loop"}
-One run of Harsh's loop, node by node, recorded with an earlier model.
+One run of Harsh's loop, node by node: two rounds through the tools, and then the answer.
 :::
 :::
 
@@ -213,6 +213,141 @@ and nobody at the board can say where they came from. Tools give Harsh facts abo
 Chapter 15 gives it the board's rulebook.
 :::
 
+:::step{type=try title="A tool that asks a live service" file="13-agent-graph/live.py" line="12-27"}
+"Is there water in Station Road right now?" The tickets do not know that. The board's pressure sensors do, but they are another
+program on another computer, and Harsh has to ask it over the network. That is a new kind of tool. `find_tickets` looks into a
+dictionary, and it always answers. A **live service** can be slow. It can hang, and it can be switched off.
+
+The lab has no internet, so `pressure_service.py` plays the other computer: a small web server with the sensors of two streets. A
+third sensor, in Mill Lane, hangs: whoever asks for it waits for a minute. And this is the tool, in `live.py`:
+
+```python
+@tool
+def pressure_now(street: str) -> str:
+    """The water pressure in a street at this moment, from the live sensors. Below 1 bar, hardly any water comes out of a tap."""
+    try:
+        reply = httpx.get("http://127.0.0.1:8090/pressure", params={"street": street}, timeout=2)
+        reply.raise_for_status()
+    except httpx.TimeoutException:
+        return f"The sensor in {street} did not answer within 2 seconds. Its pressure is not known right now."
+    except httpx.HTTPStatusError as e:
+        return f"The sensor service has no measurement for {street} (error {e.response.status_code})."
+    except httpx.HTTPError:
+        return "The sensor service cannot be reached. The pressure is not known right now."
+    return f"{street}: {reply.json()['bar']} bar, measured {reply.json()['measured']}."
+
+TOOLS.append(pressure_now)  # bind_tools and ToolNode both read this list
+```
+
+Your loop stays as it is. The new tool only joins the list. Harsh now gets three questions: about a sensor that works, about the one
+that hangs, and once more about the first one, after the whole service was switched off.
+
+```bash run
+cd /workspace/13-agent-graph && python live.py
+```
+
+```text
+> Is there water in Station Road right now?
+  [tools] pressure_now -> Station Road: 0.4 bar, measured 10 seconds ago.
+  [agent] Station Road is at 0.4 bar right now, so hardly any water is coming out of taps. (3.2 seconds)
+> Is there water in Mill Lane right now?
+  [tools] pressure_now -> The sensor in Mill Lane did not answer within 2 seconds. Its pressure is not known right now.
+  [agent] I can’t confirm right now, the Mill Lane sensor didn’t respond. (4.5 seconds)
+(now the service is off)
+> Is there water in Station Road right now?
+  [tools] pressure_now -> The sensor service cannot be reached. The pressure is not known right now.
+  [agent] I can’t confirm right now, the live sensor service isn’t reachable. (2.6 seconds)
+```
+
+Every answer is honest, and no citizen waited longer than five seconds. Two things in the tool take care of that:
+
+- **A time limit.** `timeout=2` says how long an answer may wait for this service. We took the limit and the `try` out and asked for
+  Mill Lane again. `httpx` gives up by itself after 5 seconds, so the run stopped with `httpx.ReadTimeout: timed out`. The other
+  well-known library, `requests`, has no limit of its own. With it, the run hung for the whole minute.
+- **A sentence for the model, in the place of an error.** An error inside a tool is not caught by `ToolNode`. It ends the whole run,
+  and the citizen gets no answer at all. So the tool catches what can go wrong on a network, and it says in plain words what Harsh
+  may pass on: the pressure is not known.
+
+Catch only the errors that you expect, here the ones of `httpx`. A bare `except Exception` would also hide your own mistakes, and it
+would swallow an `interrupt` (chapter 10).
+
+`ToolNode` has a safety net for all the rest: `ToolNode(TOOLS, handle_tool_errors=True)` turns every error into a message for the
+model. We tried it here, without the `try`: "Error: ReadTimeout('timed out') Please fix your mistakes." That keeps the run alive, but
+it does not tell the model what happened. Your own sentence does. (One kind of error becomes a message without being asked for:
+**wrong arguments**, for example a missing ticket number. The model reads "ticket_id: Field required. Please fix the error and try
+again." and asks once more.)
+:::
+
+:::step{type=try title="Where did the five seconds go?" file="13-agent-graph/watch.py" line="13-34"}
+Harsh needed almost five seconds for Mill Lane. Which part was slow? `stream` shows what every node returned, but not how long it
+took, and not what happened inside it. For that, programs keep a **trace**: the record of one run, with every piece of work in it, when
+the piece began, when it ended, and to which other piece it belongs.
+
+LangGraph and LangChain report every piece while they run, to any object that you hand over under `callbacks`. LangChain has one that
+simply keeps the whole record:
+
+```python
+record = RunCollectorCallbackHandler()
+config = {"configurable": {"thread_id": "98220"}, "callbacks": [record]}
+```
+
+`watch.py` runs your graph with it. Then its function `show` prints one line for every piece. What belongs to a piece stands below it,
+further to the right:
+
+```bash run
+cd /workspace/13-agent-graph && python watch.py "Is there water in Mill Lane right now?"
+```
+
+```text
+I can’t confirm right now, the Mill Lane sensor didn’t respond.
+ 5.11 s  LangGraph
+ 1.76 s      agent
+ 1.26 s          ChatOpenAI  294 tokens in, 19 out
+ 0.00 s          should_continue
+ 2.05 s      tools
+ 2.05 s          pressure_now  {'street': 'Mill Lane'}
+ 1.29 s      agent
+ 1.29 s          ChatOpenAI  345 tokens in, 18 out
+ 0.00 s          should_continue
+```
+
+Read it from the left to the right. The whole run took 5.11 seconds. The tool took 2.05 of them, and that is the sensor that never
+answered. Almost all the rest are two calls to the model, one to ask for the tool and one to answer. Your own code, `should_continue`,
+costs nothing. So if the citizens wait too long, there are two places to work on: the time limit, and the number of calls.
+
+The tokens tell something too. The second call read 345 instead of 294, because the tool's result is now a part of the conversation.
+Try a question about two complaints, and watch the numbers grow with every round:
+
+```bash run
+cd /workspace/13-agent-graph && python watch.py "My number is 98220. Any update on my complaints?"
+```
+
+We read 298, 374 and 490 tokens there.
+
+A trace helps most when something breaks. This was the end of the run with the unprotected tool from the last step:
+
+```text
+ 5.03 s      tools    STOPPED: ReadTimeout('timed out')
+ 5.03 s          pressure_now  {'street': 'Mill Lane'}  STOPPED: ReadTimeout('timed out')
+```
+
+**On your own computer** the same record can go to a web page, where you open every line and read what went in and what came out.
+LangChain's service for this is **LangSmith**. Your code stays as it is. You make an account on `smith.langchain.com` and an API key,
+register your program there once (**+ Agent**, then **Connect an existing agent**) with an id such as `harsh-desk`, and set four
+variables before you start your program:
+
+```bash
+export LANGSMITH_TRACING=true
+export LANGSMITH_API_KEY=your-key
+export LANGSMITH_AGENT_ID=harsh-desk
+export LANGSMITH_AGENT_ENVIRONMENT=local
+```
+
+From then on every message goes to that service, with the names, phone numbers and streets in it. Decide first whether you may send
+them. There are open tools as well, which keep the record on your own machine. The course **Evals and observability** works with one of
+them, and shows how to learn from hundreds of traces.
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 You forget the edge from `tools` back to `agent`. What happens after the first tool call?
@@ -258,11 +393,9 @@ retrieval grader (chapter 15), an approval before a tool with side effects (chap
 **Limits.** An agent can loop for ever if the model keeps asking for tools. LangGraph's recursion limit stops it with an
 error: `invoke(..., {"recursion_limit": 10})`. A counter in the state can stop it more gently, as in chapter 14.
 
-**Tool errors.** By default `ToolNode` turns **bad arguments** into a `ToolMessage` with the error text, so the model can
-read it and try again. We tried it: "Error invoking tool 'broken' with kwargs {} with error: ticket_id: Field required.
-Please fix the error and try again." An exception raised **inside** the tool is not caught: our `ValueError("database down")`
-stopped the run. `ToolNode(TOOLS, handle_tool_errors=True)` turns every error into a message for the model. We tried that
-too: "Error: ValueError('database down') Please fix your mistakes."
+**LangGraph's own report.** `app.stream(..., stream_mode="debug")` tells about every step with a time of its own: a `task` when a
+node starts, with its input, a `task_result` when it ends, with what it returned, and a `checkpoint` when the state was saved. It says
+nothing about the calls inside a node. That is why this chapter used the callbacks.
 :::
 
 :::step{type=recap}
@@ -271,7 +404,9 @@ You can now:
 - give a model tools with `bind_tools` and read its `tool_calls`;
 - run tool calls with `ToolNode`;
 - build the agent loop: a model node, a tool node, a conditional edge and an edge back;
-- see that tools fix facts, and that advice still needs a source.
+- see that tools fix facts, and that advice still needs a source;
+- write a tool that asks a live service, with a time limit and a clear sentence for the model;
+- see a whole run as a tree, with the time and the tokens of every call.
 
 Next, chapter 14: reflection, a second look before the answer is sent.
 

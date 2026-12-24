@@ -20,8 +20,8 @@ Early programs were written top to bottom. The same steps were copied wherever t
 made in every copy.
 :::
 
-In **1951**, on Cambridge's EDSAC, David Wheeler wrote **subroutines** that any program could jump into and return from
-(the "Wheeler jump"); with Maurice Wilkes and Stanley Gill he published the first book of them the same year. In
+Around **1950**, on Cambridge's EDSAC, David Wheeler wrote **subroutines** that any program could jump into and return from
+(the "Wheeler jump"). In **1951** he, Maurice Wilkes and Stanley Gill published a book about programming with such a library. In
 **1972** David Parnas's paper **"On the Criteria To Be Used in Decomposing Systems into Modules"** argued that each
 module should hide its own decisions behind a small interface, so it can change without breaking the rest. A subgraph is
 both: a process you call by name, and an office that keeps its details to itself.
@@ -32,7 +32,7 @@ inside it.
 :::
 
 :::timeline
-- **1951** Subroutines on EDSAC.
+- **1950** Subroutines on EDSAC; **1951** the book about them.
 - **1972** Parnas: modules that hide their decisions.
 - **2024** LangGraph subgraphs.
 :::
@@ -132,6 +132,29 @@ The repair office's graph has the state `Job`, with the keys `job` and `log`. Th
 :::diagram{name="lg-subgraph"}
 Two tickets of this chapter: billing shares its keys, repairs is translated both ways.
 :::
+
+**A list that both graphs share comes back doubled.** Look at the last line of the table again, and think of a list that grows,
+like the logs of chapters 2 and 9. We gave both graphs the same key, `log: Annotated[list[str], operator.add]`, and added the
+repair graph as a node. The desk had written "ticket opened", the repair office added "crew booked":
+
+```text
+{'log': ['ticket opened', 'ticket opened', 'crew booked']}
+```
+
+The subgraph got the desk's list, added its line, and gave back its **whole** list. Then the desk's reducer added that list to the one
+it already had. The way out is the function that translates, also when the names are the same. It hands in no old log, so only the
+new lines come back:
+
+```python
+def repairs(state: Desk) -> dict:
+    return {"log": REPAIRS.invoke({})["log"]}
+```
+
+```text
+{'log': ['ticket opened', 'crew booked']}
+```
+
+(The list `messages` does not have this trouble. Its reducer knows every message by its id, and does not add the same one twice.)
 :::
 
 :::step{type=task task=map_state title="Your turn: translate in and out" file="16-subgraphs/desk.py" line="30-33"}
@@ -163,10 +186,8 @@ The third ticket should now have lines that begin with `repairs /`, and a `repai
 Press **Check**.
 :::
 
-:::step{type=try title="Three tickets, two offices, every inner step"}
-```bash run
-cd /workspace/16-subgraphs && python main.py
-```
+:::step{type=try title="Three tickets, two offices, every inner step" file="16-subgraphs/main.py" line="8-11"}
+This is what `main.py` printed for the three tickets, now that both offices work:
 
 ```text
 > T-4490: My bill is Rs 2,400, usually Rs 600.
@@ -188,15 +209,39 @@ cd /workspace/16-subgraphs && python main.py
   {'repairs': {'repair_log': ['T-4492: crew booked', 'T-4492: parts ordered']}}
 ```
 
+The first bill was held. 2,410 litres a day is 3.9 times the average of 611, and the rule's limit is three times. The second
+bill was fine. The third ticket went to repairs.
+
 `main.py` streams with one more argument, `subgraphs=True`. It shows every step at every level. The lines with `billing /`
 come from inside the billing graph. The line after them is the result, as the desk sees it: `phone` and `verdict`, the shared
 keys. `readings` stayed inside.
 
-The first bill was held. 2,410 litres a day is 3.9 times the average of 611, and the rule's limit is three times. The second
-bill was fine.
+How does `main.py` know where a step comes from? Look at the stream itself, for the first ticket:
 
-The third ticket went to repairs. `repairs` is a plain function that calls `REPAIRS.invoke`, and still its inner steps appear
-under `repairs /`. LangGraph notices when a graph is called inside a node, and links it to the run.
+```bash run
+cd /workspace/16-subgraphs && python - <<'EOF'
+from desk import build_graph
+
+ticket = {"ticket": "T-4490", "phone": "98220", "text": "My bill is Rs 2,400, usually Rs 600."}
+for part in build_graph().stream(ticket, stream_mode="updates", subgraphs=True):
+    print(part)
+EOF
+```
+
+```text
+((), {'triage': {'kind': 'billing'}})
+(('billing:0299d7f6-5928-893a-d27f-6d0db532e941',), {'load_readings': {'readings': [610, 590, 640, 600, 620, 605, 2410]}})
+(('billing:0299d7f6-5928-893a-d27f-6d0db532e941',), {'check_jump': {'verdict': 'held: 2410 litres a day against an average of 611; a meter inspector will visit'}})
+((), {'billing': {'phone': '98220', 'verdict': 'held: 2410 litres a day against an average of 611; a meter inspector will visit'}})
+```
+
+With `subgraphs=True`, every part is a **pair**. The second half is the update that you know. The first half is the
+**namespace**: the way from the outer graph to the place where the step ran. It is empty for the desk's own steps. For a step inside
+the billing graph it holds the name of the node, a colon, and the id of this one start of the graph. A graph inside a graph inside a
+graph has two such names in it.
+
+Your node `repairs` is a plain function that calls `REPAIRS.invoke`, and still its inner steps appear under `repairs /`. LangGraph
+notices when a graph is called inside a node, and links it to the run.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -207,10 +252,40 @@ The billing office renames `verdict` to `decision` in its own graph. What happen
 - [x] The desk gets no `verdict`, and no error tells it so
 - [ ] The desk graph stops with an error, because its key `verdict` was never written
 :::explain
-We tried it with a billing graph that writes `decision`. The desk's final state had no `verdict`, and there was no error.
-Shared keys are matched by name, and nothing else. If an office may change its names, call its graph from a function that
-translates.
+Shared keys are matched by name, and nothing else. A key that the desk does not know stays inside the subgraph. You will see it in
+the next step.
 :::
+:::
+
+:::step{type=try title="One office changes a word" file="16-subgraphs/billing.py" line="12-27"}
+The first command changes the word in the billing office's file, and nowhere else. Then the ticket about the bill of Rs 2,400 comes
+in again:
+
+```bash run
+cd /workspace/16-subgraphs && sed -i 's/verdict/decision/g' billing.py
+python - <<'EOF'
+from desk import build_graph
+
+print(build_graph().invoke({"ticket": "T-4490", "phone": "98220", "text": "My bill is Rs 2,400, usually Rs 600."}))
+EOF
+```
+
+```text
+{'ticket': 'T-4490', 'phone': '98220', 'text': 'My bill is Rs 2,400, usually Rs 600.', 'kind': 'billing'}
+```
+
+The billing office did its work and decided to hold the bill. The desk never heard of it: there is no `verdict`, no error, and no
+warning. The citizen would get a bill of Rs 2,400 that the board itself does not believe.
+
+Shared keys tie two graphs together closely. That is fine when one team owns both, or when a test (chapter 20) watches the key. If
+the other office may change its words, call its graph from a function that translates. There a missing key is a `KeyError`, and you
+see it at once.
+
+Put the old word back:
+
+```bash run
+sed -i 's/decision/verdict/g' billing.py
+```
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -238,7 +313,7 @@ It stays inside the billing graph. That is the module of 1972: an office keeps i
 :::
 
 :::step{type=deep-dive title="Go deeper: subgraphs in practice"}
-**Persistence.** Compile only the parent with a checkpointer, its subgraphs then use the same one. An `interrupt` inside a
+**Persistence.** Compile only the parent with a checkpointer. Its subgraphs then use the same one. An `interrupt` inside a
 subgraph pauses the whole run. We tried it with a subgraph of two steps that pauses in its second: after the answer, only the
 second step ran again, not the first.
 
@@ -254,8 +329,9 @@ You can now:
 
 - use a compiled graph as a node when it shares keys with the parent;
 - call a graph with other keys from a node that translates in and out;
-- stream every inner step with `subgraphs=True`;
-- choose between the two by how closely the graphs should be tied.
+- keep a shared list from coming back doubled;
+- stream every inner step with `subgraphs=True`, and read from the namespace where it ran;
+- choose between the two ways by how closely the graphs should be tied.
 
 Next, chapter 17: several agents, and a supervisor that hands work between them.
 

@@ -3,9 +3,9 @@ Harsh's keyword rules work for "brown water" and "no water". Real complaints are
 smells like sewage, my children drank it." "pani nahi aaya aaj gandhi chowk mein." "Why is my bill Rs 2,400 this month?"
 No list of keywords covers every way people write, in every language they mix.
 
-This is where a model earns its place in a graph: one **node** that reads the complaint and returns its kind, severity
-and street as a checked object, and another that writes the first reply. Everything else, the promised hours, the
-routing, the zones, stays in Python. A node that calls a model is still just a function: state in, update out.
+This is where a model earns its place in a graph: one **node** that reads the complaint and returns its kind and its street
+as a checked object, and another that writes the first reply. Everything else stays in Python: how serious a kind of complaint
+is, the promised hours, the routing, the zones. A node that calls a model is still just a function: state in, update out.
 
 :::mission
 Write a triage node that turns a complaint into a structured `Triage` with a model, and a reply node that writes a
@@ -43,7 +43,7 @@ The mail sorting room of the General Post Office in Wellington, around 1900.
 :::
 :::
 
-:::step{type=concept title="A model call inside a node" file="04-model-nodes/graph.py" line="16-38"}
+:::step{type=concept title="A model call inside a node" file="04-model-nodes/graph.py" line="17-38"}
 A node may call a model. It stays a plain function: it reads the state and returns an update. Here is one from another
 desk, which reads the messages citizens leave and notes who wrote and when to call back:
 
@@ -72,15 +72,23 @@ instruction, the `HumanMessage` holds the text to read. `with_structured_output`
 fields of the class.
 
 In this file the class is `Triage`. It is a Pydantic model: a class whose fields are checked when an object is made. It
-limits `kind` and `severity` to the board's values with `Literal` (from `typing`: "only these exact values"), so the
-router of chapter 3 always gets a name it knows. The rules for severity ("dirty water is always urgent") are written in
-the `TRIAGE` system message, where the model reads them.
+limits `kind` to the board's five words with `Literal` (from `typing`: "only these exact values"), so the router of chapter 3
+always gets a name it knows.
+
+`Triage` has no field for the severity, and that is on purpose. How serious a kind of complaint is, the board has decided long
+ago: dirty water is always urgent. The promised hours hang on that. So the rule stands in Python, in the table `SEVERITY`, and
+the model does only what a table cannot do: it reads.
 
 `model()` builds the chat model when the node runs, not when the file is imported, so the checks can point it at their
 fake server, and a long-running graph always uses the current settings.
 
+The name `ai-chat` belongs to this lab. Behind it is OpenAI's `gpt-6-luna`. This model can think before it answers, which is called
+**reasoning**, and the lab switches that off. In a project of your own nobody does it for you. The model then reasons at `medium`, and
+OpenAI refuses `temperature=0`. Over the interface of this course, Chat Completions, it refuses tools too (chapter 13). The end of
+chapter 24 has the line that you need there.
+
 :::diagram{name="lg-model-node"}
-One earlier recorded run: two model calls, and the promise between them made by Python. Your token counts will differ a little.
+One real run: two model calls, and the promise between them made by Python. Your token counts will differ a little.
 :::
 :::
 
@@ -91,15 +99,14 @@ Finish `triage(state)`:
 
 - ask the model with the instruction in `TRIAGE`, and with the complaint, `state["text"]`, as the human message;
 - let it answer in the shape of the class `Triage`;
-- return the three fields `kind`, `severity` and `street` as the update.
+- return an update with three keys: `kind` and `street` from the model's answer, and `severity` from the table `SEVERITY`, for
+  this kind.
 
 **It works when** "Water smells in Tilak Nagar" gives something like
 `{'kind': 'dirty_water', 'severity': 'urgent', 'street': 'Tilak Nagar'}`.
 
-The usual slip: forgetting `.with_structured_output(Triage)`. The model then returns an ordinary message, whose fields
-(`content` and so on) are not keys of the state. We tried it: LangGraph quietly ignored them, and the next node stopped
-with `KeyError: 'kind'`. (Returning the `Triage` object itself, without `.model_dump()`, also works in LangGraph 1.3.6.
-A dict keeps the update easy to read.)
+The usual slip: forgetting `.with_structured_output(Triage)`. The model then returns an ordinary message, which has a `content` but
+no `kind`. We tried it: `AttributeError: 'AIMessage' object has no attribute 'kind'`.
 
 Run it. The first line under each complaint is your triage. The reply is still missing, that is the next task:
 
@@ -114,7 +121,11 @@ Press **Check**.
 The reply node gives the model **facts** (the complaint, its kind, the street, and the response time Python looked up
 from the severity) and the `REPLY` instruction: "Promise only the response time you are given, nothing else."
 
-The model writes the sentence; Python decides the promise. Is that limit really needed? We asked the same model for "a
+The model writes the sentence, and Python decides the promise. One word of it still comes from a model: the kind. If the triage
+takes brown water for a billing question, the table gives 72 hours, and no table can notice that. So the promise is as good as the
+reading. Keep the list of kinds short and clear, and look at the triage of real complaints from time to time.
+
+Is the limit in `REPLY` really needed? We asked the same model for "a
 short, kind first reply", without facts and without the limit. To the parent in Tilak Nagar it wrote: "We’ll treat this
 as urgent and arrange an inspection in Tilak Nagar." Nobody had ordered an inspection. The citizen would wait for it, and
 the board would have to keep a promise that a model made up.
@@ -144,23 +155,19 @@ The usual slip: putting the whole answer into the state, without `.content`. Not
 Run it again. Every complaint now has a reply:
 
 ```bash run
-python main.py
+cd /workspace/04-model-nodes && python main.py
 ```
 
 Press **Check**.
 :::
 
-:::step{type=try title="Four messy complaints"}
-```bash run
-python main.py
-```
-
-One of our runs. The model's words differ a little from run to run, so yours will not be exactly these:
+:::step{type=try title="Read the four answers like a citizen"}
+This is one of our runs. The model's words differ a little from run to run, so yours are not exactly these:
 
 ```text
 > Tap water in Tilak Nagar smells like sewage, my children drank it.
   dirty_water, urgent, street 'Tilak Nagar'
-  I’m sorry the water in Tilak Nagar smells like sewage, especially since your children drank it. I’m Harsh from the Ujjwal Nagar Water Board complaint desk, and we’ll respond within 4 hours.
+  I’m sorry the water in Tilak Nagar smells like sewage, especially after your children drank it. The Ujjwal Nagar Water Board will respond within 4 hours.
 
 > Since 3 days no water in the upper floors of Station Road society.
   no_water, high, street 'Station Road society'
@@ -168,14 +175,14 @@ One of our runs. The model's words differ a little from run to run, so yours wil
 
 > Why is my bill Rs 2,400 this month? Usually it is Rs 600.
   billing, normal, street ''
-  I’m sorry your bill has increased so much, and I understand why you’re concerned. We’ll review your billing complaint and respond within 72 hours.
+  I’m sorry your bill has jumped from Rs 600 to Rs 2,400. We’ll review the billing concern and respond within 72 hours.
 
 > pani nahi aaya aaj gandhi chowk mein
   no_water, high, street 'Gandhi Chowk'
-  Namaste, Gandhi Chowk mein aaj paani nahi aane ki aapki shikayat mil gayi hai. Hum aapko 24 ghante ke andar jawab denge.
+  Namaste, Gandhi Chowk mein aaj paani na aane ki shikayat ke liye humein khed hai. Hum aapko 24 ghante ke andar jawab denge.
 ```
 
-(Each triage call was about 180 tokens in and 23 out, each reply about 90 in and 40 out.)
+(Each triage call was about 155 tokens in and 19 out, each reply about 90 in and 37 out.)
 
 All four were triaged correctly, including "pani nahi aaya aaj gandhi chowk mein", which is Hindi in English letters:
 "the water did not come today in Gandhi Chowk". Look at its reply: the model answered in the citizen's own language,
@@ -199,17 +206,60 @@ to the model. That is a graph change (a separate node for health replies), and e
 keeps in code.
 :::
 
+:::step{type=try title="Messages that do not fit the shape" file="04-model-nodes/mine.py" line="6-7"}
+The four complaints were friendly to us: each had one problem, and each was a complaint. `mine.py` takes a message that you type.
+Here is one with **two** problems:
+
+```bash run
+cd /workspace/04-model-nodes && python mine.py "The water in Old Market is brown, and my bill is Rs 2,400 instead of Rs 600."
+```
+
+```text
+dirty_water, urgent, street 'Old Market'
+I’m sorry you’re dealing with brown water in Old Market and an unexpectedly high bill. We’ll respond within 4 hours.
+```
+
+The reply sounds as if both problems were in good hands. But look at the ticket: its kind is `dirty_water`, and that is all. The
+billing office will never hear of the bill. It happened in all of our six runs, and the model did nothing wrong: `kind` has room for
+one word. **What the shape cannot hold is lost, without an error.** You could make it a list of kinds and start one ticket for each of
+them: chapter 6 shows how to start several of a kind. In chapter 17 a message like this one reaches both offices.
+
+And this one is no complaint at all:
+
+```bash run
+python mine.py "Thank you, the water in Lake Road is clean again!"
+```
+
+```text
+other, normal, street 'Lake Road'
+Thank you for letting us know the water on Lake Road is clean again. We’ll review your message and respond within 72 hours.
+```
+
+A promise of 72 hours, for a word of thanks. `other` became the drawer for everything, and every kind gets a promise. A kind of its
+own, `no_problem`, with an edge straight to `END`, would close the ticket.
+
+Now write one yourself, in the language that you speak at home. We tried brown water in Hindi, Marathi and Tamil, all in English
+letters, eight times each, and every triage was right:
+
+```bash run
+python mine.py "Nalala gadhul pani yet aahe, Shivaji Chowk."
+```
+
+Put your own words between the quotes. Then ask of the answer: is the kind right, is the street right, and did anything that you
+wrote get lost?
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
-The model returns `severity: "critical"`, a word not in the `Literal`. What happens?
+The model returns `kind: "sewage"`, a word not in the `Literal`. What happens?
 :::
 - [ ] It is stored, and the router sends the ticket to repair_crew
 - [x] Validation fails, so the word never reaches the state
-- [ ] Pydantic changes it to the nearest allowed word, urgent
+- [ ] Pydantic changes it to the nearest allowed word, dirty_water
 :::explain
-We tried it: `Triage(kind="leak", severity="critical", street="")` raises `ValidationError: 1 validation error for
-Triage, severity`. The schema is a gate between the model and the graph: the graph never routes on a value it does not know. Chapter 9 shows
-how a node can be tried again after a failure.
+We tried it: `Triage(kind="sewage", street="")` raises `ValidationError: 1 validation error for Triage, kind`. The schema is a gate
+between the model and the graph: the graph never routes on a value it does not know. Chapter 9 shows how a node can be tried again.
+For this error you have to name it there, with `retry_on=ValidationError`. Without the name LangGraph does not repeat it.
 :::
 :::
 
@@ -242,8 +292,9 @@ That is why you can swap a rule for a model (or back) without touching the rest 
 **Cost per node.** Every model node is a paid call on every run. Using rules for the easy cases and a model only for the
 rest (with a conditional edge) cuts the bill.
 
-**Retries.** Nodes can be given a retry policy (`graph.add_node(..., retry_policy=RetryPolicy(max_attempts=3))`) for
-rate limits and timeouts. (In LangGraph 1.3.6 `add_node` also takes `timeout`, `cache_policy` and `error_handler`.)
+**When the model does not answer.** A model is a service on another computer: sometimes it is busy, slow or gone. `add_node` has
+settings for that: `retry_policy` tries a node again, `timeout` limits how long it may take, and `error_handler` names another way.
+Chapter 9 uses all three.
 
 **Fixed wording for safety.** Advice that must be exact (health warnings, legal text) belongs in templates filled by
 Python, as the try step showed.
@@ -253,13 +304,14 @@ Python, as the try step showed.
 You can now:
 
 - put a model call inside a node and return its result as an update;
-- turn free text into a structured, checked object for routing;
+- turn free text into a structured, checked object for routing, and look up what follows from it in Python;
 - give a model facts and limit what it may promise;
-- spot a perfectly obeyed but incomplete instruction, and move that decision into the graph.
+- spot a perfectly obeyed but incomplete instruction, and move that decision into the graph;
+- see what a shape has no room for, before a citizen's second problem gets lost in it.
 
 Next, chapter 5: the five workflow patterns, with parallel branches and an evaluator loop.
 
 :::photo{src="/lesson-images/langgraph/lg-04-notes.webp" alt="Handwritten notes titled Model nodes, the model writes words and Python makes promises: a node that calls a model is still a function, state in and update out, and structured output turns free text into a checked object the graph can route on; complaint text, triage where the model returns Triage, Python looks up the hours, draft_reply where the model writes, a reply with the right promise; Hindi in English letters was triaged right; with no structured output, KeyError kind; with no .content, a whole message in the state; critical fails the Literal check" ai="true"}
-One page of notes for this chapter.
+One page of notes for this chapter. It was drawn when `Triage` still had a severity, chosen by the model. Today Python looks it up.
 :::
 :::

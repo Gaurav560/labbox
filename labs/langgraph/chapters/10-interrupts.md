@@ -81,6 +81,32 @@ up.
 
 Without a checkpointer the run also stops, but nothing is saved, so nobody can continue it. The later answer fails with
 `RuntimeError: Cannot use Command(resume=...) without checkpointer`.
+
+**Never put `interrupt` inside a `try` that catches every error.** It stops the node by raising an exception, and LangGraph waits
+for that exception outside of your node. Here the clerk's question is inside such a `try`:
+
+```python
+    try:
+        answer = interrupt({"house": state["house"], "question": "Can this reading be right?"})
+        return {"right": answer["right"], "clerk": answer["name"]}
+    except Exception:                                # catches the pause too
+        return {"right": True, "clerk": "nobody"}
+```
+
+```text
+{'house': 12, 'litres': 91000, 'right': True, 'clerk': 'nobody'}
+```
+
+The run did not stop. Nobody was asked, and the state says that the reading is right. There was no error and no warning. Leave
+`interrupt` outside, and put only the line that can fail into the `try`, with the name of its error:
+
+```python
+    answer = interrupt({"house": state["house"], "question": "Can this reading be right?"})
+    try:
+        write_to_register(answer)
+    except RegisterOffline:
+        ...
+```
 :::
 
 :::step{type=task task=pause_for_engineer title="Your turn: wait for the engineer" file="10-interrupts/repair.py" line="41-46"}
@@ -159,7 +185,7 @@ Two slips, and what they did when we tried them:
 
 - a plain dictionary in place of the `Command`: a dictionary is a **new input**, not an answer. The job ran again from
   START (a second brief, a second model call), stopped at the same approval, and was still waiting;
-- a thread id that never paused: the graph ran from START with an empty state, `KeyError: 'work'`.
+- a thread id that never paused: the graph ran from START with an empty state, `KeyError: 'estimate'`.
 
 Answer the job from the last task:
 
@@ -172,12 +198,12 @@ You should see `J-201: scheduled (Before the festival, please)`.
 Press **Check**.
 :::
 
-:::step{type=try title="Three repairs, two decisions, and a reason that nobody gave"}
+:::step{type=try title="Three repairs, two decisions, and an answer that came twice"}
 Every command is a separate process, as if the engineer answered the next morning. Start with an empty file, and hand in
 three repairs. (The model's words differ a little from run to run.)
 
 ```bash run
-rm -f repairs.db
+cd /workspace/10-interrupts && rm -f repairs.db
 python main.py start J-201 "Replace 40 m of the cast-iron main" "Station Road" 65000
 ```
 
@@ -205,8 +231,8 @@ J-203 is waiting for the engineer: Rs 54,000
   brief: Clean and chlorinate the water tank at Gandhi Chowk for an estimated Rs 54,000. The work is needed to maintain safe water quality.
 ```
 
-The small repair went straight to the schedule. The two big ones paused, and their processes ended. Now the engineer
-answers both:
+The small repair went straight to the schedule, without a brief and without a call to the model. The two big ones paused, and
+their processes ended. Now the engineer answers both:
 
 ```bash run
 python main.py decide J-201 yes "Before the festival, please"
@@ -223,8 +249,29 @@ J-203: refused: Not now, we cleaned it in October
 Each decision, in a new process, found the right job in `repairs.db`. "(the approval node starts)" is printed again for each
 answer: the node really runs from its first line twice.
 
+One more thing can happen at a real desk: she answers the same job again.
+
+```bash run
+python main.py decide J-201 no "I changed my mind"
+```
+
+```text
+J-201: scheduled (Before the festival, please)
+```
+
+Her "no" went nowhere. The job was already decided, so no question was open, and LangGraph only gave back the saved state. It
+raised no error, and she would believe that her "no" had counted. An app for approvals asks first whether the job is still
+waiting:
+
+```python
+if not app.get_state(config).next:
+    raise ValueError(f"{job} is already decided")
+```
+:::
+
+:::step{type=try title="A reason that nobody gave"}
 Now read the two briefs as the engineer would. The model was given three facts: the work, the street and the estimate.
-Nobody gave a reason. The first brief says so. The second one does not: "**The work is needed to maintain safe water
+Nobody gave a reason. The brief of J-201 says so. The brief of J-203 does not: "**The work is needed to maintain safe water
 quality.**" That is a guess, and it reads like a fact. The tank had been cleaned in October.
 
 The guess comes from the instruction in `BRIEF`: it asks for "why it is needed now", and no reason was given. We asked for
@@ -240,6 +287,7 @@ a guess. The repair is one sentence at the end of `BRIEF` in `repair.py`: "Use o
 write: No reason given." Add it in the editor, or let this command do it, and hand in the same work as a new job:
 
 ```bash run
+cd /workspace/10-interrupts
 sed -i 's/no greeting\./no greeting. Use only the facts given. If no reason is given, write: No reason given./' repair.py
 python main.py start J-204 "Clean and chlorinate the tank" "Gandhi Chowk" 54000
 ```
@@ -264,7 +312,7 @@ SMS did she get?
 - [x] Two, because the node runs again from its first line
 - [ ] None, because the run was paused before the SMS went out
 :::explain
-The output of the last step shows why: "(the approval node starts)" is printed again when the answer comes, so an SMS
+Your runs of J-201 and J-203 show why: "(the approval node starts)" is printed again when the answer comes, so an SMS
 sent there would be sent again. Put side effects in a node of their own before the approval (it runs once and is saved), or
 in a node after it.
 :::
@@ -308,6 +356,28 @@ lower the estimate, and the node writes it into the state.
 **Static breakpoints.** `compile(interrupt_before=["schedule"])` pauses before a node without changing its code. It is
 useful for debugging; for real approvals, `interrupt` inside the node is clearer.
 
+**A new version while jobs wait.** A paused job can wait for days. In the meantime somebody releases a new `repair.py`, and
+LangGraph always runs the newest code, for old jobs too. Most changes do no harm: a new key, another edge, a better prompt. One
+kind is dangerous: a node gets a new name, or goes away. Try it with a job that waits at `approval`:
+
+```bash run
+cd /workspace/10-interrupts && python main.py start J-205 "Replace the main valve" "Dam Road" 72000
+sed -i 's/"approval"/"engineer"/g' repair.py
+python main.py decide J-205 yes "Go ahead"
+```
+
+The last command ends with `KeyError: 'status'`, and that error comes from `main.py`. LangGraph itself raised none. The saved job
+waits at a node called `approval`, the new graph has no such node, so nothing ran. The engineer said yes, and no crew will come.
+Give the node its old name back, and the same answer works:
+
+```bash run
+sed -i 's/"engineer"/"approval"/g' repair.py
+python main.py decide J-205 yes "Go ahead"
+```
+
+Before you rename or remove a node, look for jobs that still wait there. Or keep the old node in the graph until the last of them
+is finished.
+
 **A newer form of the result.** With `invoke(..., version="v2")` you get an object instead of a dictionary: the state is in
 `result.value` and the questions are in `result.interrupts`. In LangGraph 1.3.6 the form with `"__interrupt__"` is still the
 default, and this course uses it. You will meet both in other people's code.
@@ -321,6 +391,7 @@ You can now:
 - pause a run inside a node with `interrupt`, handing out a question;
 - resume a paused thread with `Command(resume=...)`, from another process;
 - remember that the paused node runs again from its first line, and keep side effects out of it;
+- keep `interrupt` out of a `try` that catches every error, and notice an answer that comes too late;
 - find a guess in a model's brief, and tell the model to use only the facts it was given.
 
 Next, chapter 11: time travel through a thread's checkpoints.

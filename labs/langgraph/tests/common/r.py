@@ -1,4 +1,5 @@
 """Prints one @@RESULT line per task. Checks never fail the run: every task always gets a result."""
+import ast
 import json
 import os
 import traceback
@@ -30,6 +31,18 @@ def _own_frames(error: BaseException | None) -> list[tuple[str, int, str, str]]:
     return []
 
 
+def _is_a_try(line: str) -> bool:
+    """A line that only runs something (print(...), app.invoke(...)), and that the rest of the file does not need.
+    `graph = build_graph()` or an import is needed: nobody should be told to remove it."""
+    try:
+        first = ast.parse(line.strip()).body[0]
+    except (SyntaxError, IndexError, ValueError):  # the first line of a longer statement
+        return line.strip().startswith("print(")
+    if isinstance(first, ast.Assign) and isinstance(first.value, ast.Call):  # state = app.invoke(...)
+        return getattr(first.value.func, "attr", "") in ("invoke", "ainvoke", "stream", "batch", "get_state")
+    return isinstance(first, ast.Expr)
+
+
 def _explain(error: BaseException) -> str:
     """What went wrong, in one or two sentences, with the learner's own line and the error's own text."""
     first = str(error).strip().splitlines()[:1]
@@ -43,9 +56,12 @@ def _explain(error: BaseException) -> str:
         file, number, line, _ = top[-1]
         if isinstance(error, SystemExit):
             what = "It ends the program"
-        inside = f" (the error came from line {own[-1][1]} of {own[-1][0]})" if own[-1][3] != "<module>" else ""
-        return (f"line {number} of {file} stops the whole file, so the check cannot start: `{line}`. {what}{inside}. "
-                "Fix this line, or remove it if you only tried something there.")
+        remove = " If you added it only to try something, you can also remove it." if _is_a_try(line) else ""
+        if own[-1][3] == "<module>":
+            return f"line {number} of {file} stops the whole file, so the check cannot start: `{line}`. {what}. Fix this line.{remove}"
+        inner, at, text, _ = own[-1]  # the mistake is inside a function that this line calls
+        return (f"line {at} of {inner} fails while your code is loaded, so the check cannot start: `{text}`. {what}. "
+                f"It runs because line {number} of {file} calls it: `{line}`.{remove.replace('added it', 'added line ' + str(number))}")
     if own:
         file, number, line, _ = own[-1]
         return f"your code stopped in {file}, line {number}: `{line}`. {what}"

@@ -269,7 +269,7 @@ before: in chapter 6 the brown water was scheduled "for tomorrow", for the same 
 in them. The important question was always what we had written.
 
 :::diagram{name="lg-capstone"}
-An earlier run, recorded with another model: the same ways through the desk, and the same Thursday.
+Three of the messages and the engineer's answer, each with its way. "Any news?" is missing here, because no part of the desk was asked.
 :::
 :::
 
@@ -427,16 +427,45 @@ When you have finished, stop the server with **Ctrl+C** in its terminal.
 :::
 
 :::step{type=deep-dive title="Go deeper: from here to production"}
-**Deploy.** `langgraph build` makes a container out of the same `langgraph.json`. It runs with Postgres and Redis behind it. Your client
-only gets a new address.
+**First, at home.** Harsh also runs on your own computer, with an OpenAI key of your own in the environment variable `OPENAI_API_KEY`.
+These are the versions of this course:
+
+```text
+pip install langgraph==1.3.6 langchain==1.7.1 langchain-openai==1.8.11 "langgraph-cli[inmem]==0.5.2"
+```
+
+(Chapters 7, 9, 10 and 19 also need `langgraph-checkpoint-sqlite==3.2.0`, chapter 20 needs `pytest`, and chapter 22 `deepagents==0.7.56`.)
+
+In this lab a gateway, a small server between you and OpenAI, gave the models their names and switched the reasoning off. At home both
+are your work. Make the model like this, in `harsh/llm.py` and in every other chapter that you take with you:
+
+```python
+init_chat_model("openai:gpt-6-luna", temperature=0, reasoning_effort="none", use_responses_api=False)
+```
+
+Without `reasoning_effort="none"`, OpenAI refuses the temperature, and it refuses tools: "function tools conflict with the requested
+'reasoning_effort'". And without the last setting, LangChain sends this model's calls with tools to another address, the Responses API,
+where the `content` of an answer is a list of parts and not a text. For the rulebook, the embedding model is `text-embedding-3-small`
+instead of `ai-embed`. And nobody counts your tokens there, so look at the usage page of your OpenAI account.
+
+**Deploy.** Chapter 21 compared the ways: LangChain's cloud, its server on your own machines, or a server that you write around the graph.
+For the second way, `langgraph build` makes an image out of the same `langgraph.json`, and the server asks for Postgres, Redis and a licence
+key. In the first two ways your code stays as it is, and your client gets a new address.
+
+**Lock the door first.** The server of this chapter answers everybody who reaches it, and here that means more than reading. Whoever has
+the thread's id can also send the answer `yes`. So a citizen could sign for the Rs 65,000 in the place of the engineer. Put on the lock
+of chapter 21, and add one rule. `@auth.on.threads.create_run` runs before every new run, and `value["kwargs"]["command"]` shows whether
+the request brings an answer. We tried it with a small graph: the citizen's `yes` was refused with `403 Forbidden`, and the engineer's was
+accepted. (Only the most exact rule is called for a request. So the new rule must also do what the general one does: mark the owner.)
 
 **When a model call fails.** A retry policy (chapter 9) helps `intake` when the network has a bad moment. But LangGraph does not repeat
 every error by itself. We tried it with the invented word `complaint`. With `RetryPolicy(max_attempts=3)` the run still ended after one
 call: Pydantic's `ValidationError` is a kind of `ValueError`, and LangGraph does not repeat those. With `retry_on=ValidationError` it asked
 a second time, got a good answer, and went on.
 
-**Watch.** Record every run: the input and the output of each node, its tokens and its time. LangSmith does that, and so do tools that speak
-OpenTelemetry. When a citizen complains about an answer, look there first.
+**Watch.** Record every run: the input and the output of each node, its tokens and its time. You did it for one run with `watch.py` in
+chapter 13. For all runs of all days there are LangSmith and the tools that speak OpenTelemetry. When a citizen complains about an answer,
+look there first.
 
 **Measure.** Collect real messages, and write down for each one where it should go. Then count how often `intake` agrees, every time you
 change a prompt or a model.

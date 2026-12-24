@@ -456,6 +456,244 @@
    "was": "In 70 of 72 questions the right option was the longest, and it stood at the third place once (26, 45, 1). Several wrong options were not serious.",
    "now": "24, 24, 24; the right one is the longest in 1. Wrong options are mistakes that a learner could make, and no explanation refers to a place.",
    "kind": "quiz"
+  },
+  {
+   "where": "chapters/10-interrupts.md:49; chapters/10-interrupts.md:85; tests/interrupts/test_ch10.py",
+   "was": "The lesson did not say how interrupt stops a run: it raises an exception. Inside try/except Exception the pause is swallowed and nobody is asked. I ran it: the except branch decided, and the engineer never saw the question.",
+   "now": "The step says it where interrupt is introduced, shows the wrong node with its real output and the right one beside it, and Check names a swallowed pause in its message. The recap and the tool step of chapter 13 repeat it.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-durable.md:127",
+   "was": "\"LangGraph tries again after connection errors and after most errors of your own.\" Not true for the ordinary timeouts: I measured 1 attempt for TimeoutError, requests.Timeout and requests.ConnectionError.",
+   "now": "A table with the attempts that I measured for each kind of error in 1.3.6, the reason (LangGraph leaves the family OSError out, except for ConnectionError), and how to name several errors: retry_on=(TimeoutError, requests.Timeout, requests.ConnectionError). With that, each of the three got its 3 attempts.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "tests/durable/test_ch09.py; chapters/09-durable.md:228",
+   "was": "Check accepted next == (\"notify_citizen\",), the tuple that the lesson prints. With that code a job that crashed at order_parts started over and booked a second crew.",
+   "now": "Check crashes a second job at order_parts, runs it again and counts the crews. The message says what happened: the crew was booked a second time, because a job can stop at any step. The task text tells the learner to ask whether anything is waiting, not which step.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-subgraphs.md:136; chapters/16-subgraphs.md:105",
+   "was": "Nothing said that a shared list with an operator.add reducer comes back doubled: the subgraph returns its whole list, and the parent adds it once more.",
+   "now": "Shown with the real output (\"ticket opened\" twice), with the reason and the two ways out: a function that hands in no old list, or a key of its own.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-server.md:1; chapters/21-server.md:418; chapters/24-capstone.md:451",
+   "was": "\"Later the same app can go to a production server without a change.\" The official page asks for a licence key and a LangSmith API key as well as Postgres and Redis.",
+   "now": "A new concept step compares the three ways (LangChain's cloud from the Plus plan on, the Agent Server on your own machines with a licence key, a server that you write), with links to the three official pages, the recipe of the image printed in the lab, and langgraph build for their own computer. The first lines, the recap and the capstone say it too.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-server.md:252; starter/21-server/harsh/sign_in.py; starter/21-server/service.json; chapters/24-capstone.md:455",
+   "was": "client.threads.search() listed every citizen's conversation to anybody who reaches the port, and nothing warned of it: the server has no sign-in by default.",
+   "now": "A new step says it beside the command and puts a lock on the server: an authenticate function and one rule that marks every thread with its owner. The learner sees three answers (no token, the owner, another citizen). It also says what the lock does not cover (the store, and Studio's own way in, with the setting that closes it). The capstone adds that a citizen could sign for the engineer, and the rule that stops it; I tried both on the real server.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-model-nodes.md:78; solution/04-model-nodes/graph.py:9; tests/model-nodes/test_ch04.py; lab.yaml",
+   "was": "\"Python decides the promise\", but the hours hung on the severity that the model returned.",
+   "now": "Triage returns only the kind and the street. A table SEVERITY in Python gives the severity for the kind, and the hours follow from it. The lesson says why, and that the promise is still only as good as the reading of the kind. Starter, solution, hint and Check follow.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-model-nodes.md:262",
+   "was": "A learner would answer a ValidationError with the retry policy of chapter 9, and nothing would be tried again.",
+   "now": "The explanation says that this error has to be named with retry_on=ValidationError.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-model-nodes.md:209; starter/04-model-nodes/mine.py",
+   "was": "One step ran the same command as the task before it: eight more paid calls and nothing new.",
+   "now": "The four answers are read once. A new small program tries two messages that do not fit (two problems in one message, and a word of thanks that gets a promise of 72 hours), and then the learner's own message in the language of their home.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-durable.md:12; chapters/09-durable.md:1; chapters/09-durable.md:125",
+   "was": "Three unclear places: a finished job that is run again, the reason for the retry (it needs no checkpointer), and what happens to parallel branches when one of them fails.",
+   "now": "Each has its own sentence now, with what I saw when I ran it.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "tests/durable/test_ch09.py",
+   "was": "When build_graph itself failed, for example with RetryPolicy(attempts=3), Check said that the SMS gateway had timed out.",
+   "now": "Check says first that the graph could not be built, with the error and its line.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "solution/10-interrupts/repair.py:32; chapters/10-interrupts.md:201",
+   "was": "\"The small repair went straight to the schedule\", but first it paid for a brief that nobody reads.",
+   "now": "needs_approval runs before the brief is written, in the starter and in the solution. A small repair makes no model call now (0 calls in the gateway's log).",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-interrupts.md:201",
+   "was": "A second answer to a job that is already decided was dropped without a word: a no after a yes returned \"scheduled (ok)\".",
+   "now": "The learner sees it in the lesson, and a guard with get_state(config).next stands beside it.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "tests/interrupts/test_ch10.py",
+   "was": "update_state(config, ..., as_node=\"approval\") followed by invoke(None, config) schedules the job, but Check refused it with a sentence that was not true.",
+   "now": "Check accepts it, because it looks at what happened to the job.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-subgraphs.md:239; chapters/16-subgraphs.md:189",
+   "was": "The items of a stream with subgraphs=True are pairs of a namespace and an update. The lesson did not say so, and other chapters send the learner back here for the word.",
+   "now": "The step prints raw pairs and names their two halves.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-subgraphs.md:260",
+   "was": "The same command ran three times with the same output.",
+   "now": "It is an experiment now: the learner renames verdict in the billing office, sees the desk lose it without an error, and puts it back.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "tests/subgraphs/test_ch16.py",
+   "was": "A function that calls the billing graph gives the right verdict, but Check refused it.",
+   "now": "Check accepts it: the lesson asks for the verdict, and both ways give it.",
+   "kind": "check too strict",
+   "round": 2
+  },
+  {
+   "where": "chapters/16-subgraphs.md:23; chapters/16-subgraphs.md:316",
+   "was": "1951 is the year of the book on the EDSAC, not of its subroutines, and one sentence was joined with a comma.",
+   "now": "The dates are right (subroutines around 1950, the book in 1951), and the sentence is two sentences.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-server.md:160; chapters/21-server.md:92",
+   "was": "\"Everything that travels over HTTP is JSON\" and \"Every graph in this course so far brought its own checkpointer\" are both too much.",
+   "now": "This server speaks JSON; every graph of this course that kept threads brought its own checkpointer.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-server.md:114",
+   "was": "While the server is starting again, a line \"curl: (7) Failed to connect\" comes first and looks like a failure.",
+   "now": "The lesson says that it may come, and why.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "tests/common/r.py:34; tests/common/r.py:46",
+   "was": "When a line inside a function failed while the file was loading, Check pointed at the last line (graph = build_graph()) and offered to remove it. The server needs that line.",
+   "now": "Check names the line in which the error really happened first, then the line that called it, and offers to remove a line only when it is something tried out (a print, a call whose result goes nowhere). This holds for all 24 chapters; I tried 568 answers again after the change, and none was a surprise.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-durable.md:345; starter/09-durable/no_answer.py",
+   "was": "Gap: a call that hangs. Chapter 9 only retried errors that are raised.",
+   "now": "New step: a gateway that is silent, a time limit on the call and on the node, a second attempt, and an error handler that takes another way. It also shows why the node must be async.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-durable.md:418; starter/09-durable/restart.py",
+   "was": "Gap: a clean shutdown.",
+   "now": "New step: a server is told to stop, finishes the step it is in, saves, and the next process carries on. Without it the step runs twice.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-agent-graph.md:216; starter/13-agent-graph/live.py, pressure_service.py",
+   "was": "Gap: every tool read local data.",
+   "now": "New step: a small web server in the chapter's folder plays the pressure sensors. One hangs, and once the whole service is off. The tool has a time limit and gives the model a sentence in the place of an error. The text also shows the run without both. The part on tool errors came from \"Go deeper\" into this step.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/13-agent-graph.md:281; starter/13-agent-graph/watch.py",
+   "was": "Gap: seeing a run.",
+   "now": "New step: LangChain's own collector keeps the record of a run, and 20 lines print it as a tree with times, tokens and errors. How to send it to LangSmith from their own computer (the official steps of December 2026), a warning about personal data, and a pointer to Evals and observability. Phoenix is not in the image.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/17-multi-agent.md:241; starter/17-multi-agent/shapes.py",
+   "was": "Gap: helper agents as tools and hand-offs were two sentences without code.",
+   "now": "New step: both shapes run on the case of the chapter. A table compares calls, time and slips of ten runs each, and the lesson tells which sentence repaired the hand-off that forgot the meter in 3 of 10 runs.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-server.md:346; starter/21-server/two_messages.py",
+   "was": "Gap: double texting was one paragraph.",
+   "now": "New step: the four answers of the server (enqueue, interrupt, rollback, reject) on the real server, with their times. \"Go deeper\" shows the loose end that interrupt can leave in a thread, and the node that repairs it.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/21-server.md:493; starter/21-server/harsh/town.py",
+   "was": "Gap: assistants were not mentioned.",
+   "now": "A runnable example in \"Go deeper\": one graph, two towns, and a town that changes its language as version 2.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-interrupts.md:359",
+   "was": "Gap: changing a graph while old threads are still open.",
+   "now": "In \"Go deeper\" the learner renames a node while a job waits at it, sees the engineer's yes go nowhere without an error, and repairs it.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-durable.md:521; chapters/18-streaming.md:274",
+   "was": "Gap: async graphs had one sentence.",
+   "now": "Two runnable examples: ten jobs with ainvoke in 1 second (and the async checkpointer that it needs), and two streams side by side with astream.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/02-state.md:222; chapters/12-stores.md:290",
+   "was": "Gap: checked input, output schema and private keys were one paragraph; memories that the agent writes and corrects itself were missing.",
+   "now": "Both are runnable examples in \"Go deeper\" of their chapters, no new steps. The second one was counted: in 15 of 15 runs the list ended with the right three facts.",
+   "kind": "other",
+   "round": 2
+  },
+  {
+   "where": "chapters/01-why-graphs.md:197; chapters 1 to 24",
+   "was": "A learner who comes back has a new terminal in /workspace, and the first command of 15 scenes worked only in the folder of an earlier scene.",
+   "now": "The first command of every scene goes to its folder first. newterm.py prints 0 of 98 scenes.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-model-nodes.md:85; chapters/24-capstone.md:430",
+   "was": "The gateway switches the model's reasoning off, and no lesson said so. In a project of their own, temperature=0 is refused, and tools on Chat Completions too.",
+   "now": "Chapter 4 says it where the learner first makes the model. The last chapter has a paragraph on taking Harsh home: the packages, the key, and init_chat_model(\"openai:gpt-6-luna\", temperature=0, reasoning_effort=\"none\", use_responses_api=False), with the reason for each setting. I tried all three cases through the gateway.",
+   "kind": "stuck",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-long-chats.md:198; chapters 8, 13, 14, 17, 18, 22, 23, 24",
+   "was": "Eight captions said that their drawing was recorded with an earlier model.",
+   "now": "They describe today's runs. They are true as soon as the changes under \"drawings\" are in Diagrams.tsx. The drawing of chapter 22 stands behind the exercise now, because it gives two of the three mistakes away.",
+   "kind": "other",
+   "round": 2
   }
  ],
  "not_fixed": [
@@ -465,14 +703,14 @@
    "why": "The brief allows no new tasks and no change of what a task checks. It is a step with a test of its own instead."
   },
   {
-   "where": "the course",
-   "what": "The topics that syllabus/langgraph.json lists as missing.",
-   "why": "They need new chapters. The brief forbids them, and the owner decides about them (COURSE_GAPS.md)."
-  },
-  {
    "where": "the pictures lg-*-notes.webp",
    "what": "Some handwritten notes pages show numbers of the earlier model.",
    "why": "No new images are allowed. The caption of each such page says that it was made with an earlier model."
+  },
+  {
+   "where": "the course",
+   "what": "Of the 35 topics of syllabus/langgraph.json two are left: a user interface (missing), and Deep Agents with skills, sandboxes and long-term memory (partly).",
+   "why": "Both need a chapter of their own, with packages or a machine that this lab does not have. A chapter on async graphs also waits for the owner, although the three calls are taught now."
   }
  ],
  "report_was_wrong": [],
@@ -484,23 +722,38 @@
   "Prompts whose answers are quoted ask for commas instead of long dashes, because the new model writes many and this course shows none.",
   "Where the old model's mistake no longer happens, the lesson shows another real one of today's model, counted (chapters 7, 10, 17, 22, 23), or says that the answer was right.",
   "The course keeps the default form of the results (\"__interrupt__\", tuples), which is still the default in LangGraph 1.3.6, and has a short note on version=\"v2\" in chapters 10 and 18.",
-  "The rate limiter in the code is gone: 60 calls a minute are enough for every command of the course."
+  "The rate limiter in the code is gone: 60 calls a minute are enough for every command of the course.",
+  "Round 2: Check of add_subgraph accepts a function around the billing graph. The learner's report offered to forbid it in the task; the result is the same, so nothing is lost.",
+  "Round 2: the severity of chapter 4 comes from a table, not from the model, although the task became a little smaller. The course says everywhere that code decides what is promised.",
+  "Round 2: chapter 21 has 15 steps. Two of the new ones answer the medium problems (sign-in, production), one is double texting, and one of its two quick checks went, so the course has 71 questions.",
+  "Round 2: the lock of chapter 21 is not a task and does not change the files of the tasks. It has its own service.json, so langgraph.json of the task stays as it was, and chapter 24 stays as it was.",
+  "Round 2: the estimated times of the chapters that grew are higher in lab.yaml (durable 50, agent-graph 55, subgraphs 40, multi-agent 50, server 60 minutes; 1085 in all).",
+  "Round 2: async, checked state, memories, assistants and a new version while jobs wait are examples in \"Go deeper\" and not steps, because six new steps are the most that the brief allows."
  ],
  "outside": [
   {
    "file": "frontend/src/lesson/Diagrams.tsx",
-   "change": "The pictures below were drawn from runs of the earlier model. The captions in the lessons say so, so nothing is wrong today. Numbers of today's runs, if they are redrawn. LgModelNode: triage 176 tokens in, 25 out; reply 87 in, 43 out. LgSummary: trimmed 90, 147, 127, 135, 143, 130; summarised 90, 147, 201, 262, 218, 275. LgAgentLoop: all five runs took the way of the boxes (note \"1 run of 3\" is old). LgReflection: another question and other drafts. LgSupervisor: 8 of 10 runs clean, no helpline number. LgStream: 0.00, 0.50, 2.35, 2.71 s, 57 chunks. LgMutation: three tests take 0.52 s. LgServer: threads shown by their last 8 characters. LgDeepAgent: one call of count_complaints instead of eight. LgResearch: 4 questions, 4 researchers, 14 calls, 11 seconds, a clean review in 7 of 7 runs. LgCapstone: a fourth message, \"Any news?\", is answered by the guard."
+   "change": "The changes under \"drawings\". Until they are in, the captions of chapters 8, 13, 14, 17, 18, 22, 23 and 24 speak of today's runs while the drawings still show the old ones."
   },
   {
    "file": "git",
-   "change": "New file to add with the commit: labs/langgraph/tests/capstone/desk.py."
+   "change": "New files to add with the commit, each in starter/ and in solution/: 04-model-nodes/mine.py; 09-durable/no_answer.py, 09-durable/restart.py; 13-agent-graph/pressure_service.py, 13-agent-graph/live.py, 13-agent-graph/watch.py; 17-multi-agent/shapes.py; 21-server/service.json, 21-server/two_messages.py, 21-server/harsh/sign_in.py, 21-server/harsh/town.py."
   }
  ],
  "tests": {
   "validate": "✓ langgraph / 1 of 1 labs valid (24 December, after the last edit). No em dash in the lab.",
   "test_lab": "✓ langgraph: starter fails every task, solution passes every task (all 24 chapters in one run on the final code: every starter 0/2, every solution 2/2; real 7m38s). After this run began, only sentences in the lessons of chapters 3, 5, 8, 11, 20 and 23 were changed; validate ran again after that.",
   "cmds": "All 24 chapters on a real lab machine with gpt-6-luna, 139 commands in five groups. Chapters 1 to 6: 24 commands, to look at 0, shown output lines matched 74/77 = 96%. 7 to 12: 36, to look at 0, 95/109 = 87%. 13 to 18: 32, to look at 0, 66/88 = 75%. 19 to 21: 27, to look at 4, 40/53 = 75%. 22 to 24: 20, to look at 1, 37/47 = 79%. Lost folder: 0. The 5 to look at fail on purpose: pytest on the planted bugs of chapter 20 (4), and the emergency test that the learner makes pass (chapter 24). The server of chapter 21 refuses the graph on purpose. The other differences are the model's wording, ids, times and the width of the terminal. Check at the end of a chapter: 24 of 24 pass.",
-  "answers_tried_by_hand": "538 answers in all 24 chapters: right ones in other spellings, wrong ones that a beginner could write, forgotten returns, lines left at the bottom of a file. 0 surprises at the end (chapters 1 to 13 ran again on the final shared files). For chapters 1 to 14 also 84 runs with a line at the bottom that works, that fails, exit() and a syntax error: 2 looked like surprises, because the line I had taken for a failing one (recent(None)) works."
+  "answers_tried_by_hand": "538 answers in all 24 chapters: right ones in other spellings, wrong ones that a beginner could write, forgotten returns, lines left at the bottom of a file. 0 surprises at the end (chapters 1 to 13 ran again on the final shared files). For chapters 1 to 14 also 84 runs with a line at the bottom that works, that fails, exit() and a syntax error: 2 looked like surprises, because the line I had taken for a failing one (recent(None)) works.",
+  "round_2": {
+   "validate": "✓ langgraph / 1 of 1 labs valid (24 December, 09:28, after the last edit). No em dash in the lab.",
+   "test_lab": "✓ langgraph: starter fails every task, solution passes every task (all 24 chapters in one run on the final code: every starter 0/2, every solution 2/2; real 4m28s). After this run began, only the estimated times in lab.yaml and sentences in the lessons of chapters 4, 17 and 24 were changed.",
+   "cmds": "langgraph: 167 commands; need the real model 9; to look at 5; lost folder 0; shown output lines matched 370/449 = 82% (all 24 chapters in one run on one lab machine with the real model, 18m27s: 143 commands of the lessons and 24 Checks). The 5 to look at fail on purpose, as in round 1: pytest on the planted bugs of chapter 20 (4), and the emergency test that the learner makes pass (chapter 24). The 9 that \"need the real model\" are a false alarm of the runner: it looks for the word gateway, and that is the SMS gateway of the story. Check at the end of a chapter: 24 of 24 pass. I read the runs that differ most (chapters 13 to 17, 21, 23, 24): only the model's words, ids, times and the width of the terminal differ, and what the lessons say about them holds.",
+   "jump": "langgraph: 24 of 24 chapters work when opened first",
+   "newterm": "langgraph: 0 of 98 scenes with a Run button / all: 0",
+   "answers_tried_by_hand": "568 answers in all 24 chapters against the final checks and the final tests/common/r.py: 0 surprises. New in round 2: among others the literal tuple of chapter 9, an interrupt inside try/except, update_state with invoke(None), a function around the billing graph, a triage that asks the model for the severity, an import removed in the server's graph.",
+   "tried_on_the_real_server": "Sign-in (no token, wrong token, owner, another citizen, a client that names its own owner, Studio's header), the rule for create_run, the four answers to a second message, assistants with two versions, a restart."
+  }
  },
  "quiz": {
   "questions": 72,
@@ -510,7 +763,321 @@
    24,
    24,
    24
+  ],
+  "round_2": {
+   "questions": 71,
+   "longest_right_after": 1,
+   "places_after": [
+    24,
+    23,
+    24
+   ]
+  }
+ },
+ "model_spend_note": "0.33 dollars of the 0.40, as the gateway counted it: 3,754 calls and 2.51 million tokens stand on my test account (0.3445 dollars, 0.0167 of them from before I began). That is more tokens than the 1.5 million of the brief, and less money. It went into the captures of all chapters with a model, the counted rates (chapters 5, 7, 10, 14, 17, 22 and 23: 7 to 30 runs each) and two rounds of the lesson commands. Checks never call a real model.",
+ "report_was_wrong_round_2": [
+  {
+   "point": "chapters/09-durable.md:127",
+   "note": "Right, and there is more: Python's own ConnectionError is tried again although it is an OSError too. The table says so."
+  },
+  {
+   "point": "the other 25 points",
+   "note": "Checked one by one before I changed something, those about behaviour by running them. All were right."
+  }
+ ],
+ "drawings": {
+  "file": "frontend/src/lesson/Diagrams.tsx",
+  "how": "For each function: replace old by new. Every old text stands exactly once inside its function, and no new text is longer (checked by a script on the file of today). I put all changes into a copy, bundled it and looked at a picture of the twelve drawings: no text leaves its box. LgAgenticRag was not on your list; one of its rows is old as well. The other drawings of the course (LgRun, LgReducer, LgRoute, LgJoin, LgSend, LgThreads, LgDurable, LgInterrupt, LgFork, LgStore, LgSubgraph, LgFunctional) agree with today's lessons. LgResearch comes as a whole function, because its number of boxes changes.",
+  "LgModelNode": [
+   {
+    "what": "row 2, note",
+    "old": "\"178 in, 18 out\"",
+    "new": "\"151 in, 21 out\""
+   },
+   {
+    "what": "row 3, box",
+    "old": "\"no_water, high, Gandhi Chowk\"",
+    "new": "\"no_water, Gandhi Chowk\""
+   },
+   {
+    "what": "row 4, box",
+    "old": "\"Python: HOURS[\\\"high\\\"] = 24\"",
+    "new": "\"Python: high, 24 hours\""
+   },
+   {
+    "what": "row 5, note",
+    "old": "\"88 in, 29 out\"",
+    "new": "\"87 in, 45 out\""
+   },
+   {
+    "what": "row 6, box",
+    "old": "\"\\\"...within the next 24 hours.\\\"\"",
+    "new": "\"\\\"...24 ghante ke andar...\\\"\""
+   },
+   {
+    "what": "aria label",
+    "old": "label=\"The Hindi complaint: triage asks the model for a Triage object, 178 tokens in and 18 out, and gets no_water, high, Gandhi Chowk; Python looks up 24 hours; draft_reply asks the model to write the reply, 88 tokens in and 29 out, and it promises within the next 24 hours\"",
+    "new": "label=\"The Hindi complaint: triage asks the model for a Triage object, 151 tokens in and 21 out, and gets no_water, Gandhi Chowk; Python looks up high and 24 hours; draft_reply asks the model to write the reply, 87 tokens in and 45 out, and it promises within 24 hours\""
+   }
+  ],
+  "LgSummary": [
+   {
+    "what": "numbers, trimmed",
+    "old": "const trimmed = [84, 129, 108, 122, 125, 110];",
+    "new": "const trimmed = [90, 147, 127, 135, 143, 130];"
+   },
+   {
+    "what": "numbers, summarised",
+    "old": "const summed = [84, 129, 169, 219, 190, 234];",
+    "new": "const summed = [90, 147, 201, 262, 218, 275];"
+   },
+   {
+    "what": "height of the bars (the highest is 275 now and would run into the legend)",
+    "old": "const scale = 0.62;",
+    "new": "const scale = 0.52;"
+   },
+   {
+    "what": "aria label",
+    "old": "label=\"Tokens sent per turn: trimmed 84, 129, 108, 122, 125, 110, while its state grows to 12 messages; summarised 84, 129, 169, 219, 190, 234, while its state drops back to 2 after the summary and ends at 6. Only the summarised one could read back the address\"",
+    "new": "label=\"Tokens sent per turn: trimmed 90, 147, 127, 135, 143, 130, while its state grows to 12 messages; summarised 90, 147, 201, 262, 218, 275, while its state drops back to 2 after the summary and ends at 6. Only the summarised one could read back the address\""
+   },
+   {
+    "what": "note 2",
+    "old": "summarised answered \"14 Tilak Nagar, lane 3 ... after 6 PM\".",
+    "new": "summarised answered \"14 Tilak Nagar, lane 3 ... after 6 pm\"."
+   }
+  ],
+  "LgAgentLoop": [
+   {
+    "what": "comment",
+    "old": "// Still (owner, 26 November): chapter 13's real runs for \"98220\", three of them.",
+    "new": "// Still (owner, 26 November): chapter 13's real runs for \"98220\", five of them."
+   },
+   {
+    "what": "aria label, last sentence",
+    "old": "In two of three runs the agent stopped after find_tickets and asked whether to fetch the statuses\"",
+    "new": "All five runs took this way, but the way is the choice of the model\""
+   },
+   {
+    "what": "note 1",
+    "old": "That was 1 run of 3. In the other 2, the agent stopped after",
+    "new": "All 5 runs took this way. But the way is the model's choice,"
+   },
+   {
+    "what": "note 2",
+    "old": "find_tickets and asked \"Would you like to know the status?\"",
+    "new": "and a small change in the system message can change it."
+   }
+  ],
+  "LgReflection": [
+   {
+    "what": "comment",
+    "old": "// Still (owner, 26 November): chapter 14's real run of \"When will my water come back?\", three drafts.",
+    "new": "// Still (owner, 26 November): chapter 14's real run of \"Will someone be here ...?\", three drafts."
+   },
+   {
+    "what": "row 1, box",
+    "old": "[\"draft 1\", \"\\\"visit between 8:00 to 11:00 tomorrow\\\"\", \"plain\"]",
+    "new": "[\"draft 1\", \"\\\"tomorrow morning, Wednesday, ...\\\"\", \"plain\"]"
+   },
+   {
+    "what": "row 3, box",
+    "old": "[\"draft 2\", \"\\\"...between 8:00 to 11:00 tomorrow\\\"\", \"plain\"]",
+    "new": "[\"draft 2\", \"crew assigned, visit not confirmed\", \"plain\"]"
+   },
+   {
+    "what": "row 4, box",
+    "old": "[\"check\", \"new_claim again: round 2 of 2\", \"highlight\"]",
+    "new": "[\"check\", \"a wrong alarm: round 2 of 2\", \"highlight\"]"
+   },
+   {
+    "what": "row 5, box",
+    "old": "[\"draft 3\", \"\\\"...between 8:00 to 11:00 tomorrow\\\"\", \"plain\"]",
+    "new": "[\"draft 3\", \"\\\"I can't confirm whether anyone...\\\"\", \"plain\"]"
+   },
+   {
+    "what": "row 6, box",
+    "old": "[\"check\", \"rounds over MAX_ROUNDS: hand_over\", \"accent\"]",
+    "new": "[\"check\", \"no problem found: the end\", \"accent\"]"
+   },
+   {
+    "what": "row 7, box",
+    "old": "[\"sent\", \"\\\"I have passed your question to a person\\\"\", \"copy\"]",
+    "new": "[\"sent\", \"draft 3: no wrong day, and no right one\", \"copy\"]"
+   },
+   {
+    "what": "aria label",
+    "old": "label=\"A real run: draft 1 said the crew visits tomorrow, the checker labelled it a new claim because the tool said Wednesday; draft 2 and draft 3 said tomorrow again; after two rounds the graph handed the citizen to a person instead of sending a wrong day\"",
+    "new": "label=\"A real run: draft 1 said the crew visits tomorrow, the checker labelled it a new claim because the tool said Wednesday; draft 2 gave no day, and the checker refused it by mistake; draft 3 passed and was sent, with no wrong day and with no right one\""
+   },
+   {
+    "what": "note",
+    "old": "The ceiling ended it; a clearer instruction fixed the cause.",
+    "new": "Two rewrites; a clearer instruction fixed the cause."
+   }
+  ],
+  "LgSupervisor": [
+   {
+    "what": "comment",
+    "old": "// Still (owner, 26 November): chapter 17's real runs, the solution and the task-only variant.",
+    "new": "// Still (owner, 26 November): chapter 17's real runs, ten of them with the solution."
+   },
+   {
+    "what": "row 2, box",
+    "old": "\"held the bill for a meter inspector\"",
+    "new": "\"held the August bill for inspection\""
+   },
+   {
+    "what": "aria label, second half",
+    "old": "In another run billing was sent twice. With the task-only variant, the supervisor's tasks invented a helpline number, and repairs booked the visit for that number\"",
+    "new": "Eight of ten runs went this way. In one billing was sent twice. In one both were sent twice, and a second visit was booked for the same meter\""
+   },
+   {
+    "what": "label under the boxes",
+    "old": ">other runs</text>",
+    "new": ">ten runs</text>"
+   },
+   {
+    "what": "note 1",
+    "old": "Solution: once, billing was sent twice.",
+    "new": "Eight went this way. In one,"
+   },
+   {
+    "what": "note 2",
+    "old": "Tasks only: the supervisor invented 1800-123-4567,",
+    "new": "billing was sent twice. In one, both offices were,"
+   },
+   {
+    "what": "note 3",
+    "old": "and repairs booked the visit for that number.",
+    "new": "and a second visit was booked for one meter."
+   }
+  ],
+  "LgStream": [
+   {
+    "what": "two of the four marks",
+    "old": "[2.27, \"first token\", 70], [3.09, \"done\", 104]",
+    "new": "[2.35, \"first token\", 70], [2.71, \"done\", 104]"
+   },
+   {
+    "what": "aria label",
+    "old": "the first token arrives at 2.27 seconds and the reply ends at 3.09 seconds with 73 chunks\"",
+    "new": "the first token arrives at 2.35 seconds and the reply ends at 2.71 seconds with 57 chunks\""
+   },
+   {
+    "what": "box 2, width",
+    "old": "w={1.27 * scale}",
+    "new": "w={1.35 * scale}"
+   },
+   {
+    "what": "box 3, place",
+    "old": "x={t(2.27)}",
+    "new": "x={t(2.35)}"
+   },
+   {
+    "what": "box 3, width and label (the box is narrower now, \"tokens\" would touch its border)",
+    "old": "w={0.82 * scale} h={26} label=\"tokens\"",
+    "new": "w={0.36 * scale} h={26} label=\"text\""
+   },
+   {
+    "what": "note 1",
+    "old": "Without streaming: nothing for 3.09 s. With it: the longest",
+    "new": "Without streaming: nothing for 2.71 s. With it: the longest"
+   },
+   {
+    "what": "note 2",
+    "old": "silence is 1.77 s, before the first of 73 chunks.",
+    "new": "silence is 1.85 s, before the first of 57 chunks."
+   }
+  ],
+  "LgMutation": [
+   {
+    "what": "note 1",
+    "old": "3 tests in 0.19 s, no model. Only one test notices this bug;",
+    "new": "3 tests in 0.52 s, no model. Only one test notices this bug;"
+   }
+  ],
+  "LgServer": [
+   {
+    "what": "row 1, box",
+    "old": "\"threads.create(): 01a214d7\"",
+    "new": "\"threads.create(): aa2740af\""
+   },
+   {
+    "what": "row 5, box",
+    "old": "\"thread 01a214d7: still 6 messages\"",
+    "new": "\"thread aa2740af: still 9 messages\""
+   },
+   {
+    "what": "aria label, begin",
+    "old": "label=\"The client creates thread 01a214d7,",
+    "new": "label=\"The client creates thread aa2740af,"
+   },
+   {
+    "what": "aria label, end",
+    "old": "the thread was still there with 6 messages, kept in the .langgraph_api folder\"",
+    "new": "the thread was still there with 9 messages, kept in the .langgraph_api folder\""
+   },
+   {
+    "what": "note",
+    "old": "langgraph dev keeps threads in .langgraph_api/store.pckl.",
+    "new": "langgraph dev keeps threads in the folder .langgraph_api."
+   }
+  ],
+  "LgDeepAgent": [
+   {
+    "what": "run, step 3",
+    "old": "[\"analyst: count_complaints x 8\", \"copy\"]",
+    "new": "[\"analyst: count_complaints\", \"copy\"]"
+   },
+   {
+    "what": "check 2",
+    "old": "[\"Gandhi Chowk pipe (1985)\", \"38: wrong, 41\", \"highlight\"]",
+    "new": "[\"Gandhi Chowk pipe (1985)\", \"41: right\", \"copy\"]"
+   },
+   {
+    "what": "check 3",
+    "old": "[\"Old Market pipe (1972)\", \"51: wrong, 54\", \"highlight\"]",
+    "new": "[\"North crew, 16+4 days\", \"18: wrong, 20\", \"highlight\"]"
+   },
+   {
+    "what": "check 4",
+    "old": "[\"1.2 km at 20 days per km\", \"20: wrong, 24\", \"highlight\"]",
+    "new": "[\"Tilak Nagar complaints\", \"26: left out\", \"highlight\"]"
+   },
+   {
+    "what": "aria label",
+    "old": "label=\"The planner read two files, handed the counting to the analyst, who called count_complaints eight times, and wrote the plan. Checking the plan: the complaint counts from Python are right; the pipe ages and crew days the planner worked out itself are wrong\"",
+    "new": "label=\"The planner read two files, handed the counting to the analyst, who called count_complaints once, and wrote the plan. Checking the plan: counts and ages are right; it fits 20 days of work into the North crew's 18; Tilak Nagar's 26 complaints are left out\""
+   }
+  ],
+  "LgAgenticRag": [
+   {
+    "what": "row 1, last box",
+    "old": "[\"tanker\", [\"search\", \"grade: yes\", \"from the rule\"], \"copy\"]",
+    "new": "[\"tanker\", [\"search\", \"grade: yes\", \"rule + person\"], \"copy\"]"
+   },
+   {
+    "what": "aria label, first half",
+    "old": "the tanker and roof questions were searched once, graded relevant and answered from the rule;",
+    "new": "the tanker and roof questions were searched once and answered from a rule, a point left open;"
+   }
+  ],
+  "LgResearch": [
+   {
+    "what": "the whole function",
+    "old": "function LgResearch() { ... }",
+    "new": "function LgResearch() {\n  // Still (owner, 26 November): chapter 23's real run: 4 questions, 4 researchers, 1 draft, a clean review.\n  return (\n    <Svg viewBox=\"0 0 440 296\" label=\"The planner wrote four questions; four researchers ran in parallel, each returning a Finding; the writer wrote draft 1; the review found a real source in every paragraph, and the run ended. A review that finds a problem sends the draft back to the writer, once\">\n      <Box x={8} y={4} w={424} h={38} label=\"plan: 4 questions\" tone=\"plain\" />\n      {[0, 1, 2, 3].map((i) => (\n        <g key={i}>\n          <Arrow x1={220} y1={42} x2={58 + i * 108} y2={60} />\n          <Box x={8 + i * 108} y={60} w={100} h={36} label={`R${i + 1}`} tone=\"accent\" />\n          <Arrow x1={58 + i * 108} y1={96} x2={220} y2={114} />\n        </g>\n      ))}\n      <Box x={8} y={114} w={424} h={38} label=\"findings (operator.add): 4\" tone=\"copy\" />\n      <Arrow x1={111} y1={152} x2={111} y2={170} />\n      <Box x={8} y={170} w={206} h={38} label=\"write: draft 1\" tone=\"plain\" />\n      <Arrow x1={214} y1={189} x2={226} y2={189} />\n      <Box x={226} y={170} w={206} h={38} label=\"review: all cited\" tone=\"copy\" />\n      <Arrow x1={329} y1={208} x2={329} y2={226} />\n      <Box x={8} y={226} w={424} h={38} label=\"end: the report, for the engineer\" tone=\"accent\" />\n      <text className=\"dg-note\" x={8} y={286}>With a problem, the draft goes back to write, once.</text>\n    </Svg>\n  );\n}\n"
+   }
+  ],
+  "LgCapstone": [
+   {
+    "what": "nothing to change",
+    "old": "",
+    "new": "",
+    "note": "Every text of this drawing is true for today's run as well: the four rows, both notes and the aria label. The fourth message of today's conversation, \"Any news?\", reaches no part of the desk; the caption in the lesson says why it is not in the drawing."
+   }
   ]
  },
- "model_spend_note": "0.33 dollars of the 0.40, as the gateway counted it: 3,754 calls and 2.51 million tokens stand on my test account (0.3445 dollars, 0.0167 of them from before I began). That is more tokens than the 1.5 million of the brief, and less money. It went into the captures of all chapters with a model, the counted rates (chapters 5, 7, 10, 14, 17, 22 and 23: 7 to 30 runs each) and two rounds of the lesson commands. Checks never call a real model."
+ "model_spend_note_round_2": "0.07 dollars in round 2 (limit 0.20): my test account stood at 0.3445 dollars at its start and stands at 0.4122 now. It went into the new steps of chapters 13, 17 and 21, the counted runs of chapters 12 and 17, and one run of all commands."
 }

@@ -189,7 +189,7 @@ Press **Check**.
 Run the program again and read its output slowly. It is the auditor's report:
 
 ```bash run
-python main.py
+cd /workspace/11-time-travel && python main.py
 ```
 
 ```text

@@ -168,7 +168,7 @@ The node itself did not change for this. It still calls `invoke`. LangGraph noti
 lets the model stream.
 
 :::diagram{name="lg-stream"}
-An earlier run on a time line: what the citizen would see, and when.
+One run on a time line: what the citizen sees, and when.
 :::
 :::
 
@@ -271,8 +271,41 @@ Streaming is about how the waiting feels: an early sign of progress, and a reply
 **To the browser.** A web server turns these events into Server-Sent Events or websocket messages; chapter 21's server
 does it for you, and its client library streams the same modes.
 
-**Async.** `async for mode, chunk in app.astream(...)` does the same inside an async web framework, without blocking
-other requests.
+**Two citizens at once.** A web server has many conversations open at the same time. While one of them waits for the model, the others
+must go on. `astream` is `stream` for this case (chapter 9 showed what `async` does):
+
+```bash run
+cd /workspace/18-streaming && python - <<'EOF'
+import asyncio, time
+from stream import build_graph
+
+app, start = build_graph(), time.monotonic()
+
+async def screen(phone):
+    async for mode, chunk in app.astream({"phone": phone}, stream_mode=["custom", "updates"]):
+        news = chunk["progress"] if mode == "custom" else "done: " + ", ".join(chunk)
+        print(f"[{time.monotonic() - start:.1f}s] {phone} | {news}")
+
+async def both():
+    await asyncio.gather(screen("98220"), screen("70300"))
+
+asyncio.run(both())
+EOF
+```
+
+```text
+[0.0s] 98220 | finding your tickets
+[0.0s] 70300 | finding your tickets
+[0.5s] 98220 | found 2, checking the crew schedule
+[0.5s] 70300 | found 1, checking the crew schedule
+[1.0s] 98220 | done: lookup
+[1.0s] 70300 | done: lookup
+[2.6s] 70300 | done: reply
+[2.9s] 98220 | done: reply
+```
+
+One program, two streams, and nobody waits for the other. Your nodes stay as they are. In an async run, LangGraph puts an ordinary
+node into a thread of its own, so its `time.sleep` holds up nobody else.
 
 **Subgraphs.** Add `subgraphs=True` to see events from inside subgraphs too, each with its namespace (chapter 16).
 
@@ -289,7 +322,8 @@ You can now:
 - send progress events from inside a node with `get_stream_writer`;
 - stream several modes at once and tell them apart;
 - show a model's reply piece by piece, only from the node that talks to the citizen;
-- measure what streaming changes: the time to the first sign of life, not the total time.
+- measure what streaming changes: the time to the first sign of life, not the total time;
+- stream to two people at once with `astream` ("Go deeper").
 
 Next, chapter 19: the Functional API, the same durable machinery in plain Python functions.
 

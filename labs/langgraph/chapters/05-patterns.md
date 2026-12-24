@@ -155,7 +155,7 @@ Press **Check**.
 
 :::step{type=try title="A join, a rewrite, and a loop that gives up"}
 ```bash run
-python main.py
+cd /workspace/05-patterns && python main.py
 ```
 
 One of our runs (your notice will be worded differently):

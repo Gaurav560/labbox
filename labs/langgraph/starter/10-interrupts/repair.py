@@ -29,13 +29,13 @@ def model():
     return init_chat_model("openai:ai-chat", temperature=0)
 
 
+def needs_approval(state: Repair) -> str:
+    return "write_brief" if state["estimate"] > APPROVAL_OVER else "schedule"
+
+
 def write_brief(state: Repair) -> dict:
     facts = f"Work: {state['work']}\nStreet: {state['street']}\nEstimate: Rs {state['estimate']:,}"
     return {"brief": model().invoke([SystemMessage(BRIEF), HumanMessage(facts)]).content}
-
-
-def needs_approval(state: Repair) -> str:
-    return "approval" if state["estimate"] > APPROVAL_OVER else "schedule"
 
 
 def approval(state: Repair) -> dict:
@@ -62,8 +62,8 @@ def build_graph(checkpointer):
     graph = StateGraph(Repair)
     for name, node in [("write_brief", write_brief), ("approval", approval), ("schedule", schedule), ("refuse", refuse)]:
         graph.add_node(name, node)
-    graph.add_edge(START, "write_brief")
-    graph.add_conditional_edges("write_brief", needs_approval, ["approval", "schedule"])
+    graph.add_conditional_edges(START, needs_approval, ["write_brief", "schedule"])
+    graph.add_edge("write_brief", "approval")
     graph.add_conditional_edges("approval", after_approval, ["schedule", "refuse"])
     graph.add_edge("schedule", END)
     graph.add_edge("refuse", END)

@@ -183,7 +183,7 @@ Press **Check**.
 
 :::step{type=try title="Four complaints, four paths"}
 ```bash run
-python main.py
+cd /workspace/03-branches && python main.py
 ```
 
 ```text

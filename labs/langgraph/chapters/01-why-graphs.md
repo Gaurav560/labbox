@@ -188,7 +188,7 @@ no node names at all.
 Run `main.py` again. The line `steps:` now shows your list:
 
 ```bash run
-python main.py
+cd /workspace/01-why-graphs && python main.py
 ```
 
 Press **Check**.
@@ -198,7 +198,7 @@ Press **Check**.
 Read what your program prints from top to bottom:
 
 ```bash run
-python main.py
+cd /workspace/01-why-graphs && python main.py
 ```
 
 ```text
