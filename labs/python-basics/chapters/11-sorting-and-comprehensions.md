@@ -142,6 +142,64 @@ bus
 You will use this again in chapter 16 (the biggest expense in a pocket) and in the capstone.
 :::
 
+:::step{type=try title="zip and enumerate: two lists side by side, and a number in front" file="11-sorting-and-comprehensions/top_list.py" line="2-10"}
+Something you have sorted often ends up as a **top list**: 1 rent, 2 books, 3 bus. And data does not always arrive as
+dictionaries. Sometimes the names stand in one list, and the amounts in another. Python has a small helper for each of the
+two. Open `top_list.py`:
+
+```python
+names = ["books", "rent", "bus"]
+amounts = [120, 9000, 40]
+
+for name, amount in zip(names, amounts):
+    print(name, "cost", amount)
+
+pairs = sorted(zip(names, amounts), key=lambda pair: -pair[1])
+for place, pair in enumerate(pairs, start=1):
+    print(place, pair[0], pair[1])
+```
+
+```bash run
+cd /workspace/11-sorting-and-comprehensions && python3 top_list.py
+```
+
+```text
+books cost 120
+rent cost 9000
+bus cost 40
+1 rent 9000
+2 books 120
+3 bus 40
+```
+
+1. **`zip(names, amounts)`** goes through both lists at the same time. The first lap gets the first item of each, the
+   second lap the second item of each. The two arrive as a tuple, so you can unpack them (chapter 10) right in the `for`
+   line: `for name, amount in ...`.
+2. Such pairs can be sorted like anything else. `pair[1]` is the amount, and the minus puts the biggest first.
+3. **`enumerate(pairs, start=1)`** counts along while the loop runs: every lap gets a number and an item. Without
+   `start=1` it begins at 0, like the positions of a list.
+
+In chapter 5 you wrote `for i in range(len(week))` to have the position and the amount. Now you can write
+`for i, amount in enumerate(week):` and get both at once. That is how you will see it in most Python code.
+
+`zip` has one habit you must know. Here the amount of the bus is missing:
+
+```bash run
+cd /workspace/11-sorting-and-comprehensions && python3 -c "names = ['books', 'rent', 'bus']; amounts = [120, 9000]; print(list(zip(names, amounts))); print(list(zip(names, amounts, strict=True)))"
+```
+
+```text
+[('books', 120), ('rent', 9000)]
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ValueError: zip() argument 2 is shorter than argument 1
+```
+
+`zip` stops where the shorter list ends, and it does not say a word: the bus is simply gone. With `strict=True` Python
+refuses instead. Write it whenever both lists must have the same length. (`list(...)` is only there to show the pairs: by
+itself, `zip` hands them out one by one, when a loop asks for them.)
+:::
+
 :::step{type=concept title="List comprehensions: a loop in one line"}
 Here is a loop you can already write, and the same thing as a **list comprehension**:
 
@@ -288,6 +346,7 @@ You can now:
 - Sort by anything with `key=`, biggest first with `reverse=True` or a minus sign, and by two rules with a tuple.
 - Sort names that mix capital and small letters with `key=str.lower`.
 - Pick the biggest or smallest item with `max` and `min` and a `key`.
+- Go through two lists side by side with `zip`, and number the laps of a loop with `enumerate`.
 - Write tiny functions inline with `lambda`.
 - Turn a filter-and-collect loop into one line: `[expr for x in items if condition]`.
 - Know when a plain loop is clearer than a clever comprehension.

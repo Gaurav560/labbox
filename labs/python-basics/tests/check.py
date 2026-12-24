@@ -1,7 +1,9 @@
-"""Hidden checks for chapters 7 to 10, 13 to 15, 19 and 20 of Python from zero. Prints one @@RESULT line per task.
-The other chapters are in checks.py; run_checks.sh starts the right one."""
+"""Hidden checks for chapters 7 to 10, 13 to 15, 19 and 20 of Python from zero. The other chapters are in checks.py.
+
+Prints one @@RESULT line per task. LABBOX_CHAPTER (set by LabBox) limits the run to one chapter, so that a mistake in the
+file of one chapter (an endless loop, a leftover exit()) never stops the check of another.
+"""
 import ast
-import importlib
 import inspect
 import json
 import os
@@ -10,15 +12,11 @@ import sys
 import tempfile
 import traceback
 
-# Before the learner's folders are on the path:
-from tips import an, called, early_return, in_loop, in_place_slip, none_tip, sentence, text_tip, waiting
+from tips import (CRASH, W, an, broad_except, broad_tip, called, early_return, ended_with, get_func, in_loop, in_place_slip,
+                  last_line, load, nodes, none_tip, python_says, sentence, stop_endless_loops, text_tip, waiting)
 
-sys.path.insert(0, "/check/workspace")
-# Every chapter has its own folder. (The number in a folder's name is not always the chapter's: 12-functions-in-depth is chapter 13.)
-for _folder in ("07-strings", "08-lists", "09-dictionaries", "10-tuples-and-sets", "12-functions-in-depth",
-                "13-errors", "14-files", "19-capstone"):
-    sys.path.insert(0, f"/check/workspace/{_folder}")
 sys.dont_write_bytecode = True
+TMP = tempfile.mkdtemp(prefix="labbox-check-")
 
 
 # Content standard: a pass teaches (one line on what went right), a failure says what to try.
@@ -52,29 +50,11 @@ def report(task: str, passed: bool, message: str, expected=None, actual=None) ->
     print("@@RESULT " + json.dumps(result), flush=True)
 
 
-def load(module_name: str):
-    """Import a user module. Returns (module, error_message)."""
-    try:
-        return importlib.import_module(module_name), None
-    except SyntaxError as e:
-        return None, f"{module_name}.py has a syntax error on line {e.lineno}: {sentence(e.msg)} Run it in the terminal to see where."
-    except ModuleNotFoundError as e:
-        if e.name == module_name:
-            return None, f"Could not find {module_name}.py in your workspace"
-        traceback.print_exc()
-        return None, f"{module_name}.py failed to import: {e}"
-    except Exception as e:
-        traceback.print_exc()
-        return None, f"{module_name}.py crashed while importing: {type(e).__name__}: {e}"
-
-
-def get_func(module, module_err, name: str):
-    if module is None:
-        return None, module_err
-    fn = getattr(module, name, None)
-    if not callable(fn):
-        return None, f"No function named {name} was found"
-    return fn, None
+def tmp_file(name: str, text: str) -> str:
+    path = os.path.join(TMP, name)
+    with open(path, "w") as f:
+        f.write(text)
+    return path
 
 
 def advice(task: str, args, got, expected, fn=None) -> str:
@@ -132,6 +112,8 @@ def _specific(task: str, args, got, expected, fn=None) -> str:
         return "The right items, but the task wants a sorted list: sorted(...) gives back a list."
     if task == "min_max" and args[0] and got in (min(args[0]), max(args[0])):
         return "That is one answer. Give back two at once, with a comma between them: the smallest and the largest."
+    if task == "min_max" and isinstance(got, tuple) and made_up(got, args[0]):
+        return made_up(got, args[0])
     if task == "min_max" and args[0] and got == (args[0][0], args[0][-1]):
         return "Those are the first and the last number, not the smallest and the largest."
     if task == "min_max" and isinstance(got, list) and tuple(got) == expected:
@@ -142,11 +124,46 @@ def _specific(task: str, args, got, expected, fn=None) -> str:
         return "The right values, but in a list. Without the square brackets, two values after return make a tuple."
     if task == "safe_sum" and isinstance(got, (int, float)):
         return "Two answers are wanted: the total, and the list of the values that were not numbers."
+    if task == "safe_sum" and isinstance(got, tuple) and len(got) == 2 and isinstance(got[1], list):
+        return _safe_sum_tip(args[0], *got, *expected, fn)
     if task == "fix_budget" and isinstance(got, list) and got != expected and sorted(got) == expected:
         return "The right categories, in another order: the result is always a sorted list."
     if task == "fix_budget" and isinstance(got, list) and any(args[0].get(c) == args[1].get(c) for c in got):
         return "Spending exactly the budget is not over: look at the comparison."
     return ""
+
+
+def made_up(got, numbers) -> str:
+    """The tip for a search that began with 0 or 999999 and never let go of it, or an empty text."""
+    strange = [x for x in got if x not in numbers]
+    return (f"{strange[0]!r} is not one of the numbers. A search starts with the first number of the list, not with a number of your own: "
+            "every other number is then compared with a real one.") if strange else ""
+
+
+def _safe_sum_tip(values: list, total, bad: list, want_total: float, want_bad: list, fn) -> str:
+    """safe_sum gave two answers, but not the right ones: which of the known slips is it?"""
+    broad = broad_except(fn, other="to_number")
+    if early_return(fn):
+        return early_return(fn)
+    if any(isinstance(n, (ast.For, ast.While)) for t in nodes(fn, ast.Try) for n in ast.walk(t)):
+        return ("The loop stopped at the first bad value, because the try stands around the whole loop. Put the try inside the loop: "
+                "then every value gets a try of its own.")
+    if in_loop(fn, ast.Break):
+        return "break ends the whole loop at the first bad value. Leave it out: after the except, the loop goes on by itself."
+    if bad == values != want_bad:
+        return "Every value landed in the list of bad ones, the good ones too. " + (
+            f"Something in your try fails each time, and {broad.rstrip(':')} hides what it is. Write except ValueError: there and run it "
+            "again: then Python shows the real error." if broad else "Is to_number finished? It raises a ValueError for each of them.")
+    if any(b not in values for b in bad):
+        return "The list should hold the bad values just as they came in, such as 'x', and not a message or an error about them."
+    if bad == want_bad:
+        return "The list is right, the total is not. Add every good value to the total so far, with +=."
+    return "The total is right, the list is not." if total == want_total else ""
+
+
+def name_it(broad: str) -> str:
+    """What is left to do when every answer is right, but an except catches everything. An empty text when none does."""
+    return f"The answers are right, and one thing is left. {broad_tip(broad, 'except ValueError:')}" if broad else ""
 
 
 def crash_tip(task: str, args, e: Exception, fn=None) -> str:
@@ -168,8 +185,8 @@ def crash_tip(task: str, args, e: Exception, fn=None) -> str:
     return "Run it in the terminal to see the line."
 
 
-def run_cases(task: str, fn, err, cases) -> None:
-    """cases: list of (args, expected). Reports first failure."""
+def run_cases(task: str, fn, err, cases, left: str = "") -> None:
+    """cases: list of (args, expected). Reports first failure. left: what is still to do when every answer is right."""
     if fn is None:
         report(task, False, err)
         return
@@ -183,128 +200,125 @@ def run_cases(task: str, fn, err, cases) -> None:
                 tip = advice(task, args, got, expected, fn)
                 report(task, False, f"{msg} {tip}" if tip else msg, repr(expected), repr(got))
                 return
-        report(task, True, "ok")
-    except Exception as e:
+        report(task, not left, left or "ok")
+    except CRASH as e:
         traceback.print_exc()
-        report(task, False, f"{call} raised {sentence(f'{type(e).__name__}: {e}')} {crash_tip(task, args, e, fn)}")
+        report(task, False, f"{call} raised {python_says(e)} {crash_tip(task, args, e, fn)}")
 
-
-# Chapters 1 to 6, 11, 12 and 16 to 18 are checked by checks.py.
 
 # ---------- chapter 7: strings ----------
-txt_mod, txt_err = load("text_tools")
 
-fn, err = get_func(txt_mod, txt_err, "clean_name")
-run_cases("clean_name", fn, err, [
-    (("  riya   SHARMA ",), "Riya Sharma"), (("ARJUN",), "Arjun"), (("   ",), ""), (("meera\tnair",), "Meera Nair"),
-    (("a b",), "A B"), (("priya",), "Priya"),
-])
+def strings() -> None:
+    txt_mod, txt_err = load("07-strings", "text_tools")
 
-fn, err = get_func(txt_mod, txt_err, "count_words")
-run_cases("count_words", fn, err, [
-    (("Python is fun",), 3), (("  lots   of   spaces  ",), 3), (("",), 0), (("hello, world",), 2), (("one",), 1),
-    (("tab\tand\nnew line",), 4),
-])
+    fn, err = get_func(txt_mod, txt_err, "clean_name")
+    run_cases("clean_name", fn, err, [
+        (("  riya   SHARMA ",), "Riya Sharma"), (("ARJUN",), "Arjun"), (("   ",), ""), (("meera\tnair",), "Meera Nair"),
+        (("a b",), "A B"), (("priya",), "Priya"),
+    ])
+
+    fn, err = get_func(txt_mod, txt_err, "count_words")
+    run_cases("count_words", fn, err, [
+        (("Python is fun",), 3), (("  lots   of   spaces  ",), 3), (("",), 0), (("hello, world",), 2), (("one",), 1),
+        (("tab\tand\nnew line",), 4),
+    ])
+
 
 # ---------- chapter 8: lists ----------
-# Content standard: a failure says what happened, why, and what to try; a pass says what went right.
-lst_mod, lst_err = load("lists")
 
-fn, err = get_func(lst_mod, lst_err, "remove_duplicates")
-if fn is None:
-    report("remove_duplicates", False, err)
-else:
-    try:
-        for items, expected in [([3, 1, 3, 2, 1], [3, 1, 2]), (["rice", "cookie", "rice"], ["rice", "cookie"]), ([], []),
-                                ([5, 5, 5], [5]), ([2, 1], [2, 1])]:
-            given = list(items)
-            call = f"remove_duplicates({items!r})"
-            got = fn(given)
-            if got == expected and given != items:
-                msg = (f"{call} gave the right list, but the list it was given changed too: it is now {given!r}. Start with "
-                       "an empty list, and append to that.")
-            elif got == expected:
-                continue
-            elif got is None:
-                msg = f"{call} gave None. {none_tip(fn)}"
-            elif not isinstance(got, list):
-                kind = type(got).__name__
-                why = {"set": "A set has no order, so the first-come order is lost.", "tuple": "The task wants a list.",
-                       "dict": "Its keys are in the right order, but the task wants a list."}.get(kind, "The task wants a list.")
-                msg = (f"{call} gave {got!r}, {an(kind)}. {why} Build a new list with a loop and append, as in the worked "
-                       "example.")
-            elif sorted(map(str, got)) == sorted(map(str, expected)) and got != expected:
-                msg = (f"{call} gave {got!r}: the right items, but in a different order. A set loses the order; "
-                       "build the result with a loop and append, as in the worked example.")
-            elif len(got) > len(expected):
-                msg = f"{call} gave {got!r}: some items appear twice. Append an item only when it is not in the result yet."
-            elif got == [i for i in items if items.count(i) == 1]:
-                msg = f"{call} gave {got!r}: only what was there once. Every item belongs in the answer, one time each."
-            elif early_return(fn):
-                msg = f"{call} gave {got!r}, but it should be {expected!r}. {early_return(fn)}"
-            else:
-                msg = f"{call} gave {got!r}, but it should be {expected!r}."
-            report("remove_duplicates", False, msg, repr(expected), repr(got))
-            break
-        else:
-            report("remove_duplicates", True, "Nice: each item once, and the original order kept. "
-                   + ("That loop-and-append pattern is one you will use in almost every program." if called(fn, "append") else
-                      "The loop with append from the worked example does the same, and you will meet it in almost every program."))
-    except Exception as e:
-        traceback.print_exc()
-        tip = (in_place_slip(fn) if "NoneType" in str(e) else "") or "See Output for the line."
-        report("remove_duplicates", False, f"{call} raised {type(e).__name__}: {e}. {tip}")
+def lists() -> None:
+    lst_mod, lst_err = load("08-lists", "lists")
 
-fn, err = get_func(lst_mod, lst_err, "top_n")
-if fn is None:
-    report("top_n", False, err)
-else:
-    try:
-        marks = [72, 45, 90, 66]
-        got = fn(marks, 2)
-        if marks != [72, 45, 90, 66]:
-            start = ("The answer is right, but top_n" if got == [90, 72] else "top_n gave back None, and it" if got is None
-                     else f"top_n([72, 45, 90, 66], 2) gave {got!r}, and it")
-            why = (".sort() sorts the list itself and gives back None; sorted() makes a new one. Try sorted()." if called(fn, "sort")
-                   else "Work on a list of your own: sorted() makes a new one, and so does numbers.copy().")
-            report("top_n", False, f"{start} changed the list it was given: the caller's list is now {marks}. {why}",
-                   "[72, 45, 90, 66]", repr(marks))
-        else:
-            for args, expected in [(([72, 45, 90, 66], 2), [90, 72]), (([5, 1], 5), [5, 1]), (([3, 1, 2], 0), []),
-                                   (([], 3), []), (([4, 4, 1], 2), [4, 4])]:
-                got = fn(*args)
-                if got != expected:
-                    call = f"top_n({args[0]!r}, {args[1]!r})"
-                    if got is None:
-                        msg = f"{call} gave None. {none_tip(fn)}"
-                    elif isinstance(got, list) and got != expected and got == sorted(expected):
-                        msg = f"{call} gave {got!r}: the right numbers, but the biggest should come first."
-                    elif isinstance(got, list) and got == sorted(set(args[0]), reverse=True)[: args[1]]:
-                        msg = f"{call} gave {got!r}, but it should be {expected!r}: a set keeps only one of two equal numbers."
-                    elif isinstance(got, list) and got and got == sorted(args[0])[: args[1]]:
-                        msg = f"{call} gave {got!r}: smallest first. Ask sorted() for the biggest first with reverse=True."
-                    elif isinstance(got, list) and len(got) != len(expected):
-                        msg = f"{call} gave {len(got)} numbers but should give {len(expected)}. A slice like [:n] keeps the first n."
-                    else:
-                        msg = f"{call} gave {got!r}, but it should be {expected!r}."
-                    report("top_n", False, msg, repr(expected), repr(got))
-                    break
+    fn, err = get_func(lst_mod, lst_err, "remove_duplicates")
+    if fn is None:
+        report("remove_duplicates", False, err)
+    else:
+        try:
+            for items, expected in [([3, 1, 3, 2, 1], [3, 1, 2]), (["rice", "cookie", "rice"], ["rice", "cookie"]), ([], []),
+                                    ([5, 5, 5], [5]), ([2, 1], [2, 1])]:
+                given = list(items)
+                call = f"remove_duplicates({items!r})"
+                got = fn(given)
+                if got == expected and given != items:
+                    msg = (f"{call} gave the right list, but the list it was given changed too: it is now {given!r}. Start with "
+                           "an empty list, and append to that.")
+                elif got == expected:
+                    continue
+                elif got is None:
+                    msg = f"{call} gave None. {none_tip(fn)}"
+                elif not isinstance(got, list):
+                    kind = type(got).__name__
+                    why = {"set": "A set has no order, so the first-come order is lost.", "tuple": "The task wants a list.",
+                           "dict": "Its keys are in the right order, but the task wants a list."}.get(kind, "The task wants a list.")
+                    msg = (f"{call} gave {got!r}, {an(kind)}. {why} Build a new list with a loop and append, as in the worked "
+                           "example.")
+                elif sorted(map(str, got)) == sorted(map(str, expected)) and got != expected:
+                    msg = (f"{call} gave {got!r}: the right items, but in a different order. A set loses the order; "
+                           "build the result with a loop and append, as in the worked example.")
+                elif len(got) > len(expected):
+                    msg = f"{call} gave {got!r}: some items appear twice. Append an item only when it is not in the result yet."
+                elif got == [i for i in items if items.count(i) == 1]:
+                    msg = f"{call} gave {got!r}: only what was there once. Every item belongs in the answer, one time each."
+                elif early_return(fn):
+                    msg = f"{call} gave {got!r}, but it should be {expected!r}. {early_return(fn)}"
+                else:
+                    msg = f"{call} gave {got!r}, but it should be {expected!r}."
+                report("remove_duplicates", False, msg, repr(expected), repr(got))
+                break
             else:
-                report("top_n", True, "Well done: the biggest first, and the caller's list left exactly as it was. "
-                       "Leaving inputs alone is a habit good developers are known for.")
-    except Exception as e:
-        traceback.print_exc()
-        report("top_n", False, f"top_n raised {type(e).__name__}: {e}. See Output for the line.")
+                report("remove_duplicates", True, "Nice: each item once, and the original order kept. "
+                       + ("That loop-and-append pattern is one you will use in almost every program." if called(fn, "append") else
+                          "The loop with append from the worked example does the same, and you will meet it in almost every program."))
+        except CRASH as e:
+            traceback.print_exc()
+            tip = (in_place_slip(fn) if "NoneType" in str(e) else "") or "See Output for the line."
+            report("remove_duplicates", False, f"{call} raised {python_says(e)} {tip}")
+
+    fn, err = get_func(lst_mod, lst_err, "top_n")
+    if fn is None:
+        report("top_n", False, err)
+    else:
+        try:
+            marks = [72, 45, 90, 66]
+            got = fn(marks, 2)
+            if marks != [72, 45, 90, 66]:
+                start = ("The answer is right, but top_n" if got == [90, 72] else "top_n gave back None, and it" if got is None
+                         else f"top_n([72, 45, 90, 66], 2) gave {got!r}, and it")
+                why = (".sort() sorts the list itself and gives back None; sorted() makes a new one. Try sorted()." if called(fn, "sort")
+                       else "Work on a list of your own: sorted() makes a new one, and so does numbers.copy().")
+                report("top_n", False, f"{start} changed the list it was given: the caller's list is now {marks}. {why}",
+                       "[72, 45, 90, 66]", repr(marks))
+            else:
+                for args, expected in [(([72, 45, 90, 66], 2), [90, 72]), (([5, 1], 5), [5, 1]), (([3, 1, 2], 0), []),
+                                       (([], 3), []), (([4, 4, 1], 2), [4, 4]), (([-5, -1, -3], 2), [-1, -3])]:
+                    got = fn(*args)
+                    if got != expected:
+                        call = f"top_n({args[0]!r}, {args[1]!r})"
+                        if got is None:
+                            msg = f"{call} gave None. {none_tip(fn)}"
+                        elif isinstance(got, list) and got != expected and got == sorted(expected):
+                            msg = f"{call} gave {got!r}: the right numbers, but the biggest should come first."
+                        elif isinstance(got, list) and got == sorted(set(args[0]), reverse=True)[: args[1]]:
+                            msg = f"{call} gave {got!r}, but it should be {expected!r}: a set keeps only one of two equal numbers."
+                        elif isinstance(got, list) and got and got == sorted(args[0])[: args[1]]:
+                            msg = f"{call} gave {got!r}: smallest first. Ask sorted() for the biggest first with reverse=True."
+                        elif isinstance(got, list) and made_up(got, args[0]):
+                            msg = f"{call} gave {got!r}, but it should be {expected!r}. {made_up(got, args[0])}"
+                        elif isinstance(got, list) and len(got) != len(expected):
+                            msg = f"{call} gave {len(got)} numbers but should give {len(expected)}. A slice like [:n] keeps the first n."
+                        else:
+                            msg = f"{call} gave {got!r}, but it should be {expected!r}."
+                        report("top_n", False, msg, repr(expected), repr(got))
+                        break
+                else:
+                    report("top_n", True, "Well done: the biggest first, and the caller's list left exactly as it was. "
+                           "Leaving inputs alone is a habit good developers are known for.")
+        except CRASH as e:
+            traceback.print_exc()
+            report("top_n", False, f"top_n raised {python_says(e)} See Output for the line.")
+
 
 # ---------- chapter 9: dictionaries ----------
-dct_mod, dct_err = load("dict_tools")
-
-fn, err = get_func(dct_mod, dct_err, "count_letters")
-run_cases("count_letters", fn, err, [
-    (("Hello!",), {"h": 1, "e": 1, "l": 2, "o": 1}), (("A a",), {"a": 2}), (("123 ?!",), {}), (("",), {}),
-    (("Mississippi",), {"m": 1, "i": 4, "s": 4, "p": 2}),
-])
-
 
 def same_values(task, fn, err, cases):
     """Like run_cases, but 200 and 200.0 count as the same answer."""
@@ -332,64 +346,54 @@ def same_values(task, fn, err, cases):
         traceback.print_exc()
         report(task, False, f"{fn.__name__} raised KeyError: {e}. The first time a category shows up it is not in the dictionary "
                "yet: ask with get and a default of 0.")
-    except Exception as e:
+    except CRASH as e:
         traceback.print_exc()
-        report(task, False, f"{fn.__name__} raised {type(e).__name__}: {e}. Run it in the terminal to see the line.")
+        report(task, False, f"{fn.__name__} raised {python_says(e)} Run it in the terminal to see the line.")
 
 
 EXPENSES = [{"category": "food", "amount": 120}, {"category": "travel", "amount": 40}, {"category": "food", "amount": 80}]
-fn, err = get_func(dct_mod, dct_err, "total_by_category")
-same_values("total_by_category", fn, err, [
-    ((EXPENSES,), {"food": 200, "travel": 40}), (([],), {}),
-    (([{"category": "fun", "amount": 120.5}, {"category": "fun", "amount": 0.5}],), {"fun": 121.0}),
-    (([{"category": "rent", "amount": 9000}],), {"rent": 9000}),
-])
+
+
+def dictionaries() -> None:
+    dct_mod, dct_err = load("09-dictionaries", "dict_tools")
+
+    fn, err = get_func(dct_mod, dct_err, "count_letters")
+    run_cases("count_letters", fn, err, [
+        (("Hello!",), {"h": 1, "e": 1, "l": 2, "o": 1}), (("A a",), {"a": 2}), (("123 ?!",), {}), (("",), {}),
+        (("Mississippi",), {"m": 1, "i": 4, "s": 4, "p": 2}),
+    ])
+
+    fn, err = get_func(dct_mod, dct_err, "total_by_category")
+    same_values("total_by_category", fn, err, [
+        ((EXPENSES,), {"food": 200, "travel": 40}), (([],), {}),
+        (([{"category": "fun", "amount": 120.5}, {"category": "fun", "amount": 0.5}],), {"fun": 121.0}),
+        (([{"category": "rent", "amount": 9000}],), {"rent": 9000}),
+    ])
+
 
 # ---------- chapter 10: tuples and sets ----------
-st_mod, st_err = load("sets_tuples")
 
-fn, err = get_func(st_mod, st_err, "common_items")
-run_cases("common_items", fn, err, [
-    ((["bread", "cookie", "mint"], ["mint", "bread", "jelly"]), ["bread", "mint"]), (([1, 2, 2, 3], [2, 2, 4]), [2]),
-    (([1, 2], [3, 4]), []), (([], [1]), []), (([3, 2, 1], [1, 2, 3]), [1, 2, 3]),
-])
+def tuples_and_sets() -> None:
+    st_mod, st_err = load("10-tuples-and-sets", "sets_tuples")
 
-fn, err = get_func(st_mod, st_err, "min_max")
-run_cases("min_max", fn, err, [
-    (([72, 45, 90],), (45, 90)), (([7],), (7, 7)), (([],), (None, None)), (([-3, -10, 4.5],), (-10, 4.5)),
-])
+    fn, err = get_func(st_mod, st_err, "common_items")
+    run_cases("common_items", fn, err, [
+        # First the two that never come out sorted by luck. Python gives the numbers 8, 1, 3 of a set in exactly this order.
+        (([1, 8, 3], [8, 3, 5, 1]), [1, 3, 8]),
+        ((["rice", "mint", "salt", "eggs", "bread", "oil", "jam", "corn"], ["corn", "salt", "bread", "jam", "rice", "oil", "mint", "eggs"]),
+         ["bread", "corn", "eggs", "jam", "mint", "oil", "rice", "salt"]),
+        ((["bread", "cookie", "mint"], ["mint", "bread", "jelly"]), ["bread", "mint"]), (([1, 2, 2, 3], [2, 2, 4]), [2]),
+        (([1, 2], [3, 4]), []), (([], [1]), []), (([3, 2, 1], [1, 2, 3]), [1, 2, 3]),
+    ])
+
+    fn, err = get_func(st_mod, st_err, "min_max")
+    run_cases("min_max", fn, err, [
+        (([72, 45, 90],), (45, 90)), (([7],), (7, 7)), (([],), (None, None)), (([-3, -10, 4.5],), (-10, 4.5)), (([-2, -5],), (-5, -2)),
+        (([9 * 10**12, 4 * 10**12],), (4 * 10**12, 9 * 10**12)), (([-4 * 10**12, -9 * 10**12],), (-9 * 10**12, -4 * 10**12)),
+    ])
+
 
 # ---------- chapter 13: functions in depth ----------
-fun_mod, fun_err = load("functions")
-
-fn, err = get_func(fun_mod, fun_err, "add_item")
-if fn is None:
-    report("add_item", False, err)
-else:
-    try:
-        first, second, third = fn("mint"), fn("bread"), fn("eggs")
-        mine = ["mint"]
-        given = fn("jelly", mine)
-        own_empty = []
-        fn("mint", own_empty)
-        if second != ["bread"]:
-            report("add_item", False, f'add_item("mint") then add_item("bread") gave {second!r}: the calls share one basket. '
-                   "A default list is made once and reused; use None as the default.", "['bread']", repr(second))
-        elif first != ["mint"] or third != ["eggs"]:
-            report("add_item", False, f"Three calls without a basket gave {first!r}, {second!r}, {third!r}; each should hold one item.")
-        elif given is not mine or mine != ["mint", "jelly"]:
-            report("add_item", False, 'add_item("jelly", basket) should add to the basket it was given and return that same '
-                   f"basket, but the caller's basket is still {mine!r} (a copy was changed instead).", "['mint', 'jelly']", repr(mine))
-        elif own_empty != ["mint"]:
-            report("add_item", False, 'A caller passed a basket that was still empty, add_item("mint", basket), and it stayed '
-                   f"{own_empty!r}: the mint went into a new list. `if not basket` is true for an empty list as well. Ask exactly "
-                   "whether nothing was given: `if basket is None`.", "['mint']", repr(own_empty))
-        else:
-            report("add_item", True, "ok")
-    except Exception as e:
-        traceback.print_exc()
-        report("add_item", False, f"add_item raised {type(e).__name__}: {e}")
-
 
 def collects_prices(fn) -> bool:
     """Does the def line have *prices, and discount after it?"""
@@ -397,242 +401,398 @@ def collects_prices(fn) -> bool:
     return inspect.Parameter.VAR_POSITIONAL in kinds.values() and kinds.get("discount") is inspect.Parameter.KEYWORD_ONLY
 
 
-fn, err = get_func(fun_mod, fun_err, "total")
-if fn is None:
-    report("total", False, err)
-else:
-    try:
-        cases = [((100, 50), {}, 150.0), ((100, 50), {"discount": 10}, 135.0), ((), {}, 0.0), ((99.99, 0.01), {}, 100.0),
-                 ((100, 10), {}, 110.0), ((10,), {"discount": 33}, 6.7)]
-        for args, kw, expected in cases:
-            call = "total(" + ", ".join([*map(repr, args), *(f"{k}={v!r}" for k, v in kw.items())]) + ")"
-            got = fn(*args, **kw)
-            if got != expected or type(got) is not float:
-                tip = ""
-                if got is None:
-                    tip = none_tip(fn)
-                elif got == expected:
-                    tip = f"The number is right, but it is an {type(got).__name__}: the answer is always a float."
-                elif isinstance(got, float) and round(got, 2) == expected:
-                    tip = "The value is right but not rounded: round(..., 2) keeps two decimals."
-                elif kw and got == round(float(sum(args)) - kw["discount"], 2):
-                    tip = "That takes off rupees. The discount is a percentage of the sum."
-                elif not collects_prices(fn):
-                    tip = "The first line should be def total(*prices, discount=0): with the star, every price lands in prices."
-                report("total", False, f"Not yet: {call} gave {got!r}, but it should be {expected!r}. {tip}".strip(), repr(expected), repr(got))
-                break
-        else:
-            report("total", True, "ok")
-    except TypeError as e:
-        traceback.print_exc()
-        if "argument" in str(e) and "total()" in str(e):
-            report("total", False, f"total could not be called like {call}: {e}")
-        else:
-            report("total", False, f"{call} raised TypeError: {e}. "
-                   + ("prices is a tuple: work with the sum of it." if collects_prices(fn) and "'tuple'" in str(e)
-                      else "Run it in the terminal to see the line." if collects_prices(fn)
-                      else "The first line should be def total(*prices, discount=0): with the star, every price lands in prices."))
-    except Exception as e:
-        traceback.print_exc()
-        report("total", False, f"{call} raised {type(e).__name__}: {e}. Run it in the terminal to see the line.")
+def functions_in_depth() -> None:
+    fun_mod, fun_err = load("12-functions-in-depth", "functions")
 
-# ---------- chapter 14: errors ----------
-err_mod, err_mod_err = load("errors")
+    fn, err = get_func(fun_mod, fun_err, "add_item")
+    if fn is None:
+        report("add_item", False, err)
+    else:
+        try:
+            first, second, third = fn("mint"), fn("bread"), fn("eggs")
+            mine = ["mint"]
+            given = fn("jelly", mine)
+            own_empty = []
+            fn("mint", own_empty)
+            if second != ["bread"]:
+                report("add_item", False, f'add_item("mint") then add_item("bread") gave {second!r}: the calls share one basket. '
+                       "A default list is made once and reused; use None as the default.", "['bread']", repr(second))
+            elif first != ["mint"] or third != ["eggs"]:
+                report("add_item", False, f"Three calls without a basket gave {first!r}, {second!r}, {third!r}; each should hold one item.")
+            elif given is not mine or mine != ["mint", "jelly"]:
+                report("add_item", False, 'add_item("jelly", basket) should add to the basket it was given and return that same '
+                       f"basket, but the caller's basket is still {mine!r} (a copy was changed instead).", "['mint', 'jelly']", repr(mine))
+            elif own_empty != ["mint"]:
+                report("add_item", False, 'A caller passed a basket that was still empty, add_item("mint", basket), and it stayed '
+                       f"{own_empty!r}: the mint went into a new list. `if not basket` is true for an empty list as well. Ask exactly "
+                       "whether nothing was given: `if basket is None`.", "['mint']", repr(own_empty))
+            else:
+                report("add_item", True, "ok")
+        except CRASH as e:
+            traceback.print_exc()
+            report("add_item", False, f"add_item raised {python_says(e)}")
 
-fn, err = get_func(err_mod, err_mod_err, "to_number")
-if fn is None:
-    report("to_number", False, err)
-else:
-    try:
-        call = "to_number"
-        for args, expected in [(("12.5",), 12.5), ((" 7 ",), 7.0), (("-3",), -3.0), (("1e3",), 1000.0)]:
-            call = f"to_number({args[0]!r})"
-            got = fn(*args)
-            if got != expected or type(got) is not float:
-                tip = none_tip(fn) if got is None else "The answer is always a float." if got == expected else ""
-                report("to_number", False, f"Not yet: to_number({args[0]!r}) gave {got!r}, but it should be {expected!r}. {tip}".strip(),
-                       repr(expected), repr(got))
-                break
-        else:
-            for bad in ("abc", "", "12a"):
-                try:
-                    got = fn(bad)
-                except ValueError as e:
-                    want = f"'{bad}' is not a number"
-                    if bad and want not in str(e):
-                        own = str(e).startswith("could not convert string to float")
-                        tip = ("Those are Python's own words. Catch that error, and raise yours." if own
-                               else "It should be the message from the task, with the bad text in single quotes.")
-                        report("to_number", False, f"to_number({bad!r}) raised a ValueError with the message {str(e)!r}. {tip}",
-                               want, str(e))
-                        break
-                except Exception as e:
-                    traceback.print_exc()
-                    report("to_number", False, f"to_number({bad!r}) raised {type(e).__name__}: {e}. It should raise a ValueError.")
-                    break
-                else:
-                    report("to_number", False, f"to_number({bad!r}) gave back {got!r} instead of raising a ValueError. Whoever called it "
-                           "does not notice that anything is wrong.")
+    fn, err = get_func(fun_mod, fun_err, "total")
+    if fn is None:
+        report("total", False, err)
+    else:
+        try:
+            cases = [((100, 50), {}, 150.0), ((100, 50), {"discount": 10}, 135.0), ((), {}, 0.0), ((99.99, 0.01), {}, 100.0),
+                     ((100, 10), {}, 110.0), ((10,), {"discount": 33}, 6.7)]
+            for args, kw, expected in cases:
+                call = "total(" + ", ".join([*map(repr, args), *(f"{k}={v!r}" for k, v in kw.items())]) + ")"
+                got = fn(*args, **kw)
+                if got != expected or type(got) is not float:
+                    tip = ""
+                    if got is None:
+                        tip = none_tip(fn)
+                    elif got == expected:
+                        tip = f"The number is right, but it is an {type(got).__name__}: the answer is always a float."
+                    elif isinstance(got, float) and round(got, 2) == expected:
+                        tip = "The value is right but not rounded: round(..., 2) keeps two decimals."
+                    elif kw and got == round(float(sum(args)) - kw["discount"], 2):
+                        tip = "That takes off rupees. The discount is a percentage of the sum."
+                    elif not collects_prices(fn):
+                        tip = "The first line should be def total(*prices, discount=0): with the star, every price lands in prices."
+                    report("total", False, f"Not yet: {call} gave {got!r}, but it should be {expected!r}. {tip}".strip(), repr(expected), repr(got))
                     break
             else:
-                report("to_number", True, "ok")
-    except Exception as e:
-        traceback.print_exc()
-        report("to_number", False, f"{call} raised {type(e).__name__}: {e}. This text is a number: float(...) can read it.")
+                report("total", True, "ok")
+        except TypeError as e:
+            traceback.print_exc()
+            if "argument" in str(e) and "total()" in str(e):
+                report("total", False, f"total could not be called like {call}: {e}")
+            else:
+                report("total", False, f"{call} raised TypeError: {e}. "
+                       + ("prices is a tuple: work with the sum of it." if collects_prices(fn) and "'tuple'" in str(e)
+                          else "Run it in the terminal to see the line." if collects_prices(fn)
+                          else "The first line should be def total(*prices, discount=0): with the star, every price lands in prices."))
+        except CRASH as e:
+            traceback.print_exc()
+            report("total", False, f"{call} raised {python_says(e)} Run it in the terminal to see the line.")
 
-fn, err = get_func(err_mod, err_mod_err, "safe_sum")
-if fn is not None:
-    try:
-        empty = fn([])
-        if empty is None:
-            fn, err = None, f"safe_sum([]) gave None. {none_tip(fn)}"
-        elif not isinstance(empty, tuple) or len(empty) != 2:
-            fn, err = None, (f"safe_sum([]) gave {empty!r}. Give back two values at once, the total and the list of bad values: "
-                             "(0.0, [])")
-        elif type(empty[0]) is not float:
-            fn, err = None, f"safe_sum([]) gave {empty!r}: the total should always be a float, so start it at 0.0. Then this is (0.0, [])"
-    except Exception:
-        pass  # run_cases below reports the error
-run_cases("safe_sum", fn, err, [
-    ((["10", "x", "2.5", ""],), (12.5, ["x", ""])), ((["1", "2"],), (3.0, [])), (([],), (0.0, [])),
-    ((["abc"],), (0.0, ["abc"])), (([" 4 ", "1e1"],), (14.0, [])),
-])
+
+# ---------- chapter 14: errors ----------
+
+def errors() -> None:
+    err_mod, err_mod_err = load("13-errors", "errors")
+
+    fn, err = get_func(err_mod, err_mod_err, "to_number")
+    if fn is None:
+        report("to_number", False, err)
+    else:
+        broad = broad_except(fn)
+        # A broad except turns every mistake into "not a number", so the message below may be about something else.
+        hidden = (f" Something else in your try may have failed, and {broad.rstrip(':')} hides it: write except ValueError: there and run it "
+                  "again, then Python shows the real error.") if broad else ""
+        try:
+            call = "to_number"
+            for args, expected in [(("12.5",), 12.5), ((" 7 ",), 7.0), (("-3",), -3.0), (("1e3",), 1000.0)]:
+                call = f"to_number({args[0]!r})"
+                got = fn(*args)
+                if got != expected or type(got) is not float:
+                    tip = none_tip(fn) if got is None else "The answer is always a float." if got == expected else ""
+                    report("to_number", False, f"Not yet: to_number({args[0]!r}) gave {got!r}, but it should be {expected!r}. {tip}".strip(),
+                           repr(expected), repr(got))
+                    break
+            else:
+                for bad in ("abc", "", "12a"):
+                    try:
+                        got = fn(bad)
+                    except ValueError as e:
+                        want = f"'{bad}' is not a number"
+                        if bad and want not in str(e):
+                            own = str(e).startswith("could not convert string to float")
+                            tip = ("Those are Python's own words. Catch that error, and raise yours." if own
+                                   else "It should be the message from the task, with the bad text in single quotes.")
+                            report("to_number", False, f"to_number({bad!r}) raised a ValueError with the message {str(e)!r}. {tip}",
+                                   want, str(e))
+                            break
+                    except CRASH as e:
+                        traceback.print_exc()
+                        report("to_number", False, f"to_number({bad!r}) raised {python_says(e)} It should raise a ValueError.")
+                        break
+                    else:
+                        report("to_number", False, f"to_number({bad!r}) gave back {got!r} instead of raising a ValueError. Whoever called it "
+                               "does not notice that anything is wrong.")
+                        break
+                else:
+                    report("to_number", not broad, name_it(broad) or "ok")
+        except CRASH as e:
+            traceback.print_exc()
+            report("to_number", False, f"{call} raised {python_says(e)} This text is a number: float(...) can read it.{hidden}")
+
+    fn, err = get_func(err_mod, err_mod_err, "safe_sum")
+    if fn is not None:
+        try:
+            empty = fn([])
+            if empty is None:
+                fn, err = None, f"safe_sum([]) gave None. {none_tip(fn)}"
+            elif not isinstance(empty, tuple) or len(empty) != 2:
+                fn, err = None, (f"safe_sum([]) gave {empty!r}. Give back two values at once, the total and the list of bad values: "
+                                 "(0.0, [])")
+            elif empty == ([], 0):
+                fn, err = None, (f"safe_sum([]) gave {empty!r}. The right two answers, the wrong way round: the total comes first, then the "
+                                 "list. It should be (0.0, [])")
+            elif type(empty[0]) is not float:
+                fn, err = None, f"safe_sum([]) gave {empty!r}: the total should always be a float, so start it at 0.0. Then this is (0.0, [])"
+        except CRASH:
+            pass  # run_cases below reports the error
+    run_cases("safe_sum", fn, err, [
+        ((["10", "x", "2.5", ""],), (12.5, ["x", ""])), ((["1", "2"],), (3.0, [])), (([],), (0.0, [])),
+        ((["abc"],), (0.0, ["abc"])), (([" 4 ", "1e1"],), (14.0, [])),
+    ], left=name_it(broad_except(fn, other="to_number") if fn else ""))
+
 
 # ---------- chapter 15: files ----------
-TMP = tempfile.mkdtemp(prefix="labbox-check-")
-SAMPLE = "date,category,amount\n2026-03-02,food,120\n2026-03-02,travel,40.50\n\n2026-03-03,food,80\n2026-03-04,food,abc\n2026-03-04,travel,\n"
+
+SAMPLE = "date,category,amount\n2026-03-02,food,120\n2026-03-02,travel,40.50\n\n2026-03-03,food,80\n2026-03-04,food,abc\n2026-03-04,travel,\n2026-03-05,gifts,abc\n"
 
 
-def tmp_file(name: str, text: str) -> str:
-    path = os.path.join(TMP, name)
-    with open(path, "w") as f:
-        f.write(text)
-    return path
+def files() -> None:
+    ft_mod, ft_err = load("14-files", "file_tools")
 
+    fn, err = get_func(ft_mod, ft_err, "read_totals")
+    if fn is None:
+        report("read_totals", False, err)
+    else:
+        try:
+            cases = [
+                ("sample.csv", "food 120, travel 40.50, a blank line, food 80 and three rows to skip (food abc, travel without an amount, gifts abc)",
+                 SAMPLE, {"food": 200.0, "travel": 40.5}),
+                ("header_only.csv", "nothing but the header line", "date,category,amount\n", {}),
+                ("quoted.csv", 'two rows of the category "snacks, jelly", 30 and 12.25, in quotes because of the comma',
+                 'date,category,amount\n2026-03-05,"snacks, jelly",30\n2026-03-06,"snacks, jelly",12.25\n', {"snacks, jelly": 42.25}),
+                ("decimals.csv", "fun 0.1 and fun 0.2", "date,category,amount\n2026-03-05,fun,0.1\n2026-03-06,fun,0.2\n", {"fun": 0.3}),
+                ("cut_short.csv", "food 80 and a last row that is cut short: 2026-03-20,food", "date,category,amount\n2026-03-19,food,80\n2026-03-20,food\n",
+                 {"food": 80.0}),
+            ]
+            name = inside = ""
+            for name, inside, text, expected in cases:
+                got = fn(tmp_file(name, text))
+                if got != expected:
+                    why = ""
+                    if got is None:
+                        why = none_tip(fn)
+                    elif name == "quoted.csv":
+                        why = "One value has a comma inside its quotes: let the csv module read the file, split(\",\") cuts it in two."
+                    elif name == "decimals.csv" and isinstance(got, dict) and got.get("fun") == 0.1 + 0.2:
+                        why = "Adding decimals leaves tiny leftovers: round each total to 2 decimals before you give the dictionary back."
+                    elif isinstance(got, dict) and set(got) == set(expected) and all(isinstance(v, str) for v in got.values()):
+                        why = "The amounts are still text: turn each one into a number with float(...)."
+                    elif name == "sample.csv" and isinstance(got, dict) and got.get("gifts") == 0:
+                        why = "gifts has no row with a number, so it does not belong in the answer. " + (
+                            "A defaultdict makes the category as soon as you ask for it, before float(...) fails. Turn the amount into a number "
+                            "on a line of its own first, then add it." if called(fn, "defaultdict") or "defaultdict" in type(got).__name__ else
+                            "Leave the whole row out, with continue under except, and do not count it as 0.")
+                    elif name == "sample.csv" and isinstance(got, dict) and got.get("food") == 80.0:
+                        why = "Each amount takes the place of the one before it: add it to the total so far."
+                    report("read_totals", False, f"Not yet: for a file with {inside}, read_totals gave {got!r}, but it should be "
+                           f"{expected!r}. {why}".strip(), repr(expected), repr(got))
+                    break
+            else:
+                broad = broad_except(fn)
+                report("read_totals", True, "It works, quoted commas and all. One thing could be better. "
+                       + broad_tip(broad, "except (TypeError, ValueError):") if broad else "ok")
+        except CRASH as e:
+            traceback.print_exc()
+            why = "Skip a row whose amount is missing or not a number."
+            if name == "cut_short.csv" and isinstance(e, TypeError):
+                why = ("The last row is cut short: it has no amount at all, so csv gives None for it, and float(None) raises a "
+                       "TypeError. Catch (TypeError, ValueError).")
+            report("read_totals", False, f"For a file with {inside}, read_totals raised {python_says(e)} {why}")
 
-ft_mod, ft_err = load("file_tools")
+    fn, err = get_func(ft_mod, ft_err, "save_lines")
+    if fn is None:
+        report("save_lines", False, err)
+    else:
+        try:
+            path = tmp_file("out.txt", "old content that must go\n")
+            n = fn(path, ["food: 200.00", "travel: 40.50"])
+            text = open(path).read()
+            n0 = fn(tmp_file("empty.txt", "x"), [])
+            text0 = open(os.path.join(TMP, "empty.txt")).read()
+            if text != "food: 200.00\ntravel: 40.50\n":
+                report("save_lines", False, f"The file should contain each line followed by a new line, and nothing else; it contains {text!r}.",
+                       repr("food: 200.00\ntravel: 40.50\n"), repr(text))
+            elif n != 2 or n0 != 0:
+                report("save_lines", False, f"save_lines should return how many lines it wrote: got {n!r} for 2 lines and {n0!r} for none.")
+            elif text0 != "":
+                report("save_lines", False, f"save_lines with no lines should leave an empty file; it contains {text0!r}.")
+            else:
+                report("save_lines", True, "ok")
+        except CRASH as e:
+            traceback.print_exc()
+            report("save_lines", False, f"save_lines raised {python_says(e)}")
 
-fn, err = get_func(ft_mod, ft_err, "read_totals")
-if fn is None:
-    report("read_totals", False, err)
-else:
-    try:
-        cases = [
-            ("sample.csv", SAMPLE, {"food": 200.0, "travel": 40.5}),
-            ("header_only.csv", "date,category,amount\n", {}),
-            ("quoted.csv", 'date,category,amount\n2026-03-05,"snacks, jelly",30\n2026-03-06,"snacks, jelly",12.25\n', {"snacks, jelly": 42.25}),
-            ("decimals.csv", "date,category,amount\n2026-03-05,fun,0.1\n2026-03-06,fun,0.2\n", {"fun": 0.3}),
-            ("cut_short.csv", "date,category,amount\n2026-03-19,food,80\n2026-03-20,food\n", {"food": 80.0}),
-        ]
-        name = text = ""
-        for name, text, expected in cases:
-            got = fn(tmp_file(name, text))
-            if got != expected:
-                why = ""
-                if got is None:
-                    why = none_tip(fn)
-                elif name == "quoted.csv":
-                    why = "One value has a comma inside its quotes: let the csv module read the file, split(\",\") cuts it in two."
-                elif name == "decimals.csv" and isinstance(got, dict) and got.get("fun") == 0.1 + 0.2:
-                    why = "Adding decimals leaves tiny leftovers: round each total to 2 decimals before you give the dictionary back."
-                elif isinstance(got, dict) and set(got) == set(expected) and all(isinstance(v, str) for v in got.values()):
-                    why = "The amounts are still text: turn each one into a number with float(...)."
-                elif name == "sample.csv" and isinstance(got, dict) and got.get("food") == 80.0:
-                    why = "Each amount takes the place of the one before it: add it to the total so far."
-                report("read_totals", False, f"Not yet: for a file like\n{text.strip()}\nread_totals gave {got!r}, but it should be "
-                       f"{expected!r}. {why}".strip(), repr(expected), repr(got))
-                break
-        else:
-            report("read_totals", True, "ok")
-    except Exception as e:
-        traceback.print_exc()
-        why = "Skip a row whose amount is missing or not a number."
-        if name == "cut_short.csv" and isinstance(e, TypeError):
-            why = ("The last row is cut short: it has no amount at all, so csv gives None for it, and float(None) raises a "
-                   "TypeError. Catch (TypeError, ValueError).")
-        report("read_totals", False, f"For a file like\n{text.strip()}\nread_totals raised {type(e).__name__}: {e}. {why}")
-
-fn, err = get_func(ft_mod, ft_err, "save_lines")
-if fn is None:
-    report("save_lines", False, err)
-else:
-    try:
-        path = tmp_file("out.txt", "old content that must go\n")
-        n = fn(path, ["food: 200.00", "travel: 40.50"])
-        text = open(path).read()
-        n0 = fn(tmp_file("empty.txt", "x"), [])
-        text0 = open(os.path.join(TMP, "empty.txt")).read()
-        if text != "food: 200.00\ntravel: 40.50\n":
-            report("save_lines", False, f"The file should contain each line followed by a new line, and nothing else; it contains {text!r}.",
-                   repr("food: 200.00\ntravel: 40.50\n"), repr(text))
-        elif n != 2 or n0 != 0:
-            report("save_lines", False, f"save_lines should return how many lines it wrote: got {n!r} for 2 lines and {n0!r} for none.")
-        elif text0 != "":
-            report("save_lines", False, f"save_lines with no lines should leave an empty file; it contains {text0!r}.")
-        else:
-            report("save_lines", True, "ok")
-    except Exception as e:
-        traceback.print_exc()
-        report("save_lines", False, f"save_lines raised {type(e).__name__}: {e}")
 
 # ---------- chapter 19: a command-line program ----------
+
 BIG = ("date,category,amount\n2026-03-01,rent,18000\n2026-03-02,food,120\n2026-03-03,shopping,799\n"
        "2026-03-03,food,abc\n2026-03-04,travel,60\n2026-03-05,food,80.5\n2026-03-06,fun,350\n")
+TOP = ["rent: 18000.00", "shopping: 799.00", "fun: 350.00", "food: 200.50", "travel: 60.00"]
+LAST_LINES = 'The last two lines of the file do that: if __name__ == "__main__": and, indented under it,'
+OURS = "(big.csv is a small test file of ours.)"
 
 
 def run_py(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, *args], cwd="/check/workspace/18-running-a-program", capture_output=True, text=True, timeout=20)
+    """Runs python3 in the chapter's folder. The whole text goes to the output as well, for Show output."""
+    r = subprocess.run([sys.executable, *args], cwd=f"{W}/18-running-a-program", capture_output=True, text=True, timeout=6)
+    r.stdout, r.stderr = (s.replace(f"{TMP}/", "").replace(W, "/workspace") for s in (r.stdout, r.stderr))
+    print(f"$ python3 {' '.join(a.replace(f'{TMP}/', '') for a in args)}\n{r.stdout}{r.stderr}", flush=True)
+    return r
 
 
-if not os.path.exists("/check/workspace/18-running-a-program/summary.py"):
-    report("summary_top", False, "Could not find 18-running-a-program/summary.py in your workspace")
-    report("summary_errors", False, "Could not find 18-running-a-program/summary.py in your workspace")
-else:
-    data = tmp_file("big.csv", BIG)
+def lines(text: str) -> list[str]:
+    return [line.rstrip() for line in text.strip("\n").splitlines()]
+
+
+def silent_tip() -> str:
+    """Why does summary.py print nothing at all? Looks at the last two lines: is main() called, and only under the right name?"""
     try:
-        r2, r3 = run_py("summary.py", data, "--top", "2"), run_py("summary.py", data)
-        want2, want3 = "rent: 18000.00\nshopping: 799.00\n", "rent: 18000.00\nshopping: 799.00\nfun: 350.00\n"
-        if r2.returncode != 0:
-            report("summary_top", False, f"python3 summary.py big.csv --top 2 stopped with an error:\n{(r2.stderr or r2.stdout)[-600:]}")
-        elif not r2.stdout.strip():
-            report("summary_top", False, "python3 summary.py big.csv --top 2 printed nothing. Read the arguments, get the totals, and "
-                   "print one line for each of the top categories.", want2, "(nothing)")
-        elif r2.stdout != want2:
-            report("summary_top", False, f"python3 summary.py big.csv --top 2 printed\n{r2.stdout}but it should print\n{want2}", want2, r2.stdout)
-        elif r3.returncode != 0:
-            report("summary_top", False, "With --top 2 it works. Without --top it should print the top 3, but it stopped with an "
-                   f"error:\n{(r3.stderr or r3.stdout)[-600:]}")
-        elif r3.stdout != want3:
-            report("summary_top", False, f"Without --top it should print the top 3; it printed\n{r3.stdout}", want3, r3.stdout)
-        else:
-            report("summary_top", True, "ok")
-    except subprocess.TimeoutExpired:
-        report("summary_top", False, "summary.py did not finish within 20 seconds (is it waiting for input?)")
+        with open(f"{W}/18-running-a-program/summary.py", encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return ""
+    for test in [n.test for n in ast.walk(tree) if isinstance(n, ast.If)]:
+        words = [x.value for x in ast.walk(test) if isinstance(x, ast.Constant) and isinstance(x.value, str)]
+        if "__name__" in words:
+            return 'The line if "__name__" == ... compares two texts, so it is never true. __name__ is a variable: it stands without quotes.'
+        if any(getattr(x, "id", "") == "__name__" for x in ast.walk(test)) and words and "__main__" not in words:
+            return (f'The program never starts, because __name__ is compared with "{words[0]}". The word has to be "__main__", with two '
+                    "underscores on each side.")
+    functions = [n for n in tree.body if isinstance(n, ast.FunctionDef)]
+    for f in sorted(functions, key=lambda n: n.name != "main"):
+        own = set(map(id, ast.walk(f)))
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == f.name]
+        if any(id(n) not in own for n in calls):
+            continue
+        if any(isinstance(n, ast.Expr) and getattr(n.value, "id", "") == f.name for n in ast.walk(tree)):
+            return f"The name {f.name} alone does not start the function. It needs its brackets: {f.name}()."
+        if calls:
+            return f"{f.name}() is called only inside {f.name} itself, so nobody starts it. Move the last two lines to the left edge."
+        return f"Nobody calls {f.name}(), so nothing runs. {LAST_LINES} {f.name}()."
+    return ""
 
-    try:
-        missing = os.path.join(TMP, "missing.csv")
-        r = run_py("summary.py", missing)
-        imp = run_py("-c", "import summary")
-        if "Traceback" in r.stderr:
-            report("summary_errors", False, "A missing file should give one friendly line, not a traceback:\n" + r.stderr[-400:])
-        elif f"File not found: {missing}" not in r.stderr:
-            said = repr(r.stderr.strip()) if r.stderr.strip() else "nothing"
-            report("summary_errors", False, f"For a missing file, stderr should say 'File not found: {missing}'; it said {said}"
-                   + (f" and stdout said {r.stdout.strip()!r}. print(..., file=sys.stderr) sends a line to the error channel."
-                      if r.stdout.strip() else ""))
-        elif r.returncode != 1:
-            report("summary_errors", False, f"The message is right. The exit code should be 1 for a missing file, and it was "
-                   f"{r.returncode}: end the program with sys.exit(1) after the message.")
-        elif imp.returncode != 0 or imp.stdout or imp.stderr:
-            report("summary_errors", False, "import summary should print nothing (put the work under if __name__ == \"__main__\"); it printed "
-                   + repr((imp.stdout + imp.stderr)[-300:]))
+
+def _stopped_tip(said: str) -> str:
+    """What to do about the errors that summary.py is known for."""
+    if "slice indices must be integers" in said:
+        return "args.top is still a text. With type=int in its add_argument line, argparse makes a number of it."
+    if "unrecognized arguments" in said:
+        return "Your parser does not know that argument yet: path and --top each need an add_argument line of their own."
+    if "name 'main' is not defined" in said:
+        return "main() is called before Python has read its def. The last two lines belong at the very end of the file."
+    if "NameError" in said and any(f"name '{n}' is not defined" in said for n in ("_name_", "name", "__name", "name__", "_name__", "__name_",
+                                                                                 "__main__")):
+        return 'It has to be __name__, without quotes, and "__main__", with quotes. Both have two underscores on each side.'
+    return "Show output has the whole message."
+
+
+def _lines_tip(out: str, n: int) -> str:
+    """What is wrong with the lines that summary.py printed for big.csv? n: how many it should print."""
+    got = lines(out)
+    names, order = [line.partition(":")[0].strip() for line in got], [line.partition(":")[0] for line in TOP]
+    more = [line for line in got if line not in TOP]
+    if "4095" in out:
+        return "That is the answer for expenses.csv. Read the file that the user names: args.path."
+    if got == TOP[: len(got)]:
+        return (f"The order is right, but it printed {len(got)} line{'s'[: len(got) != 1]}, not {n}. --top says how many: keep the first "
+                "args.top of them.")
+    if more and [line for line in got if line in TOP] == TOP[:n]:
+        return f"The right lines are there, and one line too many: {more[0]!r}. Print only the categories."
+    if names == order[:n]:
+        return ("The right categories in the right order. Only the form differs: the category, a colon, a space, and the amount with "
+                "two decimals, as :.2f makes it.")
+    if names in (sorted(order)[:n], sorted(order, reverse=True)[:n]):
+        return "They are sorted by name. Sort by the amount: the key has to give back the second half of each pair."
+    if names == order[::-1][:n]:
+        return "Smallest first. The biggest should come first."
+    return "Print one line for each category, the biggest amount first."
+
+
+def _summary_top() -> None:
+    data, call = tmp_file("big.csv", BIG), "python3 summary.py big.csv --top 2"
+    want2, want3 = "\n".join(TOP[:2]), "\n".join(TOP[:3])
+    r2 = run_py("summary.py", data, "--top", "2")
+    if r2.returncode != 0:
+        said = ended_with(r2.stderr or r2.stdout, "summary.py")
+        report("summary_top", False, f"{call} stopped with an error: {sentence(said)} {OURS} {_stopped_tip(said)}")
+        return
+    if not r2.stdout.strip():
+        report("summary_top", False, f"{call} printed nothing. {OURS} " + (silent_tip() or "Read the arguments, get the totals, and print one "
+               "line for each of the top categories."), want2, "(nothing)")
+        return
+    if lines(r2.stdout) != TOP[:2]:
+        report("summary_top", False, f"{call} printed something else than it should. {OURS} {_lines_tip(r2.stdout, 2)}", want2, r2.stdout)
+        return
+    r3 = run_py("summary.py", data)
+    if r3.returncode != 0:
+        said = ended_with(r3.stderr or r3.stdout, "summary.py")
+        report("summary_top", False, f"With --top 2 it works. Without --top it should print the top 3, but it stopped with an error: {sentence(said)} "
+               "Give --top a default of 3.")
+        return
+    if lines(r3.stdout) != TOP[:3]:
+        report("summary_top", False, "With --top 2 it works. Without --top it should print the top 3: that is what default=3 is for.", want3, r3.stdout)
+        return
+    word = run_py("summary.py", data, "--top", "two")
+    if "Traceback" in word.stderr or word.returncode != 2:
+        did = (f"it stopped with a traceback: {ended_with(word.stderr, 'summary.py')}" if "Traceback" in word.stderr
+               else f"it ended with exit code {word.returncode}")
+        report("summary_top", False, "The answers are right, and one thing is left. --top two is not a number, so argparse should refuse it with one "
+               f"line and exit code 2, but {did}. Let argparse read the arguments, with type=int for --top.")
+        return
+    report("summary_top", True, "ok")
+
+
+def _summary_errors() -> None:
+    r = run_py("summary.py", "no-such-file.csv")
+    want, said, printed = "File not found: no-such-file.csv", r.stderr.strip(), r.stdout.strip()
+    if "Traceback" in said:
+        end = ended_with(said, "summary.py")
+        report("summary_errors", False, "For a file that does not exist, your program should print one friendly line. It stops with a traceback "
+               f"instead: {sentence(end)} " + ("Catch that error where the file is read." if "FileNotFoundError" in end else _stopped_tip(end)))
+        return
+    if want not in said:
+        if want in printed:
+            why = "The words are right, but they go to the normal output. print(..., file=sys.stderr) sends a line to the error channel."
+        elif not said and not printed:
+            why = f"Your program printed nothing at all. {silent_tip()}".strip()
         else:
-            report("summary_errors", True, "ok")
-    except subprocess.TimeoutExpired:
-        report("summary_errors", False, "summary.py did not finish within 20 seconds")
+            why = (f"There, your program said {last_line(said)!r}." if said else
+                   f"Your program said {last_line(printed)!r}, and that on the normal output.")
+        report("summary_errors", False, f"For a file that does not exist, the error channel should say {want}. {why}")
+        return
+    if r.returncode != 1:
+        report("summary_errors", False, f"The message is right. The exit code should be 1 for a missing file, and it was {r.returncode}: "
+               "end the program with sys.exit(1) after the message.")
+        return
+    imp = run_py("-c", "import summary")
+    if imp.returncode != 0 or imp.stdout or imp.stderr:
+        report("summary_errors", False, f"The message and the exit code are right. import summary should print nothing, and it printed "
+               f"{last_line(imp.stderr or imp.stdout)!r}. Put the work into a function main(), and call it in the last two lines: "
+               'if __name__ == "__main__": and, indented under it, main().')
+        return
+    odd = run_py("summary.py", tmp_file("no_amount.csv", "date,category\n2026-03-01,rent\n"))
+    if "File not found" in odd.stdout + odd.stderr:
+        report("summary_errors", False, "Almost. We ran it on a file that is there but has no amount column, and it said File not found too. That is "
+               "not true, and it hides the real mistake. Catch only FileNotFoundError.")
+        return
+    report("summary_errors", True, "ok")
+
+
+def running_a_program() -> None:
+    for task, check in [("summary_top", _summary_top), ("summary_errors", _summary_errors)]:
+        if not os.path.exists(f"{W}/18-running-a-program/summary.py"):
+            report(task, False, "Could not find 18-running-a-program/summary.py in your workspace.")
+            continue
+        try:
+            check()
+        except subprocess.TimeoutExpired:
+            report(task, False, "summary.py did not finish within 6 seconds. Is there a loop in it that never ends?")
+
 
 # ---------- chapter 20: the capstone ----------
-rep_mod, rep_err = load("report")
 
 KEYS = ["total", "count", "average", "biggest", "per_category", "bad_lines"]
 MONTHS = [
@@ -652,6 +812,12 @@ MONTHS = [
     ("a file with a row cut short after the date (line 3)",
      "date,category,amount\n2026-03-01,food,10\n2026-03-02\n2026-03-03,fun,20\n",
      [30.0, 2, 15.0, {"category": "fun", "amount": 20.0}, {"food": 10.0, "fun": 20.0}, [3]]),
+    ("a file with the amount 0 (line 3)",
+     "date,category,amount\n2026-03-01,food,10\n2026-03-02,fun,0\n",
+     [10.0, 2, 5.0, {"category": "food", "amount": 10.0}, {"food": 10.0, "fun": 0.0}, []]),
+    ("a file with nothing but refunds (food -50, fun -20)",
+     "date,category,amount\n2026-03-01,food,-50\n2026-03-02,fun,-20\n",
+     [-70.0, 2, -35.0, {"category": "fun", "amount": -20.0}, {"food": -50.0, "fun": -20.0}, []]),
 ]
 
 
@@ -673,6 +839,10 @@ def report_tip(key: str, got, want, label: str) -> str:
         return "The blank line counts too: reader.line_num knows the line the reader is on."
     if key == "bad_lines" and got == [] and "only spaces" in label:
         return "A category of only spaces is an empty one: take the spaces off before you ask."
+    if key == "bad_lines" and "amount 0" in label and got == [3]:
+        return "0 is a number, so that row is good. if not amount is true for 0 as well: ask whether it is None."
+    if key == "biggest" and "refunds" in label:
+        return "A search that starts at 0 finds nothing above it here. Start with the first good row, or let max do the work."
     if key == "biggest" and isinstance(got, (tuple, list)):
         return "The contract asks for a dictionary with the keys category and amount."
     return ""
@@ -688,46 +858,74 @@ def report_crash_tip(label: str, e: Exception) -> str:
     return "Run it in the terminal to see the line."
 
 
-fn, err = get_func(rep_mod, rep_err, "monthly_report")
-if fn is None:
-    report("monthly_report", False, err)
-else:
-    label = ""
-    try:
-        for n, (label, text, values) in enumerate(MONTHS):
-            got = fn(tmp_file(f"month{n}.csv", text))
-            if got is None:
-                report("monthly_report", False, f"monthly_report gave back None. {none_tip(fn)}")
-                break
-            if not isinstance(got, dict):
-                report("monthly_report", False, f"monthly_report should give back a dictionary; it gave {got!r}")
-                break
-            missing, extra = [k for k in KEYS if k not in got], [k for k in got if k not in KEYS]
-            if missing or extra:
-                report("monthly_report", False, "The report needs exactly the keys of the contract. "
-                       + (f"Missing: {', '.join(missing)}. " if missing else "") + (f"Not in it: {', '.join(map(str, extra))}." if extra else ""),
-                       ", ".join(KEYS), ", ".join(map(str, got)))
-                break
-            wrong = [(k, want) for k, want in zip(KEYS, values) if got[k] != want]
-            if wrong:
-                # A bad row that was kept, or a good one that was lost, changes everything else: name it first.
-                k, want = next((w for w in wrong if w[0] == "bad_lines"), wrong[0])
-                tip = report_tip(k, got[k], want, label)
-                report("monthly_report", False, f"For {label}, {k!r} is {got[k]!r}, but it should be {want!r}. {tip}".strip(),
-                       repr(want), repr(got[k]))
-                break
-        else:
-            report("monthly_report", True, "ok")
-    except Exception as e:
-        traceback.print_exc()
-        report("monthly_report", False, f"For {label}, monthly_report raised {type(e).__name__}: {e}. {report_crash_tip(label, e)}")
+def capstone() -> None:
+    rep_mod, rep_err = load("19-capstone", "report")
 
-bud_mod, bud_err = load("budget")
-fn, err = get_func(bud_mod, bud_err, "over_budget")
-run_cases("fix_budget", fn, err, [
-    (({"food": 500, "travel": 50}, {"food": 400, "travel": 100}), ["food"]),
-    (({"food": 500}, {"food": 400, "fun": 100}), ["food"]),
-    (({"b": 10, "a": 10}, {"b": 5, "a": 5}), ["a", "b"]),
-    (({"food": 400}, {"food": 400}), []),
-    (({}, {}), []),
-])
+    fn, err = get_func(rep_mod, rep_err, "monthly_report")
+    if fn is None:
+        report("monthly_report", False, err)
+    else:
+        label = ""
+        try:
+            for n, (label, text, values) in enumerate(MONTHS):
+                got = fn(tmp_file(f"month{n}.csv", text))
+                if got is None:
+                    report("monthly_report", False, f"monthly_report gave back None. {none_tip(fn)}")
+                    break
+                if not isinstance(got, dict):
+                    report("monthly_report", False, f"monthly_report should give back a dictionary; it gave {got!r}")
+                    break
+                missing, extra = [k for k in KEYS if k not in got], [k for k in got if k not in KEYS]
+                if missing or extra:
+                    report("monthly_report", False, "The report needs exactly the keys of the contract. "
+                           + (f"Missing: {', '.join(missing)}. " if missing else "") + (f"Not in it: {', '.join(map(str, extra))}." if extra else ""),
+                           ", ".join(KEYS), ", ".join(map(str, got)))
+                    break
+                wrong = [(k, want) for k, want in zip(KEYS, values) if got[k] != want]
+                if wrong:
+                    # A bad row that was kept, or a good one that was lost, changes everything else: name it first.
+                    k, want = next((w for w in wrong if w[0] == "bad_lines"), wrong[0])
+                    tip = report_tip(k, got[k], want, label)
+                    report("monthly_report", False, f"For {label}, {k!r} is {got[k]!r}, but it should be {want!r}. {tip}".strip(),
+                           repr(want), repr(got[k]))
+                    break
+            else:
+                broad = broad_except(fn)
+                report("monthly_report", True, "A complete report from messy data, with the right line numbers. One thing could be better. "
+                       + broad_tip(broad, "except (TypeError, ValueError):") if broad else "ok")
+        except CRASH as e:
+            traceback.print_exc()
+            report("monthly_report", False, f"For {label}, monthly_report raised {python_says(e)} {report_crash_tip(label, e)}")
+
+    bud_mod, bud_err = load("19-capstone", "budget")
+    fn, err = get_func(bud_mod, bud_err, "over_budget")
+    run_cases("fix_budget", fn, err, [
+        (({"food": 500, "travel": 50}, {"food": 400, "travel": 100}), ["food"]),
+        (({"food": 500}, {"food": 400, "fun": 100}), ["food"]),
+        (({"b": 10, "a": 10}, {"b": 5, "a": 5}), ["a", "b"]),
+        (({"travel": 900, "food": 500, "rent": 9500, "books": 100, "fun": 700, "gifts": 450, "bills": 1600},
+          {"travel": 800, "food": 400, "rent": 9000, "books": 300, "fun": 600, "gifts": 400, "bills": 1500}),
+         ["bills", "food", "fun", "gifts", "rent", "travel"]),
+        (({"food": 400}, {"food": 400}), []),
+        (({}, {}), []),
+    ])
+
+
+CHAPTERS = {
+    "05-strings": strings,
+    "06-lists": lists,
+    "07-dictionaries": dictionaries,
+    "08-tuples-and-sets": tuples_and_sets,
+    "09-functions-in-depth": functions_in_depth,
+    "10-errors": errors,
+    "11-files": files,
+    "12-running-a-program": running_a_program,
+    "13-capstone": capstone,
+}
+
+if __name__ == "__main__":
+    stop_endless_loops()
+    wanted = os.environ.get("LABBOX_CHAPTER", "")
+    for chapter, check in CHAPTERS.items():
+        if not wanted or wanted == chapter:
+            check()

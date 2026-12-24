@@ -29,6 +29,9 @@ trouble in a program:
 - **Bugs**: the program runs to the end and gives a **wrong answer**. Nothing tells you where. You only know
   something is wrong because you know what the right answer should be.
 
+(At work you will hear people call both of them bugs. In this chapter we keep the word for the quiet kind, so that you
+always know which of the two we mean.)
+
 Professional developers spend a large part of their day on both. The good news: finding them is a skill with
 clear steps, not magic, and you are going to practise both kinds in this chapter.
 :::
@@ -78,7 +81,8 @@ every traceback becomes easy.
 :::step{type=concept title="Read a traceback from the bottom up"}
 A traceback is the list of function calls that were still **waiting for an answer** when the error happened,
 oldest at the top, newest at the bottom. Each call is two or three lines: the file and line number, the code on
-that line, and marks (`^^^` or `~~~^~~~`) under the exact part that failed.
+that line, and marks (`^^^` or `~~~^~~~`) under the exact part that failed. Such a block of lines, one for each
+waiting call, is called a **frame**. The traceback you just saw has three of them.
 
 Experienced developers read it **from the bottom up**. Press Play and read it with them:
 
@@ -90,7 +94,7 @@ So the story, told from the top, is: the main program called `summary("Tuesday",
 `average([])`, which tried `sum([]) / len([])`, which is `0 / 0`. Dividing by zero has no answer, so Python
 stopped.
 
-Notice step 5. The crash happens in `average`, but the real question is a **decision**: what *should* the
+Look at the last step of the drawing. The crash happens in `average`, but the real question is a **decision**: what *should* the
 average of no amounts be? For Pocket, `0.0` is sensible ("you spent nothing"). With chapter 4's tools, that is
 one `if` at the top of `average`:
 
@@ -105,7 +109,7 @@ def average(amounts):
 `report.py` and run it again: Tuesday now says `average 0.00`.
 :::
 
-:::step{type=try title="Now the quiet kind" file="06-finding-bugs/spending.py" line="5-19"}
+:::step{type=try title="Now the quiet kind" file="06-finding-bugs/spending.py" line="4-23"}
 Open `spending.py`. Two of Pocket's functions live here, and at the bottom, two lines that call them. (Those
 two lines sit under `if __name__ == "__main__":`, which means "only when this file is run directly, not when
 another file imports it". Chapter 19 explains it fully; for now, read it as "the part that runs".) Run it:
@@ -175,12 +179,17 @@ positions start at 0: this loop forgot.
 :::step{type=task task=fix_daily_total title="Your turn: the total that forgets"}
 Fix `daily_total` in `spending.py`, so `daily_total([120, 80, 100])` gives `300`.
 
-1. Prove it first: add `print(i, amounts[i])` inside the loop and run `python3 spending.py`. Which amounts are
-   added?
+1. Prove it first: add the line `print(i, amounts[i])` inside the loop, save, and run the file with the command below.
+   Which amounts are added?
 2. Find the line that decides which positions the loop visits, and fix it.
-3. Remove your `print`, run it again, and see `300`.
+3. Take your `print(i, amounts[i])` out again and run the file once more. The first line now says `300`.
 
-The empty list should still give `0`. Then press **Check**.
+```bash run
+cd /workspace/06-finding-bugs && python3 spending.py
+```
+
+The second line still says `True`. That is the other bug, and your next task. An empty list should still give `0`. Then
+press **Check**.
 
 The usual slips (we tried them): `range(0, len(amounts) - 1)` swaps one missing amount for another (it skips the
 last one: `200`); `range(len(amounts) + 1)` goes one position too far and crashes with

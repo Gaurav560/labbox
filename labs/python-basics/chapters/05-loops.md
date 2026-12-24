@@ -70,7 +70,8 @@ Two lines of loop, five lines of output. The last line prints once, because it i
 the loop, not inside it.
 
 Now add a sixth amount to the list, say `75`, and run it again. You did not touch the loop, yet it did one more
-lap. A loop does not care whether the list has five items or five million.
+lap. A loop does not care whether the list has five items or five million. (You can leave the 75 in: no check reads
+`week.py`.)
 :::
 
 :::step{type=example title="Worked example: a running total"}
@@ -233,6 +234,131 @@ on the very first amount that is not a refund. We tried it: `[120, -50, 80, -20]
 was not negative. "There is nothing to find" is only true **after** the whole loop.
 :::
 
+:::step{type=concept title="while: as long as something is true" file="05-loops/savings.py" line="2-11"}
+A `for` loop knows its laps before it starts: one for every item of a list, or one for every number of a `range`.
+Sometimes nobody knows the number in advance. You put ₹300 aside every month. After how many months do you have ₹1,000?
+
+For questions like that there is `while`. It repeats its body **as long as a condition is true**. Open `savings.py`:
+
+```python
+goal = 1000
+savings = 0
+months = 0
+
+while savings < goal:
+    savings = savings + 300
+    months = months + 1
+    print("Month", months, "saved so far:", savings)
+
+print("Enough after", months, "months.")
+```
+
+Three months give only ₹900. So how many will it answer? Guess, then run it:
+
+```bash run
+cd /workspace/05-loops && python3 savings.py
+```
+
+```text
+Month 1 saved so far: 300
+Month 2 saved so far: 600
+Month 3 saved so far: 900
+Month 4 saved so far: 1200
+Enough after 4 months.
+```
+
+Press Play and watch how the condition decides about every lap:
+
+:::trace{title="Four laps, and a question before each one"}
+| savings < goal | savings | months | note |
+|---|---|---|---|
+|  | 0 | 0 | Before the loop: nothing is saved yet. |
+| True | 300 | 1 | 0 is less than 1000, so the body runs: the first lap. |
+| True | 600 | 2 | 300 is less than 1000: one more lap. |
+| True | 900 | 3 | 600 is less than 1000: one more. |
+| True | 1200 | 4 | 900 is still less than 1000, so there is a fourth lap. |
+| False | 1200 | 4 | 1200 is not less than 1000. The loop is over, and Python goes on below it. |
+:::
+
+1. Python looks at the condition **before every lap**, even before the first one. True: the body runs. False: the loop is
+   over.
+2. Something in the body must change the answer to that question. Here it is `savings = savings + 300`: every lap brings
+   the goal closer.
+
+Now you: change the goal to `1500`. Will it take five months or six? Decide first, then run it. (No check reads
+`savings.py`, so you can leave it like that.) It says five: after the fifth lap `savings` is exactly 1500, and 1500 is not
+*less* than 1500.
+
+**The loop that never ends.** Without that line, `savings` stays 0, the condition stays true, and the loop runs forever. We
+took the line out, sent the output to a file, and stopped the program after 0.4 seconds: it was at month 288,134 already,
+and it still said `saved so far: 0`. Every programmer writes such a loop sooner or later. The way out is the one you know
+from chapter 3: press **Ctrl+C**. The last line then says `KeyboardInterrupt`, and nothing is broken. (And if such a loop
+ever gets into the code of a task: **Check** stops it after a moment, and tells you in which line it stands.)
+
+So which loop do you take? `for` when you go through things or count to a number you know. `while` when you wait until
+something is reached.
+:::
+
+:::step{type=example title="break, continue, and a loop inside a loop" file="05-loops/month.py" line="2-16"}
+Two small words steer a loop from the inside. `continue` skips the rest of this lap and goes straight to the next one.
+`break` leaves the loop at once.
+
+And a loop can stand **inside another loop**. You need that as soon as your data has two levels: a month has weeks, and
+every week has amounts. Open `month.py`. Pocket goes through three weeks, leaves the refunds out, and gives up on a week as
+soon as one amount is over ₹500:
+
+```python
+month = [
+    [120, -50, 80],
+    [450, 900, 300],
+    [60, 40],
+]
+
+for week in month:
+    print("Week:", week)
+    for amount in week:
+        if amount < 0:
+            continue
+        if amount > 500:
+            print("  too much:", amount)
+            break
+        print("  fine:", amount)
+```
+
+`month` is a list like any other. Its items just happen to be lists themselves: on the first lap of the outer loop, `week`
+is `[120, -50, 80]`, and the inner loop goes through those three amounts.
+
+Two of the eight amounts will not be printed on a line of their own. Which two? Guess, then run it:
+
+```bash run
+cd /workspace/05-loops && python3 month.py
+```
+
+```text
+Week: [120, -50, 80]
+  fine: 120
+  fine: 80
+Week: [450, 900, 300]
+  fine: 450
+  too much: 900
+Week: [60, 40]
+  fine: 60
+  fine: 40
+```
+
+1. **The inner loop starts again on every lap of the outer one.** There are three weeks, so it runs three times, each time
+   through another list.
+2. **`continue` skipped the refund.** The -50 is missing, but the 80 after it is there: only that one lap was cut short.
+3. **`break` ended the second week.** After 900, Python never looked at the 300. The third week still came, because `break`
+   leaves only the loop it stands in, here the inner one.
+
+Now change `break` to `continue` and run it again. The line `fine: 300` appears: this time the 900 cost only its own lap.
+(You can leave it like that: no check reads `month.py`.)
+
+One thing to keep in mind: loops inside loops **multiply**. Four weeks of seven days are 28 laps, which is nothing. A
+thousand names, each compared with a thousand others, are a million. In chapter 10 you will meet a faster way to do that.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 What numbers does `range(4)` give?
@@ -269,37 +395,43 @@ A `return` runs inside a `for` loop, on its second lap. What happens?
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: while, break, and the loop that never ends"}
-**while.** A `for` loop goes through items. A `while` loop repeats **as long as a condition is true**, which
-is handy when you do not know in advance how many laps you need. How many months of saving ₹300 to reach
-₹1,000?
+:::step{type=deep-dive title="Go deeper: a program that asks until you say stop" file="05-loops/till.py" line="2-11"}
+In chapter 3, `input()` asked you one question. Put it inside a `while` loop, and a program can go on asking. `till.py` in
+this chapter's folder is a small till:
 
 ```python
-savings = 0
-months = 0
-while savings < 1000:
-    savings = savings + 300
-    months = months + 1
-print(months, savings)
+total = 0
+
+while True:
+    answer = input("Amount (or stop): ")
+    if answer == "stop":
+        break
+    total = total + int(answer)
+    print("  so far:", total)
+
+print("You spent", total)
 ```
 
-It prints `4 1200`: after three months there is only ₹900, so a fourth lap is needed.
+The condition of `while True` can never become false, so this loop would run forever. That is on purpose: it has a way out in
+the middle, the `break`. Programs that wait for people, such as menus and games, very often have this shape.
 
-**break and continue.** Inside any loop, `break` jumps out of the loop at once, and `continue` skips the rest
-of this lap and goes straight to the next one. Here `continue` leaves the refunds out:
-
-```python
-for amount in [120, -50, 80]:
-    if amount < 0:
-        continue            # a refund: on to the next amount
-    print("Spent", amount)
+```bash run
+cd /workspace/05-loops && python3 till.py
 ```
 
-It prints `Spent 120` and `Spent 80`. On the second lap Python meets `continue`, so it never reaches the `print`.
+Type `120`, then `80`, then `stop`, each followed by Enter:
 
-**The loop that never ends.** If a `while` condition never becomes false (say you forgot
-`savings = savings + 300`), the loop runs forever. Press **Ctrl+C** in the terminal to stop it. Python stops
-the program and its last line says `KeyboardInterrupt`: nothing is broken, you simply interrupted it.
+```text
+Amount (or stop): 120
+  so far: 120
+Amount (or stop): 80
+  so far: 200
+Amount (or stop): stop
+You spent 200
+```
+
+A word that is not a number, such as `lots`, still stops the program with a `ValueError`. In chapter 14 you will learn how
+a program catches that and simply asks again.
 
 **Python already has some loops built in.** `sum(amounts)` adds a list, `max(amounts)` finds the biggest and
 `min(amounts)` the smallest. They are loops too, written once by the Python team. Knowing how to write them
@@ -313,6 +445,8 @@ You can now:
 - Build an answer with the before / inside / after pattern: running totals and counters.
 - Count with `range`, knowing positions start at 0 and `range(n)` stops before `n`.
 - Stop a search early with `return`, and return `None` when there is nothing to find.
+- Repeat with `while` as long as a condition is true, and stop a program that never ends with Ctrl+C.
+- Skip a lap with `continue`, leave a loop with `break`, and put one loop inside another.
 
 :::photo{src="/lesson-images/python/py-05-sketch.webp" alt="Sketchnote: Loops. A for loop runs its indented body once for each item in a list, in order, until the list runs out. Flow: total = 0 before, for amount in week, total = total + amount, next item again, return total after. Remember: set up the answer before the loop, not inside it; range(3) gives 0, 1, 2 and stops before 3; list positions start at 0, week[0] is the first item; return inside a loop ends the whole function at once." ai="true"}
 One page of notes for this chapter.

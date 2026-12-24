@@ -2,13 +2,13 @@ id: python-basics
 version: 2
 title: Python from zero
 subtitle: From your very first line of Python to files and command-line programs, one curious step at a time.
-description: 'Learn Python from the very first line, with Pocket, a small money tracker you build chapter by chapter: functions, numbers and text, decisions, loops and finding bugs; strings, lists, dictionaries, sets, sorting and comprehensions; errors, files, classes, modules and pip, testing with pytest and a real command-line program. Every lesson starts with a question, shows real output, and ends with a task that is checked for you.'
+description: 'Learn Python from the very first line, with Pocket, a small money tracker you build chapter by chapter: functions, numbers and text, decisions, loops and finding bugs; strings, lists, dictionaries, sets, sorting and comprehensions; errors, files and JSON, classes, modules and pip, dates and patterns, testing with pytest, and a real command-line program that also asks a web server for data. Every lesson starts with a question, shows real output, and ends with a task that is checked for you.'
 language: python
 track: languages
 ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
 tags: [python, beginner]
 level: beginner
-estimated_minutes: 855
+estimated_minutes: 905
 cover_scene: "A calm desk with a laptop showing a few lines of Python, a notebook with marks and prices, soft morning light."
 cover: cover.svg
 cover_credit: { by: "Logos: python", source: "devicon (MIT)" }
@@ -168,7 +168,7 @@ chapters:
   - id: 04-loops
     title: Loops
     file: chapters/05-loops.md
-    minutes: 45
+    minutes: 55
     folder: 05-loops
     tasks:
       - id: count_above
@@ -340,7 +340,7 @@ chapters:
   - id: sorting-and-comprehensions
     title: Sorting and comprehensions
     file: chapters/11-sorting-and-comprehensions.md
-    minutes: 40
+    minutes: 45
     folder: 11-sorting-and-comprehensions
     tasks:
       - id: large_expenses
@@ -397,7 +397,7 @@ chapters:
   - id: 09-functions-in-depth
     title: Functions in depth
     file: chapters/12-functions-in-depth.md
-    minutes: 40
+    minutes: 45
     folder: 12-functions-in-depth
     tasks:
       - id: total
@@ -458,7 +458,7 @@ chapters:
   - id: 11-files
     title: Files
     file: chapters/14-files.md
-    minutes: 45
+    minutes: 50
     folder: 14-files
     tasks:
       - id: save_lines
@@ -487,7 +487,7 @@ chapters:
   - id: classes
     title: Classes and objects
     file: chapters/15-classes.md
-    minutes: 45
+    minutes: 50
     folder: 15-classes
     tasks:
       - id: expense_class
@@ -515,7 +515,7 @@ chapters:
   - id: modules-and-packages
     title: Modules, packages and pip
     file: chapters/16-modules.md
-    minutes: 40
+    minutes: 50
     folder: 16-modules
     tasks:
       - id: money_module
@@ -571,7 +571,7 @@ chapters:
   - id: 12-running-a-program
     title: Running a program
     file: chapters/18-running-a-program.md
-    minutes: 40
+    minutes: 50
     folder: 18-running-a-program
     tasks:
       - id: summary_top

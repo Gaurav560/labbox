@@ -63,7 +63,7 @@ def show(*args, sep=" "):
     ...
 ```
 
-That is exactly how `print(..., sep="-")` works. It also protects callers from mistakes: in the next task,
+(The three dots stand for the body of the function: what it does is not important here.) That is exactly how `print(..., sep="-")` works. It also protects callers from mistakes: in the next task,
 `total(100, 50, 10)` adds 10 as a third price, and only `discount=10` means a discount.
 :::
 
@@ -77,13 +77,17 @@ rounded to 2 decimals, always a float.
 - `total()` gives `0.0`.
 
 ```bash run
-cd /workspace/12-functions-in-depth && python3 -c "from functions import total; print(total(100, 50, discount=10))"
+cd /workspace/12-functions-in-depth && python3 -c "from functions import total; print(total(100, 50), total(100, 50, discount=10), total(100, 50, 10), total())"
 ```
+
+It should print `150.0 135.0 160.0 0.0`. (Did you notice the folder? It is called `12-functions-in-depth`, and this is
+chapter 13. Chapter 12 joined the course later, in a folder with the number 11b, and the other folders kept their old
+names. So from here on, a folder's number is one lower than its chapter's.)
 
 Then press **Check**. It also tries `total(10, discount=33)`, which is `6.7` (33% off 10 is 6.70).
 
 "Minus 10 percent" means multiply by `(1 - 10 / 100)`, which is 0.9. The usual slip is subtracting the number
-itself: `sum(prices) - discount` gives `140` for the example above, ten rupees off instead of ten percent. And
+itself: `sum(prices) - discount` gives `140` for the second example, ten rupees off instead of ten percent. And
 because `discount / 100` is a float, the multiply version always gives back a float, even for `total()`.
 :::
 
@@ -197,6 +201,74 @@ passes their own **empty** basket loses it: `not []` is also `True`, so the func
 saw the caller's basket stay `[]`. `is None` asks exactly "was nothing given?". The check tries an empty basket too.
 :::
 
+:::step{type=concept title="Type hints: say what goes in and what comes out" file="12-functions-in-depth/hints.py" line="2-17"}
+You have written more than twenty functions by now. In a month you will come back to one of them and ask: does it want a
+list or a dictionary? And what does it give back when there is nothing to find? You would have to read its whole body
+again. Python lets you write the answers down, right where the function begins. Open `hints.py`:
+
+```python
+def cheapest(prices: dict[str, float]) -> str | None:
+    """Give back the name with the lowest price, or None when there are no prices."""
+    if not prices:
+        return None
+    return min(prices, key=lambda name: prices[name])
+```
+
+The notes in the first line are **type hints**. After a parameter come a colon and the type it should have. After the arrow
+`->` comes the type that the function gives back:
+
+| Hint | Read it as |
+|---|---|
+| `amount: int` | a whole number |
+| `names: list[str]` | a list of texts |
+| `prices: dict[str, float]` | a dictionary: the keys are texts, the values are numbers |
+| `percent: float = 10` | a number, and 10 if the caller leaves it out |
+| `-> str \| None` | gives back a text, or `None` |
+
+(Where a hint says `float`, a whole number is fine too.) The text in three quotes is the **docstring**: one sentence that
+says what the function does.
+
+Now the interesting question: does Python check the hints? `double` in the same file asks for an `int`, and line 15 gives it
+a text. What will happen? Guess, then run it:
+
+```bash run
+cd /workspace/12-functions-in-depth && python3 hints.py
+```
+
+```text
+90
+4545
+pen
+Help on function cheapest in module __main__:
+
+cheapest(prices: dict[str, float]) -> str | None
+    Give back the name with the lowest price, or None when there are no prices.
+```
+
+No complaint at all. `"45" * 2` is `4545`, just as it would be without hints: Python reads them and does not act on them.
+Then who are they for?
+
+1. **For people.** The last lines come from `help(cheapest)`. It shows the first line and the docstring, so nobody has to
+   read the body to use the function.
+2. **For tools.** A type checker reads your code without running it, and compares every call with the hints. The best known
+   one is `mypy`. (It is a package, and chapter 17 shows how to install packages.)
+3. **For libraries.** Some, such as the web framework FastAPI, read the hints while your program runs, and use them to
+   check the data that comes in.
+
+We gave this file to `mypy`. It found the mistake in line 15, without running anything:
+
+```text
+hints.py:15: error: Argument 1 to "double" has incompatible type "str"; expected "int"  [arg-type]
+Found 1 error in 1 file (checked 1 source file)
+```
+
+Try it on a function you know. How would the first line of chapter 8's `top_n(numbers, n)` look with hints? Write it down
+before you read on. It gets a list of numbers and a whole number, and gives back a list of numbers:
+`def top_n(numbers: list[float], n: int) -> list[float]:`.
+
+No check in this course asks for hints. Use them whenever a first line leaves a question open.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 With `def greet(name, greeting="Hello")`, what does `greet("Asha", greeting="Hi")` give?
@@ -260,6 +332,7 @@ You can now:
 - Accept any number of arguments with `*args`, and make settings name-only by putting them after it.
 - Explain local variables: names inside a function live and die with the call.
 - Avoid the mutable default trap with `None` and a fresh list inside the function.
+- Say what a function takes and gives back with type hints and a docstring, and look at both with `help(...)`.
 
 :::photo{src="/lesson-images/python/py-12-sketch.webp" alt="Sketchnote: Functions in depth. A default value is made once, when def runs; a default list is shared by every call that leaves it out. Flow: def add_item(item, basket=None), if basket is None, basket = a new empty list, basket.append(item), a new basket each call. Remember: *prices collects any number of arguments in a tuple; after *prices, discount can only be given by name; names made inside a function are local; return a value instead of changing outside names." ai="true"}
 One page of notes for this chapter.

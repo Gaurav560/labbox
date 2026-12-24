@@ -73,8 +73,8 @@ message = welcome("Pune")
 print(message)
 ```
 
-Run it in your head first, then press Play to see what Python really does. The diagram uses `greet`, which is
-exactly the same shape:
+Run it in your head first: what will it show? Then press **Play** on the drawing below. It follows the same steps
+for another call, `greet("Asha")`. That is the function of your first task, and it has exactly this shape:
 
 :::diagram{name="function-call"}
 The call jumps into the function, the parameter gets the argument, and return carries the answer back.
@@ -117,12 +117,27 @@ cd /workspace/02-functions && python3 -c "from greet import greet; print(greet('
 
 It prints `None`, as you guessed. Here is how that long command works:
 
-- `python3 -c "..."` runs the Python code inside the quotes, instead of a file.
+- `python3 -c "..."` runs the Python code inside the double quotes, instead of a file.
 - `from greet import greet` means "from the file `greet.py`, bring in the function `greet`". (The first `greet`
   is the file name without `.py`; the second is the function inside it. Here they happen to be the same.)
+- `;` stands between two instructions that share one line. In a file, each of them gets a line of its own.
 - `print(greet('Asha'))` calls it and prints what comes back.
 
-Keep this command handy: run it again after each change to see your function's answer.
+Now look at the quotes around `'Asha'`. They are single ones. In Python, `'Asha'` and `"Asha"` are the same text, and
+you may use either. In this command the double quotes have a job already: they tell the terminal where your piece of
+Python begins and where it ends. So inside them, write a text with single quotes.
+
+What happens if you forget it? We typed `greet("Kabir")` into the command. The terminal took the inner quotes away, so
+Python saw the bare word Kabir, and searched for something with that name:
+
+```text
+NameError: name 'Kabir' is not defined
+```
+
+If you ever see that, nothing is wrong with your function. Write `greet('Kabir')`.
+
+Keep this command handy: run it again after each change, with any name you like. (The up arrow on your keyboard brings
+the last command back, so you only change the name in it.)
 :::
 
 :::step{type=task task=greet title="Your turn: greet someone"}
@@ -132,9 +147,26 @@ Make `greet(name)` in `greet.py` give back `"Hello, <name>!"`.
 2. Build the text with an f-string, putting `name` inside curly braces.
 3. Mind the comma after Hello and the exclamation mark: the check compares the text exactly.
 
-So `greet("Asha")` gives `"Hello, Asha!"`, and `greet("Kabir")` gives `"Hello, Kabir!"`. Run the command from
-the last step to see it, then press **Check**. (The check also tries an empty name, `greet("")`, which should
-give `"Hello, !"`: no special case needed.)
+So `greet("Asha")` gives `"Hello, Asha!"`, and `greet("Kabir")` gives `"Hello, Kabir!"`. Save the file, then ask your
+function three times, the last time with an empty name:
+
+```bash run
+cd /workspace/02-functions && python3 -c "from greet import greet; print(greet('Asha')); print(greet('Kabir')); print(greet(''))"
+```
+
+```text
+Hello, Asha!
+Hello, Kabir!
+Hello, !
+```
+
+(The check tries the empty name too. It needs no special case.) When you see these three lines, press **Check**.
+
+One thing surprises many people here: `python3 greet.py` shows nothing at all, even when your function is right. The
+file only **defines** `greet`, and no line in it calls the function. The command above does the calling. You can also
+put a line such as `print(greet("Asha"))` at the very bottom of `greet.py` and run the file. That is a good way to try
+things out. Only take the line out again before you press **Check**: as long as it is in the file, everybody who uses
+the file runs it, and the check is one of them.
 
 The usual slips (we tried them):
 
@@ -339,8 +371,8 @@ def welcome(city: str) -> str:
 
 `city: str` says "city should be a string", and `-> str` says "this gives back a string". These are **type
 hints**: notes for people and for tools that check your code. Python itself does not check them when it runs:
-`welcome(42)` still runs. No task in this course needs them. You will see them again in chapter 16 (in its own "Go
-deeper") and in a file somebody else wrote in chapter 20, and much of the Python you meet at work has them.
+`welcome(42)` still runs. No task in this course needs them. Chapter 13 shows what they are good for, and much of the
+Python you meet at work has them.
 
 **Docstrings.** A string right under the `def` line describes the function. Three quotes `"""` let a string
 run over several lines. Tools show it as help, and so does Python: `help(double)` prints it.

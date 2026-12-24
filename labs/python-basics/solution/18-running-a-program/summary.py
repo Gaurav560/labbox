@@ -8,8 +8,8 @@ from file_tools import read_totals
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="The biggest spending categories")
-    parser.add_argument("path")
-    parser.add_argument("--top", type=int, default=3)
+    parser.add_argument("path", help="the CSV file with the expenses")
+    parser.add_argument("--top", type=int, default=3, help="how many categories to show (default 3)")
     args = parser.parse_args()
     try:
         totals = read_totals(args.path)

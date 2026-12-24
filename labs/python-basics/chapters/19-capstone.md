@@ -19,7 +19,7 @@ Open `budget.py`. A colleague wrote `over_budget` before leaving the team. It sh
 of categories whose spending is **above** their budget. Its tests are failing.
 
 (In its first line, `totals: dict`, `budgets: dict` and `-> list` are type hints, and the line in three quotes is a
-docstring: notes for whoever reads the code, from chapter 2's Go deeper. Python does not check them.)
+docstring: notes for whoever reads the code, from chapter 13. Python does not check them.)
 
 Try it:
 
@@ -63,8 +63,21 @@ Fix `over_budget(totals, budgets)` in `budget.py`. There are **three** bugs. Whe
 You have seen two of the bugs at work. The third one hides: neither of the two commands shows it. To find it, hold
 each of the four sentences above against the code and ask "is this true here?".
 
-Fix one bug at a time, and run both commands again after each. Then press **Check**. If something is still wrong, the
-message shows the call it tried, what came back and what should have come back.
+Fix one bug at a time, and run this after each one. It makes the two calls from the last step again:
+
+```bash run
+cd /workspace/19-capstone && python3 -c "from budget import over_budget; print(over_budget({'food': 500}, {'food': 400, 'travel': 100})); print(over_budget({'food': 500, 'travel': 50}, {'food': 400, 'travel': 100}))"
+```
+
+When both calls are right, it prints:
+
+```text
+['food']
+['food']
+```
+
+For the other sentences, change the numbers and the names in the command and run it again. Then press **Check**. If
+something is still wrong, the message shows the call it tried, what came back and what should have come back.
 :::
 
 :::step{type=concept title="The contract for monthly_report"}
@@ -81,8 +94,9 @@ reads a CSV file with the columns `date,category,amount` and gives back a dictio
 | `bad_lines` | the **file line numbers** of rows skipped | `[3, 4]` |
 
 A row is **bad** when its category is empty, or its amount is missing or not a number. Only spaces count as empty too,
-and a row cut short after the date has neither value, so it is bad as well. Bad rows are skipped and their line numbers
-remembered, so a person can go and fix the file. Line numbers count the header as line 1, and blank lines count too,
+and a row cut short after the date has neither value, so it is bad as well. A negative amount is not bad: it is a refund
+(chapter 5), and it counts like any other number. An amount of 0 is a number too. Bad rows are skipped and their line numbers remembered, so a person can
+go and fix the file. Line numbers count the header as line 1, and blank lines count too,
 exactly like the line numbers in your editor.
 
 The rounding is there for chapter 3's tiny leftovers: 0.1 and 0.2 in one category must give `0.3`, and not
@@ -143,7 +157,7 @@ cd /workspace/19-capstone && python3 walks.py
 3. **`reader.line_num` is new.** It is the number of the line the reader has just finished. Line 4 is blank:
    `DictReader` skips it without a word, but `line_num` counts it. So Thursday is reported as line 6, and in your
    editor it is line 6.
-4. **`continue` jumps straight to the next row** (chapter 5's Go deeper). We took it out to see what happens: Tuesday
+4. **`continue` jumps straight to the next row** (chapter 5). We took it out to see what happens: Tuesday
    was kept too, with Monday's 4200 steps, because `steps` still held the number of the row before.
 5. **The empty case comes before `max`.** `best` starts as `None` and changes only if there is at least one good row.
 
@@ -182,14 +196,19 @@ mistake easier to find, because you can try each part alone (chapter 2's advice)
 :::
 
 :::step{type=task task=monthly_report title="Your turn: the monthly report"}
-Write `monthly_report(path)` in `report.py`, following the contract above exactly. Do not write it all at once: get the
-reading part right first, print the good rows and the bad line numbers, and go on when they are what you expect.
+Write `monthly_report(path)` in `report.py`, following the contract above exactly. Do not write it all at once.
 
-Try it on the small file first, where you know every answer:
+**First the reading.** When the loop over the file is written, put one try-out line after it: `print(good, bad_lines)`, with
+the names that you chose. Then run the function on the small file, where you know every answer:
 
 ```bash run
 cd /workspace/19-capstone && python3 -c "from report import monthly_report; print(monthly_report('five.csv'))"
 ```
+
+With only the reading done, we get `[('food', 120.0), ('rent', 18000.0)] [3, 4]`, and then `None`, because nothing is given
+back yet. Is it the same for you? Then take the line `print(good, bad_lines)` out again: it has done its job.
+
+**Then the summing up.** The same command now prints the whole report:
 
 ```text
 {'total': 18120.0, 'count': 2, 'average': 9060.0, 'biggest': {'category': 'rent', 'amount': 18000.0}, 'per_category': {'food': 120.0, 'rent': 18000.0}, 'bad_lines': [3, 4]}
@@ -208,11 +227,12 @@ cd /workspace/19-capstone && python3 -c "from report import monthly_report; r = 
 41 good rows out of 44: line 16 has no amount, line 24 says `abc`, and line 32 has no category (the row that showed up
 as `''` in chapters 15 and 19; the contract now calls it bad). The check also tries a file with a blank line in the
 middle (line numbers must still match the file), a file with only the header, amounts that need rounding, a category of
-only spaces, and a row cut short after the date.
+only spaces, a row cut short after the date, an amount of 0, and a file with nothing but refunds. The biggest of -50 and
+-20 is -20.
 
-The usual slip, and it is a sneaky one: counting lines yourself with `enumerate(reader, start=2)`. It looks right,
-but `expenses.csv` has a blank line (line 9), which `DictReader` skips without telling you, so every count after it
-is one too small. We tried it: `[15, 23, 31]` instead of `[16, 24, 32]`. `reader.line_num` counts the lines the
+The usual slip, and it is a sneaky one: counting lines yourself with `enumerate(reader, start=2)` (chapter 11). It
+looks right, but `expenses.csv` has a blank line (line 9), which `DictReader` skips without telling you, so every count
+after it is one too small. We tried it: `[15, 23, 31]` instead of `[16, 24, 32]`. `reader.line_num` counts the lines the
 file really has. Other slips: forgetting `.strip()` on the category, so a category of only spaces counts as good;
 giving back `733.8048780487804` because the average was never rounded; or calling `max` on an empty list for a
 header-only file.
@@ -239,6 +259,54 @@ and that is no longer a crash.
 `monthly_report` knows about files and nothing about budgets. `over_budget` knows about budgets and nothing about
 files. Between them travels one plain dictionary, and the contract says what is in it. Large programs are built
 exactly like this: many small pieces, each with a clear contract.
+:::
+
+:::step{type=try title="Pocket on your own computer"}
+Everything you wrote in this course is yours, and none of it needs this website. This step is for **your own computer**, not
+for the lab machine. Nothing in it is checked, so take your time.
+
+**1. Install Python.** It is free, and it comes from [python.org/downloads](https://www.python.org/downloads/). On
+24 December 2026 the newest version there is 3.15.3. Your lab machine has 3.12, and that is no problem: we ran both programs
+of this chapter on 3.15.3 too, and got the same answers.
+
+| Your computer | What to install | How to see that it works, in a terminal |
+|---|---|---|
+| Windows | the **Python install manager** | `python --version` |
+| macOS | the installer for macOS. At the end, double-click **Install Certificates.command** in the folder that opens: web addresses need it | `python3 --version` |
+| Linux | usually nothing, because Python is there already | `python3 --version` |
+
+The first time you type `python` on Windows, the install manager fetches the newest Python by itself. And remember the one
+difference: what was `python3` in this course is `python` on Windows.
+
+**2. Get an editor.** Visual Studio Code is free, and many Python programmers use it:
+[code.visualstudio.com](https://code.visualstudio.com/). Open its Extensions view and install the extension called
+**Python**, by Microsoft.
+
+**3. Take Pocket home.** Make a folder `pocket` on your computer and open it in the editor with **File > Open Folder**. Then
+bring four files of this chapter over, one after the other: `report.py`, `budget.py`, `five.csv` and `expenses.csv`. Open the
+file here, click into it, select everything with **Ctrl+A** and copy it with **Ctrl+C**. Paste it into a new file on your
+computer, and save that one under the same name. (On a Mac, the Cmd key takes the place of Ctrl.)
+
+**4. Run it.** Choose **Terminal > New Terminal** in the editor. The terminal opens in your folder, so you need no `cd`. On
+Windows, begin the line with `python`:
+
+```bash
+python3 -c "from report import monthly_report; print(monthly_report('five.csv'))"
+```
+
+Do you see the dictionary with the total of 18120.0? Then Pocket lives on your computer now.
+
+**5. Give the project its own environment** before you install packages for it, just as in chapter 17:
+
+| | macOS and Linux | Windows |
+|---|---|---|
+| make it | `python3 -m venv .venv` | `python -m venv .venv` |
+| switch it on | `source .venv/bin/activate` | `.venv\Scripts\activate` |
+| install the test tool | `python -m pip install pytest` | `python -m pip install pytest` |
+
+Two messages are worth knowing. On Ubuntu and Debian Linux, the first line may ask for one more package: install
+`python3-venv`, as it says. On Windows, PowerShell may refuse to run the second line. Python's documentation gives the cure,
+which you need only once: `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -280,9 +348,9 @@ a new, sorted list, so it can stand after `return`.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: make Pocket yours"}
-Nothing in this step is checked. Pick one idea, keep it small, and run it after every few lines, as you have done all
-along.
+:::step{type=deep-dive title="Go deeper: make Pocket yours, and where to go from here"}
+**Make Pocket yours.** Nothing here is checked. Pick one idea, keep it small, and run it after every few lines, as you have
+done all along.
 
 - **Your own month.** Write down what you spend for a week in a CSV file with the same three columns, and run your
   report on it. Real data finds the mistakes that made-up data does not.
@@ -294,12 +362,12 @@ along.
 - **Your own tests.** Write `test_report.py` (chapter 18). Start with `five.csv`, because the contract tells you every
   answer. Then add the cases that worried you most.
 - **A Pocket that remembers.** The `Pocket` of chapter 16 forgets everything when the program ends. Give it a method
-  that saves its expenses to a CSV file, and one that reads them back (chapter 15).
-:::
+  that saves its expenses to a file, CSV or JSON, and one that reads them back (chapter 15).
+- **Less typing.** Copy a few payment messages from your phone into a text file, and let a pattern find the amounts and the
+  dates (chapter 17).
 
-:::step{type=deep-dive title="Go deeper: where to go from here"}
-You can now write real Python programs: read data, clean it, analyse it, test it and run it as a tool. Here is
-where people go next:
+**Where people go next.** You can now write real Python programs: read data, clean it, analyse it, test it and run it as a
+tool. From here, there are many roads:
 
 - **More Python on LabBox:** the AI courses *Build your own AI agent from scratch*, *RAG and vector databases*,
   *LangChain* and *LangGraph* are written in Python.
@@ -308,6 +376,8 @@ where people go next:
   give you objects with attributes and methods.
 - **Web:** the *FastAPI* course on LabBox turns functions like yours into a web API that other programs can call, one
   chapter at a time.
+- **Databases:** when the data outgrows a CSV file, it moves into a database. *SQL from zero* on LabBox teaches you to ask
+  one questions, and the *FastAPI* course uses one from Python.
 - **Automation:** small scripts that rename files, fill spreadsheets or check websites: the everyday superpower
   that makes Python so loved.
 
@@ -320,12 +390,13 @@ You have finished **Python from zero**. You can now:
 
 - Write programs from the very first line, run them, and read every error from the bottom up.
 - Work with numbers, text, lists, dictionaries, tuples and sets, and reshape data with sorting and comprehensions.
-- Handle real-world mess: exceptions, files, CSV data, and bad rows reported instead of crashing.
+- Handle real-world mess: exceptions, files, CSV and JSON data, and bad rows reported instead of crashing.
 - Organise code into functions, classes and modules; prove it works with tests; and ship it as a command-line tool.
 - Read a written contract, plan the parts, and build them one by one until they fit together.
+- Set up Python on your own computer, and run your programs there.
 
 :::photo{src="/lesson-images/python/py-19-sketch.webp" alt="Sketchnote: The monthly report. Read the file, skip the bad rows and remember their line numbers, then sum, count and group what is left. Flow: csv.DictReader, reader.line_num, bad row note the line, good row keep it, total, biggest and per category. Remember: read code you did not write as carefully as your own; fix every bug, not just the first one; report bad data, never drop it silently; make it work, check it, then make it better." ai="true"}
-The last page of your notebook.
+One page of notes for this chapter.
 :::
 
 Well done. Pocket is yours.

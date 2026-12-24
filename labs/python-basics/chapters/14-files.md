@@ -61,7 +61,8 @@ cd /workspace/14-files && python3 diary.py
 
 A file called `diary.txt` has appeared in the folder: open it in the editor. Now the curious part: run the
 program **again**. Do you get six lines now? No, the same three. The `"w"` at the start empties the file every
-time; only the `"a"` part adds. Change the first `"w"` to `"a"`, run it twice, and watch the diary grow.
+time; only the `"a"` part adds. Change the first `"w"` to `"a"`, run it twice, and watch the diary grow. (You can leave
+it like that: no check reads `diary.py`.)
 
 Reading a file line by line with `for line in f:` gives each line **with** its `"\n"` at the end, which is why the
 program uses `line.strip()` before `split()`.
@@ -177,7 +178,9 @@ In `file_tools.py`, make `read_totals(path)` read a CSV file with the columns `d
 a dictionary of the total amount per category, each rounded to 2 decimals.
 
 - Use `csv.DictReader`, so quoted values with commas work.
-- Skip any row whose amount is missing or not a number (chapter 14 has the tool for that).
+- Skip any row whose amount is missing or not a number. You have the tools for that: put the conversion under `try`
+  (chapter 14), and under `except` leave the row with `continue` (chapter 5). A category with nothing but such rows is not
+  in the answer at all.
 - With the month in `expenses.csv`: `read_totals("expenses.csv")["rent"]` is `18000.0`, and `["shopping"]` is
   `4095.0`. A file with only the header line gives `{}`.
 
@@ -199,7 +202,93 @@ and got `0.6000000000000001`.
 Which errors to catch? In this file both bad amounts are text (`""` and `"abc"`), so `float(...)` raises
 `ValueError`. A row cut short, like `2026-03-20,food` with no amount column at all, gives `None` for the amount,
 and `float(None)` raises a different one: `TypeError: float() argument must be a string or a real number, not
-'NoneType'`. Catching `(TypeError, ValueError)` handles both.
+'NoneType'`. One line catches both: `except (TypeError, ValueError):` (chapter 14).
+:::
+
+:::step{type=try title="JSON: save a whole dictionary, and get it back" file="14-files/save_json.py" line="4-20"}
+A CSV file holds one table, and every value in it comes back as text. But much of what a program knows has another shape.
+Think of all that Pocket knows about one person: a name, a budget, and a **list** of expenses. No table fits that. For such
+data there is **JSON**, a text format that almost every programming language can read and write. Open `save_json.py`:
+
+```python
+pocket = {
+    "owner": "Asha",
+    "budget": None,
+    "expenses": [
+        {"name": "lunch", "amount": 120, "paid": True},
+        {"name": "bus", "amount": 40.5, "paid": False},
+    ],
+}
+
+with open("pocket.json", "w") as f:
+    json.dump(pocket, f, indent=2)
+
+with open("pocket.json") as f:
+    loaded = json.load(f)
+
+print(loaded == pocket)
+print(loaded["expenses"][0]["amount"] + 10)
+```
+
+```bash run
+cd /workspace/14-files && python3 save_json.py
+```
+
+```text
+True
+130
+```
+
+1. `json.dump(pocket, f)` writes the whole dictionary into the open file, in one call. `indent=2` is there for human eyes:
+   it gives every value a line of its own.
+2. `json.load(f)` reads the file and gives you a dictionary again, with the list inside. The first line of the output says
+   that it is equal to the one you saved.
+3. The second line shows what CSV cannot do: `120` came back as a **number**. No `float(...)` this time.
+
+Now open `pocket.json` in the editor. It looks almost like Python:
+
+```json
+{
+  "owner": "Asha",
+  "budget": null,
+  "expenses": [
+    {
+      "name": "lunch",
+      "amount": 120,
+      "paid": true
+    },
+    {
+      "name": "bus",
+      "amount": 40.5,
+      "paid": false
+    }
+  ]
+}
+```
+
+Python's `None` is called `null` here, `True` and `False` have small letters, and text always stands in double quotes. A file
+that breaks these rules, for example with a comma after the last value, stops `json.load` with a `JSONDecodeError`. That is a
+kind of `ValueError`, so you can catch it as in chapter 14.
+
+JSON knows fewer types than Python, so two things change on the way. (`dumps` and `loads` do the same work with a text
+instead of a file. The **s** stands for "string".)
+
+```bash run
+python3 -c "import json; text = json.dumps({1: (2, 3), 'paid': True}); print(text); print(json.loads(text))"
+```
+
+```text
+{"1": [2, 3], "paid": true}
+{'1': [2, 3], 'paid': True}
+```
+
+The key `1` came back as the text `'1'`, because in JSON every key is a text. And the tuple `(2, 3)` came back as a list.
+
+Now you: add a third expense to `pocket` in the program, run it again, and look at the file once more. (No check reads
+`save_json.py`, so you can leave it in.)
+
+When do you take which? CSV for one table, which people can open in a spreadsheet. JSON for data with a shape of its own,
+and whenever programs talk to each other: in chapter 19 a web server will answer you in JSON.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -238,7 +327,47 @@ What does `f.write("rice")` followed by `f.write("bus")` put in the file?
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: encodings, paths and JSON"}
+:::step{type=deep-dive title="Go deeper: one row at a time with yield, encodings and paths" file="14-files/one_by_one.py" line="5-15"}
+**One value at a time.** `return` gives back one answer and ends the function. With `yield` in its place, a function can
+give back **many** values, one after the other, and it waits in between. `one_by_one.py` reads the month like that, to find
+the first bill:
+
+```python
+def rows(path):
+    with open(path, newline="") as f:
+        for row in csv.DictReader(f):
+            print("  reading:", row["date"], row["category"])
+            yield row
+
+
+for row in rows("expenses.csv"):
+    if row["category"] == "bills":
+        print("The first bill:", row["amount"])
+        break
+```
+
+```bash run
+cd /workspace/14-files && python3 one_by_one.py
+```
+
+```text
+  reading: 2026-03-01 rent
+  reading: 2026-03-01 fun
+  reading: 2026-03-02 travel
+  reading: 2026-03-03 food
+  reading: 2026-03-04 food
+  reading: 2026-03-05 bills
+The first bill: 649
+```
+
+Six of the 44 rows were read, and no more. Each time the `for` loop wants another row, `rows` runs on until its `yield`,
+hands the row over, and stands still until it is asked again. After the `break`, nobody asks. Such a function is called a
+**generator**. It never keeps more than one row in memory, so it works just as well on a file with a hundred million rows.
+
+You have met things of this kind before. An open file gives you its lines one by one, and `zip` and `enumerate` (chapter 11)
+do the same with their pairs. The common name is **iterator**: something you can ask for the next item. A `for` loop does
+the asking for you, and `next(...)` does it by hand, once.
+
 **Encoding.** A text file is stored as bytes. To turn bytes back into characters, Python needs the file's
 **encoding**, and the world's standard is UTF-8 (chapter 7's Go deeper). If you do not name one, Python 3.15 and newer
 use UTF-8. Older versions, such as the 3.12 in your lab, use what the computer is set to, and on some computers that is
@@ -253,11 +382,6 @@ p = Path("14-files") / "expenses.csv"
 p.exists()          # True or False
 p.read_text()       # the whole file as one string
 ```
-
-**JSON.** For saving dictionaries and lists, CSV is clumsy. The `json` module writes them to a file as text with
-`json.dump(data, f)`, and reads them back with `json.load(f)`. Most web APIs speak JSON. Two things change on the way,
-because JSON has fewer types than Python: a tuple comes back as a list, and the keys of a dictionary always come back
-as text. We turned `{1: (2, 3)}` into JSON and back, and got `{'1': [2, 3]}`.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -267,6 +391,7 @@ You can now:
 - Write lines yourself with `"\n"`, and read a file line by line with `strip()`.
 - Read CSV files properly with `csv.DictReader`, getting each row as a dictionary of text values.
 - Survive messy real data by skipping rows that are not valid.
+- Save dictionaries and lists as JSON with `json.dump`, and read them back with `json.load`.
 
 :::photo{src="/lesson-images/python/py-14-sketch.webp" alt="Sketchnote: Files. Variables vanish when a program ends; a file on disk keeps its data until you change it. Flow: with open(path, newline), csv.DictReader(f), each row a dictionary, float of the amount, skip rows that fail. Remember: w empties the file first, a adds to the end; write() adds no new line, write the newline yourself; with closes the file, even after an error; amounts arrive as text, convert them with float()." ai="true"}
 One page of notes for this chapter.

@@ -64,8 +64,10 @@ True False
 ```
 
 Follow the cart as it changes: `append("eggs")` added at the end, `remove("mint")` took the mint out, and the
-whole time it was the **same list**, changing in place. Now add a line of your own, like
-`cart.insert(0, "salt")`, and guess what it prints before you run it.
+whole time it was the **same list**, changing in place.
+
+Now add two lines of your own at the end of the file: `cart.insert(0, "salt")`, and under it `print(cart)`. What will the
+last line show? Guess before you run it. (You can leave both lines in: no check reads `cart.py`.)
 :::
 
 :::step{type=concept title="The list toolbox"}
@@ -191,7 +193,7 @@ cd /workspace/08-lists && python3 same_list.py
 ```
 
 Now change `yours = mine` to `yours = mine.copy()` and run it again: `mine` stays `['rice', 'mint']`. One method
-call, two completely different programs.
+call, two completely different programs. (You can leave the copy in: no check reads `same_list.py`.)
 :::
 
 :::step{type=task task=top_n title="Your turn: the biggest amounts"}
@@ -257,7 +259,8 @@ The slice starts at position 1 (`20`) and stops before position 3: `[20, 30]`.
 For three items, that is instant. For a million items checked a million times, it adds up. In chapter 10 you
 will meet **sets**, which answer `in` almost instantly however big they are, and see real timings.
 
-**Lists inside lists.** An item of a list can itself be a list. That is how you store a small table:
+**Lists inside lists.** An item of a list can itself be a list, like the weeks of a month in chapter 5. That is how you
+store a small table:
 
 ```python
 week = [["Mon", 120], ["Tue", 450]]

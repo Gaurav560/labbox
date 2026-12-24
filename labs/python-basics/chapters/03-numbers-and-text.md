@@ -72,7 +72,7 @@ understand that `:.2f` fully later in this chapter.
 
 Now be curious: change `jelly = 15.5` to `jelly = 20` in the editor, save, and run it again. Only one number
 changed, yet both lines changed, because everything after it was worked out from the variables. That is the
-power of names.
+power of names. (Now put the `15.5` back: the next step takes a closer look at it. No check reads `today.py`.)
 :::
 
 :::step{type=concept title="Two kinds of numbers, and five ways to divide"}

@@ -57,6 +57,75 @@ thousands. Python's own messages are good; your job today is
 to make yours just as helpful.
 :::
 
+:::step{type=concept title="try and except: handle it and carry on"}
+An exception stops the program, unless your code **catches** it. Put the line that may fail under `try:`, and under
+`except` what to do when it does. Press Play to follow what Python does when an error happens inside `try`:
+
+:::diagram{name="try-except-flow"}
+Inside try, an error jumps straight to the matching except; then the program carries on after it.
+:::
+
+Here is the pattern in a loop, skipping the values that are not numbers:
+
+```python
+for text in ["120", "abc", "80"]:
+    try:
+        amount = float(text)
+        print("ok:", amount)
+    except ValueError:
+        print("skipped:", text)
+print("done")
+```
+
+```text
+ok: 120.0
+skipped: abc
+ok: 80.0
+done
+```
+
+The bad value did not stop the loop: it was handled, and the next value was tried. A program that asks people with
+`input()` works in the same way. Put the line with `int(answer)` in chapter 5's little till under `try`, and after a wrong
+word it simply asks again.
+
+One rule matters more than any other: **catch only the errors you expect, by name**. In other people's code you will
+also see `except:` with no name behind it, or `except Exception:`. Both catch nearly everything, your own slips
+included. We tried it on the loop above. We misspelled `float` as `flaot`, and wrote `except:` alone:
+
+```text
+skipped: 120
+skipped: abc
+skipped: 80
+done
+```
+
+Every amount is skipped, the good ones too, and nothing tells you why. With `except ValueError:` the same slip stops the
+program on the first lap, with `NameError: name 'flaot' is not defined. Did you mean: 'float'?`. That looks less
+friendly, and it is much better: you know what to repair. So in both tasks of this chapter, **Check** wants to see the
+name of the error after `except`.
+:::
+
+:::step{type=predict title="Guess first"}
+:::question
+What happens here?
+
+```python
+try:
+    x = 1 / 0
+except ValueError:
+    print("caught")
+```
+:::
+- [ ] It prints `caught`
+- [x] It stops with a `ZeroDivisionError`
+- [ ] It prints nothing, and the program goes on
+:::explain
+`except ValueError` only catches `ValueError`s. Dividing by zero raises a `ZeroDivisionError`, which this block
+does not match, so it is not caught and the program stops. That is exactly what you want when the error is one
+you did not expect.
+:::
+:::
+
 :::step{type=concept title="raise: say exactly what is wrong"}
 Not refusing bad input can cost a spaceship. In 1999 NASA's **Mars Climate Orbiter** was lost because one program
 on the ground produced its numbers in pound-force seconds (an American unit) while the navigation software read
@@ -127,61 +196,50 @@ Then press **Check**.
 
 The usual slips: returning `None` instead of raising (the caller then gets a quiet wrong value, chapter 6's
 whisper); letting Python's own message through, `could not convert string to float: 'abc'`, or writing one with other
-words (the check looks for the words of the task, `'abc' is not a number`, with the bad text in single quotes); or a
-bare `except:` with no exception name, which would also swallow bugs.
+words (the check looks for the words of the task, `'abc' is not a number`, with the bad text in single quotes); or
+`except:` without a name, or `except Exception:`. They hide your own slips as well, so **Check** does not accept them, even
+when the answers are right.
 :::
 
-:::step{type=concept title="try and except: handle it and carry on"}
-Raising stops a program. **Catching** lets it continue. Press Play to follow what Python does when an error
-happens inside `try`:
-
-:::diagram{name="try-except-flow"}
-Inside try, an error jumps straight to the matching except; then the program carries on after it.
-:::
-
-Here is the pattern in a loop, skipping the values that are not numbers:
+:::step{type=try title="What did the error say?" file="13-errors/split_bill.py" line="2-13"}
+When you catch an error, its message is not lost. Your code can keep it and show it. Friends split a few bills. Open
+`split_bill.py`, which uses the `to_number` you have just written:
 
 ```python
-for text in ["120", "abc", "80"]:
+from errors import to_number
+
+bills = [("900", 3), ("abc", 3), ("900", 0)]
+
+for amount, people in bills:
     try:
-        amount = float(text)
-        print("ok:", amount)
-    except ValueError:
-        print("skipped:", text)
-print("done")
+        share = to_number(amount) / people
+        print("each pays", share)
+    except ValueError as error:
+        print("skipped:", error)
+    except ZeroDivisionError:
+        print("skipped: nobody is there to pay")
+```
+
+```bash run
+cd /workspace/13-errors && python3 split_bill.py
 ```
 
 ```text
-ok: 120.0
-skipped: abc
-ok: 80.0
-done
+each pays 300.0
+skipped: 'abc' is not a number
+skipped: nobody is there to pay
 ```
 
-The bad value did not stop the loop: it was handled, and the next value was tried. One rule matters more than
-any other: **catch only the exceptions you expect**. `except ValueError:` catches bad numbers and nothing else, so
-a real bug (a `NameError` from a typo, say) still shows up loudly instead of being silently swallowed.
-:::
+1. `except ValueError as error:` catches the exception and gives it a name. `error` is the very object that `raise` made
+   in `to_number`, and printing it shows its message. Those are your own words on the second line of the screen. (The name
+   is yours to choose. It can be used only inside this block.)
+2. One `try` can have several `except` blocks, one for each kind of trouble. Python goes through them from top to bottom
+   and runs the first one that fits, and only that one. `900 / 0` raises a `ZeroDivisionError`: the first block does not
+   fit, the second does.
+3. When two kinds should be treated the same way, one block is enough. Put both names in round brackets:
+   `except (ValueError, ZeroDivisionError):`. You need that in chapter 15.
 
-:::step{type=predict title="Guess first"}
-:::question
-What happens here?
-
-```python
-try:
-    x = 1 / 0
-except ValueError:
-    print("caught")
-```
-:::
-- [ ] It prints `caught`
-- [x] It stops with a `ZeroDivisionError`
-- [ ] It prints nothing, and the program goes on
-:::explain
-`except ValueError` only catches `ValueError`s. Dividing by zero raises a `ZeroDivisionError`, which this block
-does not match, so it is not caught and the program stops. That is exactly what you want when the error is one
-you did not expect.
-:::
+This is what the beginning of the chapter asked for: notice it, say something useful, and carry on.
 :::
 
 :::step{type=task task=safe_sum title="Your turn: add the good, report the bad"}
@@ -191,15 +249,18 @@ It gives back a tuple: `(total, bad_values)`, where the total is a float.
 - `safe_sum(["10", "x", "2.5", ""])` gives `(12.5, ["x", ""])`.
 - `safe_sum([])` gives `(0.0, [])`.
 
-Use your `to_number` inside a `try`, and catch the `ValueError` it raises.
+Use your `to_number` inside a `try`, and catch the `ValueError` it raises, by its name again.
 
 ```bash run
 cd /workspace/13-errors && python3 -c "from errors import safe_sum; print(safe_sum(['10', 'x', '2.5', '']))"
 ```
 
 Then press **Check**. Notice the empty string `""` lands in the bad list: `float("")` raises
-`ValueError: could not convert string to float: ''`. The usual slip is starting the total at `0` instead of `0.0`,
-so `safe_sum([])` gives back `0`, a whole number, not `0.0`.
+`ValueError: could not convert string to float: ''`.
+
+The usual slips (we tried them): one `try` around the whole loop, so the first bad value ends the loop and you get
+`(10.0, ['x'])`; keeping the error in the list instead of the value; or starting the total at `0` instead of `0.0`, so
+`safe_sum([])` gives `(0, [])`, a whole number.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -274,7 +335,8 @@ You can now:
 - Name the common exceptions and what each one means.
 - Raise your own with `raise ValueError("...")` and a message that names the bad value.
 - Catch the errors you expect with `try` / `except`, and keep going.
-- Catch only what you expect, so real bugs still show up.
+- Show what went wrong with `except ValueError as error`, and answer each kind of trouble in an `except` of its own.
+- Catch only what you expect, by name, so real bugs still show up.
 
 :::photo{src="/lesson-images/python/py-13-sketch.webp" alt="Sketchnote: Errors. raise stops the program with a clear message; try and except catch an error you expected, so the program goes on. Flow: try, float of abc, ValueError raised, except ValueError, note it and carry on. Remember: a good message names the bad value; catch only the errors you expect; except ValueError does not catch ZeroDivisionError; raising beats returning a wrong value quietly." ai="true"}
 One page of notes for this chapter.

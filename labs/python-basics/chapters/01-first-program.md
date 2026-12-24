@@ -237,6 +237,8 @@ Python checks the whole file first, then runs it from the top, one line at a tim
 Now try something brave: change `print(2 + 3)` to `print(20 * 3)` in the editor, save (Ctrl+S, or Cmd+S on a
 Mac), and run the file again. `*` means multiply, so the third line now says `60`. You just changed what a
 program does. That is programming.
+
+(`first.py` is there to look at and to play with. No check reads it, so you can leave it as it is now.)
 :::
 
 :::step{type=example title="Worked example: a program that introduces itself"}

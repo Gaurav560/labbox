@@ -117,7 +117,21 @@ Give Pocket a module of its own for money:
 3. In `tracker.py`, delete its own `format_price` and import both functions from `money` instead, and use
    `to_paise` for the paise.
 
-`python3 tracker.py` must print exactly the three lines above. Then press **Check**.
+Run the tracker, and then ask your new function for the two amounts above:
+
+```bash run
+cd /workspace/16-modules && python3 tracker.py && python3 -c "from money import to_paise; print(to_paise(45.5), to_paise(0.29))"
+```
+
+```text
+₹120.00 = 12000 paise
+₹45.50 = 4550 paise
+₹1,250.00 = 125000 paise
+4550 29
+```
+
+The first three lines are the ones from the beginning of the chapter, not one letter different. When you see all four,
+press **Check**.
 
 The usual slips: keeping the old `format_price` in `tracker.py` as well (the check asks you to delete it, so
 there is one definition); naming the file `money.py.py` or putting it in another folder (then
@@ -135,6 +149,7 @@ included". A few you will use again and again:
 | `math` | maths functions | `math.sqrt(16)` | `4.0` |
 | `datetime` | dates and times | `date(2026, 11, 22).strftime("%A")` (`%A` means "the weekday's name") | `'Sunday'` |
 | `random` | random choices | `random.choice(["jelly", "cookie"])` | either one |
+| `re` | patterns in text | `re.findall(r"\d+", "2 pens, 15 cards")` | `['2', '15']` |
 | `csv`, `json` | data files | chapter 15 | |
 | `pathlib` | file paths | chapter 15 | |
 
@@ -159,6 +174,126 @@ cd /workspace/16-modules && python3 -c "from stats_tools import median_spend; pr
 ```
 
 Then press **Check**.
+:::
+
+:::step{type=try title="Dates you can count with, and a little luck: datetime and random" file="16-modules/month_facts.py" line="6-17"}
+The dates in Pocket's file are text, like everything in a CSV file (chapter 15). A text has no weekday, and you cannot
+subtract one text from another. Two modules from the table make more of the month. Open `month_facts.py` (the
+`expenses.csv` from chapter 15 is in this folder too). It reads the rows, and then it goes on like this:
+
+```python
+first = datetime.strptime(rows[0]["date"], "%Y-%m-%d")
+last = datetime.strptime(rows[-1]["date"], "%Y-%m-%d")
+
+print("The first:", first.strftime("%A %d %B %Y"))
+print("The last:", last.strftime("%A %d %B %Y"))
+print("Days between them:", (last - first).days)
+
+pick = random.choice(rows)
+print("Do you still have this receipt?", pick["date"], pick["category"])
+```
+
+Run it three times, and compare the last lines:
+
+```bash run
+cd /workspace/16-modules && python3 month_facts.py
+```
+
+```text
+The first: Sunday 01 March 2026
+The last: Tuesday 31 March 2026
+Days between them: 30
+Do you still have this receipt? 2026-03-24 travel
+```
+
+1. **`strptime` makes a date out of a text.** Its second argument, the format, says how the text is written: `%Y` is the
+   year with four digits, `%m` the month as a number, `%d` the day. The minus signs stand for themselves. (The **p** is for
+   "parse", which means to read something and take it apart.)
+2. **`strftime` makes a text out of a date**, in any form you like. (The **f** is for "format".) `%A` is the name of the
+   weekday, `%B` the name of the month. The time of day works in the same way, in both directions: `%H:%M` is the hour and
+   the minute, as in `18:45`. And `datetime.now()` is this very moment.
+3. **One date minus another** is a length of time, and `.days` gives its whole days. Python knows how long every month is,
+   and which years are leap years.
+4. **`random.choice(rows)`** picks one item of a list, and every item has the same chance. That is how people check a large
+   pile of receipts: not all of them, only a few, picked by chance. `random.randint(1, 6)` throws a die: a whole number from
+   1 to 6, with both ends included.
+
+A text that does not fit the format stops with a `ValueError`, so you can catch it (chapter 14). We tried two:
+`"31/03/2026"` gives `time data '31/03/2026' does not match format '%Y-%m-%d'`, and `"2026-02-30"` gives
+`day is out of range for month`.
+
+Now ask something of your own: how many days are left until a day you look forward to? Put its year, month and day into
+this line. (A `date` is a day without a time. `date.today()` is today.)
+
+```bash run
+python3 -c "from datetime import date; print((date(2027, 8, 15) - date.today()).days, 'days')"
+```
+:::
+
+:::step{type=concept title="Patterns in text: the module re" file="16-modules/messages.py" line="4-15"}
+You pay with your phone, and the bank sends a message: `Paid Rs 450 to Fresh Mart on 2026-03-03.` Money apps read such
+messages, so that nobody has to type every expense. But how does a program get the `450` out? You cannot know the text, or
+where in it the number will stand. You know only its **shape**: the letters `Rs`, a space, then digits.
+
+A shape like that, written down, is called a **regular expression**, or **regex** for short. The module `re` looks for it
+in a text. Open `messages.py`:
+
+```python
+for message in messages:
+    found = re.search(r"Rs (\d+)", message)
+    if found:
+        print("paid:", found.group(1))
+    else:
+        print("no payment:", message)
+```
+
+```bash run
+cd /workspace/16-modules && python3 messages.py
+```
+
+```text
+paid: 450
+no payment: Your parcel arrives on 2026-03-04.
+paid: 1299
+```
+
+Read the pattern `Rs (\d+)` sign by sign:
+
+| Sign | Means |
+|---|---|
+| `Rs` and a space | exactly these characters |
+| `\d` | one digit |
+| `+` | one or more of what stands right before it, so `\d+` is a number of any length |
+| `(` and `)` | remember what stands between them: it becomes **group** 1 |
+
+1. `re.search` finds the first place in the text where the pattern fits. If it fits nowhere, as in the message about the
+   parcel, it gives back `None`. That is why the `if` comes first. Without it, the program stops with
+   `AttributeError: 'NoneType' object has no attribute 'group'`.
+2. `found.group(1)` is what the brackets remembered. It is still text: `int(...)` makes a number of it.
+3. The `r` before the quotes means "raw": Python leaves the backslash alone, so that `re` gets to see it. Write it in front
+   of every pattern.
+
+Look closely at the texts you really get before you trust a pattern. From `Rs 1,299.50` this one takes only the `1`, because a
+comma is no digit. `Rs ([\d,.]+)` takes all of it: square brackets mean "any one of these signs".
+
+Now a second pattern. A date in these messages has four digits, a minus, two digits, a minus and two digits. `{4}` means
+"exactly four of what stands right before it", and `re.findall` gives back **every** place that fits, as a list:
+
+```bash run
+python3 -c "import re; print(re.findall(r'\d{4}-\d{2}-\d{2}', 'Paid Rs 450 on 2026-03-03, refund on 2026-03-09.'))"
+```
+
+```text
+['2026-03-03', '2026-03-09']
+```
+
+Try it in the program: in `messages.py`, replace `Rs (\d+)` by `(\d{4}-\d{2}-\d{2})`. Which three dates should it find? (You
+can leave it like that: no check reads `messages.py`.)
+
+A third function, `re.fullmatch`, is for checking what somebody typed: the **whole** text has to fit the pattern. But a
+pattern knows only shapes. `2026-99-99` has the shape of a date, and only `strptime` from the last step notices that it is
+none. And where a simpler tool does the job, take the simpler tool: `"Rs" in message` finds a word, `csv` reads tables, and
+`json` reads JSON.
 :::
 
 :::step{type=concept title="Packages from the internet, in a private space"}
@@ -273,6 +408,10 @@ Python project has a file like this (or a `pyproject.toml`, the newer standard).
 
 **Never commit `.venv`.** The environment folder is big and specific to one computer. You share the
 requirements file instead, and everyone builds their own environment from it.
+
+**Luck is not secrecy.** The module `random` is right for games and for picking samples. Its numbers can be worked out in
+advance, though, so Python's documentation warns against using it for anything that must stay secret. For passwords and
+keys there is the module `secrets`: `secrets.token_hex(8)` gives a text that nobody can guess.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -281,6 +420,8 @@ You can now:
 - Split a program into modules and use them with `import module` or `from module import name`.
 - Explain how Python searches for a module, and what `ModuleNotFoundError` means.
 - Reach for the standard library first: `statistics`, `math`, `datetime`, `random`, `csv`, `json`, `pathlib`.
+- Turn a text into a date with `strptime`, count the days between two dates, and pick something at random.
+- Find a number or a date in a longer text with a pattern and `re`.
 - Create a virtual environment, install packages into it with pip, and know why each project gets its own.
 
 :::photo{src="/lesson-images/python/py-16-sketch.webp" alt="Sketchnote: Modules and pip. Every Python file is a module; import runs it once and lets you use its functions. Flow: import money, already loaded, your script's folder, the standard library, installed packages. Remember: from money import to_paise brings in one name; look in the standard library before writing a tool; a virtual environment keeps each project's packages apart; round(0.29 * 100) is 29, int() would give 28." ai="true"}

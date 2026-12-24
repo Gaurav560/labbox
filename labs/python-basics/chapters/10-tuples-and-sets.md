@@ -70,7 +70,8 @@ print(first, last)     # Asha Meera
 
 Python also has `min(...)` and `max(...)` built in: `min([72, 45, 90])` is `45` and `max(...)` is `90`. On an
 empty list they stop with `ValueError: min() iterable argument is empty`, which is why an empty check comes
-first.
+first. (An **iterable** is anything you can go through with a `for` loop: a list, a tuple, a string. You will meet the
+word in many of Python's messages.)
 
 A neat bonus of unpacking: swapping two variables needs no temporary variable. `a, b = b, a` swaps them.
 :::
@@ -107,13 +108,17 @@ Three things make sets special:
 - **No order.** A set has no first item and no positions. A set of strings may even print in a different order
   each time the program runs (we ran `print({"Asha", "Ravi", "Meera"})` three times and got three orders), so
   when you want a predictable order, wrap it in `sorted(...)`.
-- **Set maths.** Sets understand "both", "either" and "only":
+- **Set maths.** Sets understand "both", "either" and "only". Here `a` is the set of Monday's visitors, and `b` the set
+  of Tuesday's:
 
-| Code | Means | Monday and Tuesday visitors |
+| Code | Means | Answer |
 |---|---|---|
-| `a & b` | in both | `['Meera', 'Ravi']` |
-| `a \| b` | in either | `['Asha', 'Kabir', 'Meera', 'Ravi']` |
-| `a - b` | in `a` but not in `b` | `['Asha']` |
+| `a & b` | in both | `{'Meera', 'Ravi'}` |
+| `a \| b` | in either | `{'Asha', 'Kabir', 'Meera', 'Ravi'}` |
+| `a - b` | in `a` but not in `b` | `{'Asha'}` |
+
+Each answer is a set again, as its curly braces show. So its items can stand in another order on your screen, and when
+you want a list in alphabetical order, you write `sorted(a & b)`.
 
 :::picture{name="guest-list"}
 A set is a guest list: each name is on it once, and nobody cares in which order the names were written.
@@ -136,11 +141,62 @@ only Monday: ['Asha']
 ```
 
 The first line says it all: four visits on Monday, but only three different people, because Asha came twice.
-Every question after that is one line. Try adding a Wednesday list and asking who came on all three days.
+Every question after that is one line.
+
+Now ask one of your own: who came on all three days? Below `tuesday`, add the line `wednesday = ["Meera", "Kabir"]`. At
+the end of the file, print the sorted answer of three sets with two `&` between them. It should be `['Meera']`. (You can
+leave both lines in: no check reads `visits.py`.)
 
 :::photo{src="/lesson-images/python/venn-window.webp" alt="A stained glass window with three overlapping coloured circles, in memory of John Venn" credit="Schutz (window by Maria McClafferty)" license="CC BY-SA 2.5" source="https://commons.wikimedia.org/wiki/File:Venn-stainedglass-gonville-caius.jpg"}
 John Venn drew overlapping circles like these in 1880 to show what belongs to both groups, to either, or to only one: exactly what &, | and - just did. His Cambridge college remembers him with this window.
 :::
+:::
+
+:::step{type=try title="A set that grows: have I seen this before?" file="10-tuples-and-sets/first_visit.py" line="2-16"}
+Up to now each set was made in one go, from a finished list. A set can also grow, one item at a time. That is how
+programs answer one of the most common questions there is: **have I seen this before?**
+
+The shop wants to greet everybody who comes for the first time today. Open `first_visit.py`:
+
+```python
+visits = ["Asha", "Ravi", "Asha", "Meera", "Ravi"]
+seen = set()
+
+for name in visits:
+    if name in seen:
+        print(name, "again")
+    else:
+        print(name, "is new")
+        seen.add(name)
+
+print(len(seen), "different people")
+
+seen.discard("Ravi")
+seen.discard("Kabir")
+print(sorted(seen))
+```
+
+```bash run
+cd /workspace/10-tuples-and-sets && python3 first_visit.py
+```
+
+```text
+Asha is new
+Ravi is new
+Asha again
+Meera is new
+Ravi again
+3 different people
+['Asha', 'Meera']
+```
+
+1. `seen = set()` makes an **empty** set. You cannot write `{}` for it: empty curly braces make an empty dictionary
+   (chapter 9).
+2. `seen.add(name)` puts one item into the set. If it is in there already, nothing changes, because a set keeps each
+   item once. (Lists have `append`, sets have `add`: a set has no end where something could be appended.)
+3. `name in seen` is the quick question. When Asha comes back, she is in the set, so the program prints `Asha again`.
+4. `seen.discard("Ravi")` takes an item out. Kabir was never in the set, and `discard` does not mind that. The method
+   `remove` is stricter: `seen.remove("Kabir")` stops with `KeyError: 'Kabir'`.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -240,11 +296,8 @@ type((45,))       # <class 'tuple'>: one item needs a trailing comma
 
 That is also why `a, b = 1, 2` works without any brackets: `1, 2` is already a tuple.
 
-Two more things worth knowing:
-
-- An empty set is written `set()`, not `{}`: empty curly braces make an empty **dictionary**.
-- Sets can only hold values that never change (like dictionary keys): numbers, strings, tuples. A set of lists
-  is not allowed. That is the price of being fast.
+One more thing worth knowing: sets can only hold values that never change (like dictionary keys): numbers, strings,
+tuples. A set of lists is not allowed. That is the price of being fast.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -253,6 +306,7 @@ You can now:
 - Group fixed values in a tuple, read them by position, and unpack them into names.
 - Return several answers from one function as a tuple, and swap values with `a, b = b, a`.
 - Remove duplicates and ask "both / either / only" with sets and `& | -`.
+- Start with `set()`, let it grow with `add`, and take an item out with `discard`.
 - Choose a set when the main question is "is it in there?", because it is thousands of times faster than a list.
 
 :::photo{src="/lesson-images/python/py-10-sketch.webp" alt="Sketchnote: Tuples and sets. A tuple is a fixed group of values that never changes; a set holds each item once, with no order. Flow: Monday visitors, set(monday), and set(tuesday), sorted, both days Meera and Ravi. Remember: low, high = min_max(nums) unpacks a tuple; a and b in both, a or b in either, a minus b only in a; a set has no order, use sorted() to show it; in on a set is fast, on a long list it is slow." ai="true"}

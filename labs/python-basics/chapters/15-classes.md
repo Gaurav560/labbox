@@ -183,7 +183,8 @@ In `pocket.py`, write the class `Pocket`:
 - `Pocket()` starts with no expenses, and every pocket has its own.
 - `add(expense)` adds an `Expense`.
 - `total()` gives back the sum of the amounts (0 for an empty pocket).
-- `biggest()` gives back the `Expense` with the largest amount, or `None` when the pocket is empty.
+- `biggest()` gives back the `Expense` with the largest amount, or `None` when the pocket is empty. Refunds, with an amount
+  below zero (chapter 5), are expenses like any other: of -900 and -20, the largest is -20.
 
 With lunch (120) and a bus ride (30) added, `total()` gives `150` and `biggest().name` gives `"lunch"`.
 
@@ -197,6 +198,77 @@ The usual slips: `max(self.expenses)` without a key fails, because Python does n
 expenses: `TypeError: '>' not supported between instances of 'Expense' and 'Expense'` (give `max` a key, as in the
 step before); calling `max` on an empty pocket raises `ValueError` (check first, return `None`); and the list in the
 class body, from the trap step.
+:::
+
+:::step{type=example title="Inheritance: a class built on another class" file="15-classes/sale.py" line="2-28"}
+The shop from the beginning of this chapter starts a sale. A cake with 25% off is still an item, with a name and a price.
+Only one thing about it is different: what you pay for it. Do you have to write a new class and copy half of `Item` into it?
+No. A class can be **built on another class**. Open `sale.py`:
+
+```python
+class Item:
+    def __init__(self, name, price):
+        self.name = name
+        self.price = price
+
+    def to_pay(self):
+        return self.price
+
+    def __str__(self):
+        return f"{self.name}: ₹{self.to_pay():.2f}"
+
+
+class SaleItem(Item):
+    def __init__(self, name, price, percent):
+        super().__init__(name, price)
+        self.percent = percent
+
+    def to_pay(self):
+        return self.price * (100 - self.percent) / 100
+
+
+basket = [Item("pen", 15), SaleItem("cake", 40, 25)]
+for item in basket:
+    print(item)
+
+print("Together:", sum([item.to_pay() for item in basket]))
+print(isinstance(basket[1], Item))
+```
+
+```bash run
+cd /workspace/15-classes && python3 sale.py
+```
+
+```text
+pen: ₹15.00
+cake: ₹30.00
+Together: 45.0
+True
+```
+
+1. `class SaleItem(Item):` says that a `SaleItem` **is a kind of** `Item`. It starts with everything an `Item` has. This is
+   called **inheritance**: `Item` is the parent class, `SaleItem` the child class.
+2. What the child writes itself comes first. `SaleItem` has its own `to_pay`, so the cake costs 30. It has no `__str__`, so
+   Python takes the parent's.
+3. `super()` means "my parent". The child's `__init__` lets the parent store the name and the price, and adds only what is
+   new. Leave that line out, and nobody stores the name: `AttributeError: 'SaleItem' object has no attribute 'name'`.
+4. The loop never asks which kind it has in its hand. It prints, it adds up, and every object knows how to work out its own
+   price.
+5. `isinstance(basket[1], Item)` asks "is this an `Item`, or a kind of one?". The cake is.
+
+`__str__` is new too. Python calls it when an object has to become text for a person, as in `print(item)`. We ran the
+program without it, and `print` showed `<__main__.Item object at 0x7c9e16071a60>`: the class, and the place in memory.
+
+You have met inheritance before, without its name. Errors are classes, and some are kinds of others: `JSONDecodeError` from
+chapter 15 is a kind of `ValueError`, and that is why `except ValueError` catches it.
+
+Now you: the shop also gives cards away for nothing. Above the line `basket = ...`, write a class `GiftItem(Item)` whose
+`to_pay` gives back `0`. (Three lines are enough: it needs no `__init__` of its own.) Put `GiftItem("card", 20)` into the
+basket as a third item and run the program again. You get a line `card: ₹0.00`, and you did not have to touch the loop.
+(You can leave the class in: no check reads `sale.py`.)
+
+Build one class on another only when "is a kind of" is really true. A sale item is a kind of item. A pocket is not a kind of
+expense: it **has** expenses, so it keeps them in an attribute, as yours does.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -234,18 +306,20 @@ The class body runs once, so a list there is shared by all objects. `__init__` r
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: printing objects, dataclasses and inheritance"}
-**Printing an object.** `print(pen)` shows something like `<__main__.Item object at 0x7f...>` (the number changes
-every run: it is where the object lives in memory). Teach your class to describe itself with a special method:
+:::step{type=deep-dive title="Go deeper: an object inside a list, and dataclasses"}
+**An object inside a list.** `__str__` is the text for people. Print a **list** of items, and you see
+`[<__main__.Item object at 0x7f...>]` again, because a list shows its items with another special method, `__repr__`.
+It is the text for programmers, and it usually looks like the code that makes the object:
 
 ```python
 def __repr__(self):
     return f"Item({self.name!r}, {self.price})"
 ```
 
-Now `print(pen)` shows `Item('pen', 15)`. (`!r` inside the braces of an f-string puts in the text the way you would
-write it in code, with its quotes: `'pen'` and not `pen`.) Methods with double underscores are how your classes plug
-into Python's own features: `__len__` makes `len(...)` work, `__eq__` makes `==` work.
+Now `print([pen])` shows `[Item('pen', 15)]`. (`!r` inside the braces of an f-string puts in the text the way you would
+write it in code, with its quotes: `'pen'` and not `pen`.) A class without `__str__` uses `__repr__` in `print(pen)` too.
+Methods with double underscores are how your classes plug into Python's own features: `__len__` makes `len(...)` work,
+`__eq__` makes `==` work.
 
 **dataclasses.** For classes that mostly hold data, Python can write `__init__` and `__repr__` for you:
 
@@ -259,9 +333,8 @@ class Expense:
     category: str = "other"
 ```
 
-**Inheritance.** One class can build on another: `class Refund(Expense):` starts with everything an `Expense`
-has, and adds or changes what is different. The Java course on LabBox teaches it in its chapter 10 (Java uses
-the word `extends`). Python programs tend to use it more sparingly.
+The lines in the class body are type hints (chapter 13), and here they are not only notes: `@dataclass` reads them to know
+which values an `Expense` has.
 :::
 
 :::step{type=recap title="What you can do now"}
@@ -271,6 +344,8 @@ You can now:
 - Create objects from it, each keeping its own values.
 - Explain `self`: the object a method was called on.
 - Give each object its own list in `__init__`, never in the class body.
+- Build a class on another one, change one method, and call the parent with `super()`.
+- Tell Python how to print your objects with `__str__`.
 
 :::photo{src="/lesson-images/python/py-15-sketch.webp" alt="Sketchnote: Classes and objects. A class is a blueprint; each object built from it keeps its own values, called attributes. Flow: Expense of lunch and 120, a new empty object, dunder init runs, self.name = name, the finished object. Remember: self is the object the method was called on; your methods take self first and Python passes it in; each object keeps its own values; make each object's own list in dunder init." ai="true"}
 One page of notes for this chapter.

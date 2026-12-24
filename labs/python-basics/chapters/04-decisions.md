@@ -105,7 +105,8 @@ Pocket checked today's spending.
 ```
 
 Same program, different path, because the facts changed. The last line prints both times: it is outside the
-`if`. What do you think happens with `spent = 500`, exactly the budget? Try it and see if you were right.
+`if`. What do you think happens with `spent = 500`, exactly the budget? Try it and see if you were right. (Leave in
+whichever number you like: no check reads `budget.py`.)
 :::
 
 :::step{type=example title="Worked example: more than two paths"}
@@ -156,27 +157,6 @@ What does `spend_level(1500)` give back?
 :::
 :::
 
-:::step{type=task task=grade title="Your turn: a grade from marks"}
-Open `decisions.py` and make `grade(marks)` give back a grade:
-
-- `"A"` for 80 and above, `"B"` for 60 and above, `"C"` for 40 and above, `"F"` below 40;
-- `"Invalid"` for marks below 0 or above 100, because they cannot be real marks.
-
-1. Deal with the invalid marks first.
-2. Then test from the highest grade down, with `if`, `elif` and `else`.
-3. Watch the edges: 80 is an `"A"`, 79 is a `"B"`, 100 is an `"A"` and 0 is an `"F"` (both are real marks).
-
-```bash run
-cd /workspace/04-decisions && python3 -c "from decisions import grade; print(grade(80))"
-```
-
-Try 79, 40, 39, 101 and -1 too, then press **Check**.
-
-The usual slips: `>` instead of `>=`, so exactly 80 becomes a `"B"` (the check points at the boundary); testing
-the invalid marks *last*, so 101 is caught by `marks >= 80` first and becomes an `"A"`; or the grades in the
-wrong order, low to high.
-:::
-
 :::step{type=concept title="and, or, not: combining questions"}
 Real rules often have several parts. Three words combine conditions:
 
@@ -184,12 +164,17 @@ Real rules often have several parts. Three words combine conditions:
 - `a or b` is `True` when **at least one** is `True`.
 - `not a` flips it: `not True` is `False`.
 
+A shop is open from 9 to 21 o'clock. At 14 o'clock:
+
 ```python
-marks = 85
-marks >= 0 and marks <= 100    # True: both parts are true
-marks < 0 or marks > 100       # False: neither part is true
-not (marks > 100)              # True
+hour = 14
+hour >= 9 and hour < 21    # True: both parts are true, the shop is open
+hour < 9 or hour >= 21     # False: neither part is true, it is not closed
+not (hour < 9)             # True
 ```
+
+The first line and the second ask the same thing from two sides: "is it open?" and "is it closed?". Notice how `and`
+turned into `or` on the way.
 
 When you mix them, `not` belongs to what stands right after it, then `and` joins its two sides, and `or` comes last,
 just as `*` comes before `+`. So Python reads `True or True and False` as `True or (True and False)`, and the answer is
@@ -210,6 +195,29 @@ it before running, and even suggests the fix:
 ```text
 SyntaxError: invalid syntax. Maybe you meant '==' or ':=' instead of '='?
 ```
+:::
+
+:::step{type=task task=grade title="Your turn: a grade from marks"}
+Open `decisions.py` and make `grade(marks)` give back a grade:
+
+- `"A"` for 80 and above, `"B"` for 60 and above, `"C"` for 40 and above, `"F"` below 40;
+- `"Invalid"` for marks below 0 or above 100, because they cannot be real marks.
+
+1. Deal with the invalid marks first. One question with `or` does it, and two separate `if`s are just as right.
+2. Then test from the highest grade down, with `if`, `elif` and `else`.
+3. Watch the edges: 80 is an `"A"`, 79 is a `"B"`, 100 is an `"A"` and 0 is an `"F"` (both are real marks).
+
+Save, and try your function right on the edges:
+
+```bash run
+cd /workspace/04-decisions && python3 -c "from decisions import grade; print(grade(80), grade(79), grade(40), grade(39), grade(101), grade(-1))"
+```
+
+It should print `A B C F Invalid Invalid`. Then press **Check**.
+
+The usual slips: `>` instead of `>=`, so exactly 80 becomes a `"B"` (the check points at the boundary); testing
+the invalid marks *last*, so 101 is caught by `marks >= 80` first and becomes an `"A"`; or the grades in the
+wrong order, low to high.
 :::
 
 :::step{type=example title="Worked example: rules with exceptions"}
@@ -259,10 +267,11 @@ Before you type, say the rule in one sentence with "and" and "or", the way we re
 that sentence in Python. One line is enough, but a few `if`s that give the same answers are just as right.
 
 ```bash run
-cd /workspace/04-decisions && python3 -c "from decisions import is_leap_year; print(is_leap_year(2100))"
+cd /workspace/04-decisions && python3 -c "from decisions import is_leap_year; print(is_leap_year(2024), is_leap_year(2023), is_leap_year(2100), is_leap_year(2000))"
 ```
 
-Then press **Check**. It also tries 1600 (a leap year) and 2019 (not one).
+It should print `True False False True`, the four rows of the table. Then press **Check**. It also tries 1600 (a leap
+year) and 2019 (not one).
 
 The usual slips (we tried them): testing only the 4, which says 1900 and 2100 are leap years; or testing only the 100
 and the 400 and forgetting the 4, which says 2023 is a leap year.

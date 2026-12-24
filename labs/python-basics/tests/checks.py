@@ -1,20 +1,22 @@
 """Hidden checks for chapters 1 to 6, 11, 12 and 16 to 18 of Python from zero.
 
 Prints one @@RESULT line per task. LABBOX_CHAPTER (set by LabBox) limits the run to one chapter. The other chapters
-are in check.py; run_checks.sh starts the right one.
+are in check.py; run_checks.sh starts both, and each looks for its own chapter.
 """
 import ast
-import importlib.util
+import copy
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import traceback
+from collections import Counter
 
-from tips import an, called, early_return, in_loop, in_place_slip, nodes, none_tip, sentence, text_tip, waiting
+from tips import (CRASH, W, an, called, early_return, get_func, in_loop, in_place_slip, last_line, load, nodes, none_tip,
+                  python_says, sentence, stop_endless_loops, text_tip, waiting)
 
-W = "/check/workspace"
 sys.dont_write_bytecode = True
 
 # A pass teaches: one line on what went right and why it matters.
@@ -70,35 +72,6 @@ def report(task: str, passed: bool, message: str = "ok", expected=None, actual=N
     print("@@RESULT " + json.dumps(result), flush=True)
 
 
-def load(folder: str, module: str):
-    """Import <folder>/<module>.py from the learner's workspace. Returns (module, error message)."""
-    path = os.path.join(W, folder, f"{module}.py")
-    if not os.path.isfile(path):
-        return None, f"Could not find {folder}/{module}.py in your workspace."
-    sys.path.insert(0, os.path.join(W, folder))
-    try:
-        spec = importlib.util.spec_from_file_location(f"{module}_{folder.replace('-', '_')}", path)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        return mod, None
-    except SyntaxError as e:
-        return None, f"{folder}/{module}.py has a syntax error on line {e.lineno}: {sentence(e.msg)} Run it in the terminal to see where."
-    except Exception as e:
-        traceback.print_exc()
-        return None, f"{folder}/{module}.py crashed while loading: {type(e).__name__}: {e}"
-    finally:
-        sys.path.remove(os.path.join(W, folder))
-
-
-def get_func(module, err, name: str):
-    if module is None:
-        return None, err
-    fn = getattr(module, name, None)
-    if not callable(fn):
-        return None, f"No function named {name} was found. Check the spelling of its def line."
-    return fn, None
-
-
 def run_file(folder: str, name: str) -> subprocess.CompletedProcess:
     try:
         return subprocess.run([sys.executable, name], cwd=os.path.join(W, folder), capture_output=True, text=True, timeout=10)
@@ -109,11 +82,6 @@ def run_file(folder: str, name: str) -> subprocess.CompletedProcess:
 
 def lines(text: str) -> list[str]:
     return [line.rstrip() for line in text.strip("\n").splitlines()]
-
-
-def last_line(text: str) -> str:
-    """The last line of a traceback: the one that says what is wrong."""
-    return (text.strip().splitlines() or ["an error"])[-1].strip()
 
 
 def parsed(folder: str, name: str):
@@ -148,8 +116,10 @@ def specific(task: str, args, got, expected, fn=None) -> str:
     if task == "greet" and isinstance(got, str) and re.sub(r"\W", "", got.lower()) == re.sub(r"\W", "", expected.lower()):
         return "The words are right. Compare the small things: capital letters, the comma, the space and the exclamation mark."
     if task == "is_even" and not isinstance(got, bool):
-        return ("That is the remainder itself. Compare it with 0: == answers with True or False."
-                if type(got) is int and nodes(fn, ast.Mod) else "The answer is True or False. A comparison such as == gives one of them.")
+        if type(got) is int and got == args[0] % 2 and nodes(fn, ast.Mod):
+            return "That is the remainder itself. Compare it with 0: == answers with True or False."
+        kind = "That is a number, and the question is a yes-or-no one: the" if isinstance(got, (int, float)) else "The"
+        return f"{kind} answer is True or False. A comparison such as == gives one of them."
     if task == "is_even" and got is False and fn(3) is True:
         return "That answers the opposite question: is it odd?"
     if task == "average" and isinstance(got, int) and nodes(fn, ast.FloorDiv):
@@ -224,6 +194,9 @@ def crash_tip(task: str, args, e: Exception, fn=None) -> str:
         return "There is no middle of nothing: check for an empty list first, and give back None."
     if task == "format_price" and "Invalid format specifier" in str(e):
         return "Python cannot read the format after the colon. The comma comes first, then .2f."
+    if task == "fix_daily_total" and isinstance(e, IndexError) and not args[0]:
+        return ("An empty list has no first item, so there is nothing at position 0. Start the total at 0, and let the loop visit every "
+                "position from 0 on: for an empty list it then has no lap at all.")
     if task == "fix_daily_total" and isinstance(e, IndexError):
         return "The loop goes one position too far: a list of 3 items has the positions 0, 1 and 2."
     if "takes 0 positional arguments" in str(e):
@@ -265,9 +238,9 @@ def run_cases(task: str, fn, err, cases, ok: str = "ok") -> None:
                 report(task, False, f"{msg} {tip}" if tip else msg, repr(expected), repr(got))
                 return
         report(task, True, ok)
-    except Exception as e:
+    except CRASH as e:
         traceback.print_exc()
-        report(task, False, f"{call} raised {sentence(f'{type(e).__name__}: {e}')} {crash_tip(task, args, e, fn)}")
+        report(task, False, f"{call} raised {python_says(e)} {crash_tip(task, args, e, fn)}")
 
 
 # ---------- chapter 1: your first program ----------
@@ -294,6 +267,12 @@ def first_program() -> None:
         elif [g.lower() for g in got] == [w.lower() for w in want]:
             report("hello_pocket", False, "So close: the words are right, but a capital letter differs. Python "
                    "prints exactly what is between the quotes.", "\n".join(want), "\n".join(got))
+        elif got == want[::-1]:
+            report("hello_pocket", False, "The right two lines, the wrong way round. Python runs a file from the top, so the first "
+                   "print(...) comes out first.", "\n".join(want), "\n".join(got))
+        elif all(w in got for w in want):
+            report("hello_pocket", False, "Both lines are there, and your program says more than that. The task asks for exactly these "
+                   "two, so take the rest out. first.py is the place to play: no check reads it.", "\n".join(want), "\n".join(got))
         else:
             report("hello_pocket", False, "Not yet: the lines differ from what Pocket should say. Compare them "
                    "letter by letter, including the full stops.", "\n".join(want), "\n".join(got))
@@ -405,7 +384,6 @@ WEEK = [
 
 
 def sorting_and_comprehensions() -> None:
-    import copy
     mod, err = load("11-sorting-and-comprehensions", "sorting")
     fn, e = get_func(mod, err, "large_expenses")
     node = function_node(parsed("11-sorting-and-comprehensions", "sorting.py"), "large_expenses")
@@ -455,9 +433,9 @@ def sorting_and_comprehensions() -> None:
             report("by_amount", False, "by_amount([]) should give back an empty list.")
         else:
             report("by_amount", True)
-    except Exception as ex:
+    except CRASH as ex:
         traceback.print_exc()
-        report("by_amount", False, f"by_amount raised {type(ex).__name__}: {ex}. Run it in the terminal to see the line.")
+        report("by_amount", False, f"by_amount raised {python_says(ex)} Run it in the terminal to see the line.")
 
 
 # ---------- chapter 12: counting and grouping ----------
@@ -480,24 +458,22 @@ def _spends(*pairs):
 
 
 def _crash_tip(ex: Exception, fn=None) -> str:
-    text = f"{type(ex).__name__}: {ex}"
+    start = f"It crashed with {python_says(ex)}"
     if "NoneType" in str(ex) and in_place_slip(fn):
-        return f"It crashed with {sentence(text)} {in_place_slip(fn)}"
+        return f"{start} {in_place_slip(fn)}"
     if isinstance(ex, TypeError) and "unhashable type: 'dict'" in str(ex):
-        return (f"It crashed with {text}. Counter(expenses) tries to count whole dictionaries, and a dictionary "
+        return (f"{start} Counter(expenses) tries to count whole dictionaries, and a dictionary "
                 "cannot be a key. Count the categories instead: Counter(e[\"category\"] for e in expenses).")
     if isinstance(ex, TypeError) and "must be callable" in str(ex):
-        return (f"It crashed with {text}. defaultdict wants the function itself, list, not list(), which is "
+        return (f"{start} defaultdict wants the function itself, list, not list(), which is "
                 "an empty list. It calls list() for you each time a key is missing.")
     if isinstance(ex, KeyError):
-        return (f"It crashed with {text}: the first time a category shows up, it is not in the dict yet, so there "
+        return (f"{start} The first time a category shows up, it is not in the dict yet, so there "
                 "is no list to append to. defaultdict(list) makes the empty list for you.")
-    return f"It crashed with {text}. Run it in the terminal to see the line."
+    return f"{start} Run it in the terminal to see the line."
 
 
 def counting_and_grouping() -> None:
-    import copy
-    from collections import Counter
     mod, err = load("11b-counting-and-grouping", "counting")
 
     fn, e = get_func(mod, err, "top_categories")
@@ -560,7 +536,7 @@ def counting_and_grouping() -> None:
             else:
                 report("top_categories", True, "ok" if called(fn, "Counter") else "The right ranking: the most first, and ties settled "
                        "A to Z, not by luck. You counted by hand, with a dictionary. Counter does that part in one line.")
-        except Exception as ex:
+        except CRASH as ex:
             traceback.print_exc()
             report("top_categories", False, _crash_tip(ex, fn))
 
@@ -612,7 +588,7 @@ def counting_and_grouping() -> None:
             report("names_by_category", False, f"{msg} {tip}".strip(), repr(want), repr(got))
             return
         report("names_by_category", True)
-    except Exception as ex:
+    except CRASH as ex:
         traceback.print_exc()
         report("names_by_category", False, _crash_tip(ex, fn))
 
@@ -691,15 +667,15 @@ def _expense(Expense) -> None:
                        repr(want), repr(got))
                 return
         report("expense_class", True)
-    except Exception as ex:
+    except CRASH as ex:
         traceback.print_exc()
-        report("expense_class", False, f"{call} raised {type(ex).__name__}: {ex}. {_class_tip(ex, Expense)}".strip())
+        report("expense_class", False, f"{call} raised {python_says(ex)} {_class_tip(ex, Expense)}".strip())
 
 
 def _pocket(Pocket, Expense) -> None:
     call = "Pocket()"
     try:
-        a, b, c = Pocket(), Pocket(), Pocket()
+        a, b, c, d = Pocket(), Pocket(), Pocket(), Pocket()
         if not all(callable(getattr(a, m, None)) for m in ("add", "total", "biggest")):
             report("pocket_class", False, "A Pocket needs three methods: add(expense), total() and biggest().")
             return
@@ -716,15 +692,17 @@ def _pocket(Pocket, Expense) -> None:
                    "None", repr(got))
             return
         call = "add(expense)"
-        lunch, auto = Expense("lunch", 120, "food"), Expense("auto", 300, "travel")
-        for pocket, expense in [(a, lunch), (a, Expense("bus", 30)), (c, Expense("bus", 30)), (c, auto), (c, Expense("movie", 90))]:
+        lunch, auto, ticket = Expense("lunch", 120, "food"), Expense("auto", 300, "travel"), Expense("ticket", -20, "fun")
+        for pocket, expense in [(a, lunch), (a, Expense("bus", 30)), (c, Expense("bus", 30)), (c, auto), (c, Expense("movie", 90)),
+                                (d, Expense("shoes", -900, "shopping")), (d, ticket)]:
             pocket.add(expense)
         if b.total() != 0:
             report("pocket_class", False, "Two pockets share their expenses: adding to one changed the other. Make the "
                    "list in __init__ (self.expenses = []), not in the class body.")
             return
         for pocket, inside, total, biggest in [(a, "lunch (120) and bus (30)", 150, lunch),
-                                               (c, "bus (30), auto (300) and movie (90)", 420, auto)]:
+                                               (c, "bus (30), auto (300) and movie (90)", 420, auto),
+                                               (d, "two refunds, shoes (-900) and ticket (-20)", -920, ticket)]:
             call = f"total() with {inside}"
             got = pocket.total()
             if got != total:
@@ -734,15 +712,17 @@ def _pocket(Pocket, Expense) -> None:
             got = pocket.biggest()
             if got is not biggest:
                 report("pocket_class", False, f"{call} gave {getattr(got, 'name', got)!r}. It should give back the Expense "
-                       f"object with the largest amount, here {biggest.name}.")
+                       f"object with the largest amount, here {biggest.name}."
+                       + (" A search that starts at 0 finds nothing above it here: start with the first expense, or let max do the work."
+                          if pocket is d else ""))
                 return
         report("pocket_class", True)
-    except Exception as ex:
+    except CRASH as ex:
         traceback.print_exc()
         tip = _class_tip(ex, Pocket)
         if isinstance(ex, (ValueError, IndexError)) and "empty" in call:
             tip = "It should give back None: check for an empty list first."
-        report("pocket_class", False, f"{call} raised {type(ex).__name__}: {ex}. {tip}".strip())
+        report("pocket_class", False, f"{call} raised {python_says(ex)} {tip}".strip())
 
 
 # ---------- chapter 17: modules ----------
@@ -759,9 +739,9 @@ def _money(folder: str) -> str:
         call = f"{name}({'0.1 + 0.2' if want == 30 else amount})"
         try:
             got = getattr(mod, name)(amount)
-        except Exception as ex:
+        except CRASH as ex:
             traceback.print_exc()
-            return f"In money.py, {call} raised {type(ex).__name__}: {ex}."
+            return f"In money.py, {call} raised {python_says(ex)}"
         if got == want and type(got) is type(want):
             continue
         msg = f"In money.py, {call} gave {got!r}, but it should be {want!r}."
@@ -826,7 +806,6 @@ def modules() -> None:
 
 def _pytest(test_file: str, module: str, module_text: str) -> subprocess.CompletedProcess:
     """Run the learner's test file against one version of the module, in a fresh folder."""
-    import tempfile
     d = tempfile.mkdtemp(prefix="t17-")
     with open(os.path.join(d, test_file), "w", encoding="utf-8") as f:
         f.write(open(os.path.join(W, "17-testing", test_file), encoding="utf-8").read())
@@ -834,7 +813,7 @@ def _pytest(test_file: str, module: str, module_text: str) -> subprocess.Complet
         f.write(module_text)
     try:
         return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", test_file], cwd=d,
-                              capture_output=True, text=True, timeout=60, env={**os.environ, "COLUMNS": "200"})
+                              capture_output=True, text=True, timeout=10, env={**os.environ, "COLUMNS": "200"})
     except subprocess.TimeoutExpired:
         return subprocess.CompletedProcess([test_file], 124, "", "")
 
@@ -883,7 +862,8 @@ def _own_tests(task: str, test_file: str, module: str, ok: str, bugs: dict, min_
         report(task, False, f"pytest found no tests in {test_file}. Each test is a function whose name starts with test_.")
         return
     if good.returncode == 124:
-        report(task, False, f"The tests in {test_file} did not finish within 60 seconds. Is there an endless loop in them?")
+        report(task, False, f"The tests in {test_file} never came to an end, so we stopped them after 10 seconds. Look for a loop that "
+               "has no way out.")
         return
     if good.returncode != 0 or not passed:
         print(out.strip()[-1500:], flush=True)
@@ -925,6 +905,7 @@ CHAPTERS = {
 }
 
 if __name__ == "__main__":
+    stop_endless_loops()
     wanted = os.environ.get("LABBOX_CHAPTER", "")
     for chapter, check in CHAPTERS.items():
         if not wanted or wanted == chapter:

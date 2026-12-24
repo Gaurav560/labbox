@@ -246,7 +246,7 @@ hash, and Python would look for it in the wrong place.
 
 Dictionaries look almost exactly like **JSON**, the text format websites use to send data:
 `{"category": "food", "amount": 120}` is valid in both. Python's `json` module turns one into the other with a
-single call, which is why Python is so popular for working with web APIs.
+single call. You will save Pocket's data that way in chapter 15.
 
 There is also a tidy way to build a dictionary in one line, a **dict comprehension**:
 `{item: price * 2 for item, price in prices.items()}`. You will meet its cousin, the list comprehension, in

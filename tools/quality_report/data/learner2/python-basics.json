@@ -1,0 +1,503 @@
+{
+ "lab": "python-basics",
+ "chapters": [
+  {
+   "id": "01-functions",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Automate the Boring Stuff with Python, the chapter on functions, and CS50P lecture 0. As clear as both on return against print; scope and default values wait until chapter 13.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/02-functions.md:115-125 (and :136)",
+     "quote": "Keep this command handy: run it again after each change to see your function's answer.",
+     "what_happens": "The command has 'Asha' in single quotes, while the lesson writes greet(\"Kabir\") and greet(\"\") in double quotes, next to 'run the command from the last step to see it'. Typed like that inside -c \"...\", the terminal removes the inner quotes: greet(\"Kabir\") stops with NameError: name 'Kabir' is not defined, and greet(\"\") with TypeError: greet() missing 1 required positional argument: 'name', although the function is right. No chapter says that 'x' and \"x\" are the same text in Python, or why single quotes are needed here.",
+     "fix": "One more bullet under the command: inside it we write 'Asha' with single quotes, because the double quotes already mark where the whole piece of Python begins and ends. In Python 'Asha' and \"Asha\" are the same text."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/02-functions.md:115",
+     "quote": "from greet import greet; print(greet('Asha'))",
+     "what_happens": "The ; between two Python instructions is explained nowhere in the course (chapter 19 explains only the terminal's ;). Three bullets explain everything else in the command. Chapter 10's quiz uses it again.",
+     "fix": "Add: the ; stands between two instructions written on one line."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-functions.md:76",
+     "quote": "Run it in your head first, then press Play to see what Python really does. The diagram uses `greet`, which is",
+     "what_happens": "I looked for a Play button that runs the code above. Play belongs to a drawing below, and that drawing shows another function.",
+     "fix": "Say: now press Play on the drawing below; it follows the same steps for greet(\"Asha\")."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-functions.md:135",
+     "quote": "Run the command from",
+     "what_happens": "In chapter 1 every file was run with python3 file.py. A learner who runs python3 greet.py now sees nothing at all and may think the function is broken. The lesson never says that this is normal.",
+     "fix": "One sentence: python3 greet.py prints nothing, because the file only defines the function and nobody calls it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check message for is_even (chapters/02-functions.md:251-267)",
+     "quote": "is_even(2) gave 1, but it should be True. That is the remainder itself.",
+     "what_happens": "A learner who returns 1 and 0 for yes and no gets this. For 2 the remainder is 0, not 1, so the sentence is untrue.",
+     "fix": "When the answer is 1 for an even number, say: that is a number. Give back True or False."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "greet",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "add",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "is_even",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "greet",
+    "what": "\"Hello, \" + name + \"!\" with plus signs, no f-string. Also tried: format(), %, join, a variable first, another parameter name, own test calls below the function: 13 right shapes.",
+    "accepted": true,
+    "message": "Your first function works: it takes a name and returns new text. Every program is built from pieces like this."
+   },
+   "wrong_answer": {
+    "task": "greet",
+    "what": "print(f\"Hello, {name}!\") in place of return",
+    "refused": true,
+    "message": "Not yet: greet('Asha') gave None, but it should be 'Hello, Asha!'. print only shows a value to a person. To give the answer back to the code, the function needs a return.",
+    "helps": true
+   }
+  },
+  {
+   "id": "finding-bugs",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Automate the Boring Stuff with Python, the chapter on debugging, and MIT's Missing Semester lecture on debugging. The story, the traceback read from the bottom and the real pdb session are better than both for a beginner; stepping into a function (s) and logging are missing.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "backend/app/checker.py:151 (met in chapters/06-finding-bugs.md:175-188)",
+     "quote": "No result reported (did your code crash?)",
+     "what_happens": "Both functions were right, but a debugging line that ends without a line break was still in the code, for example print(amounts[i], end=' '). Check refuses with this message (tried three ways, refused three times). Nothing crashed, so the learner has no clue. The text without a line break is glued to the front of the checker's own result line, and the platform only reads result lines that start a line. The same thing hides the good message about input(), which chapter 3 teaches: with a line that uses input(\"Amount? \") at the bottom of greet.py or errors.py, the first task says only 'No result reported'. It can happen in every chapter where Check calls the learner's functions. (end= is not taught in this course, but many learners know it from elsewhere.)",
+     "fix": "Print a line break before every @@RESULT line in the check, or let checker.py look for @@RESULT anywhere in the line."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check message for fix_daily_total (chapters/06-finding-bugs.md:183)",
+     "quote": "daily_total([]) raised IndexError: list index out of range. The loop goes one position too far: a list of 3 items has the positions 0, 1 and 2.",
+     "what_happens": "The lesson says position 0 is never visited, so a natural repair is total = amounts[0] with the loop left as it is. That is wrong only for the empty list. The tip blames the loop, which is right, and talks about a list of 3 items, so the learner searches in the wrong place.",
+     "fix": "When the call was daily_total([]), say: an empty list has no position 0, so amounts[0] fails. Start total at 0 and let the loop visit every position."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/06-finding-bugs.md:86, :276, :279",
+     "quote": "then the frame above it (where)",
+     "what_happens": "The word frame is used in the caption, in a quiz answer and in its explanation, but never explained.",
+     "fix": "Say once: each block of two or three lines, one per waiting call, is called a frame."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/06-finding-bugs.md:93",
+     "quote": "Notice step 5.",
+     "what_happens": "There is no step 5 in the text. It means the fifth step of the drawing above, which a learner may not have played to the end.",
+     "fix": "Say: look at the last step of the drawing."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/06-finding-bugs.md:27-30 (and :334, and the note page)",
+     "quote": "**Bugs**: the program runs to the end and gives a **wrong answer**.",
+     "what_happens": "Errors and bugs are taught as two separate things. In daily work a crash is also called a bug, and the crash in report.py is one.",
+     "fix": "Add one sentence: people call both of them bugs; here we keep the word for the quiet kind."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/06-finding-bugs.md:108",
+     "quote": "file=\"06-finding-bugs/spending.py\" line=\"5-19\"",
+     "what_happens": "The marked lines start inside the first function (its def is on line 4) and end on an empty line. The two lines at the bottom that the text talks about are 22 and 23.",
+     "fix": "line=\"4-23\"."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "fix_daily_total",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fix_over_budget",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "fix_daily_total",
+    "what": "for amount in amounts, with no positions at all. Also tried: sum(), while, enumerate, a debugging print left in.",
+    "accepted": true,
+    "message": "Found it: the loop started at position 1 and quietly skipped the first expense. Off-by-one bugs are among the most common in the world, and now you know how to catch one."
+   },
+   "wrong_answer": {
+    "task": "fix_daily_total",
+    "what": "range(0, len(amounts) - 1), which now skips the last amount",
+    "refused": true,
+    "message": "Not yet: daily_total([120, 80, 100]) gave 200, but it should be 300. Now the last expense is missing from the total. range stops before its end: print i to see which positions it visits.",
+    "helps": true
+   }
+  },
+  {
+   "id": "08-tuples-and-sets",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "The official Python tutorial (5.3 and 5.4) and Real Python's article on sets. The tuple half is as deep as the tutorial and the timing of a set against a list is better; the set half never shows how to change a set.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check for common_items (chapters/10-tuples-and-sets.md:174-175)",
+     "quote": "`list(...)` without `sorted`, which gives the right items in an unpredictable order.",
+     "what_happens": "return list(set(a) & set(b)) is the very slip the lesson names. I pressed Check eight times on the same code: it passed five times and was refused three times. When it passes it even says 'sorting made the answer predictable'. A learner who presses Check twice sees two different verdicts.",
+     "fix": "Make luck impossible: test with six or more shared words, or run the case under a few fixed hash seeds."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/10-tuples-and-sets.md:112-116",
+     "quote": "| `a & b` | in both | `['Meera', 'Ravi']` |",
+     "what_happens": "a & b gives a set, {'Meera', 'Ravi'}. The table shows a sorted list for all three operators. It teaches exactly the slip the next task warns about, returning the set itself.",
+     "fix": "Show {'Meera', 'Ravi'} in the last column, or write sorted(a & b) in the first one."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/10-tuples-and-sets.md:95-121 (and the recap, :253-256)",
+     "quote": "You write it with\ncurly braces, or make one from a list with `set(...)`",
+     "what_happens": "The chapter never shows how to put something into a set that exists (.add) or take it out (.discard), and no later chapter does. The most common use, seen = set() and then seen.add(x) in a loop, cannot be written after this course without another source.",
+     "fix": "A five-line example: start with set(), loop over visits, if name in seen print 'again', else seen.add(name)."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check for min_max (chapters/10-tuples-and-sets.md:79-92)",
+     "quote": "Good: two answers at once in a tuple, and a clear answer for an empty list.",
+     "what_happens": "A loop that starts with largest = 0 passes. For [-5, -2] it gives (-5, 0), and 0 is not in the list.",
+     "fix": "Add one list with only negative numbers."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/10-tuples-and-sets.md:72 and :92",
+     "quote": "min() iterable argument is empty",
+     "what_happens": "Iterable appears in two quoted error messages and is explained nowhere in the course.",
+     "fix": "Add in brackets: iterable means anything you can loop over."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "min_max",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "common_items",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "common_items",
+    "what": "two loops and an if, as in the chapter's story, then sorted(...), without any set. Also tried: intersection(), a comprehension, append then .sort(), and five other shapes of min_max.",
+    "accepted": true,
+    "message": "Right: the shared items, each once, and sorting made the answer predictable. With two sets, & finds them in one step."
+   },
+   "wrong_answer": {
+    "task": "common_items",
+    "what": "return list(set(a) & set(b)), the slip named in the lesson",
+    "refused": false,
+    "message": "At random. 5 of 8 times: 'Right: the shared items, each once, and sorting made the answer predictable.' 3 of 8 times: 'The right items, in another order: give back sorted(...).'",
+    "helps": false
+   }
+  },
+  {
+   "id": "10-errors",
+   "clarity": 4,
+   "depth": 3,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The official Python tutorial, chapter 8 (Errors and Exceptions), and CS50P lecture 3. Better than both on why to raise and on good messages; thinner on catching: no except ... as name, no two except blocks under one try.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/13-errors.md:134-164 (and :31-32)",
+     "quote": "the message is for the person reading it",
+     "what_happens": "The course never shows except ValueError as error, in this chapter or any other. So a learner can catch an error but cannot show its message. The story promises to 'notice, say something useful, and carry on', yet the careful message that to_number builds is thrown away in safe_sum. Two except blocks under one try are not shown either. The official tutorial teaches both.",
+     "fix": "In the loop example use: except ValueError as error: print(\"skipped:\", error), and one sentence on what error holds. Then three lines with two except blocks."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "Check message for both tasks (chapters/13-errors.md:122-126)",
+     "quote": "errors.py crashed while importing: ValueError: 'abc' is not a number",
+     "what_happens": "Both functions were right. My own test line print(to_number('abc')) was still at the bottom of the file, and it did what the task asks: it raised. Check refused both tasks and called it a crash while importing. The cure, if __name__ == \"__main__\", is only explained in chapter 19, and importing in chapter 17.",
+     "fix": "Say: your functions were not tested yet. A line at the bottom, outside the functions, runs to_number('abc') and stops the file. Take your own test line out, save, and press Check again. Or test the functions that were defined before that line."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check for to_number and safe_sum (chapters/13-errors.md:130-131 and :161-163)",
+     "quote": "One rule matters more than\nany other: **catch only the exceptions you expect**.",
+     "what_happens": "The lesson lists a bare except: among the usual slips and calls this its most important rule. except: and except Exception: in both functions pass, with 'Robust: good values added, bad ones reported, nothing crashes.' So nobody is ever told.",
+     "fix": "Look for an except without a name, or with Exception, and refuse with one sentence that repeats the rule."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/13-errors.md:279 (picture py-13-sketch.webp)",
+     "quote": "(chapter 13: raise what is wrong, catch what you expect)",
+     "what_happens": "The page, the text and the starter file call this chapter 14; the note page says chapter 13. All eight note pages from chapter 13 to 20 are one too low (py-12 to py-19), since Counting and grouping became chapter 12. The folders have the same shift (13-errors in chapter 14, 18-running-a-program in chapter 19) and no chapter says so.",
+     "fix": "Cover the line with the chapter number on those eight pictures, and say once in chapter 13 that the folder numbers are one lower from here on."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/13-errors.md:93-164",
+     "quote": "Worked example: catch one error, raise a better one",
+     "what_happens": "The first try and except a learner ever sees is the harder use: catch, raise another, from None. The simple use, catch and carry on, with the drawing that explains the jump, comes after the first task.",
+     "fix": "Move the step 'try and except: handle it and carry on' in front of the worked example."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check message for safe_sum (chapters/13-errors.md:187-203)",
+     "quote": "safe_sum([]) gave ([], 0.0): the total should always be a float, so start it at 0.0.",
+     "what_happens": "The total was 0.0; only the order of the two answers was wrong. And the most natural slip, one try round the whole loop, gets no tip at all, only (10.0, ['x']) against (12.5, ['x', '']).",
+     "fix": "Two more tips: 'the right two answers, the wrong way round' and 'the loop stopped at the first bad value: put the try inside the loop'."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "to_number",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "safe_sum",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "safe_sum",
+    "what": "an own helper is_number and two list comprehensions, no try in safe_sum. Also tried: collect the good ones and sum(good, 0.0), an else branch, float() directly, round(total, 2). For to_number: longer messages, a full stop at the end, words in front, an own exception class.",
+    "accepted": true,
+    "message": "Robust: good values added, bad ones reported, nothing crashes."
+   },
+   "wrong_answer": {
+    "task": "to_number",
+    "what": "except ValueError: return None",
+    "refused": true,
+    "message": "to_number('abc') gave back None instead of raising a ValueError. Whoever called it does not notice that anything is wrong.",
+    "helps": true
+   }
+  },
+  {
+   "id": "12-running-a-program",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 3,
+   "task": 5,
+   "compared_with": "The official argparse tutorial and CS50P lecture 4 with its command-line problems. It adds exit codes, the error channel and the __main__ check in one real tool, which the argparse tutorial does not; it leaves out help=.",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "chapters/18-running-a-program.md:38-52",
+     "quote": "Here is a small converter, `python3 convert.py 42.195 --unit miles`:",
+     "what_happens": "The file is not in the folder. Typing the command gives: python3: can't open file '/workspace/18-running-a-program/convert.py': [Errno 2] No such file or directory. Nothing says that it is only to read (chapter 12 does say so for its example). And a converter that answers 42.195 miles for 42.195 km looks wrong at first sight.",
+     "fix": "Put convert.py in the folder with the arithmetic in it: print(f\"{args.km * 0.621371:.2f} {args.unit}\") gives 26.22 miles, a marathon. Or write: only to read, it is not in your folder."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check message for summary_top (chapters/18-running-a-program.md:155-194)",
+     "quote": "python3 summary.py big.csv --top 2 printed nothing. Read the arguments, get the totals, and print one line for each of the top categories.",
+     "what_happens": "The typical slip of this chapter is a main() that is never called, or \"main\" or \"_main_\" typed for \"__main__\". The program then prints nothing, and the message asks for work that is already there and does not mention the last two lines.",
+     "fix": "When a main function exists and nothing was printed, say: main() was never called. Look at the last two lines: __name__ and \"__main__\" have two underscores on each side."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check for summary_errors (chapters/18-running-a-program.md:190-193)",
+     "quote": "putting the `try` around the whole program, so the error message hides other bugs too",
+     "what_happens": "Named as a slip, but try round everything with except Exception passes, and so does a bare except:.",
+     "fix": "Run it once on a file without an amount column: it must not answer 'File not found'."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/18-running-a-program.md:18",
+     "quote": "`sys.argv` (**arg**ument **v**alues)",
+     "what_happens": "argv is short for argument vector. The name comes from C, where vector is an old word for a list of things (cppreference says the same).",
+     "fix": "(**arg**ument **v**ector: an old word for a list, from the language C)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/18-running-a-program.md:60-81",
+     "quote": "a help page, written by argparse from your\ndescription",
+     "what_happens": "help= is never mentioned, so the help page shows a bare path and --top TOP without a word of explanation. The official tutorial adds help= right after its first example.",
+     "fix": "Add help=\"the CSV file\" and help=\"how many categories\" to the example and show the better page."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check for summary_top (chapters/18-running-a-program.md:103)",
+     "quote": "Read the arguments with `argparse`",
+     "what_happens": "Picking path and --top out of sys.argv by hand passes both tasks, so the main tool of the chapter can be skipped without a word.",
+     "fix": "Run it once with --top two: argparse answers with its usage line and exit code 2, a hand-made version with a traceback."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "Check message for summary_errors, seen by everyone who presses Check after the first task",
+     "quote": "A missing file should give one friendly line, not a traceback:\nle \"/check/workspace/18-running-a-program/summary.py\", line 14",
+     "what_happens": "The traceback is cut in the middle of a word ('le', another time 'aceback'), so the message looks broken.",
+     "fix": "Cut at a line break and start with ..."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check messages for summary_top",
+     "quote": "python3 summary.py big.csv --top 2 printed",
+     "what_happens": "big.csv belongs to the check. A learner who copies the command from the message has no such file and gets an error.",
+     "fix": "Add: (big.csv is our own test file)."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/18-running-a-program.md:67-98",
+     "quote": "Here is what the finished `summary.py` does (yours will, soon).",
+     "what_happens": "The step is marked as something to try, but nothing in it can be run yet. This is also the only one of my five chapters without a drawing (apart from the note page), although normal output and the error channel going two ways into a pipe would be a good one.",
+     "fix": "Let the learner run convert.py --help here, and draw the two channels."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/18-running-a-program.md:254 (picture py-18-sketch.webp)",
+     "quote": "(chapter 18: a real command-line tool)",
+     "what_happens": "This is chapter 19. Same cause as in the errors chapter.",
+     "fix": "See there."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "summary_top",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "summary_errors",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "summary_errors",
+    "what": "sys.exit(f\"File not found: {args.path}\") in place of print and sys.exit(1). Also tried: everything under the if without main(), os.path.exists first, return codes with sys.exit(main()), Counter.most_common, a try round the call of main: 12 right shapes.",
+    "accepted": true,
+    "message": "A friendly message, the right exit code, and silence on import: this is how professional tools behave."
+   },
+   "wrong_answer": {
+    "task": "summary_errors",
+    "what": "the message printed without file=sys.stderr",
+    "refused": true,
+    "message": "For a missing file, stderr should say 'File not found: /tmp/labbox-check-1pgbi979/missing.csv'; it said nothing and stdout said 'File not found: /tmp/labbox-check-1pgbi979/missing.csv'. print(..., file=sys.stderr) sends a line to the error channel.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "The check messages. I tried about 100 wrong answers, and most messages name the real mistake in plain words: a missing f, print in place of return, a breakpoint() left in, .sort() that gives back None, the message on the wrong channel. The lessons are honest too: every output I compared was the same on my machine, down to the marks under the traceback (only the timings differ, and the lesson says they will).",
+ "weakest_thing": "The practice is small and closely led: two or three short functions in a chapter, each with the same shape as the example just above it ('Your first task has exactly this shape', 'Three moves: ...'), so in four of my five chapters a learner decides very little alone (chapter 19 is the good exception). After that, the holes in what is taught: no except ... as error, no way to add to a set.",
+ "world_class": "almost",
+ "why": "All 11 tasks passed on my first try without hints, 25 of 26 commands worked, and Check accepted 73 different right solutions. It is not world class yet because Check refuses right code when a printed line has no line break at its end, gives random verdicts for one wrong answer, and because the chapters on errors and sets leave out what a learner needs next: showing the message of a caught error, and adding to a set."
+}
