@@ -52,6 +52,9 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
   `test-lab` fails when a task gets no result at all.
 - `test-lab` and the browser test look whether a lab's services (databases, Phoenix) still run at the end. One that ended by
   itself left only an empty Preview tab, and no test said so.
+- GitHub's tests before a deploy give every lab that differs from the live site a runner of its own, all at the same time.
+  Before, they looked only at the last commit, and tested its labs one after the other on one runner, whose disk could not
+  have held the images of a release that changes every lab (`scripts/ci_changed_labs.sh`, `.github/workflows/labs.yml`).
 - Tests read image tags from where they are set, so a raised tag no longer makes Docker tests skip themselves.
 - `labbox test-lab <lab> --chapters a,b` tests only the named chapters.
 - `npm run test:labs` (frontend) does every chapter of every lab in a real browser, as a learner: opens it, walks through

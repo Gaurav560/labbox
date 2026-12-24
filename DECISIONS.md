@@ -106,6 +106,15 @@ by the event loop now, which is made for thousands of quiet connections (100 ter
 - `backend/tests/test_many_at_once.py` keeps it so. `tools/loadtest/` opens many terminals and presses Check for many
   learners at once, against a server that believes it has 4 processors.
 
+**14. Before a deploy, GitHub tests every lab that differs from the live site, each on a runner of its own.** One runner has
+about 20 GB of free disk, and the images of all labs together need more; one after the other they would also take hours. A
+job lists the changed labs, and one job per lab builds only what its image starts from. The public repository gets these
+runners for free.
+
+- Considered: trusting the tests on the laptop alone (nobody would see that a build works only because of something that
+  lies on this laptop), and a larger paid runner (money, for the same result).
+- Docker and Kubernetes need Sysbox, which these runners do not have. They stay tested on the laptop only.
+
 ## 10 December 2026: Caddy, not nginx, carries the VS Code and Preview websockets
 
 Decided by the owner ("go with caddy"), on this recommendation. Pre-launch item 3 (`ROADMAP.md`).

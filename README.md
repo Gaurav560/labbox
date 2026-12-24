@@ -372,8 +372,9 @@ from its template with a chapter skeleton per chapter and an `AUTHORING.md` chec
 when `validate --strict` and `test-lab` pass and it has a cover.
 
 **CI** (`.github/workflows/labs.yml`): backend tests and `validate --strict` on every push, the frontend
-build, and `scripts/ci_changed_labs.sh`, which builds the base images and runs `test-lab` on every lab
-that changed (all labs when images, templates or the checker change).
+build, and `test-lab` for every lab that changed (all labs when images, templates or the checker change). Each lab has a
+runner of its own: `scripts/ci_changed_labs.sh <lab>` builds what the lab's image starts from, then tests it. Before a
+deploy, "changed" means every lab that differs from the live site.
 
 Every lab has a `solution/` folder with working code. It is used only by `test-lab`: it is never copied
 into a workspace, never served by any route, and `.dockerignore` keeps it (and `tests/`) out of images.
