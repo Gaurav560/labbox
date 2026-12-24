@@ -205,7 +205,8 @@ function LabWorkspace() {
 
   // A safety limit (session length, stuck CPU, disk, too many running labs) says why it stopped.
   const [stopReason, setStopReason] = useState<string | null>(null);
-  // The server is short of memory and starts no new machines for now (503, owner 2 December): say so, with Try again.
+  // The server is short of memory and starts no new machines for now (503, owner 2 December), or the learner's connection
+  // is gone: say so, with Try again.
   const [busyNote, setBusyNote] = useState<string | null>(null);
 
   const startMachine = useCallback(async () => {
@@ -219,6 +220,7 @@ function LabWorkspace() {
     } catch (e) {
       setStatus("error");
       if (e instanceof ApiError && e.status === 503) setBusyNote(e.message);
+      else if (e instanceof ApiError && !e.status) setBusyNote("Your machine did not start: LabBox could not be reached. Check your internet connection, then press Try again.");
       else toast(`Could not start your machine: ${errMsg(e)}`);
     }
   }, [labId, toast]);

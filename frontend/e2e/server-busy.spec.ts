@@ -23,3 +23,25 @@ test("a busy server: the lab page says so and Try again starts the machine", asy
   await expect(banner).toHaveCount(0);
   await expect(page.locator(".tab.active")).toContainText("hello.py", { timeout: 60_000 });
 });
+
+test("no network when the machine starts: asked again by itself, and after that the page says so with Try again", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("labbox.editor", JSON.stringify("classic")));
+  let lost = 2; // so many requests find no network
+  await page.route("**/api/labs/python-basics/workspace/start", (route) => (lost-- > 0 ? route.abort("internetdisconnected") : route.continue()));
+  const r = await page.request.post("/api/auth/signup", { data: { username: `lost${Date.now() % 1_000_000_000}`, password: "secret123" } });
+  const { token } = await r.json();
+  await page.goto("/");
+  await page.evaluate((t) => localStorage.setItem("labbox.token", t), token);
+  await page.goto("/labs/python-basics"); // a blink of the connection: the learner notices nothing
+  await expect(page.locator(".tab.active")).toContainText("hello.py", { timeout: 60_000 });
+  await expect(page.locator(".busy-banner")).toHaveCount(0);
+
+  lost = 1000; // a longer loss
+  await page.reload();
+  const banner = page.locator(".busy-banner");
+  await expect(banner).toContainText("LabBox could not be reached", { timeout: 30_000 });
+  lost = 0;
+  await banner.getByRole("button", { name: "Try again" }).click();
+  await expect(banner).toHaveCount(0);
+  await expect(page.locator(".tab.active")).toContainText("hello.py", { timeout: 60_000 });
+});

@@ -36,15 +36,16 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, again = method === "GET"): Promise<T> {
   await moved;
   const headers: Record<string, string> = {};
   if (method !== "GET" && method !== "HEAD") headers["X-CSRF-Token"] = cookie("labbox_csrf");
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   // A read that finds no network for a moment (a phone moving from Wi-Fi to mobile data), or the server just starting
-  // again after a release (502, 504), is asked twice more before the page says so. A change is never sent twice.
-  const waits = method === "GET" ? [400, 1500] : [];
+  // again after a release (502, 504), is asked twice more before the page says so. A change is never sent twice, unless
+  // sending it twice does nothing more (`again`: starting a machine that runs already).
+  const waits = again ? [400, 1500] : [];
   let res: Response;
   for (let i = 0; ; i++) {
     try {
@@ -318,7 +319,7 @@ export const api = {
   review: (labId: string, chapterId: string, taskId: string) =>
     request<TutorReply>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/tasks/${q(taskId)}/review`),
 
-  startWorkspace: (labId: string) => request<WorkspaceStatus>("POST", `/api/labs/${q(labId)}/workspace/start`),
+  startWorkspace: (labId: string) => request<WorkspaceStatus>("POST", `/api/labs/${q(labId)}/workspace/start`, undefined, true),
   stopWorkspace: (labId: string) => request<WorkspaceStatus>("POST", `/api/labs/${q(labId)}/workspace/stop`),
   resetWorkspace: (labId: string) => request<WorkspaceStatus>("POST", `/api/labs/${q(labId)}/workspace/reset`),
   workspaceStatus: (labId: string) => request<WorkspaceStatus>("GET", `/api/labs/${q(labId)}/workspace/status`),
