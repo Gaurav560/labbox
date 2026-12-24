@@ -9,7 +9,8 @@ description: A working MCP server is the start. In this course you take Opsdesk,
   change, and run long jobs in the background. Then Opsdesk becomes an OAuth resource server with scopes and teams, you
   measure how well a real model picks its tools and improve the descriptions, fence text that comes from outside, trace
   every tool call with OpenTelemetry, and ship a release, with an entry for an MCP registry, a container image, and a tool
-  whose new name breaks nobody. Every check drives your server with a real MCP client, offline.
+  whose new name breaks nobody. At the end you run this release behind HTTPS in two copies, and kill one of them while
+  calls go on. Every check drives your server with a real MCP client, offline.
 language: java
 track: ai
 listed: true

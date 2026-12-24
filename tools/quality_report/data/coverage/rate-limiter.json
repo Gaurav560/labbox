@@ -1,0 +1,250 @@
+{
+ "lab": "rate-limiter",
+ "topics": [
+  {
+   "topic": "Why APIs need limits: floods, fair sharing, cost and overload",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-limits.md: Measure what a flood does; What a rate limit is; The flood again, with the limit",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Requirements and numbers first: how many keys, requests a second, a latency target, memory",
+   "before": "partly",
+   "now": "covered",
+   "where": "05-shared-limit.md: Will one Redis be enough? Do the sum first",
+   "why": "A table of requirements, and estimate.py works out lookups a second, the load on Redis, its memory and the time of one check; the learner makes Pinpoint a thousand times bigger and runs it again."
+  },
+  {
+   "topic": "Who is counted: API key, user, network address",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-limits.md: What a rate limit is; Your turn: count each key's requests; 09-one-time-codes.md: Two limits for two attacks",
+   "why": ""
+  },
+  {
+   "topic": "Where the limiter lives: client, app, middleware, gateway, sidecar, edge",
+   "before": "partly",
+   "now": "covered",
+   "where": "05-shared-limit.md: Where should a limiter live?",
+   "why": "Five places are compared by what each one knows about a request, and nginx's own limiter is run next to the learner's."
+  },
+  {
+   "topic": "Fixed window counter and the burst at its edge",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-fixed-window.md: Numbering windows of any size; Your turn: windows of WINDOW seconds; The burst at the edge",
+   "why": ""
+  },
+  {
+   "topic": "Sliding window log",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-sliding-window.md: The sliding log: remember when; Your turn: a sliding log for /pin; 09-one-time-codes.md: Your turn: 3 codes per number",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Sliding window counter",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-sliding-window.md: The sliding window counter, with Pinpoint's numbers; Your turn: a sliding window counter for /search; How wrong can the counter be?",
+   "why": ""
+  },
+  {
+   "topic": "Token bucket with lazy refill",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-token-bucket.md: Tokens, capacity and rate; Lazy refill: no timer needed; Your turn: a token bucket per key; 06-atomic-limits.md: Your turn: one atomic step",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Leaky bucket as a queue that lets requests out at a steady rate (traffic shaping)",
+   "before": "partly",
+   "now": "covered",
+   "where": "04-token-bucket.md: The other leaky bucket: requests wait in line; 05-shared-limit.md: Where should a limiter live?",
+   "why": "leaky.py lets twelve requests wait in line and is run with a short and a long line, and nginx's own queue does the same; there is no task."
+  },
+  {
+   "topic": "Choosing between the algorithms by accuracy, memory and burst",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-sliding-window.md: What the log costs; How wrong can the counter be?; 04-token-bucket.md: The other leaky bucket: requests wait in line",
+   "why": ""
+  },
+  {
+   "topic": "Refusing well: 429 and an exact Retry-After",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-limits.md: Saying no the right way: 429 and Retry-After; Your turn: answer 429 with Retry-After; 02-fixed-window.md: Your turn: Retry-After until the window ends",
+   "why": ""
+  },
+  {
+   "topic": "Rate limit headers on every answer",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-quotas-and-headers.md: Headers on every answer, 200 and 429; Your turn: X-RateLimit headers on every answer",
+   "why": ""
+  },
+  {
+   "topic": "Clients that wait well: backoff and jitter",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-quotas-and-headers.md: The other side: clients that wait well",
+   "why": ""
+  },
+  {
+   "topic": "One shared count in Redis with INCR and EXPIRE",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-shared-limit.md: One count that every server shares; Your turn: count in Redis; Your turn: counters that disappear",
+   "why": ""
+  },
+  {
+   "topic": "Several servers, one limit: why local counts multiply",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-shared-limit.md: See both copies answer; One count that every server shares",
+   "why": ""
+  },
+  {
+   "topic": "Race conditions and one atomic step",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-atomic-limits.md: Forty at once; Read, think, write: where the race hides; Your turn: one atomic step",
+   "why": ""
+  },
+  {
+   "topic": "Lua scripts in Redis: writing and reading them",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-atomic-limits.md: Worked example: Lua from redis-cli; Pinpoint's bucket script, line by line; 07-global-limit.md: The two-bucket script; Your turn: a bucket for everyone",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Spreading the counts over many Redis servers: sharding, consistent hashing, Redis Cluster",
+   "before": "partly",
+   "now": "partly",
+   "where": "05-shared-limit.md: Will one Redis be enough? Do the sum first; 06-atomic-limits.md: Go deeper: scripts in production, and Redis Cluster; 07-global-limit.md: Go deeper: noisy neighbours and load shedding",
+   "why": "Sharding has one point with its sum, hash tags and the split of a shared bucket stand in optional steps; consistent hashing is not named, and no second Redis is run."
+  },
+  {
+   "topic": "Hot keys: one client too busy for one Redis server",
+   "before": "missing",
+   "now": "partly",
+   "where": "05-shared-limit.md: Will one Redis be enough? Do the sum first",
+   "why": "Four sentences say what a hot key is and give one way out; nothing is run or measured."
+  },
+  {
+   "topic": "Counting locally and syncing later, and what accuracy that costs",
+   "before": "partly",
+   "now": "partly",
+   "where": "05-shared-limit.md: Will one Redis be enough? Do the sum first; Quick check (1 of 2)",
+   "why": "One point explains it and what it costs in exactness, and a quick check asks about limits without a shared store; it is not built or run."
+  },
+  {
+   "topic": "Several data centres or regions",
+   "before": "missing",
+   "now": "partly",
+   "where": "05-shared-limit.md: Will one Redis be enough? Do the sum first",
+   "why": "Three sentences: why one Redis cannot serve two continents, and that each region gets its own share of the limit; nothing is run."
+  },
+  {
+   "topic": "Rules as configuration: per endpoint and per kind of client, read from a file or a service",
+   "before": "partly",
+   "now": "covered",
+   "where": "07-global-limit.md: Rules in a file, changed while it runs; Plans",
+   "why": "rules.json holds the limits by plan and path, and rules.py finds the first rule that fits and uses it; Pinpoint itself keeps its numbers in the code, and there is no task."
+  },
+  {
+   "topic": "Changing limits without a restart: polling or pushing new rules",
+   "before": "partly",
+   "now": "covered",
+   "where": "07-global-limit.md: Rules in a file, changed while it runs",
+   "why": "The learner changes the file while rules.py runs, and sees the new numbers and a refused mistake; polling is run, pushing is explained with one PUBLISH."
+  },
+  {
+   "topic": "Queueing or delaying extra requests instead of refusing them",
+   "before": "partly",
+   "now": "covered",
+   "where": "04-token-bucket.md: The other leaky bucket: requests wait in line; 05-shared-limit.md: Where should a limiter live?",
+   "why": "Requests really wait, in leaky.py and in nginx, and the lesson works out what a long line costs."
+  },
+  {
+   "topic": "Hard and soft limits",
+   "before": "partly",
+   "now": "covered",
+   "where": "08-quotas-and-headers.md: Counting a day in Redis",
+   "why": "The same day is counted once with an upper bound (hard) and once without (soft), both are run, and the lesson says who gets which."
+  },
+  {
+   "topic": "Layers of limits together: key, plan, everyone",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-global-limit.md: Layers of limits; The two-bucket script; Your turn: a bucket for everyone; Your turn: pro keys get the pro plan",
+   "why": ""
+  },
+  {
+   "topic": "When the limiter's store fails: timeouts, fail open, fail closed",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-redis-down.md: Timeouts: decide how long to wait; Fail open, fail closed; Your turn: lookups survive; Your turn: no codes without limits",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Replicas and failover for the limiter's Redis",
+   "before": "partly",
+   "now": "partly",
+   "where": "10-redis-down.md: Go deeper: running a limiter in production",
+   "why": "One point in an optional step says what a replica is, who promotes it and what a switch can lose; no replica is run."
+  },
+  {
+   "topic": "Keeping the check fast: round trips and connection pooling",
+   "before": "partly",
+   "now": "covered",
+   "where": "05-shared-limit.md: Counters that clean up after themselves; Will one Redis be enough? Do the sum first",
+   "why": "One question is timed with connections kept open and with a new one each time, the round trips are in a table, and the limit of the pool is explained."
+  },
+  {
+   "topic": "Metrics, alerts and tuning the limits after launch",
+   "before": "partly",
+   "now": "covered",
+   "where": "10-redis-down.md: The other failure: a limit that is too low; Go deeper: running a limiter in production",
+   "why": "Doubtful: watch_only.py counts the decisions in Redis, prints an alert at 5 percent, and is tuned and run again, but its traffic is made up, and a monitoring system is only named."
+  },
+  {
+   "topic": "Proving a limit under simultaneous load",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-limits.md: The flood again, with the limit; 06-atomic-limits.md: Forty at once; 07-global-limit.md: Ten partners at once",
+   "why": ""
+  },
+  {
+   "topic": "Limiting requests in progress at the same time, and load shedding",
+   "before": "partly",
+   "now": "partly",
+   "where": "01-why-limits.md: Go deeper: how big companies decide their limits; 07-global-limit.md: Go deeper: noisy neighbours and load shedding",
+   "why": "One sentence on requests in progress and one point on load shedding, both in optional steps; nothing is run."
+  },
+  {
+   "topic": "Trying a new limit in watch-only mode before it refuses anyone (dark launch), and an off switch",
+   "before": "missing",
+   "now": "covered",
+   "where": "10-redis-down.md: The other failure: a limit that is too low",
+   "why": "watch_only.py decides without refusing anybody, is tuned, and is then switched on; the off switch is a setting of the script, and the lesson says where it belongs."
+  },
+  {
+   "topic": "Quotas for a day, and charging by the work a request causes",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-token-bucket.md: Some requests cost more; Your turn: one token per PIN code; 08-quotas-and-headers.md: Your turn: a daily quota",
+   "why": ""
+  },
+  {
+   "topic": "Limits on actions that cost money (sign-in codes), and trusting X-Forwarded-For",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-one-time-codes.md: Two limits for two attacks; Who is the visitor? X-Forwarded-For; Your turn: 10 codes per address",
+   "why": ""
+  }
+ ]
+}

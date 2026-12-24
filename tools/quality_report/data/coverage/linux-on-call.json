@@ -1,0 +1,250 @@
+{
+ "lab": "linux-on-call",
+ "topics": [
+  {
+   "topic": "What Linux is: kernel, distributions and where it came from",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-linux.md: What Linux is, and why servers love it; The story of Linux; Go deeper: terminal, shell, kernel, and asking for help",
+   "why": ""
+  },
+  {
+   "topic": "The shell: commands, options, arguments, and finding help (man, --help)",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-linux.md: Your first three commands; Go deeper: terminal, shell, kernel, and asking for help; 03-reading-files.md: Help when you need it: man pages",
+   "why": ""
+  },
+  {
+   "topic": "The folder tree, paths, hidden files and kinds of file",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-linux.md: Paths, folders and hidden files; Your turn: the hidden welcome note; Your turn: tonight's first target; 02-files.md: Go deeper: safer habits, and what a file really is",
+   "why": ""
+  },
+  {
+   "topic": "Making, copying, moving and deleting files; wildcards",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-files.md: Make, copy, move, delete; Patterns: one command for many files; Your turn: tidy the downloads",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Hard links and symbolic links",
+   "before": "partly",
+   "now": "covered",
+   "where": "02-files.md: Links: one file, reached by another name; 09-disk-full.md: Go deeper: inodes, journald, and space reserved for root",
+   "why": "ln -s, turning a link with ln -sf, a broken link and readlink -f are run in the main lesson, and a hard link (two names, one inode) in an optional step; no task."
+  },
+  {
+   "topic": "Reading files and logs: less, head, tail, following a live log, where logs are kept",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-reading-files.md: Five ways to look inside a file; Worked example: reading a log like an engineer; Your turn: the end of the night; 05-logs.md: Go deeper: more awk, and where real logs live",
+   "why": ""
+  },
+  {
+   "topic": "Redirection and pipes",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-pipes.md: Three streams for every program; Pipes: one tool's output is the next tool's input; Your turn: only the problems; Your turn: each target once",
+   "why": ""
+  },
+  {
+   "topic": "Sorting, counting, cutting and comparing text",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-pipes.md: Worked example: the most observed targets; 05-logs.md: Worked example: the status codes, ranked; Sorting by a field; 02-files.md: Worked example: copying a folder the right way",
+   "why": ""
+  },
+  {
+   "topic": "Searching text with grep",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-logs.md: grep: keep the lines you care about; 06-finding.md: grep -r: search inside every file; Your turn: the forgotten password",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Regular expressions",
+   "before": "partly",
+   "now": "covered",
+   "where": "05-logs.md: grep: keep the lines you care about",
+   "why": "A table of the signs (classes, counts, either-or, start, end, any character) and three patterns that the learner runs; * and ? are not there, and no task asks for a pattern."
+  },
+  {
+   "topic": "Working on columns and changing text: awk and sed",
+   "before": "partly",
+   "now": "covered",
+   "where": "05-logs.md: awk: a tool that understands columns; Your turn: how many failed?; 09-disk-full.md: Worked example: from symptom to root cause",
+   "why": "awk has three tasks, and sed 's/old/new/' is now run, first printed and then written with -i; the g for every match in a line is not mentioned."
+  },
+  {
+   "topic": "Finding files: find, -exec, xargs, locate",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-finding.md: find: search by name, type, size and age; Worked example: find, then act on what you found; Your turn: the big files",
+   "why": ""
+  },
+  {
+   "topic": "Editing a file in the terminal (nano or vim)",
+   "before": "missing",
+   "now": "covered",
+   "where": "03-reading-files.md: Changing a file in the terminal: nano",
+   "why": "The learner writes, saves and reopens a file in nano, and tries the way out of vi; no task."
+  },
+  {
+   "topic": "Keyboard shortcuts and command history",
+   "before": "partly",
+   "now": "covered",
+   "where": "01-why-linux.md: Worked example: reading a dish's status",
+   "why": "Tab is practised on a long path, a table gives Ctrl+R, Ctrl+A, Ctrl+E, Ctrl+U and Ctrl+C, and history is run."
+  },
+  {
+   "topic": "Permissions: rwx, numbers, chmod, umask",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-permissions.md: Reading rwx; Worked example: chmod, by letters and by numbers; Your turn: lock the deploy key; Go deeper: chown, umask, and the files the system protects",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Owners and special permissions: chown, setuid, setgid, sticky bit, ACLs",
+   "before": "partly",
+   "now": "partly",
+   "where": "07-permissions.md: Several people on one server: accounts, groups and sudo; Go deeper: chown, umask, and the files the system protects",
+   "why": "The learner finds the setuid programs and sees chown refused; changing an owner or a group, a shared folder with setgid and an ACL are only recorded sessions from another machine (the author says covered)."
+  },
+  {
+   "topic": "Users, groups and sudo: creating accounts, giving admin rights",
+   "before": "partly",
+   "now": "partly",
+   "where": "07-permissions.md: Users, groups, and root; Several people on one server: accounts, groups and sudo",
+   "why": "Well explained with a recorded session (adduser, groupadd, usermod -aG, a sudoers rule), but the learner only reads the two lists and is refused: no account is ever made and sudo is never used (the author says covered)."
+  },
+  {
+   "topic": "Processes: ps, top, signals, background jobs, priorities",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-processes.md: Processes, PIDs and ps; Signals: asking a process to stop; Your turn: stop.sh; Background jobs, and surviving a closed terminal; Go deeper: /proc, load average, and money",
+   "why": ""
+  },
+  {
+   "topic": "A full disk: df, du, deleted files still open, log rotation",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-disk-full.md: Finding what fills the disk; The trap: deleting a file that is still open; Your turn: free the disk; Worked example: from symptom to root cause",
+   "why": ""
+  },
+  {
+   "topic": "Disks: partitions, filesystems, mounting, swap and LVM",
+   "before": "missing",
+   "now": "partly",
+   "where": "09-disk-full.md: When the disk is simply too small: adding one; Go deeper: inodes, journald, and space reserved for root",
+   "why": "lsblk and mkfs.ext4 on a practice file are run; mounting, /etc/fstab, fdisk, LVM and swap are explained, but only as recorded sessions (the author says covered)."
+  },
+  {
+   "topic": "Archives, compression and backups you can restore (tar, gzip, rsync)",
+   "before": "partly",
+   "now": "covered",
+   "where": "14-services.md: Worked example: the backup that cron runs; 02-files.md: Worked example: copying a folder the right way; Your turn: back up the targets; 03-reading-files.md: Go deeper: text, bytes and very big files",
+   "why": "The learner packs a folder with tar, lists it, unpacks it elsewhere and proves with diff -r that it is the same; gzip and cp -a are run too, and rsync is only a line to read."
+  },
+  {
+   "topic": "Environment variables, PATH, start-up files, aliases",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-environment.md: Environment variables; PATH: where commands come from; Your turn: settings with defaults; Your turn: tara-status as a command",
+   "why": ""
+  },
+  {
+   "topic": "Shell scripts: variables, quotes, arguments, if, loops, functions, case",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-scripts.md: Variables, quotes and arguments; Exit codes, tests and if; 11-loops.md: for: once for each item; while, read and functions; Your turn: report.sh",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Scripts that fail safely, and finding the bug in one",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-scripts.md: Worked example: strict mode, and a guard; Your turn: a deploy that stops; Exit codes, tests and if; Go deeper: shebangs, functions, tidying up and checking your scripts",
+   "why": ""
+  },
+  {
+   "topic": "Addresses, ports, what is listening, HTTP with curl",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-networking.md: Addresses, ports and localhost; Start the app, and see it listen; HTTP with curl; Your turn: health.sh",
+   "why": ""
+  },
+  {
+   "topic": "Finding network faults: DNS, ping, routes, packet capture",
+   "before": "partly",
+   "now": "covered",
+   "where": "13-networking.md: Addresses, ports and localhost; Worked example: JSON answers, and where a connection breaks; Go deeper: DNS, the handshake, and the internet's plumbing",
+   "why": "Doubtful: name (getent), way (ip route), port (nc) and answer (curl) are run on real faults, in a clear order; ping, dig and traceroute are only described, tcpdump is a recorded session, and no task needs any of it."
+  },
+  {
+   "topic": "SSH: logging in to a server, keys, copying files (scp)",
+   "before": "partly",
+   "now": "partly",
+   "where": "13-networking.md: Signing in to a server: ssh and keys",
+   "why": "The idea of a key pair is run with openssl; ssh-keygen, ssh-copy-id, ssh and scp are a good recorded session for the learner's own computer, and nobody signs in to a second machine here (the author says covered)."
+  },
+  {
+   "topic": "Protecting a server: firewall, SELinux or AppArmor, hardening",
+   "before": "partly",
+   "now": "partly",
+   "where": "13-networking.md: Closing doors: who can reach your server; 12-environment.md: When the program is not there at all: packages and apt; 07-permissions.md: Your turn: lock the deploy key",
+   "why": "A program that listens on 127.0.0.1 only is run and tried from both sides; the firewall and sign-in with keys only are recorded, and AppArmor and SELinux have one paragraph (the author says covered)."
+  },
+  {
+   "topic": "Services with systemd: unit files, start, enable, restart, journalctl",
+   "before": "partly",
+   "now": "partly",
+   "where": "14-services.md: Services and systemd; Worked example: reading a real unit file; From a start script to a unit; Your turn: tara.service",
+   "why": "The learner writes a unit file, which is checked as text; start, enable, status, journalctl, a crash and a failed start are shown in recorded sessions and never run, because the machine has no systemd (the author says covered)."
+  },
+  {
+   "topic": "Jobs on a schedule: cron, timers",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-services.md: cron: commands on a timetable; Your turn: Tara's crontab; Go deeper: timers, and how init came to be; 15-capstone.md: Your turn: watchdog.sh",
+   "why": "Checked at random: nothing was lost; as before, the crontab is checked as text and cron is played by hand with env -i."
+  },
+  {
+   "topic": "How a machine boots, and rescuing one that does not",
+   "before": "partly",
+   "now": "partly",
+   "where": "14-services.md: Services and systemd",
+   "why": "The steps from the firmware to systemd and three ways to a rescue are explained; only uptime -s is run (the author says covered)."
+  },
+  {
+   "topic": "Installing and updating software (apt, dnf, repositories)",
+   "before": "partly",
+   "now": "partly",
+   "where": "12-environment.md: When the program is not there at all: packages and apt",
+   "why": "dpkg -S, apt show, the list of repositories and a refused install are run; update, install, upgrade and remove are a recorded session and a table, and dnf is only named (the author says covered)."
+  },
+  {
+   "topic": "Memory and slow disks: free, vmstat, iostat, the OOM killer",
+   "before": "missing",
+   "now": "covered",
+   "where": "08-processes.md: Go deeper: /proc, load average, and money; Background jobs, and surviving a closed terminal",
+   "why": "Doubtful: free and vmstat are run and read with care, but in an optional step; iostat and the OOM killer are recorded sessions from other computers."
+  },
+  {
+   "topic": "Working an incident: reproduce, read the error, change one thing, verify",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-capstone.md: How on-call engineers work; Your turn: bring Tara back; Your turn: watchdog.sh",
+   "why": ""
+  },
+  {
+   "topic": "Web servers, certificates, databases and containers that break",
+   "before": "elsewhere",
+   "now": "missing",
+   "where": "15-capstone.md: Go deeper: where to go from here",
+   "why": "Was elsewhere: the last chapter mentions Docker and Kubernetes but names no LabBox course; certificates, databases and containers that break are not here, only a small web app that breaks (the author says elsewhere)."
+  }
+ ]
+}

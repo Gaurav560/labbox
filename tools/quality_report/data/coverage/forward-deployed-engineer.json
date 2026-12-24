@@ -1,0 +1,250 @@
+{
+ "lab": "forward-deployed-engineer",
+ "topics": [
+  {
+   "topic": "What the job is, where it came from and who hires for it",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-the-role.md: What a forward deployed engineer is; The story of the forward deployed engineer",
+   "why": ""
+  },
+  {
+   "topic": "Finding the real problem and measuring today's process: interviews, watching the work, counting",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-the-role.md: A baseline: the number before you change anything; Your turn: how long a claim takes today; 02-discovery.md: Discovery: go and see the work; Five questions that get real answers; Your turn: find what eats the adjusters' time",
+   "why": ""
+  },
+  {
+   "topic": "Mapping the people: who decides, who can block, how each one is measured",
+   "before": "partly",
+   "now": "partly",
+   "where": "03-scoping.md: Go deeper: scope documents in real engagements",
+   "why": "An optional step has one paragraph and a table of five people, what each wants and can stop; the learner maps nobody."
+  },
+  {
+   "topic": "A pilot small enough to finish, and a goal you can win or lose",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-scoping.md: A pilot: small, real, and finishable; Your turn: choose the pilot's claims; A goal you can win or lose; Your turn: a goal you can win or lose",
+   "why": ""
+  },
+  {
+   "topic": "Comparing two or three designs and writing down why one won",
+   "before": "partly",
+   "now": "covered",
+   "where": "13-day-five-demo.md: Two designs, one decision",
+   "why": "The learner runs both designs on the same claims, reads 180 recorded drafts and fills in a one page decision record, its price included."
+  },
+  {
+   "topic": "Cleaning messy exports and refusing bad rows with a reason",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-messy-data.md: Look before you clean; Your turn: read rupees written four ways; Your turn: clean the real export; 07-data-contract.md: Your turn: the report by row and field",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "The customer's own systems: a read-only database, an old service, limits and retries",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-customer-database.md: Two tables, joined by a key; Your turn: the policy behind a claim; 06-legacy-system.md: Which failures deserve a retry; Your turn: retry when the system is busy",
+   "why": ""
+  },
+  {
+   "topic": "Events, queues, batch transfer and data pipelines at size",
+   "before": "missing",
+   "now": "partly",
+   "where": "18-reliability.md: Go deeper: reliability in production",
+   "why": "Four sentences in an optional step say what a queue changes and name the course Redis in practice for it; events between systems, batch transfer and pipelines at size are not there."
+  },
+  {
+   "topic": "Calling a model through the customer's gateway, with the cost in their money",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-first-call.md: A gateway between your code and the model; Your turn: the first call through the gateway; Your turn: what each call costs",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Open-weight models inside the customer's own walls, and fine-tuning them",
+   "before": "elsewhere",
+   "now": "partly",
+   "where": "17-privacy.md: Go deeper: defence in depth for model systems",
+   "why": "Was elsewhere: one paragraph says what changes with an open-weight model and names the course LangChain4j, which does run one; fine-tuning is taught in no course."
+  },
+  {
+   "topic": "Answers from the customer's documents, with checked sources",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-policy-lookup.md: Your turn: find the clauses a question is about; Your turn: an answer that cites its clauses; Four questions, four honest results",
+   "why": ""
+  },
+  {
+   "topic": "Search over many documents: meaning plus words, and who may see what",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "10-policy-lookup.md: Go deeper: retrieval in production",
+   "why": "Names the course RAG and vector databases, which does teach search by meaning, hybrid search and filters, with tasks; who may see what is not named here (the author says partly)."
+  },
+  {
+   "topic": "Reading scans, PDF files and photos",
+   "before": "missing",
+   "now": "missing",
+   "where": "20-monitoring.md: Two weeks of Claimdesk; 22-second-customer.md: Two last pages",
+   "why": "PDF files and photos are only named, as the reason why the numbers fell and as something that the product cannot read yet."
+  },
+  {
+   "topic": "An agent with tools over the customer's systems",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-tools.md: How a tool call works; Your turn: the get_policy tool; Your turn: the agent loop",
+   "why": ""
+  },
+  {
+   "topic": "An MCP server in front of the customer's systems",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-mcp-server.md: Your turn: two tools over MCP; Your turn: clear errors for unknown policies; Claimdesk, as a server",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Several agents, agent memory, agents that work for hours, agent skills",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "11-tools.md: Go deeper: tools in production",
+   "why": "Doubtful: names the course LangGraph, which does teach memory, several agents and long jobs that survive a crash, with tasks; agent skills are in neither (the author says partly)."
+  },
+  {
+   "topic": "Building with coding agents from a written plan",
+   "before": "missing",
+   "now": "partly",
+   "where": "22-second-customer.md: Go deeper: from engagements to a product",
+   "why": "One paragraph in an optional step says what to give an assistant first, and to read what it wrote; nothing is built with one."
+  },
+  {
+   "topic": "A demo in the first days, and how to run it",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-day-five-demo.md: Your turn: the triage endpoint; The demo, for real; Go deeper: demos that win",
+   "why": ""
+  },
+  {
+   "topic": "A screen the customer's people really use",
+   "before": "partly",
+   "now": "partly",
+   "where": "13-day-five-demo.md: The demo, for real; 10-policy-lookup.md: Answers you can check; 19-human-review.md: Go deeper: humans in the loop",
+   "why": "The draft, its reasons and its fields come as JSON; single sentences say what the screen shows, but no screen is built or shown."
+  },
+  {
+   "topic": "A golden set, evals, a gate on every change, and reading the failures",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-golden-set.md: What is in the golden set; Your turn: when a field is right; 15-evals.md: Your turn: the eval report; Your turn: the regression gate; 16-failure-analysis.md: Your turn: name the kind; 21-handover.md: Checks on every change",
+   "why": ""
+  },
+  {
+   "topic": "Made-up data while the real data is still locked away",
+   "before": "elsewhere",
+   "now": "partly",
+   "where": "05-customer-database.md: Go deeper: databases at a customer",
+   "why": "Was elsewhere: one paragraph of good advice (twenty made-up rows, two warnings), nothing to run, and no course is named."
+  },
+  {
+   "topic": "Protecting personal data: keep less, hide it in logs, know the law",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-privacy.md: What is personal, what the claim needs; Your turn: keep personal data out; What the log keeps now",
+   "why": ""
+  },
+  {
+   "topic": "Guardrails, and text that gives the model orders",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-privacy.md: Did the model obey?; What if it had obeyed?; Your turn: send orders to a person",
+   "why": ""
+  },
+  {
+   "topic": "Who may use it and with which rights: company sign-in, roles, service accounts, a secret store",
+   "before": "partly",
+   "now": "partly",
+   "where": "05-customer-database.md: Two tables, joined by a key; Go deeper: databases at a customer; 13-day-five-demo.md: Guard the door before the model; 21-handover.md: Settings come from the environment",
+   "why": "A read-only database connection is run and the key comes from the environment; company sign-in is not there, and logins and roles are left to the course FastAPI, which the lesson names."
+  },
+  {
+   "topic": "Passing the customer's security and governance review",
+   "before": "partly",
+   "now": "covered",
+   "where": "17-privacy.md: One page for Priya; 21-handover.md: What the handover contains",
+   "why": "Doubtful: the learner finishes a one page answer to five questions, sends only redacted text, and runs the proofs and the off switch; formal governance (a risk class, a register of AI uses, a supplier questionnaire) is not named."
+  },
+  {
+   "topic": "Getting it onto the customer's machines: container, their cloud and network, test and production, setup as code",
+   "before": "missing",
+   "now": "partly",
+   "where": "21-handover.md: Onto Deccan Shield's own server",
+   "why": "A Dockerfile is explained line by line and its start command is run, but building and moving the image is for the learner's own computer, and the customer's cloud, its network rules, test and production, and setup as code are a few sentences to read."
+  },
+  {
+   "topic": "Staying up: pacing, caching, time limits, a fallback",
+   "before": "covered",
+   "now": "covered",
+   "where": "18-reliability.md: What can go wrong with one call; Your turn: the pacer; Your turn: the cache; The same 30 emails, through the gateway",
+   "why": ""
+  },
+  {
+   "topic": "A hidden trial week, and go-live rules agreed before it",
+   "before": "covered",
+   "now": "covered",
+   "where": "19-human-review.md: Your turn: the shadow report; Go live by numbers agreed in advance; Your turn: the go-live check; What the shadow week found",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Rolling out in steps, training the users, and getting them to use it",
+   "before": "partly",
+   "now": "partly",
+   "where": "19-human-review.md: Go deeper: humans in the loop; 20-monitoring.md: Live, and quiet",
+   "why": "Growing in steps, easy disagreement and a weekly sample stand in an optional step, and the rollout in one sentence of the story; training the users is not there."
+  },
+  {
+   "topic": "Watching it live: speed, errors, the inputs, business numbers, alerts",
+   "before": "covered",
+   "now": "covered",
+   "where": "20-monitoring.md: Which numbers to watch; Your turn: daily numbers; Your turn: drift alerts; Two weeks of Claimdesk",
+   "why": ""
+  },
+  {
+   "topic": "When it goes wrong: how serious, the off switch, going back, what we learned",
+   "before": "partly",
+   "now": "covered",
+   "where": "21-handover.md: Break it on purpose, then write the page; Onto Deccan Shield's own server; 17-privacy.md: One page for Priya",
+   "why": "Doubtful: the learner breaks the system in three ways, writes the runbook's first steps and runs the off switch; going back to the last version is only a command to read, and the half page afterwards is described but not written."
+  },
+  {
+   "topic": "Handover: settings outside the code, a smoke test, checks on every change, a runbook",
+   "before": "covered",
+   "now": "covered",
+   "where": "21-handover.md: Your turn: settings from the environment; Your turn: the smoke test; Break it on purpose, then write the page; Checks on every change",
+   "why": ""
+  },
+  {
+   "topic": "Proving the value: the result against the start, in money, and the brief for the sponsor",
+   "before": "partly",
+   "now": "covered",
+   "where": "22-second-customer.md: Was the goal reached?; Two last pages",
+   "why": "The result is measured by the rule of the first chapter (4.2 days against 12.2 and the goal of 5), put in rupees as a range, and the learner finishes the one page brief for the board."
+  },
+  {
+   "topic": "From one customer to a product: a shared core, settings per customer, field notes",
+   "before": "covered",
+   "now": "covered",
+   "where": "22-second-customer.md: What was Deccan Shield's, and what is Claimdesk; Your turn: Konkan's adapter; Your turn: one set of rules for every customer; Two last pages",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Interview practice and a portfolio",
+   "before": "missing",
+   "now": "missing",
+   "where": "22-second-customer.md: Recap (last step)",
+   "why": "Only two sentences in the last recap say what to keep for an interview; there is no practice, no questions and no advice on a portfolio."
+  }
+ ]
+}

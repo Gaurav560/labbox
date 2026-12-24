@@ -1,0 +1,250 @@
+{
+ "lab": "rust-basics",
+ "topics": [
+  {
+   "topic": "First program, Cargo, rustfmt, Clippy, documentation comments",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-rust.md: Cargo: your project's builder; Worked example: a program in Rust; Go deeper: Rust's tools; 04-functions.md: Go deeper: functions in practice",
+   "why": ""
+  },
+  {
+   "topic": "Starting your own project: install Rust, cargo new, cargo add, publishing a crate, features",
+   "before": "partly",
+   "now": "covered",
+   "where": "01-why-rust.md: A project of your own: cargo new; 16-error-types.md: Crates from crates.io; A crate for your own project: cargo add; 28-capstone.md: You finished Rust from zero",
+   "why": "cargo new, cargo add and cargo package now run in the lab and features are explained; installing Rust and cargo publish are exact steps for the learner's own computer."
+  },
+  {
+   "topic": "Variables, mut, shadowing, constants, number types, overflow, casts",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-variables.md: let, mut and const; Shadowing: the same name, a new value; 03-types.md: Numbers come in sizes; Would Rust have saved the rocket?; Three readings, and a counter that overflows",
+   "why": ""
+  },
+  {
+   "topic": "Functions, expressions, if and loops",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-functions.md: A function, from top to bottom; Expressions and statements; 05-control-flow.md: if is an expression; Three loops",
+   "why": ""
+  },
+  {
+   "topic": "Stack and heap, ownership, moves, Copy and Clone",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-ownership.md: The stack and the heap; Three rules, and the move; Your turn: a backup that is really a copy; Moves, a clone, and a copy",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "References and the borrowing rules",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-borrowing.md: References: & and &mut; The borrowing rules; Your turn: cap the glitches, in place",
+   "why": ""
+  },
+  {
+   "topic": "Slices, String and &str, UTF-8",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-slices-and-strings.md: String and &str; Slicing with ranges; Slices of lists, and bytes of text",
+   "why": ""
+  },
+  {
+   "topic": "Structs, methods, associated functions",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-structs.md: A struct, and a value of it; impl: functions that belong to a type; Changing a struct: mut and &mut self",
+   "why": ""
+  },
+  {
+   "topic": "Enums with data, and Option",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-enums.md: An enum whose variants carry data; Option: Some(value) or None",
+   "why": ""
+  },
+  {
+   "topic": "Pattern matching: match, guards, if let, let else",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-match.md: Patterns, guards and ranges; Forget a case, on purpose; if let and let else",
+   "why": ""
+  },
+  {
+   "topic": "Modules, privacy, re-exports",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-modules.md: mod, files and paths; Private until pub; pub use: a short public path",
+   "why": ""
+  },
+  {
+   "topic": "Vec, HashMap, HashSet, BTreeMap",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-vec-and-string.md: Vec: a list that grows; 14-hashmap.md: HashMap: keys to values; HashSet: is it in there?; The same program, two different orders",
+   "why": ""
+  },
+  {
+   "topic": "Result, the ? operator, own error types, thiserror and anyhow",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-errors.md: Result: Ok or Err; The ? operator; 16-error-types.md: An error enum with thiserror; anyhow: any error, with context",
+   "why": ""
+  },
+  {
+   "topic": "Generics and trait bounds",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-generics.md: A type parameter and its bounds; Leave the bound out; Generic structs and impl blocks",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Traits, default methods, trait objects",
+   "before": "covered",
+   "now": "covered",
+   "where": "18-traits.md: A trait of your own; Your turn: a power meter is a sensor; Three sensors, one report",
+   "why": ""
+  },
+  {
+   "topic": "Standard traits by hand: Display, PartialEq, Ord, Default, operators",
+   "before": "partly",
+   "now": "covered",
+   "where": "18-traits.md: Display: printing for people; Your turn: Reading for people; ==, < and + for your own type",
+   "why": "operators.rs runs ==, < and + written by hand (PartialEq, Ord, Add), and the learner writes Display; Default is only derived."
+  },
+  {
+   "topic": "Conversions: From, Into, TryFrom, FromStr, AsRef",
+   "before": "missing",
+   "now": "covered",
+   "where": "18-traits.md: One type out of another: From, TryFrom and parse; 03-types.md: Would Rust have saved the rocket?",
+   "why": "turbine_id.rs runs From, Into, TryFrom, FromStr and AsRef, and the step says what parse(), into() and ? call."
+  },
+  {
+   "topic": "Traits in depth: associated types, supertraits, writing your own iterator",
+   "before": "partly",
+   "now": "covered",
+   "where": "18-traits.md: ==, < and + for your own type; Go deeper: traits in practice; 21-iterators.md: An iterator of your own",
+   "why": "waits.rs runs an iterator of its own with type Item, operators.rs explains type Output, and supertrait.rs runs in an optional step."
+  },
+  {
+   "topic": "Lifetimes",
+   "before": "covered",
+   "now": "covered",
+   "where": "19-lifetimes.md: Naming a lifetime; Your turn: connect the inputs and the output; A struct that borrows",
+   "why": ""
+  },
+  {
+   "topic": "Closures: capturing, move, Fn, FnMut, FnOnce",
+   "before": "covered",
+   "now": "covered",
+   "where": "20-closures.md: A closure, and what it captures; Without move; Fn, FnMut, FnOnce, and boxes",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Iterators: adapters, consumers, laziness",
+   "before": "covered",
+   "now": "covered",
+   "where": "21-iterators.md: A chain: start, steps, end; filter, map, collect; Iterator against loop, release against debug",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Smart pointers: Box, Rc, RefCell, Weak",
+   "before": "covered",
+   "now": "covered",
+   "where": "24-smart-pointers.md: Box: a value on the heap; Rc and RefCell: shared, and changeable; The rule, broken while running; Go deeper: smart pointers in practice",
+   "why": ""
+  },
+  {
+   "topic": "Drop and Deref: what a smart pointer does",
+   "before": "partly",
+   "now": "covered",
+   "where": "24-smart-pointers.md: The last owner goes: Drop and Deref",
+   "why": "last_owner.rs runs a smart pointer with its own impl Deref and impl Drop, and the step says when each is called."
+  },
+  {
+   "topic": "Threads, scoped threads, channels",
+   "before": "covered",
+   "now": "covered",
+   "where": "25-threads.md: Scoped threads; Channels: threads send, one place receives",
+   "why": ""
+  },
+  {
+   "topic": "Shared state between threads: Arc, Mutex, RwLock, Send and Sync",
+   "before": "partly",
+   "now": "covered",
+   "where": "25-threads.md: Only what is safe may cross; One value for all threads: Arc, Mutex and RwLock; 28-capstone.md: Windwatch's own routes",
+   "why": "tally.rs runs Arc with Mutex, readers.rs measures RwLock against Mutex, rc_thread.rs shows the Send error, and the capstone's tasks use Arc<Mutex>."
+  },
+  {
+   "topic": "Async and await, tasks, timeouts with Tokio",
+   "before": "covered",
+   "now": "covered",
+   "where": "26-async.md: async, await, and a runtime; Many at once: JoinSet; Giving up in time",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Async in depth: streams, select, Pin, blocking the runtime",
+   "before": "partly",
+   "now": "covered",
+   "where": "26-async.md: select!: whichever comes first; Five seconds become a seventh of one; Go deeper: async in practice",
+   "why": "Doubtful: select!, tokio::pin! and spawn_blocking are explained and run, and a stream is run as a channel read message by message, but the trait Stream is only named."
+  },
+  {
+   "topic": "Tests: unit, integration, errors, documentation tests",
+   "before": "covered",
+   "now": "covered",
+   "where": "22-testing.md: Tests in Rust; Test where the answer changes; Testing a Result; Plant the bug yourself",
+   "why": ""
+  },
+  {
+   "topic": "A command-line program that reads files",
+   "before": "covered",
+   "now": "covered",
+   "where": "23-cli.md: Arguments as a struct; A CSV file, read into structs; The night shift's program",
+   "why": ""
+  },
+  {
+   "topic": "Reading what a user types",
+   "before": "missing",
+   "now": "covered",
+   "where": "15-errors.md: Ask the person at the keyboard",
+   "why": "ask.rs asks, waits for a line, checks it and asks again, and the step shows what happens at the end of the input."
+  },
+  {
+   "topic": "Writing your own macros",
+   "before": "missing",
+   "now": "partly",
+   "where": "28-capstone.md: You finished Rust from zero",
+   "why": "One paragraph says what macro_rules! and derive macros do and when to use one; no macro is written, shown or run."
+  },
+  {
+   "topic": "Unsafe Rust, raw pointers, calling C",
+   "before": "missing",
+   "now": "partly",
+   "where": "28-capstone.md: You finished Rust from zero",
+   "why": "One paragraph says what an unsafe block allows and promises; no unsafe block, raw pointer or call to C is shown or run."
+  },
+  {
+   "topic": "Design patterns: newtype, builder, state",
+   "before": "partly",
+   "now": "covered",
+   "where": "18-traits.md: One type out of another: From, TryFrom and parse; 09-structs.md: Go deeper: structs in practice; 10-enums.md: Go deeper: enums in practice",
+   "why": "A checked newtype runs in the main lesson; the builder (order.rs) and states as enum variants (repair.rs) run in optional steps."
+  },
+  {
+   "topic": "A web service",
+   "before": "covered",
+   "now": "covered",
+   "where": "28-capstone.md: Routes, and a program that stays on; Your turn: accept a reading; Your turn: the summary route; A test without a network",
+   "why": ""
+  },
+  {
+   "topic": "Speed: release builds, measuring, avoiding copies",
+   "before": "covered",
+   "now": "covered",
+   "where": "27-speed.md: Slicing, not splitting; Keys that borrow; The race",
+   "why": ""
+  }
+ ]
+}

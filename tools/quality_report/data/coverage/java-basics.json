@@ -1,0 +1,250 @@
+{
+ "lab": "java-basics",
+ "topics": [
+  {
+   "topic": "Print text, write comments, compile and run a program",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-first-program.md: A Java program: a class and a main; Run your first program; Look inside a class file: CA FE BA BE",
+   "why": ""
+  },
+  {
+   "topic": "Install Java and use an editor (IDE) on your own computer",
+   "before": "missing",
+   "now": "covered",
+   "where": "16-packages-and-maven.md: Java on your own computer; 01-first-program.md: Meet the terminal",
+   "why": "Exact commands for Windows, macOS and Ubuntu and the steps for two editors; only the version check can be run here, the rest happens at home."
+  },
+  {
+   "topic": "Ask the user to type something and answer back (Scanner, or IO.readln since Java 25)",
+   "before": "missing",
+   "now": "covered",
+   "where": "03-variables-and-types.md: Shelf asks the person at the desk",
+   "why": "The learner runs a program that asks two questions with IO.readln and turns an answer into a number; the older Scanner is shown beside it."
+  },
+  {
+   "topic": "Variables, number types, casts and formatting",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-variables-and-types.md: Variables: a name, a type and a value; Dividing whole numbers throws the fraction away; Text and numbers together; Your turn: late fees in rupees",
+   "why": ""
+  },
+  {
+   "topic": "Decisions: if, else, and, or, not, switch, the ternary",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-decisions.md: if and else: two paths; Your turn: a grade from marks; switch: choosing by value",
+   "why": ""
+  },
+  {
+   "topic": "for loops and for-each loops",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-loops.md: for-each: once for every item; The counting for loop; Your turn: 1 + 2 + ... + n",
+   "why": ""
+  },
+  {
+   "topic": "while, do-while, break, continue, and a loop inside a loop",
+   "before": "partly",
+   "now": "covered",
+   "where": "05-loops.md: while: when nobody knows the number of laps; do...while: at least one lap; continue and break: skip one, or stop early; A loop inside a loop",
+   "why": "Four programs to run and to change, one for each; there is no checked task for them."
+  },
+  {
+   "topic": "Methods: parameters and return values",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-methods.md: A method, part by part; Your turn: greet someone; print shows, return gives back",
+   "why": ""
+  },
+  {
+   "topic": "Strings: methods, equals against ==, StringBuilder",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-strings.md: Strings never change; equals, not ==; Worked example: building text; Your turn: a tidy member name",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Arrays, references and copies, arrays of arrays",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-arrays.md: An array: a fixed row of numbered slots; Two names, one array; Your turn: a reversed copy; Go deeper: 2D arrays, Arrays helpers and varargs",
+   "why": "Checked at random: nothing was lost, but arrays of arrays still have only two sentences in an optional step."
+  },
+  {
+   "topic": "Classes and objects: fields, constructors, private, getters, static",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-classes-and-objects.md: A class is a blueprint; objects are what you build; Worked example: an object that protects itself; Your turn: an account that refuses bad amounts",
+   "why": ""
+  },
+  {
+   "topic": "A class that holds other objects, such as a library with a list of its books",
+   "before": "partly",
+   "now": "covered",
+   "where": "11-collections.md: A library that owns its books",
+   "why": "A Library with its own list of Book objects is run, and the learner adds a method to it."
+  },
+  {
+   "topic": "Inheritance: extends, super, overriding",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-interfaces.md: The other way to share: extends; Every object is an Object",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Abstract classes",
+   "before": "partly",
+   "now": "covered",
+   "where": "10-interfaces.md: An abstract class: shared code, with a gap",
+   "why": "An abstract class with a constructor, finished code and an open method is run, and the learner writes one more child of it."
+  },
+  {
+   "topic": "Interfaces and polymorphism",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-interfaces.md: A promise, written down; Two kinds of things, one loop; Your turn: a promise, and two shapes that keep it",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Records, sealed types and switch with patterns",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-classes-and-objects.md: Records: classes for plain data; 12-generics-records-enums.md: A record that checks its values; Switch on the kind of thing",
+   "why": ""
+  },
+  {
+   "topic": "Enums",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-generics-records-enums.md: Enums: a type with a fixed list of values; Your turn: from typed text to a genre",
+   "why": ""
+  },
+  {
+   "topic": "Generics",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-generics-records-enums.md: Generics: the type in angle brackets; Your turn: a strict loan, and a method for any list",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Lists, maps, sets and wrapper classes",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-collections.md: ArrayList: an array that grows; List<Integer>, not List<int>; HashMap and HashSet: find it by name",
+   "why": ""
+  },
+  {
+   "topic": "Sorted maps, counting and grouping",
+   "before": "covered",
+   "now": "covered",
+   "where": "14b-sorted-maps.md: TreeMap and TreeSet: kept in order, always; merge: count in one line; Your turn: loans per title, A to Z; 11-collections.md: Your turn: count each word",
+   "why": ""
+  },
+  {
+   "topic": "Sort your own objects with Comparable and Comparator",
+   "before": "partly",
+   "now": "covered",
+   "where": "14-lambdas-and-streams.md: Worked example: sort your own books, by any rule",
+   "why": "A list of the learner's own Book objects is sorted by pages, by author and then title, and by its own compareTo."
+  },
+  {
+   "topic": "equals and hashCode",
+   "before": "covered",
+   "now": "covered",
+   "where": "18-capstone.md: The book that appears twice; Worked example: equals and hashCode, always together; Your turn: fix the inherited Book",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Exceptions: try, catch, finally, throw, your own exception",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-exceptions.md: One bad value, and the rest carry on; Your turn: read an age, or refuse it clearly; finally: the clean-up that always runs",
+   "why": ""
+  },
+  {
+   "topic": "Lambdas, method references and streams",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-lambdas-and-streams.md: A lambda is a method without a name; A stream is a conveyor belt; Your turn: the passing marks",
+   "why": ""
+  },
+  {
+   "topic": "Read text and CSV files",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-files-and-cli.md: Read a whole file; CSV: one record per line; Your turn: totals from a messy CSV",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Write files: save what the program knows",
+   "before": "partly",
+   "now": "covered",
+   "where": "15-files-and-cli.md: Shelf remembers: write a file, read it back; Go deeper: big files, diaries and text encodings",
+   "why": "Loans.java is run twice and still knows the first loan; read, change, write is explained, and what is lost without the reading is tried."
+  },
+  {
+   "topic": "Dates, times and random numbers",
+   "before": "missing",
+   "now": "covered",
+   "where": "09-classes-and-objects.md: When is the book due? Dates and chance",
+   "why": "A due date, the days late and a random book are run; times of the day are only named, and writing a date in another form is not there."
+  },
+  {
+   "topic": "Regular expressions",
+   "before": "partly",
+   "now": "covered",
+   "where": "07-strings.md: Does it look right? Ask with a pattern; Worked example: split, and its trap",
+   "why": "matches and replaceAll are run with a table of five patterns, and the learner changes one; groups, Pattern and Matcher are not there."
+  },
+  {
+   "topic": "Recursion, and searching and sorting by hand",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "No recursion, no binary search and no sort written by hand; find in Library.java looks through a list, and is not taught as a search."
+  },
+  {
+   "topic": "Find bugs: read error messages, print values, use a debugger",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-finding-bugs.md: Read a stack trace from the top; Worked example: make the invisible visible; jshell: call one method by hand; Go deeper: debuggers, assertions and logs",
+   "why": "Checked at random: nothing was lost; breakpoints are still only described."
+  },
+  {
+   "topic": "Automated tests with JUnit",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-testing.md: Red: a test that fails; Inside a test; Your turn: tests that catch a broken late fee",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Packages, jars, Maven and outside libraries",
+   "before": "covered",
+   "now": "covered",
+   "where": "16-packages-and-maven.md: A package is a class's address; Your turn: Catalog moves into shelf.catalog; Your turn: a jar that starts by itself; Your first library: a few lines in pom.xml",
+   "why": ""
+  },
+  {
+   "topic": "Threads",
+   "before": "missing",
+   "now": "missing",
+   "where": "18-capstone.md: Go deeper: where Java goes from here",
+   "why": "Only the name and one half sentence, as something to learn next."
+  },
+  {
+   "topic": "Windows, drawing and sound (JavaFX or a drawing library)",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "No window, drawing or sound anywhere; the course does not promise it."
+  },
+  {
+   "topic": "Use a database or a web service from Java",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "18-capstone.md: Go deeper: where Java goes from here",
+   "why": "Names LabBox's Spring Boot course and SQL from zero; Spring Boot really teaches a database from Java (chapters 19 to 24) and calls to another service (chapter 29)."
+  }
+ ]
+}

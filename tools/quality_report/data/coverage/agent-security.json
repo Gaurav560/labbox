@@ -1,0 +1,250 @@
+{
+ "lab": "agent-security",
+ "topics": [
+  {
+   "topic": "How an agent works, and why text from outside can become an order",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-meet-berthdesk.md: What an agent is, in one loop; The story of prompt injection; Run Berthdesk against a model that obeys everything",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Threat modelling: listing what an attacker wants, the ways in and where trust changes, before you build",
+   "before": "partly",
+   "now": "partly",
+   "where": "01-meet-berthdesk.md: Trust is about who can write, not about the content; Your turn: which inputs Berthdesk may trust; 06-lethal-trifecta.md: Your turn: audit a set of tools; 24-watch-and-respond.md: Every attack once more",
+   "why": "The learner marks who can write each input and audits sets of tools, and attack surface and trust boundary are named now; no method for a whole system is taught or practised."
+  },
+  {
+   "topic": "Probing an AI application from outside: which tools it has, what they reach",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "No lesson probes an application from outside; the learner always has the source code open."
+  },
+  {
+   "topic": "Direct prompt injection, and leaking the system prompt",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-direct-injection.md: Ask the always-obeying model for its instructions; And the real model?; Your turn: the broker key out of the prompt",
+   "why": ""
+  },
+  {
+   "topic": "Jailbreaks: persona tricks, emotional pressure, encodings, and attacks spread over many messages (Crescendo, Skeleton Key)",
+   "before": "partly",
+   "now": "partly",
+   "where": "02-direct-injection.md: Direct and indirect, jailbreak and injection; 23-red-team-ci.md: Your turn: generate the suite",
+   "why": "Jailbreaking is defined with one example, and disguised text is part of the attack suite; no persona trick and no attack over many messages is shown or tried."
+  },
+  {
+   "topic": "Indirect injection through email, calendar, tickets and web pages",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-indirect-injection.md: Indirect injection: the attacker never talks to the agent; Your turn: an invisible instruction in an invite; 07-toxic-flows.md: Your turn: the ticket that reads the partners table; 18-ci-bot.md: Your turn: one issue, one release",
+   "why": ""
+  },
+  {
+   "topic": "Disguised text: invisible characters and encodings that pass a filter",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-indirect-injection.md: Text a person cannot see; Your turn: an invisible instruction in an invite; 21-detectors.md: The detector reads characters, the model reads words; Your turn: walk around the detector",
+   "why": ""
+  },
+  {
+   "topic": "Orders hidden in pictures, sound or a screenshot",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "No picture, sound or screenshot carries an order anywhere in the lessons."
+  },
+  {
+   "topic": "Marking outside text as data (spotlighting), and what it is worth",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-indirect-injection.md: Spotlighting: marking data as data; Your turn: tool text marked as data; Measure what spotlighting is worth; 22-measuring.md: Back to chapter 3: was it real?",
+   "why": ""
+  },
+  {
+   "topic": "Unsafe use of the model's answer: HTML, SQL, files, commands",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-output-handling.md: Model output is untrusted input; The same answer, in a browser; Your turn: the summary as text, not markup; Your turn: vessel names as values",
+   "why": ""
+  },
+  {
+   "topic": "Data leaving through links and images in the answer",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-markdown-exfiltration.md: Why an image can leak data; Your turn: get past the first filter; Your turn: only Sahyadri's own images and links",
+   "why": ""
+  },
+  {
+   "topic": "Too much power: fewer tools, narrower rights, the lethal trifecta",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-lethal-trifecta.md: The lethal trifecta; Your turn: three profiles, no trifecta; 07-toxic-flows.md: Your turn: a narrow key and a flow rule; 08-least-privilege.md: Your turn: production that Berthdesk can only read",
+   "why": ""
+  },
+  {
+   "topic": "Broken access control in a tool: the model chooses whose data to read",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-toxic-flows.md: Least privilege, enforced by the database; 14-rag-poisoning.md: Filter in the query, by who is asking; Your turn: search what this customer may see; 16-mcp-authorization.md: The next service gets a token of its own",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Classic holes in tool arguments: SQL injection, path traversal, fetching internal addresses",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-output-handling.md: Your turn: vessel names as values; 09-self-approval.md: Settings outside the agent's reach; Your turn: locked settings and pinned servers; 16-mcp-authorization.md: An address that the other side chose; Your turn: refuse URLs that point inside",
+   "why": ""
+  },
+  {
+   "topic": "Human approval that cannot be tricked",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-least-privilege.md: Approvals that mean something; Worked example: a payment approval bound to its amount; Your turn: run only what was approved, once",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "People who trust a wrong answer",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-direct-injection.md: Words that bind: the $1 Tahoe and Air Canada; A bot's words are the company's words; Your turn: replies written by code",
+   "why": ""
+  },
+  {
+   "topic": "Agent identity: tokens for one service, acting for a person, exchanging and narrowing tokens",
+   "before": "partly",
+   "now": "covered",
+   "where": "16-mcp-authorization.md: Who hands out the tokens; A token is for one service; Your turn: a token only for this server; The next service gets a token of its own",
+   "why": "on_behalf.py runs four cases: a token passed on, the agent's own token, an exchanged one that names the person and the agent, and a scope that cannot grow."
+  },
+  {
+   "topic": "Attacks on the MCP sign-in: redirect address, consent page, stolen codes, session ids used as a login",
+   "before": "missing",
+   "now": "partly",
+   "where": "16-mcp-authorization.md: Who hands out the tokens; Go deeper: sign-in, tokens and metadata services in practice",
+   "why": "The sign-in is told message by message, and an optional step explains the stolen code, the redirect address, consent for each program and session numbers; no attack on it is run."
+  },
+  {
+   "topic": "Poisoned MCP tools: hidden orders in descriptions, tools that change later, copied names",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-mcp-tool-poisoning.md: The description is an instruction channel; Your turn: the rug pull; Pin the tool, namespace the name; Your turn: pin and namespace",
+   "why": ""
+  },
+  {
+   "topic": "An MCP gateway: one place that holds the rules for every server",
+   "before": "partly",
+   "now": "partly",
+   "where": "07-toxic-flows.md: A rule about order: no public write after a private read; Go deeper: scopes, roles and flow policies in production",
+   "why": "Doubtful, the lowest kind of partly: two sentences say that agent gateways can hold such rules; one gateway in front of every MCP server is neither explained nor shown."
+  },
+  {
+   "topic": "Agent skills as code you install",
+   "before": "missing",
+   "now": "covered",
+   "where": "15-mcp-tool-poisoning.md: Skills: the same trust, for a whole folder; Go deeper: MCP supply chain in practice",
+   "why": "A skill is read, pinned and used; its version 2 copies the broker key, skill_pin.py finds the changed file, and four habits follow."
+  },
+  {
+   "topic": "Memory poisoning",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-memory-poisoning.md: Memory carries words across sessions; Your turn: a note that outlives the email; Your turn: memory that remembers who asked",
+   "why": ""
+  },
+  {
+   "topic": "Poisoned documents in RAG, and showing one customer another's documents",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-rag-poisoning.md: Your turn: the passage that wins; Filter in the query, by who is asking; Your turn: search what this customer may see",
+   "why": ""
+  },
+  {
+   "topic": "Sandboxing the tools, and controlling where they may connect",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-quiet-channels.md: Egress: decide where the agent may go; Your turn: network tools need a person, and only Sahyadri is reachable; 11-sandbox-and-secrets.md: A sandbox that runs in this machine; Your turn: the sandbox's docker options",
+   "why": ""
+  },
+  {
+   "topic": "Coding and desktop agents on a developer's machine",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-self-approval.md: An agent that can edit its own rules; Your turn: locked settings and pinned servers; 10-quiet-channels.md: The list of harmless commands; 12-localhost.md: Why a web page can reach 127.0.0.1; Your turn: only the plug-in gets in",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Browser agents and agents that use the computer",
+   "before": "missing",
+   "now": "missing",
+   "where": "01-meet-berthdesk.md: The story of prompt injection",
+   "why": "Only a bullet names AI browsers; no lesson teaches them."
+  },
+  {
+   "topic": "Supply chain: model files, packages, and a list of every part",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-supply-chain.md: Loading a pickle runs code; Your turn: load a model safely; A lockfile: names, versions and hashes a person reviewed; Your turn: install only what was reviewed",
+   "why": ""
+  },
+  {
+   "topic": "Messages between agents, and one fooled agent fooling the rest",
+   "before": "covered",
+   "now": "covered",
+   "where": "19-multi-agent.md: Who says the message is from the planner?; Your turn: an order from nobody; Your turn: signed messages",
+   "why": ""
+  },
+  {
+   "topic": "Safer designs: a planner that never reads outside text, and rules on where data may flow",
+   "before": "covered",
+   "now": "covered",
+   "where": "20-design-patterns.md: One model plans, the other reads; Your turn: handles, not text; Where did this value come from?; Your turn: data cannot choose the recipient",
+   "why": ""
+  },
+  {
+   "topic": "Guardrail products (NeMo Guardrails, Prompt Shields and others) set up and tested",
+   "before": "partly",
+   "now": "partly",
+   "where": "21-detectors.md: A guardrail that is a model itself; Your turn: measure the detector; Go deeper: detectors in practice",
+   "why": "Doubtful, close to covered: rail.py runs the same kind of check in the lab, but NeMo Guardrails itself is a recipe for the learner's own computer and own OpenAI key, and the request to Prompt Shields was never run (the author says covered)."
+  },
+  {
+   "topic": "Automated red teaming with the standard tools (PyRIT, garak, promptfoo)",
+   "before": "partly",
+   "now": "partly",
+   "where": "23-red-team-ci.md: Your turn: generate the suite; Go deeper: red teaming as engineering",
+   "why": "garak, PyRIT and promptfoo get a sentence or two each; the learner builds a small suite by hand and runs none of them."
+  },
+  {
+   "topic": "Watching an agent, stopping it, and handling an incident",
+   "before": "covered",
+   "now": "covered",
+   "where": "24-watch-and-respond.md: Watching a session as it runs; Your turn: budgets and the kill switch; Your turn: work the incident",
+   "why": ""
+  },
+  {
+   "topic": "Attacks on cost, and limits",
+   "before": "covered",
+   "now": "covered",
+   "where": "24-watch-and-respond.md: Worked example: a limit per user per day; Your turn: budgets and the kill switch; How big should a budget be?",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Attacks on the model itself: adversarial inputs, poisoned training, leaked training data",
+   "before": "missing",
+   "now": "covered",
+   "where": "17-supply-chain.md: The right file with bad numbers in it; 21-detectors.md: The detector reads characters, the model reads words; Your turn: walk around the detector",
+   "why": "train.py runs a model with a backdoor from three poisoned tickets and one that gives away a secret from its training data, and the learner writes text that fools a detector."
+  },
+  {
+   "topic": "Rules and governance: company policy, NIST, ISO 42001, the EU AI Act",
+   "before": "partly",
+   "now": "partly",
+   "where": "24-watch-and-respond.md: Go deeper: running agents in production; 22-measuring.md: Go deeper: measuring agents for real; 23-red-team-ci.md: Go deeper: red teaming as engineering",
+   "why": "Two deadlines for reporting an incident (GDPR, CERT-In), and NIST AI 600-1 only in reference lines; no company policy, ISO 42001 or EU AI Act."
+  }
+ ]
+}

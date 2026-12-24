@@ -362,7 +362,7 @@ So get one real token first, take it apart as you did above, and only then write
 machine cannot reach these services.)
 :::
 
-:::step{type=try title="Try it: a person signs in" file="06-oauth/person.sh" line="16-57"}
+:::step{type=try title="Try it: a person signs in" file="06-oauth/person.sh" line="17-65"}
 So far a program signed in, with a secret of its own. Most people meet Opsdesk through an assistant on their own computer, in an
 editor or a chat program. Such an assistant cannot keep a secret: everybody who installs the program could read it there. And it must
 never see the person's password.
@@ -418,34 +418,92 @@ cd /workspace/06-oauth && bash person.sh thief 2>&1 | tail -2
 ```
 
 The code was genuine. Without the verifier the sign-in service gives nothing for it.
+:::
 
-**How did the sign-in service know this assistant?** Somebody wrote it into its settings, together with the one address that its codes
-may go to (`signin/src/main/resources/application.properties`, lines 12 to 17). This is called **pre-registration**, and it works
-as long as you know every assistant. For one that nobody has registered, MCP has **Client ID Metadata Documents**: the client's id
-is a web address, and at this address is a document about the client:
+:::step{type=try title="Try it: an assistant that nobody knows" file="06-oauth/signin/src/main/java/com/kaveri/signin/ClientDocuments.java" line="60-82"}
+How did the sign-in service know `laptop-assistant`? Somebody wrote it into its settings, together with the one address that its codes
+may go to (`signin/src/main/resources/application.properties`, lines 12 to 17). This is called **pre-registration**. It works as long as
+Kaveri Cloud knows every assistant, and nobody knows them all.
 
-```json
-{
-  "client_id": "https://notes.example.com/oauth/client.json",
-  "client_name": "Notes, an assistant for engineers",
-  "redirect_uris": ["http://127.0.0.1:7777/callback"]
-}
-```
-
-The sign-in service fetches it, and checks that `client_id` is exactly the address that it fetched, and that the address for the code
-is in the list. A sign-in service that can do this says so in its own document. Ask ours:
+So MCP has **Client ID Metadata Documents**. The maker of an assistant puts a small file on the web, and the address of this file **is** the
+client's id. Be such a maker. In a fourth terminal, write the file, and serve it with the small web server that comes with Java:
 
 ```bash run
+mkdir -p /tmp/notes && cat > /tmp/notes/client.json <<'JSON'
+{
+  "client_id": "http://localhost:9091/client.json",
+  "client_name": "Notes for engineers",
+  "redirect_uris": ["http://127.0.0.1:7777/callback"],
+  "token_endpoint_auth_method": "none"
+}
+JSON
+jwebserver -p 9091 -d /tmp/notes
+```
+
+The file says who the client is, what it is called, and where its codes may go. `none` means that it has no secret. (The specification wants an
+address with `https`. The lab's sign-in service makes one exception, for `http://localhost:9091/`.)
+
+A sign-in service that takes such clients says so in its own document. Ask ours, in the third terminal. Then let Meera sign in once more,
+now for an assistant that nobody has registered:
+
+```bash run
+cd /workspace/06-oauth
 curl -s localhost:9090/.well-known/oauth-authorization-server | jq -c '{code_challenge_methods_supported, client_id_metadata_document_supported}'
+CLIENT_ID=http://localhost:9091/client.json bash person.sh > /dev/null
 ```
 
 ```text
-{"code_challenge_methods_supported":["S256"],"client_id_metadata_document_supported":null}
+{"code_challenge_methods_supported":["S256"],"client_id_metadata_document_supported":true}
+1. Opsdesk answers 401, and its document sends the assistant to http://localhost:9090. The assistant will ask for incidents:read.
+2. The assistant makes up the verifier and keeps it to itself. The challenge is its SHA-256: G8OBlKzTJXatqciZn5HwIUXY8cDYC2fBLnmlmV_onJ0
+3. It opens the browser: http://localhost:9090/oauth2/authorize?response_type=code&client_id=http://localhost:9091/client.json&scope=incidents:read&state=so4jfqzW9A2Q&code_challenge=G8OBlKzTJXatqciZn5HwIUXY8cDYC2fBLnmlmV_onJ0&code_challenge_method=S256&resource=http://localhost:8080/mcp&redirect_uri=http://127.0.0.1:7777/callback
+   The sign-in service shows its own login page. Meera types her password there, and nowhere else.
+   It asks her: A program that calls itself "Notes for engineers" asks for incidents:read in your name, meera. Its file: http://localhost:9091/client.json. The code goes to: 127.0.0.1, your own computer. Say yes only if you have just started this program yourself. Meera says yes.
+4. The browser comes back: http://127.0.0.1:7777/callback?code=gHBpApZrP5lA...&state=so4jfqzW9A2Q
+5. The assistant sends the code and the verifier, and gets a token for incidents:read.
 ```
 
-PKCE it knows (`S256` is the SHA-256 from the table). A client must stop when this entry is missing. The other entry is missing here,
-so at Kaveri Cloud somebody registers each assistant by hand. The older way, in which a client registers itself with a request
-(Dynamic Client Registration), is deprecated since the 2026-07-28 revision.
+It worked, and nobody had to write anything into any settings. The fourth terminal shows how: the sign-in service has fetched your file. (It did so
+six times. A real one keeps the file for a while.)
+
+After the login comes a new question, once for each file, and again when the file has changed. Anybody can write a file, with any name in it.
+So the page shows what cannot be a lie: where the file lies, and which computer gets the code.
+
+(The first line of the output has a second entry. `S256` is the SHA-256 of PKCE. A client must stop when a sign-in service does not list it.)
+
+Now two tricks. First copy the file to another address. Then change the address for the codes in it:
+
+```bash run
+cd /workspace/06-oauth
+cp /tmp/notes/client.json /tmp/notes/copy.json
+CLIENT_ID=http://localhost:9091/copy.json bash person.sh 2>&1 | tail -1
+sed -i 's#/callback#/elsewhere#' /tmp/notes/client.json
+CLIENT_ID=http://localhost:9091/client.json bash person.sh 2>&1 | tail -1
+```
+
+```text
+   The sign-in service refuses, and sends the browser nowhere: [invalid_request] OAuth 2.0 Parameter: client_id
+   The sign-in service refuses, and sends the browser nowhere: [invalid_request] OAuth 2.0 Parameter: redirect_uri
+```
+
+A sign-in service reports most mistakes to the assistant: it sends the browser back there, with an `error` in the address. Not these two. Here
+it does not trust the address, so the browser goes nowhere.
+
+These are the rules. Spring's sign-in service does not know such files yet, so `ClientDocuments.java` has them:
+
+| What the sign-in service checks | What it stops |
+|---|---|
+| the `client_id` in the file is exactly the address that it fetched | a copy of somebody else's file |
+| the address for the code is in `redirect_uris` | a stranger who uses this assistant's id, and wants the code for himself |
+| the file's address begins with `https`, and does not lead into the company's own network | a stranger who lets the sign-in service open pages that he cannot reach himself (server-side request forgery, SSRF) |
+| the person says yes | a program that the person has not started |
+
+Stop the web server with **Ctrl+C**. (There is also an older way, **Dynamic Client Registration**: a client registers itself with a request. It is
+deprecated since the 2026-07-28 revision.)
+
+Check yourself: a bad program on Meera's own computer uses the id of the genuine assistant. Which of the first three rules stops it? (None. The file
+is genuine, and the code goes to 127.0.0.1, where any program on her computer can wait for it. MCP's specification says that these documents
+cannot prevent this. That is why the page warns her.)
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -478,21 +536,18 @@ service would work everywhere, and one leaked token would open every service.
 :::step{type=deep-dive title="Go deeper: OAuth for MCP in practice"}
 - **Short tokens, refresh elsewhere.** Five-minute tokens limit the damage of a leak; the client refreshes them with
   the sign-in service, never with Opsdesk.
-- **Sign-in managed by the company.** People at Kaveri Cloud also use MCP servers of other companies, and each of those has a sign-in
-  service of its own. Must everybody say yes at every one of them? Not with MCP's extension **Enterprise-Managed Authorization**. A
-  person signs in to the assistant once, with the company account. For each server, the assistant asks the **company's** sign-in service
-  for a signed note: this is Meera, and she may use that server. It takes the note to the server's own sign-in service, and gets the
-  access token there. So the company decides in one place who may use what, and ends it in one place when somebody leaves.
+- **Sign-in managed by the company.** People at Kaveri Cloud also use MCP servers of other companies, each with a sign-in service of its
+  own. With MCP's extension **Enterprise-Managed Authorization** they do not have to say yes at every one of them. The assistant asks the
+  **company's** sign-in service for a signed note: this is Meera, and she may use that server. The server's own sign-in service takes
+  the note, and gives an access token for it. So the company decides in one place who may use what.
 - **`mcp-server-security`.** The Spring AI community project `mcp-security` packages these settings for MCP servers (and API
   keys). Knowing the plain Spring Security setup first makes it easy to read.
-- **Behind a proxy.** Clients call the public address, for example `https://opsdesk.kaveri.cloud/mcp`. That address, not
-  `localhost`, then belongs into `resource` and `audiences`.
-- **HTTPS.** Tokens are bearer credentials: anyone holding one can use it until it expires. Outside localhost, only over
-  TLS.
+- **HTTPS.** Tokens are bearer credentials: anyone holding one can use it until it expires. Outside localhost, only over TLS. In chapter 11
+  Opsdesk gets a public address with HTTPS.
 - **Spec and docs:** MCP specification 2026-07-28, "Authorization" ("Scope Selection Strategy" for the short list), "Authorization
-  Server Discovery", "Client Registration" and "Security best practices" (token passthrough, confused deputy, scope minimization); RFC
-  9728 (Protected Resource Metadata, section 3.3 for the `resource` rule); RFC 8707 (Resource Indicators); RFC 7636 (PKCE); Spring
-  Security, "OAuth 2.0 Resource Server JWT".
+  Server Discovery", "Client Registration", "Security Considerations" and "Security best practices" (token passthrough, confused deputy,
+  scope minimization); RFC 9728 (Protected Resource Metadata, section 3.3 for the `resource` rule); RFC 8707 (Resource Indicators); RFC
+  7636 (PKCE); the IETF draft "OAuth Client ID Metadata Document"; Spring Security, "OAuth 2.0 Resource Server JWT".
 :::
 
 :::step{type=recap}
@@ -503,7 +558,8 @@ You can now:
 - point every 401 to the metadata, and keep the metadata truthful: its `resource`, and only the scope to begin with;
 - validate signature, issuer, expiry and audience, and explain token passthrough and the confused deputy;
 - follow the link from a 401 by hand, and get a token for a resource with RFC 8707's `resource` parameter;
-- explain how a person signs in for an assistant with a code and PKCE, and how a sign-in service gets to know an assistant.
+- explain how a person signs in for an assistant with a code and PKCE;
+- sign in with an assistant that nobody has registered, and say which rules make that safe, and what they cannot stop.
 
 Next, chapter 7: what each caller may do (scopes), and what each team may see.
 :::

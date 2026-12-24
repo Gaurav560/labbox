@@ -1,0 +1,250 @@
+{
+ "lab": "rag-vector-databases",
+ "topics": [
+  {
+   "topic": "Why a model needs your documents: retrieve, augment, generate",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-rag.md: What a model knows, and what it does not; Augmented: the sections go into the prompt; The same question, with the manual",
+   "why": ""
+  },
+  {
+   "topic": "RAG or fine-tuning: which one for what",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-rag.md: What a model knows, and what it does not; Quick check (1 of 2)",
+   "why": ""
+  },
+  {
+   "topic": "Preparing text for word search: tokens, stop words, stemming",
+   "before": "partly",
+   "now": "partly",
+   "where": "01-why-rag.md: Finding sections by their words; Your turn: find sections by their words; 09-hybrid.md: BM25: rare words count most; Go deeper: hybrid search in real systems",
+   "why": "Small letters, tokens and stop words are code that the learner runs; stemming is now explained in two places and never run."
+  },
+  {
+   "topic": "Keyword ranking: TF-IDF and BM25",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-hybrid.md: BM25: rare words count most; Your turn: BM25 by hand",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Embeddings and cosine similarity",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-embeddings.md: An embedding: 384 numbers for a text; Cosine similarity: how alike two directions are; Your turn: how alike two vectors are",
+   "why": ""
+  },
+  {
+   "topic": "How embedding models are trained, and how to choose one",
+   "before": "partly",
+   "now": "partly",
+   "where": "02-embeddings.md: A text as a point in space; Inside the model: from many words to one vector; Go deeper: choosing an embedding model",
+   "why": "One good paragraph on the training, and good advice on the choice in an optional step; the learner trains nothing and never compares two models."
+  },
+  {
+   "topic": "Exact (brute force) vector search and its limits",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-vector-search.md: Every row in one product, the best k without a full sort; Your turn: the k closest rows; How far does brute force go?",
+   "why": ""
+  },
+  {
+   "topic": "Approximate search with HNSW, and tuning it",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-hnsw.md: A graph you can walk; Your turn: the smallest efSearch that is good enough; HNSW against brute force",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Chunking: size, overlap, following the document's structure",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-chunking.md: Windows of words, with overlap; Your turn: one chunk per section; Six ways to cut the manual, measured",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Advanced chunking: semantic cuts, cuts made by a model, context added to each chunk, small to big",
+   "before": "partly",
+   "now": "partly",
+   "where": "04-chunking.md: Go deeper: chunking real documents",
+   "why": "Titles in front of chunks are used everywhere, and small to big has one sentence; cuts by meaning or by a model are not there."
+  },
+  {
+   "topic": "Getting text out of real files: PDF, Word, tables, scans",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "All documents are clean Markdown and JSON; nothing reads a PDF, a Word file, a table or a scan."
+  },
+  {
+   "topic": "Vector database basics: collections, points, payloads, upsert",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-qdrant.md: Collections, points, payloads; Your turn: a collection of points",
+   "why": ""
+  },
+  {
+   "topic": "Filtering on metadata inside the search",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-qdrant.md: Search with conditions; Your turn: search with payload filters; 13-capstone.md: Your turn: GET /search with filters",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Running the database for real: a server, stored data, payload indexes, bulk loading",
+   "before": "partly",
+   "now": "partly",
+   "where": "08-qdrant.md: A collection that stays; Go deeper: Qdrant and its alternatives in production",
+   "why": "Data on disk is run now; the server is one command for home, a payload index is one line, bulk loading is not there, and the service at the end still keeps its index in memory."
+  },
+  {
+   "topic": "Smaller vectors: int8, binary, rescoring",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-quantization.md: int8: 255 levels instead of billions; Your turn: bits for the shortlist, floats for the answer; Smaller vectors, measured",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Hybrid search and rank fusion",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-hybrid.md: Merging two rankings: reciprocal rank fusion; Your turn: reciprocal rank fusion; Where hybrid helps, and where it hurts",
+   "why": ""
+  },
+  {
+   "topic": "Sparse vectors and learned sparse models (SPLADE)",
+   "before": "partly",
+   "now": "partly",
+   "where": "09-hybrid.md: Go deeper: hybrid search in real systems",
+   "why": "Two paragraphs explain sparse vectors and SPLADE; nothing is stored or run."
+  },
+  {
+   "topic": "Reranking with a cross-encoder",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-rerank.md: Bi-encoder and cross-encoder; Your turn: score question and chunk together; The careful reader at work",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Late interaction (ColBERT) and multivectors",
+   "before": "partly",
+   "now": "partly",
+   "where": "10-rerank.md: Go deeper: reranking in production",
+   "why": "Two sentences, nothing to run."
+  },
+  {
+   "topic": "Fixing the question before the search: rewriting, expansion, spelling, HyDE",
+   "before": "elsewhere",
+   "now": "covered",
+   "where": "12-evaluation.md: A better question before the search?",
+   "why": "Rewriting, a short query, expansion and HyDE are each run on the 26 questions and measured before and after; only the repair of spelling is not there."
+  },
+  {
+   "topic": "Building the prompt and citing sources",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-grounded-answers.md: Numbered sources, and rules for using them; Your turn: numbered sources; 01-why-rag.md: Your turn: put the sections in the prompt",
+   "why": ""
+  },
+  {
+   "topic": "Saying not found, and catching invented answers",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-grounded-answers.md: Do not ask when there is nothing to find; Your turn: no answer without a source; The officer without a name",
+   "why": ""
+  },
+  {
+   "topic": "How a model writes: sampling, temperature, choosing a model",
+   "before": "elsewhere",
+   "now": "partly",
+   "where": "11-grounded-answers.md: Do not ask when there is nothing to find",
+   "why": "Judged more strictly than before, nothing was lost: temperature has three sentences and is always 0, and only the course page, not a lesson, points to LangChain."
+  },
+  {
+   "topic": "Measuring retrieval: golden set, hit rate, MRR, precision, recall, nDCG",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-evaluation.md: A golden set; Your turn: hit rate at k; Your turn: mean reciprocal rank; Four pipelines, 26 questions",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Making test questions with a model",
+   "before": "elsewhere",
+   "now": "partly",
+   "where": "12-evaluation.md: Go deeper: evaluating a RAG system",
+   "why": "Two sentences say how a model can write questions and what goes wrong; nothing is run, and no course is named for it."
+  },
+  {
+   "topic": "Judging the answers: faithfulness, relevance, a model as judge",
+   "before": "elsewhere",
+   "now": "covered",
+   "where": "12-evaluation.md: Are the answers right, too?; Go deeper: evaluating a RAG system",
+   "why": "Citations are checked by code and faithfulness by a judge that is tested first; a real fault is found, repaired and measured again. Relevance is only explained."
+  },
+  {
+   "topic": "Agentic RAG: the model decides when and what to search",
+   "before": "elsewhere",
+   "now": "covered",
+   "where": "11-grounded-answers.md: When one search is not enough: agentic RAG",
+   "why": "The learner runs a program in which the model searches twice with its own words, beside the fixed way, with the price in calls, tokens and seconds."
+  },
+  {
+   "topic": "Images, tables and audio as sources (multimodal RAG)",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "No image, table or sound is searched, and multimodal search is not named."
+  },
+  {
+   "topic": "Knowledge graphs and GraphRAG",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "Knowledge graphs and GraphRAG are not in the lessons."
+  },
+  {
+   "topic": "Watching RAG in production: logs, traces, feedback",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "13-capstone.md: Go deeper: Fieldbook in production",
+   "why": "Names the course Evals and observability for the record of every step; its chapters 2 to 6, 21 and 23 do teach traces, live traffic and feedback, with tasks."
+  },
+  {
+   "topic": "Cost and speed against quality, and caching",
+   "before": "partly",
+   "now": "partly",
+   "where": "07-quantization.md: Smaller vectors, measured; 10-rerank.md: The careful reader at work; Go deeper: reranking in production; 12-evaluation.md: Four pipelines, 26 questions; 13-capstone.md: Go deeper: Fieldbook in production",
+   "why": "Memory, time and quality are run and compared well; the second half of the topic, caching, is only explained, also the cache that compares meaning."
+  },
+  {
+   "topic": "Security and privacy: who may see what, text that gives orders, hiding personal data",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "11-grounded-answers.md: Go deeper: grounded answers in production",
+   "why": "Names the course Agent security, chapter 14, which does teach poisoned documents and a search limited to what a customer may see, with tasks; hiding personal data is not named here."
+  },
+  {
+   "topic": "Keeping the index fresh: loading pipelines, updates, deletes",
+   "before": "partly",
+   "now": "covered",
+   "where": "08-qdrant.md: The manual changes, and the index follows; 13-capstone.md: Go deeper: Fieldbook in production",
+   "why": "A new edition of the manual is loaded: one changed section is embedded again and one withdrawn section is deleted, with stable ids and fingerprints."
+  },
+  {
+   "topic": "RAG as a service with an API",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-capstone.md: Endpoints from functions; Your turn: POST /ask with sources; Fieldbook over HTTP",
+   "why": ""
+  },
+  {
+   "topic": "Recommendations with vectors",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "Not there; a side topic for this course."
+  }
+ ]
+}

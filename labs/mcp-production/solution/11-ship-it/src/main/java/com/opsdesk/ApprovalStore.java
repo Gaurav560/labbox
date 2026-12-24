@@ -40,9 +40,10 @@ public class ApprovalStore {
         });
     }
 
-    /** The page where the change manager approves a request. */
+    /** The page where the change manager approves a request. It is opened from outside, so on a platform it needs the public address. */
     public String url(Approval a) {
-        return "http://localhost:" + env.getProperty("local.server.port", "8080") + "/approvals/" + a.id();
+        String here = "http://localhost:" + env.getProperty("local.server.port", "8080");
+        return env.getProperty("opsdesk.public-address", here) + "/approvals/" + a.id();
     }
 
     /** The change manager's approval of this draft, if there is one. */

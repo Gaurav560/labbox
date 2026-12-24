@@ -1,6 +1,6 @@
 {
  "lab": "mcp-production",
- "image": "labbox/mcp-servers:v2",
+ "image": "labbox/mcp-servers:v3",
  "built": true,
  "versions": [
   {
@@ -26,7 +26,7 @@
   {
    "what": "lab image",
    "from": "labbox/mcp-servers:v1",
-   "to": "labbox/mcp-servers:v2 (built by the coordinator)"
+   "to": "labbox/mcp-servers:v3 (built by the coordinator)"
   },
   {
    "what": "model in the lessons",
@@ -553,6 +553,62 @@
    "was": "The checklist named one open point.",
    "now": "Four more lines that can be tried, one that was measured, and three open points: what lives in one copy's memory, the approval pages that everybody can open, and the public address.",
    "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "NEW STEP: chapters/05-long-jobs.md, Try it: the same export as a task; JobTasks.java (chapter 5, starter and solution, 147 lines)",
+   "was": "The Tasks extension stood in a table, taken from the specification. Opsdesk did not offer it, so no task ever went over the wire.",
+   "now": "A small given class adds the extension to the server (the SDK 2.2.1 has a place for extensions, McpFeature, but not this one). The learner starts the same export as a task, follows it with tasks/get until the result is in the answer, stops one with tasks/cancel, sees -32021 as a client that does not name the extension, and then lets a real client do it alone: the MCP Inspector waits by itself and shows only the result. The learner's own code does not change. The table and the comparison in the concept step are gone (nothing is said twice).",
+   "kind": "gap"
+  },
+  {
+   "round": 3,
+   "where": "NEW STEP: chapters/06-oauth.md, Try it: an assistant that nobody knows; ClientDocuments.java and SigninSecurity.java in signin/, a setting there, person.sh (chapters 6 to 11, starter and solution)",
+   "was": "Client ID Metadata Documents were shown as a file to read, and the sign-in service said that it could not use one. No unknown client ever signed in.",
+   "now": "The sign-in service takes them now, and says so in its own document. The learner writes the file, serves it with Java's small web server, and signs in with its address as the client's id; the page for the person names the file and the computer that gets the code. Then a copied file (client_id does not match) and a changed redirect address are refused, and the browser is sent nowhere. A table has the four rules, and the last question says what these documents cannot prevent (another program on the person's own computer).",
+   "kind": "gap"
+  },
+  {
+   "round": 3,
+   "where": "NEW STEPS: chapters/11-ship-it.md, Try it: a public address / a copy dies / how much can one copy take? / what two copies must share; Platform.java, platform.sh, door.sh, application-platform.properties (chapter 11, starter and solution)",
+   "was": "What a platform needs stood in a table in Go deeper. Nothing ever ran behind HTTPS, under a public name, or in two copies behind one address; the load test was a command for the learner's own computer.",
+   "now": "Platform.java plays the platform: HTTPS at https://opsdesk.kaveri.cloud (the address that the entry promises), two copies of the jar, the readiness question every second, a dead copy left out and started again. The learner sees the link in the 401 with http and with https; kills a copy while 5,000 calls run (here 15 of them got 502, all others an answer); measures one copy with 1, 10 and 50 callers (990, 1,732 and 2,022 calls a second; 99 of 100 within 3, 38 and 59 ms); sees one incident open and acknowledged in turns; and sees a sealed form refused and accepted in turns when each copy has a key of its own.",
+   "kind": "gap"
+  },
+  {
+   "round": 3,
+   "where": "chapters/11-ship-it.md, the whole chapter",
+   "was": "The longest chapter: 5,316 words of text, 17 steps, 60 minutes. The new steps would have made it longer than an hour.",
+   "now": "Shortened in every step, and what only a reader with an own computer can use moved to Go deeper: the pipeline file for GitHub with its notes, and building the image. The table of Go deeper became the new steps; the same table for Kubernetes stands there now. The way to the end of the chapter has 4,984 words now (4,658 before) and 16 commands in place of 9, 21 steps. Both tasks and their checks are as they were.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/11-ship-it.md, The release checklist",
+   "was": "Three open points; one of them was the public address.",
+   "now": "Two more lines that can be tried (a copy that dies, how much one copy can take) and two open points: what lives in the memory of one copy, now seen with one's own eyes, and the approval pages.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "SecurityConfig.java and ApprovalStore.java (chapter 11, starter and solution)",
+   "was": "Behind a proxy, the link in the 403 was put together from the request, port included (https://opsdesk.kaveri.cloud:443/...), and the page for approvals was always at http://localhost.",
+   "now": "Both come from one setting, the public address. In the lab without a platform they look as before. The resource in the metadata document and the audience of the tokens come from the same setting.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/05-long-jobs.md, Go deeper: jobs in practice",
+   "was": "The page did not say what the extension demands about callers.",
+   "now": "The extension wants a check on every task request that the caller may see this task. JobTasks does not do that yet, because Opsdesk knows no callers in chapter 5; the lesson says so, and the class stays in chapter 5.",
+   "kind": "gap"
+  },
+  {
+   "round": 3,
+   "where": "chapters/06-oauth.md, Go deeper: OAuth for MCP in practice",
+   "was": "The part \"Behind a proxy\" explained what chapter 11 now runs.",
+   "now": "It is gone here.",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -577,13 +633,42 @@
    "why": "Checks never call a real model. The lesson says so and lets the learner measure (eval.sh)."
   },
   {
-   "where": "learners who did chapters 6 or 10 before today",
-   "what": "If they press Check again, two old answers are refused: a metadata document with both scopes (6), and makeCurrent() around the tool's work (10).",
-   "why": "Both were wrong, and Check tells what to change. All other old answers of chapters 5 to 11 were tried with the new files: they compile, start and pass."
+   "round": 3,
+   "where": "learners who finished a chapter in the version that is live now, and press Check again",
+   "what": "Tried for all 11 chapters (old starter, old solution, then what a release does to it). Chapters 1, 2, 5 and 8 pass. In 6, 9, 10 and 11 one task is refused, and Check says what to change: a metadata document about the wrong address, a line break that leaves the fence, makeCurrent() around the tool's work, an entry that does not name the secret. In 3, 4 and 7 the project does not compile (see outside).",
+   "why": "The four old answers were wrong. A learner's finished tasks stay finished."
+  },
+  {
+   "round": 3,
+   "where": "labs/mcp-production/chapters/11-ship-it.md (the four new steps)",
+   "what": "The platform is a Java program, not Kubernetes, and its certificate is signed by the lab itself.",
+   "why": "The lab machine has no cluster, no internet and no public name, and no new image or package was allowed. Go deeper says what each part is called on Kubernetes (names read in its documentation)."
+  },
+  {
+   "round": 3,
+   "where": "labs/mcp-production/signin (ClientDocuments.java)",
+   "what": "The sign-in service asks for the client's file at every request and does not keep it, and it makes one exception for http://localhost:9091/.",
+   "why": "Keeping the file would hide the refusal that the learner should see right after a change. The specification wants https; there is no certificate for the learner's own small web server. The lesson says both."
+  },
+  {
+   "round": 3,
+   "where": "labs/mcp-production/chapters/05-long-jobs.md",
+   "what": "notifications/tasks and input_required are only named, not run.",
+   "why": "Both would need more given code than the limit of about 150 lines (the class has 147)."
   }
  ],
  "report_was_wrong": [],
- "outside": [],
+ "outside": [
+  {
+   "where": "backend/app/containers.py, refresh_untouched",
+   "what": "It brings the given files that a learner never touched to today's version, one by one, and leaves the file that the learner changed. In Java the two then do not fit together any more: a learner who finished chapter 3, 4 or 7 of the live version has an own RollbackDrafts.java and gets today's ApprovalStore.java, and the project does not compile (RollbackDrafts.java: method request in class ApprovalStore cannot be applied to given types).",
+   "proposal": "When a source file that the learner changed was changed by the release too, leave all sources of this chapter's folder alone and bring only the build files up to date. Tried by hand with the same three projects (new files and today's pom.xml only): all three compile and start, chapter 4 passes, and 3 and 7 get a real answer from Check. Any other course in a compiled language can have the same trouble. How it was tried: old_learner.py mcp-production, and a copy of it in /srv/labbox/quality/tmp/work/mcp-production/r3/old2.py."
+  },
+  {
+   "where": "quality/lesson_cmds.py with machine.py, solve()",
+   "what": "The runner deletes ApiKeyFilter.java itself when it puts the solution of chapter 6 in place, so the lesson's own rm finds nothing (exit 1). This is the one command \"to look at\" in the runs of today. The lesson is right: a learner still has the file."
+  }
+ ],
  "decisions": [
   "Drafts, approvals and running versions live in a shared folder (opsdesk.shared-dir, /tmp/opsdesk-shared), a stand-in for a database, so that two copies can really finish each other's work. The start command of each chapter empties it.",
   "An approval belongs to one draft, and rolling back is compare-and-change in one step.",
@@ -606,16 +691,20 @@
   ]
  },
  "tests": {
-  "validate": "Round 2: ✓ mcp-production, 1 of 1 labs valid (strict)",
-  "test_lab": "Round 2, all 11 chapters, with the final checks and files: ✓ mcp-production: starter fails every task, solution passes every task",
-  "cmds": "Round 2, whole lab: mcp-production: 111 commands; need the real model 4; to look at 0; lost folder 0; shown output lines matched 253/290 = 87%. No command fails, and after each of the 11 chapters Check says: all 2 tasks pass. What differs are ids, times, tokens and the model's wording. While it ran, the description of cancel_job and the word lists of the checks of chapters 9 and 11 were changed, each before the run reached those chapters. After it, only texts changed.",
+  "validate": "Round 3: ✓ mcp-production, 1 of 1 labs valid (strict)",
+  "test_lab": "Round 3, all 11 chapters, with the final files: ✓ mcp-production: starter fails every task, solution passes every task",
+  "cmds": "Round 3, chapters 5, 6, 7, 10 and 11 (68 commands with the Check after each chapter), two runs: long-jobs, oauth and ship-it: mcp-production: 45 commands; need the real model 1; to look at 1; lost folder 0; shown output lines matched 98/117 = 84%. After a repair of platform.sh, scopes-and-tenants, observability and ship-it: mcp-production: 40 commands; need the real model 2; to look at 0; lost folder 0; shown output lines matched 132/150 = 88%. After each of the five chapters Check says: all 2 tasks pass. The one to look at is the runner's own (see outside). What differs are ids, times, tokens and how fast the computer was. Chapters 1 to 4 have not changed; 8 and 9 got the same sign-in service and person.sh as 7, file for file, and were not run again, because their commands call the model.",
   "answers_tried_by_hand": "Round 2: 51 different answers in chapters 1, 2, 5, 6, 8, 9, 10 and 11: 27 wrong ones, all refused with a message that names the mistake, and 24 right ones, all accepted. The projects of learners who did chapters 5 to 11 before were tried with the new files too.",
   "validate_round_1": "✓ mcp-production, 1 of 1 labs valid (strict)",
-  "test_lab_round_1": "Round 2, all 11 chapters, with the final checks and files: ✓ mcp-production: starter fails every task, solution passes every task",
-  "cmds_round_1": "Round 2, whole lab: mcp-production: 111 commands; need the real model 4; to look at 0; lost folder 0; shown output lines matched 253/290 = 87%. No command fails, and after each of the 11 chapters Check says: all 2 tasks pass. What differs are ids, times, tokens and the model's wording. After this run only texts, the word lists of two checks and one sentence of an example changed.",
-  "answers_tried_by_hand_round_1": "135 different answers over all 11 chapters (10, 8, 15, 10, 8, 11, 10, 7, 10, 15, 31): 116 wrong ones, all refused with a message that names the mistake, and 19 right ones written another way, all accepted."
+  "answers_tried_by_hand_round_1": "135 different answers over all 11 chapters (10, 8, 15, 10, 8, 11, 10, 7, 10, 15, 31): 116 wrong ones, all refused with a message that names the mistake, and 19 right ones written another way, all accepted.",
+  "validate_round_2": "Round 2: ✓ mcp-production, 1 of 1 labs valid (strict)",
+  "test_lab_round_2": "Round 2, all 11 chapters, with the final checks and files: ✓ mcp-production: starter fails every task, solution passes every task",
+  "cmds_round_2": "Round 2, whole lab: mcp-production: 111 commands; need the real model 4; to look at 0; lost folder 0; shown output lines matched 253/290 = 87%. No command fails, and after each of the 11 chapters Check says: all 2 tasks pass. What differs are ids, times, tokens and the model's wording. While it ran, the description of cancel_job and the word lists of the checks of chapters 9 and 11 were changed, each before the run reached those chapters. After it, only texts changed.",
+  "opened_first": "Round 3: mcp-production: 7 of 7 chapters work when opened first (5 to 11, the chapters with changed files; the coordinator's jump.py, one chapter after the other)",
+  "earlier_learners": "Round 3: old_learner.py, with the files deleted that the lesson lets a learner delete: 4 of 11 old finished chapters still pass, 4 have one old answer that was wrong, 3 do not compile after the platform's refresh (see not_fixed and outside)",
+  "platform_by_hand": "Round 3: one caller, 60 calls, one copy killed: 60 answered (three times). 20 callers, 5,000 calls, kill -9: 14, 18, 14, 15, 17 and 14 answers 502, all others 200. The copy is back after 7 to 18 seconds. Load on one copy with 50 callers, several runs: 1,006 to 2,022 calls a second, no errors. Messages for a missing jar, a busy port, a copy that cannot start and one that never gets ready: each seen."
  },
- "model_spend_note": "Both rounds: 2.12 million tokens of gpt-6-luna in 1,967 calls, 23 cents by the gateway's own count (budget: 40 cents). Round 2 alone: about 0.40 million tokens, 4 cents, most of it for the measured rates of chapter 8. No check calls a model.",
+ "model_spend_note": "All three rounds: 24.8 cents by the gateway's own count, the coordinator's repeat runs of this course included (2.28 million tokens of gpt-6-luna in 2,118 calls; budget: 40 cents). Round 3 alone: 13 calls, about 17,000 tokens, 0.2 cents. No check calls a model.",
  "decisions_round_2": [
   "Six new steps, the most the brief allows, and no new task, chapter, image or package. Everything else that was missing enlarged a step or went into Go deeper.",
   "The four whole chapters of COURSE_GAPS.md stay open. Parts of all four are in the lessons now: the time limit and safe repeats (5), the client's way through the sign-in (6 and 7), the image and what a platform needs (11), and which data must be shared (11, the checklist). The two entries marked \"(a step)\" are done.",
@@ -623,5 +712,37 @@
   "Prometheus and Grafana are named with the exact dependency and address only: no rule in their language, because we could not run one here.",
   "The three points about labs/mcp-servers from round 1 (escaping in ApprovalController, toolCallbacks, the timeline text) are repaired there by now, so 'outside' is empty.",
   "Changed given files do not reach learners who have the chapter's folder already (files are never overwritten); new files do. The old projects run with the new files (tried for chapters 5 to 11)."
+ ],
+ "decisions_round_3": [
+  "Port 443 in place of the suggested 8443: the lab machine lets a learner open it. So the address is exactly the one in server.json, no link needs a port, and the token's audience is the public address.",
+  "JobTasks.java stays in chapter 5 only. From chapter 7 on a job belongs to the engineer who started it, and the extension demands that check for every task request.",
+  "The sign-in services of chapters 7 to 11 carry on the one of chapter 6, so all of them take the new kind of client; only chapter 6 uses it.",
+  "A request that a copy had already got is answered with 502 when the copy dies, and never sent again: nginx does the same for a POST. That is the honest picture, and it leads back to safe repeats (chapter 5).",
+  "The load test uses the MCP Inspector, which is in the image, and not curl with xargs: it keeps the connections open, counts errors and prints percentiles. The first round of five seconds only warms the copy up.",
+  "platform.sh ends a platform that still runs before it starts a new one, and waits for its copies: a learner who forgets Ctrl+C gets no error.",
+  "The course's length stays: no new chapter, no new task, all ids and folder names as before.",
+  "The note of round 2 that changed given files never reach earlier learners is out of date: the platform now brings untouched ones up to date (see outside)."
+ ],
+ "facts_round_3": [
+  {
+   "fact": "Tasks extension: resultType task and complete, ttlMs counted from the creation, null for no limit, completed also for a tool's error, empty answers to tasks/cancel and tasks/update, -32021 without the capability, Mcp-Name = taskId, an access check on every request",
+   "source": "github.com/modelcontextprotocol/ext-tasks, specification and schema 2026-07-28"
+  },
+  {
+   "fact": "Client ID Metadata Documents: https and a path, client_id equal to the address, no secret, exact redirect address, show the redirect host, warn for localhost, they cannot prevent another program on the same computer; Dynamic Client Registration is deprecated",
+   "source": "MCP specification 2026-07-28, Client Registration and Security Considerations; IETF draft-ietf-oauth-client-id-metadata-document-00"
+  },
+  {
+   "fact": "Spring Authorization Server 7.2.1 has no support of its own for these documents; what Boot sets up for a sign-in service",
+   "source": "its source code, and OAuth2AuthorizationServerWebSecurityConfiguration of Spring Boot 4.2.1"
+  },
+  {
+   "fact": "server.request.header.forwarded.strategy, /actuator/health/readiness and liveness, a preStop pause because Kubernetes stops a copy and takes it out at the same time",
+   "source": "Spring Boot 4.2 reference: Running Behind a Front-end Proxy Server, Kubernetes Probes, Kubernetes Container Lifecycle"
+  },
+  {
+   "fact": "Deployment with replicas, readinessProbe and livenessProbe, a Secret as an environment variable, Gateway recommended in place of Ingress (whose API is frozen)",
+   "source": "kubernetes.io/docs: Deployments, Configure Liveness, Readiness and Startup Probes, Secrets, Ingress"
+  }
  ]
 }

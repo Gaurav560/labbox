@@ -4,8 +4,9 @@
 #   export OPSDESK_TOKEN=$(bash person.sh)
 #   export OPSDESK_TOKEN=$(bash person.sh "incidents:read incidents:write")      ask for these scopes (from chapter 7 on)
 #   bash person.sh thief       somebody reads the code on its way back, and tries to get the token with it
+#   CLIENT_ID=http://localhost:9091/client.json bash person.sh       an assistant that nobody has registered: its id is an address
 MCP=http://localhost:8080/mcp
-CLIENT=laptop-assistant
+CLIENT=${CLIENT_ID:-laptop-assistant}
 BACK=http://127.0.0.1:7777/callback
 COOKIES=$(mktemp); trap 'rm -f "$COOKIES"' EXIT
 say() { echo "$*" >&2; }
@@ -23,6 +24,7 @@ SCOPE=$(jq -r '.scopes_supported | join(" ")' <<< "$DOC")
 [[ "${1:-}" == *:* ]] && SCOPE=$1
 ABOUT=$(curl -sS "$SIGNIN/.well-known/oauth-authorization-server") || { say "No answer from the sign-in service: start it first, in the folder signin."; exit 1; }
 jq -e '.code_challenge_methods_supported | index("S256")' <<< "$ABOUT" > /dev/null || { say "This sign-in service does not know PKCE. The assistant stops here."; exit 1; }
+[[ "$CLIENT" != http* ]] || jq -e .client_id_metadata_document_supported <<< "$ABOUT" > /dev/null || { say "This sign-in service takes only clients that are registered."; exit 1; }
 say "1. Opsdesk answers 401, and its document sends the assistant to $SIGNIN. The assistant will ask for $SCOPE."
 
 # 2. A new secret for this one sign-in.
@@ -34,14 +36,20 @@ say "2. The assistant makes up the verifier and keeps it to itself. The challeng
 # 3. The browser opens the sign-in service, gets the login page, and Meera types her name and password.
 ASK="$(jq -r .authorization_endpoint <<< "$ABOUT")?response_type=code&client_id=$CLIENT&scope=${SCOPE// /%20}&state=$STATE&code_challenge=$CHALLENGE&code_challenge_method=S256&resource=$MCP&redirect_uri=$BACK"
 say "3. It opens the browser: $ASK"
-CAME=$(browser "$ASK" | location)
+PAGE=$(browser "$ASK"); CAME=$(location <<< "$PAGE")
 if [[ "$CAME" == "$BACK"* ]]; then say "   The sign-in service sends the browser back at once: $CAME"; exit 1; fi
+if [ -z "$CAME" ]; then say "   The sign-in service refuses, and sends the browser nowhere: $(grep -o '\[[^<]*' <<< "$PAGE")"; exit 1; fi
 FORM=$(browser "$SIGNIN/login" | sed -n 's/.*name="_csrf".*value="\([^"]*\)".*/\1/p')
 NEXT=$(browser --data-urlencode username=meera --data-urlencode password=lab-only-meera --data-urlencode "_csrf=$FORM" "$SIGNIN/login" | location)
 say "   The sign-in service shows its own login page. Meera types her password there, and nowhere else."
 
-# 4. The browser is sent back to the assistant, with a code in the address.
+# 4. The browser is sent back to the assistant, with a code in the address. For an assistant that nobody knows, Meera is asked first.
 CAME=$(browser "$NEXT" | location)
+if [[ "$CAME" == "$SIGNIN/consent"* ]]; then
+  say "   It asks her: $(browser "$CAME" | sed -n 's/^<p>\(.*\)<\/p>$/\1/p') Meera says yes."
+  CAME=$(browser --data-urlencode "client_id=$CLIENT" --data-urlencode "scope=$SCOPE" -d "state=$(sed -n 's/.*[?&]state=\([^&]*\).*/\1/p' <<< "$CAME")" \
+    "$SIGNIN/oauth2/authorize" | location)
+fi
 CODE=$(sed -n 's/.*[?&]code=\([^&]*\).*/\1/p' <<< "$CAME")
 [ -n "$CODE" ] || { say "   No code came back: ${CAME:-no answer}"; exit 1; }
 [[ "$CAME" == *"state=$STATE"* ]] || { say "   This is the answer to another sign-in."; exit 1; }

@@ -1,0 +1,250 @@
+{
+ "lab": "mcp-production",
+ "topics": [
+  {
+   "topic": "State without sessions: random handles that expire, are checked, and belong to one caller",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-handles.md: Handles: state the client carries a name for; Your turn: unguessable, and expiring; Your turn: check every handle; 07-scopes-and-tenants.md: Your turn: each team its own",
+   "why": ""
+  },
+  {
+   "topic": "Asking the person without an open connection (multi round-trip requests)",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-round-trips.md: input_required, inputResponses, requestState; Worked example: who takes this incident?; Your turn: ask, then finish on retry; Try it: ask, answer, and answer again",
+   "why": ""
+  },
+  {
+   "topic": "Several copies of the server: sealed state, one shared key, shared data",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-round-trips.md: Two copies, one key; Your turn: the shared key; Try it: three copies",
+   "why": ""
+  },
+  {
+   "topic": "Telling clients that something changed",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-live-lists.md: subscriptions/listen; Your turn: the change stop; Try it: stop all changes; Your turn: status subscribers; Try it: hear the news",
+   "why": ""
+  },
+  {
+   "topic": "Long jobs: start, ask how far, stop",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-long-jobs.md: Jobs: start, poll, cancel; Your turn: start and follow; Try it: a day of logs in the background; Your turn: cancel, and forget; Try it: stop",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "The official Tasks extension on the wire",
+   "before": "partly",
+   "now": "partly",
+   "where": "05-long-jobs.md: Jobs: start, poll, cancel; Try it: a day of logs in the background; Go deeper: jobs in practice",
+   "why": "Close to covered: the lesson goes through the extension message by message and the learner sees that Opsdesk does not offer it (server/discover, error -32601 for tasks/get), but no task ever goes over the wire (the author says covered)."
+  },
+  {
+   "topic": "The server as an OAuth resource server, and the document that tells clients where to sign in",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-oauth.md: Opsdesk as an OAuth resource server; Worked example: the metrics dashboard checks tokens; Your turn: a resource server; Try it: from a closed door to an answer",
+   "why": ""
+  },
+  {
+   "topic": "A token made for this server only, never passed on to another one",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-oauth.md: Who the token is for; Your turn: tokens for Opsdesk only; Try it: the right pass at the wrong gate",
+   "why": ""
+  },
+  {
+   "topic": "A person signs in through the browser (authorization code with PKCE)",
+   "before": "partly",
+   "now": "covered",
+   "where": "06-oauth.md: Try it: a person signs in",
+   "why": "The learner runs the whole flow against the lab's sign-in service, and a thief with the code but without the verifier gets invalid_grant; there is no task for it."
+  },
+  {
+   "topic": "How a client that nobody knows registers itself",
+   "before": "partly",
+   "now": "partly",
+   "where": "06-oauth.md: Try it: a person signs in",
+   "why": "The Client ID Metadata Document is shown and the learner asks the sign-in service whether it can use one (it cannot), but no unknown client ever registers (the author says covered)."
+  },
+  {
+   "topic": "Programs that sign in as themselves (client credentials)",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-oauth.md: Try it: from a closed door to an answer",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "A client of your own that signs in, and asks for more rights when it is refused",
+   "before": "partly",
+   "now": "partly",
+   "where": "06-oauth.md: Try it: from a closed door to an answer; 07-scopes-and-tenants.md: Try it: refused, and told why",
+   "why": "Scripts follow the link in the 401 and ask for one more scope after the 403, and the learner runs them; no client of one's own is built."
+  },
+  {
+   "topic": "Real sign-in services (Entra ID, Auth0, Cognito, Keycloak), and sign-in managed by the company",
+   "before": "missing",
+   "now": "partly",
+   "where": "06-oauth.md: Try it: the right pass at the wrong gate; Go deeper: OAuth for MCP in practice",
+   "why": "New: a table says what Keycloak, Auth0, Cognito and Entra ID put into the token, and sign-in managed by the company is explained; all of it is only to read, the lab cannot reach these services (the author says covered)."
+  },
+  {
+   "topic": "A right (scope) per tool, and telling the client which one is missing",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-scopes-and-tenants.md: Scopes per tool, and step-up; Your turn: scopes; Try it: refused, and told why",
+   "why": ""
+  },
+  {
+   "topic": "Who is calling, and each team's own data",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-scopes-and-tenants.md: Teams and owners; Your turn: each team its own; Try it: two teams, one Opsdesk",
+   "why": ""
+  },
+  {
+   "topic": "Outside text that gives the model orders (prompt injection through tool results)",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-untrusted-text.md: Try it: what a model makes of these notes; What a fence must do; Your turn: fence the notes; Limit what a fooled model can do; Your turn: identity from the token",
+   "why": ""
+  },
+  {
+   "topic": "Servers you do not trust: poisoned descriptions, tools changed after approval, addresses that point inside, sandboxes",
+   "before": "elsewhere",
+   "now": "missing",
+   "where": "06-oauth.md: Opsdesk as an OAuth resource server",
+   "why": "Only one rule for clients stands there (compare the address in the metadata with the one you called); poisoned descriptions, changed tools, inside addresses and sandboxes are in no lesson, and none names the course Agent security, which teaches them (the author says missing too)."
+  },
+  {
+   "topic": "Limits per caller, and answering 'too many requests'",
+   "before": "partly",
+   "now": "covered",
+   "where": "07-scopes-and-tenants.md: Try it: a caller that does not stop",
+   "why": "A limit per caller stands in front of the tools, and the learner runs into 429 with Retry-After on a second copy; there is no task for it."
+  },
+  {
+   "topic": "When a system behind the server is slow or down: timeouts, safe repeats, a circuit breaker",
+   "before": "missing",
+   "now": "covered",
+   "where": "05-long-jobs.md: Try it: an archive that does not answer",
+   "why": "A time limit, more tries with growing pauses and a circuit breaker are in the code, and the learner runs the export against a slow archive and a dead one; safe repeats (an idempotency key) are only explained, and there is no task."
+  },
+  {
+   "topic": "Does a real model pick the right tool? A fixed set of questions, scored",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-tool-evals.md: How the evaluation works; Your turn: a golden set; Try it: what a real model picks; Your turn: better descriptions; Try it: the same questions again",
+   "why": ""
+  },
+  {
+   "topic": "Fewer and better tools: whole jobs, no overlap",
+   "before": "partly",
+   "now": "partly",
+   "where": "08-tool-evals.md: Go deeper: evaluations in practice",
+   "why": "Two points of the Go deeper step, only to read: one tool could do the work of two, and a client that only reads needs 12 of the 17 tools; no tools are merged."
+  },
+  {
+   "topic": "A trace per tool call, joined to the caller's trace",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-observability.md: What belongs on a tool's span; Your turn: a span per tool call; Try it: read a trace; Joining the caller's trace; Your turn: continue the trace; Try it: in somebody else's trace",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Metrics, dashboards and alerts",
+   "before": "partly",
+   "now": "covered",
+   "where": "10-observability.md: Try it: numbers for every tool, and one alert",
+   "why": "Doubtful: the learner reads each tool's numbers with curl, gets a table with failures, average and slowest, and an alert rule fires; no real dashboard or alert system runs."
+  },
+  {
+   "topic": "A record of who did what (audit log)",
+   "before": "partly",
+   "now": "covered",
+   "where": "07-scopes-and-tenants.md: Try it: who changed what?",
+   "why": "The learner makes audit records, also refused ones, and reads who really called against the name that was claimed; there is no task for it."
+  },
+  {
+   "topic": "The server packed for others to start (container image or package)",
+   "before": "partly",
+   "now": "partly",
+   "where": "11-ship-it.md: What is in the image; Your turn: an entry for Opsdesk; Try it: be the host",
+   "why": "Close to covered: the Dockerfile is explained, the learner adds the owner's label and starts the jar with the image's own command, but building and running the image is only for the learner's own computer (the author says covered)."
+  },
+  {
+   "topic": "The server on a real platform: HTTPS, a public name, health checks, more copies under load",
+   "before": "partly",
+   "now": "partly",
+   "where": "11-ship-it.md: The release checklist; Go deeper: shipping in practice; 06-oauth.md: Go deeper: OAuth for MCP in practice",
+   "why": "A table says what a proxy, a public name, health checks and more copies need from Opsdesk; nothing is put on a platform."
+  },
+  {
+   "topic": "Load tests",
+   "before": "elsewhere",
+   "now": "partly",
+   "where": "11-ship-it.md: The release checklist; Go deeper: shipping in practice",
+   "why": "The Inspector's load test is there with the exact command and measured numbers, only for the learner's own computer; the course on the rate limiter, which has live load tests, is not named."
+  },
+  {
+   "topic": "The registry: server.json, and proving who owns the server",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-ship-it.md: A catalogue of servers; Worked example: an entry for tide tables; Your turn: an entry for Opsdesk",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Versions, and renaming a tool without breaking anyone",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-ship-it.md: Renaming without breaking; Worked example: tides becomes tide_table; Your turn: rename, and keep the old name; Try it: two names, one answer",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Tests and publishing that run by themselves (CI)",
+   "before": "partly",
+   "now": "partly",
+   "where": "11-ship-it.md: Try it: the pipeline says no; A catalogue of servers",
+   "why": "Close to covered: the learner runs the release check, green and then refused because a tool is gone, but the GitHub Actions file and the publishing are only to read (the author says covered)."
+  },
+  {
+   "topic": "A gateway in front of several servers: routing headers, rules",
+   "before": "partly",
+   "now": "partly",
+   "where": "01-opsdesk-today.md: A tour of Opsdesk; Resources, and how long they may be reused; 07-scopes-and-tenants.md: Scopes per tool, and step-up",
+   "why": "The routing headers and what a gateway may cache or must decode are explained, but no gateway runs."
+  },
+  {
+   "topic": "A real database behind the server, with only the rows a team may see",
+   "before": "partly",
+   "now": "partly",
+   "where": "03-round-trips.md: Look again before you act; Two copies, one key",
+   "why": "One line of SQL shows compare and set, and a shared folder stands in for the database; there is no database, and no rule about rows."
+  },
+  {
+   "topic": "Caching hints that never hand one caller's data to another",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-opsdesk-today.md: Resources, and how long they may be reused; Worked example: a resource with a caching hint; Your turn: the desk overview",
+   "why": ""
+  },
+  {
+   "topic": "Transports, sampling, roots, progress, log messages, and moving from the old protocol",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "lab.yaml: before_you_start; 01-opsdesk-today.md: Code that can never run; 11-ship-it.md: Try it: be the host; mcp-servers: 01-on-the-wire.md, 07-elicitation.md, 08-deprecated.md, 09-stdio.md, 12-stateless.md",
+   "why": "The card before the lab sends the learner to Build MCP servers with Spring AI, which teaches all of them; no lesson here names it (the author says partly)."
+  },
+  {
+   "topic": "Interactive screens in the chat (MCP Apps), skills and events",
+   "before": "missing",
+   "now": "partly",
+   "where": "01-opsdesk-today.md: Go deeper: reading a codebase you inherit",
+   "why": "The lowest kind of partly: one paragraph says what MCP Apps are and which hosts show them; skills and events are not named."
+  }
+ ]
+}

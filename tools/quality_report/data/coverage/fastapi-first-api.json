@@ -1,0 +1,250 @@
+{
+ "lab": "fastapi-first-api",
+ "topics": [
+  {
+   "topic": "Routes, path and query parameters, HTTP methods",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-first-api.md: A route is a function; Your turn: one item, or a real 404; 02-http.md: A request and a response, line by line; The wrong method; 03-path-and-query.md: Declaring query parameters; Your turn: search the found items",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Status codes and the HTTP conversation itself",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-http.md: Listen to a request with curl; A request and a response, line by line; Status codes come in families; 08-errors.md: Status codes are signals; Your turn: 201 Created",
+   "why": ""
+  },
+  {
+   "topic": "Rules on parameters: Annotated, Query and Path",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-validation.md: Rules in the type: Annotated, Query and Path; Your turn: limits and an offset; Your turn: rules for q and item_id",
+   "why": ""
+  },
+  {
+   "topic": "Request bodies: Pydantic models and nested models",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-request-body.md: A body, described by a model; Your turn: log a found item; 06-models.md: A model inside a model; Your turn: a nested Location",
+   "why": ""
+  },
+  {
+   "topic": "Response models that hide fields",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-responses.md: The return type is a filter; Your turn: a model for the public; Your turn: the list, no contacts",
+   "why": ""
+  },
+  {
+   "topic": "Errors: HTTPException, own exceptions and handlers",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-errors.md: Your own exception; The handler: one place for one answer; Your turn: 409 for a second claim",
+   "why": ""
+  },
+  {
+   "topic": "Changing and deleting: PUT, PATCH, DELETE",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-updates.md: PUT replaces; PATCH changes a part; Your turn: PATCH; Your turn: DELETE; 13-crud.md: Your turn: PATCH a row; Deleting a row",
+   "why": ""
+  },
+  {
+   "topic": "Pages of results",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-validation.md: Paging: offset and limit; 11-dependencies.md: Your turn: paginate; 13-crud.md: Worked example: a query grows, step by step",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Forms, headers and file uploads",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-files.md: Form fields instead of JSON; Your turn: the desk key; Uploading a file; Your turn: a checked upload",
+   "why": ""
+  },
+  {
+   "topic": "Cookies",
+   "before": "missing",
+   "now": "partly",
+   "where": "10-files.md: Go deeper: checking the bytes, cookies, and where photos really live",
+   "why": "Two short routes set and read a cookie, and httponly and secure are explained, but only as code to read in an optional step; no file has them and nothing is run."
+  },
+  {
+   "topic": "Dependencies: Depends, yield and guards",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-dependencies.md: A function FastAPI calls for you; Your turn: paginate; A guard that stops the request; Your turn: require_desk; 12-database.md: The engine, the session, and yield",
+   "why": ""
+  },
+  {
+   "topic": "A database through an ORM",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-database.md: SQLModel: one class, two jobs; Worked example: saving a report, with its SQL; Your turn: save a row; Your turn: read a row; 13-crud.md: Your turn: filter in the database",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "A database server (PostgreSQL or MySQL)",
+   "before": "partly",
+   "now": "partly",
+   "where": "21-capstone.md: The same app on PostgreSQL; One package for every server; 12-database.md: Go deeper: columns that must be filled, and other databases",
+   "why": "Exact commands, the driver and a table of differences, but only for the learner's own computer with Docker; in the lab nobody runs the app on a database server (the author says covered)."
+  },
+  {
+   "topic": "Related tables: relationships and joins",
+   "before": "partly",
+   "now": "covered",
+   "where": "13-crud.md: Worked example: every item belongs to a station; Go deeper: indexes and extra queries, measured; 21-capstone.md: Two promises of the database",
+   "why": "try_links.py runs a foreign key, a relationship in both directions, a join with its SQL and a nested answer; there is no task."
+  },
+  {
+   "topic": "Migrations with Alembic",
+   "before": "partly",
+   "now": "partly",
+   "where": "12-database.md: When the table has to change; Go deeper: columns that must be filled, and other databases",
+   "why": "The learner changes a table by hand in the lab; Alembic itself, which is the topic, is an exact how-to for the own computer and is never run in the lab (the author says covered)."
+  },
+  {
+   "topic": "Async database access",
+   "before": "missing",
+   "now": "partly",
+   "where": "18-background.md: Go deeper: queues, threads, and the database with await",
+   "why": "Code for an async engine and an AsyncSession with the author's own measurement, for the own computer and in an optional step; not run in the lab."
+  },
+  {
+   "topic": "Bigger applications: routers and packages",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-bigger-app.md: The new shape of Lostdesk; A router is a small app; Your turn: a reports router",
+   "why": ""
+  },
+  {
+   "topic": "Tests with TestClient and a test database",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-testing.md: Run the first test; A database that is thrown away after every test; Your turn: a test database; Your turn: tests that catch bugs",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Faking outside services, coverage, many inputs for one test",
+   "before": "partly",
+   "now": "partly",
+   "where": "15-testing.md: Worked example: swapping a guard; Go deeper: what else gets tested",
+   "why": "A guard is swapped and run, but no outside service is faked; many inputs for one test and coverage have a few sentences each, and pytest-cov is not installed."
+  },
+  {
+   "topic": "Sign-up, and users kept in the database",
+   "before": "missing",
+   "now": "covered",
+   "where": "17-current-user.md: Worked example: passengers sign up",
+   "why": "try_signup.py runs accounts in a table, the hash, a unique name with 409, a role that nobody can choose, and signing in from the table; there is no task, and the capstone keeps its two staff members in the code."
+  },
+  {
+   "topic": "Password hashing and login with a JWT",
+   "before": "covered",
+   "now": "covered",
+   "where": "16-security.md: Your turn: real hashes; A token is a ticket; The login form; Your turn: POST /token",
+   "why": ""
+  },
+  {
+   "topic": "The current user, roles, and only your own data",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-current-user.md: Your turn: get_current_user; Worked example: only your own desk, and a log that says who; Your turn: supervisors only; 21-capstone.md: The capstone app",
+   "why": ""
+  },
+  {
+   "topic": "Refresh tokens, signing out and scopes",
+   "before": "partly",
+   "now": "partly",
+   "where": "16-security.md: Go deeper: the secret, expiry, and HTTPS; 17-current-user.md: Go deeper: a debugger, forgotten passwords, and signing out",
+   "why": "One sentence on refresh tokens, and one short paragraph each on scopes and on signing out; no code."
+  },
+  {
+   "topic": "E-mail: confirm an address, reset a password",
+   "before": "missing",
+   "now": "partly",
+   "where": "17-current-user.md: Go deeper: a debugger, forgotten passwords, and signing out",
+   "why": "One paragraph says how a reset link and a confirmation link work; no code, and no mail is sent."
+  },
+  {
+   "topic": "Middleware and CORS",
+   "before": "covered",
+   "now": "covered",
+   "where": "19-settings.md: Middleware: code around every request; Your turn: time every request; CORS: which websites may call Lostdesk",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Settings from the environment",
+   "before": "covered",
+   "now": "covered",
+   "where": "19-settings.md: Settings from the environment; Worked example: the sign on the door; Your turn: a Settings class",
+   "why": ""
+  },
+  {
+   "topic": "Background tasks",
+   "before": "covered",
+   "now": "covered",
+   "where": "18-background.md: Worked example: answer first, then print; Your turn: a background task",
+   "why": ""
+  },
+  {
+   "topic": "A job queue with its own worker",
+   "before": "partly",
+   "now": "partly",
+   "where": "18-background.md: Go deeper: queues, threads, and the database with await",
+   "why": "One point says when a queue with its own worker is needed and names Celery; nothing is run."
+  },
+  {
+   "topic": "async, await, and what blocks the event loop",
+   "before": "covered",
+   "now": "covered",
+   "where": "18-background.md: One loop, and what blocks it; Worked example: five requests at the same moment; Your turn: two searches at once",
+   "why": ""
+  },
+  {
+   "topic": "Live updates with server-sent events",
+   "before": "covered",
+   "now": "covered",
+   "where": "20-live.md: Your turn: the feed; Your turn: names, ids, and Last-Event-ID; What a real screen does with your feed",
+   "why": ""
+  },
+  {
+   "topic": "WebSockets",
+   "before": "partly",
+   "now": "partly",
+   "where": "20-live.md: Server-Sent Events; Go deeper: many screens, a queue, and a chat",
+   "why": "Doubtful: a small chat route stands in an optional step with the command to try it in the lab, but no file has it and no output is shown."
+  },
+  {
+   "topic": "HTML pages, templates and static files",
+   "before": "missing",
+   "now": "covered",
+   "where": "20-live.md: The screen itself: a page that listens to your feed",
+   "why": "try_screen.py runs a template with a value and a loop, a folder of static files, and the page in the Preview, fed by the learner's own feed; there is no task."
+  },
+  {
+   "topic": "The docs page: titles, tags and examples",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-first-api.md: /docs: the page you did not write; 06-models.md: What does your model promise today?; 14-bigger-app.md: The API's name tag; Your turn: a name and a version",
+   "why": ""
+  },
+  {
+   "topic": "Putting it online: server, HTTPS, containers, tests on every push",
+   "before": "partly",
+   "now": "partly",
+   "where": "21-capstone.md: Going live: fastapi run; One package for every server; Tests on every push, and the rest of the list",
+   "why": "Only the production server with two workers runs in the lab; the image, Compose, the tests on every push and HTTPS are how-tos for the own computer, and nothing is put online (the author says covered)."
+  },
+  {
+   "topic": "Logging, tracing and debugging",
+   "before": "missing",
+   "now": "covered",
+   "where": "17-current-user.md: Worked example: only your own desk, and a log that says who; Go deeper: a debugger, forgotten passwords, and signing out; 19-settings.md: Go deeper: where the time goes, more middleware, and settings in tests",
+   "why": "Doubtful: a logger with levels is run in the main lesson, but the trace of one request is run in an optional step, and breakpoint() is only a recorded session."
+  }
+ ]
+}

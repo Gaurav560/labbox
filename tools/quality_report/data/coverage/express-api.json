@@ -1,0 +1,250 @@
+{
+ "lab": "express-api",
+ "topics": [
+  {
+   "topic": "HTTP by hand: requests, responses and a server in plain Node",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-how-the-web-works.md: HTTP: a conversation in plain text; Watch the conversation with curl -v; A server by hand, line by line",
+   "why": ""
+  },
+  {
+   "topic": "npm: package.json, version ranges and the lockfile",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-npm-and-packages.md: package.json, field by field; Version numbers and ranges; Your turn: install Express 5 yourself",
+   "why": ""
+  },
+  {
+   "topic": "Routes, route parameters and query strings",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-routes.md: Route parameters: a variable part in the path; 05-request-and-response.md: Path or query?; Your turn: filter the hive list",
+   "why": ""
+  },
+  {
+   "topic": "Middleware and its order",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-middleware.md: Middleware: functions in a chain; Order is everything",
+   "why": ""
+  },
+  {
+   "topic": "Routers and project structure",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-routers.md: A router is a mini app; 12-data-layer.md: A data layer: SQL in one place",
+   "why": ""
+  },
+  {
+   "topic": "REST design, status codes and pages of results",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-rest-design.md: The rules a good API follows; Changing a hive: PUT and PATCH; Pagination: a list in pages",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Checking input with a schema or a validator",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-validation.md: What zod says, field by field; Your turn: a schema for a new hive; Checking a query string",
+   "why": ""
+  },
+  {
+   "topic": "One error handler, and errors in async routes",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-errors.md: Errors travel down the chain; Your turn: one error handler for everything",
+   "why": ""
+  },
+  {
+   "topic": "SQL from Node: a connection pool and parameters",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-postgres.md: pg, and a pool of connections; Values travel separately: parameters; Your turn: close the injection hole",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Related tables and joined results",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-static-files.md: A download: CSV and the right headers; 21-capstone.md: The data: two seasons of harvests",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "An ORM or a query builder",
+   "before": "partly",
+   "now": "partly",
+   "where": "11-postgres.md: Go deeper: ORMs, query builders and pool sizes; 21-capstone.md: Go deeper: where to go from here",
+   "why": "What they are, with names, in one short paragraph; no line of code, and nothing to run."
+  },
+  {
+   "topic": "Migrations and starting data",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-migrations.md: Migrations: the schema as numbered files; Your turn: the migration runner",
+   "why": ""
+  },
+  {
+   "topic": "MongoDB with Mongoose",
+   "before": "missing",
+   "now": "partly",
+   "where": "11-postgres.md: Go deeper: ORMs, query builders and pool sizes",
+   "why": "One paragraph says what MongoDB and Mongoose are and why this course uses tables; no code."
+  },
+  {
+   "topic": "Static files, downloads and streams",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-static-files.md: Static files with express.static; A download: CSV and the right headers; Go deeper: big files, front ends and caching",
+   "why": ""
+  },
+  {
+   "topic": "File uploads",
+   "before": "missing",
+   "now": "covered",
+   "where": "14-static-files.md: A photo from the field: file uploads",
+   "why": "A small server takes real pictures, with a size limit, a look at the first bytes, own names and an own folder; multer, the usual package, is only code for home."
+  },
+  {
+   "topic": "HTML pages from templates, and form posts",
+   "before": "missing",
+   "now": "partly",
+   "where": "16-security.md: The other way to stay signed in: a cookie; 14-static-files.md: A photo from the field: file uploads",
+   "why": "Posts from an HTML form are read and run; pages made from a template are not taught."
+  },
+  {
+   "topic": "Password hashing and login",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-auth.md: Hashing a password, and checking one; Your turn: POST /login",
+   "why": ""
+  },
+  {
+   "topic": "Signed tokens and protected routes",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-auth.md: A signed token: who you are, proven; 401 or 403?; Your turn: requireAuth and requireRole",
+   "why": ""
+  },
+  {
+   "topic": "Standard JSON Web Tokens with a library, expiry and revoking",
+   "before": "partly",
+   "now": "partly",
+   "where": "15-auth.md: The standard token: JWT",
+   "why": "The three parts, the alg none attack and a token that outlives a lost role are run; the library is only code for home, and the three ways to call a token back are described, not built."
+  },
+  {
+   "topic": "Cookies, sessions and CSRF",
+   "before": "partly",
+   "now": "covered",
+   "where": "16-security.md: The other way to stay signed in: a cookie",
+   "why": "A small server with a cookie and sessions is run: a forged request works, is then refused, and signing out ends the session."
+  },
+  {
+   "topic": "Who may change which record: roles and ownership",
+   "before": "partly",
+   "now": "covered",
+   "where": "15-auth.md: Your turn: requireAuth and requireRole; Whose hive is it?",
+   "why": "A keeper changes another keeper's hive, then the learner puts the ownership check into three routes and into a fourth one alone; Check does not test that part."
+  },
+  {
+   "topic": "Sign-in with Google or GitHub (OAuth)",
+   "before": "partly",
+   "now": "partly",
+   "where": "15-auth.md: Go deeper: slow hashes, sessions, and signing in with Google",
+   "why": "Two sentences, no code."
+  },
+  {
+   "topic": "E-mail and password reset",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "Neither sending e-mail nor a password reset is taught; both are only mentioned."
+  },
+  {
+   "topic": "Security headers, CORS and rate limits",
+   "before": "covered",
+   "now": "covered",
+   "where": "16-security.md: Safety headers with helmet; CORS: which websites may call Hivelog; Rate limits",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Route tests against a test database",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-testing.md: node:test, assert and supertest; A database for the tests; Your turn: tests for the rules",
+   "why": ""
+  },
+  {
+   "topic": "Settings from the environment",
+   "before": "covered",
+   "now": "covered",
+   "where": "18-config-logging.md: Configuration lives in the environment; Your turn: checked settings",
+   "why": ""
+  },
+  {
+   "topic": "Logging",
+   "before": "covered",
+   "now": "covered",
+   "where": "18-config-logging.md: Logs a machine can read; A request id: one thread through the logs; 06-middleware.md: Your turn: a request log",
+   "why": ""
+  },
+  {
+   "topic": "Debugging with breakpoints",
+   "before": "missing",
+   "now": "covered",
+   "where": "09-errors.md: Stop inside a route: the debugger",
+   "why": "A breakpoint inside a route, stepping and reading values are run with node inspect; the debuggers of VS Code and Chrome are explained for home."
+  },
+  {
+   "topic": "The event loop and blocking code",
+   "before": "covered",
+   "now": "covered",
+   "where": "19-performance.md: The event loop: one thread, many requests; Your turn: unfreeze the event loop",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Caching and compression",
+   "before": "covered",
+   "now": "covered",
+   "where": "19-performance.md: Caching: not asking again; Your turn: cache the apiary list; Go deeper: measuring, compression and scaling",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Worker threads and running on every CPU core",
+   "before": "partly",
+   "now": "partly",
+   "where": "19-performance.md: Quick check (1 of 2); Go deeper: measuring, compression and scaling",
+   "why": "Worker threads have one sentence, node:cluster and several copies one short paragraph."
+  },
+  {
+   "topic": "Health checks and graceful shutdown",
+   "before": "covered",
+   "now": "covered",
+   "where": "20-deploy.md: Alive is not the same as ready; A graceful shutdown, step by step; Your turn: stop gracefully",
+   "why": ""
+  },
+  {
+   "topic": "Putting the API online: host, container, automatic tests on push",
+   "before": "partly",
+   "now": "partly",
+   "where": "20-deploy.md: Who runs Hivelog in production; Go deeper: containers, PID 1, keep-alive and CI",
+   "why": "A Dockerfile to read and one paragraph on tests at every push; the learner puts nothing online, and no course is named for it."
+  },
+  {
+   "topic": "Express with TypeScript",
+   "before": "partly",
+   "now": "partly",
+   "where": "08-validation.md: Types that stop at the edge; 21-capstone.md: Go deeper: where to go from here",
+   "why": "One paragraph on what TypeScript would add; no typed route is shown or run."
+  },
+  {
+   "topic": "Live updates with WebSockets, and GraphQL",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "Neither WebSockets nor GraphQL is in the lessons."
+  }
+ ]
+}

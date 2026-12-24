@@ -1,0 +1,250 @@
+{
+ "lab": "sql-from-zero",
+ "topics": [
+  {
+   "topic": "What a relational database is, how tables and keys work, and why not a spreadsheet",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-databases.md: Tables, rows and columns; The story of SQL and Postgres; Go deeper: why not just a spreadsheet?",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Reading and filtering rows: SELECT, WHERE, AND, OR, NOT, IN, BETWEEN, LIMIT",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-databases.md: Worked example: your first questions; 02-asking-for-rows.md: WHERE: keep only the rows you want; AND before OR: the trap with brackets; IN, BETWEEN and NOT: shorter ways to say it",
+   "why": ""
+  },
+  {
+   "topic": "Matching part of a text with LIKE and ILIKE",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-text-dates-null.md: Text: patterns with LIKE",
+   "why": ""
+  },
+  {
+   "topic": "Sorting, ties, DISTINCT and pages of results",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-sorting-and-shaping.md: ORDER BY: sorting, and breaking ties; Worked example: pages of results; See it: DISTINCT",
+   "why": ""
+  },
+  {
+   "topic": "Missing values: IS NULL, COALESCE, NULLIF",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-text-dates-null.md: Meet NULL; Living with NULL: COUNT and COALESCE",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Computed columns, CASE and casting one type to another",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-sorting-and-shaping.md: New columns: expressions, AS and CASE; 04-text-dates-null.md: Worked example: dates and times",
+   "why": ""
+  },
+  {
+   "topic": "Text and number functions: trim, substring, replace, split, concat, round",
+   "before": "partly",
+   "now": "covered",
+   "where": "04-text-dates-null.md: Text: take it apart, clean it, join it; 03-sorting-and-shaping.md: New columns: expressions, AS and CASE; 10-changing-data.md: Cleaning the list, and writing one out",
+   "why": "A table of the functions with their results, two queries to run, and the same functions clean a real file later; there is no task for it."
+  },
+  {
+   "topic": "Dates and times: parts, intervals, ranges, time zones, formatting",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-text-dates-null.md: Worked example: dates and times; Dates: cut, write out, subtract; 06-totals.md: Groups you compute: bookings per week",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Inner joins across several tables, with aliases",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-joins.md: JOIN: matching rows along a key; Worked example: who sits where on trip 42; 06-totals.md: A total that is far too big",
+   "why": ""
+  },
+  {
+   "topic": "Left joins, and finding rows that have no match",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-joins.md: LEFT JOIN: keep the rows that have no match",
+   "why": ""
+  },
+  {
+   "topic": "Right, full and cross joins, and joining a table to itself",
+   "before": "partly",
+   "now": "covered",
+   "where": "05-joins.md: The other joins: a table with itself, RIGHT, FULL and CROSS",
+   "why": "All four joins run on the lab's tables, each with its result and its use."
+  },
+  {
+   "topic": "Combining results: UNION, UNION ALL, INTERSECT, EXCEPT",
+   "before": "missing",
+   "now": "covered",
+   "where": "07-subqueries-and-ctes.md: UNION, INTERSECT and EXCEPT: two results in one",
+   "why": "UNION, UNION ALL, INTERSECT and EXCEPT are all run, and the rules for columns and duplicates are explained."
+  },
+  {
+   "topic": "Totals with COUNT, SUM, AVG, MIN, MAX, GROUP BY and HAVING",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-totals.md: Aggregates: many rows in, one value out; Worked example: one total per group; HAVING: filtering the groups",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Statistics: median, percentiles, standard deviation, correlation",
+   "before": "missing",
+   "now": "partly",
+   "where": "07-subqueries-and-ctes.md: Go deeper: CTEs in Postgres, recursive queries, and the median",
+   "why": "Only the median is there, run once beside the average with percentile_cont; no other percentile, no standard deviation, no correlation."
+  },
+  {
+   "topic": "Subqueries: as a value, a list or a table, and EXISTS",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-subqueries-and-ctes.md: A query inside a query; Worked example: a subquery as a table",
+   "why": ""
+  },
+  {
+   "topic": "Named steps with WITH (common table expressions)",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-subqueries-and-ctes.md: WITH: giving each step a name; 14-capstone.md: Worked example: one row per bus kind",
+   "why": ""
+  },
+  {
+   "topic": "Recursive queries for trees and hierarchies",
+   "before": "partly",
+   "now": "covered",
+   "where": "07-subqueries-and-ctes.md: Go deeper: CTEs in Postgres, recursive queries, and the median",
+   "why": "WITH RECURSIVE finds every city that can be reached from Pune, is run, and is explained round by round; it stands in an optional step, without a task."
+  },
+  {
+   "topic": "Window functions: ranks, totals per group, running totals",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-window-functions.md: OVER: a total that keeps the rows; Worked example: ranking routes by length; Running totals; 14-capstone.md: Ranks with ties, honestly",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Comparing with the previous row and moving averages: LAG, LEAD, FIRST_VALUE, frames",
+   "before": "partly",
+   "now": "covered",
+   "where": "08-window-functions.md: The row before, and the average of the last seven days; Go deeper: the frame you did not ask for, and where windows run",
+   "why": "LAG, LEAD and a seven-row frame are run and explained; FIRST_VALUE is only one expression in one sentence."
+  },
+  {
+   "topic": "Creating tables: types, primary and foreign keys, UNIQUE, CHECK, NOT NULL, defaults",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-tables-and-constraints.md: CREATE TABLE: columns and types; Worked example: a table of drivers, with every rule; Break every rule, on purpose",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Changing an existing table: ALTER TABLE and migrations",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-tables-and-constraints.md: Rules for a table that already exists; 13-designing-tables.md: Worked example: bus kinds get their own table",
+   "why": ""
+  },
+  {
+   "topic": "Many-to-many relationships with a link table, and drawing an ER diagram",
+   "before": "missing",
+   "now": "covered",
+   "where": "13-designing-tables.md: Many to many: a table in the middle; 05-joins.md: Worked example: who sits where on trip 42",
+   "why": "An ER diagram with crow's feet is explained, and a link table with a key of two columns is built and queried."
+  },
+  {
+   "topic": "Normalisation: repeated facts, anomalies, normal forms",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-designing-tables.md: One fact, one place; Do not split too far; Go deeper: normal forms, and changing a live database",
+   "why": ""
+  },
+  {
+   "topic": "Adding, changing and deleting rows safely",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-changing-data.md: INSERT: adding rows; Worked example: look, change, look again; The missing WHERE, with a safety net; DELETE, and when not to",
+   "why": ""
+  },
+  {
+   "topic": "Loading data from a CSV file and exporting results: COPY and \\copy",
+   "before": "missing",
+   "now": "covered",
+   "where": "10-changing-data.md: Loading a file: a list from a spreadsheet; Cleaning the list, and writing one out",
+   "why": "\\copy loads a real CSV file and writes one out, and the difference between \\copy and COPY is shown."
+  },
+  {
+   "topic": "Cleaning messy data: duplicates, inconsistent spelling, wrong formats",
+   "before": "partly",
+   "now": "covered",
+   "where": "10-changing-data.md: Loading a file: a list from a spreadsheet; Cleaning the list, and writing one out",
+   "why": "Double rows, spaces, phone numbers and day-first dates in a loaded list are found and repaired step by step."
+  },
+  {
+   "topic": "Views, materialised views and temporary tables",
+   "before": "partly",
+   "now": "covered",
+   "where": "13-designing-tables.md: Views: a query with a name; 10-changing-data.md: Loading a file: a list from a spreadsheet",
+   "why": "A view, a materialised view with REFRESH and a temporary table are all made and queried."
+  },
+  {
+   "topic": "Stored procedures, functions and triggers",
+   "before": "missing",
+   "now": "missing",
+   "where": "",
+   "why": "No function, procedure or trigger anywhere in the lessons."
+  },
+  {
+   "topic": "Transactions: BEGIN, COMMIT, ROLLBACK and ACID",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-transactions.md: BEGIN, COMMIT, ROLLBACK; Worked example: a failure in the middle; Two sessions, one trip",
+   "why": ""
+  },
+  {
+   "topic": "Isolation, row locks and race conditions",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "11-transactions.md: Two sessions, one trip; Go deeper: isolation levels and locks",
+   "why": "Names the course Postgres on call; its chapters on isolation, blocking and deadlocks do teach it, with tasks."
+  },
+  {
+   "topic": "Indexes, several-column indexes and reading a plan with EXPLAIN",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-indexes.md: How slow is it, exactly?; What an index is; One index, several columns; Worked example: an index that also sorts",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "SQL from a program: drivers, parameters and SQL injection",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "14-capstone.md: Go deeper: where to go from here",
+   "why": "An injected query is shown here, and the course Express, a real API is named; its chapter 11 teaches the driver, parameters and injection, with tasks."
+  },
+  {
+   "topic": "Running a database: roles and GRANT, backups, VACUUM, replication",
+   "before": "elsewhere",
+   "now": "elsewhere",
+   "where": "14-capstone.md: Go deeper: where to go from here",
+   "why": "Names the course Postgres on call; its chapters on vacuum, backups, recovery, replication and roles do teach it."
+  },
+  {
+   "topic": "Regular expressions, full-text search and JSON columns",
+   "before": "partly",
+   "now": "partly",
+   "where": "09-tables-and-constraints.md: Rules for a table that already exists; 14-capstone.md: Go deeper: where to go from here",
+   "why": "One regular expression in a CHECK rule; full-text search and JSON columns are only named."
+  },
+  {
+   "topic": "Building a whole report or project from a business question",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-capstone.md: Plan the query before you write it; Your turn: the route report; Your turn: the five best customers",
+   "why": ""
+  }
+ ]
+}

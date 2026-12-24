@@ -17,8 +17,8 @@ import org.springframework.security.oauth2.server.authorization.token.OAuth2Toke
 @SpringBootApplication
 public class SigninApplication {
 
-    /** The services a token can be issued for (RFC 8707 resource indicators): Opsdesk, and the metrics dashboard. */
-    static final Set<String> RESOURCES = Set.of("http://localhost:8080/mcp", "http://localhost:3000");
+    /** The services a token can be issued for (RFC 8707 resource indicators): Opsdesk, here and on the platform, and the metrics dashboard. */
+    static final Set<String> RESOURCES = Set.of("http://localhost:8080/mcp", "https://opsdesk.kaveri.cloud/mcp", "http://localhost:3000");
 
     public static void main(String[] args) {
         SpringApplication.run(SigninApplication.class, args);

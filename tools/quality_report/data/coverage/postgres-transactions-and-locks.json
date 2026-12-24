@@ -1,0 +1,250 @@
+{
+ "lab": "postgres-transactions-and-locks",
+ "topics": [
+  {
+   "topic": "How the server works: one process per connection, background processes, pg_stat_activity, cancel against terminate",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-on-call.md: One connection, one process; Reading pg_stat_activity; Cancel or terminate; Your turn: stop the runaway export",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Inside a table: 8 kB pages, row versions, ctid, xmin and xmax, TOAST",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-inside-a-table.md: A table is a file of 8 kB pages; Inside a page; Hidden columns: ctid, xmin, xmax; TOAST: where big values go; Go deeper: alignment, fillfactor and storage modes",
+   "why": ""
+  },
+  {
+   "topic": "The write-ahead log, durability and checkpoints",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-wal.md: Write-ahead logging; One recharge, in the WAL; synchronous_commit: when is done done?; Go deeper: checkpoints, WAL size and replicas",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Server configuration and memory: where settings come from, shared_buffers, work_mem",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-configuration.md: Where a setting comes from; The file says one thing, the server another; Memory: shared_buffers, work_mem and friends; What your list does not show; A server of your own: reload or restart?",
+   "why": ""
+  },
+  {
+   "topic": "Reading query plans with EXPLAIN (ANALYZE, BUFFERS)",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-slow-recharge.md: Reading a plan; 06-reading-plans.md: The outage list, read from its plan",
+   "why": ""
+  },
+  {
+   "topic": "Planner statistics, wrong estimates, extended statistics and the three join methods",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-reading-plans.md: Where estimates come from; Why a wrong estimate matters; Your turn: teach the planner; Three ways to join",
+   "why": ""
+  },
+  {
+   "topic": "B-tree indexes: several columns, covering, partial and expression indexes, building without blocking writes",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-slow-recharge.md: A B-tree index; Building an index on a live table; 07-index-kinds.md: A partial index; More kinds of index; Go deeper: costs, BRIN tuning, and unused indexes",
+   "why": "Nothing was lost, the wrong sentence about the second column is gone, and the skip scan of Postgres 18 is run now."
+  },
+  {
+   "topic": "Other kinds of index: GIN, BRIN, GiST, SP-GiST, hash",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-index-kinds.md: BRIN: an index for data that arrives in order; Where BRIN does not help; More kinds of index",
+   "why": "Nothing was lost, but as before only BRIN (a task) and GIN are run; GiST, SP-GiST and hash have one table row each."
+  },
+  {
+   "topic": "Finding the worst queries: pg_stat_statements, total against mean time, N+1",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-top-queries.md: pg_stat_statements; A row's share of the total; Your turn: rank the statements; The N+1 pattern; Your turn: one query for the page",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Partitioning a big table, pruning, and dropping old data",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-partitioning.md: Partitioning; Pruning, and what partitioning does not do; Your turn: partition readings by month; Retention by dropping a partition",
+   "why": ""
+  },
+  {
+   "topic": "Transactions, savepoints and rules the database enforces",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-all-or-nothing.md: Transactions: all or nothing; Constraints: rules the database enforces; A function is one transaction",
+   "why": ""
+  },
+  {
+   "topic": "Isolation levels, snapshots, lost updates, write skew, retrying",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-isolation.md: Snapshots; The lost update; Write skew; SERIALIZABLE, and what it covers; The retry",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Table locks, the lock queue and safe schema changes",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-recharges-frozen.md: Table locks, and which ones conflict; Follow the chain; Timeouts that prevent the next freeze; Go deeper: safe migrations and lock monitoring",
+   "why": ""
+  },
+  {
+   "topic": "Row locks and deadlocks",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-deadlocks.md: What a deadlock is; Make one yourself; Read the report in the server's log; Your turn: lock in one order; 11-isolation.md: A read that locks",
+   "why": ""
+  },
+  {
+   "topic": "Advisory locks, and SKIP LOCKED for job queues",
+   "before": "partly",
+   "now": "covered",
+   "where": "11-isolation.md: Go deeper: locks you can ask for",
+   "why": "Three workers share a queue with FOR UPDATE SKIP LOCKED and two servers ask for one advisory lock, both explained and run; an optional step, without a task."
+  },
+  {
+   "topic": "Wait events and locks in memory: what a busy server is waiting for",
+   "before": "partly",
+   "now": "partly",
+   "where": "01-on-call.md: Reading pg_stat_activity; 05-slow-recharge.md: Building an index on a live table; 12-recharges-frozen.md: Follow the chain; Go deeper: safe migrations and lock monitoring",
+   "why": "Only waits for a table or row lock, for the client and for a timer are read; waits for the disk or the WAL and locks in memory (LWLock) are never shown."
+  },
+  {
+   "topic": "VACUUM, autovacuum and measuring bloat",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-vacuum.md: Dead row versions, and VACUUM; Count the dead versions; Your turn: a bloat report; The horizon: why VACUUM removed nothing; Your turn: free the cleaner",
+   "why": "Nothing was lost, and the cap of 100 million dead rows (Postgres 18) is there now."
+  },
+  {
+   "topic": "Rebuilding a bloated table or index while it stays in use: REPACK (CONCURRENTLY), REINDEX CONCURRENTLY",
+   "before": "partly",
+   "now": "covered",
+   "where": "02-inside-a-table.md: REPACK, on a practice table; Your turn: give the space back; 14-vacuum.md: Give the 20 MB back, while recharges go on; Go deeper: tuning autovacuum",
+   "why": "REPACK is a task, and REPACK (CONCURRENTLY) is run while pgbench sends recharges, so that the table and its index shrink in use; REINDEX INDEX CONCURRENTLY alone is still one sentence."
+  },
+  {
+   "topic": "Freezing and transaction id wraparound",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-vacuum.md: Wraparound: why vacuum is not optional; 20-capstone.md: What should have rung at 01:45",
+   "why": ""
+  },
+  {
+   "topic": "Connection limits and pooling with PgBouncer",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-connections.md: What a connection costs; A limit for one role; PgBouncer: a connection pooler; Your turn: start PgBouncer; Two hundred clients, ten connections",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Logical backups with pg_dump and pg_restore, and proving a restore",
+   "before": "covered",
+   "now": "covered",
+   "where": "16-backups.md: Two kinds of backup; Restoring where the tables already are; Your turn: a tested backup; What is in the file, and what is not; Your turn: test last night's backup",
+   "why": "Nothing was lost, and the wrong sentence about pg_restore is repaired: it goes on after an error, and the learner sees the rows double."
+  },
+  {
+   "topic": "Base backups, WAL archiving and point-in-time recovery",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-pitr.md: Base backup plus WAL: any moment in time; Your turn: archive, then base backup; A drill: bring back a dropped table; Your turn: recover, and put the wallets back",
+   "why": ""
+  },
+  {
+   "topic": "Production backup tools (pgBackRest, Barman), incremental backups, retention",
+   "before": "partly",
+   "now": "partly",
+   "where": "17-pitr.md: Go deeper: the DELETE in the WAL, and smaller backups; Recovery to the second; 16-backups.md: Go deeper: a backup policy",
+   "why": "An incremental backup, pg_combinebackup and retention with pg_archivecleanup are run now, but pgBackRest and Barman, the tools of the title, are only named."
+  },
+  {
+   "topic": "Streaming replicas: building one, lag, cancelled reports",
+   "before": "covered",
+   "now": "covered",
+   "where": "18-replication.md: Streaming replication; A practice replica; Your turn: a replica on port 5433; How far behind?; Reading your own write; A report gets cancelled",
+   "why": "Nothing was lost, and WAIT FOR LSN (Postgres 19) is run now."
+  },
+  {
+   "topic": "Failover by hand: promoting a replica, pg_rewind, no split brain",
+   "before": "partly",
+   "now": "covered",
+   "where": "18-replication.md: The primary dies: a failover by hand",
+   "why": "On two servers of their own the learner stops the primary, promotes the replica, sees two primaries take different payments, and brings the old one back with pg_rewind; there is no task."
+  },
+  {
+   "topic": "Automatic high availability: Patroni, etcd, HAProxy",
+   "before": "partly",
+   "now": "partly",
+   "where": "18-replication.md: From log shipping to streaming; 20-capstone.md: Go deeper: beyond this course",
+   "why": "Two short paragraphs say how Patroni decides with a lock in a store such as etcd; nothing is run, and HAProxy is not named."
+  },
+  {
+   "topic": "Logical replication: publications and subscriptions",
+   "before": "partly",
+   "now": "covered",
+   "where": "18-replication.md: Go deeper: locks, and single tables",
+   "why": "A publication and a subscription are made between two servers, and the first copy and a new row arrive; an optional step, without a task, and it does not say that Postgres 18 and older need wal_level = logical."
+  },
+  {
+   "topic": "Moving to a new major version: pg_upgrade, or logical replication",
+   "before": "partly",
+   "now": "covered",
+   "where": "20-capstone.md: The next major version, rehearsed",
+   "why": "pg_upgrade is checked, run and timed on a copy, with the way back and a plan for the night; it goes from 19 to 19, because the machine has one version."
+  },
+  {
+   "topic": "Monitoring and alerting: slow-query log, plans in the log, dashboards, what to alert on",
+   "before": "partly",
+   "now": "covered",
+   "where": "08-top-queries.md: One slow call: the slow-query log, with the plan; 20-capstone.md: What should have rung at 01:45",
+   "why": "The slow-query log, auto_explain and six alarms with limits are run, and one alarm is made to ring; the dashboard itself (Prometheus, Grafana) is only a short how-to for the learner's own computer."
+  },
+  {
+   "topic": "Roles, privileges, row-level security, pg_hba.conf, passwords and encrypted connections",
+   "before": "covered",
+   "now": "covered",
+   "where": "19-security.md: Roles, and the four gates; Look at the gates; A password does not belong in SQL; Read-only, and next month's table; Row-level security; The side door: a view; Go deeper: more security tools",
+   "why": "Nothing was lost; encrypted connections are still two sentences in an optional step."
+  },
+  {
+   "topic": "Installing Postgres, creating a cluster, locale, tablespaces and kernel settings",
+   "before": "missing",
+   "now": "covered",
+   "where": "04-configuration.md: A server of your own: reload or restart?; Go deeper: settings worth knowing",
+   "why": "Doubtful: initdb, what the locale does to sorting, start, reload, restart and a tablespace are run; installing the package is a how-to for the learner's own computer, and the two kernel settings are one paragraph that is not run."
+  },
+  {
+   "topic": "Extensions and foreign data wrappers",
+   "before": "partly",
+   "now": "covered",
+   "where": "16-backups.md: The same rows, or only as many?",
+   "why": "Says what an extension is, where its two halves live and how it is updated; postgres_fdw is then installed, used to compare two databases row by row, and removed."
+  },
+  {
+   "topic": "Benchmarking with pgbench",
+   "before": "partly",
+   "now": "partly",
+   "where": "15-connections.md: What a connection costs; Two hundred clients, ten connections; 14-vacuum.md: Give the 20 MB back, while recharges go on",
+   "why": "The learner runs pgbench several times with a script of the lab's own and reads tps and latency, but how to make a fair benchmark (size, warm-up, several runs) is still not taught."
+  },
+  {
+   "topic": "Parallel query",
+   "before": "missing",
+   "now": "covered",
+   "where": "06-reading-plans.md: Go deeper: more about statistics and joins",
+   "why": "Doubtful: a parallel plan is switched on for one session, run, read line by line and timed, but in an optional step, and which queries can run in parallel is not said."
+  },
+  {
+   "topic": "Rich data types, JSON in depth, full-text search, vectors, window functions, upsert",
+   "before": "partly",
+   "now": "partly",
+   "where": "07-index-kinds.md: A partial index; More kinds of index; 08-top-queries.md: A row's share of the total",
+   "why": "JSON with ->>, @> and a GIN index, and one window function with a task; text search is only named, vectors and upserts are not there, and no lesson sends the learner to another course for them."
+  }
+ ]
+}

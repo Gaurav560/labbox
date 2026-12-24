@@ -1,0 +1,399 @@
+{
+ "lab": "docker-start-to-ship",
+ "chapters": [
+  {
+   "id": "images-are-layers",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Docker Deep Dive (Nigel Poulton), the images chapter; Docker's own page on storage drivers and layers",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "starter/02-images-are-layers/pins.txt:1 (task pin_digest)",
+     "quote": "# Busboard's base images, pinned to exact bytes. One line per image: name:tag@sha256:digest",
+     "what_happens": "The file asks for one line per image, and the learner has just asked for busybox's digest. With the busybox pin on the first line and the right python pin below it, Check refuses: 'The digest is there, but the name before the @ is not python:3.15-slim.' That is false: the right line is there. The same two lines in the other order pass. Check looks only at the first line that is no comment.",
+     "fix": "Let Check look at every line that is no comment and pass if one of them is the right python:3.15-slim pin. Judge a wrong line only when no line is right."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/02-images-are-layers.md:255",
+     "quote": "the hash of the image's **manifest** in the registry, which lists every layer's hash",
+     "what_happens": "For the very image of this chapter that is not so: docker buildx imagetools inspect python:3.15-slim says that sha256:0f67aa50... is an image index (application/vnd.oci.image.index.v1+json). It lists one manifest per kind of CPU and no layer. Chapter 21 says it right (line 183), so the two chapters contradict each other. A learner on an ARM laptop gets the same digest and another image ID, and the table cannot explain it.",
+     "fix": "Say: the hash of the image's manifest in the registry. (For an image that exists for several kinds of CPU it is a list of manifests, one per CPU; chapter 21 opens one.) The manifests name every layer by its hash, so nothing below can change either."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/02-images-are-layers.md:400",
+     "quote": "A Dockerfile's last step deletes a 200 MB file that an earlier step downloaded. How big is the image?",
+     "what_happens": "The word Dockerfile stands in two quiz questions here (also line 160), and no chapter before has said what it is. It is explained in chapter 5.",
+     "fix": "One half sentence at the first use: a Dockerfile is the text file with the build steps of an image, you write one in chapter 5."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-images-are-layers.md:207",
+     "quote": "Debian (3274 files), the libraries (546), Python (2074) and the links",
+     "what_happens": "tar -tf also lists folders. Without them it is 2858, 502 and 1769, and the '8 files' of the last layer are 3 folders and 5 links, as the listing right below shows.",
+     "fix": "Say entries (files and folders) instead of files, in the echo and in the text."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-images-are-layers.md:96-98",
+     "quote": "a file in a higher layer hides the same file in lower layers, and a layer can even mark a file as deleted",
+     "what_happens": "What happens when a container CHANGES a file of a lower layer is never said (the whole file is copied up into the writable layer first). Docker's own page on storage drivers gives it a section (copy-on-write), and it is one reason why databases belong in volumes.",
+     "fix": "One sentence, and one more line in the docker diff example: append a line to /etc/passwd and see C, and with docker ps --size the size of the whole file. (Not /etc/hostname or /etc/hosts: Docker mounts those.)"
+    }
+   ],
+   "commands": {
+    "ran": 20,
+    "worked": 20,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "pin_digest",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "find_layer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "pin_digest",
+    "what": "The long name docker.io/library/python:3.15-slim@sha256:..., the pin with a comment behind it, the pin in quotes: all accepted. For find_layer the whole path blobs/sha256/HASH and sha256:HASH: accepted. Only a second image's pin ABOVE the python line is refused (see problems).",
+    "accepted": true,
+    "message": "python:3.15-slim is pinned. Whatever the tag points to tomorrow, this line means these exact bytes, and docker pull with it fetches the same image anywhere."
+   },
+   "wrong_answer": {
+    "task": "pin_digest",
+    "what": "The image ID instead of the digest. Also tried: python@sha256 without the tag, the digest of 9 December, a cut digest; for find_layer the last layer and the config JSON. All refused, each with its own reason.",
+    "refused": true,
+    "message": "That is the image's ID (the hash of its config), not its digest (the hash of its manifest in the registry). A pin needs the digest: RepoDigests in docker image inspect.",
+    "helps": true
+   }
+  },
+  {
+   "id": "networking",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Docker's networking docs and the networking chapter of Docker Deep Dive (Nigel Poulton)",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/10-networking.md:141-144",
+     "quote": "wrote other containers' addresses into a container's own `/etc/hosts` file once, at start-up: a tiny `HOSTS.TXT`, stale the moment a linked container was replaced",
+     "what_happens": "Docker's page on links says the opposite about /etc/hosts: 'If you restart the source container, the /etc/hosts files on the linked containers are automatically updated with the source container's new IP address'. Only the environment variables stayed as they were. And 'still documented, as a legacy feature to avoid' is too kind for this machine's Docker 29.10: the same page says that --link on the default network prints a deprecation warning since 29.6 and is to be removed in Docker Engine 30. (Read on docs.docker.com, not tried.)",
+     "fix": "Say: --link wrote the other container's address into /etc/hosts and into environment variables. Docker kept the file up to date when that container restarted, but not the variables, and nothing else could find the container by name. Then: deprecated, to be removed from the default network in Docker 30."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-networking.md:166-169",
+     "quote": "On a server with a public address, Postgres and Redis are now open to the internet",
+     "what_happens": "The surprise people meet on a real server is missing: a firewall made with ufw does not stop it, because published ports are routed before ufw's rules (Docker's page on packet filtering). A learner will think: my server has a firewall, so -p 5432:5432 is fine. No chapter of the course says it.",
+     "fix": "Two sentences here: Docker sends traffic for published ports past ufw's rules, so 'ufw deny 5432' does not help. Publish nothing, or publish on 127.0.0.1 (Go deeper)."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/10-networking.md:246-247",
+     "quote": "If your `run.sh` already looks like that, delete the second TODO line and you are done; Check confirms it.",
+     "what_happens": "After the first task the second one is already green: nobody who solved wire_by_name as written has anything to do.",
+     "fix": "Give it something of its own, for example two networks (front: api; back: api, db, cache), so that a container on front reaches the API and not the database. Go deeper names that shape already."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/10-networking.md:187 (tasks wire_by_name and publish_only_api)",
+     "quote": "`api`: `busboard-api:0.6`, reachable from outside on port `8080`",
+     "what_happens": "-p 127.0.0.1:8080:8080 passes, though nobody outside can reach it. A db that is also on the default bridge passes with 'can be reached only from busnet', which is not true then.",
+     "fix": "Refuse a loopback-only publish of api with one sentence about 127.0.0.1; check that db and cache are on busnet and on no other network."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "wire_by_name",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "publish_only_api",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "wire_by_name",
+    "what": "docker network inspect busnet || docker network create, docker container run with --net, --mount type=volume and --publish, cache first, a wait loop, DATABASE_URL and REDIS_URL set by hand, --restart. Also: create with || true, set -euo pipefail with the image build and the loading of the stops in the script, docker network connect. All accepted.",
+    "accepted": true,
+    "message": "api reaches db and cache by their names through Docker's DNS on busnet, and serves the stops from Postgres: no addresses anywhere in the configuration. The script works again and again, and the stops survive it."
+   },
+   "wrong_answer": {
+    "task": "wire_by_name",
+    "what": "No volume for db (the stops are gone at the second run). Also tried: cache left on the default network, the old path /var/lib/postgresql/data, db published, api not published. All refused with the right reason.",
+    "refused": true,
+    "message": "Check ran your run.sh again, and after that the stops were gone: db starts with an empty database every time. Its data belongs in the named volume busnet-db, at the folder where Postgres 19 keeps it.",
+    "helps": true
+   }
+  },
+  {
+   "id": "postgres-redis",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "the Postgres image's page on Docker Hub, Docker's pages on startup order in Compose, Redis's own persistence page",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/13-postgres-redis.md:184 (task migrate_route)",
+     "quote": "it applies every `.sql` file in that folder to `db`, in order, and stops at the first error",
+     "what_happens": "Check passes three jobs that break this sentence: without -v ON_ERROR_STOP=1, without || exit 1, and with the two file names written out instead of the whole folder. I added a migration file with an SQL error: with the first two, migrate ends with Exited (0) and the API starts on the half-changed database, which is exactly what line 177 promises can never happen. The third would skip the next migration without a word, as in the story. A mount without :ro passes too.",
+     "fix": "Check should run the learner's migrate service once with a folder of its own: a good file, a broken one, and a third. It must end with an error, and the third must not be applied. Then once with one new good file, which must arrive. Messages: 'A migration with an SQL error ended with exit code 0, so the API would start: ON_ERROR_STOP=1 and || exit 1 are missing', and 'A new file in migrations/ was not applied'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/13-postgres-redis.md:66",
+     "quote": "And on an empty volume the scripts run in the middle of setting up the database, before anything else.",
+     "what_happens": "'In the middle' and 'before anything else' pull in two directions; I read it twice.",
+     "fix": "On an empty volume the scripts run while the database is being set up, long before Busboard's own table exists."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "migrate_route",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "redis_persist",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "migrate_route",
+    "what": "Own entrypoint /bin/sh -euc with a block script and long options; a connection URL instead of PGPASSWORD; cat of all files into one psql; api waiting for db as well. All accepted. redis_persist: list form, --appendonly yes alone, a redis.conf, appendfsync always: all accepted.",
+    "accepted": true,
+    "message": "Route 7 arrived through a migration: a one-off job that runs before the API, every time, and changes only what is missing. Init scripts run once, on an empty volume; migrations run on every deploy."
+   },
+   "wrong_answer": {
+    "task": "migrate_route",
+    "what": "The usual slip, one dollar in $f: refused, with psql's own complaint. Also refused with a helpful reason: no password, api with service_started or still waiting for db, migrate not waiting for db; for Redis no volume, wrong path, bind mount, no append-only file, undeclared volume. NOT refused: a job that runs on after an SQL error (see problems).",
+    "refused": true,
+    "message": "migrate has not finished successfully. Its last lines: applying / psql: option requires an argument: f / psql: hint: Try \"psql --help\" for more information",
+    "helps": true
+   }
+  },
+  {
+   "id": "secrets",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Docker's pages on build secrets and Compose secrets; Container Security (Liz Rice), the chapter on passing secrets to containers",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/18-secrets.md:121-123 (and starter/18-secrets/compose.yaml:24, 50)",
+     "quote": "It is not in the environment (so `docker inspect`, crash reports and child processes do not see it) and not in the image.",
+     "what_happens": "The chapter teaches that a password in the environment is the worse place, in a file that keeps two of them there: POSTGRES_PASSWORD: busboard and PGPASSWORD: busboard. The API even has the password in its code (DATABASE_URL default). docker inspect busboard-db-1 prints it. Nobody says a word about it, and it is still so in the final release (starter/23-ship/compose.yaml:25). The course never names the way the official images offer for this, POSTGRES_PASSWORD_FILE (no _FILE anywhere in the 24 chapters), though a database password is what most Compose files have to hide.",
+     "fix": "A short section after the locker: look at docker inspect busboard-db-1, then POSTGRES_PASSWORD_FILE: /run/secrets/db_password with a db_password secret (I tried it with postgres:19-alpine: works, and inspect shows only the path). At least one honest sentence: the database's password is still in the environment here; it is reachable only on Busboard's network, and this is how you would move it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/18-secrets.md:63-64",
+     "quote": "next to a few small JSON files, which the `file` test skips",
+     "what_happens": "There is no file test. The loop uses head -c 1 $l | grep -q \"{\" && continue, and nobody explains that. A learner looks for a command that is not there, just before a task that builds on this loop.",
+     "fix": "Say what stands there: the loop looks at the first character of every file; a { means JSON, and continue goes on to the next file."
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/18-secrets.md:196-207",
+     "quote": "(The first start of this chapter's Busboard builds the API too, so it takes a minute or two.)",
+     "what_happens": "On a fresh machine the command prints \"Image busboard-api:1.0-rc1 pull access denied for busboard-api, repository does not exist or may require 'docker login': denied: requested access to the resource is denied\", plus lines about pulling and building. The lesson shows none of it (its output comes from a machine that had everything), and no chapter explains the message. It looks like a login problem.",
+     "fix": "Show the line and explain it: Compose first asks the registry for the image; nobody published it there, so Compose builds it. Or take Image out of the grep."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/18-secrets.md:48",
+     "quote": "Read it bottom up: copy the token, use it, remove it. Each line is a layer.",
+     "what_happens": "The top line of the output above is CMD, and chapter 2 taught that CMD adds no layer.",
+     "fix": "The first three lines from the bottom are a layer each; CMD only changes the description."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/18-secrets.md:108-109",
+     "quote": "the only fix for a leaked token is to **revoke it** at the provider and issue a new one",
+     "what_happens": "Then the learner puts the new token in the file and builds again, and nothing happens: BuildKit does not count a secret's content in its cache. I tried it: the step says CACHED and the image keeps the result of the old code. For the same reason a secret that is missing under build: goes unnoticed on this machine (Compose says Built) and fails only on a clean one.",
+     "fix": "One sentence in Go deeper: a changed secret does not run its step again; after a new token, docker compose build --no-cache feed."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "chapters/18-secrets.md:94 (task recover_token)",
+     "quote": "write it on the empty line of `18-secrets/token.txt`",
+     "what_happens": "The right token in quotes or behind a label (feed/feed_token.txt: vcb-...) is refused with 'token.txt does not hold the token', which is not true. Chapter 2's two answer files accept such lines. The token of the lesson's own example gets the same general message.",
+     "fix": "Look for the token anywhere in the file. When it is the lesson's example, say so: that one is from the lesson's machine, yours is different."
+    }
+   ],
+   "commands": {
+    "ran": 11,
+    "worked": 11,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "recover_token",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "no_leak",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "no_leak",
+    "what": "Long form of both secrets with source, target and mode, required=true on the mount; a mount with target=/tmp/gps; another id for the build secret (source: feed_token, target: gps). All accepted. (Another file name in the running container with FEED_TOKEN_FILE set works too but is refused; the lesson names the path, so that is fair.)",
+    "accepted": true,
+    "message": "The token was used to build the image and is used to run it, yet it is in no layer, no history line and no environment variable: only in a file mounted at /run/secrets/feed_token in the running container."
+   },
+   "wrong_answer": {
+    "task": "no_leak",
+    "what": "The secret under build: only (the usual slip). Also refused with the right reason: only at run time, a copy left in the build folder, no top-level secrets:, the secret copied into a layer.",
+    "refused": true,
+    "message": "busboard-feed-1 does not stay up: its program ends, the restart policy starts it again, and it ends again. Its last log lines: feed: no GPS provider token at /run/secrets/feed_token: give the container the feed_token secret. Fix that cause, then run it again.",
+    "helps": true
+   }
+  },
+  {
+   "id": "supply-chain",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Container Security (Liz Rice), the chapter on software vulnerabilities in images; Docker's Scout and SBOM guides",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/19-supply-chain.md:163-164",
+     "quote": "pip carries its own copies of the packages it needs, a part of setuptools among them, and keeps a list of them. Trivy reads that list.",
+     "what_happens": "The list just shown is vendor.txt, and Trivy does not read it. I removed vendor.txt from the image: the finding stays. I removed pip/_vendor/bom.cdx.json: the finding is gone. Trivy reads an SBOM that pip ships, in CycloneDX, the very format this chapter teaches later on.",
+     "fix": "Show grep -A2 setuptools on pip/_vendor/bom.cdx.json (or name the file) and say: pip ships a list of what it carries, a software bill of materials, and Trivy reads it. You make one yourself at the end of this chapter."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/19-supply-chain.md:95",
+     "quote": "**395** findings in 472 Debian packages (`pkg_num`) and the Python ones",
+     "what_happens": "The output two lines above says '395 findings in 98 packages'. I had to stop and work out that 472 were looked at and 98 have a finding.",
+     "fix": "Trivy looked at 472 Debian packages (pkg_num) and the Python ones. 98 of them have findings, 395 in all, and only one has a fix."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/19-supply-chain.md:353 (task sbom)",
+     "quote": "as CycloneDX JSON, written by Syft v1.58.0",
+     "what_happens": "anchore/syft:latest passes, right after the step whose lesson is that teams on 'the latest' were hit. (Today latest is 1.58.0, so the list itself is the same.)",
+     "fix": "Check looks for the version (or a digest) in sbom.sh and says why: a tool is a dependency, pin it."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "zero_high_cves",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "sbom",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answer": {
+    "task": "zero_high_cves",
+    "what": "The slim image pinned by digest with both pips removed in one RUN at the end; rm -rf of pip's folders; a virtual environment made with --without-pip in the builder (166 MB, better than the lesson's 179); the tag 3.15-slim-trixie. All accepted. sbom: the output redirected by the shell, a script with mktemp and trap, oci-archive: all accepted.",
+    "accepted": true,
+    "message": "busboard-api:1.0 (166 MB) has no HIGH or CRITICAL finding that has a fix: the slim base left hundreds of findings behind, and taking pip out of the running image removed the last one that had a fix."
+   },
+   "wrong_answer": {
+    "task": "zero_high_cves",
+    "what": "Only Python's own pip removed (the usual slip). Also refused with the right reason: slim only, only the other pip, a .trivyignore instead of a repair, an image not built again; for sbom the Docker socket, a file that belongs to root, the saved copy left behind, the list of nginx, SPDX instead of CycloneDX, a list from an older build that still had pip.",
+    "refused": true,
+    "message": "busboard-api:1.0 (179 MB) still has 1 HIGH or CRITICAL finding with a fix: setuptools 70.3.0. There is still a pip, which carries that list, in /opt/venv.",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "What the lesson prints is what the machine prints: 60 of 60 commands worked, and the numbers agree to the digit (395 findings, then 53; 2798 SBOM entries; the image of 9 December, pulled back by its digest). All ten tasks passed on the first try from the lesson alone, and Check judges what runs, not how it is written: about 30 different right answers passed, and the refusals quote the container's own last words.",
+ "weakest_thing": "The secrets chapter moves one token to safety and leaves the database password in the same compose file, in the environment and in the API's code, without a word, up to the final release. Next to it: Check praises a migration job that runs on after an SQL error, the one thing that chapter warns about.",
+ "world_class": "almost",
+ "why": "A learner who reads these five chapters can do every task and is hardly ever refused for sensible work; I found two odd cases (a second image's pin above the right one in pins.txt, and the recovered token in quotes or behind a label). The stories are real, the experiments are better than in the books I know, and the facts I looked up hold, apart from a few small ones. It is not quite there because of the database password, a check that accepts what its task forbids, and a networking chapter that is thinner than the rest (no ufw, nothing under the hood, and a second task that is done before it starts)."
+}

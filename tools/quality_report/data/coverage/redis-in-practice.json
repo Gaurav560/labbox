@@ -1,0 +1,250 @@
+{
+ "lab": "redis-in-practice",
+ "topics": [
+  {
+   "topic": "Why Redis exists: memory against disk, its history, and when it is the wrong tool",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-why-redis.md: Where the time goes: the latency ladder; The story of Redis; Go deeper: why Redis is so fast, and when it is the wrong tool",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Keys, strings and counters; one command at a time; naming keys",
+   "before": "covered",
+   "now": "covered",
+   "where": "02-first-keys.md: Your first conversation; One command at a time; Counters, live; Naming keys, and finding them again",
+   "why": ""
+  },
+  {
+   "topic": "Keys that expire",
+   "before": "covered",
+   "now": "covered",
+   "where": "03-expiring-keys.md: A key with a timer; Timers on keys that already exist",
+   "why": ""
+  },
+  {
+   "topic": "Hashes for things with fields",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-hashes-and-lists.md: Hashes: a small object under one key; Worked example: looking after one store's stock",
+   "why": ""
+  },
+  {
+   "topic": "Lists as queues",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-hashes-and-lists.md: Lists: things in order; Your turn: the order queue; Go deeper: waiting for work, and why a list is not always the right queue",
+   "why": ""
+  },
+  {
+   "topic": "Sets and set comparisons",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-sets-and-sorted-sets.md: Sets: each member once; Worked example: comparing two stores",
+   "why": ""
+  },
+  {
+   "topic": "Sorted sets and leaderboards",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-sets-and-sorted-sets.md: Sorted sets: a leaderboard that sorts itself; Your turn: today's best sellers",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Counting in very little memory: HyperLogLog, bitmaps, Bloom filters, top lists",
+   "before": "partly",
+   "now": "partly",
+   "where": "05-sets-and-sorted-sets.md: Go deeper: counting a billion visitors in 12 KB; 17-capstone.md: Go deeper: where to go from here",
+   "why": "HyperLogLog is shown with its commands; a Bloom filter has two sentences, and bitmaps and top lists are not there."
+  },
+  {
+   "topic": "Places and distances: geospatial search",
+   "before": "missing",
+   "now": "covered",
+   "where": "05-sets-and-sorted-sets.md: Who is nearest? Places in a sorted set",
+   "why": "GEOADD and GEOSEARCH find the nearest riders to a store, and a rider moves; all of it is run."
+  },
+  {
+   "topic": "Redis from a program: the client, reply types, one shared client",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-redis-from-python.md: Talking to Redis from Python; Run it; Worked example: a hash, as Python sees it; Your turn: profiles from Redis",
+   "why": ""
+  },
+  {
+   "topic": "Connections in production: pools, timeouts, retries, and what the app does when Redis is slow or down",
+   "before": "partly",
+   "now": "covered",
+   "where": "07-caching.md: When Redis itself does not answer; 06-redis-from-python.md: Talking to Redis from Python",
+   "why": "A Redis that does not answer, timeouts, one retry and the way back to the database are run in a program; the pool has one paragraph only."
+  },
+  {
+   "topic": "Round trips, pipelines and bulk loading",
+   "before": "covered",
+   "now": "covered",
+   "where": "06-redis-from-python.md: Round trips: the hidden cost; Worked example: a pipeline of reads; Your turn: a fast import",
+   "why": ""
+  },
+  {
+   "topic": "Transactions: MULTI, EXEC and WATCH",
+   "before": "partly",
+   "now": "covered",
+   "where": "10-atomic-operations.md: Several changes at once: MULTI, EXEC and WATCH; Go deeper: errors in a transaction, and smarter rate limits",
+   "why": "A transaction, a clash that WATCH notices, the retry, and the missing rollback are all run."
+  },
+  {
+   "topic": "Lua scripts, and functions",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-atomic-operations.md: Scripts: your own atomic command; Your turn: no more free coins; 11-locks.md: Release only your own lock",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Modelling an app's data: from tables to keys, links between things, lists and look-ups by hand",
+   "before": "partly",
+   "now": "covered",
+   "where": "05-sets-and-sorted-sets.md: Find an order by what is in it; 02-first-keys.md: Naming keys, and finding them again",
+   "why": "Doubtful: from the questions of the app to the key names, look-ups kept by hand and their price are shown and run, but in one step and without a task."
+  },
+  {
+   "topic": "Caching: cache-aside, lifetimes and invalidation",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-caching.md: Cache-aside: look in Redis first; When the truth changes: invalidation; Go deeper: other caching patterns, and what real teams add",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Hit rate, and what a cache saves and costs",
+   "before": "covered",
+   "now": "covered",
+   "where": "08-cache-savings.md: Hits, misses and the hit rate; From counts to money, and what Redis costs; Your turn: the savings report",
+   "why": ""
+  },
+  {
+   "topic": "Cache stampedes and jitter",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-stampede.md: Only one asks; the others wait; A herd of expiries: why lifetimes need jitter",
+   "why": ""
+  },
+  {
+   "topic": "Login sessions",
+   "before": "partly",
+   "now": "partly",
+   "where": "03-expiring-keys.md: Your turn: end the endless session; 17-capstone.md: Your turn: count sessions without KEYS",
+   "why": "A session key gets its lifetime and is counted; signing in, signing out and a session that lives on with each visit are never built."
+  },
+  {
+   "topic": "Rate limiting",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-atomic-operations.md: Worked example: at most 5 wrong passwords a minute; Your turn: stop the login code spam",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Locks across servers",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-locks.md: A lock is just a key; Release only your own lock; What a lock cannot promise",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Streams and consumer groups",
+   "before": "covered",
+   "now": "covered",
+   "where": "12-streams.md: Worked example: deliveries on a stream; Consumer groups: share the work, track it; Take over from a crashed worker",
+   "why": ""
+  },
+  {
+   "topic": "Pub/sub and keyspace notifications",
+   "before": "partly",
+   "now": "partly",
+   "where": "12-streams.md: A stream is a log that remembers",
+   "why": "Pub/sub now runs in two terminals beside a stream; keyspace notifications are not there."
+  },
+  {
+   "topic": "Data types and engines built in since Redis 8: JSON documents, search and secondary indexes, time series",
+   "before": "partly",
+   "now": "covered",
+   "where": "05-sets-and-sorted-sets.md: Find an order by what is in it; 17-capstone.md: Go deeper: where to go from here",
+   "why": "JSON.SET, an index with FT.CREATE and FT.SEARCH, and a time series are run on the lab's own Redis."
+  },
+  {
+   "topic": "Vector search, semantic cache and memory for AI apps",
+   "before": "partly",
+   "now": "partly",
+   "where": "17-capstone.md: Go deeper: where to go from here",
+   "why": "One paragraph, nothing to run, and no other course is named."
+  },
+  {
+   "topic": "Measuring speed: latency, throughput, the slow log, slow commands",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-measuring-redis.md: Throughput, four ways; Read the slow log; Your turn: find the slowest command; 17-capstone.md: Gather the facts",
+   "why": ""
+  },
+  {
+   "topic": "Monitoring: INFO, the latency monitor, dashboards and alerts",
+   "before": "partly",
+   "now": "partly",
+   "where": "13-measuring-redis.md: Worked example: what INFO commandstats says; Go deeper: the latency monitor, hot keys, and measuring from the outside; 08-cache-savings.md: What does Redis count by itself?",
+   "why": "INFO is read with care, but the latency monitor is only described, and there is no dashboard and no alert."
+  },
+  {
+   "topic": "Memory: a budget, eviction policies, big keys",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-memory-and-eviction.md: A memory budget: maxmemory; Worked example: how big is that key?; Your turn: evict cache entries, never real data",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Persistence: snapshots and the append-only file",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-persistence.md: Two ways to remember: snapshots and a log; Crash it again, and keep the cart; Your turn: log every write; Snapshots without stopping: BGSAVE",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Backup and a real restore",
+   "before": "partly",
+   "now": "covered",
+   "where": "15-persistence.md: A backup that you have really restored",
+   "why": "A backup is taken with redis-cli --rdb, the data is lost by accident, a second server starts from the copy, and MIGRATE brings the keys back."
+  },
+  {
+   "topic": "Replication",
+   "before": "covered",
+   "now": "covered",
+   "where": "16-replication-and-clusters.md: Replicas: a live copy; Your turn: a live replica; Watch the copy follow",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Automatic failover with Sentinel",
+   "before": "partly",
+   "now": "partly",
+   "where": "16-replication-and-clusters.md: The primary is gone: promote the replica; Go deeper: automatic failover, cluster clients and managed Redis",
+   "why": "Failover by hand is run now; Sentinel, which is the topic, is described and never started."
+  },
+  {
+   "topic": "Redis Cluster: building one, redirects, moving slots",
+   "before": "partly",
+   "now": "partly",
+   "where": "16-replication-and-clusters.md: Clusters: splitting the data; See a cluster refuse; Your turn: keep customer 42 together; Go deeper: automatic failover, cluster clients and managed Redis",
+   "why": "Hash slots, CROSSSLOT and hash tags are run on a cluster of one server; no cluster of several servers is built, and no slot is moved."
+  },
+  {
+   "topic": "Security: passwords, ACL users, TLS, protected mode, dangerous commands",
+   "before": "partly",
+   "now": "covered",
+   "where": "17-capstone.md: Lock the doors: users, passwords, protected mode; Go deeper: where to go from here",
+   "why": "An ACL user with few rights, refused commands, protected mode and a password are run; TLS is run in Go deeper."
+  },
+  {
+   "topic": "Installing, starting and configuring a server; Redis Insight",
+   "before": "partly",
+   "now": "covered",
+   "where": "02-first-keys.md: Your first conversation; 15-persistence.md: Crash a Redis, and lose a cart; Make the settings last",
+   "why": "The learner starts own servers from a config file and keeps a setting with CONFIG REWRITE; the install lines are for home, and Redis Insight has two sentences."
+  }
+ ]
+}
