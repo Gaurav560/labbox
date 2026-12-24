@@ -80,6 +80,55 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
   one. If both sides changed, the page asks which text to keep.
 - Check finds a result also when the learner's code left its last line open (`print(x, end=" ")`): right code was refused
   with "No result reported".
+- Check messages keep their line breaks and may be twice as long: the helpful half of a long message was cut off.
+- "Run in terminal" types the command, and the learner presses Enter. Only the first lesson of a lab said so; the page says
+  it now the first three times ("Press Enter to run it").
+- Preview: when two apps of a lab share a port (the Spring AI lobby screen), the second one could not be picked. The Redis
+  lab's documentation page stayed empty, because the app did not know that it runs behind the Preview's address.
+- The home page's pictures show today's labs (the old ones were from November, some of labs that no longer exist).
+- Drawings: about 60 step drawings with numbers of the old model or of older versions were made again.
+- Browser tests, all in `npm run test:labs`: every chapter of every lab done as a learner; the Preview tab and VS Code in every
+  lab that has them; "Reset lab" followed by the same chapter once more; long terminal output. `LABBOX_LABS_DIR` takes the
+  finished code from another copy of the repository.
+
+**The labs, one line each** (every one moved to today's versions, every lesson command run again, every wrong sentence that was found
+corrected; what a whole new chapter would need is in `COURSE_GAPS.md`)
+
+- **Python from zero**: reading input, `while`, type hints, JSON, dates, patterns, a web request, inheritance, virtual environments
+  and the debugger as steps where they are needed; 73 different right solutions accepted. Stays on Python 3.12 (`DECISIONS.md`).
+- **JavaScript from zero**: Node 26; loops, `switch`, scope, dates, `fetch` and npm in the main lesson; Check no longer refuses an
+  object whose properties stand in another order.
+- **Java from zero**: Java 25; Check judges each task alone and names the line; reading input, methods, generics, comparators, dates,
+  saving to a file and the debugger as steps, each with a small program.
+- **Go from zero**: Go 1.27; Check answers in one to three seconds instead of 11 to 13; generics, closures, workers with timeouts and a
+  project of your own as steps.
+- **Rust from zero**: Rust 1.100.1; serde's withdrawn release replaced; lessons no longer print the answer of the task below them.
+- **SQL from zero**: Postgres 19; a chapter's data can be put back at any time (a reset left tables missing); `UNION`, loading a
+  file, dates and text, many to many, views and totals that are far too big as fourteen steps.
+- **Git without fear**: Git 2.98; the pager no longer traps a beginner; a practice project per chapter; forks, cherry-pick, bisect and
+  a rebase conflict.
+- **Redis in practice**: Redis 8.12; the benchmark no longer ends the lab's Redis; a password and an ACL user, transactions, pub/sub,
+  nearest places, JSON and search; its documentation page opens in the Preview.
+- **Express, a real API**: Node 26; a route that stayed open is closed; ownership, JWT, cookies with CSRF, uploads and the debugger.
+- **FastAPI**: 0.168; the last chapter let two people claim one item at the same moment: rebuilt.
+- **Spring Boot**: 4.2.1 on Java 25; three chapters refused what the lesson itself says; checks test what the task says.
+- **Postgres on call**: four tasks could not be done in the terminal at all; sizes and plans measured again; the last chapters fit the
+  learner's disk space.
+- **System design, a rate limiter**: Redis 8.12, k6 2.4; the start script said that a crashed app was running.
+- **Linux on call**: a watchdog that also cures a frozen app; every command starts in its own folder.
+- **Docker from zero to ship** and **Kubernetes from zero**: Docker comes back after every break; every chapter works when it is
+  opened first; k3s 1.37.
+- **Your own AI agent from scratch**: a grader that catches wrong answers, a trim that keeps the question, a dry run that saves nothing.
+- **RAG and vector databases**: a capstone that filters before it cuts; a collection that stays on disk, agentic RAG, better questions
+  and checked answers.
+- **LangChain**, **LangGraph**, **LangChain4j**, **Spring AI**: today's releases, every answer, count and price captured again with
+  gpt-6-luna; tasks that ask for a decision instead of a copy.
+- **Build MCP servers** and **MCP in production**: Spring AI 2.1.1 and Java 25; two lessons that taught unsafe code corrected; checks
+  that try the safety rules.
+- **Agent security**: every attack measured again on gpt-6-luna; finished code that was itself unsafe repaired.
+- **Evals and observability**: the recorded corpus made again with gpt-6-luna; Phoenix 23, OpenTelemetry's new instrumentation.
+- **Forward Deployed Engineer**: every command runs from anywhere; the log keeps no names; two designs compared, a security review page,
+  a runbook written from real failures, the result in days and rupees.
 
 ## 10 December: Caddy carries the VS Code and Preview websockets (pre-launch item 3)
 
