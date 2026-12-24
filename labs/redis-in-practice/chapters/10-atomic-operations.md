@@ -17,12 +17,12 @@ Allow at most three login codes a minute per phone, and make it impossible to sp
 :::
 
 :::step{type=concept title="Check, then act: the gap"}
-Look at `redeem()` in `10-atomic-operations/app.py`, lines 23 to 34. It reads like perfectly sensible code:
+Look at `redeem()` in `10-atomic-operations/app.py`. It reads like perfectly sensible code:
 
-1. **Read** the balance (line 27).
-2. **Check** it is enough (line 30).
-3. Do some work: confirm the order with the payments service (line 32, 100 ms).
-4. **Spend**: take the coins off (line 33).
+1. **Read** the balance: `balance = int(r.get(key) or 0)`.
+2. **Check** it is enough: `if balance < coins`.
+3. Do some work: confirm the order with the payments service. `time.sleep(0.1)` stands in for that, 100 ms.
+4. **Spend**: take the coins off with `r.decrby(key, coins)`.
 
 Run one request at a time and it is perfect. Run twenty at once, and all twenty do step 1 before any of them
 reaches step 4. All twenty read 500, all twenty pass the check, all twenty spend. This pattern is called
@@ -298,6 +298,113 @@ cd /workspace/10-atomic-operations && for i in 1 2 3; do python3 race.py; done
 Exactly five through, every time, however the requests interleave.
 :::
 
+:::step{type=try title="Several changes at once: MULTI, EXEC and WATCH"}
+Both tasks changed **one** key. Sometimes two keys must change together. Ten boxes of mangoes go from the Kothrud store to
+the Baner store: one number goes down, the other goes up. If the app crashes between the two commands, ten boxes have
+vanished from the books.
+
+Redis can run several commands as **one block**, called a **transaction**. `MULTI` begins it, and `EXEC` ("execute") runs
+it:
+
+```bash run
+redis-cli <<'END'
+MSET stock:kothrud:mangoes 30 stock:baner:mangoes 5
+MULTI
+DECRBY stock:kothrud:mangoes 10
+INCRBY stock:baner:mangoes 10
+EXEC
+END
+```
+
+```text
+OK
+OK
+QUEUED
+QUEUED
+1) (integer) 20
+2) (integer) 15
+```
+
+(The two `END` tell the terminal where the list of commands begins and ends.) The first `OK` belongs to `MSET`, the second
+one to `MULTI`. From then on Redis only writes the commands down, and answers `QUEUED`. `EXEC` runs them all, one after the
+other, with no other client in between, and gives you their answers together. If the connection breaks before `EXEC`,
+nothing is done at all.
+
+Now this chapter's question again: move ten boxes, but **only if** Kothrud has at least ten. Inside a transaction you cannot
+decide that, because a `GET` is only `QUEUED` too. You have to read **before** `MULTI`, and there is the gap again.
+
+`WATCH` makes the gap harmless. It tells Redis: remember this key for me, and if anybody changes it before my `EXEC`, then
+do nothing. In Python, a transaction is the pipeline of chapter 6 without `transaction=False`. This program moves ten boxes.
+At its first attempt, another client sells five of them at the worst possible moment:
+
+```bash run
+python3 - <<'PY'
+import os, redis
+r = redis.Redis(host=os.environ["REDIS_HOST"], decode_responses=True)
+kothrud, baner = "stock:kothrud:mangoes", "stock:baner:mangoes"
+r.mset({kothrud: 30, baner: 5})
+SOLD_MEANWHILE = 5
+
+def move(boxes):
+    attempt = 0
+    while True:
+        attempt += 1
+        with r.pipeline() as pipe:
+            pipe.watch(kothrud)              # tell me if this key changes
+            have = int(pipe.get(kothrud))    # after watch, a read is answered at once
+            print(f"attempt {attempt}: Kothrud has {have}")
+            if have < boxes:
+                return "not enough, nothing moved"
+            if attempt == 1:
+                r.decrby(kothrud, SOLD_MEANWHILE)  # another client is quicker
+            pipe.multi()                     # from here on, commands are only queued
+            pipe.decrby(kothrud, boxes)
+            pipe.incrby(baner, boxes)
+            try:
+                return pipe.execute()
+            except redis.WatchError:
+                print("  somebody changed it, so nothing was done. Once more:")
+
+print(move(10))
+PY
+```
+
+```text
+attempt 1: Kothrud has 30
+  somebody changed it, so nothing was done. Once more:
+attempt 2: Kothrud has 25
+[15, 15]
+```
+
+Follow the two attempts in the code:
+
+1. `pipe.watch(kothrud)` starts the watching. Until `pipe.multi()`, the pipeline sends each command at once, so `pipe.get`
+   gives a real number: 30, which is enough.
+2. `r.decrby(...)` plays the other client. It goes over a connection of its own.
+3. `pipe.multi()` begins the block, and the two changes are queued.
+4. `pipe.execute()` sends the block with `EXEC`. Redis sees that the watched key has changed and does **none** of it.
+   redis-py turns that into a `WatchError`. (In `redis-cli`, `EXEC` answers `(nil)`.)
+5. The loop starts again from the top, with a **new look**. 25 is still enough, nobody disturbs the second attempt, and
+   both stores have 15 boxes.
+
+The new look is the point. Write `SOLD_MEANWHILE = 25` in place of the 5, and run it once more: the second attempt finds 5
+boxes and answers `not enough, nothing moved`. Without `WATCH`, the program would have moved ten boxes although only five
+were left.
+
+This way of working is called **optimistic locking**. Nobody is kept waiting: you hope that nobody comes in between, and
+you try again if somebody did. So which tool when?
+
+| You want to | Use |
+|---|---|
+| change one number | `INCRBY` or `DECRBY`, one command |
+| change several keys together, without a condition | `MULTI` and `EXEC` |
+| read, decide, then change | a script, or `WATCH` and another attempt |
+
+For the last line, take a script when Redis alone can decide, as with "are there enough coins?". For twenty requests at once
+that is twenty runs. With `WATCH`, most of the twenty would clash and start again, some of them many times. `WATCH` is for
+decisions that need your Python code, on keys that seldom change at the same moment.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why is `INCR` followed by a check of the number it returns safe, while `GET`, check, `SET` is not?
@@ -324,12 +431,35 @@ slow script freeze everyone, and Redis does not stop it for you. Keep scripts sm
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: transactions, WATCH, and smarter rate limits"}
-**MULTI and EXEC.** A transaction queues commands and runs them as one block. But inside it you cannot read a
-value and decide on it, because nothing runs until `EXEC`. So for check-then-act, transactions add **WATCH**: you
-`WATCH coins:42`, read it, then `MULTI ... EXEC`. If anyone changed the key between your `WATCH` and your `EXEC`,
-the transaction is cancelled and you try again. That is **optimistic locking**. It works, but under heavy
-contention many requests retry, which is why a script is usually simpler and faster.
+:::step{type=deep-dive title="Go deeper: errors in a transaction, and smarter rate limits"}
+**A Redis transaction takes nothing back.** Databases such as Postgres undo the whole transaction when one step of it
+fails (a **rollback**). Redis does not. Here the middle command fails, because `INCR` cannot count with a name:
+
+```bash run
+redis-cli <<'END'
+SET shop:name Basket
+MULTI
+SET demo:one a
+INCR shop:name
+SET demo:two b
+EXEC
+END
+```
+
+```text
+OK
+OK
+QUEUED
+QUEUED
+QUEUED
+1) OK
+2) (error) ERR value is not an integer or out of range
+3) OK
+```
+
+The commands before and after it were done all the same. So make sure that every key has the right type **before** you start.
+Only a command that Redis cannot even read, such as one with a missing argument, is refused at once. `EXEC` then refuses
+the whole block.
 
 **A command that knows the limit.** Since version 8.8, Redis has `INCREX`, an `INCR` with borders. The login-code limit is
 one command with it:
@@ -373,7 +503,8 @@ You can now:
 - recognise check-then-act races, and reproduce one with many requests at once;
 - build a fixed-window rate limit with `INCR` and an `EXPIRE` on the first hit, answering 429;
 - write a small Lua script and run it with `EVAL`, or from Python with `register_script`;
-- explain why a script is atomic, and why it must stay small.
+- explain why a script is atomic, and why it must stay small;
+- change several keys as one block with `MULTI` and `EXEC`, and use `WATCH` to try again when somebody was quicker.
 
 Next, chapter 11: locks, for work that must happen once and only once.
 

@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from catalogue import PRICES, lookup_price
 
-app = FastAPI()
+app = FastAPI(title="Basket prices on sale day (chapter 9)")
 r = redis.Redis(host=os.environ.get("REDIS_HOST", "redis"), decode_responses=True)
 
 

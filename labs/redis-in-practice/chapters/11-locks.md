@@ -24,9 +24,9 @@ Make sure exactly one customer gets each slot, and that a request can only relea
 :::
 :::
 
-:::step{type=try title="Double booking, live" file="11-locks/app.py" line="18-28"}
-Look at `book()` in `11-locks/app.py`: check that the slot is not booked (line 24), check a rider (line 26, 50 ms),
-store the booking (line 27). Stop another chapter's app if one is still running (**Ctrl+C** in its terminal), and start
+:::step{type=try title="Double booking, live" file="11-locks/app.py" line="31-41"}
+Look at `book()` in `11-locks/app.py`, on the right. It looks whether the slot is booked (`r.exists`), checks that a rider is
+free (`time.sleep(0.05)` stands in for that, 50 ms), and stores the booking (`r.set`). Stop another chapter's app if one is still running (**Ctrl+C** in its terminal), and start
 this chapter's:
 
 ```bash run
@@ -151,12 +151,19 @@ Run `python3 book_race.py`: it should tell exactly one customer yes, every time.
 The usual slip: comparing the answer of `r.set(...)` with `False`. When the lock is taken, redis-py answers `None`, not
 `False`, so that test is never true and nobody is turned away. `if not r.set(...)` treats `None` as "did not get it".
 
-Check also refuses a lock without a lifetime: it works until the day a request crashes while holding it, and then the
-slot is blocked for ever. One mistake Check cannot see, so watch for it yourself: a release outside `finally`. An error
-while booking would then leave the lock behind for its full lifetime.
+Three more mistakes are easy to make, because the race looks fine with them. Check looks for each one in the commands that
+your app sends to Redis:
+
+- **The slot is looked at before the lock is taken**, and not again under it. Thirty requests in the same instant go well.
+  But a customer who comes a few milliseconds later can look while the slot is still free, get the lock when the first
+  booking is done, and book the slot a second time.
+- **The lock has no lifetime, or a far too long one.** That works until the day a request crashes while holding it, and then
+  the slot is blocked. (`px` counts milliseconds and `ex` counts seconds, so `ex=2000` is more than half an hour.)
+- **The release stands outside `finally`.** A booking that ends early, with an error or with a 409, then leaves its lock
+  behind.
 :::
 
-:::step{type=concept title="Release only your own lock" file="11-locks/app.py" line="35-41"}
+:::step{type=concept title="Release only your own lock" file="11-locks/app.py" line="18-28"}
 Look at `release_lock()` on the right, an endpoint other Basket services use to release a lock they took. It
 deletes the lock, whoever holds it. Try it. Worker A takes `lock:report` with the token `token-A`. Then worker B, whose own
 lock expired long ago, asks to release with `token-B`:
@@ -218,7 +225,8 @@ that returns 1 or 0 becomes `True` or `False` with `bool(...)`.)
 
 Use the same script in `book()`'s `finally` too, with the token you made there. Then try the token-B release from the step
 before again: the lock should survive. Press **Check**: it sets a lock for token-A, releases with token-B (the lock must
-stay), then with token-A (it must go).
+stay), then with token-A (it must go). Then it lets the lock of a slow booking change hands, and looks whether `book()`
+leaves the new owner's lock alone.
 
 The usual slip is to read the lock with `GET` in Python and to delete it with a second command. The right owner gets the
 right answers, and the gap is still there. Check looks at the commands your app sends, and asks for one step.
@@ -273,6 +281,131 @@ OK
 `0`: not B's lock, nothing deleted. `1`: deleted. On a server that has it, this one line replaces the script. On older
 servers the script is still the way, and it is the pattern for every "only if it is still mine" that has no command of
 its own.
+
+In real Python code you will often meet the lock ready made, because redis-py has one: `r.lock(...)`. Two workers want the
+same one:
+
+```bash run
+python3 - <<'PY'
+import os, redis
+r = redis.Redis(host=os.environ["REDIS_HOST"], decode_responses=True)
+r.delete("lock:report")
+first = r.lock("lock:report", timeout=2, blocking=False)
+second = r.lock("lock:report", timeout=2, blocking=False)
+print("first:", first.acquire(), "second:", second.acquire())
+print(r.get("lock:report"), "for", r.pttl("lock:report"), "ms")
+first.release()
+print("second, after the release:", second.acquire())
+PY
+```
+
+```text
+first: True second: False
+dc34b239c6704327b7671e7413158617 for 1994 ms
+second, after the release: True
+```
+
+Inside is what you have just written yourself: a random token (yours is another one), `SET` with `NX` and a lifetime
+(`timeout=2`), and a script that releases the lock only if the token is still the same. `blocking=False` means "tell me at
+once"; without it, `acquire()` waits until the lock is free. `first.extend(5)` asks for more time. Now that you know what it
+does, you can use it with a good conscience.
+:::
+
+:::step{type=concept title="What a lock cannot promise"}
+Your lock does its job, and most systems never need more. But it has three weak spots. They show up seldom, and always on a
+bad day. All three end in the same way: somebody **writes** who no longer has the lock.
+
+**1. The work takes longer than the lock lives.** The lock is gone after 2 seconds. If the rider check takes 5 seconds one
+evening, the next customer gets the lock while the first booking is still running. You can choose a lifetime far above the
+usual time of the work, and you can ask for more time while you work, with the script above. Both make it rarer.
+
+**2. The program stands still.** A whole program can stop for seconds and not know it: the computer has too little memory
+and is busy moving programs to the disk, or a virtual machine is being moved to another host. Then it wakes up and goes on
+with its next line, and the next line writes. To look "is it still my lock?" just before the write does not help. The program
+can stop exactly between the look and the write.
+
+**3. Redis itself dies.** Many companies run a second Redis, a **replica**. It gets a copy of every write, and can take over
+when the first one fails (chapter 16). But the copy travels **after** the answer, so this can happen:
+
+:::trace{title="a lock that gets lost when the replica takes over"}
+| moment | first Redis | replica | note |
+|---|---|---|---|
+| Asha takes the lock | lock: asha | empty | Redis answers OK. The copy is still on its way. |
+| the first Redis dies | gone | empty | The copy never arrived. |
+| the replica takes over | gone | empty | It knows nothing about Asha's lock. |
+| Ravi takes the lock | gone | lock: ravi | OK again. Now two customers believe that they hold it. |
+:::
+
+The cure is not a better lock. The place where the result is **written** must look as well. So give every lock a number that
+grows with each lock handed out: 1, 2, 3. This number is called a **fencing token**. Whoever writes sends the number along,
+and the database remembers the highest one it has seen. A write with a lower number comes from somebody whose time is over,
+and is refused.
+
+Here it is for Basket's 6 pm slot. Asha's app takes the lock for one second, and then stands still for 1.2 seconds. The
+database is SQLite, a small one that comes with Python. It takes the place of Postgres here:
+
+```bash run
+python3 - <<'PY'
+import os, sqlite3, time, uuid, redis
+r = redis.Redis(host=os.environ["REDIS_HOST"], decode_responses=True)
+db = sqlite3.connect(":memory:")  # a small database inside this program, in place of Postgres
+db.execute("CREATE TABLE slots (slot INTEGER, customer TEXT, fence INTEGER)")
+db.execute("INSERT INTO slots VALUES (1800, NULL, 0)")
+
+# In one step: take the lock for ARGV[2] ms, and draw the next number. 0 means that somebody else has the lock.
+TAKE = r.register_script("""
+if redis.call('SET', KEYS[1], ARGV[1], 'NX', 'PX', ARGV[2]) then
+  return redis.call('INCR', KEYS[2])
+end
+return 0
+""")
+
+def take(customer):
+    number = TAKE(keys=["lock:demo:1800", "fence:demo:1800"], args=[uuid.uuid4().hex, 1000])
+    print(f"{customer}: the lock, with number {number}" if number else f"{customer}: somebody has the lock")
+    return number
+
+def store(customer, number):
+    change = db.execute("UPDATE slots SET customer = ?, fence = ? WHERE slot = 1800 AND fence < ?",
+                        (customer, number, number))
+    print(f"{customer}: writes with number {number},", "stored" if change.rowcount else "REFUSED")
+
+asha = take("asha")
+ravi = take("ravi")
+time.sleep(1.2)       # asha's app stands still, for longer than her lock lives
+ravi = take("ravi")
+store("ravi", ravi)
+store("asha", asha)   # now it wakes up, and goes on where it stopped
+print("in the database:", db.execute("SELECT customer, fence FROM slots").fetchone())
+PY
+```
+
+```text
+asha: the lock, with number 1
+ravi: somebody has the lock
+ravi: the lock, with number 2
+ravi: writes with number 2, stored
+asha: writes with number 1, REFUSED
+in the database: ('ravi', 2)
+```
+
+Look at two places in the program:
+
+- `TAKE` is a script like yours with one line more. It takes the lock **and** draws the next number, in one step. In two
+  steps, the app could stand still in between and draw its number too late.
+- In `store()`, the condition is a part of the write: `WHERE slot = 1800 AND fence < ?`. The row changes only when the new
+  number is higher than the stored one. When Asha's app wakes up and writes with number 1, a 2 is already there.
+
+(Run it again, and the numbers are 3 and 4: the counter in Redis only ever grows.)
+
+For a booking there is a guard that is simpler still. Let the database allow each slot only once (`UNIQUE` in Postgres), and a
+second booking is impossible, whatever happens to the lock. The lock is still worth having: it saves useless work, and it
+gives a quick and friendly no. That is the rule to take with you: **use the lock to avoid trouble, and a rule in the database
+where a mistake costs money.**
+
+You will also read about **Redlock**. There the app takes the same lock on several independent Redis servers, usually five, and
+needs at least three of them. That helps against the third weak spot, not against the first two. Experts have argued since
+2016 about how safe it is. The Redis documentation links to both sides, and recommends fencing tokens.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -323,7 +456,8 @@ You can now:
 - explain why check-then-act across slow work needs a lock, and why a Redis lock works across many servers;
 - take a lock with `SET key token NX PX ms`, and answer 409 when someone else holds it;
 - release a lock safely with a compare-and-delete script, so you never remove someone else's lock;
-- name the limits of a single Redis lock: expiry during slow work, failover, and paused processes.
+- name the limits of a single Redis lock (slow work, a program that stands still, a failover), and guard the write itself
+  with a fencing token or a rule in the database.
 
 That completes the app chapters for now. Next, chapter 12: streams, for orders that must never be lost.
 

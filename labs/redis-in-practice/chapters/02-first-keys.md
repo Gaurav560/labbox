@@ -91,6 +91,36 @@ Two small rules to notice. Commands are not case sensitive: `get` works as well 
 
 Typing `redis-cli` before every command gets tiring. Type `redis-cli` on its own to open an interactive prompt,
 then type commands one after another. `exit` leaves it. The lessons show interactive commands with a `>` in front.
+
+**For later: a Redis on your own computer.** This course does not need one, because the lab's Redis is already running. So you
+can skip these lines now and come back to them. If you want one at home, this is the shortest way wherever Docker is installed,
+on Windows, macOS or Linux:
+
+```bash
+docker run -d --name redis -p 127.0.0.1:6379:6379 redis:8.12.2
+docker exec -it redis redis-cli
+```
+
+The first line downloads and starts the same version as in this lab, and lets only your own computer reach it (chapter 17 shows
+why that matters). The second line opens the prompt you know. Without Docker, on a Mac with Homebrew, it is
+`brew install redis` and then `brew services start redis`. On Ubuntu and Debian, tell the system about Redis's own package list
+first, then install:
+
+```bash
+sudo apt-get install lsb-release curl gpg
+curl -fsSL https://packages.redis.io/keys/deb | sudo gpg --dearmor --yes -o /usr/share/keyrings/redis-archive-keyring.gpg
+sudo chmod 644 /usr/share/keyrings/redis-archive-keyring.gpg
+echo "deb [signed-by=/usr/share/keyrings/redis-archive-keyring.gpg] https://packages.redis.io/deb $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/redis.list
+sudo apt-get update
+sudo apt-get install redis
+```
+
+(Many older guides fetch the key from `packages.redis.io/gpg`. That key is no longer safe and was withdrawn in December 2026, so
+do not use those lines.)
+
+And if you like windows better than a prompt: **Redis Insight** is Redis's own program for looking at keys and changing them. It is
+in the Microsoft Store, in Apple's store, and on Snapcraft and Flathub for Linux, and it finds a Redis on the same computer by
+itself. (It cannot see the lab's Redis, which nobody outside the lab can reach.)
 :::
 
 :::step{type=example title="Worked example: one key, from start to finish"}
@@ -357,7 +387,8 @@ You can now:
 - explain Redis as one shared dictionary on a server, kept in memory;
 - store, read, check and delete keys with `SET`, `GET`, `EXISTS` and `DEL`, and read `(nil)` correctly;
 - count safely with `INCR`, `INCRBY` and `DECRBY`, and explain why Redis never loses a count;
-- name keys with colons, and find them with `--scan` instead of `KEYS`.
+- name keys with colons, and find them with `--scan` instead of `KEYS`;
+- start a Redis on your own computer when you want one.
 
 Next, chapter 3: keys that expire on their own, for login codes and sessions.
 

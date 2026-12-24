@@ -3,14 +3,15 @@ version: 2
 title: Redis in practice
 subtitle: Why Redis exists, what it saves, and how to run it, from your first SET to production incidents, on a real Redis.
 description: "Learn Redis from the beginning: why it was built and what a millisecond is worth, keys, expiry, hashes,
-  lists, sets and sorted sets, Redis from Python, caching and what it saves in seconds and rupees, stampedes,
-  atomic operations, locks, streams, measuring performance, memory, persistence, replication and clusters, by
-  building Basket, a 10-minute grocery delivery app, on a real Redis server."
+  lists, sets and sorted sets, places, JSON documents and search, Redis from Python, caching and what it saves in seconds
+  and rupees, stampedes, atomic operations and transactions, locks, streams, measuring performance, memory, persistence and
+  a backup you restore, replication and clusters, users and access rules, by building Basket, a 10-minute grocery delivery
+  app, on a real Redis server."
 language: python
 track: databases
 tags: [redis, python, caching, performance]
 level: beginner
-estimated_minutes: 780
+estimated_minutes: 845
 cover_scene: "A grocery delivery app's backend: a glowing red Redis cube beside a server, a stopwatch showing under one millisecond, delivery bags on a shelf."
 cover: cover.svg
 cover_credit: { by: "Logos: redis,python", source: "devicon (MIT)" }
@@ -33,7 +34,11 @@ workspace:
   mount_path: /workspace
   shell: /bin/bash
   network: lab
-  env: { REDIS_HOST: redis }
+  env:
+    REDIS_HOST: redis
+    # The Preview tab shows the app on port 8000 under this address, and FastAPI's /docs page must know it. uvicorn reads
+    # the setting by itself, so no command and no app.py needs it (FastAPI's own root_path parameter is deprecated).
+    UVICORN_ROOT_PATH: /preview/redis-in-practice/8000
 preview:
   - { name: "Basket API", port: 8000, path: "/docs" }
 services:
@@ -225,7 +230,7 @@ chapters:
 - id: 04-sets-and-sorted-sets
   title: Sets and sorted sets
   file: chapters/05-sets-and-sorted-sets.md
-  minutes: 45
+  minutes: 55
   setup:
   - bash
   - /lab/setup/05.sh
@@ -298,7 +303,7 @@ chapters:
 - id: 06-caching-for-real
   title: Caching
   file: chapters/07-caching.md
-  minutes: 50
+  minutes: 55
   folder: 07-caching
   tasks:
   - id: price_cache
@@ -388,7 +393,7 @@ chapters:
 - id: 07-atomic-operations
   title: Atomic operations
   file: chapters/10-atomic-operations.md
-  minutes: 45
+  minutes: 55
   folder: 10-atomic-operations
   tasks:
   - id: otp_limit
@@ -419,7 +424,7 @@ chapters:
 - id: 08-distributed-locks
   title: Locks
   file: chapters/11-locks.md
-  minutes: 45
+  minutes: 55
   folder: 11-locks
   tasks:
   - id: book_once
@@ -447,7 +452,7 @@ chapters:
 - id: 09-streams
   title: Streams and consumer groups
   file: chapters/12-streams.md
-  minutes: 45
+  minutes: 50
   setup:
   - bash
   - /lab/setup/12.sh
@@ -558,7 +563,7 @@ chapters:
 - id: 11-persistence
   title: Persistence
   file: chapters/15-persistence.md
-  minutes: 50
+  minutes: 60
   folder: 15-persistence
   setup:
   - bash
@@ -594,7 +599,7 @@ chapters:
 - id: 12-scaling
   title: Replication and clusters
   file: chapters/16-replication-and-clusters.md
-  minutes: 45
+  minutes: 50
   setup:
   - bash
   - /lab/setup/16.sh
@@ -622,7 +627,7 @@ chapters:
 - id: 13-production-capstone
   title: 'Capstone: production is slow'
   file: chapters/17-capstone.md
-  minutes: 50
+  minutes: 60
   folder: 17-capstone
   setup:
   - bash

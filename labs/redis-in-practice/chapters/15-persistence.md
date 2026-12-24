@@ -375,6 +375,93 @@ redis-cli -h localhost -p 7000 SHUTDOWN
 ```
 :::
 
+:::step{type=try title="A backup that you have really restored"}
+The log and the snapshots help when Redis **stops**. They do not help against a mistake. When somebody deletes a cart, the
+deletion is a write like any other: a moment later it stands in the log, and the next snapshot has no cart either. And if the
+disk dies, both die with it. For these two cases you need a **backup**: a copy from an earlier moment, kept on another
+computer.
+
+`redis-cli --rdb` asks a running server for a fresh snapshot, and writes it to a file on **your** machine. Give Basket's
+Redis a cart, then take a backup:
+
+```bash run
+redis-cli HSET cart:77 eggs 12 bread 1
+redis-cli --rdb /tmp/basket.rdb
+```
+
+```text
+(integer) 2
+sending REPLCONF capa eof
+sending REPLCONF rdb-only 1
+SYNC sent to master, writing bytes of bulk transfer until EOF marker to '/tmp/basket.rdb'
+Transfer finished with success after 229 bytes
+```
+
+The last line is the one that counts. (`master` is the older word for the main server. Your file may be bigger: it holds all
+the keys that are there.) Now the accident. Somebody deletes the wrong cart:
+
+```bash run
+redis-cli DEL cart:77
+redis-cli HGETALL cart:77
+```
+
+```text
+(integer) 1
+(empty array)
+```
+
+Is the backup any good? You only know when you have read it. But never load an old backup into the running server to find
+out. It would replace everything that has changed since. Give the file to a small server of your own, on port 7001:
+
+```bash run
+cd /tmp && redis-server --port 7001 --bind 127.0.0.1 --dir /tmp --dbfilename basket.rdb --save "" --daemonize yes --logfile restore.log
+sleep 1
+redis-cli -h localhost -p 7001 HGETALL cart:77
+```
+
+```text
+1) "eggs"
+2) "12"
+3) "bread"
+4) "1"
+```
+
+At its start, Redis loads the file that `--dir` and `--dbfilename` name, and there is the cart. (`--save ""` keeps this server
+from ever writing over your backup.) One command copies the lost key back to Basket's Redis:
+
+```bash run
+redis-cli -h localhost -p 7001 MIGRATE redis 6379 cart:77 0 5000 COPY
+redis-cli HGETALL cart:77
+redis-cli -h localhost -p 7001 SHUTDOWN NOSAVE
+```
+
+```text
+OK
+1) "eggs"
+2) "12"
+3) "bread"
+4) "1"
+```
+
+`MIGRATE` sends a key to another server: its host and port, the key, `0` for the first database there, and 5000 milliseconds
+as the longest wait. `COPY` leaves the key here as well. So the cart is back, and nothing else in Basket's Redis was touched.
+
+**When the whole server is lost**, a new one must start with the backup. Remember the trap from the step before: with
+`appendonly yes`, Redis starts from the log and does not look at `dump.rdb`. Since version 8.10 one line in the configuration
+file goes around it: `preload-file rdb:/tmp/basket.rdb` loads exactly this file, whatever else is switched on. Take the line out
+again after the first start. We left it in and restarted once more: Redis loaded the backup again, and everything written
+since the restore was gone. (On an older server, start without the log and with the backup as `dump.rdb`, then switch the log on
+with `CONFIG SET appendonly yes`.)
+
+**How often, and where to?** Redis's own advice is a snapshot every hour, kept for two days, and one every day, kept for a month
+or two. At least one copy a day goes to a place outside the building, such as the storage of a cloud provider. And restore one
+now and then, as you have just done. A backup that nobody has ever read is only a hope.
+
+(Does the small server not answer? Look at the end of `/tmp/restore.log`. If it speaks of `AUX module data`, the documents of
+chapter 5 are still in Basket's Redis, and this small server has neither JSON nor search. Type
+`redis-cli FT.DROPINDEX idx:orders DD`, and take the backup once more.)
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why does `BGSAVE` not stop Redis from serving clients while it writes the snapshot?
@@ -421,7 +508,8 @@ You can now:
 - choose an `appendfsync` setting from how much loss is acceptable, and know why `everysec` is the usual one;
 - check whether a server is safe to restart from `INFO persistence`;
 - take a snapshot without blocking with `BGSAVE`, read and write a `save` schedule, and make settings survive a restart with
-  `CONFIG REWRITE`.
+  `CONFIG REWRITE`;
+- take a backup with `redis-cli --rdb`, look into it with a small server, and bring one lost key or a whole server back.
 
 Next, chapter 16: a second Redis that copies the first, and spreading data over many servers.
 

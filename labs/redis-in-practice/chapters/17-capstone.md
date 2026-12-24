@@ -70,11 +70,11 @@ for a while. Play the evening again with `basket-data 17` in the terminal, then 
 :::
 
 :::step{type=concept title="SCAN: walk the keys in small steps"}
-The dashboard's command is `KEYS session:*`, in line 21 on the right. It has to look at **every key in the database** to
-find the matching ones, and it does it as one command. Here that is 30,000 keys, in a few milliseconds. The time grows in
-step with the number of keys: by the same rate, a Redis with 10 million keys would need about a second, every few seconds,
-with nobody else served meanwhile. That is why the official documentation warns against `KEYS` in production, and why many
-companies forbid it.
+The dashboard's command is `KEYS session:*`. In the code on the right it is `r.keys("session:*")`. It has to look at
+**every key in the database** to find the matching ones, and it does it as one command. Here that is 30,000 keys, in a few
+milliseconds. The time grows in step with the number of keys: by the same rate, a Redis with 10 million keys would need about a
+second, every few seconds, with nobody else served meanwhile. That is why the official documentation warns against `KEYS` in
+production, and why many companies forbid it.
 
 **SCAN** finds the same keys in **small pieces**. Each call looks at a small batch of keys and returns two things: a
 **cursor**, a number that says where to continue, and the matching keys from that batch. Start with cursor `0`, and look at
@@ -312,11 +312,122 @@ what. Here is this one, as you would write it:
 | **Cause** | Two O(N) commands on the single Redis thread: the dashboard's `KEYS session:*` every few seconds, and a nightly report's `HGETALL` over `analytics:raw`, a hash with 150,000 fields. |
 | **How it was found** | `SLOWLOG GET`, confirmed with `HLEN`, `MEMORY USAGE` and `INFO commandstats`. |
 | **Fix** | The dashboard counts with `SCAN`; the unused key was removed with `UNLINK`. |
-| **So it does not happen again** | Take `KEYS` away from the app: with a user of its own and the access rule `ACL SETUSER app -keys`, Redis refuses the command. Keep collections bounded (trim, TTLs, one key per day). Keep the slow log on (chapter 13) and alert on it. |
-
-(ACL is short for access control list: which user may run which command, on which keys.)
+| **So it does not happen again** | Give the dashboard a user of its own that cannot run `KEYS` (the next step does it). Keep collections bounded (trim, TTLs, one key per day). Keep the slow log on (chapter 13) and alert on it. |
 
 Notice what the fix did **not** need: a bigger server, a restart, or a guess. Measure, find, fix, prevent.
+:::
+
+:::step{type=try title="Lock the doors: users, passwords, protected mode"}
+The dashboard only wants to count sessions. Yet it could do anything it likes to Basket's Redis, because it comes in like
+everybody else:
+
+```bash run
+redis-cli ACL WHOAMI
+redis-cli ACL LIST
+```
+
+```text
+"default"
+1) "user default on nopass sanitize-payload ~* &* +@all"
+```
+
+You have been the user `default` all the time: without a password (`nopass`), allowed to touch every key (`~*`) with every
+command (`+@all`). (`&*` stands for all pub/sub channels. `sanitize-payload` is a safety check inside Redis that you can leave
+alone.) One wrong line in the dashboard, and all carts are gone. An **ACL**, an access control list, says which user may run
+which command, on which keys. Make a user for the dashboard:
+
+```bash run
+redis-cli ACL SETUSER dashboard on '>only-counting' '~session:*' +scan +ttl
+```
+
+```text
+OK
+```
+
+`on` means that this user may sign in, and `>` stands before the password. `~session:*` names the keys it may use, and `+scan`
+and `+ttl` are its only two commands. A new user may do **nothing** until you allow it, so you do not have to think of everything
+that is dangerous. Come in as the dashboard, and try three things. (`D` is only a short name for the long beginning of each
+command, with the user and the password. `--no-auth-warning` leaves out the reminder that a password in a command line can be
+seen by others.)
+
+```bash run
+D="redis-cli --user dashboard --pass only-counting --no-auth-warning"
+$D TTL session:s1
+$D TTL cart:42
+$D KEYS session:s1
+```
+
+```text
+(integer) -1
+(error) NOPERM No permissions to access a key
+(error) NOPERM User dashboard has no permissions to run the 'keys' command
+```
+
+The time of a session, yes. The time of a cart, no: right command, wrong key. And `KEYS` is refused before it runs, so tonight's
+incident cannot come back from here. For the really dangerous commands, ask without running them:
+
+```bash run
+redis-cli ACL DRYRUN dashboard SCAN 0
+redis-cli ACL DRYRUN dashboard FLUSHALL
+```
+
+```text
+OK
+"User dashboard has no permissions to run the 'flushall' command"
+```
+
+(`FLUSHALL` deletes everything in Redis.) `redis-cli ACL LOG` lists what was refused, and to whom. An entry you do not expect
+there is worth a look. In `app.py` the user stands in the line that makes the client:
+
+```python
+r = redis.Redis(host="redis", username="dashboard", password=os.environ["REDIS_PASSWORD"], decode_responses=True)
+```
+
+The password comes from outside the code, so that it never lands in Git. (Leave your app as it is here. A user made with
+`SETUSER` is forgotten at a restart, like a `CONFIG SET`, and the lab's Redis restarts after a break. A server with a
+configuration file keeps its users with `CONFIG REWRITE`.) In a company, the last step is to give `default` a password as well, or
+to switch it off. Do not do that here: this course and Check come in through it.
+
+**Who can reach the server at all?** In 2016 the security company Duo counted more than 18,000 Redis servers that stood open to
+the whole internet, without a password. On about 13,000 of them it found the traces of an attack. Against this, Redis has a guard
+called **protected mode**. A small server of your own shows it:
+
+```bash run
+cd /tmp && redis-server --port 7004 --protected-mode yes --save "" --daemonize yes --logfile open.log
+sleep 1
+redis-cli -h localhost -p 7004 PING
+redis-cli -h workspace -p 7004 PING | cut -c1-140
+```
+
+```text
+PONG
+DENIED Redis is running in protected mode because protected mode is enabled and no password is set for the default user. In this mode connec
+```
+
+`localhost` is the machine talking to itself. `workspace` is its name on the lab's network, so the second `PING` arrives the way a
+stranger's would. (The message goes on for a while, with advice; `cut` keeps its first 140 letters.) With a password, the
+stranger is only asked for it:
+
+```bash run
+redis-cli -h localhost -p 7004 ACL SETUSER default '>a-long-password'
+redis-cli -h workspace -p 7004 PING
+redis-cli -h workspace -p 7004 -a a-long-password --no-auth-warning PING
+redis-cli -h localhost -p 7004 -a a-long-password --no-auth-warning SHUTDOWN NOSAVE
+```
+
+```text
+OK
+(error) NOAUTH Authentication required.
+PONG
+```
+
+Protected mode is on by default, with one exception that you should know: the official Docker image switches it off, because in a
+container every visitor comes from outside. That is why you had to ask for it above, and why Basket's Redis does without. So with
+Docker, the door is your job: publish the port for your own computer only (`-p 127.0.0.1:6379:6379`, as in chapter 2), never for
+the whole internet, and set a password.
+
+One thing is still open. Between the app and Redis everything travels in plain text, the password too. Inside one private network
+many teams accept that. Beyond it you need **TLS**, the encryption that https uses: "Go deeper" starts an encrypted Redis.
 :::
 
 :::step{type=try title="Before you go home: look around once more"}
@@ -395,9 +506,56 @@ Name a kind of data you would not keep only in Redis, and explain why.
 :::step{type=deep-dive title="Go deeper: where to go from here"}
 You have covered what most teams use Redis for every day. Some directions for later:
 
-**More types and features.** JSON documents you can update field by field, full-text search and secondary indexes, time
-series, and probabilistic structures such as Bloom filters. They used to be a separate download called Redis Stack. Since
-version 8 they are part of Redis itself, so the server in this lab has them too.
+**An encrypted Redis (TLS).** The server needs a certificate, a file that proves who it is, and a key that belongs to it. In a
+company both come from the team that runs the network. For a try you can make them yourself, and start a small server that takes
+only encrypted connections:
+
+```bash run
+cd /tmp && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=localhost -days 30 -keyout key.pem -out cert.pem
+redis-server --port 0 --tls-port 7006 --tls-cert-file cert.pem --tls-key-file key.pem --tls-auth-clients no --save "" --daemonize yes --logfile tls.log
+sleep 1
+redis-cli -h localhost -p 7006 PING
+redis-cli --tls --cacert cert.pem -h localhost -p 7006 PING
+redis-cli --tls --cacert cert.pem -h localhost -p 7006 SHUTDOWN NOSAVE
+```
+
+```text
+-----
+Error: Connection reset by peer
+PONG
+```
+
+(The `-----` comes from `openssl`.) `--port 0` closes the ordinary door. The first `PING` speaks plain Redis, and the server hangs
+up. The second one encrypts, and checks the server against the certificate. In redis-py the same is
+`redis.Redis(host=..., port=..., ssl=True, ssl_ca_certs="cert.pem")`. Managed Redis services switch TLS on for you.
+
+**More types and features.** Chapter 5 used JSON documents with a search index. The same server can do more. A **time series**
+keeps one number for each moment, and works out averages by itself. Here are three temperatures of the Baner store's cold room,
+at midnight, half past twelve and one o'clock, and then the average of each hour:
+
+```bash run
+redis-cli TS.ADD temp:baner 0 4.1
+redis-cli TS.ADD temp:baner 1800000 4.5
+redis-cli TS.ADD temp:baner 3600000 9.2
+redis-cli TS.RANGE temp:baner - + AGGREGATION avg 3600000
+redis-cli DEL temp:baner
+```
+
+```text
+(integer) 0
+(integer) 1800000
+(integer) 3600000
+1) 1) (integer) 0
+   2) 4.3
+2) 1) (integer) 3600000
+   2) 9.2
+(integer) 1
+```
+
+(Times are in milliseconds, and `3600000` is one hour. A real sensor sends `'*'` as the time, which means "now".) 4.3 degrees in
+the first hour, 9.2 in the second: somebody has left the door open. A **Bloom filter** answers "have I seen this before?" for
+millions of names in very little memory. Its yes is now and then wrong, its no never. Before version 8 all this was a separate
+download called Redis Stack.
 
 **Vector search.** Redis can store embeddings (lists of numbers that describe text or images) and find the most
 similar ones fast, which is how many AI apps add "search by meaning" and caching of model answers. A cache in front of a
@@ -406,8 +564,8 @@ slow, paid AI model is chapters 7 and 8 all over again, with bigger savings.
 **Client-side caching.** Redis 6 added a protocol (RESP3 with tracking) that lets apps keep a copy of hot keys in
 their own memory, and Redis tells them when a key changes, removing even the round trip.
 
-**Running it yourself versus managed.** Self-hosting means owning upgrades, failover, backups and security
-(passwords and ACLs, TLS, never exposing port 6379 to the internet). Managed services do most of that for a fee.
+**Running it yourself versus managed.** Self-hosting means owning upgrades, failover, backups and security.
+Managed services do most of that for a fee.
 Either way, the questions in this course are the ones you will be asked: what does it save, what does it cost,
 what happens when it is full, and what happens when it dies.
 :::
@@ -418,7 +576,9 @@ You can now:
 - investigate a slow Redis from facts: `SLOWLOG GET`, `INFO commandstats`, `HLEN` and its relatives, `MEMORY USAGE`;
 - replace `KEYS` with `SCAN` (`scan_iter` in Python), and explain the trade-off;
 - remove a big key without freezing Redis, with `UNLINK`;
-- write a blameless post-mortem: what happened, cause, how it was found, fix, and prevention.
+- write a blameless post-mortem: what happened, cause, how it was found, fix, and prevention;
+- give each app a Redis user of its own with only the commands and keys it needs, and keep strangers out with protected mode, a
+  password and TLS.
 
 You have finished Redis in practice: from why a millisecond matters, through caching that pays for itself, to
 running Redis in production. Well done.

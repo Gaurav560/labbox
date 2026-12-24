@@ -20,7 +20,7 @@ Serve customer profiles straight from Redis, and make a 2000 row import fast by 
 Python talks to Redis through a **client library** called `redis-py` (you import it as `redis`). It is already
 installed in this lab. Look at `hello_redis.py`, on the right.
 
-**Line 10** creates the client, the object through which your program talks to Redis:
+This line, near the top, creates the client, the object through which your program talks to Redis:
 
 ```python
 r = redis.Redis(host=os.environ.get("REDIS_HOST", "redis"))
@@ -34,15 +34,15 @@ You make this object **once**, at the top of your program, and use it everywhere
 small **pool** of open connections. It opens the first one when you send your first command, and then uses it again and
 again, because opening a new network connection for every command would cost more than the command itself.
 
-**Lines 12 and 13** are the `SET` and `GET` you know, as Python methods: every Redis command is a method with the
+`r.set(...)` and `r.get(...)` are the `SET` and `GET` you know, as Python methods: every Redis command is a method with the
 same name in lower case (`r.incr`, `r.hset`, `r.zadd`, and so on). One name is different: `DEL` is `r.delete(...)`, because
 `del` is already a word of the Python language itself.
 
 Now the surprise. By default, redis-py gives you **bytes**, not text, because a Redis value can be any bytes at
-all. **Line 16** makes a second client with `decode_responses=True`, which turns every answer into a normal Python
-`str`. The Basket apps always use that.
+all. So the program then makes a second client, this time with `decode_responses=True`, which turns every answer into a
+normal Python `str`. The Basket apps always use that.
 
-**Line 18** asks for a key that does not exist. In `redis-cli` that was `(nil)`; in Python it is `None`.
+The last line asks for a key that does not exist. In `redis-cli` that was `(nil)`; in Python it is `None`.
 :::
 
 :::step{type=try title="Run it" file="06-redis-from-python/hello_redis.py" line="13-18"}
@@ -63,7 +63,7 @@ None
 2. The second line is the same value as a normal `str`.
 3. The third is `None`: no such key.
 
-Try changing line 12 to store your own name, and run it again.
+Try it with your own name: change the text in `r.set("greeting", ...)`, and run it again.
 :::
 
 :::step{type=example title="Worked example: a hash, as Python sees it"}
@@ -95,7 +95,7 @@ Point 3 matters for an API: a client that receives `"orders": "8"` and adds one 
 give numbers their real type before they leave your app.
 :::
 
-:::step{type=try title="Start the app" file="06-redis-from-python/app.py" line="18-22"}
+:::step{type=try title="Start the app" file="06-redis-from-python/app.py" line="29-33"}
 Now the real app. `app.py` is a small web API built with **FastAPI**: each function with `@app.get(...)` or
 `@app.post(...)` above it answers one URL. Start it in the terminal, from this chapter's folder:
 
@@ -117,11 +117,14 @@ restarts it whenever you save a file in the folder, so you never have to do that
 complete" is the line to wait for.
 
 This terminal is now busy with the app. Leave it running, and open a **second terminal** (the + button) to call it.
-First give Asha a profile, then ask the API for it:
+First give Asha a profile:
 
 ```bash run
 redis-cli HSET customer:42 name Asha orders 8 tier gold
 ```
+
+Now ask the API for it, with `curl`. This program sends a web request from the terminal and prints the answer. Without
+anything else it sends a **GET**, the request a browser sends when it opens a page:
 
 ```bash run
 curl -i localhost:8000/customers/42
@@ -137,9 +140,23 @@ content-type: application/json
 {"detail":"Not written yet"}
 ```
 
-`-i` makes curl show the first lines of the answer too. **501** means "not implemented": look at lines 18 to 22 on the
-right, the function only raises an error. That is your first task. (You can also open the API's own page, **Basket API** in
-the preview, to try every endpoint in the browser.)
+`-i` makes curl show the first lines of the answer too. **501** means "not implemented": look at `customer()` on the right,
+the function only raises an error. That is your first task.
+
+Look at the first terminal as well. `uvicorn` writes one line there for every request, with the answer at its end:
+
+```text
+INFO:     127.0.0.1:57602 - "GET /preview/redis-in-practice/8000/customers/42 HTTP/1.1" 501 Not Implemented
+```
+
+You asked for `/customers/42`. The long beginning is the address under which LabBox shows your app in its Preview tab. A setting
+of this machine (`UVICORN_ROOT_PATH`) tells `uvicorn` about it, and you can leave it alone.
+
+Three more options of `curl` will come up in the next chapters. `-X` names another kind of request (`-X POST`, `-X PUT`),
+`-d` sends data along with it, and `-H` adds a line of extra information, for example that the data is JSON.
+
+(You can also open the API's own page, **Basket API** in the preview, and try every endpoint in the browser. Its heading
+tells you which chapter's app is running, here `Basket customers (chapter 6)`.)
 :::
 
 :::step{type=concept title="When the app stops answering"}
@@ -151,7 +168,7 @@ has written the reason into the **first** terminal. The message is long, and you
 a colon:
 
 ```text
-  File "/workspace/06-redis-from-python/app.py", line 21
+  File "/workspace/06-redis-from-python/app.py", line 34
     if not profile
                   ^
 SyntaxError: expected ':'
@@ -169,7 +186,7 @@ starts. If it ends in an error, the app does not start at all. With `customer()`
   File "/workspace/06-redis-from-python/app.py", line 36, in <module>
     print(customer(42))
           ^^^^^^^^^^^^
-  File "/workspace/06-redis-from-python/app.py", line 22, in customer
+  File "/workspace/06-redis-from-python/app.py", line 33, in customer
     raise HTTPException(status_code=501, detail="Not written yet")
 fastapi.exceptions.HTTPException: 501: Not written yet
 ```
@@ -201,12 +218,13 @@ Write `GET /customers/{cid}` in `app.py`:
 1. Read the whole hash `customer:<cid>` (for example `customer:42`) with one command. The number comes from the URL and is in
    the variable `cid`. Python puts a variable into a text with an **f-string**: when `store` is `"baner"`, `f"stock:{store}"`
    is `stock:baner`.
-2. If it is empty, raise `HTTPException(status_code=404, detail=...)`.
+2. If it is empty, raise `HTTPException(status_code=404, detail=...)`. The text after `detail=` is yours: it is what the
+   caller will read.
 3. Otherwise return `{"id": cid, "name": ..., "orders": ..., "tier": ...}`, with `orders` as an **int**.
 
 Save the file (uvicorn reloads it), and try `curl localhost:8000/customers/42` and `/customers/7`. Asha should come
 back as `{"id":42,"name":"Asha","orders":8,"tier":"gold"}`, with `8` a number (no quotes), and customer 7 should get
-`404 Not Found`. Press **Check**: it creates a customer of its own with a random id, and asks your API.
+a 404 with your text. Press **Check**: it creates a customer of its own with a random id, and asks your API.
 
 The usual slips:
 
@@ -216,7 +234,7 @@ The usual slips:
   answers `500 Internal Server Error` instead of 404. A missing customer is not a crash; say so with 404.
 :::
 
-:::step{type=concept title="Round trips: the hidden cost" file="06-redis-from-python/app.py" line="25-33"}
+:::step{type=concept title="Round trips: the hidden cost" file="06-redis-from-python/app.py" line="18-26"}
 Look at `import_sales()` on the right. It reads `data/sales.csv`, 2000 rows of "store, item, units", and stores
 each row in the hash `sales:import` with `r.hset(...)`, one call per row.
 
@@ -355,15 +373,11 @@ turns them into one trip, and a Redis close to the app makes every trip short.
 :::
 
 :::step{type=deep-dive title="Go deeper: pipelines, transactions and big batches"}
-**Pipeline or transaction?** `r.pipeline()` with the default `transaction=True` wraps the commands in `MULTI` and
-`EXEC`. Redis then runs them as one block: no other client's command can run in the middle. That is a different
-promise from a plain pipeline, which only saves round trips: other clients' commands may run between yours. Use a
-transaction when the commands must happen together (move stock from one store to another), and a plain pipeline
-when you only want speed.
-
-**A Redis transaction does not roll back.** If one command inside `MULTI` fails (say, `INCR` on a name), the
-others still run. Redis checks for mistakes you can see before running, like a wrong number of arguments, but
-not for every runtime error. For "check, then change, all or nothing" you will use a script in chapter 10.
+**Pipeline or transaction?** `r.pipeline()` without `transaction=False` promises more: Redis runs the commands as one
+block, and no other client's command can run in the middle. That is a **transaction**. A plain pipeline only saves round
+trips: other clients' commands may run between yours. Take the plain one when you only want speed, as here. When commands
+must happen together, such as stock that moves from one store to the other, you need the transaction. Chapter 10 runs one,
+and shows what happens when two of them clash.
 
 **Batch size.** A pipeline of a million commands makes Redis build a million answers in memory before sending
 them. Teams send big imports in chunks, say 1,000 to 10,000 commands per `execute()`.
@@ -385,7 +399,7 @@ You can now:
 
 Next, chapter 7: the reason most apps use Redis in the first place, caching.
 
-:::photo{src="/lesson-images/redis/redis-06-notes.webp" alt="Handwritten notes about redis from python: decode_responses=True; missing key = None; hgetall gives () if missing; every round trip waits; pipeline: send all, wait once" ai="true"}
+:::photo{src="/lesson-images/redis/redis-06-notes.webp" alt="Handwritten notes about redis from python: decode_responses=True; missing key = None; hgetall gives an empty dict if missing; every round trip waits; pipeline: send all, wait once" ai="true"}
 One page of notes for this chapter.
 :::
 :::

@@ -10,16 +10,9 @@ import os
 import redis
 from fastapi import FastAPI, HTTPException
 
-app = FastAPI()
+app = FastAPI(title="Basket customers (chapter 6)")
 # decode_responses=True: Redis answers with str instead of bytes.
 r = redis.Redis(host=os.environ.get("REDIS_HOST", "redis"), decode_responses=True)
-
-
-@app.get("/customers/{cid}")
-def customer(cid: int):
-    # TODO (task profile_api): read the hash customer:<cid>. Answer 404 when there is no such customer,
-    # otherwise {"id": cid, "name": ..., "orders": <a number, not text>, "tier": ...}.
-    raise HTTPException(status_code=501, detail="Not written yet")
 
 
 @app.post("/import")
@@ -31,3 +24,10 @@ def import_sales():
     for row in rows:
         r.hset("sales:import", f"{row['store']}:{row['item']}", row["units"])
     return {"imported": len(rows)}
+
+
+@app.get("/customers/{cid}")
+def customer(cid: int):
+    # TODO (task profile_api): read the hash customer:<cid>. Answer 404 when there is no such customer,
+    # otherwise {"id": cid, "name": ..., "orders": <a number, not text>, "tier": ...}.
+    raise HTTPException(status_code=501, detail="Not written yet")

@@ -66,17 +66,53 @@ Unlike `RPOP` on a list, **reading a stream does not remove anything**:
 `XRANGE key - +` reads from the very first ID (`-`) to the last (`+`). Each entry shows its ID, then its fields.
 `XLEN` counts the entries, and it will still say `2` after any number of reads.
 
-So the log is a permanent record: what happened, in what order. That is the difference from **pub/sub** (publish and
-subscribe), Redis's older messaging feature. There, a program that wants messages runs `SUBSCRIBE news`, and another one
-sends them:
+So the log is a permanent record: what happened, in what order.
+
+Redis has an older way to send messages, and it does the opposite: **pub/sub**, short for "publish and subscribe". One
+program sends a message to a **channel**, which is only a name, and every program that listens there gets it at once. Send one
+while nobody listens:
+
+```bash run
+redis-cli PUBLISH news 'Mangoes are back'
+```
 
 ```text
-> PUBLISH news hello
 (integer) 0
 ```
 
-The answer is the number of listeners who received the message: nobody was listening, so it is gone for good. A
-published message reaches only those who listen at that very moment. A stream entry waits until someone reads it.
+The answer is the number of listeners who received it. Now open a **second terminal** (the + button) and listen there:
+
+```bash run
+redis-cli SUBSCRIBE news
+```
+
+```text
+1) "subscribe"
+2) "news"
+3) (integer) 1
+```
+
+It waits for messages. Go back to the first terminal and send another one:
+
+```bash run
+redis-cli PUBLISH news 'Eggs are back'
+```
+
+```text
+(integer) 1
+```
+
+One listener, and in the second terminal the message is there in the same moment:
+
+```text
+1) "message"
+2) "news"
+3) "Eggs are back"
+```
+
+But the mangoes never arrive. They were sent when nobody was listening, and Redis keeps nothing. (End the listening with
+**Ctrl+C**.) So pub/sub is for things that only matter now, to whoever is there now: "the price list has changed, load it
+again". A stream entry waits until someone reads it.
 
 **Check yourself:** you read a stream with `XRANGE` ten times. How many entries are left? (All of them.)
 :::
@@ -396,7 +432,7 @@ and keep Redis streams for fast, short-lived work queues.
 You can now:
 
 - append to a stream with `XADD`, and read it without removing anything with `XRANGE` and `XREAD`;
-- explain why pub/sub forgets and streams remember;
+- send a message to every listener with `PUBLISH` and `SUBSCRIBE`, and explain why pub/sub forgets and streams remember;
 - share a stream's work in a consumer group with `XREADGROUP`, and confirm finished work with `XACK`;
 - find a crashed worker's work with `XPENDING`, and hand it to another consumer with `XAUTOCLAIM`.
 

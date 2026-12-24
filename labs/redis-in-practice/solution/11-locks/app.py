@@ -12,7 +12,7 @@ import redis
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-app = FastAPI()
+app = FastAPI(title="Basket delivery slots (chapter 11)")
 r = redis.Redis(host=os.environ.get("REDIS_HOST", "redis"), decode_responses=True)
 
 # Delete the lock only if it still holds our token: compare and delete in one step.
@@ -22,6 +22,17 @@ if redis.call('GET', KEYS[1]) == ARGV[1] then
 end
 return 0
 """)
+
+
+class Release(BaseModel):
+    token: str
+
+
+@app.post("/locks/{name}/release")
+def release_lock(name: str, body: Release):
+    """Release lock:<name>, but only if we still hold it: its value is our token."""
+    released = UNLOCK(keys=[f"lock:{name}"], args=[body.token])
+    return {"released": bool(released)}
 
 
 @app.post("/book/{slot}")
@@ -39,14 +50,3 @@ def book(slot: int, customer: str):
         return {"slot": slot, "booked_for": customer}
     finally:
         UNLOCK(keys=[lock], args=[token])
-
-
-class Release(BaseModel):
-    token: str
-
-
-@app.post("/locks/{name}/release")
-def release_lock(name: str, body: Release):
-    """Release lock:<name>, but only if we still hold it: its value is our token."""
-    released = UNLOCK(keys=[f"lock:{name}"], args=[body.token])
-    return {"released": bool(released)}

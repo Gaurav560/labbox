@@ -9,7 +9,7 @@ import os
 import redis
 from fastapi import FastAPI
 
-app = FastAPI()
+app = FastAPI(title="Basket operations (chapter 17)")
 r = redis.Redis(host=os.environ.get("REDIS_HOST", "redis"), decode_responses=True)
 
 

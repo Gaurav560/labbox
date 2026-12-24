@@ -45,8 +45,8 @@ write still goes through the one primary.
 
 One important detail: replication is **asynchronous**. The primary answers the client first and sends the write to
 replicas afterwards. Usually that is a millisecond or less, but if the primary dies at exactly the wrong moment,
-its last few writes may never have reached the replica. Remember chapter 11's design review question about a lock
-lost in a failover: this is why.
+its last few writes may never have reached the replica. Remember the lock of chapter 11 that got lost when the replica
+took over: this is why.
 :::
 
 :::step{type=example title="Worked example: two servers that do not know each other yet"}
@@ -123,6 +123,10 @@ happens to you, make it a primary again:
 redis-cli REPLICAOF NO ONE
 ```
 
+`redis-cli REPLICAOF replica 6379` is worse still. With it, the main Redis copies the **empty** server, and a few seconds
+later all its keys are gone. The command above makes it a primary again too, but the keys do not come back. (Here only the
+lab's data is lost: store `shop:name` once more, and `basket-data` with a chapter's number brings back that chapter's data.)
+
 (The lab's servers stop when you have been away for a while, and the second one starts on its own and empty again. Then
 simply repeat your command.)
 :::
@@ -192,9 +196,7 @@ the primary has produced so far, and the replica's own `offset` says how many of
 nothing is missing. `lag` is the seconds since the replica last reported. Watching the gap between the two offsets is how
 teams measure **replication lag**.
 
-And if the primary dies? Then somebody sends the replica `REPLICAOF NO ONE`: "you copy nobody any more". It keeps its data,
-accepts writes from then on, and the apps are pointed at it. That is all a **promotion** is. (Do not send it now: Check wants
-to see a working replica.)
+And if the primary dies? Then this replica takes its place. You will do that yourself at the end of this chapter.
 :::
 
 :::step{type=concept title="Clusters: splitting the data"}
@@ -254,7 +256,7 @@ A cluster may start with a single server, and you can run one on your own machin
 switched on, and all 16,384 slots given to it.
 
 ```bash run
-cd /tmp && redis-server --port 7002 --bind 127.0.0.1 --cluster-enabled yes --cluster-bus-port-protected-mode no --daemonize yes --logfile cluster.log
+cd /tmp && rm -f nodes.conf && redis-server --port 7002 --bind 127.0.0.1 --cluster-enabled yes --cluster-bus-port-protected-mode no --daemonize yes --logfile cluster.log
 sleep 1
 redis-cli -h localhost -p 7002 CLUSTER ADDSLOTSRANGE 0 16383
 sleep 3
@@ -267,9 +269,13 @@ cluster_state:ok
 ```
 
 `cluster_state:ok` means that it is ready (a new cluster needs about two seconds for that; until then it answers
-`CLUSTERDOWN`). `--daemonize yes` runs it in the background. The option with the long name is there because the servers of
-a cluster talk to each other on a second port, without a password: since version 8.12 Redis wants to hear that nobody else
-can reach it. With `--bind 127.0.0.1`, nobody outside your machine can.
+`CLUSTERDOWN`). `--daemonize yes` runs it in the background. A cluster server writes what it knows about the cluster into the
+file `nodes.conf`; `rm -f nodes.conf` removes one from an earlier try.
+
+The option with the long name needs a word. The servers of a cluster talk to each other on a second port, and there they ask
+nobody for a password. Since version 8.12, a cluster server does not start unless this port is protected with certificates,
+or you say with this option that only trusted machines can reach it. Here that is true: with `--bind 127.0.0.1`, nobody
+outside your machine can.
 
 Now ask for two keys at once, first with plain names, then with a hash tag. In the terminal, names with braces go in
 quotes:
@@ -303,11 +309,82 @@ Customer 42 needs two keys that a cluster will always place together. Store them
 1. A **cart**, as a hash, with `rice` set to `2`. Its name must end in `:cart`.
 2. A **wishlist**, as a set, containing `mangoes`. Its name must end in `:wishlist`.
 
-Both names must contain `customer:42`, and they must land in the **same slot**. Test your names with the small Python
-program from two steps ago before you use them. Press **Check**.
+Both names must contain `customer:42` (a brace in between is fine), and they must land in the **same slot**. Test your names
+with the small Python program from two steps ago before you use them. Press **Check**.
 
 If you first made `customer:42:cart` and `customer:42:wishlist` with plain names, you do not need to delete them: Check
 looks for a pair that shares a slot.
+:::
+
+:::step{type=try title="The primary is gone: promote the replica"}
+Now the answer to this chapter's first question. Imagine that Basket's main Redis has just died. With a replica, nobody has to
+build a server or load a backup. One command turns the copy into the new primary:
+
+```bash run
+redis-cli -h replica REPLICAOF NO ONE
+redis-cli -h replica INFO replication | grep ^role
+redis-cli -h replica GET shop:motto
+```
+
+```text
+OK
+role:master
+"groceries in ten minutes"
+```
+
+`REPLICAOF NO ONE` says "you copy nobody any more". The server keeps everything it has, and that is the whole **promotion**.
+From now on it takes writes as well:
+
+```bash run
+redis-cli -h replica SET shop:status 'open again'
+redis-cli -h replica GET shop:status
+```
+
+```text
+OK
+"open again"
+```
+
+For the customers one step is still missing: the apps must talk to the new primary. Basket's apps read the address from
+`REDIS_HOST`, so they would be started again with `REDIS_HOST=replica`. What is lost? Only the writes that the old primary had
+taken but not yet passed on. On a healthy link that is a few milliseconds of work.
+
+The main Redis is not really dead here, so you can see what happens when the old primary comes back. Ask it for the status:
+
+```bash run
+redis-cli GET shop:status
+redis-cli INFO replication | grep ^role
+```
+
+```text
+(nil)
+role:master
+```
+
+It knows nothing of the new write, and it still believes that it is the primary. Now there are two, and both take writes that
+the other one never sees. This is called a **split brain**, and it is the most dangerous moment of a failover. So the old
+server may only come back as a **replica of the new primary**. It then throws away what it alone knows, and copies.
+
+In this lab, go the other way, so that everything is as before and Check finds its replica again. The second server gives up
+its own data and copies the main Redis:
+
+```bash run
+redis-cli -h replica REPLICAOF redis 6379
+sleep 3
+redis-cli -h replica INFO replication | grep -E "^(role|master_link_status):"
+redis-cli -h replica GET shop:status
+```
+
+```text
+OK
+role:slave
+master_link_status:up
+(nil)
+```
+
+`open again` is gone, without any warning. Whoever becomes a replica loses what only it had. So write down before a failover
+which server is the primary from now on, and check the direction twice. The programs in "Go deeper" do all this by
+themselves, also at three in the morning.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -338,8 +415,8 @@ keys together, the same text inside them does.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: failover, Sentinel and managed Redis"}
-**Who promotes the replica?** Something must notice that the primary is gone and promote a replica. Without a
+:::step{type=deep-dive title="Go deeper: automatic failover, cluster clients and managed Redis"}
+**Who promotes the replica at night?** Something must notice that the primary is gone and promote a replica. Without a
 cluster, that is **Redis Sentinel**: a few small Sentinel processes watch the primary, agree among themselves that
 it is down (so one Sentinel's broken network cannot cause a false alarm), promote a replica, and tell clients the
 new address. Inside Redis Cluster, the primaries themselves vote to promote a replica of a failed one.
@@ -347,6 +424,19 @@ new address. Inside Redis Cluster, the primaries themselves vote to promote a re
 **What can be lost.** Because replication is asynchronous, a failover can lose the last writes the old primary
 acknowledged but had not yet sent. `WAIT 1 100` makes a client wait until at least one replica has a write (or 100
 ms pass), which narrows the gap for writes that matter, at the cost of latency.
+
+**How an app finds the right server of a cluster.** A cluster has no front door. An app may ask any of its servers. When the
+slot of a key belongs to another one, the answer says where to go. We made a cluster of two small servers that share the
+slots, and asked the first one for `store:baner:stock`:
+
+```text
+(error) MOVED 14755 127.0.0.1:7005
+```
+
+"Slot 14755 lives on 127.0.0.1, port 7005." Your program does not have to deal with that. In redis-py,
+`redis.cluster.RedisCluster(host=..., port=...)` takes the place of `redis.Redis(...)`. It asks one server for the whole map of
+slots, sends each command straight to the right one, and corrects its map when it gets a `MOVED`. `redis-cli` does the same
+with the option `-c`.
 
 **Reading from replicas means reading slightly old data.** A customer who changes their address and reloads the
 page from a replica might, for a millisecond or so, see the old one. Pages that must show your own latest write
@@ -363,6 +453,7 @@ You can now:
 
 - explain replicas, primaries and asynchronous replication, and what replicas do and do not give you;
 - make a server a replica with `REPLICAOF`, and read its health in `INFO replication`;
+- promote a replica with `REPLICAOF NO ONE`, and say why two primaries at once are dangerous;
 - explain how a cluster splits keys into 16,384 slots by name, and what a `CROSSSLOT` error means;
 - keep related keys together with hash tags, and know why one tag for everything is wrong.
 

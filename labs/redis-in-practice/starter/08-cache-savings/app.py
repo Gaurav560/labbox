@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from catalogue import PRICES, RUPEES_PER_CALL, SECONDS_PER_CALL, lookup_price
 
-app = FastAPI()
+app = FastAPI(title="Basket prices and savings (chapter 8)")
 r = redis.Redis(host=os.environ.get("REDIS_HOST", "redis"), decode_responses=True)
 
 

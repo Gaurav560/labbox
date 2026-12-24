@@ -244,6 +244,237 @@ The usual slip: `ZADD sales:today 5 dal`. It **sets** dal to 5 instead of adding
 recognises it and tells you how to put it right.
 :::
 
+:::step{type=try title="Who is nearest? Places in a sorted set"}
+An order is packed, and now the app must decide which rider brings it. Four riders are free, each in another part of
+Pune. Working out the distance to every rider for every order would be slow in a big city. Redis can store **places**, and
+find the ones near a point.
+
+A place is two numbers: the **longitude** (how far east) and the **latitude** (how far north). `GEOADD` takes them in this
+order, and then the name of the member. Put the four riders on the map:
+
+```bash run
+redis-cli GEOADD riders:free 73.8077 18.5074 r7 73.7868 18.5590 r9 73.8417 18.5176 r12 73.8940 18.5362 r15
+```
+
+```text
+(integer) 4
+```
+
+r7 waits at the Kothrud store, r9 at the Baner store, r12 is at Deccan Gymkhana and r15 in Koregaon Park. The customer
+lives in Kothrud, at 73.8120, 18.5010. Which riders are within 5 kilometres, the nearest one first?
+
+```bash run
+redis-cli GEOSEARCH riders:free FROMLONLAT 73.8120 18.5010 BYRADIUS 5 km ASC WITHDIST
+```
+
+```text
+1) 1) "r7"
+   2) "0.8440"
+2) 1) "r12"
+   2) "3.6361"
+```
+
+Read the command from left to right: search in `riders:free`, from this longitude and latitude, in a circle of 5 km,
+nearest first (`ASC`, for "ascending"), and show the distance too (`WITHDIST`). r7 is 844 metres away, r12 a bit more than
+3.6 kilometres. The other two are too far away and do not appear.
+
+Riders move. Each rider's phone sends its place every few seconds, and the app writes it with the same `GEOADD`. A member
+that is already there simply gets its new place:
+
+```bash run
+redis-cli GEOADD riders:free 73.8131 18.5030 r9
+redis-cli GEOSEARCH riders:free FROMLONLAT 73.8120 18.5010 BYRADIUS 5 km ASC COUNT 1 WITHDIST
+```
+
+```text
+(integer) 0
+1) 1) "r9"
+   2) "0.2509"
+```
+
+`0` means "no new member". r9 has come over from Baner and is now 251 metres away. With `COUNT 1`, "only the first one",
+r9 is the whole answer. r9 takes the order, and is no longer free:
+
+```bash run
+redis-cli ZREM riders:free r9
+redis-cli TYPE riders:free
+```
+
+```text
+(integer) 1
+zset
+```
+
+`ZREM`, a command for sorted sets? Yes, because this **is** a sorted set. Redis turns longitude and latitude into **one**
+number, in such a way that places near each other mostly get numbers near each other, and stores that number as the score.
+So a search reads only the members in the area around the customer, not every rider in the country. And what you know about
+sorted sets works here too: `ZCARD riders:free` counts the free riders, and `ZREM` takes one out.
+
+Two things to be careful about:
+
+- **Longitude first.** Maps and most apps show the latitude first: `18.5074, 73.8077`. Type it like that, and Redis puts
+  your rider into the sea north of Norway, about 7,000 kilometres away. There is no error, and that rider never gets an
+  order.
+- **The distance is a straight line**, worked out as if the earth were a perfect ball. That can be wrong by up to half a
+  percent, and streets are longer. Use it to find the two or three riders worth asking. The route comes from a map service.
+
+**Try it:** the next customer lives beside the Baner store, at `73.7868 18.5590`. With 5 km the answer is `(empty array)`.
+How big must the circle be before the first rider appears? (7 km is enough: r7, at 6.1 kilometres.)
+:::
+
+:::step{type=try title="Find an order by what is in it"}
+In a database such as Postgres, orders are rows in one table, and you can ask that table anything later. Redis finds a value
+only by the **name** of its key. "Give me order o101" is easy. "Which orders have rice in them?" is not: no key has that name,
+and Redis would have to open every order and look inside.
+
+So with Redis you begin at the other end. First write down the questions that the app will ask. Then give each question a key
+of its own:
+
+| The app asks | The key | Its type |
+|---|---|---|
+| What is in order o101? | `order:o101` | a hash, or a JSON document (below) |
+| Which orders has Asha placed, the newest first? | `customer:asha:orders` | a sorted set, with the time as the score |
+| Which orders have rice in them? | `with:rice` | a set, one for each item |
+
+Three orders came in today: Asha's o101 at 18:10 with rice and dal, Ravi's o102 with rice and mangoes, and Asha's o103 at
+18:55 with dal, eggs and bread. These are the keys for the second and the third question:
+
+```bash run
+redis-cli ZADD customer:asha:orders 1810 o101 1855 o103
+redis-cli SADD with:rice o101 o102
+redis-cli SADD with:dal o101 o103
+```
+
+```text
+(integer) 2
+(integer) 2
+(integer) 2
+```
+
+(The time 18:10 is written as 1810 here. A real app takes the seconds since 1970, which go on from day to day.) Now both
+questions have a quick answer. Asha's orders, the newest first, and then the orders with rice **and** dal:
+
+```bash run
+redis-cli ZRANGE customer:asha:orders 0 -1 REV
+redis-cli SINTER with:rice with:dal
+```
+
+```text
+1) "o103"
+2) "o101"
+1) "o101"
+```
+
+A helper like this, which leads from the content to the names, is called an **index**, and many programs build theirs in
+this way. The price is care. Every new order must be written into all its keys, and an order that changes must be taken out
+of the old ones. Forget it in one place, and the answers are wrong from then on.
+
+**Check yourself:** the packing team asks, "Which orders are still waiting, the oldest first?" Which key would you give this
+question, and of which type? (For example `orders:waiting`, a sorted set with the time as the score: `ZADD` when an order
+comes in, `ZREM` when it is packed. The list of chapter 4 works too, as long as orders leave it only at the end.)
+
+Since version 8, Redis can keep an index for you. It has to look into the orders for that, so we store each one as a
+**JSON document** (JSON is the text form of data that web APIs send, very close to a Python dict):
+
+```bash run
+redis-cli JSON.SET order:o101 '$' '{"customer": "asha", "items": ["rice", "dal"], "total": 180}'
+redis-cli JSON.SET order:o102 '$' '{"customer": "ravi", "items": ["rice", "mangoes"], "total": 360}'
+redis-cli JSON.SET order:o103 '$' '{"customer": "asha", "items": ["dal", "eggs", "bread"], "total": 249}'
+```
+
+```text
+OK
+OK
+OK
+```
+
+After the key comes a **path**, the place in the document that you mean. `$` is the whole document, and `$.total` is its
+field `total`. (The single quotes stop the terminal from changing the `$` and the double quotes.) Unlike a hash, a document
+can hold a list, such as `items`. Unlike a plain string with JSON in it, Redis can read and change one part of it.
+
+Now describe the index:
+
+```bash run
+redis-cli FT.CREATE idx:orders ON JSON PREFIX 1 order: SCHEMA '$.customer' AS customer TAG '$.items[*]' AS item TAG '$.total' AS total NUMERIC SORTABLE
+```
+
+```text
+OK
+```
+
+- `idx:orders` is the name of the index. (`FT` stands for "full text", the search this part of Redis began with.)
+- `ON JSON PREFIX 1 order:` says what belongs in it: every JSON document whose key begins with `order:`. The `1` is the
+  number of prefixes that follow.
+- `SCHEMA` lists what you want to search by. `'$.items[*]' AS item` takes every entry of the list `items`, under the name
+  `item`.
+- `TAG` is for words that must match exactly. `NUMERIC` is for numbers, which you search by their size, and `SORTABLE`
+  lets you sort by them.
+
+Which orders have rice in them?
+
+```bash run
+redis-cli FT.SEARCH idx:orders '@item:{rice}' NOCONTENT
+```
+
+```text
+1) (integer) 2
+2) "order:o101"
+3) "order:o102"
+```
+
+First the number of matches, then their keys. (`NOCONTENT` leaves out the documents themselves.) Two conditions beside each
+other must both be true. These are Asha's orders of 200 rupees or more, where `inf` means "no upper end":
+
+```bash run
+redis-cli FT.SEARCH idx:orders '@customer:{asha} @total:[200 inf]' RETURN 1 total
+```
+
+```text
+1) (integer) 1
+2) "order:o103"
+3) 1) "total"
+   2) "249"
+```
+
+Now the part that needed care when you did it by hand: an order changes. Asha adds a loaf of bread, 45 rupees, to o101.
+Then ask who has bread:
+
+```bash run
+redis-cli JSON.ARRAPPEND order:o101 '$.items' '"bread"'
+redis-cli JSON.NUMINCRBY order:o101 '$.total' 45
+redis-cli FT.SEARCH idx:orders '@item:{bread}' NOCONTENT
+```
+
+```text
+1) (integer) 3
+"[225]"
+1) (integer) 2
+2) "order:o103"
+3) "order:o101"
+```
+
+Each command changed one part of the document, in one step: the list has 3 entries now, the total is 225. Nobody told the
+index, and o101 is found under bread at once. Redis brings the index up to date as a part of every write.
+
+That work is also the cost. Every write does a little more, and the index lives in memory beside your data. So use it for
+what is in Redis anyway and is asked for all the time: today's open orders, carts, a product list. Last year's orders
+belong in Postgres, where the same question is one `WHERE`.
+
+Put the example away again, the index and (because of `DD`) its documents:
+
+```bash run
+redis-cli FT.DROPINDEX idx:orders DD
+```
+
+```text
+OK
+```
+
+In Python the same commands are `r.json().get("order:o101")`, which gives a dict, and
+`r.ft("idx:orders").search("@item:{rice}")`. One warning: before version 8, JSON and search were separate modules that
+somebody had to add. An older server without them answers `(error) ERR unknown command 'JSON.SET'`.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 You want to know whether customer `zoya` is in `customers:kothrud`, which has a million members. What is the
@@ -311,6 +542,9 @@ You can now:
 - keep unique members in a set with `SADD`, and count or test them with `SCARD` and `SISMEMBER`;
 - compare sets inside Redis with `SINTER`, `SUNION` and `SDIFF`, and store the result with the STORE versions;
 - build a leaderboard that sorts itself with `ZADD`, `ZINCRBY` and `ZRANGE ... REV WITHSCORES`;
+- store places with `GEOADD` (longitude first) and find the nearest with `GEOSEARCH`;
+- plan your keys from the questions the app will ask, and build a look-up by hand with sets and sorted sets;
+- keep an order as a JSON document, and let an index find it by its customer, its items or its total;
 - choose a HyperLogLog when you only need to count something enormous.
 
 That completes Part 1. Next, chapter 6: Redis from a real Python app, and why round trips matter.

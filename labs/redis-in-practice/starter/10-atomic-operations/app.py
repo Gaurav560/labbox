@@ -10,7 +10,7 @@ import time
 import redis
 from fastapi import FastAPI, HTTPException
 
-app = FastAPI()
+app = FastAPI(title="Basket login codes and coins (chapter 10)")
 r = redis.Redis(host=os.environ.get("REDIS_HOST", "redis"), decode_responses=True)
 
 

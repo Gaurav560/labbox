@@ -227,12 +227,12 @@ In total: 68 steps in existing chapters, 88 chapters, and 6 subjects that need s
 
 ### Redis in practice (`redis-in-practice`): 79% of the core topics
 
-- [ ] **Automatic failover and a real cluster: three Sentinels that promote the replica when the primary is stopped, then a small cluster with a redirect and a moved slot** (several chapters). The two operations courses do exactly this by hand. The lab stops at copying data, so the learner never sees an outage end by itself.
-- [ ] **Security: a password, an ACL user for the app with only the commands it needs, protected mode, TLS** (a chapter). Three of the five courses teach it, and an open Redis is a classic way to be broken into. The lab has one line on it.
-- [ ] **JSON documents and search with indexes, then a semantic cache, on Redis 8** (several chapters). They have been part of Redis itself since May 2025 and are what the top paid course ends with. The lab names them in one sentence and its Redis 7.4 cannot run them.
-- [ ] **Modelling an app's data: from a table design to keys, and look-ups built by hand with sets and sorted sets** (a chapter). Three of the five courses give it a section. Here every key name is handed to the learner, so nobody practises the part that is hard at work.
-- [ ] **MULTI, EXEC and WATCH, run by the learner with a clash to retry** (a step). Three of the five courses teach it, and it is a standard interview question. The lab keeps it in two Go deeper steps.
-- [ ] **Pub/sub and geospatial search, each run once** (a step). Pub/sub is one of the best known features and is only described. Finding the nearest rider would suit Basket and is missing.
+- [ ] **Automatic failover and a real cluster: three Sentinels that promote the replica when the primary is stopped, then a small cluster with a redirect and a moved slot** (several chapters). The two operations courses do exactly this by hand. The lab stops at copying data, so the learner never sees an outage end by itself. **Partly added 24 December**: the replica is promoted by hand in chapter 16; Sentinel and a real cluster stay open.
+- [x] **Security: a password, an ACL user for the app with only the commands it needs, protected mode, TLS** (a chapter). Three of the five courses teach it, and an open Redis is a classic way to be broken into. The lab has one line on it. **Added 24 December**: as a step in chapter 17.
+- [ ] **JSON documents and search with indexes, then a semantic cache, on Redis 8** (several chapters). They have been part of Redis itself since May 2025 and are what the top paid course ends with. The lab names them in one sentence and its Redis 7.4 cannot run them. **Partly added 24 December**: JSON documents and search are a step in chapter 5; a semantic cache stays open.
+- [ ] **Modelling an app's data: from a table design to keys, and look-ups built by hand with sets and sorted sets** (a chapter). Three of the five courses give it a section. Here every key name is handed to the learner, so nobody practises the part that is hard at work. **Partly added 24 December**: key design is part of a step in chapter 5.
+- [x] **MULTI, EXEC and WATCH, run by the learner with a clash to retry** (a step). Three of the five courses teach it, and it is a standard interview question. The lab keeps it in two Go deeper steps. **Added 24 December**: as a step in chapter 10.
+- [x] **Pub/sub and geospatial search, each run once** (a step). Pub/sub is one of the best known features and is only described. Finding the nearest rider would suit Basket and is missing. **Added 24 December**: in chapters 12 (pub/sub) and 5 (nearest places).
 
 ### Postgres on call (`postgres-transactions-and-locks`): 80% of the core topics
 

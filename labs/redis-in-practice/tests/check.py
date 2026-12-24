@@ -38,6 +38,14 @@ FOLDER = {"profile_api": "06-redis-from-python", "bulk_import": "06-redis-from-p
           "stampede_lock": "09-stampede", "jitter_ttl": "09-stampede",
           "otp_limit": "10-atomic-operations", "redeem_points": "10-atomic-operations",
           "book_once": "11-locks", "safe_unlock": "11-locks", "scan_not_keys": "17-capstone"}
+# The routes of the starter that a task needs. FastAPI lists every route of a running app itself, at /openapi.json.
+ROUTES = {"profile_api": ["GET /customers/{cid}"], "bulk_import": ["POST /import"],
+          "price_cache": ["GET /price/{item}"], "price_invalidate": ["GET /price/{item}", "PUT /price/{item}"],
+          "hit_counter": ["GET /price/{item}", "GET /savings"], "savings_report": ["GET /price/{item}", "GET /savings"],
+          "stampede_lock": ["GET /price/{item}"], "jitter_ttl": ["GET /price/{item}"],
+          "otp_limit": ["POST /otp/{phone}"], "redeem_points": ["POST /redeem/{cid}"],
+          "book_once": ["POST /book/{slot}"], "safe_unlock": ["POST /locks/{name}/release"],
+          "scan_not_keys": ["GET /sessions/active"]}
 
 
 def again(chapter):
@@ -49,8 +57,52 @@ def many(n, word):
     return f"{n:,} {word}" + ("" if n == 1 else "s")
 
 
+def seconds(ms):
+    return f"{ms / 1000:g} second" + ("" if ms == 1000 else "s")
+
+
 def start_hint(task):
     return f"cd /workspace/{FOLDER[task]} && uvicorn app:app --host 0.0.0.0 --port 8000 --reload"
+
+
+def same_but_for_case(got, want):
+    return str(got).strip().lower() == str(want).strip().lower()
+
+
+def wrong_value(name, got, want):
+    """One field that differs, with both values."""
+    if isinstance(want, (int, float)) and isinstance(got, str) and got.strip() == str(want):
+        return f'{name} is text ("{got}"), and it must be a number ({want}), without quotes: int(...) turns text into a number.'
+    case = " Capital letters and spaces count." if isinstance(want, str) and same_but_for_case(got, want) else ""
+    return f"{name} is {got if isinstance(got, str) else json.dumps(got)}, and it should be {want}.{case}"
+
+
+def difference(got, want):
+    """The first thing that is wrong in a JSON answer or in a hash, in one sentence."""
+    if got is None:
+        return "The answer is empty (null): your function ends without a return."
+    if not isinstance(got, dict):
+        return f"The answer is {json.dumps(got)[:80]}, and it should be an object with {', '.join(want)}."
+    for name, value in want.items():
+        if name not in got:
+            near = [k for k in got if k not in want]
+            return f"There is no field {name}." + (f" (There is a field {', '.join(near[:3])}.)" if near else "")
+        if type(got[name]) is not type(value) or got[name] != value:
+            return wrong_value(name, got[name], value)
+    extra = [k for k in got if k not in want]
+    return f"There is a field too many: {', '.join(extra)}." if extra else ""
+
+
+def names_wrong(got, want):
+    """What is wrong with a set of names, in one sentence."""
+    missing, extra = sorted(want - got), sorted(got - want)
+    for m in missing:
+        for e in extra:
+            if same_but_for_case(m, e):
+                return f"It holds {e}, and it should be {m}: capital letters and spaces count."
+    parts = ([f"{' and '.join(missing)} {'is' if len(missing) == 1 else 'are'} missing"] if missing else []) + \
+            ([f"{' and '.join(extra)} {'does' if len(extra) == 1 else 'do'} not belong in it"] if extra else [])
+    return f"{', and '.join(parts)}."
 
 
 def report(task, passed, message, expected=None, actual=None):
@@ -150,7 +202,7 @@ def first_keys():
         if kind(key) != "string":
             return report("first_keys", False, f"{key} should hold plain text, not a {kind(key)}.", "string", kind(key))
         if r.get(key) != value:
-            return report("first_keys", False, f"{key} holds something else (capital letters matter).", value, r.get(key))
+            return report("first_keys", False, wrong_value(key, r.get(key), value), value, r.get(key))
     report("first_keys", True, "Basket has a name and a city, each under its own key.")
 
 
@@ -237,8 +289,8 @@ def menu_hash():
     got = r.hgetall("catalogue")
     if got != want:
         extra = sorted(set(got) - set(want))
-        more = f" HDEL catalogue {' '.join(extra)} takes out what does not belong." if extra else ""
-        return report("menu_hash", False, f"The catalogue hash has different fields or prices.{more}", json.dumps(want), json.dumps(got))
+        more = f" HDEL catalogue {' '.join(extra)} takes out what does not belong." if extra else " HSET overwrites a wrong price."
+        return report("menu_hash", False, f"Something in the catalogue is not right. {difference(got, want)}{more}", json.dumps(want), json.dumps(got))
     report("menu_hash", True, "Three items, three prices, one key.")
 
 
@@ -251,8 +303,9 @@ def customer_profile():
     want = {"name": "Asha", "orders": "8", "tier": "gold"}
     got = r.hgetall(key)
     if got != want:
-        return report("customer_profile", False, "Asha's profile is not right yet (7 orders, plus the one she just placed). HSET overwrites a wrong field, HDEL removes one.",
-                      json.dumps(want), json.dumps(got))
+        why = ("orders is still 7: the order that she has just placed is missing. Add 1 to that field." if got.get("orders") == "7"
+               else f"{difference(got, want)} HSET overwrites a wrong field, HDEL removes one.")
+        return report("customer_profile", False, f"Asha's profile is not right yet. {why}", json.dumps(want), json.dumps(got))
     report("customer_profile", True, "Asha: 8 orders, gold tier, all in one hash.")
 
 
@@ -265,10 +318,17 @@ def order_queue():
     got = r.lrange(key, 0, -1)
     if got == ["o3", "o2"]:
         return report("order_queue", True, "First in, first out: o1 is being packed, o2 and o3 wait their turn.")
+    turned = "The orders stand the other way round in your list, the oldest first: they were pushed on the right. Push them on the left." + over
     why = {("o3", "o2", "o1"): "All three orders are still waiting. Now take out the oldest one.",
-           ("o1", "o2"): "o3 was taken out, the newest order. The orders went in and came out at the same end." + over,
-           ("o2", "o1"): "o3 was taken out, the newest order. The oldest one waits at the other end." + over}
-    report("order_queue", False, why.get(tuple(got), "The queue should hold the two newest orders, newest first." + over), '["o3", "o2"]', json.dumps(got))
+           ("o1", "o2"): "o3 was taken out, the newest order. Either the orders went in and came out at the same end, or they were pushed in another order "
+                         "than o1, o2, o3." + over,
+           ("o2", "o1"): "o3 was taken out, the newest order. The oldest one waits at the other end." + over,
+           ("o1", "o2", "o3"): turned, ("o2", "o3"): turned,
+           ("o3",): "Only o3 is left: two orders were taken out, and the packing team takes one." + over}
+    found = f"The list holds {', '.join(got[:5])}{' and more' if len(got) > 5 else ''}. It should hold o3, o2: the two newest orders, newest first."
+    if [g.strip().lower() for g in got] == ["o3", "o2"]:
+        found = f"The list holds {', '.join(got)}, and the orders are called o3 and o2: capital letters and spaces count."
+    report("order_queue", False, why.get(tuple(got), found + over), '["o3", "o2"]', json.dumps(got))
 
 
 # ---------- chapter 5: sets and sorted sets ----------
@@ -281,7 +341,8 @@ def unique_visitors():
         return report("unique_visitors", False, f"{key} is a {kind(key)}, not a set. DEL {key} and start again.", "set", kind(key))
     got = r.smembers(key)
     if got != {"asha", "ravi", "meera"}:
-        return report("unique_visitors", False, "The set should hold each of this morning's visitors once. SREM takes a wrong member out.", "asha, meera, ravi", ", ".join(sorted(got)))
+        return report("unique_visitors", False, f"The set should hold each of this morning's visitors once. {names_wrong(got, {'asha', 'ravi', 'meera'})} "
+                      "SADD adds a member, SREM takes one out.", "asha, meera, ravi", ", ".join(sorted(got)))
     report("unique_visitors", True, "Five visits, three people.")
 
 
@@ -295,7 +356,8 @@ def common_customers():
         return report("common_customers", False, f"{key} is a {kind(key)}, not a set. DEL {key} and start again.", "set", kind(key))
     want, got = KOTHRUD & BANER, r.smembers(key)
     if got != want:
-        return report("common_customers", False, "customers:both should hold exactly the people in both store sets.", ", ".join(sorted(want)), ", ".join(sorted(got)))
+        return report("common_customers", False, f"customers:both should hold exactly the people who are in both store sets. {names_wrong(got, want)}",
+                      ", ".join(sorted(want)), ", ".join(sorted(got)))
     report("common_customers", True, f"{len(want)} customers order from both stores.")
 
 
@@ -307,9 +369,11 @@ def top_sellers():
         return report("top_sellers", False, f"sales:today is a {kind('sales:today')}, not a sorted set. DEL sales:today and start again.", "zset", kind("sales:today"))
     got = [[m, s] for m, s in r.zrange("sales:today", 0, -1, desc=True, withscores=True)]
     if got != want:
-        dal = dict(map(tuple, got)).get("dal")
-        why = {5.0: "dal has a score of 5: ZADD replaced its 45 instead of adding to it. Put the 45 back, then add 5.",
-               45.0: "dal still has 45: its 5 extra packets are missing."}.get(dal, "The scores are not right yet.")
+        scores = {m: int(s) if s.is_integer() else s for m, s in got}
+        why = {5: "dal has a score of 5: ZADD replaced its 45 instead of adding to it. Put the 45 back, then add 5.",
+               45: "dal still has 45: its 5 extra packets are missing."}.get(scores.get("dal"))
+        if not why:
+            why = difference(scores, {m: int(s) for m, s in want}).replace("field", "member") + " ZADD sets a score, ZREM takes a member out."
         return report("top_sellers", False, why, json.dumps(want), json.dumps(got))
     report("top_sellers", True, "Best sellers, in order, kept sorted by Redis itself.")
 
@@ -327,7 +391,13 @@ def orders_stream():
         return report("orders_stream", False, f"{key} is a {kind(key)}, not a stream. DEL {key} and start again.", "stream", kind(key))
     got = [(f.get("order"), f.get("item")) for _, f in r.xrange(key)]
     if got != ORDERS:
-        return report("orders_stream", False, "The stream should hold the three orders, oldest first, each with an order and an item field. To start over: DEL orders:stream.",
+        why = f"It has {many(len(got), 'entry').replace('entrys', 'entries')}, and it should have 3."
+        for n, (have, want) in enumerate(zip(got, ORDERS), 1):
+            if have != want:
+                why = (f"Entry {n} has no field {'order' if have[0] is None else 'item'}." if None in have
+                       else f"Entry {n} says {have[0]} {have[1]}, and it should say {want[0]} {want[1]}.")
+                break
+        return report("orders_stream", False, f"The stream should hold the three orders, oldest first, each with an order and an item field. {why} To start over: DEL orders:stream.",
                       json.dumps(ORDERS), json.dumps(got))
     report("orders_stream", True, "Three orders in the stream, in order, kept even after they are read.")
 
@@ -493,6 +563,11 @@ def fresh_snapshot():
 
 def replica_sync():
     main = r.info("replication")
+    if main.get("role") != "master" and main.get("master_host") == "replica":
+        return report("replica_sync", False, "The command went the wrong way round: the main Redis was told to copy the second server. So it threw away its own data and took over what the "
+                      "second one holds, which is nothing on a fresh server. Send REPLICAOF NO ONE to the main Redis (plain redis-cli), store the name again if it is gone (SET shop:name Basket), "
+                      "then send the right command to the second server (-h replica). The data of an earlier chapter comes back with basket-data and its number.",
+                      "redis: a primary", "redis: a replica of the second server")
     if main.get("role") != "master":
         return report("replica_sync", False, f"The main Redis itself was made a replica (of {main.get('master_host')}), so it refuses writes. "
                       "Send REPLICAOF NO ONE to it (plain redis-cli), then the right command to the other server (-h replica).", "redis: a primary", "redis: a replica")
@@ -522,10 +597,16 @@ def replica_sync():
 
 
 def hash_tags():
-    carts = [k for k in r.scan_iter(match="*customer:42*", count=1000) if k.endswith(":cart")]
-    wishes = [k for k in r.scan_iter(match="*customer:42*", count=1000) if k.endswith(":wishlist")]
+    def named(ending):
+        """Customer 42's keys with this ending. A brace may stand anywhere in the name: {customer:42}:cart, customer:{42}:cart."""
+        return [k for k in r.scan_iter(match=f"*{ending}", count=1000) if re.search(r"customer:42(?!\d)", re.sub("[{}]", "", k))]
+
+    carts, wishes = named(":cart"), named(":wishlist")
     if not carts or not wishes:
-        return report("hash_tags", False, "Create customer 42's cart (a hash) and wishlist (a set), with key names that end in :cart and :wishlist.")
+        gone = " and ".join(w for w, there in (("cart (a hash, its name ends in :cart)", carts), ("wishlist (a set, its name ends in :wishlist)", wishes)) if not there)
+        near = sorted(k for k in r.scan_iter(match="*42*", count=1000) if re.search("cart|wish", k, re.I) and k not in carts + wishes and k != "cart:42")
+        return report("hash_tags", False, f"There is no {gone} of customer 42 yet. Both names must contain customer:42."
+                      + (f" (Found, but with another name: {', '.join(near[:3])}.)" if near else ""))
     # A learner often makes the untagged keys first and the tagged ones after: judge the best pair, not the first found.
     pairs = sorted(((c, w) for c in carts for w in wishes), key=lambda p: key_slot(p[0].encode()) != key_slot(p[1].encode()))
     cart, wish = pairs[0]
@@ -537,6 +618,10 @@ def hash_tags():
     if a != b:
         return report("hash_tags", False, f"In a Redis Cluster, {cart} goes to slot {a} and {wish} to slot {b}: different servers, no commands across both.",
                       "the same slot", f"slots {a} and {b}")
+    tag = re.search(r"\{([^}]+)\}", cart)
+    if tag and "42" not in tag[1]:
+        return report("hash_tags", False, f"{cart} and {wish} share slot {a}, but the tag is {{{tag[1]}}}, without the 42. Every customer's keys with this tag would land in that one slot, "
+                      "on one server. The part in the braces must say which customer it is.", "a tag with 42 in it", f"{{{tag[1]}}}")
     report("hash_tags", True, f"Both keys hash to slot {a}: a cluster keeps customer 42 together.")
 
 
@@ -572,23 +657,68 @@ def together(n, call):
         return list(pool.map(lambda i: call(i), range(n)))
 
 
-class WrongApp(Exception):
-    """The endpoint is missing: the app of another chapter is running."""
-
-
 class Crashed(Exception):
     """The learner's code raised an error."""
 
 
+def route(method, path):
+    """GET /price/{item} and GET /price/{name} are the same route."""
+    return f"{method.upper()} {re.sub(r'{[^}]*}', '{}', path)}"
+
+
+def running_app():
+    """The title and the routes of the app on port 8000, as FastAPI lists them itself. Empty when it cannot say."""
+    try:
+        about = requests.get(f"{APP}/openapi.json", timeout=10).json()
+        return str(about["info"]["title"]), [route(m, path) for path, methods in about["paths"].items() for m in methods]
+    except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
+        return "", []
+
+
+def wrong_app(task):
+    """Does the app of another chapter run? A 404 is no proof of that: a right answer may be a 404 too. So ask the app what it is."""
+    title, routes = running_app()
+    folder = FOLDER[task]
+    swap = f"Stop it (Ctrl+C in its terminal) and start this one: {start_hint(task)}"
+    runs = re.search(r"\(chapter (\d+)\)", title)
+    if runs and int(runs[1]) != int(folder[:2]):
+        return f"The app on port 8000 is the one of chapter {int(runs[1])}. {swap}"
+    if not routes:
+        return None
+    try:
+        with open(f"{FILES}/{folder}/app.py", encoding="utf-8") as f:
+            source = f.read()
+    except OSError:
+        source = ""
+    for wanted in ROUTES[task]:
+        method, path = wanted.split()
+        if route(method, path) in routes:
+            continue
+        if re.search("[\"']" + re.sub(r"{[^}]*}", "{[^}]*}", path) + "[\"']", source):
+            return f"The app on port 8000 has no {wanted}, although your {folder}/app.py has it. So another app runs there. {swap}"
+        return (f'Your {folder}/app.py has no {wanted} any more. The starter has the line @app.{method.lower()}("{path}") above the function: put it back, '
+                "because Check and the other Basket services call exactly this address.")
+    if "GET /savings" in routes and "GET /savings" not in ROUTES[task] and "/savings" not in source:
+        return f"The app on port 8000 is the one of chapter 8. {swap}"
+    return None
+
+
+def body(resp):
+    """The JSON of an answer, or its text when it is no JSON."""
+    try:
+        return resp.json()
+    except ValueError:
+        return resp.text[:200]
+
+
+def field(resp, name):
+    """One field of a JSON answer, or None when there is no such field."""
+    got = body(resp)
+    return got.get(name) if isinstance(got, dict) else None
+
+
 def call(task, method, path, may_fail=False, **kw):
     resp = requests.request(method, f"{APP}{path}", timeout=kw.pop("timeout", 10), **kw)
-    try:
-        missing = resp.status_code == 404 and resp.json().get("detail") == "Not Found"
-    except ValueError:
-        missing = False
-    if missing:
-        raise WrongApp(f"{method} {path} does not exist in the app on port 8000: is another chapter's app running? "
-                       f"Stop it (Ctrl+C) and start this one: {start_hint(task)}")
     if resp.status_code == 500 and not may_fail:
         raise Crashed(f"{method} {path} answered 500: your code raised an error. The terminal where the app runs shows which line.")
     return resp
@@ -626,18 +756,68 @@ class Watch:
     def scripts(self):
         return self.used("EVAL", "EVALSHA", "EVAL_RO", "EVALSHA_RO", "FCALL")
 
-    def taken(self):
+    def taken(self, key=None):
         """SET ... NX and SETNX, also from inside a script: "is it free?" and "take it" in one step."""
-        return [w for _, w in self.seen if w[0] == "SETNX" or (w[0] == "SET" and "NX" in [x.upper() for x in w[3:]])]
+        return [w for _, w in self.seen if (w[0] == "SETNX" or (w[0] == "SET" and "NX" in [x.upper() for x in w[3:]])) and key in (None, w[1])]
+
+    def lifetimes(self, key):
+        """The lifetimes this key was given, in milliseconds: with SET ... EX or PX, or with EXPIRE and its relatives."""
+        def ms(unit, number):
+            number = float(number)
+            return {"EX": number * 1000, "PX": number, "EXAT": (number - time.time()) * 1000, "PXAT": number - time.time() * 1000}[unit]
+
+        got = []
+        for _, w in self.seen:
+            if len(w) > 2 and w[1] == key and w[0] in ("SET", "EXPIRE", "PEXPIRE", "EXPIREAT", "PEXPIREAT"):
+                options = [x.upper() for x in w]
+                if w[0] != "SET":
+                    got.append(ms({"EXPIRE": "EX", "PEXPIRE": "PX", "EXPIREAT": "EXAT", "PEXPIREAT": "PXAT"}[w[0]], w[2]))
+                got += [ms(unit, w[i + 1]) for i, unit in enumerate(options) if w[0] == "SET" and i > 2 and unit in ("EX", "PX", "EXAT", "PXAT")]
+        return got
+
+    def story(self, lock, key):
+        """What was done to a lock and to the key it protects, in order: take, look, write, free."""
+        steps = []
+        for _, w in self.seen:
+            options = [x.upper() for x in w[3:]]
+            if len(w) < 2 or w[0] in ("EVAL", "EVALSHA", "FCALL", "WATCH"):  # what a script does follows in lines of its own
+                continue
+            if w[1] == lock:
+                steps += ["take"] if w[0] == "SETNX" or (w[0] == "SET" and "NX" in options) else ["free"] if w[0] in ("DEL", "UNLINK", "DELEX", "GETDEL") else []
+            elif key in w[1:]:
+                once = w[0] == "SETNX" or (w[0] == "SET" and "NX" in options)  # looks and writes in one step
+                steps += ["look", "write"] if once else ["write"] if w[0] in ("SET", "SETEX", "PSETEX", "GETSET", "HSET", "MSET") else ["look"]
+        return steps
 
 
-def endless_lock(watch):
-    """A lock taken without a lifetime, or None."""
-    timed = {w[1] for _, w in watch.seen if w[0] in ("EXPIRE", "PEXPIRE", "EXPIREAT", "PEXPIREAT") and len(w) > 1}
-    for w in watch.taken():
-        if w[1].startswith("lock:") and w[1] not in timed and not {"EX", "PX", "EXAT", "PXAT"} & {x.upper() for x in w[3:]}:
-            return w[1]
+def lock_trouble(watch, key, longest, needed=0):
+    """What is wrong with the way this lock was taken: (message, expected, actual), or None. Times in milliseconds."""
+    if not watch.taken(key):
+        others = sorted({w[1] for w in watch.taken()})
+        if others:
+            return f"The lock should be called {key}, and your app took {others[0]}. Other programs look for it under its right name.", key, others[0]
+        return ("Redis saw no SET with NX for the lock: your app looks at the lock and takes it in separate steps, or keeps it in Python, "
+                "where a second copy of the app cannot see it.", "SET ... NX, one step", "no NX")
+    lifetimes = watch.lifetimes(key)
+    if not lifetimes:
+        return (f"{key} is taken without a lifetime. If the request that holds it crashes, nobody ever removes it, and everybody after it is turned away "
+                "or waits in vain.", f"a lifetime of {seconds(longest)}", "no lifetime")
+    if max(lifetimes) > longest + 50:
+        return (f"{key} is taken for {seconds(max(lifetimes))}. If the request that holds it crashes, it is blocked for all that time. The task says {longest / 1000:g}. "
+                "(ex counts seconds, px counts milliseconds.)", seconds(longest), seconds(max(lifetimes)))
+    if min(lifetimes) < needed:
+        return (f"{key} is taken for {seconds(min(lifetimes))}, and the work it protects takes longer than that. The lock would be gone while its owner is still busy. "
+                "(ex counts seconds, px counts milliseconds.)", seconds(longest), seconds(min(lifetimes)))
     return None
+
+
+def still_there(key):
+    """Is the key still there a moment after the answer?"""
+    for _ in range(4):
+        if not r.exists(key):
+            return False
+        time.sleep(0.1)
+    return True
 
 
 # ---------- chapter 6: Redis from Python ----------
@@ -655,10 +835,12 @@ def profile_api():
         return report("profile_api", False, f"GET /customers/{cid} still answers 501, \"Not written yet\". Save app.py after you change it.", "200", "501")
     if got.status_code != 200:
         return report("profile_api", False, f"GET /customers/{cid} answered {got.status_code}, although customer {cid} exists.", "200", f"{got.status_code} {got.text[:120]}")
-    if got.json() != want:
-        return report("profile_api", False, "The profile is not right (orders must be a number, not text).", json.dumps(want), json.dumps(got.json()))
+    wrong = difference(body(got), want)
+    if wrong:
+        return report("profile_api", False, f"Check stored customer {cid} (Zoya, 12 orders, silver) and asked your API for this customer. {wrong}", json.dumps(want), json.dumps(body(got)))
     if missing.status_code != 404:
-        return report("profile_api", False, "A customer that does not exist must get a 404.", "404", str(missing.status_code))
+        why = " Your code raised an error, because the hash of this customer is empty. Look whether it is, before you read its fields." if missing.status_code == 500 else ""
+        return report("profile_api", False, f"A customer that does not exist must get a 404, and GET /customers/{cid + 1} answered {missing.status_code}.{why}", "404", str(missing.status_code))
     report("profile_api", True, "Profiles come straight from the hash, with the right types.")
 
 
@@ -679,6 +861,8 @@ def bulk_import():
     if trips > 100:
         return report("bulk_import", False, f"Redis had to read from the network about {trips} times for this import, so your app waited about {trips} times. At 0.5 ms each in production, that is {trips * 0.5 / 1000:.1f} s.",
                       "a handful of times", f"about {trips}")
+    if body(resp) != {"imported": 2000}:
+        return report("bulk_import", False, f"The rows are all in Redis, but the answer must stay as it was. {difference(body(resp), {'imported': 2000})}", '{"imported": 2000}', json.dumps(body(resp)))
     report("bulk_import", True, f"2000 rows in {ms:.0f} ms, and Redis read from the network {many(max(trips, 1), 'time')} instead of 2000.")
 
 
@@ -686,7 +870,7 @@ def bulk_import():
 
 def price_cache():
     item, key = "atta", "price:atta"
-    r.delete(key)  # start cold, so the first call must go to the catalogue
+    r.delete(key, "price:caviar")  # start cold, so the first call must go to the catalogue
     t0 = time.monotonic()
     first = call("price_cache", "GET", f"/price/{item}")
     cold = time.monotonic() - t0
@@ -695,8 +879,9 @@ def price_cache():
     warm = time.monotonic() - t0
     want = {"item": item, "price": 55}
     for resp, which in ((first, "first"), (second, "second")):
-        if resp.status_code != 200 or resp.json() != want:
-            return report("price_cache", False, f"The {which} call of /price/{item} gave the wrong answer (the price must be a number, on a hit too).", json.dumps(want), f"{resp.status_code} {resp.text[:200]}")
+        if resp.status_code != 200 or difference(body(resp), want):
+            why = f"It answered {resp.status_code}." if resp.status_code != 200 else difference(body(resp), want)
+            return report("price_cache", False, f"The {which} call of /price/{item}{' (a hit)' if which == 'second' else ''} gave the wrong answer. {why}", json.dumps(want), f"{resp.status_code} {resp.text[:200]}")
     if warm > 0.7:
         return report("price_cache", False, f"The second call still took {warm:.2f} s, so nothing was read from Redis.", "a few milliseconds", f"{warm:.2f} s")
     if cold < 1.0:
@@ -706,6 +891,13 @@ def price_cache():
         return report("price_cache", False, f"Nothing was stored under {key}.", key, "missing")
     if ttl == -1 or ttl > 60:
         return report("price_cache", False, f"{key} must expire within 60 seconds, so price changes show up.", "60 s or less", "no expiry" if ttl == -1 else f"{ttl} s")
+    odd = [call("price_cache", "GET", "/price/caviar", may_fail=True).status_code for _ in range(2)]
+    r.delete("price:caviar")
+    if odd != [404, 404]:
+        bad = next(code for code in odd if code != 404)
+        why = (" Your code raised an error. The catalogue answers None for an item it does not have, and Redis cannot store None: look for None before you store the price."
+               if bad == 500 else "")
+        return report("price_cache", False, f"Prices are cached, but Basket sells no caviar, so GET /price/caviar must answer 404 every time, as before. It answered {bad}.{why}", "404", str(bad))
     report("price_cache", True, f"First call {cold:.2f} s, second {warm * 1000:.0f} ms: about {cold / max(warm, 0.0005):,.0f} times faster.")
 
 
@@ -722,14 +914,14 @@ def price_invalidate():
     finally:
         requests.put(f"{APP}/price/{item}", json={"price": 45}, timeout=10)
         r.delete(key)
-    got = after.json().get("price") if after.status_code == 200 else after.status_code
+    got = field(after, "price") if after.status_code == 200 else after.status_code
     if got != 50:
         return report("price_invalidate", False, "After a price change, the next read still shows the old price from Redis.", "50", str(got))
     if again_s > 0.7:
         return report("price_invalidate", False, "Prices are not cached at all, so nothing can be stale. Do the cache task first.", "a cached read after the change", f"{again_s:.2f} s")
-    if again_.json().get("price") != 50:
+    if field(again_, "price") != 50:
         return report("price_invalidate", False, "The first read after the change shows 50, but the read after it, which comes from Redis, answers something else. The task before this one is not right yet.",
-                      "50", json.dumps(again_.json().get("price")))
+                      "50", json.dumps(field(again_, "price")))
     if kept == -1:
         return report("price_invalidate", False, f"The next read shows 50, but {key} has no lifetime any more: a plain SET drops the timer, so this copy would stay for ever. "
                       "Delete the copy instead, or give it its 60 seconds again.", "gone, or with a TTL", "TTL -1")
@@ -744,7 +936,7 @@ def ten_reads(task):
     r.delete("price:onions", "stats:price:hits", "stats:price:misses")
     for _ in range(10):
         resp = call(task, "GET", f"/price/{item}")
-        if resp.status_code != 200 or resp.json().get("price") != 40:
+        if resp.status_code != 200 or field(resp, "price") != 40:
             raise AssertionError(f"/price/{item} answered {resp.status_code} {resp.text[:120]}")
 
 
@@ -760,7 +952,13 @@ def hit_counter():
     if (hits, misses) == ("1", "9"):
         return report("hit_counter", False, "The counters are the wrong way round: the first read is the miss, the other nine are hits.", want, "1 hit, 9 misses")
     if (hits, misses) != ("9", "1"):
-        return report("hit_counter", False, "Ten reads (one miss, then nine hits) gave different counts.", want, f"{hits or 0} hits, {misses or 0} misses")
+        return report("hit_counter", False, f"Ten reads of /price/onions are one miss, then nine hits. Your counters say {hits or 0} hits and {misses or 0} misses.", want, f"{hits or 0} hits, {misses or 0} misses")
+    odd = call("hit_counter", "GET", "/price/caviar", may_fail=True)
+    if odd.status_code != 404:
+        return report("hit_counter", False, f"Basket sells no caviar, so GET /price/caviar must still answer 404. It answered {odd.status_code}.", "404", str(odd.status_code))
+    if (r.get("stats:price:hits"), r.get("stats:price:misses")) != ("9", "1"):
+        return report("hit_counter", False, "An unknown item (GET /price/caviar, a 404) was counted too, although no price was cached for it. Count a miss only after the price is stored.",
+                      want, f"{r.get('stats:price:hits') or 0} hits, {r.get('stats:price:misses') or 0} misses")
     report("hit_counter", True, "Nine hits, one miss: a 90% hit rate, counted by Redis at almost no cost.")
 
 
@@ -775,16 +973,18 @@ def savings_report():
     resp = call("savings_report", "GET", "/savings")
     if resp.status_code != 200:
         return report("savings_report", False, f"GET /savings answered {resp.status_code}.", "200", f"{resp.status_code} {resp.text[:120]}")
-    got = resp.json()
+    got = body(resp)
     want = {"hits": 9, "misses": 1, "hit_rate": 0.9, "seconds_saved": 13.5, "rupees_saved": 0.9}
-    for field, value in want.items():
-        if field not in got:
-            return report("savings_report", False, f"/savings has no {field} field.", json.dumps(want), json.dumps(got))
-        if not isinstance(got[field], (int, float)) or abs(got[field] - value) > 0.001:
-            return report("savings_report", False, f"After one miss and nine hits, {field} is wrong (a number is wanted, not text).", str(value), json.dumps(got[field]))
+    if not isinstance(got, dict):
+        return report("savings_report", False, f"/savings must answer an object with {', '.join(want)}.", json.dumps(want), json.dumps(got))
+    for name, value in want.items():
+        if name not in got:
+            return report("savings_report", False, f"/savings has no {name} field.", json.dumps(want), json.dumps(got))
+        if not isinstance(got[name], (int, float)) or abs(got[name] - value) > 0.001:
+            return report("savings_report", False, f"After one miss and nine hits, {wrong_value(name, got[name], value)}", str(value), json.dumps(got[name]))
     r.delete("stats:price:hits", "stats:price:misses")
     empty = call("savings_report", "GET", "/savings", may_fail=True)
-    if empty.status_code != 200 or empty.json().get("hit_rate") != 0:
+    if empty.status_code != 200 or field(empty, "hit_rate") != 0:
         return report("savings_report", False, "With no reads yet, /savings must answer a hit_rate of 0, not an error.", "hit_rate 0",
                       f"{empty.status_code} {empty.text[:120]}")
     report("savings_report", True, "Nine hits saved 13.5 seconds of waiting and Rs 0.90. At a million reads a day, that is real money.")
@@ -793,24 +993,36 @@ def savings_report():
 # ---------- chapter 9: the stampede ----------
 
 def stampede_lock():
-    item = "paneer"
-    r.delete(f"price:{item}", f"lock:price:{item}")
-    before = int(r.get("catalogue:calls") or 0)
+    item, lock, odd = "paneer", "lock:price:paneer", "lock:price:caviar"
+    r.delete(f"price:{item}", "price:caviar", lock, odd)
+    count = lambda: [int(r.get(k) or 0) for k in ("catalogue:calls", "stats:price:hits", "stats:price:misses")]
+    before = count()
     with Watch() as watch:
         answers = together(30, lambda i: call("stampede_lock", "GET", f"/price/{item}", timeout=15))
-    asked = int(r.get("catalogue:calls") or 0) - before
+    left = still_there(lock)
+    asked, hits, misses = (now - then for now, then in zip(count(), before))
     metric("catalogue_calls", asked, 2)
-    bad = [a for a in answers if a.status_code != 200 or a.json().get("price") != 90]
+    bad = [a for a in answers if a.status_code != 200 or field(a, "price") != 90]
     if bad:
         return report("stampede_lock", False, f"{len(bad)} of 30 requests did not get the price.", "200 and 90 for all 30", f"{bad[0].status_code} {bad[0].text[:100]}")
     if asked > 2:
         return report("stampede_lock", False, f"30 requests at once on an empty cache made {asked} calls to the slow catalogue.", "1", str(asked))
-    if not watch.taken() and not watch.scripts():
-        return report("stampede_lock", False, f"It went well this time ({asked} catalogue call{'s' if asked != 1 else ''}), but Redis saw no SET with NX: your app looks at the lock and takes it in separate steps, "
-                      "or keeps it in Python, where a second copy of the app cannot see it.", "SET ... NX, one step", "no NX")
-    if endless_lock(watch):
-        return report("stampede_lock", False, f"{endless_lock(watch)} is taken without a lifetime. If the request that holds it crashes, nobody ever removes it, and every later miss waits in vain.",
-                      "a lifetime of a few seconds", "no lifetime")
+    trouble = lock_trouble(watch, lock, longest=5000, needed=1600)  # the catalogue needs 1.5 s
+    if trouble:
+        return report("stampede_lock", False, f"It went well this time ({many(asked, 'catalogue call')}), but there is a mistake waiting. {trouble[0]}", *trouble[1:])
+    if left:
+        return report("stampede_lock", False, f"{many(asked, 'catalogue call')}, but {lock} is still there after everybody has an answer. If the price is gone a moment later, the next customers "
+                      "wait for a winner that does not exist. The winner deletes the lock when it is done.", "the lock gone", "still there")
+    if hits + misses != 30:
+        return report("stampede_lock", False, f"{many(asked, 'catalogue call')}, but the counters miss something: 30 requests came in, and they counted {many(hits, 'hit')} and {misses} miss{'es' if misses != 1 else ''}. "
+                      "The winner counts a miss, and everybody who finds its answer in Redis counts a hit.", "29 hits, 1 miss", f"{many(hits, 'hit')}, {misses} miss{'es' if misses != 1 else ''}")
+    unknown = call("stampede_lock", "GET", "/price/caviar", may_fail=True, timeout=15)
+    if unknown.status_code != 404:
+        return report("stampede_lock", False, f"Basket sells no caviar, so GET /price/caviar must still answer 404. It answered {unknown.status_code}.", "404", str(unknown.status_code))
+    if still_there(odd):
+        r.delete(odd)
+        return report("stampede_lock", False, f"GET /price/caviar got its 404 (there is no such item), but {odd} stayed behind. A raise leaves the function at once, so a delete further down never runs. "
+                      "Put the delete into a finally block, which runs in every case.", "the lock gone", "still there")
     report("stampede_lock", True, f"30 requests at once, {asked} call{'s' if asked != 1 else ''} to the catalogue. The stampede is over.")
 
 
@@ -870,8 +1082,10 @@ def redeem_points():
             answers = together(20, lambda i: call("redeem_points", "POST", f"/redeem/{cid}?coins=100"))
         codes = [a.status_code for a in answers]
         left = r.get(key)
+        nothing = call("redeem_points", "POST", f"/redeem/{cid + 1}?coins=100", may_fail=True).status_code
+        debt = r.get(f"coins:{cid + 1}")
     finally:
-        r.delete(key)
+        r.delete(key, f"coins:{cid + 1}")
     ok = codes.count(200)
     if ok != 5 or left != "0":
         return report("redeem_points", False, f"500 coins, 20 redemptions of 100 at once: {ok} went through and {left} coins are left.",
@@ -882,32 +1096,122 @@ def redeem_points():
     if not one_step and watch.used("GET", "MGET", "GETEX") and watch.used("DECRBY", "DECR", "INCRBY", "SET"):
         return report("redeem_points", False, "It went well this time, but your app still reads the balance with GET and spends with a second command. Another request can slip in between, "
                       "and on a busy server one will. Do both in one step.", "check and spend in one step", "GET, then a second command")
+    if nothing != 409 or debt not in (None, "0"):
+        why = " Your script or your code raised an error: a missing key gives no number." if nothing == 500 else f" The balance is {debt} now." if debt not in (None, "0") else ""
+        return report("redeem_points", False, f"A customer who never had any coins must get a 409 too, and got {nothing}.{why}", "409", str(nothing))
+    paid = [a for a in answers if a.status_code == 200]
+    lefts = sorted((field(a, "left") for a in paid), key=str)
+    if any(field(a, "redeemed") != 100 for a in paid) or lefts != [0, 100, 200, 300, 400]:
+        return report("redeem_points", False, "Exactly 5 paid, but their answers changed. Each one says what was redeemed (100) and what is left after it: 400, 300, 200, 100 and 0, as numbers. "
+                      f"Yours said left: {', '.join(json.dumps(x) for x in lefts)}. The script gives you the right number back.", '{"redeemed": 100, "left": 400}, then 300, 200, 100, 0', json.dumps(body(paid[0])))
     report("redeem_points", True, "20 redemptions at once: exactly 5 paid, and the balance never went below zero.")
 
 
 # ---------- chapter 11: locks ----------
 
 def book_once():
-    slot = random.randint(900_000, 999_999)
-    key = f"booking:slot:{slot}"
+    first = random.randint(900_000, 999_000)
+    slots = range(first, first + 6)
     try:
-        with Watch() as watch:
-            answers = together(30, lambda i: call("book_once", "POST", f"/book/{slot}?customer=c{i}"))
-        winner = r.get(key)
+        trouble = booking_trouble(*slots)
     finally:
-        r.delete(key, f"lock:{key}")
+        r.delete(*[f"booking:slot:{n}" for n in slots], *[f"lock:booking:slot:{n}" for n in slots])
+    if trouble:
+        return report("book_once", False, *trouble)
+    report("book_once", True, "30 at once, exactly one booking, everyone else told politely.")
+
+
+def one_winner(answers, slot, when):
     wins = [a for a in answers if a.status_code == 200]
     if len(wins) != 1:
-        return report("book_once", False, f"30 customers booked slot {slot} at the same moment and {len(wins)} were told it is theirs.", "exactly 1", str(len(wins)))
-    if winner != wins[0].json().get("booked_for"):
-        return report("book_once", False, "The slot is stored for someone other than the customer told they won.", str(wins[0].json().get("booked_for")), str(winner))
+        return f"30 customers booked slot {slot} {when} and {len(wins) or 'none'} of them {'was' if not wins else 'were'} told it is theirs.", "exactly 1", str(len(wins))
+    stored, told = r.get(f"booking:slot:{slot}"), field(wins[0], "booked_for")
+    if stored != told:
+        return "The slot is stored for someone other than the customer told they won.", str(told), str(stored)
     if any(a.status_code not in (200, 409) for a in answers):
-        return report("book_once", False, "Everyone else must get a 409.", "409", str(sorted({a.status_code for a in answers})))
-    if not watch.taken() and not watch.scripts() and not watch.used("WATCH"):
-        return report("book_once", False, "One winner this time, but Redis saw no SET with NX. A lock kept in Python works only inside one copy of the app; take it in Redis, where every copy sees it.", "SET ... NX", "no NX")
-    if endless_lock(watch):
-        return report("book_once", False, f"{endless_lock(watch)} is taken without a lifetime. If the request that holds it crashes, the slot is blocked for ever.", "a lifetime of 2 seconds", "no lifetime")
-    report("book_once", True, "30 at once, exactly one booking, everyone else told politely.")
+        return "Everyone else must get a 409.", "409", str(sorted({a.status_code for a in answers}))
+    return None
+
+
+def booking_trouble(race, quiet, busy, *waves):
+    """Everything that can be wrong with book(), the race first: (message, expected, actual), or None."""
+    def book(slot, customer):
+        return call("book_once", "POST", f"/book/{slot}?customer={customer}")
+
+    # Thirty at the same moment.
+    with Watch() as crowd:
+        answers = together(30, lambda i: book(race, f"c{i}"))
+    trouble = one_winner(answers, race, "at the same moment")
+    if trouble:
+        return trouble
+    lock, key = f"lock:booking:slot:{race}", f"booking:slot:{race}"
+    if not crowd.taken(lock) and crowd.taken(key):
+        return ("Your app books the slot itself with SET and NX. That gives one winner too, but the slot is then booked before the rider was checked. "
+                f"This task wants the lock {lock} first, and the work under it.", "SET lock:booking:slot:... NX", "SET booking:slot:... NX")
+    tries = len(crowd.taken(lock))
+    if tries > 30:
+        return (f"One winner this time, but your app asked for the lock {tries} times for 30 customers: whoever does not get it waits and tries again. "
+                "The task says: told 409 at once.", "one try for each customer", f"{tries} tries for 30 customers")
+    trouble = lock_trouble(crowd, lock, longest=2000, needed=60)
+    if trouble:
+        return f"One winner this time, but there is a mistake waiting. {trouble[0]}", *trouble[1:]
+
+    # One customer alone: now the order of the commands can be read, and no luck is involved.
+    lock, key = f"lock:booking:slot:{quiet}", f"booking:slot:{quiet}"
+    with Watch() as calm:
+        alone = book(quiet, "asha")
+    if alone.status_code != 200 or r.get(key) != "asha":
+        return f"One customer alone asked for the free slot {quiet}, and did not get it: the answer was {alone.status_code}.", "200, and the slot stored for asha", f"{alone.status_code}, stored for {r.get(key)}"
+    steps = calm.story(lock, key)
+    after = steps[steps.index("take") + 1:] if "take" in steps else []
+    before_write = after[:after.index("write")] if "write" in after else after
+    words = {"take": "take the lock", "look": "look at the slot", "write": "book it", "free": "release the lock"}
+    did = ", ".join(words[x] for x in steps)
+    if "write" not in after or "look" not in before_write:
+        return ("One winner this time, but your app looks at the slot before it holds the lock, and not again afterwards. Between that look and the lock, somebody else can finish a booking, "
+                "and then the slot is given away twice. Take the lock first, then look, then book.", "take the lock, look at the slot, book it, release the lock", did)
+    if "free" in before_write:
+        return ("One winner this time, but your app releases the lock before the booking is stored. In between, the next customer sees a free slot. Release it last.",
+                "take the lock, look at the slot, book it, release the lock", did)
+    if still_there(lock):
+        return (f"Slot {quiet} is booked, but its lock is still there after the answer. Nobody can do anything with this slot until the lock runs out. Release it when the work is done.",
+                "the lock gone", "still there")
+
+    # The same slot once more: refused, and the refusal must not leave a lock behind.
+    with Watch() as second:
+        again_ = book(quiet, "asha")
+    if again_.status_code != 409:
+        return f"Slot {quiet} was booked already, and the next request for it got {again_.status_code}.", "409", str(again_.status_code)
+    if still_there(lock):
+        return ("A booking that ends early leaves its lock behind: the slot was booked already, your app answered 409, and the lock stayed. A raise leaves the function at once, so a release "
+                "further down never runs. Put it into a finally block, which runs in every case.", "the lock gone", "still there")
+    tokens = [w[2] for watch, n in ((crowd, race), (calm, quiet), (second, quiet)) for w in watch.taken(f"lock:booking:slot:{n}")]
+    double = next((t for t in tokens if tokens.count(t) > 1), None)
+    if double is not None:
+        return (f'Two different requests used the same value for their lock, "{double[:40]}". Then nobody can tell whose lock it is. Make a fresh random token inside book(), for every request.',
+                "a new token for every request", f'"{double[:40]}" twice')
+
+    # Somebody else holds the lock: told no at once, and hands off that lock.
+    lock, key = f"lock:booking:slot:{busy}", f"booking:slot:{busy}"
+    r.set(lock, "somebody-else", px=8000)
+    start = time.monotonic()
+    refused = book(busy, "ravi").status_code
+    waited = time.monotonic() - start
+    if waited > 1.5:
+        return f"Somebody else held the lock of slot {busy}, and your app let the customer wait {waited:.1f} s. The task says: told 409 at once.", "409 at once", f"{refused} after {waited:.1f} s"
+    if refused != 409 or r.exists(key):
+        return f"Somebody else held the lock of slot {busy}, and your app went on all the same.", "409, and nothing booked", f"{refused}, {'booked' if r.exists(key) else 'nothing booked'}"
+    if r.get(lock) != "somebody-else":
+        return ("A request that did not get the lock removed it all the same, although it belongs to somebody else. Then the next customer walks in while the first one is still booking. "
+                "Take the lock before the try, so that finally runs only for the one who holds it.", "the lock untouched", "the lock is gone")
+
+    # Real customers do not arrive in the same instant: thirty of them spread over a tenth of a second, three times.
+    for slot in waves:
+        answers = together(30, lambda i: (time.sleep(i * 0.004), book(slot, f"c{i}"))[1])
+        trouble = one_winner(answers, slot, "within a tenth of a second,")
+        if trouble:
+            return trouble
+    return None
 
 
 def safe_unlock():
@@ -929,7 +1233,26 @@ def safe_unlock():
     if watch.used("GET", "GETEX") and watch.used("DEL", "UNLINK", "GETDEL") and not watch.scripts() and not watch.used("WATCH", "DELEX"):
         return report("safe_unlock", False, "Only the owner's token works, but your app reads the lock with GET and deletes it with a second command. In between, the lock can expire and belong to somebody else. "
                       "Compare and delete in one step.", "one step", "GET, then DEL")
+    if book_removes_a_foreign_lock():
+        return report("safe_unlock", False, "release_lock() is right now, but book() still removes its lock without looking. Check let the lock of a slow booking change hands, and book() deleted "
+                      "it although it belonged to somebody else by then. Use the same script in the finally of book(), with the token you made there.", "the other lock stays", "the other lock is gone")
     report("safe_unlock", True, "Only the owner can release the lock.")
+
+
+def book_removes_a_foreign_lock():
+    """While a booking checks its rider (50 ms), its lock runs out and somebody else takes it. Does the booking remove that one at its end?"""
+    slot = random.randint(900_000, 999_999)
+    key, lock = f"booking:slot:{slot}", f"lock:booking:slot:{slot}"
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            booking = pool.submit(call, "safe_unlock", "POST", f"/book/{slot}?customer=asha", True)
+            while not booking.done() and not r.exists(lock):
+                pass
+            swapped = not booking.done() and r.set(lock, "somebody-else", xx=True, px=8000)
+            booking.result()
+        return bool(swapped) and r.get(lock) != "somebody-else"
+    finally:
+        r.delete(key, lock)
 
 
 # ---------- chapter 17: capstone ----------
@@ -948,9 +1271,11 @@ def scan_not_keys():
     steps = calls(after, "scan") - calls(before, "scan")
     if steps <= 0:
         return report("scan_not_keys", False, "The endpoint did not walk the keys with SCAN.", "SCAN", "something else")
-    if resp.json().get("active") != want:
-        why = "SCAN was called once, and one call is one step of the walk: follow the cursor until it is 0." if steps == 1 else "The count of active sessions is wrong."
-        return report("scan_not_keys", False, why, str(want), str(resp.json().get("active")))
+    got = body(resp)
+    trouble = difference({"active": got["active"]} if isinstance(got, dict) and "active" in got else got, {"active": want})
+    if trouble:
+        why = "SCAN was called once, and one call is one step of the walk: follow the cursor until it is 0." if steps == 1 else f"The count of active sessions is not right. {trouble}"
+        return report("scan_not_keys", False, why, json.dumps({"active": want}), json.dumps(got)[:200])
     size = r.dbsize() / steps
     if size > 10_000:
         return report("scan_not_keys", False, f"The endpoint walked {r.dbsize():,} keys in {many(steps, 'step')}. A step of {size:,.0f} keys holds everyone up almost as long as KEYS did. Use steps of about 1000.",
@@ -1051,10 +1376,14 @@ def guarded(check):
         report(check.__name__, False, READONLY)
     except redis.exceptions.ResponseError as e:
         report(check.__name__, False, OOM if "OOM" in str(e) else f"Redis answered an error: {e}")
-    except (WrongApp, Crashed) as e:
+    except Crashed as e:
         report(check.__name__, False, str(e))
+    except requests.Timeout:
+        report(check.__name__, False, "Your app did not answer in time. Does a loop in it wait for something that never comes?")
     except requests.RequestException as e:
         report(check.__name__, False, f"Calling your app failed: {e}")
+    except Exception as e:  # every task gets a result line, whatever the answer looked like
+        report(check.__name__, False, f"Check could not make sense of what it found ({type(e).__name__}: {e}). Compare your result with the examples of the task, then press Check again.")
 
 
 for check in REDIS_TASKS:
@@ -1064,7 +1393,11 @@ wanted_app = [c for c in APP_TASKS if not WANTED or c.__name__ in WANTED]
 if wanted_app:
     if app_up():
         for check in wanted_app:
-            guarded(check)
+            trouble = wrong_app(check.__name__)
+            if trouble:
+                report(check.__name__, False, trouble)
+            else:
+                guarded(check)
     else:
         for check in wanted_app:
             report(check.__name__, False, why_down(check.__name__))

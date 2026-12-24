@@ -24,8 +24,8 @@ Measure one round trip to Redis, and how many requests a second it can serve.
 Let's start with something you can see. Look at `compare.py`, on the right. It asks for the price of rice in two
 ways:
 
-1. Three times from the slow catalogue service (lines 12 to 16).
-2. A thousand times from **Redis** (lines 18 to 23), after storing the price there once.
+1. Three times from the slow catalogue service (the part under the comment `The slow way`).
+2. A thousand times from **Redis** (the part under `The fast way`), after storing the price there once.
 
 You do not need to read every line yet. Open a terminal, go into the chapter's folder, and run it:
 
@@ -53,9 +53,9 @@ each batch, takes the difference, and divides by the number of questions (3 for 
 get the time of **one** answer. Asking Redis a thousand times makes the measurement steadier, because one answer
 alone is too quick to time well.
 
-How can two answers to the same question be so far apart? The catalogue in this lab is slow on purpose: line 22 of
-`catalogue.py` simply sleeps for 1.5 seconds. It stands in for a real slow system. But real systems are slow for real
-reasons, and the next step shows where the time goes.
+How can two answers to the same question be so far apart? The catalogue in this lab is slow on purpose: `lookup_price()` in
+`catalogue.py` simply sleeps for 1.5 seconds before it answers. It stands in for a real slow system. But real systems are slow
+for real reasons, and the next step shows where the time goes.
 :::
 
 :::step{type=concept title="Where the time goes: the latency ladder"}
